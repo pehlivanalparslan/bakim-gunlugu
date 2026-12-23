@@ -5,6 +5,10 @@ import { formatTime } from './format';
 const DAY_MS = 86_400_000;
 /** İki sensör örneği arası bundan uzunsa çizgi kesilir; eksik veri uydurulmaz. */
 const BREAK_MS = 11 * 60_000;
+/** 5 dakikada bir gelen noktalar ayrı görünsün diye en az aralık; sığmayan gün yana kaydırılır. */
+const STEP_PX = 6;
+const LEVELS = [100, 150, 200, 250];
+const HOURS = Array.from({ length: 25 }, (_, h) => h);
 
 export function chartSummary(readings: CareEvent[]) {
   if (!readings.length) return 'Glukoz grafiği. Bu gün için glukoz verisi yok.';
@@ -18,17 +22,18 @@ export function chartSummary(readings: CareEvent[]) {
 
 export function GlucoseChart({ readings, day }: { readings: CareEvent[]; day: string }) {
   const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(600);
+  const [visible, setVisible] = useState(600);
   const [selected, setSelected] = useState<CareEvent>();
   useLayoutEffect(() => {
     const node = box.current;
     if (!node || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => setWidth(node.clientWidth));
+    const observer = new ResizeObserver(() => setVisible(node.clientWidth));
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
 
-  const height = 220, left = 34, right = 8, top = 10, bottom = 22;
+  const height = 220, left = 8, right = 8, top = 10, bottom = 22;
+  const width = Math.max(visible, 288 * STEP_PX + left + right);
   const start = Date.parse(`${day}T00:00:00+03:00`);
   const max = Math.max(250, ...readings.map((r) => r.value!));
   const min = Math.min(50, ...readings.map((r) => r.value!));
@@ -43,8 +48,12 @@ export function GlucoseChart({ readings, day }: { readings: CareEvent[]; day: st
     path += `${t - previous <= BREAK_MS ? 'L' : 'M'}${x(r.effectiveAt)} ${y(r.value!)}`;
     previous = t;
   }
-  const near = (a: CareEvent, b?: CareEvent) => !!b && Math.abs(Date.parse(a.effectiveAt) - Date.parse(b.effectiveAt)) <= BREAK_MS;
-  const lonely = sensor.filter((r, i) => !near(r, sensor[i - 1]) && !near(r, sensor[i + 1]));
+
+  // Grafik en yeni ölçümde açılır.
+  const newest = readings.at(-1)?.effectiveAt;
+  useLayoutEffect(() => {
+    if (box.current && newest) box.current.scrollLeft = x(newest) + 24 - box.current.clientWidth;
+  }, [newest, width]);
 
   const pick = (event: PointerEvent<SVGSVGElement>) => {
     const px = event.clientX - event.currentTarget.getBoundingClientRect().left;
@@ -56,25 +65,24 @@ export function GlucoseChart({ readings, day }: { readings: CareEvent[]; day: st
   return (
     <section className="panel">
       <p className="legend meta">
-        <span><b className="sensor">●</b> Sensör (çizgi)</span>
+        <span><b className="sensor">●</b> Sensör</span>
         <span><b className="stick">◆</b> Parmak ucu</span>
         <span>Birim: mg/dL</span>
       </p>
-      <div ref={box}>
-      <svg role="img" aria-label={chartSummary(readings)} width="100%" height={height} onPointerMove={pick} onPointerDown={pick}>
-        {[100, 150, 200, 250].map((v) => (
-          <g key={v}>
-            <line x1={left} x2={width - right} y1={y(v)} y2={y(v)} className="grid" />
-            <text x={left - 6} y={y(v) + 4} textAnchor="end">{v}</text>
-          </g>
-        ))}
-        {[0, 6, 12, 18, 24].map((h) => (
+      <div className="chart">
+      <svg aria-hidden="true" width={28} height={height}>
+        {LEVELS.map((v) => <text key={v} x={24} y={y(v) + 4} textAnchor="end">{v}</text>)}
+      </svg>
+      <div ref={box} className="scroll" tabIndex={0} role="group" aria-label="Glukoz grafiği, yana kaydırılır">
+      <svg role="img" aria-label={chartSummary(readings)} width={width} height={height} onPointerMove={pick} onPointerDown={pick}>
+        {LEVELS.map((v) => <line key={v} x1={0} x2={width} y1={y(v)} y2={y(v)} className="grid" />)}
+        {HOURS.map((h) => (
           <text key={h} x={left + (h / 24) * (width - left - right)} y={height - 4} textAnchor={h === 0 ? 'start' : h === 24 ? 'end' : 'middle'}>
             {`${String(h).padStart(2, '0')}:00`}
           </text>
         ))}
         <path d={path} className="line" />
-        {lonely.map((r) => <circle key={r.id} cx={x(r.effectiveAt)} cy={y(r.value!)} r={2.5} className="dot" />)}
+        {sensor.map((r) => <circle key={r.id} cx={x(r.effectiveAt)} cy={y(r.value!)} r={2} className="dot" />)}
         {readings.filter((r) => r.type === 'fingerstick').map((r) => (
           <rect key={r.id} x={x(r.effectiveAt) - 5} y={y(r.value!) - 5} width={10} height={10} className="diamond"
             transform={`rotate(45 ${x(r.effectiveAt)} ${y(r.value!)})`} />
@@ -82,10 +90,11 @@ export function GlucoseChart({ readings, day }: { readings: CareEvent[]; day: st
         {selected && <line x1={x(selected.effectiveAt)} x2={x(selected.effectiveAt)} y1={top} y2={height - bottom} className="cursor" />}
       </svg>
       </div>
+      </div>
       <p className="meta" aria-live="polite">
         {!readings.length ? 'Bu gün için glukoz verisi yok.'
           : selected ? `${formatTime(selected.effectiveAt)} · ${selected.value} mg/dL · ${selected.type === 'sensor' ? 'Sensör' : 'Parmak ucu'}`
-          : 'Değer görmek için grafiğin üzerine gelin. Çizgideki boşluk veri olmadığını gösterir.'}
+          : 'Değer görmek için grafiğe dokunun, önceki saatler için kaydırın. Çizgideki boşluk veri olmadığını gösterir.'}
       </p>
     </section>
   );
