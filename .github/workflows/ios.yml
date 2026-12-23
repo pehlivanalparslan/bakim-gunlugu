@@ -2,20 +2,30 @@ name: iOS
 # Depo herkese açıkken ücretsizdir. Depo gizlenmeden önce push ve pull_request tetikleyicilerini kaldırın.
 on:
   push:
-    paths: ['ios/**', 'contract/**', 'backend-spring/**', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'contract/**', 'backend-spring/**', '!backend-spring/src/test/**', '.github/workflows/ios.yml']
   workflow_dispatch:
 permissions:
   contents: read
+# Aynı dala yeni gönderim gelince eskisi iptal olur; Mac sırasını boşuna tutmaz.
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
-    runs-on: macos-15
-    timeout-minutes: 30
+    # Apple işlemcili ücretsiz Mac'ler sırada bekleyip iptal oluyor; Intel olanlar hemen açılıyor.
+    runs-on: macos-15-intel
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - name: BakimCore testleri
         run: swift test --package-path ios/BakimCore
       - name: XcodeGen kur
-        run: brew install xcodegen
+        # Homebrew, Intel Mac'te kaynaktan derleyip dakikalar harcıyor; resmi hazır dosya kullanılır.
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
       - name: SwiftUI uygulamasını simülatör için derle
         working-directory: ios
         run: |

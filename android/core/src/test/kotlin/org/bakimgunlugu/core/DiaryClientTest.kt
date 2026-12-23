@@ -1,0 +1,129 @@
+package org.bakimgunlugu.core
+
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpsConfigurator
+import com.sun.net.httpserver.HttpsServer
+import java.io.File
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.nio.file.Files
+import java.nio.file.Path
+import java.security.KeyStore
+import javax.net.ssl.KeyManagerFactory
+import javax.net.ssl.SSLContext
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+/** Arka uçtaki PhoneConnection ve Security gibi davranan sahte HTTPS sunucusu. */
+class DiaryClientTest {
+    private val requests = mutableListOf<String>()
+    private var reply: (HttpExchange, String) -> Pair<Int, String> = { _, _ -> 204 to "" }
+    private val folder = Files.createTempDirectory("gunluk")
+    private val store = certificate(folder)
+    private val server = HttpsServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
+        val keys = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(store, "deneme-sifre".toCharArray()) }
+        httpsConfigurator = HttpsConfigurator(SSLContext.getInstance("TLS").apply { init(keys.keyManagers, null, null) })
+        createContext("/api/v1/") { exchange ->
+            val body = exchange.requestBody.readBytes().decodeToString()
+            val path = exchange.requestURI.rawPath.removePrefix("/api/v1/")
+            requests += "${exchange.requestMethod} $path $body".trim()
+            val (status, text) = reply(exchange, path)
+            val bytes = text.toByteArray()
+            exchange.sendResponseHeaders(status, if (bytes.isEmpty()) -1 else bytes.size.toLong())
+            if (bytes.isNotEmpty()) exchange.responseBody.write(bytes)
+            exchange.close()
+        }
+        start()
+    }
+    private val code = serverCode(store.getCertificate("t").encoded)
+    private val address = "127.0.0.1:${server.address.port}"
+
+    @AfterTest fun stop() {
+        server.stop(0)
+        folder.toFile().deleteRecursively()
+    }
+
+    private fun signedInServer() {
+        reply = { exchange, path ->
+            val cookies = exchange.requestHeaders.getFirst("Cookie").orEmpty()
+            when {
+                path == "session" && exchange.requestMethod == "GET" -> {
+                    exchange.responseHeaders.add("Set-Cookie", "XSRF-TOKEN=belirtec; Path=/; Secure")
+                    200 to """{"personal":true,"accountExists":true,"signedIn":false}"""
+                }
+                exchange.requestMethod != "GET" && exchange.requestHeaders.getFirst("X-XSRF-TOKEN") != "belirtec" -> 403 to ""
+                path == "session" -> {
+                    exchange.responseHeaders.add("Set-Cookie", "JSESSIONID=oturum; Path=/; Secure; HttpOnly")
+                    204 to ""
+                }
+                "JSESSIONID=oturum" !in cookies || "XSRF-TOKEN=belirtec" !in cookies -> 401 to ""
+                exchange.requestMethod == "GET" -> 200 to File("../../contract/expected/day-2026-12-23.json").readText()
+                else -> 204 to ""
+            }
+        }
+    }
+
+    @Test fun `giriş yapar, okur ve kayıt gönderir`() {
+        signedInServer()
+        val diary = DiaryLogin.parse(address, code.chunked(4).joinToString("-").lowercase(), null).makeDiary()
+        assertEquals(DiaryProblem.SIGNED_OUT, assertFailsWith<DiaryException> { diary.day("today") }.problem)
+        diary.signIn("uzun \"deneme\" şifresi")
+        assertEquals("2026-12-23", diary.day("today").day)
+        diary.saveEntry("kimlik", Entry("meal", "2026-12-23T08:00:00+03:00", mealName = "Çorba"))
+        assertEquals("""PUT entries/kimlik {"type":"meal","effectiveAt":"2026-12-23T08:00:00+03:00","mealName":"Çorba"}""", requests.last())
+        diary.setSeparate("a b", "c/d", true)
+        assertEquals("PUT insulin/a%20b/separate-from/c%2Fd", requests.last())
+        diary.signOut()
+        assertEquals(DiaryProblem.SIGNED_OUT, assertFailsWith<DiaryException> { diary.day("today") }.problem)
+    }
+
+    @Test fun `kod uyuşmazsa sunucuya hiçbir şey gönderilmez`() {
+        signedInServer()
+        val wrong = (if (code[0] == 'A') "B" else "A") + code.drop(1)
+        val error = assertFailsWith<DiaryException> { DiaryLogin.parse(address, wrong, null).makeDiary().signIn("gizli") }
+        assertTrue("Şifreniz gönderilmedi" in error.message)
+        assertEquals(emptyList(), requests.toList())
+    }
+
+    @Test fun `hatalar anlaşılır iletiye çevrilir`() {
+        val diary = DiaryClient("https://$address", code)
+        fun failure(status: Int, body: String, call: (Diary) -> Unit): DiaryException {
+            reply = { exchange, _ -> if (exchange.requestMethod == "GET") 200 to """{"personal":true,"accountExists":true}""" else status to body }
+            return assertFailsWith<DiaryException> { call(diary) }
+        }
+        val entry = Entry("meal", "2026-12-23T08:00:00+03:00", mealName = "Çorba")
+        assertEquals(DiaryProblem.WRONG_PASSWORD, failure(403, """{"detail":"Şifre yanlış"}""") { it.signIn("x") }.problem)
+        assertEquals("Çok fazla yanlış deneme.", failure(429, """{"detail":"Çok fazla yanlış deneme"}""") { it.signIn("x") }.message)
+        assertEquals("Kaydedilmedi: Kayıt zamanı gelecekte olamaz.", failure(400, """{"detail":"Kayıt zamanı gelecekte olamaz"}""") { it.saveEntry("a", entry) }.message)
+        assertTrue("iki kez eklenmez" in failure(500, """{"detail":"iç hata"}""") { it.saveEntry("a", entry) }.message)
+        reply = { _, _ -> 200 to """{"personal":true,"accountExists":false}""" }
+        assertTrue("henüz belirlenmemiş" in assertFailsWith<DiaryException> { diary.signIn("x") }.message)
+        reply = { _, _ -> 200 to """{"personal":false,"accountExists":false}""" }
+        assertTrue("örnek veri" in assertFailsWith<DiaryException> { diary.signIn("x") }.message)
+        server.stop(0)
+        assertTrue("ulaşılamadı" in assertFailsWith<DiaryException> { diary.day("today") }.message)
+    }
+
+    @Test fun `adres ve kod denetlenir`() {
+        assertEquals("192.168.1.20:8443", DiaryLogin.parse(" https://192.168.1.20/ ", code, null).address)
+        assertEquals("ev.local:9000", DiaryLogin.parse("ev.local:9000", code, null).address)
+        listOf("", "http://192.168.1.20", "a b", "ad@192.168.1.20", "192.168.1.20/yol").forEach {
+            assertFailsWith<DiaryException>(it) { DiaryLogin.parse(it, code, null) }
+        }
+        listOf("", "ABCD", code + "A", "1".repeat(16)).forEach { assertFailsWith<DiaryException>(it) { DiaryLogin.parse(address, it, null) } }
+    }
+
+    private fun certificate(folder: Path): KeyStore {
+        val file = folder.resolve("t.p12")
+        val keytool = ProcessBuilder(
+            Path.of(System.getProperty("java.home"), "bin", "keytool").toString(), "-genkeypair", "-alias", "t", "-keyalg", "EC",
+            "-groupname", "secp256r1", "-dname", "CN=deneme", "-storetype", "PKCS12", "-keystore", "$file", "-storepass", "deneme-sifre",
+        ).redirectErrorStream(true).start()
+        val output = keytool.inputStream.readBytes().decodeToString()
+        check(keytool.waitFor() == 0) { output }
+        return KeyStore.getInstance("PKCS12").apply { Files.newInputStream(file).use { load(it, "deneme-sifre".toCharArray()) } }
+    }
+}

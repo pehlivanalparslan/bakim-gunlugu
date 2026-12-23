@@ -91,7 +91,7 @@ class GlucoseSourceTest {
             """[{"DT":"/Date(1766498700000+0300)/","Value":401,"Trend":3},{"WT":"Date(1766498400000)","Value":39,"Trend":"NotComputable"}]""",
         )
         assertEquals(listOf("DÜŞÜK (40 altı)", "YÜKSEK (400 üstü)"), readings.map { it.valueText })
-        assertEquals(listOf(null, "↗"), readings.map { it.trend?.arrow })
+        assertEquals(listOf(null, Trend.SLIGHT_UP), readings.map { it.trend })
         assertEquals(emptyList(), parseShareReadings("[]"))
         assertSourceError(SourceError.SERVICE_CHANGED) { parseShareReadings("""[{"Value":100,"Trend":"Flat"}]""") }
         assertSourceError(SourceError.SERVICE_CHANGED) { parseShareReadings("""[{"WT":"Date(1766498400000)","Value":null}]""") }

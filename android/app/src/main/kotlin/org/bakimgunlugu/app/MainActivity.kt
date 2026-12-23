@@ -4,65 +4,109 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.io.File
+import org.bakimgunlugu.core.DiaryLogin
+import org.bakimgunlugu.core.SavedSource
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme()) {
-                MainScreen(viewModel { LiveViewModel(CredentialStore(File(applicationContext.noBackupFilesDir, "source"))) }) {
-                    DailyScreen(viewModel())
-                }
+            AppTheme {
+                val folder = applicationContext.noBackupFilesDir
+                MainScreen(
+                    viewModel { LiveViewModel(CredentialStore(File(folder, "source"), SavedSource.serializer())) },
+                    viewModel { DayViewModel(CredentialStore(File(folder, "diary"), DiaryLogin.serializer())) },
+                )
             }
         }
     }
 }
 
-private enum class Tab(val label: String, val icon: Int) {
-    LIVE("Canlı", R.drawable.ic_live),
-    DAILY("Günlük", R.drawable.ic_daily),
+private enum class Tab(val label: String, val icon: ImageVector) {
+    LIVE("Canlı", Icons.live),
+    DAILY("Günlük", Icons.list),
 }
 
-/** Gerçek sensör verisi ile sentetik günlük ayrı sekmelerdedir; birbirine karışmaz. */
+/** Canlı sensör verisi ile günlük ayrı sekmelerdedir; birbirine karışmaz. */
 @Composable
-fun MainScreen(live: LiveViewModel, daily: @Composable () -> Unit) {
+fun MainScreen(live: LiveViewModel, diary: DayViewModel) {
     var tab by rememberSaveable { mutableStateOf(if (live.login != null) Tab.LIVE else Tab.DAILY) }
     val states = rememberSaveableStateHolder()
-    // Giriş formu açıkken sekmeler gizlenir; klavyeye yer kalır.
-    val showTabs = tab != Tab.LIVE || !live.signingIn
+    // Form açıkken sekmeler gizlenir; klavyeye yer kalır.
+    val showTabs = if (tab == Tab.LIVE) !live.signingIn else !diary.formOpen
     Column {
         Box(Modifier.weight(1f).then(if (showTabs) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
-            states.SaveableStateProvider(tab) { if (tab == Tab.LIVE) LiveScreen(live) else daily() }
+            states.SaveableStateProvider(tab) { if (tab == Tab.LIVE) LiveScreen(live) else DailyScreen(diary) }
         }
-        if (showTabs) NavigationBar {
-            Tab.entries.forEach {
-                NavigationBarItem(
-                    selected = tab == it, onClick = { tab = it },
-                    icon = { Icon(painterResource(it.icon), contentDescription = null) }, label = { Text(it.label) },
-                )
-            }
+        if (showTabs) TabBar(
+            tab, { tab = it },
+            // Günlük açılamadıysa canlı sekmedeki düğme, nedenini gösteren günlük sekmesine götürür.
+            canAdd = if (tab == Tab.LIVE) diary.state !is DayState.Loading else diary.state is DayState.Loaded,
+        ) {
+            diary.add(today = tab == Tab.LIVE)
+            tab = Tab.DAILY
+        }
+    }
+}
+
+@Composable
+private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, canAdd: Boolean, onAdd: () -> Unit) {
+    @Composable
+    fun RowScope.Item(tab: Tab) {
+        val color = if (tab == selected) Tint.accent else Tint.muted
+        Column(
+            Modifier.weight(1f).clip(ControlShape).selectable(tab == selected, role = Role.Tab) { onSelect(tab) }.heightIn(min = 52.dp),
+            Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
+        ) {
+            Icon(tab.icon, null, Modifier.size(22.dp), color)
+            Text(tab.label, color = color, style = Type.tab)
+        }
+    }
+    Column(Modifier.background(Tint.surface)) {
+        HorizontalDivider(color = Tint.line)
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Item(Tab.LIVE)
+            FilledIconButton(
+                onAdd, Modifier.size(58.dp), canAdd, RoundedCornerShape(20.dp),
+                IconButtonDefaults.filledIconButtonColors(Tint.accent, Tint.onAccent, Tint.line, Tint.muted),
+            ) { Icon(Icons.plus, "Kayıt ekle", Modifier.size(26.dp)) }
+            Item(Tab.DAILY)
         }
     }
 }

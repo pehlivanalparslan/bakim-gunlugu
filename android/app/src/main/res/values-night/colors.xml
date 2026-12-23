@@ -1,0 +1,21 @@
+<resources>
+    <color name="background">#0A1419</color>
+    <color name="surface">#14222A</color>
+    <color name="text">#EAF1F4</color>
+    <color name="text_muted">#9FB2BC</color>
+    <color name="line">#2A3C46</color>
+    <color name="accent">#5FCBDB</color>
+    <color name="on_accent">#05222A</color>
+    <color name="accent_soft">#17343D</color>
+    <color name="glucose">#35A9BA</color>
+    <color name="glucose_band">#10303A</color>
+    <color name="insulin">#9A86F0</color>
+    <color name="insulin_basal">#6A57B8</color>
+    <color name="insulin_soft">#2A2548</color>
+    <color name="meal">#D08327</color>
+    <color name="meal_soft">#3B2A15</color>
+    <color name="notice_background">#3A2D0E</color>
+    <color name="notice_text">#F6D78D</color>
+    <color name="segment_track">#14222A</color>
+    <color name="segment_selected">#33505E</color>
+</resources>
