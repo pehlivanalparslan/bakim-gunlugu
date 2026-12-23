@@ -1,0 +1,176 @@
+package org.bakimgunlugu;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.bakimgunlugu.Model.Event;
+import org.bakimgunlugu.Model.Source;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Pompa ve Loop kayıtlarının şifreli veritabanı. Her satır bir kaynağın bir günüdür. */
+@Repository
+class PumpEvents {
+    /** Loop bolusu verilmeye başlarken istenen miktarla yazar, bitince düzeltir. Bu süre dolmadan okunan miktar kesin sayılmaz. */
+    private static final Duration SETTLED_AFTER = Duration.ofMinutes(15);
+
+    /** İstemcinin gönderdiği aralık; kaynağın o aralıktaki eski kayıtlarının yerine geçer. */
+    record Batch(Source source, OffsetDateTime from, OffsetDateTime to, List<Item> events) {
+        private static final Duration MAX_LENGTH = Duration.ofDays(8);
+        /** Telefonun saati biraz ileri olabilir. */
+        private static final Duration CLOCK_SKEW = Duration.ofMinutes(5);
+        private static final int MAX_EVENTS = 10_000;
+
+        void check(Instant now) {
+            require(source != null && source.kind() != null && List.of("pump", "loop").contains(source.kind()), "Kaynak türü pump veya loop olmalı");
+            require(isText(source.name(), 50), "Kaynak adı 1 ile 50 karakter arasında olmalı");
+            require(from != null && to != null && from.isBefore(to), "from ve to gerekli; from daha önce olmalı");
+            require(Duration.between(from, to).compareTo(MAX_LENGTH) <= 0, "Aralık en çok 8 gün olabilir");
+            require(!to.toInstant().isAfter(now.plus(CLOCK_SKEW)), "Aralık gelecekte bitemez");
+            require(events != null && events.size() <= MAX_EVENTS, "Kayıt listesi gerekli, en çok 10000 kayıt olabilir");
+            var ids = new HashSet<String>();
+            for (var e : events) {
+                require(e != null && isText(e.id, 200) && ids.add(e.id), "Her kaydın ayrı bir kimliği olmalı");
+                e.check(from, to);
+            }
+        }
+    }
+
+    /** Gönderilen kayıt. Bilinmeyen miktar gönderilmez; sıfır, "hiç verilmedi" demektir. */
+    record Item(String id, String delivery, OffsetDateTime at, OffsetDateTime endsAt, Double requestedUnits, Double deliveredUnits, Double rateUnitsPerHour) {
+        private void check(OffsetDateTime from, OffsetDateTime to) {
+            require(at != null && !at.isBefore(from) && at.isBefore(to), "Kayıt zamanı from ile to arasında olmalı");
+            require(delivery != null && List.of("bolus", "microbolus", "basal").contains(delivery), "delivery bolus, microbolus veya basal olmalı");
+            require(inRange(requestedUnits) && inRange(deliveredUnits) && inRange(rateUnitsPerHour), "Miktar 0 ile 100 arasında olmalı");
+            var basal = "basal".equals(delivery);
+            require(basal || endsAt == null && rateUnitsPerHour == null, "Bitiş ve hız yalnız bazalda olur");
+            require(endsAt == null || !endsAt.isBefore(at) && Duration.between(at, endsAt).compareTo(Duration.ofDays(1)) <= 0,
+                    "Bazal başladıktan sonra, en çok 24 saat içinde bitmeli");
+        }
+
+        private static boolean inRange(Double value) {
+            return value == null || value >= 0 && value <= 100;
+        }
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Stored(String id, String delivery, String at, String readAt, String endsAt, Double requested, Double delivered, Double rate) {
+        /** Miktarı kesinleştikten sonra okunan ve değişmeyen kayıt yeniden yazılmaz. */
+        private boolean sameAs(Stored next) {
+            return settled() && equals(new Stored(next.id, next.delivery, next.at, readAt, next.endsAt, next.requested, next.delivered, next.rate));
+        }
+
+        private boolean settled() {
+            return !CareRules.instant(readAt).isBefore(CareRules.instant(at).plus(SETTLED_AFTER));
+        }
+    }
+
+    record Payload(Source source, String day, List<Stored> events) {}
+
+    private record Key(Source source, LocalDate day) {}
+
+    private record Row(String id, List<Stored> events) {}
+
+    private final JdbcClient db;
+    private final Seal seal;
+    private final JsonMapper json;
+    private final TransactionTemplate transaction;
+    private final Map<Key, Row> days = new HashMap<>();
+
+    PumpEvents(JdbcClient db, Seal seal, JsonMapper json, TransactionTemplate transaction) {
+        this.db = db;
+        this.seal = seal;
+        this.json = json;
+        this.transaction = transaction;
+        db.sql("SELECT id, payload FROM sealed_insulin_day").query((row, n) -> {
+            var id = row.getString("id");
+            var payload = json.readValue(seal.open(id, row.getBytes("payload")), Payload.class);
+            return days.put(new Key(payload.source, LocalDate.parse(payload.day)), new Row(id, payload.events));
+        }).list();
+    }
+
+    List<Event> all() {
+        var result = new ArrayList<Event>();
+        days.forEach((key, row) -> row.events.forEach(e -> result.add(event(key.source, e))));
+        return result;
+    }
+
+    /** Kaynakta düzeltilen kayıt burada da düzelir, silinen silinir. Bir şey değişmediyse false döner. */
+    boolean replace(Batch batch, Instant now) {
+        var from = batch.from.toInstant();
+        var to = batch.to.toInstant();
+        var arrived = batch.events.stream().map(e -> stored(e, now)).collect(Collectors.groupingBy(e -> CareRules.day(e.at)));
+        var changed = new HashMap<Key, Row>();
+        var last = to.minusNanos(1).atOffset(CareRules.TURKEY).toLocalDate();
+        for (var day = from.atOffset(CareRules.TURKEY).toLocalDate(); !day.isAfter(last); day = day.plusDays(1)) {
+            var key = new Key(batch.source, day);
+            var row = days.getOrDefault(key, new Row(UUID.randomUUID().toString(), List.of()));
+            var old = row.events.stream().collect(Collectors.toMap(Stored::id, e -> e));
+            var next = new ArrayList<Stored>();
+            for (var e : row.events) {
+                var at = CareRules.instant(e.at);
+                if (at.isBefore(from) || !at.isBefore(to)) next.add(e);
+            }
+            for (var e : arrived.getOrDefault(day, List.of())) {
+                next.removeIf(kept -> kept.id.equals(e.id));
+                var before = old.get(e.id);
+                next.add(before != null && before.sameAs(e) ? before : e);
+            }
+            if (!next.equals(row.events)) changed.put(key, new Row(row.id, List.copyOf(next)));
+        }
+        if (changed.isEmpty()) return false;
+        // Ya bütün günler yazılır ya hiçbiri; bellekteki liste ancak yazma bitince değişir.
+        transaction.executeWithoutResult(status -> changed.forEach(this::write));
+        days.putAll(changed);
+        return true;
+    }
+
+    private void write(Key key, Row row) {
+        var payload = new Payload(key.source, key.day.toString(), row.events);
+        db.sql("INSERT INTO sealed_insulin_day (id, payload) VALUES (:id, :payload) ON CONFLICT (id) DO UPDATE SET payload = excluded.payload")
+                .param("id", row.id).param("payload", seal.close(row.id, json.writeValueAsBytes(payload))).update();
+    }
+
+    private static Stored stored(Item e, Instant now) {
+        return new Stored(e.id, e.delivery, iso(e.at), CareRules.iso(now), iso(e.endsAt), e.requestedUnits, e.deliveredUnits, e.rateUnitsPerHour);
+    }
+
+    private static String iso(OffsetDateTime time) {
+        return time == null ? null : CareRules.iso(time.toInstant());
+    }
+
+    private static Event event(Source source, Stored e) {
+        // Kimlik adreste de kullanılır; kaynağın kimliğinde "/" gibi karakterler olabilir.
+        var id = UUID.nameUUIDFromBytes((source.kind() + "\n" + source.name() + "\n" + e.id).getBytes(StandardCharsets.UTF_8)).toString();
+        var bolus = !"basal".equals(e.delivery);
+        var pending = bolus && !e.settled();
+        var requested = e.requested == null && pending ? e.delivered : e.requested;
+        var delivered = pending ? null : e.delivered;
+        var status = pending ? "started" : bolus && delivered != null && requested != null && delivered < requested ? "partial" : "completed";
+        return new Event("insulin", id, e.id, source, e.at, e.readAt, "verified", "U", null, null, null,
+                e.delivery, status, requested, delivered, null, e.rate, e.endsAt,
+                null, null, null, null, null, null, null, null);
+    }
+
+    private static boolean isText(String value, int max) {
+        return value != null && !value.isBlank() && value.length() <= max;
+    }
+
+    private static void require(boolean valid, String message) {
+        if (!valid) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+    }
+}

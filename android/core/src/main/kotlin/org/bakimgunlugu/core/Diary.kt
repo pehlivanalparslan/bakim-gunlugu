@@ -26,6 +26,8 @@ interface Diary {
     fun saveEntry(id: String, entry: Entry)
     fun deleteEntry(id: String)
     fun setSeparate(id: String, otherId: String, separate: Boolean)
+    /** Yinelenebilir; aynı liste ikinci kez gönderilince bir şey değişmez. */
+    fun savePumpEvents(events: PumpEvents)
 }
 
 enum class DiaryProblem { SIGNED_OUT, WRONG_PASSWORD, OTHER }
@@ -119,6 +121,11 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null)
         val path = "insulin/${pathPart(id)}/separate-from/${pathPart(otherId)}"
         val reply = send(if (separate) "PUT" else "DELETE", path, null, OFFLINE)
         if (reply.status != 204) fail(reply, UNEXPECTED)
+    }
+
+    override fun savePumpEvents(events: PumpEvents) {
+        val reply = send("PUT", "pump-events", json.encodeToString(PumpEvents.serializer(), events), OFFLINE)
+        if (reply.status != 204) fail(reply, UNEXPECTED, "İnsülin kayıtları günlüğe aktarılamadı: ")
     }
 
     private fun fail(reply: Reply, message: String, prefix: String = ""): Nothing {

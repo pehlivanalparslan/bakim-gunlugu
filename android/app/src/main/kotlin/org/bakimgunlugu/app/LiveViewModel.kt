@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import java.time.Duration
 import java.time.Instant
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -14,6 +15,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.bakimgunlugu.core.GlucoseReading
 import org.bakimgunlugu.core.GlucoseSource
+import org.bakimgunlugu.core.InsulinLog
+import org.bakimgunlugu.core.InsulinSource
 import org.bakimgunlugu.core.LibreLogin
 import org.bakimgunlugu.core.NightscoutLogin
 import org.bakimgunlugu.core.SavedSource
@@ -47,6 +50,17 @@ class LiveViewModel(
         private set
     private var failures = 0
 
+    val readsInsulin get() = source is InsulinSource
+    /** Son okunan insülin kayıtları; telefona yazılmaz. */
+    var insulin by mutableStateOf<InsulinLog?>(null)
+        private set
+    var insulinReadAt by mutableStateOf<Instant?>(null)
+        private set
+    /** Şeker okunurken insülin okunamayabilir; ayrı gösterilir. */
+    var insulinError by mutableStateOf<SourceError?>(null)
+        private set
+    var showInsulin by mutableStateOf(false)
+
     var signingIn by mutableStateOf(false)
         private set
     var busy by mutableStateOf(false)
@@ -71,6 +85,10 @@ class LiveViewModel(
         error = null
         loaded = false
         failures = 0
+        insulin = null
+        insulinReadAt = null
+        insulinError = null
+        showInsulin = false
     }
 
     fun openSignIn() {
@@ -138,9 +156,31 @@ class LiveViewModel(
         return true
     }
 
+    /** Elle yenileme: insülin de beklemeden yeniden okunur. */
     fun refreshNow() {
-        viewModelScope.launch { refresh() }
+        viewModelScope.launch {
+            refresh()
+            refreshInsulin()
+        }
     }
+
+    private suspend fun refreshInsulin() {
+        val current = source as? InsulinSource ?: return
+        if (error?.needsSignIn == true) return
+        try {
+            val latest = withContext(io) { current.insulin(DAY_MINUTES) }
+            if (current !== source) return
+            insulin = latest
+            insulinReadAt = Instant.now()
+            insulinError = null
+        } catch (e: SourceException) {
+            if (current === source) insulinError = e.error
+        }
+    }
+
+    /** İnsülin 5 dakikada bir okunur. İzin verilmediyse kendiliğinden yeniden denenmez. */
+    private val insulinDue get() = insulinError?.needsSignIn != true &&
+        insulinReadAt.let { it == null || Duration.between(it, Instant.now()) > Duration.ofMinutes(4) }
 
     private suspend fun refresh() {
         val current = source ?: return
@@ -176,6 +216,7 @@ class LiveViewModel(
     suspend fun poll() {
         while (source != null && error?.needsSignIn != true) {
             refresh()
+            if (insulinDue) refreshInsulin()
             delay(nextPoll(readings.lastOrNull()?.time, Instant.now(), failures).toMillis())
         }
     }

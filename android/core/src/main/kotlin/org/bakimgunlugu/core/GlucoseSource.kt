@@ -12,7 +12,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 // Ekran yalnız bu dosyadaki tipleri bilir. Yeni sağlayıcı için: Vendor ve SourceLogin'e birer seçenek,
-// GlucoseSource'u uygulayan bir istemci ve giriş formunda alanları eklenir. iOS'taki karşılığı: GlucoseSource.swift.
+// GlucoseSource'u uygulayan bir istemci ve giriş formunda alanları eklenir. Kaynak insülin de veriyorsa istemci
+// InsulinSource'u da uygular (Insulin.kt). iOS'taki karşılığı: GlucoseSource.swift.
 
 enum class Vendor(
     val title: String,
