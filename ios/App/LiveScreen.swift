@@ -101,23 +101,37 @@ private struct LiveChart: View {
     let readings: [GlucoseReading]
     let now: Date
     let hours: Int
+    @State private var position: Date
+
+    init(readings: [GlucoseReading], now: Date, hours: Int) {
+        self.readings = readings
+        self.now = now
+        self.hours = hours
+        _position = State(initialValue: Self.newest(now))
+    }
+
+    /// Son nokta kenara yapışmasın diye sağda 10 dakika pay kalır.
+    private static func end(_ now: Date) -> Date { now.addingTimeInterval(600) }
+    private static func newest(_ now: Date) -> Date { end(now).addingTimeInterval(-visibleChartSeconds) }
 
     var body: some View {
-        Chart(readings, id: \.time) { reading in
-            // Noktalar birleştirilmez; veri boşluğu çizgiyle dolmaz.
-            PointMark(x: .value("Saat", reading.time), y: .value("mg/dL", reading.mgdl))
-                .symbolSize(12)
-                .accessibilityLabel(formatClock(reading.time))
-                .accessibilityValue(reading.valueText)
+        Chart(Array(zip(readings, chartSegments(readings.map(\.time)))), id: \.0.time) { reading, segment in
+            SensorMarks(time: reading.time, value: reading.mgdl, segment: segment, valueText: reading.valueText)
         }
-        // Kenardaki saat etiketi kesilmesin diye iki yanda pay bırakılır.
-        .chartXScale(domain: now.addingTimeInterval(-Double(hours) * 3600)...now, range: .plotDimension(padding: 18))
+        .chartXScale(domain: now.addingTimeInterval(-Double(hours) * 3600)...Self.end(now))
         .chartYScale(domain: 0...420)
         .chartXAxis {
-            AxisMarks(values: .stride(by: .hour, count: hours / 4)) { mark in
+            AxisMarks(values: .stride(by: .hour)) { mark in
                 AxisGridLine()
                 AxisValueLabel(anchor: .top) { if let time = mark.as(Date.self) { Text(formatClock(time)) } }
             }
+        }
+        .chartScrollableAxes(.horizontal)
+        .chartXVisibleDomain(length: visibleChartSeconds)
+        .chartScrollPosition(x: $position)
+        // Kişi geçmişe kaydırmadıysa grafik zamanla birlikte ilerler.
+        .onChange(of: now) { old, new in
+            if position >= Self.newest(old).addingTimeInterval(-600) { position = Self.newest(new) }
         }
         .frame(height: 200)
     }

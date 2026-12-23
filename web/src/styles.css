@@ -17,10 +17,11 @@ button[aria-pressed="true"] { background: #1c5cab; border-color: #1c5cab; color:
 .gap { font-size: .85rem; background: #fff4d6; border-radius: .25rem; padding: .25rem; }
 .legend { display: flex; flex-wrap: wrap; gap: 1rem; }
 .sensor { color: #2a78d6; } .stick { color: #eb6834; }
-svg { display: block; touch-action: pan-y; }
+svg { display: block; touch-action: pan-x pan-y; }
+.chart { display: flex; } .chart > svg { flex: none; } .scroll { flex: 1; min-width: 0; overflow-x: auto; }
 svg text { font-size: 12px; fill: #55585e; }
 .grid { stroke: #d5d8de; } .cursor { stroke: #55585e; }
-.line { fill: none; stroke: #2a78d6; stroke-width: 2; stroke-linejoin: round; }
+.line { fill: none; stroke: #2a78d6; stroke-width: 1.5; stroke-linejoin: round; }
 .dot { fill: #2a78d6; } .diamond { fill: #eb6834; stroke: #fff; stroke-width: 2; }
 ul { list-style: none; padding: 0; display: grid; gap: .6rem; }
 .row { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; color: inherit; border: 0; }
