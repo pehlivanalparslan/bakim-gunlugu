@@ -52,7 +52,7 @@ class LiveScreenTest {
     @get:Rule val folder = TemporaryFolder()
 
     private val file by lazy { File(folder.root, "source") }
-    private val store by lazy { CredentialStore(file) { SecretKeySpec(ByteArray(32) { 7 }, "AES") } }
+    private val store by lazy { CredentialStore(file, SavedSource.serializer()) { SecretKeySpec(ByteArray(32) { 7 }, "AES") } }
     private val asked = mutableListOf<SourceLogin>()
     private var reply: (SourceLogin) -> List<GlucoseReading> = { login ->
         if ((login as? DexcomLogin)?.password == "yanlis") throw SourceException(SourceError.BAD_LOGIN)
@@ -227,7 +227,7 @@ class LiveScreenTest {
 
     @Test fun `kayıt bozuksa veya anahtar değiştiyse giriş istenir`() {
         store.save(SavedSource(dexcom))
-        assertNull(CredentialStore(file) { SecretKeySpec(ByteArray(32) { 8 }, "AES") }.load())
+        assertNull(CredentialStore(file, SavedSource.serializer()) { SecretKeySpec(ByteArray(32) { 8 }, "AES") }.load())
         file.writeBytes(byteArrayOf(1, 2, 3))
         assertNull(store.load())
     }

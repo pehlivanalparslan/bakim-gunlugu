@@ -17,6 +17,8 @@ private val clock = DateTimeFormatter.ofPattern("HH:mm")
 
 private fun local(iso: String) = OffsetDateTime.parse(iso).withOffsetSameInstant(turkey)
 
+fun instantOf(iso: String): Instant = OffsetDateTime.parse(iso).toInstant()
+fun turkeyDay(time: Instant): String = time.atOffset(turkey).toLocalDate().toString()
 fun formatTime(iso: String): String = local(iso).format(clock)
 fun formatDateTime(iso: String) = local(iso).let { "${it.dayOfMonth} ${months[it.monthValue - 1]} ${formatTime(iso)}" }
 /** Canlı ölçümün saati, telefonun saat diliminde. */
@@ -70,6 +72,10 @@ private fun insulinTitle(e: CareEvent) = when {
     e.delivery == "bolus" && e.source.kind == "manual" -> "Elle girilen bolus"
     else -> deliveries[e.delivery].orEmpty()
 }
+
+/** Kaydetme sonrası gösterilen cümle; kaydın sunucuda durduğu gibi. */
+fun savedText(e: CareEvent) = describe(e).let { "Kaydedildi: ${formatDateTime(e.effectiveAt)}, ${it.title}, ${it.value}." } +
+    if (e.possibleDuplicateOf != null) " Başka bir dozun kopyası olabileceği için toplama katılmadı. Ayrı bir dozsa listeden kaydı açıp onaylayın." else ""
 
 private fun describe(e: CareEvent): Row {
     val time = if (e.carriedOver == true) formatDateTime(e.effectiveAt) else formatTime(e.effectiveAt)

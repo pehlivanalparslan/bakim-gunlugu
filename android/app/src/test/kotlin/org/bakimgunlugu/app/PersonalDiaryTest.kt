@@ -1,0 +1,256 @@
+package org.bakimgunlugu.app
+
+import android.graphics.Bitmap
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import java.io.File
+import java.time.Instant
+import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.Dispatchers
+import org.bakimgunlugu.core.CareEvent
+import org.bakimgunlugu.core.DayView
+import org.bakimgunlugu.core.DiaryException
+import org.bakimgunlugu.core.DiaryLogin
+import org.bakimgunlugu.core.DiaryProblem
+import org.bakimgunlugu.core.Entry
+import org.bakimgunlugu.core.Gap
+import org.bakimgunlugu.core.Source
+import org.bakimgunlugu.core.Summary
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+private const val PASSWORD = "uzun deneme sifresi"
+private const val CODE = "ABCDEFGHJKLMNP23"
+private val signedOut get() = DiaryException(DiaryProblem.SIGNED_OUT, "Oturum kapandı. Yeniden giriş yapın.")
+
+/** Bellekteki sahte günlük sunucusu; oturum her bağlantıda ayrıdır. */
+private class Server {
+    val entries = linkedMapOf<String, Entry>()
+    var sessions = mutableSetOf<Any>()
+    var password = PASSWORD
+    var signIns = 0
+    var loseReply = false
+
+    fun open() = object : FakeDiary() {
+        private fun check() { if (this !in sessions) throw signedOut }
+        override fun signIn(password: String) {
+            signIns++
+            if (password != this@Server.password) throw DiaryException(DiaryProblem.WRONG_PASSWORD, "Şifre yanlış.")
+            sessions += this
+        }
+        override fun signOut() { sessions -= this }
+        override fun day(day: String): DayView {
+            check()
+            val date = if (day == "today") "2026-12-23" else day
+            val bolus = entries.values.mapNotNull { it.units }.takeIf { it.isNotEmpty() }?.sum()
+            return DayView(date, "2026-12-23", "2026-12-23T18:30:00+03:00", Summary(total = bolus, bolus = bolus, gaps = listOf(Gap("BASAL_HOLE"))), entries.filter { it.value.effectiveAt.startsWith(date) }.map { (id, e) ->
+                CareEvent(e.type, id, id, Source("manual", "Elle giriş"), e.effectiveAt, e.effectiveAt, "verified", value = e.glucoseMgDl?.toInt(),
+                    name = e.mealName, consumedCarbsG = e.carbsG, delivery = if (e.type == "insulin") "bolus" else null,
+                    status = if (e.type == "insulin") "completed" else null, deliveredUnits = e.units, countedUnits = e.units, editable = true)
+            })
+        }
+        override fun saveEntry(id: String, entry: Entry) {
+            check()
+            entries[id] = entry
+            if (loseReply) throw DiaryException(DiaryProblem.OTHER, "Kaydedildiği doğrulanamadı.")
+        }
+        override fun deleteEntry(id: String) {
+            check()
+            entries -= id
+        }
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w400dp-h1400dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class PersonalDiaryTest {
+    @get:Rule val compose = createComposeRule()
+    @get:Rule val folder = TemporaryFolder()
+
+    private val server = Server()
+    private val store by lazy { CredentialStore(File(folder.root, "diary"), DiaryLogin.serializer()) { SecretKeySpec(ByteArray(32) { 7 }, "AES") } }
+    private var model by mutableStateOf<DayViewModel?>(null)
+
+    private fun newModel() = DayViewModel(store, object : FakeDiary() { override fun day(day: String) = expected("2026-12-23") },
+        makeDiary = { server.open() }, clock = { Instant.parse("2026-12-23T15:30:20Z") }, io = Dispatchers.Unconfined)
+
+    private fun start() {
+        model = newModel()
+        compose.setContent { MaterialTheme(colorScheme = lightColorScheme()) { model?.let { key(it) { DailyScreen(it) } } } }
+    }
+
+    private fun restart() {
+        compose.runOnIdle { model = newModel() }
+        compose.waitForIdle()
+    }
+
+    private fun shows(text: String) = compose.onAllNodesWithText(text, substring = true).onFirst().assertExists()
+    private fun hides(text: String) = compose.onAllNodesWithText(text, substring = true).assertCountEquals(0)
+    private fun click(text: String) {
+        compose.onNode(hasText(text, substring = true) and hasClickAction() and hasSetTextAction().not()).performClick()
+        compose.waitForIdle()
+    }
+    private fun type(label: String, text: String) {
+        compose.onNode(hasText(label, substring = true) and hasSetTextAction()).performTextReplacement(text)
+        compose.waitForIdle()
+    }
+    private fun open(spoken: String) {
+        compose.onNode(hasClickAction() and hasAnyDescendant(hasContentDescription(spoken, substring = true)), useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+    }
+
+    private fun connect(keep: Boolean = false) {
+        click("Kişisel günlüğe bağlan")
+        type("Adres", "192.168.1.20")
+        type("Güvenlik kodu", "abcd-efgh-jklm-np23")
+        type("Günlüğün şifresi", PASSWORD)
+        if (keep) click("Şifreyi bu telefonda sakla")
+        click("Bağlan")
+        shows("Kişisel günlük. Saat: 23 Aralık 18:30")
+    }
+
+    @Test fun `bağlanır, öğün, şeker ve insülin ekler`() {
+        start()
+        shows("Sentetik örnek veri")
+        click("Kişisel günlüğe bağlan")
+        capture("gunluk-baglan.png")
+        click("Vazgeç")
+        connect()
+        hides("Sentetik")
+        assertEquals(DiaryLogin("192.168.1.20:8443", CODE), store.load())
+
+        click("+ Kayıt ekle")
+        shows("Saat: 18:30")
+        click("Kaydet")
+        shows("Ne yendiğini yazın.")
+        type("Ne yendi?", "Mercimek çorbası")
+        type("Karbonhidrat", "22,5")
+        capture("gunluk-kayit-formu.png")
+        click("Kaydet")
+        shows("Kaydedildi: 23 Aralık 18:30, Öğün: Mercimek çorbası, 22,5 g karbonhidrat.")
+
+        click("+ Kayıt ekle")
+        click("Şeker")
+        type("Parmak ucu", "112")
+        click("Kaydet")
+        click("+ Kayıt ekle")
+        click("İnsülin")
+        type("Verilen doz", "2,5")
+        click("Kaydet")
+        shows("Kaydedildi: 23 Aralık 18:30, Elle girilen bolus, 2,5 ünite verildi.")
+        capture("gunluk-kisisel.png")
+        assertEquals(listOf(
+            Entry("meal", "2026-12-23T18:30:00+03:00", mealName = "Mercimek çorbası", carbsG = 22.5),
+            Entry("fingerstick", "2026-12-23T18:30:00+03:00", glucoseMgDl = 112.0),
+            Entry("insulin", "2026-12-23T18:30:00+03:00", units = 2.5),
+        ), server.entries.values.toList())
+    }
+
+    @Test fun `kaydı düzeltir ve siler`() {
+        server.entries["a"] = Entry("insulin", "2026-12-23T12:00:00+03:00", units = 2.0)
+        start()
+        connect()
+        open("12:00, Elle girilen bolus")
+        click("Düzelt veya sil")
+        type("Verilen doz", "3")
+        click("Kaydet")
+        assertEquals(mapOf("a" to Entry("insulin", "2026-12-23T12:00:00+03:00", units = 3.0)), server.entries.toMap())
+        open("12:00, Elle girilen bolus, 3 ünite")
+        click("Düzelt veya sil")
+        click("Kaydı sil")
+        assertEquals(1, server.entries.size)
+        click("Evet, sil")
+        shows("Kayıt silindi.")
+        assertEquals(0, server.entries.size)
+    }
+
+    @Test fun `yanıt kaybolunca yeniden kaydetmek ikinci kayıt oluşturmaz`() {
+        start()
+        connect()
+        click("+ Kayıt ekle")
+        type("Ne yendi?", "Elma")
+        server.loseReply = true
+        click("Kaydet")
+        shows("Kaydedildiği doğrulanamadı")
+        server.loseReply = false
+        click("Kaydet")
+        shows("Kaydedildi:")
+        assertEquals(1, server.entries.size)
+    }
+
+    @Test fun `oturum kapanınca yazılanlar kaybolmaz`() {
+        start()
+        connect()
+        click("+ Kayıt ekle")
+        type("Ne yendi?", "Elma")
+        server.sessions.clear()
+        click("Kaydet")
+        shows("Oturum kapandı")
+        shows("Yazdığınız kayıt henüz kaydedilmedi")
+        type("Günlüğün şifresi", "yanlış şifre")
+        click("Giriş yap")
+        shows("Şifre yanlış.")
+        type("Günlüğün şifresi", PASSWORD)
+        click("Giriş yap")
+        shows("Elma")
+        click("Kaydet")
+        assertEquals("Elma", server.entries.values.single().mealName)
+    }
+
+    @Test fun `saklanmayan şifre yeniden sorulur, saklanan sorulmaz`() {
+        start()
+        connect()
+        restart()
+        shows("Sunucu: 192.168.1.20:8443")
+        hides("Teyitli insülin")
+        type("Günlüğün şifresi", PASSWORD)
+        click("Şifreyi bu telefonda sakla")
+        click("Giriş yap")
+        restart()
+        shows("Kişisel günlük. Saat")
+
+        // Şifre değiştiyse eskisi yalnız bir kez denenir; sunucu girişi kilitlemesin.
+        server.password = "yeni şifre"
+        server.sessions.clear()
+        val before = server.signIns
+        restart()
+        shows("Şifre yanlış.")
+        assertEquals(before + 1, server.signIns)
+        assertNull(store.load()!!.password)
+    }
+
+    @Test fun `çıkış şifreyi, bağlantıyı kaldırmak her şeyi siler`() {
+        start()
+        connect(keep = true)
+        assertEquals(PASSWORD, store.load()!!.password)
+        click("Çıkış yap")
+        assertEquals(0, server.sessions.size)
+        assertEquals(DiaryLogin("192.168.1.20:8443", CODE), store.load())
+        hides("Teyitli insülin")
+        click("Bağlantıyı kaldır")
+        click("Kaldır")
+        shows("Sentetik örnek veri")
+        assertNull(store.load())
+    }
+
+    private fun capture(name: String) {
+        val image = compose.onRoot().captureToImage().asAndroidBitmap()
+        File("build/screenshots").apply { mkdirs() }.resolve(name).outputStream()
+            .use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}
