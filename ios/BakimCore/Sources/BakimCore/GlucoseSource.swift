@@ -65,7 +65,7 @@ public protocol GlucoseSource: AnyObject, Sendable {
     func readings(minutes: Int) async throws -> [GlucoseReading]
 }
 
-public enum SourceError: Error, Equatable, Sendable {
+public enum SourceError: String, Error, Codable, Sendable {
     /// Hesap kilitlenmesin diye kendiliğinden yeniden denenmez.
     case badLogin
     case locked
@@ -86,8 +86,8 @@ public enum SourceError: Error, Equatable, Sendable {
     }
 }
 
-public struct GlucoseReading: Equatable, Sendable {
-    public enum Trend: Sendable {
+public struct GlucoseReading: Codable, Equatable, Sendable {
+    public enum Trend: String, Codable, Sendable {
         case doubleUp, up, slightUp, flat, slightDown, down, doubleDown
 
         /// Dexcom ve Nightscout aynı yön adlarını kullanır. Hesaplanamayan yön nil olur.
@@ -132,6 +132,12 @@ public struct GlucoseReading: Equatable, Sendable {
     public let time: Date
     public let mgdl: Int
     public let trend: Trend?
+
+    public init(time: Date, mgdl: Int, trend: Trend?) {
+        self.time = time
+        self.mgdl = mgdl
+        self.trend = trend
+    }
 
     /// Sensör 40–400 dışında sayı vermez; kaynaklar bu durumda 39 ve 401 gönderir.
     public var valueText: String {

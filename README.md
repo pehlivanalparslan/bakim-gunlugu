@@ -43,8 +43,11 @@ Simülatör `localhost:8080` adresini kullanır.
 ### Canlı şeker
 
 "Canlı" sekmesinde kullanıcı verinin geleceği kaynağı seçer. Telefon kaynağa doğrudan bağlanır; giriş
-bilgisi ve ölçümler bizim arka uca gitmez. Giriş bilgisi yalnız iOS anahtar zincirinde durur, ölçümler
-saklanmaz. Uygulama açıkken yenilenir.
+bilgisi ve ölçümler bizim arka uca gitmez. Giriş bilgisi ve son ölçüm yalnız iOS anahtar zincirinde durur.
+
+Uygulama açıkken yeni ölçüm yaklaşık 5 dakikada bir gelir. Kilit ekranı bileşeni kendisi yenilenir, ama
+sıklığına iOS karar verir ve değer gecikebilir; bu yüzden ölçüm saatini yazar, 15 dakikadan eski değeri
+"Güncel değil" olarak gösterir.
 
 | Kaynak | Bağlantı |
 |---|---|
@@ -87,4 +90,4 @@ GitHub Actions'taki `iOS` işinde çalışır.
 | Spring | Sözleşme testleri | Yük, güvenlik |
 | Web | Birim testleri; Chromium'da arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
 | Android | APK derlemesi, lint, Robolectric ekran testleri | Emülatör ve gerçek cihaz, TalkBack |
-| iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 5 arayüz testi (gün değiştirme, filtreler, kayıt açma, bekleyen bolus, sahte Dexcom sunucusuyla canlı şeker); iPhone ve iPad görüntüleri | Gerçek Dexcom ve Nightscout hesabı, gerçek cihaz, VoiceOver, grafiğe dokunma |
+| iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 5 arayüz testi (gün değiştirme, filtreler, kayıt açma, bekleyen bolus, sahte Dexcom sunucusuyla canlı şeker); kilit ekranı görünümlerinin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom ve Nightscout hesabı, kilit ekranında çalışma ve yenilenme sıklığı, gerçek cihaz, VoiceOver, grafiğe dokunma |

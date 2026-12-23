@@ -64,9 +64,11 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" ios/build/Build/Products/Debug-iphonesimulator/BakimGunlugu.app
           shot ipad large
-          # Canlı ekranın görüntüsü arayüz testinden gelir (sahte sunucu).
+          # Canlı ekran ve kilit ekranı görüntüleri testlerden gelir (sahte veri).
           xcrun xcresulttool export attachments --path uitest.xcresult --output-path attachments
-          cp "attachments/$(jq -r '[.[].attachments[] | select(.suggestedHumanReadableName | startswith("canli"))][0].exportedFileName' attachments/manifest.json)" shots/canli.png
+          for name in canli kilit; do
+            cp "attachments/$(jq -r --arg n "$name" '[.[].attachments[] | select(.suggestedHumanReadableName | startswith($n))][0].exportedFileName' attachments/manifest.json)" "shots/$name.png"
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: ios-ekran-goruntuleri

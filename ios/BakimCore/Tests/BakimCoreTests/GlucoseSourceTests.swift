@@ -141,3 +141,50 @@ private let expired = (#"{"Code":"SessionIdNotFound","Message":"x"}"#, 500)
         #expect(!login.account.contains("gizli"))
     }
 }
+
+private final class StubSource: GlucoseSource {
+    let result: Result<[GlucoseReading], SourceError>
+    init(_ result: Result<[GlucoseReading], SourceError>) { self.result = result }
+    func readings(minutes: Int) async throws -> [GlucoseReading] { try result.get() }
+}
+
+private func reading(_ minutesAgo: Double, _ now: Date, _ value: Int = 100) -> GlucoseReading {
+    GlucoseReading(time: now.addingTimeInterval(-minutesAgo * 60), mgdl: value, trend: .flat)
+}
+
+@Test func kilitEkraniYeniOlcumuGosterirSonraEskiyeDoner() async {
+    let now = Date(timeIntervalSince1970: 1_766_498_400)
+    let fresh = reading(2, now)
+    var saved = SavedSource(login: .dexcom(credentials), last: reading(7, now))
+    let plan = await GlancePlan.make(saved: saved, source: { _ in StubSource(.success([fresh])) }, update: { $1(&saved) }, now: now)
+    #expect(plan.entries.map(\.glance) == [.current(fresh), .stale(fresh)])
+    #expect(plan.entries[1].date == fresh.time.addingTimeInterval(901))
+    #expect(fresh.isStale(now: plan.entries[1].date))
+    #expect(plan.refresh == now.addingTimeInterval(300))
+    #expect(saved.last == fresh)
+}
+
+@Test func kilitEkraniBaglantiYoksaSonOlcumuKorur() async {
+    let now = Date(timeIntervalSince1970: 1_766_498_400)
+    var saved = SavedSource(login: .dexcom(credentials), last: reading(20, now))
+    let offline = await GlancePlan.make(saved: saved, source: { _ in StubSource(.failure(.offline)) }, update: { $1(&saved) }, now: now)
+    #expect(offline.entries.map(\.glance) == [.stale(reading(20, now))])
+    #expect(offline.refresh != nil && saved.rejected == nil)
+    saved.last = nil
+    let empty = await GlancePlan.make(saved: saved, source: { _ in StubSource(.success([])) }, update: { $1(&saved) }, now: now)
+    #expect(empty.entries.map(\.glance) == [.noData])
+}
+
+@Test func kilitEkraniReddedilenGirisiTekrarDenemez() async throws {
+    var saved = SavedSource(login: .dexcom(credentials))
+    var asked = 0
+    for _ in 0..<3 {
+        let plan = await GlancePlan.make(saved: saved, source: { _ in asked += 1; return StubSource(.failure(.badLogin)) }, update: { $1(&saved) })
+        #expect(plan.entries.map(\.glance) == [.needsApp])
+        #expect(plan.refresh == nil)
+    }
+    #expect(asked == 1)
+    #expect(try JSONDecoder().decode(SavedSource.self, from: JSONEncoder().encode(saved)) == saved)
+    let none = await GlancePlan.make(saved: nil, source: { _ in asked += 1; return StubSource(.success([])) }, update: { _, _ in })
+    #expect(none.entries.map(\.glance) == [.needsApp] && asked == 1)
+}
