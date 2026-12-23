@@ -65,6 +65,7 @@ import org.bakimgunlugu.core.dayFraction
 import org.bakimgunlugu.core.formatClock
 import org.bakimgunlugu.core.formatNumber
 import org.bakimgunlugu.core.formatTime
+import org.bakimgunlugu.core.glucoseText
 
 /** Saat başına genişlik: 5 dakikalık iki ölçümün arası 6,4 dp olur, noktalar birbirine değmez. */
 private val HourWidth = 76.8.dp
@@ -350,7 +351,7 @@ internal fun GlucoseChart(view: DayView) {
 
     Column(Modifier.fillMaxWidth()) {
         ChartTitle("Şeker", "mg/dL", picked?.let {
-            "${formatTime(it.effectiveAt)} · ${it.value} mg/dL" + if (it.type == "fingerstick") ", parmak ucu" else ""
+            "${formatTime(it.effectiveAt)} · ${glucoseText(it)}" + if (it.type == "fingerstick") ", parmak ucu" else ""
         })
         if (readings.isEmpty()) Small("Bu gün için şeker verisi yok.", Modifier.padding(horizontal = 16.dp))
         GlucosePlot(
