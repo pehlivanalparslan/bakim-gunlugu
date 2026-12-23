@@ -65,6 +65,12 @@ data class Row(val time: String, val title: String, val value: String, val statu
     val spoken get() = listOfNotNull(time, title, value, status, source).joinToString(", ")
 }
 
+private fun insulinTitle(e: CareEvent) = when {
+    e.status == "recommended" -> "Bolus önerisi"
+    e.delivery == "bolus" && e.source.kind == "manual" -> "Elle girilen bolus"
+    else -> deliveries[e.delivery].orEmpty()
+}
+
 private fun describe(e: CareEvent): Row {
     val time = if (e.carriedOver == true) formatDateTime(e.effectiveAt) else formatTime(e.effectiveAt)
     return when (e.type) {
@@ -76,7 +82,7 @@ private fun describe(e: CareEvent): Row {
             val status = when {
                 e.verification == "conflict" -> "Çelişkili kayıt"
                 e.possibleDuplicateOf != null -> "Olası kopya"
-                else -> statuses[e.status] ?: e.status.orEmpty()
+                else -> (statuses[e.status] ?: e.status.orEmpty()) + if (e.separateFrom != null) " · Ayrı doz olarak onaylandı" else ""
             }
             var value = when {
                 e.countedUnits != null ->
@@ -90,7 +96,7 @@ private fun describe(e: CareEvent): Row {
                 else -> "Verilen miktar bilinmiyor"
             }
             if (e.delivery == "basal" && e.rateUnitsPerHour != null) value += " · hız ${formatNumber(e.rateUnitsPerHour)} ünite/saat"
-            Row(time, if (e.status == "recommended") "Bolus önerisi" else deliveries[e.delivery].orEmpty(), value,
+            Row(time, insulinTitle(e), value,
                 if (e.countedUnits == null) "$status. Toplama katılmadı" else status, e.source.name)
         }
     }
@@ -117,6 +123,7 @@ fun detailFields(e: CareEvent): List<Pair<String, String>> = buildList {
                 add("Dilim bitişi" to (e.endsAt?.let(::formatDateTime) ?: "bilinmiyor"))
             }
             e.possibleDuplicateOf?.let { add("Olası kopyası olduğu kayıt" to it) }
+            e.separateFrom?.let { add("Ayrı doz olarak onaylandığı kayıt" to it) }
             e.mergedFrom.forEach {
                 add("Eşleşen kopya" to "${it.source.name} (${it.sourceEventId}), ${statuses[it.status]?.lowercase(Locale.forLanguageTag("tr"))}, " +
                     "verilen: ${formatUnits(it.deliveredUnits)}, ulaştı: ${formatDateTime(it.receivedAt)}")
@@ -127,6 +134,23 @@ fun detailFields(e: CareEvent): List<Pair<String, String>> = buildList {
             add("Birim" to (e.unit ?: "mg/dL"))
         }
     }
+}
+
+/** Kayıt için sunulacak "ayrı doz" seçimi: onaylama ya da onayı geri alma. */
+data class SeparateChoice(val otherId: String, val separate: Boolean, val text: String, val button: String)
+
+fun separateChoice(e: CareEvent, events: List<CareEvent>): SeparateChoice? {
+    val separate = e.possibleDuplicateOf != null
+    val otherId = (if (separate) e.possibleDuplicateOf.takeIf { e.separateConfirmable == true } else e.separateFrom) ?: return null
+    val name = events.firstOrNull { it.id == otherId }
+        ?.let { "${formatDateTime(it.effectiveAt)}, ${insulinTitle(it)}, ${formatUnits(it.deliveredUnits)}, ${it.source.name}" }
+        ?: "$otherId (bu günün listesinde değil)"
+    val units = formatUnits(e.deliveredUnits)
+    return if (separate) SeparateChoice(otherId, true,
+        "Şu kaydın kopyası olabilir: $name. Yalnız iki doz da gerçekten verildiyse onaylayın. Onaylarsanız $units toplama eklenir.",
+        "Ayrı doz olarak onayla")
+    else SeparateChoice(otherId, false,
+        "Şu kayıttan ayrı doz olarak onaylandı: $name. Onayı geri alırsanız $units toplamdan çıkar.", "Onayı geri al")
 }
 
 enum class Filter(val label: String) { ALL("Tümü"), GLUCOSE("Glukoz"), MEAL("Öğün"), INSULIN("İnsülin") }

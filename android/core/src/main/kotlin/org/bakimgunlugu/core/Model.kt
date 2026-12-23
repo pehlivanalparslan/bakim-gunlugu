@@ -2,6 +2,7 @@ package org.bakimgunlugu.core
 
 import java.net.HttpURLConnection
 import java.net.URI
+import java.net.URLEncoder
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -24,6 +25,7 @@ data class CareEvent(
     val deliveredUnits: Double? = null, val countedUnits: Double? = null, val rateUnitsPerHour: Double? = null,
     val endsAt: String? = null, val possibleDuplicateOf: String? = null, val mergedFrom: List<MergedRecord> = emptyList(),
     val carriedOver: Boolean? = null, val splitEstimate: Boolean? = null,
+    val separateConfirmable: Boolean? = null, val separateFrom: String? = null,
 ) {
     val isGlucose get() = type == "sensor" || type == "fingerstick"
 }
@@ -52,6 +54,22 @@ fun fetchDay(baseUrl: String, day: String): DayView {
     try {
         check(connection.responseCode == 200) { "HTTP ${connection.responseCode}" }
         return parseDay(connection.inputStream.bufferedReader().use { it.readText() })
+    } finally {
+        connection.disconnect()
+    }
+}
+
+private fun pathPart(id: String) = URLEncoder.encode(id, "UTF-8").replace("+", "%20")
+
+/** Kullanıcının "ayrı doz" onayını kaydeder veya geri alır. Engelleyen çağrıdır; hata durumunda istisna fırlatır. */
+fun sendSeparate(baseUrl: String, id: String, otherId: String, separate: Boolean) {
+    val url = URI("$baseUrl/api/v1/insulin/${pathPart(id)}/separate-from/${pathPart(otherId)}").toURL()
+    val connection = url.openConnection() as HttpURLConnection
+    connection.connectTimeout = 5_000
+    connection.readTimeout = 10_000
+    connection.requestMethod = if (separate) "PUT" else "DELETE"
+    try {
+        check(connection.responseCode == 204) { "HTTP ${connection.responseCode}" }
     } finally {
         connection.disconnect()
     }

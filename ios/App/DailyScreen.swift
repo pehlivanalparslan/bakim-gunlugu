@@ -28,7 +28,13 @@ struct DailyScreen: View {
             .navigationTitle("Bakım Günlüğü")
         }
         .task { model.load("today") }
-        .sheet(item: $open) { DetailSheet(item: $0) }
+        .sheet(item: $open) { item in
+            DetailSheet(item: item, events: loadedEvents) { await model.setSeparate($0, $1) }
+        }
+    }
+
+    private var loadedEvents: [CareEvent] {
+        if case .loaded(let view) = model.state { view.events } else { [] }
     }
 
     private func previousButton(_ view: DayView) -> some View {
@@ -155,12 +161,17 @@ struct DailyScreen: View {
 
 private struct DetailSheet: View {
     let item: Item
+    let events: [CareEvent]
+    let setSeparate: (String, SeparateChoice) async -> Bool
     @Environment(\.dismiss) private var dismiss
+    @State private var saving = false
+    @State private var failed = false
 
     var body: some View {
         NavigationStack {
             List {
                 ForEach(item.events) { event in
+                    if let choice = separateChoice(event, in: events) { separateSection(event.id, choice) }
                     Section {
                         ForEach(Array(detailFields(event).enumerated()), id: \.offset) { _, field in
                             VStack(alignment: .leading) {
@@ -174,6 +185,25 @@ private struct DetailSheet: View {
             }
             .navigationTitle(item.row.title)
             .toolbar { Button("Kapat") { dismiss() } }
+        }
+    }
+
+    private func separateSection(_ id: String, _ choice: SeparateChoice) -> some View {
+        Section {
+            Text(choice.text)
+            Button(choice.button) {
+                saving = true
+                failed = false
+                Task {
+                    if await setSeparate(id, choice) { dismiss() } else { failed = true }
+                    saving = false
+                }
+            }
+            .disabled(saving)
+            if failed {
+                Label("İşlem tamamlanamadı. Kapatıp günü yenileyin ve kaydın durumunu kontrol edin.",
+                      systemImage: "exclamationmark.triangle")
+            }
         }
     }
 }
