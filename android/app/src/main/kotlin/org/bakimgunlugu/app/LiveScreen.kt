@@ -69,6 +69,7 @@ fun LiveScreen(model: LiveViewModel, export: GlucoseExport) {
         val body = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
         when {
             model.signingIn -> SourceSignIn(model, body)
+            model.showInsulin -> InsulinHistory(model, body)
             login != null -> Live(model, login, export, body)
             else -> Column(body.verticalScroll(rememberScrollState())) {
                 TopBar("Canlı şeker")
@@ -119,6 +120,7 @@ private fun Live(model: LiveViewModel, login: SourceLogin, export: GlucoseExport
         }
         if (model.readings.isNotEmpty()) LiveChart(model.readings, now, login.vendor.historyHours)
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 24.dp), Arrangement.spacedBy(14.dp)) {
+            if (model.readsInsulin) InsulinSummary(model, login.vendor, now)
             LiveUpdatesCard()
             ExportCard(export)
             LinkCard(listOfNotNull(login.vendor.title, login.person).joinToString(" · "), "Kaynağı değiştir veya bağlantıyı kes", model::openSignIn)
@@ -139,6 +141,7 @@ private fun ExportCard(export: GlucoseExport) = Panel {
         Switch(export.on, null, enabled = export.possible)
     }
     Small(export.status)
+    export.insulinProblem?.let { Small(it) }
 }
 
 @Composable

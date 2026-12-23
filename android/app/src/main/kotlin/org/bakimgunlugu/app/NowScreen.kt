@@ -1,6 +1,7 @@
 package org.bakimgunlugu.app
 
 import android.app.TimePickerDialog
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -111,11 +112,18 @@ internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
         val shown = advice ?: return@LaunchedEffect
         if (!model.personal) return@LaunchedEffect
         val dose = shown.dose
-        delay(when {
+        val life = when {
             !calculated -> 60_000L
             dose == null -> 300_000L
             else -> Duration.between(instantOf(shown.now), instantOf(dose.validUntil)).toMillis().coerceAtLeast(1_000)
-        })
+        }
+        // Telefon uyuyunca delay da durur; geçen süre ayrıca saatten ölçülür ki uyanınca eski rakam kalmasın.
+        val shownAt = SystemClock.elapsedRealtime()
+        var waited = 0L
+        while (waited < life && SystemClock.elapsedRealtime() - shownAt < life) {
+            delay(1_000)
+            waited += 1_000
+        }
         ask(NowQuestion(), false)
     }
 

@@ -9,12 +9,18 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
+import java.util.TreeMap;
+import java.util.stream.Stream;
 import org.bakimgunlugu.Model.Event;
 import org.bakimgunlugu.Model.Gap;
 import org.bakimgunlugu.Model.MergedRecord;
+import org.bakimgunlugu.Model.PumpEvent;
 import org.bakimgunlugu.Model.Summary;
 
 /** Tekilleştirme ve teslim toplamı kuralları. */
@@ -51,14 +57,20 @@ public final class CareRules {
         }
         var result = new ArrayList<Event>();
         var groups = new ArrayList<List<Event>>();
+        var byPumpEvent = new HashMap<PumpEvent, List<List<Event>>>();
         for (var e : latest.values()) {
             if (!"insulin".equals(e.type()) || e.pumpEvent() == null) {
                 result.add(e);
                 continue;
             }
-            var match = groups.stream().filter(g -> matches(g.getFirst(), e)).findFirst();
+            var candidates = byPumpEvent.computeIfAbsent(e.pumpEvent(), k -> new ArrayList<>());
+            var match = candidates.stream().filter(g -> matches(g.getFirst(), e)).findFirst();
             if (match.isPresent()) match.get().add(e);
-            else groups.add(new ArrayList<>(List.of(e)));
+            else {
+                var group = new ArrayList<>(List.of(e));
+                groups.add(group);
+                candidates.add(group);
+            }
         }
         for (var g : groups) result.add(g.size() == 1 ? g.getFirst() : merge(g));
         markPossibleDuplicates(result, confirmed);
@@ -67,7 +79,7 @@ public final class CareRules {
     }
 
     private static boolean matches(Event a, Event b) {
-        return a.pumpEvent().equals(b.pumpEvent()) && a.delivery().equals(b.delivery()) && startsTogether(a, b);
+        return a.delivery().equals(b.delivery()) && startsTogether(a, b);
     }
 
     /**
@@ -79,16 +91,43 @@ public final class CareRules {
         var delivered = events.stream().filter(CareRules::isDelivered)
                 .sorted(comparing(CareRules::sourceRank).thenComparing((Event e) -> instant(e.receivedAt())).thenComparing(Event::id))
                 .toList();
-        var accepted = new ArrayList<Event>();
+        var position = new IdentityHashMap<Event, Integer>();
+        for (var i = 0; i < events.size(); i++) position.put(events.get(i), i);
+        var accepted = new Nearby();
         for (var e : delivered) {
-            var similar = accepted.stream().filter(a -> mayBeSameDose(a, e)).toList();
+            var similar = accepted.around(e).filter(a -> mayBeSameDose(a, e)).toList();
             var separate = similar.stream().filter(a -> isConfirmed(a, e, confirmed)).findFirst();
             var original = similar.stream().filter(a -> !isConfirmed(a, e, confirmed)).findFirst();
             var marked = separate.isPresent() ? e.separateFrom(separate.get().id()) : e;
             if (original.isPresent()) {
                 marked = marked.duplicateOf(original.get().id(), canBeSeparate(original.get(), e) ? true : null);
             } else accepted.add(e);
-            events.set(events.indexOf(e), marked);
+            events.set(position.get(e), marked);
+        }
+    }
+
+    /** Aylarca kayıtta her doz bütün dozlarla karşılaştırılmasın diye zamana göre dizilir. */
+    private static class Nearby {
+        private record Entry(int order, Event event) {}
+
+        private final TreeMap<Instant, List<Entry>> byStart = new TreeMap<>();
+        private Duration longest = MATCH_WINDOW;
+        private int count;
+
+        void add(Event e) {
+            byStart.computeIfAbsent(instant(e.effectiveAt()), k -> new ArrayList<>()).add(new Entry(count++, e));
+            if (e.endsAt() == null) return;
+            var length = Duration.between(instant(e.effectiveAt()), instant(e.endsAt()));
+            if (length.compareTo(longest) > 0) longest = length;
+        }
+
+        /** Eşleşebilecek kadar yakın kayıtlar, eklenme sırasıyla. */
+        Stream<Event> around(Event e) {
+            var start = instant(e.effectiveAt());
+            var until = start.plus(MATCH_WINDOW);
+            if (e.endsAt() != null && instant(e.endsAt()).isAfter(until)) until = instant(e.endsAt());
+            return byStart.subMap(start.minus(longest), true, until, true).values().stream().flatMap(List::stream)
+                    .sorted(Comparator.comparingInt(Entry::order)).map(Entry::event);
         }
     }
 
@@ -208,6 +247,14 @@ public final class CareRules {
         return (2 * milli * elapsed + length) / (2 * length);
     }
 
+    /**
+     * Loop bazalın yalnız hızını bildirir ve beş dakikada bir yenisini yazar. Bunlar bazal boşluğu olarak bildirilir;
+     * ayrıca tek tek sayılırsa miktarı bilinmeyen bir bolus yüzlerce kaydın arasında kaybolur.
+     */
+    private static boolean isRateOnly(Event e) {
+        return "loop".equals(e.source().kind()) && "basal".equals(e.delivery()) && e.deliveredUnits() == null && e.rateUnitsPerHour() != null && isFinal(e);
+    }
+
     private static Double verifiedUnits(Event e) {
         if (!"insulin".equals(e.type()) || !"verified".equals(e.verification())) return null;
         if (!"completed".equals(e.status()) && !"partial".equals(e.status())) return null;
@@ -234,6 +281,7 @@ public final class CareRules {
             else if ("started".equals(e.status())) pending++;
             else if (hasCancelledAmount(e)) cancelled++;
             else if ("completed".equals(e.status()) || "partial".equals(e.status())) {
+                if (isRateOnly(e)) continue;
                 if (verifiedUnits(e) == null) unknown++;
                 else if (isUnfinished(e, now)) unfinished++;
                 else if (isUnsplittable(e)) unsplit++;

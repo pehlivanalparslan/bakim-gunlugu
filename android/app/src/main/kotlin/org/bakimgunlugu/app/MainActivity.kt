@@ -80,9 +80,10 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel) {
     val states = rememberSaveableStateHolder()
     val export = remember(live, diary) { GlucoseExport(live, diary) }
     LaunchedEffect(live.readings, live.toDiary, diary.login, diary.state is DayState.SignedOut) { export.run() }
+    LaunchedEffect(live.insulin, live.toDiary, diary.login, diary.state is DayState.SignedOut) { export.runInsulin() }
     // Form açıkken sekmeler gizlenir; klavyeye yer kalır.
     val showTabs = when (tab) {
-        Tab.LIVE -> !live.signingIn
+        Tab.LIVE -> !live.signingIn && !live.showInsulin
         Tab.DAILY -> !diary.formOpen
         Tab.REPORT -> true
         Tab.CARE -> !care.formOpen && diary.state !is DayState.SignedOut

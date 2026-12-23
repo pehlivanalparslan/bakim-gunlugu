@@ -43,7 +43,7 @@ class PersonalDiaryTest {
             assertEquals("{\"personal\":true,\"accountExists\":false,\"signedIn\":false}", browser.send("GET", "session", null).body());
             assertEquals(403, browser.send("POST", "account", "{\"setupCode\":\"YANLIS\",\"password\":\"" + PASSWORD + "\"}").statusCode());
             assertEquals(400, browser.send("POST", "account", "{\"setupCode\":\"" + code(output) + "\",\"password\":\"kisa\"}").statusCode());
-            for (var path : new String[] {"GET days/today", "PUT " + ENTRY, "DELETE " + ENTRY, "PUT insulin/a/separate-from/b"}) {
+            for (var path : new String[] {"GET days/today", "PUT " + ENTRY, "DELETE " + ENTRY, "PUT insulin/a/separate-from/b", "PUT pump-events"}) {
                 var parts = path.split(" ");
                 assertEquals(401, browser.send(parts[0], parts[1], "GET".equals(parts[0]) ? null : "{}").statusCode(), path);
             }
@@ -136,6 +136,38 @@ class PersonalDiaryTest {
             assertEquals(204, browser.send("DELETE", "glucose?source=Gizli%20kaynak", null).statusCode());
             assertEquals(0, json.readTree(browser.send("GET", "reports/7", null).body()).get("sources").size());
         }
+    }
+
+    @Test
+    void keepsPumpEventsSealed(CapturedOutput output) throws Exception {
+        var now = Instant.now();
+        var at = CareRules.iso(now.minusSeconds(3600));
+        var body = """
+                {"source":{"kind":"loop","name":"Nightscout"},"from":"%s","to":"%s","events":[
+                {"id":"gizli/1","delivery":"bolus","at":"%s","requestedUnits":5,"deliveredUnits":1.8}]}"""
+                .formatted(CareRules.iso(now.minusSeconds(7200)), CareRules.iso(now), at);
+        try (var server = start(); var browser = new Browser(server)) {
+            browser.send("POST", "account", account(output));
+            assertEquals(204, browser.send("PUT", "pump-events", body).statusCode());
+            assertEquals(204, browser.send("PUT", "pump-events", body).statusCode());
+            assertEquals(400, browser.send("PUT", "pump-events", body.replace("loop", "manual")).statusCode());
+        }
+        try (Stream<Path> files = Files.walk(folder)) {
+            for (var file : files.filter(Files::isRegularFile).toList()) {
+                var text = new String(Files.readAllBytes(file), StandardCharsets.ISO_8859_1);
+                assertFalse(text.contains("gizli") || text.contains("Nightscout"), file.toString());
+            }
+        }
+        try (var server = start(); var browser = new Browser(server)) {
+            browser.send("POST", "session", "{\"password\":\"" + PASSWORD + "\"}");
+            var day = JsonMapper.builder().build().readValue(browser.send("GET", "days/" + CareRules.day(at), null).body(), DayView.class);
+            assertEquals(1, day.events().size());
+            assertEquals("partial", day.events().getFirst().status());
+            assertEquals(1.8, day.summary().bolus());
+        }
+        // Yalnız pompa kaydı varken de kaybolan anahtarın yerine yenisi üretilmez.
+        Files.delete(folder.resolve("anahtar/gunluk.key"));
+        assertThrows(Exception.class, this::start);
     }
 
     @Test

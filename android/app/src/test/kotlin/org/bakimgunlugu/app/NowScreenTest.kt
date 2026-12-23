@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import java.io.File
+import java.time.Duration
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.Dispatchers
 import org.bakimgunlugu.core.DiaryException
@@ -21,6 +22,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSystemClock
 
 /** Şu anki durum önerisi ve doz hesabı ekranı. Değerler yalnız sınama içindir. */
 @RunWith(RobolectricTestRunner::class)
@@ -140,6 +142,13 @@ class NowScreenTest {
         compose.mainClock.advanceTimeBy(6 * 60_000)
         shows("7 ünite")
         compose.mainClock.advanceTimeBy(61_000)
+        hides("7 ünite")
+        // Telefon uyuduysa bekleme ilerlemez; uyanınca rakam yine de kalkar.
+        click("Hesapla")
+        compose.mainClock.advanceTimeBy(1_000)
+        shows("7 ünite")
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(30))
+        compose.mainClock.advanceTimeBy(2_000)
         hides("7 ünite")
     }
 
