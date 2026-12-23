@@ -20,6 +20,10 @@
   --notice-text: #664200;
   --segment-track: #D3DCE2;
   --segment-selected: #FFFFFF;
+  --range-very-low: #8C1D18;
+  --range-low: #D64545;
+  --range-high: #C99700;
+  --range-very-high: #8A5A00;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -42,6 +46,10 @@
     --notice-text: #F6D78D;
     --segment-track: #14222A;
     --segment-selected: #33505E;
+    --range-very-low: #FFA79E;
+    --range-low: #D9534F;
+    --range-high: #BE8A10;
+    --range-very-high: #F2CC60;
   }
 }
 
@@ -145,6 +153,34 @@ summary > .icon { color: var(--text-muted); transition: transform .15s; } detail
 .kind { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: .6875rem; color: var(--glucose); background: var(--accent-soft); }
 .kind.meal { color: var(--meal); background: var(--meal-soft); } .kind.insulin { color: var(--insulin); background: var(--insulin-soft); }
 
+/* Rapor */
+.report { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+.report .segments button { padding-inline: .125rem; }
+.report-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: 0 .5rem; }
+.ranges { display: flex; gap: 2px; height: 1.75rem; margin: 1rem 0 .5rem; }
+.ranges span { border-radius: .25rem; background: var(--part); min-width: 3px; }
+.very-low { --part: var(--range-very-low); } .low { --part: var(--range-low); } .in-range { --part: var(--glucose); }
+.high { --part: var(--range-high); } .very-high { --part: var(--range-very-high); }
+.report table { width: 100%; border-collapse: collapse; }
+.report td, .report th { padding: .5rem 0; text-align: right; font-weight: 400; vertical-align: top; }
+.report th:first-child { text-align: left; }
+.report tbody tr + tr { border-top: 1px solid var(--line); }
+.report tbody th { display: flex; gap: .5rem; }
+.report tbody th::before { content: ""; flex: none; width: .75rem; height: .75rem; margin-top: .3rem; border-radius: .1875rem; background: var(--part); }
+.report td strong, .report th strong { font-weight: 600; } .report td .meta, .report th .meta { display: block; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 1rem .75rem; }
+.tiles dd { font-size: 1.5rem; font-weight: 600; } .tiles dd small { font-size: .875rem; font-weight: 400; color: var(--text-muted); }
+.advice { display: grid; gap: .75rem; margin-top: .75rem; }
+.advice li { border-left: 4px solid var(--part, var(--glucose)); padding-left: .875rem; display: grid; gap: .25rem; }
+.advice h3 { font-size: 1rem; font-weight: 600; }
+.plot { display: block; width: 100%; margin-top: .75rem; touch-action: pan-y; }
+.plot text { font-size: 12px; fill: var(--text-muted); }
+.wide-band { fill: var(--glucose); opacity: .14; } .mid-band { fill: var(--glucose); opacity: .3; } .median { fill: none; stroke: var(--glucose); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.limit { stroke: var(--text-muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.bar { fill: var(--glucose); } .bar.weak { opacity: .4; }
+.target { display: grid; gap: 1rem; margin-top: 1rem; } .target .when { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+.sources li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .375rem 0; }
+
 /* Pencereler: telefonda alttan açılır, geniş ekranda ortada durur */
 dialog { width: 100%; max-width: 100%; max-height: 94dvh; margin: auto 0 0; border: 0; border-radius: 1.375rem 1.375rem 0 0; padding: 1.25rem; background: var(--background); color: inherit; }
 dialog::backdrop { background: rgb(6 18 24 / .55); }
@@ -167,6 +203,9 @@ dialog > * + * { margin-top: 1.25rem; }
   main.diary > .days { grid-area: 1 / 2 / 2 / 3; gap: 1rem; padding: 0; }
   main.diary > .add { grid-area: 1 / 3 / 2 / 4; justify-self: end; position: static; padding: 0; border: 0; background: none; }
   main.diary.personal > .add { margin-right: 7.5rem; }
+  main.diary > .tabs { justify-self: center; width: 24rem; }
+  .report { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+  .report > .full { grid-column: 1 / -1; }
   .add .primary { min-height: 2.75rem; padding: .5rem 1.25rem .5rem 1rem; border-radius: .875rem; font-size: 1rem; }
   .columns { grid-template-columns: minmax(0, 1fr) 22rem; gap: 1rem; }
   .columns > .records { grid-column: 1; }
@@ -176,3 +215,10 @@ dialog > * + * { margin-top: 1.25rem; }
   dialog { width: 34rem; margin: auto; border-radius: 1.375rem; padding: 1.5rem; }
 }
 @media (prefers-reduced-motion: reduce) { summary > .icon { transition: none; } }
+@media print {
+  :root { color-scheme: light; }
+  body { background: #FFFFFF; }
+  .tabs, .report .segments, .no-print, .top button { display: none; }
+  .panel { break-inside: avoid; border: 1px solid var(--line); }
+  .ranges span, .report tbody th::before, .advice li { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

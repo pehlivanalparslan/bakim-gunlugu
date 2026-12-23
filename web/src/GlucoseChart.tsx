@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import type { CareEvent } from './api';
-import { formatNumber, formatTime } from './format';
+import { formatNumber, formatTime, glucoseText } from './format';
 import { Icon } from './Icon';
 
 const DAY_MS = 86_400_000;
@@ -140,7 +140,7 @@ export function GlucoseChart({ readings, events = [], day }: { readings: CareEve
       </p>
       <p className="meta" aria-live="polite">
         {!readings.length ? 'Bu gün için şeker verisi yok.'
-          : selected ? `${formatTime(selected.effectiveAt)} · ${selected.value} mg/dL · ${selected.type === 'sensor' ? 'Sensör' : 'Parmak ucu'}`
+          : selected ? `${formatTime(selected.effectiveAt)} · ${glucoseText(selected)} · ${selected.type === 'sensor' ? 'Sensör' : 'Parmak ucu'}`
           : 'Değer görmek için grafiğe dokunun, önceki saatler için kaydırın. Çizgideki boşluk veri olmadığını gösterir.'}
       </p>
     </>

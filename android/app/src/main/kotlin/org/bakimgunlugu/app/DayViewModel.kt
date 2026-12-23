@@ -124,6 +124,15 @@ class DayViewModel(
         }
     }
 
+    /** Rapor ve ölçüm aktarma gibi günlük ekranı dışındaki istekler. Oturum kapandıysa giriş istenir ve hata yine fırlatılır. */
+    suspend fun <T> request(action: (Diary) -> T): T =
+        try {
+            ask(action)
+        } catch (e: DiaryException) {
+            signedOut(e)
+            throw e
+        }
+
     /** Hata giriş gerektiriyorsa giriş formuna geçer. */
     private fun signedOut(e: DiaryException): Boolean {
         if (e.problem == DiaryProblem.OTHER) return false

@@ -8,6 +8,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -25,8 +26,12 @@ class ContractTest {
     private final JsonMapper json = JsonMapper.builder().build();
 
     private HttpResponse<String> get(String day) throws Exception {
+        return getPath("days/" + day);
+    }
+
+    private HttpResponse<String> getPath(String path) throws Exception {
         try (var client = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).build()) {
-            var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/days/" + day)).build();
+            var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/" + path)).build();
             return client.send(request, HttpResponse.BodyHandlers.ofString());
         }
     }
@@ -42,6 +47,24 @@ class ContractTest {
         var expected = json.readTree(Files.readString(Path.of("../contract/expected/day-" + day + ".json")));
         var actual = json.readTree(get(day).body());
         assertEquals(true, same(expected, actual), () -> "Fark: " + actual);
+    }
+
+    /** Örnek kipte üç aylık geçmişle rapor denenebilir; gerçek ölçüm yazılamaz. */
+    @Test
+    void sampleReport() throws Exception {
+        var report = json.readTree(getPath("reports/90").body());
+        assertEquals(90, report.get("daily").size());
+        assertEquals(true, report.get("coveragePercent").asDouble() > 90);
+        assertEquals("LOW", report.get("advice").get(0).get("kind").asString());
+        var expected = json.readTree(Files.readString(Path.of("../contract/expected/report-14.json")));
+        var actual = json.readTree(getPath("reports/14").body());
+        assertEquals(true, same(expected, actual), () -> "Fark: " + actual);
+        try (var client = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).build()) {
+            var body = "{\"source\":\"Dexcom\",\"readings\":[{\"at\":\"2026-12-23T13:00:00+03:00\",\"mgDl\":120}]}";
+            var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/glucose")).header("Content-Type", "application/json")
+                    .PUT(HttpRequest.BodyPublishers.ofString(body)).build();
+            assertEquals(409, client.send(request, HttpResponse.BodyHandlers.ofString()).statusCode());
+        }
     }
 
     @ParameterizedTest

@@ -20,6 +20,15 @@ export const addDays = (day: string, delta: number) =>
 export const formatAge = (minutes: number) =>
   minutes < 60 ? `${minutes} dakika önce` : `${Math.floor(minutes / 60)} saat ${minutes % 60} dakika önce`;
 
+/** "23 Aralık" */
+export const formatShortDay = (day: string) => `${Number(day.slice(8))} ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
+export const formatDuration = (minutes: number) => {
+  const total = Math.round(minutes);
+  const hours = Math.floor(total / 60);
+  return [hours && `${hours} saat`, (total % 60 || !hours) && `${total % 60} dakika`].filter(Boolean).join(' ');
+};
+export const formatPercent = (n: number) => `%${formatNumber(n)}`;
+
 export const formatNumber = (n: number) => String(Math.round(n * 1000) / 1000).replace('.', ',');
 /** Virgül de nokta da ondalık ayırıcıdır; sayı değilse NaN. */
 export const parseNumber = (text: string) =>
@@ -48,6 +57,10 @@ export const gapText = ({ code, count }: Gap) =>
     BASAL_HOLE: 'Bazal verisinde boşluk var',
   })[code];
 
+/** Sensör 40–400 dışında sayı vermez; kaynaklar bu durumda 39 ve 401 gönderir. */
+export const glucoseText = (e: CareEvent) =>
+  e.type === 'sensor' && e.value! < 40 ? '40 mg/dL altı' : e.type === 'sensor' && e.value! > 400 ? '400 mg/dL üstü' : `${e.value} mg/dL`;
+
 export interface Row { title: string; value: string; status?: string }
 
 export function describe(e: CareEvent): Row {
@@ -58,7 +71,7 @@ export function describe(e: CareEvent): Row {
     };
   }
   if (e.type !== 'insulin') {
-    return { title: e.type === 'sensor' ? 'Sensör ölçümü' : 'Parmak ucu ölçümü', value: `${e.value} mg/dL` };
+    return { title: e.type === 'sensor' ? 'Sensör ölçümü' : 'Parmak ucu ölçümü', value: glucoseText(e) };
   }
   const title = e.status === 'recommended' ? 'Bolus önerisi'
     : e.delivery === 'bolus' && e.source.kind === 'manual' ? 'Elle girilen bolus' : DELIVERY[e.delivery!];

@@ -26,8 +26,10 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -66,6 +68,7 @@ class MainActivity : ComponentActivity() {
 private enum class Tab(val label: String, val icon: ImageVector) {
     LIVE("Canlı", Icons.live),
     DAILY("Günlük", Icons.list),
+    REPORT("Rapor", Icons.report),
 }
 
 /** Canlı sensör verisi ile günlük ayrı sekmelerdedir; birbirine karışmaz. */
@@ -73,18 +76,26 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 fun MainScreen(live: LiveViewModel, diary: DayViewModel) {
     var tab by rememberSaveable { mutableStateOf(if (live.login != null) Tab.LIVE else Tab.DAILY) }
     val states = rememberSaveableStateHolder()
+    val export = remember(live, diary) { GlucoseExport(live, diary) }
+    LaunchedEffect(live.readings, live.toDiary, diary.login, diary.state is DayState.SignedOut) { export.run() }
     // Form açıkken sekmeler gizlenir; klavyeye yer kalır.
     val showTabs = if (tab == Tab.LIVE) !live.signingIn else !diary.formOpen
     Column {
         Box(Modifier.weight(1f).then(if (showTabs) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
-            states.SaveableStateProvider(tab) { if (tab == Tab.LIVE) LiveScreen(live) else DailyScreen(diary) }
+            states.SaveableStateProvider(tab) { 
+                when (tab) {
+                    Tab.LIVE -> LiveScreen(live, export)
+                    Tab.DAILY -> DailyScreen(diary)
+                    Tab.REPORT -> ReportScreen(diary)
+                }
+            }
         }
         if (showTabs) TabBar(
             tab, { tab = it },
             // Günlük açılamadıysa canlı sekmedeki düğme, nedenini gösteren günlük sekmesine götürür.
-            canAdd = if (tab == Tab.LIVE) diary.state !is DayState.Loading else diary.state is DayState.Loaded,
+            canAdd = if (tab != Tab.DAILY) diary.state !is DayState.Loading else diary.state is DayState.Loaded,
         ) {
-            diary.add(today = tab == Tab.LIVE)
+            diary.add(today = tab != Tab.DAILY)
             tab = Tab.DAILY
         }
     }
@@ -112,6 +123,7 @@ private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, canAdd: Boolean, onAd
                 IconButtonDefaults.filledIconButtonColors(Tint.accent, Tint.onAccent, Tint.line, Tint.muted),
             ) { Icon(Icons.plus, "Kayıt ekle", Modifier.size(26.dp)) }
             Item(Tab.DAILY)
+            Item(Tab.REPORT)
         }
     }
 }
