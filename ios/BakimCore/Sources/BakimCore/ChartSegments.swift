@@ -13,3 +13,12 @@ public func chartSegments(_ times: [Date]) -> [Int] {
         return segment
     }
 }
+
+/// Grafikteki genel aralık. Kişisel hedef değildir; değerler buna göre yorumlanmaz.
+public let generalRange = 70...180
+
+/// Değer ekseni 50–250'dir; dışına çıkan ölçüm varsa kesilmesin diye 50'şer genişler.
+public func chartValueRange(_ values: [Int]) -> ClosedRange<Int> {
+    let low = values.min() ?? 50, high = values.max() ?? 250
+    return (low < 50 ? 0 : 50)...max(250, (high + 49) / 50 * 50)
+}

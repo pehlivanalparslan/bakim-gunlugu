@@ -22,7 +22,8 @@ private struct RootView: View {
     var body: some View {
         TabView(selection: $tab) {
             LiveScreen(model: live).tabItem { Label("Canlı", systemImage: "waveform.path.ecg") }.tag(Tab.live)
-            DailyScreen().tabItem { Label("Günlük", systemImage: "list.bullet") }.tag(Tab.daily)
+            DailyScreen().tabItem { Label("Günlük", systemImage: "list.bullet.rectangle.portrait") }.tag(Tab.daily)
         }
+        .tint(Palette.accent)
     }
 }

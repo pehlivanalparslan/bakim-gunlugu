@@ -18,6 +18,15 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
         }
     }
 
+    /// Kaynak listesinde adın altında yazan kısa açıklama.
+    public var via: String {
+        switch self {
+        case .dexcom: "G7 dahil, Dexcom hesabıyla"
+        case .libre: "LibreLinkUp hesabıyla"
+        case .nightscout: "Kendi sitenizden"
+        }
+    }
+
     public var loginNote: String {
         switch self {
         case .dexcom: "Follow hesabıyla değil, sensörü takan kişinin hesabıyla girin. Telefon numarasıyla açılan hesapta numarayı ülke koduyla yazın (+90…). Bu, Dexcom'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir."
@@ -146,6 +155,19 @@ public struct GlucoseReading: Codable, Equatable, Sendable {
             }
         }
 
+        /// SF Symbols adları; hızlı değişimde iki ok yan yana durur.
+        public var symbols: [String] {
+            switch self {
+            case .doubleUp: ["arrow.up", "arrow.up"]
+            case .up: ["arrow.up"]
+            case .slightUp: ["arrow.up.right"]
+            case .flat: ["arrow.right"]
+            case .slightDown: ["arrow.down.right"]
+            case .down: ["arrow.down"]
+            case .doubleDown: ["arrow.down", "arrow.down"]
+            }
+        }
+
         public var spoken: String {
             switch self {
             case .doubleUp: "çok hızlı yükseliyor"
@@ -175,6 +197,9 @@ public struct GlucoseReading: Codable, Equatable, Sendable {
     }
 
     public func ageMinutes(now: Date) -> Int { max(0, Int(now.timeIntervalSince(time) / 60)) }
+
+    /// Dolu yaş noktası sayısı: her nokta 5 dakikadır, ölçüm eskidikçe boşalır.
+    public func freshDots(now: Date) -> Int { isStale(now: now) ? 0 : max(1, 3 - ageMinutes(now: now) / 5) }
 
     /// 15 dakikadan eski ölçüm güncel sayılmaz. Gelecekteki saat, saat ayarının yanlış olduğunu gösterir.
     public func isStale(now: Date) -> Bool {

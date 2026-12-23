@@ -17,6 +17,15 @@ private func spoken(_ glance: Glance) -> String {
     }
 }
 
+/// Yön okları metin yerine simgeyle çizilir; kilit ekranında aynı kalınlıkta görünür.
+private struct TrendArrow: View {
+    let trend: GlucoseReading.Trend
+
+    var body: some View {
+        HStack(spacing: 0) { ForEach(Array(trend.symbols.enumerated()), id: \.offset) { Image(systemName: $1) } }
+    }
+}
+
 struct CircularGlance: View {
     let glance: Glance
 
@@ -24,12 +33,12 @@ struct CircularGlance: View {
         VStack(spacing: 0) {
             switch glance {
             case .needsApp:
-                Image(systemName: "person.crop.circle.badge.exclamationmark")
+                Image(systemName: "link").font(.title2.bold())
             case .noData:
                 Text("—").font(.title2.bold())
             case .current(let r):
-                Text(r.trend?.arrow ?? " ").font(.caption.bold())
-                Text(short(r)).font(.title3.bold()).minimumScaleFactor(0.6).lineLimit(1)
+                if let trend = r.trend { TrendArrow(trend: trend).font(.system(size: 12, weight: .heavy)) }
+                Text(short(r)).font(.system(size: 21, weight: .bold)).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
                 Text(clock(r)).font(.system(size: 11))
             case .stale(let r):
                 Text("—").font(.title3.bold())
@@ -53,9 +62,9 @@ struct RectangularGlance: View {
             case .noData:
                 Text("Veri yok").font(.headline)
             case .current(let r):
-                HStack(spacing: 4) {
-                    Text(short(r)).font(.title.bold())
-                    if let trend = r.trend { Text(trend.arrow).font(.title2.bold()) }
+                HStack(spacing: 6) {
+                    Text(short(r)).font(.system(size: 30, weight: .bold)).monospacedDigit()
+                    if let trend = r.trend { TrendArrow(trend: trend).font(.system(size: 19, weight: .bold)) }
                     Text("mg/dL").font(.caption)
                 }
                 Text("Ölçüm \(clock(r))").font(.caption)

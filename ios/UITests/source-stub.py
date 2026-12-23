@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlparse
 
 ID = "11111111-1111-1111-1111-111111111111"
+OLD = "33333333-3333-3333-3333-333333333333"
 PEOPLE = {ID: ("Ada", 104), "22222222-2222-2222-2222-222222222222": ("Deniz", 187)}
 
 
@@ -60,10 +61,10 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.reply({"status": 2, "error": {"message": "notAuthenticated"}})
         elif "ReadPublisherLatestGlucoseValues" in self.path:
-            now = int(time.time() * 1000)
+            now = int(time.time() * 1000) - (22 * 60_000 if OLD in self.path else 0)
             self.reply([{"WT": f"Date({now - i * 300_000})", "Value": 123 + i % 40, "Trend": "FortyFiveUp"} for i in range(288)])
         elif right:
-            self.reply(ID)
+            self.reply(OLD if body.get("accountName") == "eski" or body.get("accountId") == OLD else ID)
         else:
             self.reply({"Code": "AccountPasswordInvalid", "Message": "x"}, 500)
 

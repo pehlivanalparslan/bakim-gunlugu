@@ -58,6 +58,8 @@ jobs:
           }
           shot ios large
           shot ios-buyuk-yazi accessibility-large
+          xcrun simctl ui "$UDID" appearance dark
+          shot ios-koyu large
           # Grafik ve zaman çizelgesi de görünsün diye büyük ekran.
           xcrun simctl shutdown "$UDID"
           UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPad Pro"))] | last | .udid')
@@ -67,7 +69,7 @@ jobs:
           shot ipad large
           # Canlı ekran ve kilit ekranı görüntüleri testlerden gelir (sahte veri).
           xcrun xcresulttool export attachments --path uitest.xcresult --output-path attachments
-          for name in canli libre insulin-ozet insulin-liste kilit; do
+          for name in canli libre insulin-ozet insulin-liste kilit kaynak guncel-degil gunluk-insulin gunluk-kayitlar olasi-kopya; do
             cp "attachments/$(jq -r --arg n "$name" '[.[].attachments[] | select(.suggestedHumanReadableName | startswith($n))][0].exportedFileName' attachments/manifest.json)" "shots/$name.png"
           done
       - uses: actions/upload-artifact@v7

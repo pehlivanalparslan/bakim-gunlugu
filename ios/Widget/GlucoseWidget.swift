@@ -42,7 +42,11 @@ private struct GlanceView: View {
                     CircularGlance(glance: glance)
                 }
             case .accessoryInline: InlineGlance(glance: glance)
-            default: RectangularGlance(glance: glance)
+            default:
+                ZStack {
+                    AccessoryWidgetBackground().clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    RectangularGlance(glance: glance).padding(.horizontal, 10)
+                }
             }
         }
         // iPhone ayarlarında kilitliyken bileşen verisi kapatıldıysa değer gizlenir.

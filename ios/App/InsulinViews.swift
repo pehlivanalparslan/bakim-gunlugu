@@ -8,27 +8,52 @@ struct InsulinSummary: View {
     let now: Date
 
     var body: some View {
-        if let error = model.insulinError {
-            Label(errorText(error), systemImage: "exclamationmark.triangle")
+        VStack(alignment: .leading, spacing: 10) {
+            Text("İnsülin").sectionTitle()
+            if let error = model.insulinError { Notice { WarningText(errorText(error)) } }
+            if let log = model.insulin {
+                VStack(spacing: 0) {
+                    if let last = log.boluses.first {
+                        BolusRow(bolus: last, label: "Son bolus")
+                    } else {
+                        note("Son 24 saatte bolus kaydı yok. Kaynağa yazılmamış bir doz burada görünmez.")
+                    }
+                    if let basal = log.currentBasal(now: now) {
+                        BasalRow(basal: basal, label: "Süren bazal")
+                    } else {
+                        note("Süren geçici bazal kaydı yok. Programlı bazal burada görünmez.")
+                    }
+                    NavigationLink { InsulinHistory(log: log) } label: {
+                        HStack {
+                            Text("Son 24 saatin insülin kayıtları").type(.bodyStrong).foregroundStyle(Palette.accent)
+                                .multilineTextAlignment(.leading)
+                            Spacer(minLength: 12)
+                            Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(Palette.textMuted).accessibilityHidden(true)
+                        }
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 56)
+                        .contentShape(Rectangle())
+                        .rowLine()
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Son 24 saatin insülin kayıtları")
+                }
+                .rowCard()
+                if let readAt = model.insulinReadAt {
+                    Text("\(vendor.title) \(formatClock(readAt)) saatinde okundu").type(.secondary).foregroundStyle(Palette.textMuted)
+                }
+            } else if model.insulinError == nil {
+                ProgressView("Yükleniyor…")
+            }
         }
-        if let log = model.insulin {
-            if let last = log.boluses.first {
-                BolusRow(bolus: last, label: "Son bolus")
-            } else {
-                Text("Son 24 saatte bolus kaydı yok. Kaynağa yazılmamış bir doz burada görünmez.")
-            }
-            if let basal = log.currentBasal(now: now) {
-                BasalRow(basal: basal, label: "Süren bazal")
-            } else {
-                Text("Süren geçici bazal kaydı yok. Programlı bazal burada görünmez.").foregroundStyle(.secondary)
-            }
-            NavigationLink("Son 24 saatin insülin kayıtları") { InsulinHistory(log: log) }
-            if let readAt = model.insulinReadAt {
-                Text("\(vendor.title) \(formatClock(readAt)) saatinde okundu").font(.footnote).foregroundStyle(.secondary)
-            }
-        } else if model.insulinError == nil {
-            ProgressView("Yükleniyor…")
-        }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).type(.secondary).foregroundStyle(Palette.textMuted)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .rowLine()
     }
 
     private func errorText(_ error: SourceError) -> String {
@@ -42,27 +67,33 @@ private struct InsulinHistory: View {
     let log: InsulinLog
 
     var body: some View {
-        List {
-            Section {
+        Page {
+            VStack(alignment: .leading, spacing: 20) {
                 Text("Kayıtlar kaynaktaki gibi gösterilir; toplam hesaplanmaz. Süren veya yarıda kesilen bolusun miktarı sonradan düzelebilir. Aynı dozu iki uygulama yazdıysa iki kez görünür.")
-                    .font(.footnote)
-                if log.incomplete {
-                    Label("Bazı kayıtlar alınamadı. Liste eksik.", systemImage: "exclamationmark.triangle")
+                    .type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 8)
+                if log.incomplete { Notice { WarningText("Bazı kayıtlar alınamadı. Liste eksik.") } }
+                section("Boluslar", isEmpty: log.boluses.isEmpty) {
+                    ForEach(log.boluses) { BolusRow(bolus: $0, label: $0.title) }
                 }
-            }
-            Section {
-                if log.boluses.isEmpty { Text("Kayıt yok") }
-                ForEach(log.boluses) { BolusRow(bolus: $0, label: $0.title) }
-            } header: { Text("Boluslar").textCase(nil) }
-            Section {
-                if log.basals.isEmpty { Text("Kayıt yok") }
-                ForEach(log.basals) { BasalRow(basal: $0, label: "Geçici bazal") }
-            } header: { Text("Geçici bazallar").textCase(nil) } footer: {
+                section("Geçici bazallar", isEmpty: log.basals.isEmpty) {
+                    ForEach(log.basals) { BasalRow(basal: $0, label: "Geçici bazal") }
+                }
                 Text("Hız, verilen miktar değildir. Programlı bazal burada görünmez.")
+                    .type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 8)
             }
+            .padding(.horizontal, 12)
+            .padding(.top, 12)
         }
+        .toolbar(.visible, for: .navigationBar)
         .navigationTitle("İnsülin kayıtları")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func section(_ title: String, isEmpty: Bool, @ViewBuilder rows: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).sectionTitle().padding(.horizontal, 8)
+            if isEmpty { Text("Kayıt yok").type(.body).card() } else { VStack(spacing: 0) { rows() }.rowCard() }
+        }
     }
 }
 
@@ -71,12 +102,9 @@ private struct BolusRow: View {
     let label: String
 
     var body: some View {
-        VStack(alignment: .leading) {
-            Text("\(formatClock(bolus.time)) · \(label)").font(.subheadline).foregroundStyle(.secondary)
-            Text(bolus.amountText)
-            if let app = bolus.enteredBy { Text(app).font(.footnote).foregroundStyle(.secondary) }
-        }
-        .accessibilityElement(children: .combine)
+        RecordRow(kind: .insulin, title: bolus.amountText,
+                  notes: ["\(formatClock(bolus.time)) · \(label)"] + [bolus.enteredBy].compactMap { $0 })
+            .accessibilityElement(children: .combine)
     }
 }
 
@@ -85,11 +113,8 @@ private struct BasalRow: View {
     let label: String
 
     var body: some View {
-        VStack(alignment: .leading) {
-            Text("\(formatClock(basal.start))–\(basal.end.map { formatClock($0) } ?? "sürüyor") · \(label)")
-                .font(.subheadline).foregroundStyle(.secondary)
-            Text(basal.rateText)
-        }
-        .accessibilityElement(children: .combine)
+        RecordRow(kind: .insulin, title: basal.rateText,
+                  notes: ["\(formatClock(basal.start))–\(basal.end.map { formatClock($0) } ?? "sürüyor") · \(label)"])
+            .accessibilityElement(children: .combine)
     }
 }
