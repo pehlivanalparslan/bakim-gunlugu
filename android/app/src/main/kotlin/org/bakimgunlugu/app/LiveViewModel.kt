@@ -31,6 +31,8 @@ class LiveViewModel(
     private val makeSource: (SourceLogin) -> GlucoseSource = { it.makeSource() },
     private val librePeople: (email: String, password: String) -> List<LibreLogin> = { email, password -> LibreLogin.signIn(email, password) },
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** Giriş veya son ölçüm değişti; bildirim ve bileşen yenilenir. */
+    private val onChange: () -> Unit = {},
 ) : ViewModel() {
     var login by mutableStateOf<SourceLogin?>(null)
         private set
@@ -85,7 +87,8 @@ class LiveViewModel(
     /** Saklanamazsa seçim değişmez. */
     fun saveToDiary(on: Boolean) {
         val login = login ?: return
-        if (runCatching { store.save(SavedSource(login, error?.takeIf { it.needsSignIn }, on, historySent)) }.isSuccess) toDiary = on
+        val saved = store.load()?.takeIf { it.login == login } ?: SavedSource(login, error?.takeIf { it.needsSignIn })
+        if (runCatching { store.save(saved.copy(toDiary = on, historySent = historySent)) }.isSuccess) toDiary = on
     }
 
     fun markHistorySent() {
@@ -146,7 +149,7 @@ class LiveViewModel(
         val first = withContext(io) { candidate.readings(DAY_MINUTES) }
         // Aynı hesaba yeniden girişte seçim korunur; başka kişinin verisi günlüğe kendiliğinden karışmaz.
         val same = login?.let { it.vendor == newLogin.vendor && it.account == newLogin.account && it.person == newLogin.person } == true
-        val saved = SavedSource(newLogin, toDiary = same && toDiary, historySent = same && historySent)
+        val saved = SavedSource(newLogin, last = first.lastOrNull(), toDiary = same && toDiary, historySent = same && historySent)
         store.save(saved)
         use(newLogin, candidate)
         toDiary = saved.toDiary
@@ -154,12 +157,14 @@ class LiveViewModel(
         readings = first
         loaded = true
         signingIn = false
+        onChange()
     }
 
     /** Giriş bilgisi silinemezse false döner ve bağlantı kalır. */
     fun signOut(): Boolean {
         if (!store.delete()) return false
         use(null, null)
+        onChange()
         return true
     }
 
@@ -176,7 +181,9 @@ class LiveViewModel(
             // Bu sırada çıkış yapıldıysa veya hesap değiştiyse eski hesabın verisi gösterilmez.
             if (current !== source) return
             // Elle yenileme başarılı olduysa giriş yeniden geçerlidir.
-            if (error?.needsSignIn == true) saveRejected(null)
+            if (error?.needsSignIn == true || latest.lastOrNull() != readings.lastOrNull()) {
+                save { it.copy(rejected = null, last = latest.lastOrNull() ?: it.last) }
+            }
             readings = latest
             error = null
             loaded = true
@@ -185,16 +192,15 @@ class LiveViewModel(
             if (current !== source) return
             error = e.error
             failures += 1
-            if (e.error.needsSignIn) saveRejected(e.error)
+            if (e.error.needsSignIn) save { it.copy(rejected = e.error) }
         } finally {
             refreshing = false
         }
     }
 
-    private fun saveRejected(rejected: SourceError?) {
-        val login = login ?: return
-        // Kaydedilemezse yalnız uygulama yeniden açıldığında bir kez daha denenir.
-        runCatching { store.save(SavedSource(login, rejected, toDiary, historySent)) }
+    private fun save(change: (SavedSource) -> SavedSource) {
+        store.update(login ?: return, change)
+        onChange()
     }
 
     /** Ekran açıkken çalışır; ekran kapanınca iptal edilir. */

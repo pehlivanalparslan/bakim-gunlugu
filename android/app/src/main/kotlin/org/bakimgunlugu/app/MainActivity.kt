@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.io.File
 import org.bakimgunlugu.core.DiaryLogin
-import org.bakimgunlugu.core.SavedSource
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,11 +51,17 @@ class MainActivity : ComponentActivity() {
             AppTheme {
                 val folder = applicationContext.noBackupFilesDir
                 MainScreen(
-                    viewModel { LiveViewModel(CredentialStore(File(folder, "source"), SavedSource.serializer())) },
+                    viewModel { LiveViewModel(LiveUpdates.openStore(applicationContext), onChange = { LiveUpdates.sync(applicationContext) }) },
                     viewModel { DayViewModel(CredentialStore(File(folder, "diary"), DiaryLogin.serializer())) },
                 )
             }
         }
+    }
+
+    /** Telefon güncelleme veya zorla durdurma sonrasında arka plan işini durdurmuş olabilir. */
+    override fun onStart() {
+        super.onStart()
+        LiveUpdates.sync(applicationContext)
     }
 }
 

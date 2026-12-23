@@ -172,6 +172,8 @@ class ReportScreenTest {
         // Ölçüm sayılmayan değer (5) gönderilmez.
         assertEquals(listOf(GlucoseUpload.of("Dexcom", readings.take(1))), uploads)
         assertTrue(sources.load()!!.toDiary)
+        // Bildirim ve bileşenin gösterdiği son ölçüm silinmez.
+        assertEquals(readings.last().mgdl, sources.load()!!.last?.mgdl)
         shows("Son kayıt")
         capture("gunluge-kaydet.png")
 
