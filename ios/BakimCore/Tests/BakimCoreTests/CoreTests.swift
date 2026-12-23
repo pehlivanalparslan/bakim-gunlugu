@@ -52,3 +52,13 @@ private func day(_ d: String) throws -> DayView {
     #expect(row.status == "Olası kopya. Toplama katılmadı")
     #expect(gapText(view.summary.gaps[0]) == "1 kayıt başka bir kaydın kopyası olabilir")
 }
+
+@Test func ayriDozSecimi() throws {
+    let events = try day("2026-12-22").events
+    let dose = try #require(events.first { $0.id == "elle-2001" })
+    let choice = try #require(separateChoice(dose, in: events))
+    #expect(choice.otherId == "pump-2103" && choice.separate)
+    #expect(choice.text.contains("22 Aralık 19:05, Pompa bolusu, 4,8 ünite, Örnek pompa"))
+    let pump = try #require(events.first { $0.id == "pump-2103" })
+    #expect(separateChoice(pump, in: events) == nil)
+}

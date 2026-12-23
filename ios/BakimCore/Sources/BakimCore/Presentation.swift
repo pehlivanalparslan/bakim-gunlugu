@@ -90,6 +90,12 @@ public struct Row: Sendable {
     public var spoken: String { [time, title, value, status, source].compactMap { $0 }.joined(separator: ", ") }
 }
 
+private func insulinTitle(_ e: CareEvent) -> String {
+    if e.status == "recommended" { return "Bolus önerisi" }
+    if e.delivery == "bolus" && e.source.kind == "manual" { return "Elle girilen bolus" }
+    return deliveries[e.delivery ?? ""] ?? ""
+}
+
 private func describe(_ e: CareEvent) -> Row {
     let time = e.carriedOver == true ? formatDateTime(e.effectiveAt) : formatTime(e.effectiveAt)
     switch e.type {
@@ -102,7 +108,8 @@ private func describe(_ e: CareEvent) -> Row {
                    value: "\(e.value.map(String.init) ?? "bilinmiyor") mg/dL", status: nil, source: e.source.name)
     default:
         let status = e.verification == "conflict" ? "Çelişkili kayıt"
-            : e.possibleDuplicateOf != nil ? "Olası kopya" : statuses[e.status ?? ""] ?? ""
+            : e.possibleDuplicateOf != nil ? "Olası kopya"
+            : (statuses[e.status ?? ""] ?? "") + (e.separateFrom != nil ? " · Ayrı doz olarak onaylandı" : "")
         var value: String
         if let counted = e.countedUnits {
             value = "\(formatUnits(counted)) \(e.splitEstimate == true ? "bu güne düşen tahmini pay" : "verildi")"
@@ -115,7 +122,7 @@ private func describe(_ e: CareEvent) -> Row {
         else if e.status == "cancelled" { value = "\(formatUnits(e.requestedUnits)) istenmişti" }
         else { value = "Verilen miktar bilinmiyor" }
         if e.delivery == "basal", let rate = e.rateUnitsPerHour { value += " · hız \(formatNumber(rate)) ünite/saat" }
-        return Row(time: time, title: e.status == "recommended" ? "Bolus önerisi" : deliveries[e.delivery ?? ""] ?? "",
+        return Row(time: time, title: insulinTitle(e),
                    value: value, status: e.countedUnits == nil ? "\(status). Toplama katılmadı" : status, source: e.source.name)
     }
 }
@@ -146,6 +153,8 @@ public func detailFields(_ e: CareEvent) -> [(label: String, value: String)] {
             fields.append(("Bazal hız", e.rateUnitsPerHour.map { "\(formatNumber($0)) ünite/saat" } ?? "bilinmiyor"))
             fields.append(("Dilim bitişi", e.endsAt.map(formatDateTime) ?? "bilinmiyor"))
         }
+        if let other = e.possibleDuplicateOf { fields.append(("Olası kopyası olduğu kayıt", other)) }
+        if let other = e.separateFrom { fields.append(("Ayrı doz olarak onaylandığı kayıt", other)) }
         for other in e.mergedFrom ?? [] {
             let status = (statuses[other.status] ?? "").lowercased(with: Locale(identifier: "tr"))
             fields.append(("Eşleşen kopya", "\(other.source.name) (\(other.sourceEventId)), \(status), "
@@ -156,6 +165,32 @@ public func detailFields(_ e: CareEvent) -> [(label: String, value: String)] {
         fields.append(("Birim", e.unit ?? "mg/dL"))
     }
     return fields.map { (label: $0.0, value: $0.1) }
+}
+
+/// Kayıt için sunulacak "ayrı doz" seçimi: onaylama ya da onayı geri alma.
+public struct SeparateChoice: Sendable {
+    public let otherId: String
+    public let separate: Bool
+    public let text: String
+    public let button: String
+}
+
+public func separateChoice(_ e: CareEvent, in events: [CareEvent]) -> SeparateChoice? {
+    let separate = e.possibleDuplicateOf != nil
+    if separate && e.separateConfirmable != true { return nil }
+    guard let otherId = e.possibleDuplicateOf ?? e.separateFrom else { return nil }
+    let name = events.first { $0.id == otherId }.map {
+        "\(formatDateTime($0.effectiveAt)), \(insulinTitle($0)), \(formatUnits($0.deliveredUnits)), \($0.source.name)"
+    } ?? "\(otherId) (bu günün listesinde değil)"
+    let units = formatUnits(e.deliveredUnits)
+    return separate
+        ? SeparateChoice(otherId: otherId, separate: true,
+                         text: "Şu kaydın kopyası olabilir: \(name). Yalnız iki doz da gerçekten verildiyse onaylayın. "
+                             + "Onaylarsanız \(units) toplama eklenir.",
+                         button: "Ayrı doz olarak onayla")
+        : SeparateChoice(otherId: otherId, separate: false,
+                         text: "Şu kayıttan ayrı doz olarak onaylandı: \(name). Onayı geri alırsanız \(units) toplamdan çıkar.",
+                         button: "Onayı geri al")
 }
 
 public enum Filter: String, CaseIterable, Sendable {

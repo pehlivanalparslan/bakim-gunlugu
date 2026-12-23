@@ -71,3 +71,44 @@ test('olası kopya satırda ve eksiklerde açıkça yazılır', async () => {
   await screen.findByText(/1 kayıt başka bir kaydın kopyası olabilir/);
   expect(rows().some((r) => /10:35.*0,8 ünite bildirildi.*Olası kopya. Toplama katılmadı/.test(r))).toBe(true);
 });
+
+test('olası kopya ayrı doz olarak onaylanır ve gün yeniden yüklenir', async () => {
+  const calls: string[] = [];
+  let separate = false;
+  let fail = true;
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (init?.method) {
+      calls.push(`${init.method} ${url}`);
+      if (fail) return new Response('', { status: 500 });
+      separate = init.method === 'PUT';
+      return new Response(null, { status: 204 });
+    }
+    const view = JSON.parse(fixture('2026-12-22'));
+    if (separate) {
+      const dose = view.events.find((e: { id: string }) => e.id === 'elle-2001');
+      delete dose.possibleDuplicateOf;
+      Object.assign(dose, { countedUnits: 2, separateFrom: 'pump-2103' });
+      view.summary.total = 32.3;
+    }
+    return new Response(JSON.stringify(view));
+  });
+  render(<App />);
+  const openDose = async () => fireEvent.click((await screen.findByText(/19:06 · Elle girilen bolus/)).closest('button')!);
+
+  await openDose();
+  expect(screen.getByText(/22 Aralık 19:05, Pompa bolusu, 4,8 ünite, Örnek pompa/)).toBeTruthy();
+  click(/Ayrı doz olarak onayla/);
+  expect((await screen.findByRole('alert')).textContent).toContain('İşlem tamamlanamadı');
+  expect(screen.getByTestId('total').textContent).toBe('30,3 ünite');
+
+  fail = false;
+  click(/Ayrı doz olarak onayla/);
+  await screen.findByText('32,3 ünite');
+  expect(rows().some((r) => /19:06.*2 ünite verildi.*Ayrı doz olarak onaylandı/.test(r))).toBe(true);
+
+  await openDose();
+  click(/Onayı geri al/);
+  await screen.findByText('30,3 ünite');
+  const path = '/api/v1/insulin/elle-2001/separate-from/pump-2103';
+  expect(calls).toEqual([`PUT ${path}`, `PUT ${path}`, `DELETE ${path}`]);
+});
