@@ -1,0 +1,122 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { deleteEntry, saveEntry, type CareEvent, type Entry, type EntryType } from './api';
+import { formatNumber, formatTime, parseNumber, turkeyDay } from './format';
+
+const TYPES: [EntryType, string][] = [['meal', 'Öğün'], ['fingerstick', 'Şeker'], ['insulin', 'İnsülin']];
+
+/** Yeni kayıt ekleme veya kullanıcının kendi girdiği kaydı düzeltme ve silme. */
+export function EntryForm({ personal, event, day, today: viewToday, now: viewNow, onClose, onSaved, onDeleted }: {
+  personal: boolean; event?: CareEvent; day: string; today: string; now: string;
+  onClose: () => void; onSaved: (id: string, day: string) => void; onDeleted: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  // Ekran açıldığından beri zaman geçmiş olabilir; örnek kipte saat sabittir.
+  const now = personal ? new Date().toISOString() : viewNow;
+  const today = personal ? turkeyDay(now) : viewToday;
+  // Kimlik form açılınca bir kez üretilir: yanıt kaybolup yeniden kaydedilirse ikinci kayıt oluşmaz.
+  const [id] = useState(() => event?.id ?? newId());
+  const [type, setType] = useState<EntryType>(event ? (event.type as EntryType) : 'meal');
+  const [date, setDate] = useState(day);
+  // Geçmiş gün için saat tahmin edilmez, kullanıcı yazar.
+  const [time, setTime] = useState(event ? formatTime(event.effectiveAt) : day === today ? formatTime(now) : '');
+  const [mealName, setMealName] = useState(event?.name ?? '');
+  const [carbs, setCarbs] = useState(event?.consumedCarbsG === undefined ? '' : formatNumber(event.consumedCarbsG));
+  const [glucose, setGlucose] = useState(event?.value === undefined ? '' : String(event.value));
+  const [units, setUnits] = useState(event?.deliveredUnits === undefined ? '' : formatNumber(event.deliveredUnits));
+  const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    const dialog = ref.current!;
+    if (dialog.showModal) dialog.showModal();
+    else dialog.setAttribute('open', '');
+  }, []);
+
+  const run = (action: Promise<void>, done: () => void) => {
+    setBusy(true);
+    setError(undefined);
+    action.then(done, (e: Error) => { setBusy(false); setError(e.message); });
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const effectiveAt = `${date}T${time}:00+03:00`;
+    let entry: Entry;
+    if (type === 'meal') {
+      const amount = carbs.trim() ? parseNumber(carbs) : undefined;
+      if (!mealName.trim()) return setError('Ne yendiğini yazın.');
+      if (Number.isNaN(amount)) return setError('Karbonhidratı sayı olarak yazın, örneğin 45 veya 12,5. Bilmiyorsanız boş bırakın.');
+      entry = { type, effectiveAt, mealName, carbsG: amount };
+    } else if (type === 'fingerstick') {
+      const amount = parseNumber(glucose);
+      if (Number.isNaN(amount)) return setError('Şekeri sayı olarak yazın, örneğin 112.');
+      entry = { type, effectiveAt, glucoseMgDl: amount };
+    } else {
+      const amount = parseNumber(units);
+      if (Number.isNaN(amount)) return setError('Dozu sayı olarak yazın, örneğin 2,5.');
+      entry = { type, effectiveAt, units: amount };
+    }
+    if (Date.parse(effectiveAt) > Date.parse(now)) return setError(`Kayıt zamanı ${personal ? 'şu andan' : 'örnek saatten'} (${formatTime(now)}) sonra olamaz.`);
+    run(saveEntry(id, entry), () => onSaved(id, date));
+  };
+
+  return (
+    <dialog ref={ref} onClose={onClose} aria-labelledby="entry-title">
+      <button type="button" onClick={onClose}>Vazgeç</button>
+      <h2 id="entry-title">{event ? 'Kaydı düzelt' : 'Kayıt ekle'}</h2>
+      {!personal && <p className="banner">Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.</p>}
+      <form onSubmit={submit}>
+        {!event && (
+          <div className="filters" role="group" aria-label="Eklenecek kayıt">
+            {TYPES.map(([key, label]) => (
+              <button key={key} type="button" aria-pressed={type === key} onClick={() => { setType(key); setError(undefined); }}>
+                {type === key ? '✓ ' : ''}{label}
+              </button>
+            ))}
+          </div>
+        )}
+        {type === 'meal' && (
+          <>
+            <label>Ne yendi?<input value={mealName} maxLength={100} required onChange={(e) => setMealName(e.target.value)} /></label>
+            <label>Karbonhidrat (g)<input value={carbs} inputMode="decimal" aria-describedby="carbs-hint" onChange={(e) => setCarbs(e.target.value)} /></label>
+            <p id="carbs-hint" className="meta">Bilmiyorsanız boş bırakın; sıfır değil "bilinmiyor" yazılır.</p>
+          </>
+        )}
+        {type === 'fingerstick' && (
+          <label>Parmak ucu şekeri (mg/dL)<input value={glucose} inputMode="numeric" required onChange={(e) => setGlucose(e.target.value)} /></label>
+        )}
+        {type === 'insulin' && (
+          <>
+            <label>Verilen doz (ünite)<input value={units} inputMode="decimal" required aria-describedby="units-hint" onChange={(e) => setUnits(e.target.value)} /></label>
+            <p id="units-hint" className="meta">
+              Yalnız kalem veya enjektörle verilmiş hızlı etkili dozu yazın. Pompanın verdiği dozu yazmayın.
+              Uzun etkili (bazal) insülin bu sürümde girilemez.
+            </p>
+          </>
+        )}
+        <div className="when">
+          <label>Tarih<input type="date" value={date} max={today} required onChange={(e) => setDate(e.target.value)} /></label>
+          <label>Saat<input type="time" value={time} required onChange={(e) => setTime(e.target.value)} /></label>
+        </div>
+        {error && <p role="alert" className="banner">{error}</p>}
+        <button type="submit" className="primary" disabled={busy}>Kaydet</button>
+      </form>
+      {event && (asking ? (
+        <section className="banner" aria-label="Silme onayı">
+          <p>Bu kayıt kalıcı olarak silinir ve geri alınamaz.</p>
+          <button disabled={busy} onClick={() => run(deleteEntry(id), onDeleted)}>Evet, sil</button>{' '}
+          <button disabled={busy} onClick={() => setAsking(false)}>Hayır, kalsın</button>
+        </section>
+      ) : <button disabled={busy} onClick={() => setAsking(true)}>Kaydı sil</button>)}
+    </dialog>
+  );
+}
+
+/** crypto.randomUUID yalnız https ve localhost'ta vardır; aynı biçim elle kurulur. */
+function newId() {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  return [...b].map((n) => n.toString(16).padStart(2, '0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
+}

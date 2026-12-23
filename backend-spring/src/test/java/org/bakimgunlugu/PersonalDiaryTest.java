@@ -1,0 +1,181 @@
+package org.bakimgunlugu;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.net.CookieManager;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.stream.Stream;
+import org.bakimgunlugu.Model.DayView;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.ConfigurableApplicationContext;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Kişisel kip: giriş, gerçek saat, şifreli saklama. */
+@ExtendWith(OutputCaptureExtension.class)
+class PersonalDiaryTest {
+    private static final String PASSWORD = "uzun bir deneme sifresi";
+    private static final String ENTRY = "entries/0b9f7c1e-6d2a-4f0e-9a53-3c1d2e4f5a6b";
+
+    @TempDir
+    Path folder;
+
+    @Test
+    void nothingIsReachableBeforeSignIn(CapturedOutput output) throws Exception {
+        try (var server = start(); var browser = new Browser(server)) {
+            assertEquals("{\"personal\":true,\"accountExists\":false,\"signedIn\":false}", browser.send("GET", "session", null).body());
+            assertEquals(403, browser.send("POST", "account", "{\"setupCode\":\"YANLIS\",\"password\":\"" + PASSWORD + "\"}").statusCode());
+            assertEquals(400, browser.send("POST", "account", "{\"setupCode\":\"" + code(output) + "\",\"password\":\"kisa\"}").statusCode());
+            for (var path : new String[] {"GET days/today", "PUT " + ENTRY, "DELETE " + ENTRY, "PUT insulin/a/separate-from/b"}) {
+                var parts = path.split(" ");
+                assertEquals(401, browser.send(parts[0], parts[1], "GET".equals(parts[0]) ? null : "{}").statusCode(), path);
+            }
+            assertEquals(204, browser.send("POST", "account", account(output)).statusCode());
+            assertEquals(200, browser.send("GET", "days/today", null).statusCode());
+            assertEquals(409, browser.send("POST", "account", account(output)).statusCode());
+            assertEquals(204, browser.send("DELETE", "session", null).statusCode());
+            assertEquals(401, browser.send("GET", "days/today", null).statusCode());
+        }
+    }
+
+    @Test
+    void keepsRealEntriesSealedAndSurvivesRestart(CapturedOutput output) throws Exception {
+        var now = CareRules.iso(Instant.now().minusSeconds(60));
+        try (var server = start(); var browser = new Browser(server)) {
+            browser.send("POST", "account", account(output));
+            var empty = browser.today();
+            assertEquals(0, empty.events().size(), "Örnek veri kişisel günlüğe karışmamalı");
+            assertTrue(Math.abs(CareRules.instant(empty.now()).getEpochSecond() - Instant.now().getEpochSecond()) < 60);
+            assertEquals(204, browser.send("PUT", ENTRY, "{\"type\":\"meal\",\"effectiveAt\":\"" + now + "\",\"mealName\":\"Gizli mercimek\",\"carbsG\":12.5}").statusCode());
+            var future = CareRules.iso(Instant.now().plusSeconds(3600));
+            assertEquals(400, browser.send("PUT", ENTRY, "{\"type\":\"meal\",\"effectiveAt\":\"" + future + "\",\"mealName\":\"Yarın\"}").statusCode());
+        }
+        try (Stream<Path> files = Files.walk(folder)) {
+            for (var file : files.filter(Files::isRegularFile).toList()) {
+                var text = new String(Files.readAllBytes(file), StandardCharsets.ISO_8859_1);
+                assertFalse(text.contains("mercimek") || text.contains("effectiveAt") || text.contains(PASSWORD), file.toString());
+                if (file.toString().endsWith(".db") || file.toString().endsWith(".key")) {
+                    assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)));
+                }
+            }
+        }
+        try (var server = start(); var browser = new Browser(server)) {
+            assertEquals(403, browser.send("POST", "session", "{\"password\":\"yanlis sifre 123\"}").statusCode());
+            assertEquals(204, browser.send("POST", "session", "{\"password\":\"" + PASSWORD + "\"}").statusCode());
+            assertEquals("Gizli mercimek", JsonMapper.builder().build()
+                    .readValue(browser.send("GET", "days/" + CareRules.day(now), null).body(), DayView.class).events().getFirst().name());
+        }
+        // Şifre sıfırlanınca eski şifre geçmez, kayıtlar kalır.
+        try (var server = start("--diary.reset-password=true"); var browser = new Browser(server)) {
+            assertEquals(403, browser.send("POST", "session", "{\"password\":\"" + PASSWORD + "\"}").statusCode());
+            assertEquals(204, browser.send("POST", "account", account(output)).statusCode());
+            assertTrue(browser.send("GET", "days/" + CareRules.day(now), null).body().contains("Gizli mercimek"));
+        }
+        // Anahtar kaybolursa yeni anahtar üretilip kayıtlar sessizce kaybedilmez.
+        var key = folder.resolve("anahtar/gunluk.key");
+        var saved = Files.readString(key);
+        Files.delete(key);
+        assertThrows(Exception.class, this::start);
+        assertFalse(Files.exists(key));
+        Files.writeString(key, "A".repeat(43) + "=");
+        assertThrows(Exception.class, this::start);
+        Files.writeString(key, saved);
+        start().close();
+    }
+
+    @Test
+    void slowsGuessingAndRejectsForgedRequests(CapturedOutput output) throws Exception {
+        try (var server = start(); var browser = new Browser(server)) {
+            browser.send("POST", "account", account(output));
+            // CSRF belirteci olmayan yazma isteği oturum açıkken de geçmez.
+            assertEquals(403, browser.sendWithoutToken("DELETE", ENTRY).statusCode());
+            var statuses = Stream.generate(() -> "{\"password\":\"yanlis\"}").limit(5)
+                    .map(body -> browser.send("POST", "session", body).statusCode()).toList();
+            assertEquals(Arrays.asList(403, 403, 403, 403, 403), statuses);
+            assertEquals(429, browser.send("POST", "session", "{\"password\":\"" + PASSWORD + "\"}").statusCode());
+        }
+    }
+
+    @Test
+    void refusesPlainHttpOnNetwork() {
+        assertThrows(Exception.class, () -> start("--server.address=0.0.0.0"));
+    }
+
+    private ConfigurableApplicationContext start(String... extra) {
+        var args = Stream.concat(Stream.of("--server.port=0", "--spring.profiles.active=kisisel",
+                "--separate-doses.file=" + folder.resolve("onay.json"), "--diary.database=" + folder.resolve("alt/kisisel.db"),
+                "--diary.key-file=" + folder.resolve("anahtar/gunluk.key")), Stream.of(extra));
+        return new SpringApplicationBuilder(Application.class).run(args.toArray(String[]::new));
+    }
+
+    private static String code(CapturedOutput output) {
+        var text = output.getAll();
+        var start = text.lastIndexOf("Kurulum kodu: ") + "Kurulum kodu: ".length();
+        return text.substring(start, start + 10);
+    }
+
+    private static String account(CapturedOutput output) {
+        return "{\"setupCode\":\"" + code(output) + "\",\"password\":\"" + PASSWORD + "\"}";
+    }
+
+    /** Çerezleri ve CSRF belirtecini tarayıcıdaki gibi taşır. */
+    private static class Browser implements AutoCloseable {
+        private final CookieManager cookies = new CookieManager();
+        private final HttpClient client = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).cookieHandler(cookies).build();
+        private final String base;
+
+        Browser(ConfigurableApplicationContext server) {
+            base = "http://127.0.0.1:" + server.getEnvironment().getProperty("local.server.port") + "/api/v1/";
+            send("GET", "session", null);
+        }
+
+        DayView today() {
+            return JsonMapper.builder().build().readValue(send("GET", "days/today", null).body(), DayView.class);
+        }
+
+        HttpResponse<String> send(String method, String path, String body) {
+            var token = cookies.getCookieStore().getCookies().stream().filter(c -> c.getName().equals("XSRF-TOKEN")).findFirst();
+            var request = request(method, path, body);
+            token.ifPresent(t -> request.header("X-XSRF-TOKEN", t.getValue()));
+            return send(request);
+        }
+
+        HttpResponse<String> sendWithoutToken(String method, String path) {
+            return send(request(method, path, null));
+        }
+
+        private HttpRequest.Builder request(String method, String path, String body) {
+            return HttpRequest.newBuilder(URI.create(base + path)).header("Content-Type", "application/json")
+                    .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
+        }
+
+        private HttpResponse<String> send(HttpRequest.Builder request) {
+            try {
+                return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        @Override
+        public void close() {
+            client.close();
+        }
+    }
+}
