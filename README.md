@@ -80,4 +80,4 @@ cd ios/BakimCore && swift test
 | Spring, .NET | Sözleşme testleri | Yük, güvenlik |
 | Web | Birim testleri; Chromium'da iki arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
 | Android | APK derlemesi, lint, Robolectric ekran testleri | Emülatör ve gerçek cihaz, TalkBack |
-| iOS | `BakimCore` testleri (Linux'ta); `App` dosyalarında yalnız sözdizimi denetimi | SwiftUI derlemesi, simülatör, cihaz, VoiceOver |
+| iOS | `BakimCore` testleri; GitHub Actions (macOS, Xcode 16.4) üzerinde simülatör için derleme | Simülatörde veya cihazda çalıştırma, VoiceOver |
