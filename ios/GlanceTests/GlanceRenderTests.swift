@@ -6,8 +6,8 @@ import XCTest
 @MainActor
 final class GlanceRenderTests: XCTestCase {
     func testKilitEkraniGorunumleri() throws {
-        // 23 Aralık 2026 13:55 (Türkiye)
-        let time = Date(timeIntervalSince1970: 1_798_023_300)
+        // 23 Aralık 2026 13:05 (Türkiye)
+        let time = Date(timeIntervalSince1970: 1_798_020_300)
         let glances: [Glance] = [
             .current(GlucoseReading(time: time, mgdl: 123, trend: .slightUp)),
             .current(GlucoseReading(time: time, mgdl: 401, trend: .doubleUp)),

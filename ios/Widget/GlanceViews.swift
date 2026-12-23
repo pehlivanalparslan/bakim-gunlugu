@@ -1,9 +1,7 @@
 import BakimCore
 import SwiftUI
 
-private func clock(_ reading: GlucoseReading) -> String {
-    reading.time.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute().locale(Locale(identifier: "tr_TR")))
-}
+private func clock(_ reading: GlucoseReading) -> String { formatClock(reading.time) }
 
 /// Dar alan için kısa değer. 40 altı ve 400 üstü sayı olarak yazılmaz.
 private func short(_ reading: GlucoseReading) -> String {

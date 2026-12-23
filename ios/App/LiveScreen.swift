@@ -105,15 +105,16 @@ private struct LiveChart: View {
             // Noktalar birleştirilmez; veri boşluğu çizgiyle dolmaz.
             PointMark(x: .value("Saat", reading.time), y: .value("mg/dL", reading.mgdl))
                 .symbolSize(12)
-                .accessibilityLabel(reading.time.formatted(date: .omitted, time: .shortened))
+                .accessibilityLabel(formatClock(reading.time))
                 .accessibilityValue(reading.valueText)
         }
-        .chartXScale(domain: now.addingTimeInterval(-86_400)...now)
+        // Kenardaki saat etiketi kesilmesin diye iki yanda pay bırakılır.
+        .chartXScale(domain: now.addingTimeInterval(-86_400)...now, range: .plotDimension(padding: 18))
         .chartYScale(domain: 0...420)
         .chartXAxis {
-            AxisMarks(values: .stride(by: .hour, count: 6)) { _ in
+            AxisMarks(values: .stride(by: .hour, count: 6)) { mark in
                 AxisGridLine()
-                AxisValueLabel(format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute().locale(Locale(identifier: "tr_TR")))
+                AxisValueLabel(anchor: .top) { if let time = mark.as(Date.self) { Text(formatClock(time)) } }
             }
         }
         .frame(height: 200)

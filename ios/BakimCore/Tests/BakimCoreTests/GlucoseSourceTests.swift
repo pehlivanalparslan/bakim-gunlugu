@@ -188,3 +188,9 @@ private func reading(_ minutesAgo: Double, _ now: Date, _ value: Int = 100) -> G
     let none = await GlancePlan.make(saved: nil, source: { _ in asked += 1; return StubSource(.success([])) }, update: { _, _ in })
     #expect(none.entries.map(\.glance) == [.needsApp] && asked == 1)
 }
+
+@Test func saatIkiHanelidir() throws {
+    let time = Date(timeIntervalSince1970: 1_798_020_300)
+    #expect(formatClock(time, timeZone: try #require(TimeZone(secondsFromGMT: 3 * 3600))) == "13:05")
+    #expect(formatClock(time, timeZone: try #require(TimeZone(secondsFromGMT: -4 * 3600))) == "06:05")
+}
