@@ -26,14 +26,18 @@ final class DiaryUITests: XCTestCase {
         element.tap()
     }
 
-    /// Alana yazar; içindeki eski yazıyı siler. Tek dokunuş sağ kenaradır ki imleç yazının sonuna gelsin.
+    /// Alana yazar; içindeki eski yazıyı siler. Sağ kenarına dokunulur ki imleç yazının sonuna gelsin.
     private func write(_ text: String, in field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(field.waitForExistence(timeout: 15), file: file, line: line)
-        for _ in 0..<20 where !field.isHittable { app.swipeUp(velocity: .slow) }
+        // Küçük ekranda klavyenin üstündeki gönderme düğmesi alttaki alanı örter; alan düğmenin üstüne kaydırılır.
+        let submit = app.buttons.matching(NSPredicate(format: "label IN %@", ["Bağlan", "Giriş yap", "Kaydet"])).firstMatch
+        for _ in 0..<12 where field.frame.maxY > submit.frame.minY - 16 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.36))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)))
+        }
         let focused = NSPredicate { element, _ in (element as? XCUIElement)?.value(forKey: "hasKeyboardFocus") as? Bool == true }
         for _ in 0..<3 {
             field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
-            // Klavye açılırken alan yer değiştirebilir; odak gelmediyse yeniden dokunulur.
             if XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: focused, object: field)], timeout: 4) == .completed { break }
         }
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20) + text)

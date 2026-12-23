@@ -111,6 +111,8 @@ final class DailyScreenUITests: XCTestCase {
         XCTAssertTrue(confirm.waitForExistence(timeout: 10))
         screenshot("olasi-kopya")
         reveal(confirm).tap()
+        // Kapanmakta olan ekrandaki "Onaylarsanız: 32,3 ünite" günün toplamı sanılmasın.
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 15))
         XCTAssertTrue(element(containing: "22 Aralık 2026, Salı").waitForExistence(timeout: 15))
         reveal(element(containing: "32,3 ünite"))
 
@@ -119,6 +121,7 @@ final class DailyScreenUITests: XCTestCase {
         XCTAssertTrue(confirmed.label.contains("Ayrı doz olarak onaylandı"))
         confirmed.tap()
         reveal(app.buttons["Onayı geri al"]).tap()
+        XCTAssertTrue(app.buttons["Onayı geri al"].waitForNonExistence(timeout: 15))
         XCTAssertTrue(element(containing: "22 Aralık 2026, Salı").waitForExistence(timeout: 15))
         reveal(element(containing: "30,3 ünite"))
     }
