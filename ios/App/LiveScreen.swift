@@ -4,6 +4,7 @@ import SwiftUI
 struct LiveScreen: View {
     @Bindable var model: LiveModel
     @State private var showSignIn = false
+    @State private var showDisplay = false
     @State private var refreshing = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -21,6 +22,7 @@ struct LiveScreen: View {
             if scenePhase == .active { await model.poll() }
         }
         .sheet(isPresented: $showSignIn) { SourceSignIn(model: model) }
+        .sheet(isPresented: $showDisplay) { LiveDisplay(model: model) }
     }
 
     private var title: some View { Text("Canlı şeker").type(.title).accessibilityAddTraits(.isHeader) }
@@ -132,27 +134,32 @@ struct LiveScreen: View {
 
     private func source(_ login: SourceLogin) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Button { showSignIn = true } label: {
-                HStack(spacing: 14) {
-                    Image(systemName: "link").font(.system(size: 18, weight: .semibold)).foregroundStyle(Palette.accent)
-                    VStack(alignment: .leading) {
-                        Text(login.vendor.title).type(.bodyStrong)
-                        Text("Kaynağı değiştir veya bağlantıyı kes").type(.secondary).foregroundStyle(Palette.textMuted)
-                    }
-                    .multilineTextAlignment(.leading)
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.textMuted)
-                }
-                .padding(.vertical, 12)
-                .padding(.horizontal, 16)
-                .frame(minHeight: 68)
-                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
+            row("link", login.vendor.title, "Kaynağı değiştir veya bağlantıyı kes") { showSignIn = true }
+            row("lock.iphone", "Uygulama dışında göster", "Kilit ekranı, Dynamic Island ve kendiliğinden güncelleme") { showDisplay = true }
             Text("Alarm vermez. Sensörün kendi uygulamasını ve takip uygulamasını açık tutun; tedavi kararı için oradaki değere bakın.")
                 .type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 4)
         }
+    }
+
+    private func row(_ symbol: String, _ title: String, _ note: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).foregroundStyle(Palette.accent).frame(width: 24)
+                VStack(alignment: .leading) {
+                    Text(title).type(.bodyStrong)
+                    Text(note).type(.secondary).foregroundStyle(Palette.textMuted)
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.textMuted)
+            }
+            .padding(.vertical, 12)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 68)
+            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 

@@ -1,14 +1,14 @@
 import BakimCore
 import SwiftUI
 
-private func clock(_ reading: GlucoseReading) -> String { formatClock(reading.time) }
+func clock(_ reading: GlucoseReading) -> String { formatClock(reading.time) }
 
 /// Dar alan için kısa değer. 40 altı ve 400 üstü sayı olarak yazılmaz.
-private func short(_ reading: GlucoseReading) -> String {
+func short(_ reading: GlucoseReading) -> String {
     reading.mgdl < 40 ? "<40" : reading.mgdl > 400 ? ">400" : "\(reading.mgdl)"
 }
 
-private func spoken(_ glance: Glance) -> String {
+func spoken(_ glance: Glance) -> String {
     switch glance {
     case .needsApp: "Bakım Günlüğü'nü açıp kaynağa bağlanın"
     case .noData: "Şeker verisi yok"
@@ -18,7 +18,7 @@ private func spoken(_ glance: Glance) -> String {
 }
 
 /// Yön okları metin yerine simgeyle çizilir; kilit ekranında aynı kalınlıkta görünür.
-private struct TrendArrow: View {
+struct TrendArrow: View {
     let trend: GlucoseReading.Trend
 
     var body: some View {

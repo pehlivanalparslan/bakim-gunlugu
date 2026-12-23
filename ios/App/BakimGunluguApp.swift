@@ -1,10 +1,46 @@
+import BackgroundTasks
 import BakimCore
 import SwiftUI
 
 @main
 struct BakimGunluguApp: App {
+    private static let refreshTask = "org.bakimgunlugu.app.yenile"
+    @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        // iOS uygulamayı sensör için arka planda ekransız açtığında da çalışır.
+        SensorWake.shared.start()
+    }
+
     var body: some Scene {
         WindowGroup { RootView() }
+            .onChange(of: scenePhase) {
+                if scenePhase == .background { Self.enteredBackground() }
+            }
+            // Sensör yakında değilken tek ücretsiz yol; ne zaman çalışacağına iOS karar verir.
+            .backgroundTask(.appRefresh(Self.refreshTask)) {
+                Self.scheduleRefresh()
+                await LiveModel.shared.wake()
+            }
+    }
+
+    private nonisolated static func scheduleRefresh() {
+        let request = BGAppRefreshTaskRequest(identifier: refreshTask)
+        request.earliestBeginDate = .now.addingTimeInterval(5 * 60)
+        try? BGTaskScheduler.shared.submit(request)
+    }
+
+    private static func enteredBackground() {
+        scheduleRefresh()
+        #if DEBUG
+        // Simülatörde sensör yoktur; arayüz testi arka planda uyanmayı bununla dener.
+        if let delay = ProcessInfo.processInfo.environment["WAKE_AFTER"].flatMap(Double.init) {
+            Background.run("test") {
+                try? await Task.sleep(for: .seconds(delay))
+                await LiveModel.shared.wake()
+            }
+        }
+        #endif
     }
 }
 
@@ -16,7 +52,7 @@ private struct RootView: View {
     @State private var tab: Tab
 
     init() {
-        let model = LiveModel()
+        let model = LiveModel.shared
         _live = State(initialValue: model)
         // Simülatörden geliştirme bilgisayarındaki örnek arka uç. Şema ortam değişkeni API_URL ile değiştirilir.
         let sample = URL(string: ProcessInfo.processInfo.environment["API_URL"] ?? "http://localhost:8080")!

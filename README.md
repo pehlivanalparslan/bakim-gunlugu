@@ -90,9 +90,24 @@ Simülatör `localhost:8080` adresini kullanır.
 bilgisi ve ölçümler bizim arka uca gitmez. Giriş bilgisi iOS'ta
 anahtar zincirinde, Android'de anahtarı Android Keystore'da duran şifreli bir dosyada saklanır.
 
-Uygulama açıkken yeni ölçüm yaklaşık 5 dakikada bir gelir. Kilit ekranı bileşeni yalnız iOS'ta vardır; kendisi yenilenir, ama
-sıklığına iOS karar verir ve değer gecikebilir; bu yüzden ölçüm saatini yazar, 15 dakikadan eski değeri
+Uygulama açıkken yeni ölçüm yaklaşık 5 dakikada bir gelir. Bütün göstergeler ölçüm saatini yazar, 15 dakikadan eski değeri
 "Güncel değil" olarak gösterir.
+
+### iPhone'da uygulama kapalıyken
+
+| Yer | Ne gösterir |
+|---|---|
+| Kilit ekranı, Dynamic Island, StandBy, eşlenmiş Apple Watch | Canlı etkinlik: değer, yön, ölçüm saati, son 3 saatin noktaları (Dynamic Island ve saatte grafik yoktur). Bağlanınca kendiliğinden açılır, "Uygulama dışında göster" ekranından kapatılır |
+| Ana ekran, StandBy ve kilit ekranı bileşenleri | Aynı değer. iOS günde yaklaşık 40-70 yenilemeye izin verdiği için her ölçümü yakalamayabilir |
+
+Güncellemeyi başlatan yollar:
+
+1. **Sensör telefonun yanındaysa:** Sensörün Bluetooth bağlantısı uygulamayı uyandırır, değer seçilen kaynaktan alınır. Sensör bir kez
+   listeden seçilir, sensör değişince yeniden seçilir. Sensörden değer okunmaz, komut yazılmaz.
+2. **Sensör uzaktaysa:** Sunucudan anlık bildirim gerekir; henüz yoktur. O zamana kadar iOS uygulamayı kendi uygun gördüğü anda uyandırır.
+
+iOS'un izin vermedikleri: canlı etkinlik 8 saat sonra biter ve yenisi ancak uygulama açılınca ya da Kestirmeler'deki "Canlı şekeri yenile"
+ile başlar; uygulama değiştiriciden kapatılan uygulama uyandırılmaz; güncellemenin tam zamanı güvence altında değildir.
 
 | Kaynak | Bağlantı |
 |---|---|
@@ -146,4 +161,4 @@ GitHub Actions'taki `iOS` işinde çalışır.
 | Spring | Sözleşme testleri; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; telefonun HTTPS kapısı | Yük, bağımsız güvenlik denetimi |
 | Web | Birim testleri; Chromium'da arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
 | Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker ve kişisel günlük sahte kaynakla); günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
-| iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 11 arayüz testi (gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme ve yanlış güvenlik kodu; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm); kilit ekranı görünümlerinin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, kilit ekranında çalışma ve yenilenme sıklığı, gerçek cihaz, yerel ağ izni, VoiceOver, grafiğe dokunma |
+| iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 12 arayüz testi (gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme ve yanlış güvenlik kodu; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm); arka planda uyanınca kilit ekranındaki canlı etkinliğin uygulama açılmadan güncellenmesi; bütün göstergelerin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, sensörün Bluetooth ile uyandırması, bileşenlerin yenilenme sıklığı, 8 saat sonrası, Apple Watch, gerçek cihaz, yerel ağ izni, VoiceOver, grafiğe dokunma |

@@ -22,6 +22,11 @@ targets:
         UILaunchScreen: {}
         # Yerel ağdaki geliştirme sunucusuna şifresiz, kişisel günlüğe sertifikası kodla tanınan bağlantıya izin verir.
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+        NSSupportsLiveActivities: true
+        # Sensörün Bluetooth bağlantısı uygulamayı uyandırır; "fetch" sensör yakında değilken iOS'un uygun gördüğü yenilemedir.
+        UIBackgroundModes: [bluetooth-central, fetch]
+        BGTaskSchedulerPermittedIdentifiers: [org.bakimgunlugu.app.yenile]
+        NSBluetoothAlwaysUsageDescription: Seçtiğiniz sensör yakındayken yeni ölçümde uygulamayı uyandırır; kilit ekranındaki değer kendiliğinden güncellenir. Sensöre komut gönderilmez.
         NSLocalNetworkUsageDescription: Kişisel günlüğünüz kendi bilgisayarınızda durur. Uygulama, aynı ağdaki bu bilgisayara bağlanır.
     settings:
       base:
@@ -30,7 +35,7 @@ targets:
   BakimGunluguWidget:
     type: app-extension
     platform: iOS
-    sources: [Widget, Shared]
+    sources: [Widget, Shared, App/Theme.swift]
     dependencies: [{ package: BakimCore }]
     entitlements:
       path: Widget/Widget.entitlements
@@ -49,7 +54,7 @@ targets:
   BakimGunluguGlanceTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [GlanceTests, Widget/GlanceViews.swift]
+    sources: [GlanceTests, Widget/GlanceViews.swift, Widget/LiveViews.swift, App/Theme.swift]
     dependencies: [{ package: BakimCore }]
     settings:
       base:

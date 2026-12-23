@@ -132,6 +132,55 @@ final class LiveScreenUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Kaynak seç"].waitForExistence(timeout: 15))
     }
 
+    /// Uygulama arka planda uyanınca kilit ekranındaki değer, uygulama açılmadan değişmeli.
+    func testKilitEkraniUygulamaAcilmadanGuncellenir() {
+        app.terminate()
+        app.launchEnvironment["WAKE_AFTER"] = "14"
+        app.launch()
+        app.buttons["Canlı"].tap()
+        app.buttons["Kaynak seç"].tap()
+        let user = app.textFields["E-posta veya kullanıcı adı"]
+        tap(user)
+        user.typeText("bekleyen")
+        let password = app.secureTextFields["Dexcom şifresi"]
+        tap(password)
+        password.typeText("dogru")
+        tap(app.buttons["Bağlan"])
+        XCTAssertTrue(element(containing: "123 mg/dL").waitForExistence(timeout: 15))
+
+        // Kilitleme düğmesinin herkese açık bir karşılığı yoktur; yalnız testte kullanılır.
+        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
+        sleep(2)
+        XCUIDevice.shared.press(.home)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        func onLockScreen(_ text: String) -> XCUIElement {
+            springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        }
+        XCTAssertTrue(onLockScreen("123 mg/dL").waitForExistence(timeout: 10))
+        screenshotDevice("kilit-once")
+        XCTAssertTrue(onLockScreen("156 mg/dL").waitForExistence(timeout: 45))
+        XCTAssertNotEqual(app.state, .runningForeground)
+        screenshotDevice("kilit-sonra")
+
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        // iOS'un "Şifre kaydedilsin mi?" penceresi ekranı örtebilir; yeniden açılınca kalkar.
+        app.terminate()
+        app.launch()
+        tap(button(containing: "Uygulama dışında göster"))
+        XCTAssertTrue(app.switches.firstMatch.waitForExistence(timeout: 15))
+        screenshot("disarida")
+        app.buttons["Kapat"].tap()
+        disconnect()
+    }
+
+    private func screenshotDevice(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     func testEskiOlcumGuncelDegilYazar() {
         XCUIDevice.shared.appearance = .dark
         defer { XCUIDevice.shared.appearance = .light }
