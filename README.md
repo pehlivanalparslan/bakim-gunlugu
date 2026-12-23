@@ -30,6 +30,20 @@ Kullanıcı kaydı açıp ayrı doz olarak onaylarsa sayılır; onay geri alına
 Web'den öğün, parmak ucu şekeri ve hızlı etkili doz (bolus) elle girilebilir. Bu komut **örnek kipi** açar:
 sentetik veri, sabit saat (23 Aralık 2026 14:00) ve giriş yoktur. Gerçek sağlık verisi girmeyin.
 
+### Bakım bölümü
+
+Web'deki ve Android'deki "Bakım" sekmesi günlükten ayrıdır ve iki kipte de çalışır. Kayıtlar aynı anahtarla şifrelenip saklanır.
+
+- **Sensör ve pompa:** sensör, set, rezervuar ve pil değişimi; süresi dolunca uyarı satırı; en uzun süredir dinlenen vücut bölgesi.
+- **Malzeme:** kalan adet ve son kullanma tarihi. Kaydedilen her değişim, bağlı stoktan bir adet düşer.
+- **Hastalık ve keton, egzersiz öncesi kontrol:** ISPAD ve Sağlık Bakanlığı rehberlerindeki eşiklerle yapılacaklar. İnsülin dozu
+  yazmaz. Eşikler ve kaynakları `CareAdvice.java` dosyasındadır; uygulamaya özgü bir klinik onay yoktur.
+- **Düzenli kontroller:** HbA1c, tiroit, çölyak, göz ve diğerlerinin sonraki tarihi.
+- **Acil durum ve okul kartı:** kiloya göre şeker miktarı, adımlar ve telefonlar; web'de yazdırılabilir, Android'de
+  numaraya dokununca arama ekranı açılır.
+
+Uyarılar yalnız ekran açıkken görünür; telefona bildirim gitmez.
+
 ### Kişisel günlük
 
 ```bash
@@ -70,7 +84,7 @@ Kişi karbonhidrat oranını, düzeltme faktörünü, hedefini, insülin etki s�
 - Etkisi süren insülin, Loop'un üstel eğrisiyle (en etkili an 75. dakika) hesaplanır. Önce düzeltmeden düşülür; son 3 saatte öğün kaydı yoksa
   veya şeker düşüyorsa yeni öğünden de düşülür.
 - **Rakam verilmez, nedeni yazılır:** ayarlar eksikse; son ölçüm 10 dakikadan eskiyse; şeker düşükse, son 15 dakikada düşük ölçüldüyse, hızlı
-  düşüyorsa veya yarım saatte 70'in altına inecekse; keton varsa; son saatlerde miktarı bilinmeyen, teyit bekleyen veya olası kopya doz varsa; kişi bütün
+  düşüyorsa veya yarım saatte 70'in altına inecekse; keton varsa (Bakım bölümünde son 24 saatin son ölçümü 0,6 mmol/L veya üstündeyse ya da kusma işaretliyse de); son saatlerde miktarı bilinmeyen, teyit bekleyen veya olası kopya doz varsa; kişi bütün
   dozların günlükte olduğunu onaylamadıysa; insülini kendisi ayarlayan bir sistem çalışıyorsa; sonuç en yüksek dozu aşıyorsa.
 - Hesap kaydedilmez ve hiçbir cihaza gönderilmez. Ayarlar günlükteki kayıtlar gibi şifreli saklanır.
 - Düşük şeker önerisi ADA 2026 (15 g, 15 dakika sonra yeniden ölçüm; otomatik sistemlerde 5–10 g) ve Sağlık Bakanlığı okul rehberine dayanır.
@@ -125,6 +139,22 @@ anahtar zincirinde, Android'de anahtarı Android Keystore'da duran şifreli bir 
 Uygulama açıkken yeni ölçüm yaklaşık 5 dakikada bir gelir. Bütün göstergeler ölçüm saatini yazar, 15 dakikadan eski değeri
 "Güncel değil" olarak gösterir.
 
+### Android'de kilit ekranı ve arka plan
+
+"Canlı" sekmesindeki "Kilit ekranında göster" kartından açılır. Bir ön plan hizmeti her ölçüm beklendiğinde telefonu
+uyandırıp kaynağa sorar; elle yenilemek gerekmez. Değer kilit ekranı bildiriminde, durum çubuğunda ve ana ekran
+bileşeninde görünür. Sistemin garanti etmediği noktalar:
+
+- Pil kısıtlaması kaldırılmazsa uyuyan telefonda yenileme 9 dakika veya daha çok gecikebilir. Kart bunu söyler ve ayarı açar.
+- Bazı üreticiler arka plandaki uygulamaları ayrıca durdurur. "Zorla durdur" seçilirse uygulama açılana kadar yenilenmez.
+- Telefon yeniden başlayınca, ilk kilit açılışından sonra sürer.
+- İnternet yoksa veya kaynak ölçümü geç yayımlarsa yeni değer gelmez.
+- Bildirim ve kilit ekranı ayarları değeri gizleyebilir. Öne çıkan canlı bildirim Android 16 ve sonrasında, kilit ekranı
+  bileşeni yalnız destekleyen telefonlarda vardır.
+- Google Play'de yayımlanırsa `specialUse` hizmeti ve pil izni ayrıca incelenir.
+
+Alarm değildir. Wear OS saat uygulaması yoktur; süregelen bildirimler saate aktarılmaz.
+
 ### iPhone'da uygulama kapalıyken
 
 | Yer | Ne gösterir |
@@ -162,9 +192,14 @@ ile ya da uzaktan güncelleme açıksa sunucudan başlar; uygulama değiştirici
 | FreeStyle Libre | LibreLinkUp (takip uygulaması) hesabı. Şifre saklanmaz, yalnız oturum anahtarı saklanır. Son 12 saat görünür. Resmi ve belgelenmiş bir API değildir, haber verilmeden kapanabilir |
 | Nightscout | Kullanıcının kendi sitesi, belgelenmiş API |
 
-iPhone'da Nightscout seçildiyse "Canlı" sekmesi son 24 saatin boluslarını ve geçici bazallarını da gösterir. Kayıtlar yalnız
+iPhone'da ve Android'de Nightscout seçildiyse "Canlı" sekmesi son 24 saatin boluslarını ve geçici bazallarını da gösterir. Kayıtlar yalnız
 okunur ve telefona yazılmaz. Toplam hesaplanmaz; eksik miktar "bilinmiyor" görünür, sıfır sayılmaz. Bazal hızı
 verilmiş miktar gibi gösterilmez. Dexcom ve Libre insülin vermez.
+
+Kişisel günlük bu kayıtları `PUT /api/v1/pump-events` ile alıp şifreli saklar ve günün işlem geçmişinde gösterir. Her
+aktarım kaynağın gönderilen aralıktaki eski kayıtlarının yerine geçer; kaynakta düzeltilen veya silinen kayıt günlükte de
+düzelir. Miktarı bilinmeyen doz toplama katılmaz. Android, "Verileri kişisel günlüğe kaydet"
+açıksa ve uygulama öndeyken kayıtları kendiliğinden gönderir; ilk seferde son üç ayı da tamamlar. iPhone henüz göndermez.
 
 Yeni kaynak eklemek için iOS'ta `ios/BakimCore/Sources/BakimCore/GlucoseSource.swift`, Android'de
 `android/core/src/main/kotlin/org/bakimgunlugu/core/GlucoseSource.kt` dosyasına bakın.
@@ -207,5 +242,5 @@ GitHub Actions'taki `iOS` işinde çalışır.
 |---|---|---|
 | Spring | Sözleşme testleri; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; doz hesabı ve rakam verilmeyen durumlar; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme | Gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
 | Web | Birim testleri; Chromium'da arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
-| Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker ve kişisel günlük sahte kaynakla); günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
+| Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker ve kişisel günlük sahte kaynakla); arka planda yenileme, bildirim ve bileşen sahte kaynakla; günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, uyuyan telefonda yenileme, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
 | iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 12 arayüz testi (gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme ve yanlış güvenlik kodu; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm); arka planda uyanınca kilit ekranındaki canlı etkinliğin uygulama açılmadan güncellenmesi; bütün göstergelerin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, sensörün Bluetooth ile uyandırması, bileşenlerin yenilenme sıklığı, 8 saat sonrası, sunucudan gelen gerçek bildirim, Apple Watch, gerçek cihaz, yerel ağ izni, VoiceOver, grafiğe dokunma |

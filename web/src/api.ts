@@ -49,7 +49,7 @@ export async function fetchSession(signal?: AbortSignal): Promise<Session> {
 }
 
 /** Sunucunun verdiği CSRF belirteci; örnek kipte yoktur. */
-function csrf(): Record<string, string> {
+export function csrf(): Record<string, string> {
   const token = /(?:^|; )XSRF-TOKEN=([^;]*)/.exec(document.cookie)?.[1];
   return token ? { 'X-XSRF-TOKEN': decodeURIComponent(token) } : {};
 }
@@ -159,7 +159,7 @@ export const createAccount = (setupCode: string, password: string) => send('acco
 export const signOut = () => send('session', 'DELETE', undefined, 'Çıkış yapılamadı. Yeniden deneyin.');
 
 /** Hata iletisi kullanıcıya gösterilir: sunucu isteği geri çevirdiyse nedeni, yoksa genel ileti. */
-async function send(path: string, method: string, body: unknown, failure: string, prefix = ''): Promise<Response> {
+export async function send(path: string, method: string, body: unknown, failure: string, prefix = ''): Promise<Response> {
   const response = await fetch(`/api/v1/${path}`, {
     method,
     headers: { ...csrf(), ...(body !== undefined && { 'Content-Type': 'application/json' }) },

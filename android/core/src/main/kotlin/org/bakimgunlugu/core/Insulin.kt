@@ -1,0 +1,76 @@
+package org.bakimgunlugu.core
+
+import java.time.Instant
+
+// İnsülin yalnız okunur ve gösterilir. Toplam hesaplanmaz, doz önerilmez; tekilleştirme kuralı arka uçtadır.
+// iOS'taki karşılığı: Insulin.swift.
+
+/** İnsülin kaydı da verebilen kaynaklar bunu ayrıca uygular; uygulamayan kaynakta ekranda insülin bölümü olmaz. */
+interface InsulinSource : GlucoseSource {
+    /**
+     * [from] ile [to] arasının kayıtları. Son 24 saat her seferinde baştan okunur; böylece kaynakta
+     * sonradan düzeltilen veya silinen kayıt burada da düzelir. Engelleyen çağrıdır.
+     */
+    fun insulin(from: Instant, to: Instant): InsulinLog
+}
+
+data class InsulinLog(
+    /** Yeniden eskiye. */
+    val boluses: List<Bolus>,
+    /** Geçici bazallar ve pompa durdurmaları, yeniden eskiye. Programlı (temel) bazal burada yoktur. */
+    val basals: List<Basal>,
+    /** Kaynak bütün kayıtları göndermedi veya bazıları okunamadı. */
+    val incomplete: Boolean,
+    /** İstenen aralık. Sınırdaki bazal için aralığın biraz dışından kayıt da bulunabilir. */
+    val from: Instant,
+    val to: Instant,
+) {
+    /** [now] anında süren geçici bazal veya pompa durdurması. */
+    fun currentBasal(now: Instant) = basals.firstOrNull { it.start <= now && (it.end == null || it.end > now) }
+}
+
+data class Bolus(
+    val id: String,
+    val time: Instant,
+    /** Kaynağın bildirdiği miktar; null "bilinmiyor" demektir, sıfır değildir. */
+    val units: Double?,
+    /** İstenen miktar; kaynak ayrıca bildirdiyse. */
+    val requested: Double?,
+    val automatic: Boolean,
+    /** Bir kısmı zamana yayılır; [units] tamamı olmayabilir. */
+    val extended: Boolean,
+    /** Kaydı Nightscout'a yazan uygulama. */
+    val enteredBy: String?,
+) {
+    val title get() = if (automatic) "Otomatik bolus" else if (extended) "Yayma bolus" else "Bolus"
+
+    val amountText get() = buildString {
+        append(units?.let { "${formatNumber(it)} ünite" } ?: "Verilen miktar bilinmiyor")
+        if (requested != null && requested != units) append(" (${formatNumber(requested)} ünite istenmişti)")
+        if (extended) append(" · yayılan kısım dahil olmayabilir")
+    }
+}
+
+data class Basal(
+    val id: String,
+    val start: Instant,
+    /** Planlanan bitiş veya yerine geçen kaydın başlangıcı. Yalnız pompa durdurmasında null olabilir. */
+    val end: Instant?,
+    val rate: BasalRate,
+)
+
+/** Hız, verilmiş miktar değildir; bu yüzden üniteye çevrilmez. */
+sealed interface BasalRate {
+    data class UnitsPerHour(val value: Double) : BasalRate
+    /** Programlı bazala göre değişim; +50 yarı yarıya artış, -100 tamamen kapalı. */
+    data class Percent(val change: Double) : BasalRate
+    data object Suspended : BasalRate
+    data object Unknown : BasalRate
+
+    val text get() = when (this) {
+        is UnitsPerHour -> "${formatNumber(value)} ünite/saat"
+        is Percent -> "programlı bazalın %${formatNumber(100 + change)} kadarı"
+        Suspended -> "Pompa durduruldu"
+        Unknown -> "Hız bilinmiyor"
+    }
+}

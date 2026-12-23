@@ -12,10 +12,15 @@ import java.io.File
 import java.time.Instant
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.Dispatchers
+import org.bakimgunlugu.core.Basal
+import org.bakimgunlugu.core.BasalRate
+import org.bakimgunlugu.core.Bolus
 import org.bakimgunlugu.core.DexcomLogin
 import org.bakimgunlugu.core.DexcomRegion
 import org.bakimgunlugu.core.GlucoseReading
 import org.bakimgunlugu.core.GlucoseSource
+import org.bakimgunlugu.core.InsulinLog
+import org.bakimgunlugu.core.InsulinSource
 import org.bakimgunlugu.core.LibreLogin
 import org.bakimgunlugu.core.SavedSource
 import org.bakimgunlugu.core.SourceError
@@ -125,7 +130,7 @@ class LiveScreenTest {
         val chart = compose.onNode(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange))
         val axis = chart.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange]
         assert(axis.maxValue() > 0 && axis.value() == axis.maxValue())
-        assertEquals(SavedSource(dexcom), store.load())
+        assertEquals(dexcom to 123, store.load()?.let { it.login to it.last?.mgdl })
         // Dosyada hesap ve şifre okunur halde durmaz.
         assertFalse(file.readBytes().decodeToString().let { "ornek" in it || "dogru" in it })
         capture("canli.png")
@@ -174,6 +179,43 @@ class LiveScreenTest {
         assertEquals(emptyList<SourceLogin>(), asked)
     }
 
+    @Test fun `Nightscout insülini özetlenir, listelenir ve okunamazsa şeker kalır`() {
+        val now = Instant.now()
+        fun ago(minutes: Long) = now.minusSeconds(minutes * 60)
+        val log = InsulinLog(
+            listOf(
+                Bolus("b", ago(6), 0.15, null, automatic = true, extended = false, enteredBy = "Loop (sahte)"),
+                Bolus("a", ago(65), 1.8, 5.0, automatic = false, extended = false, enteredBy = null),
+                Bolus("c", ago(180), null, 3.0, automatic = false, extended = false, enteredBy = null),
+            ),
+            listOf(Basal("t", ago(4), now.plusSeconds(1560), BasalRate.UnitsPerHour(1.25))), incomplete = false, from = ago(1440), to = now,
+        )
+        var insulin: () -> InsulinLog = { log }
+        val source = object : InsulinSource {
+            override fun readings(minutes: Int) = history(123)
+            override fun insulin(from: Instant, to: Instant) = insulin()
+        }
+        val live = LiveViewModel(store, makeSource = { source }, io = Dispatchers.Unconfined)
+        compose.setContent { AppTheme { MainScreen(live, diary) } }
+        click("Canlı")
+        compose.runOnIdle { live.connectNightscout("ornek.example", "") }
+        compose.waitForIdle()
+        shows("0,15 ünite")
+        shows("1,25 ünite/saat")
+        click("Son 24 saatin insülin kayıtları")
+        shows("1,8 ünite (5 ünite istenmişti)")
+        shows("Verilen miktar bilinmiyor (3 ünite istenmişti)")
+        capture("canli-insulin.png")
+        compose.onNodeWithContentDescription("Geri").performClick()
+
+        insulin = { throw SourceException(SourceError.BAD_LOGIN) }
+        compose.onNodeWithContentDescription("Yenile").performClick()
+        shows("insülin kayıtlarını okuma izni vermedi")
+        shows("0,15 ünite")
+        shows("123")
+        assertNull(live.error)
+    }
+
     @Test fun `eski ölçüm işaretlenir ve yönü gösterilmez`() {
         store.save(SavedSource(dexcom))
         reply = { history(150, minutesAgo = 20) }
@@ -214,6 +256,27 @@ class LiveScreenTest {
         compose.onNodeWithContentDescription("Yenile").performClick()
         shows("123")
         assertNull(store.load()?.rejected)
+    }
+
+    @Test fun `kilit ekranı kartı açılır, eksik izni gösterir ve kapanır`() {
+        store.save(SavedSource(dexcom))
+        val real = LiveUpdates.openStore
+        LiveUpdates.openStore = { store }
+        try {
+            val app = org.robolectric.RuntimeEnvironment.getApplication()
+            org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+            start()
+            click("Aç")
+            assert(LiveUpdates.isOn(app))
+            shows("Pil kısıtlaması açık")
+            compose.onNodeWithText("Kısıtlamayı kaldır").performScrollTo()
+            capture("kilit-karti.png")
+            click("Kapat")
+            assertFalse(LiveUpdates.isOn(app))
+            shows("Telefona bakan herkes")
+        } finally {
+            LiveUpdates.openStore = real
+        }
     }
 
     @Test fun `grafik çizgisi veri boşluğunda kesilir`() {
