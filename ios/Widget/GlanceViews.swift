@@ -63,7 +63,7 @@ struct RectangularGlance: View {
                 Text("Veri yok").font(.headline)
             case .current(let r):
                 HStack(spacing: 6) {
-                    Text(short(r)).font(.system(size: 30, weight: .bold)).monospacedDigit()
+                    Text(short(r)).font(.system(size: 30, weight: .bold)).monospacedDigit().layoutPriority(1)
                     if let trend = r.trend { TrendArrow(trend: trend).font(.system(size: 19, weight: .bold)) }
                     Text("mg/dL").font(.caption)
                 }

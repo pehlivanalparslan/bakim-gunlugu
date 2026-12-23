@@ -63,7 +63,7 @@ private struct ValueBlock: View {
                 Text("Veri yok").font(.headline)
             case .current(let r):
                 HStack(spacing: 6) {
-                    Text(short(r)).font(.system(size: size, weight: .semibold)).monospacedDigit()
+                    Text(short(r)).font(.system(size: size, weight: .semibold)).monospacedDigit().layoutPriority(1)
                     if let trend = r.trend { TrendArrow(trend: trend).font(.system(size: size * 0.45, weight: .bold)) }
                     if size < 60 { Text("mg/dL").font(.caption2).foregroundStyle(.secondary) }
                 }

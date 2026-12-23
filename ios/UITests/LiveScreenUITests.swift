@@ -146,6 +146,8 @@ final class LiveScreenUITests: XCTestCase {
 
     /// Uygulama arka planda uyanınca kilit ekranındaki değer, uygulama açılmadan değişmeli.
     func testKilitEkraniUygulamaAcilmadanGuncellenir() {
+        // Hata olsa da sondaki bağlantı kesme çalışsın; giriş açık kalırsa sonraki testler de düşer.
+        continueAfterFailure = true
         app.terminate()
         app.launchEnvironment["WAKE_AFTER"] = "14"
         app.launch()
@@ -162,17 +164,21 @@ final class LiveScreenUITests: XCTestCase {
 
         // Kilitleme düğmesinin herkese açık bir karşılığı yoktur; yalnız testte kullanılır.
         XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
-        sleep(2)
-        XCUIDevice.shared.press(.home)
+        sleep(3)
+        // İkinci basış ekranı kilitliyken aydınlatır; ana ekran düğmesi bazı modellerde kilidi de açar.
+        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         func onLockScreen(_ text: String) -> XCUIElement {
             springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
         }
-        XCTAssertTrue(onLockScreen("123 mg/dL").waitForExistence(timeout: 10))
+        func visible() -> String { springboard.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " | ") }
+        let before = onLockScreen("123 mg/dL").waitForExistence(timeout: 10)
         screenshotDevice("kilit-once")
-        XCTAssertTrue(onLockScreen("156 mg/dL").waitForExistence(timeout: 45))
-        XCTAssertNotEqual(app.state, .runningForeground)
+        XCTAssertTrue(before, visible())
+        let after = onLockScreen("156 mg/dL").waitForExistence(timeout: 45)
         screenshotDevice("kilit-sonra")
+        XCTAssertTrue(after, visible())
+        XCTAssertNotEqual(app.state, .runningForeground)
 
         XCUIDevice.shared.press(.home)
         app.activate()
