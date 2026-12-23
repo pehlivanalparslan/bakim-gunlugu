@@ -37,3 +37,18 @@ private func day(_ d: String) throws -> DayView {
     #expect(addDays("2026-12-23", -1) == "2026-12-22")
     #expect(formatDay("2026-12-23") == "23 Aralık 2026, Çarşamba")
 }
+
+@Test func olasiKopyaAcikcaYazilir() throws {
+    let json = """
+    {"day":"2026-12-23","today":"2026-12-23","now":"2026-12-23T14:00:00+03:00",
+     "summary":{"gaps":[{"code":"POSSIBLE_DUPLICATE","count":1}]},
+     "events":[{"type":"insulin","id":"l","sourceEventId":"l","source":{"kind":"loop","name":"Örnek Loop"},
+       "effectiveAt":"2026-12-23T08:01:00+03:00","receivedAt":"2026-12-23T08:02:00+03:00","verification":"verified",
+       "delivery":"bolus","status":"completed","deliveredUnits":5,"possibleDuplicateOf":"p"}]}
+    """
+    let view = try parseDay(Data(json.utf8))
+    let row = try #require(toItems(view.events, .insulin).first).row
+    #expect(row.value == "5 ünite bildirildi")
+    #expect(row.status == "Olası kopya. Toplama katılmadı")
+    #expect(gapText(view.summary.gaps[0]) == "1 kayıt başka bir kaydın kopyası olabilir")
+}

@@ -5,24 +5,19 @@ göndermez, doz veya oran önermez. Gerçek sağlık verisiyle kullanmayın.
 
 | Klasör | İçerik |
 |---|---|
-| `contract/` | API sözleşmesi, örnek veri, iki arka ucun ve istemcilerin sınandığı beklenen çıktılar |
+| `contract/` | API sözleşmesi, örnek veri, arka ucun ve istemcilerin sınandığı beklenen çıktılar |
 | `backend-spring/` | Spring Boot 4, Java 21 |
-| `backend-dotnet/` | ASP.NET Core minimal API, .NET 10 |
 | `web/` | React, TypeScript, Vite |
 | `android/` | Kotlin, Jetpack Compose (`core`: Android'siz mantık, `app`: ekran) |
 | `ios/` | SwiftUI (`BakimCore`: arayüzsüz mantık, `App`: ekran) |
 
 Tekilleştirme ve teslim toplamı kuralları yalnız arka uçtadır; istemciler sonucu gösterir.
-İki arka uç aynı portu (8080) ve aynı sözleşmeyi kullanır: **birini** çalıştırın.
+Arka uç 8080 portunu dinler.
 
 ## Arka uç
 
 ```bash
 cd backend-spring && mvn spring-boot:run
-```
-
-```bash
-cd backend-dotnet && dotnet run --project Api
 ```
 
 ## Web
@@ -58,10 +53,6 @@ cd backend-spring && mvn test
 ```
 
 ```bash
-cd backend-dotnet && dotnet test
-```
-
-```bash
 cd web && npm test
 ```
 
@@ -80,7 +71,7 @@ GitHub Actions'taki `iOS` işinde çalışır.
 
 | Parça | Denenen | Denenmeyen |
 |---|---|---|
-| Spring, .NET | Sözleşme testleri | Yük, güvenlik |
-| Web | Birim testleri; Chromium'da iki arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
+| Spring | Sözleşme testleri | Yük, güvenlik |
+| Web | Birim testleri; Chromium'da uçtan uca | Safari, Firefox, ekran okuyucu |
 | Android | APK derlemesi, lint, Robolectric ekran testleri | Emülatör ve gerçek cihaz, TalkBack |
 | iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 4 arayüz testi (gün değiştirme, filtreler, kayıt açma, bekleyen bolus); iPhone ve iPad görüntüleri | Gerçek cihaz, VoiceOver, grafiğe dokunma |

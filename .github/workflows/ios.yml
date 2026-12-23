@@ -1,7 +1,7 @@
 name: iOS
 on:
   push:
-    paths: ['ios/**', 'contract/**', 'backend-dotnet/**', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'contract/**', 'backend-spring/**', '.github/workflows/ios.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,13 +21,14 @@ jobs:
           xcodegen generate
           xcodebuild -project BakimGunlugu.xcodeproj -scheme BakimGunlugu \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-java@v5
         with:
-          dotnet-version: '10.0.x'
+          distribution: temurin
+          java-version: '21'
       - name: Arka ucu başlat (sentetik veri)
         run: |
-          dotnet build backend-dotnet/Api -v quiet
-          nohup dotnet backend-dotnet/Api/bin/Debug/net10.0/Api.dll > backend.log 2>&1 &
+          mvn -q -B -f backend-spring/pom.xml package -DskipTests
+          nohup java -jar backend-spring/target/*.jar > backend.log 2>&1 &
           curl --fail --silent --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:8080/api/v1/days/today
       - name: Arayüz testleri
         working-directory: ios

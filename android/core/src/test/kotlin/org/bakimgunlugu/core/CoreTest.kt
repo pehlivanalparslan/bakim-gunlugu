@@ -34,6 +34,14 @@ class CoreTest {
         assertTrue(fields.any { it.first == "Eşleşen kopya" && "loop-3100" in it.second })
     }
 
+    @Test fun `olası kopya açıkça yazılır`() {
+        val event = today.events.single { it.id == "pump-3103" }.copy(countedUnits = null, possibleDuplicateOf = "pump-3100")
+        val row = toItems(listOf(event), Filter.INSULIN).single().row
+        assertEquals("0,8 ünite bildirildi", row.value)
+        assertEquals("Olası kopya. Toplama katılmadı", row.status)
+        assertEquals("1 kayıt başka bir kaydın kopyası olabilir", gapText(Gap("POSSIBLE_DUPLICATE", 1)))
+    }
+
     @Test fun `gün geçişi`() {
         assertEquals("2026-12-22", addDays(today.day, -1))
         assertEquals("23 Aralık 2026, Çarşamba", formatDay(today.day))

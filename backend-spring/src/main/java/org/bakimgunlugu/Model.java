@@ -20,18 +20,30 @@ public final class Model {
             String verification, String unit, Integer value, String name, Double consumedCarbsG, String delivery,
             String status, Double requestedUnits, Double deliveredUnits, Double countedUnits,
             Double rateUnitsPerHour, String endsAt, PumpEvent pumpEvent, List<MergedRecord> mergedFrom,
-            Boolean carriedOver, Boolean splitEstimate) {
+            String possibleDuplicateOf, Boolean carriedOver, Boolean splitEstimate) {
 
         Event merged(String newVerification, Double delivered, List<MergedRecord> others) {
             return new Event(type, id, sourceEventId, source, effectiveAt, receivedAt, newVerification, unit, value,
                     name, consumedCarbsG, delivery, status, requestedUnits, delivered, countedUnits,
-                    rateUnitsPerHour, endsAt, pumpEvent, others, carriedOver, splitEstimate);
+                    rateUnitsPerHour, endsAt, pumpEvent, others, possibleDuplicateOf, carriedOver, splitEstimate);
         }
 
         Event inDay(Double units, Boolean carried, Boolean estimate) {
             return new Event(type, id, sourceEventId, source, effectiveAt, receivedAt, verification, unit, value,
                     name, consumedCarbsG, delivery, status, requestedUnits, deliveredUnits, units,
-                    rateUnitsPerHour, endsAt, pumpEvent, mergedFrom, carried, estimate);
+                    rateUnitsPerHour, endsAt, pumpEvent, mergedFrom, possibleDuplicateOf, carried, estimate);
+        }
+
+        Event withStatus(String newStatus) {
+            return new Event(type, id, sourceEventId, source, effectiveAt, receivedAt, verification, unit, value,
+                    name, consumedCarbsG, delivery, newStatus, requestedUnits, deliveredUnits, countedUnits,
+                    rateUnitsPerHour, endsAt, pumpEvent, mergedFrom, possibleDuplicateOf, carriedOver, splitEstimate);
+        }
+
+        Event duplicateOf(String otherId) {
+            return new Event(type, id, sourceEventId, source, effectiveAt, receivedAt, verification, unit, value,
+                    name, consumedCarbsG, delivery, status, requestedUnits, deliveredUnits, countedUnits,
+                    rateUnitsPerHour, endsAt, pumpEvent, mergedFrom, otherId, carriedOver, splitEstimate);
         }
     }
 

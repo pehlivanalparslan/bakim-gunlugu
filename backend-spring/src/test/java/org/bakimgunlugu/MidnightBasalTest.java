@@ -16,7 +16,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Gece yarısını aşan bazal dilimler; .NET testleri de aynı dosyayı kullanır. */
+/** Gece yarısını aşan bazal dilimler. */
 class MidnightBasalTest {
     record Expected(String day, Double basal, Map<String, Double> counted, List<String> gaps, Boolean estimated) {}
 
