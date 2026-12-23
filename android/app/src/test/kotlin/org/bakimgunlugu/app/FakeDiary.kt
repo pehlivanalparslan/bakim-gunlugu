@@ -1,9 +1,14 @@
 package org.bakimgunlugu.app
 
 import java.io.File
+import org.bakimgunlugu.core.CareAdvice
+import org.bakimgunlugu.core.CareCard
+import org.bakimgunlugu.core.CareRecord
+import org.bakimgunlugu.core.CareView
 import org.bakimgunlugu.core.DayView
 import org.bakimgunlugu.core.Diary
 import org.bakimgunlugu.core.Entry
+import org.bakimgunlugu.core.ExerciseCheck
 import org.bakimgunlugu.core.GlucoseUpload
 import org.bakimgunlugu.core.Report
 import org.bakimgunlugu.core.Target
@@ -20,6 +25,11 @@ open class FakeDiary : Diary {
     override fun report(days: Int): Report = error("beklenmeyen çağrı")
     override fun saveTarget(target: Target): Unit = error("beklenmeyen çağrı")
     override fun saveGlucose(upload: GlucoseUpload): Unit = error("beklenmeyen çağrı")
+    override fun care(): CareView = error("beklenmeyen çağrı")
+    override fun saveCare(id: String, record: CareRecord): Unit = error("beklenmeyen çağrı")
+    override fun deleteCare(id: String): Unit = error("beklenmeyen çağrı")
+    override fun saveCard(card: CareCard): Unit = error("beklenmeyen çağrı")
+    override fun checkExercise(check: ExerciseCheck): CareAdvice = error("beklenmeyen çağrı")
 }
 
 /** Sözleşmenin beklenen çıktısı. */
