@@ -49,6 +49,7 @@ fun gapText(gap: Gap) = when (gap.code) {
     "PENDING" -> "${gap.count} uygulama teyit bekliyor"
     "UNKNOWN_AMOUNT" -> "${gap.count} kayıtta verilen miktar bilinmiyor"
     "CONFLICT" -> "${gap.count} kayıtta kaynaklar çelişiyor"
+    "POSSIBLE_DUPLICATE" -> "${gap.count} kayıt başka bir kaydın kopyası olabilir"
     "BASAL_HOLE" -> "Bazal verisinde boşluk var"
     else -> "Bilinmeyen eksik: ${gap.code}"
 }
@@ -65,10 +66,15 @@ private fun describe(e: CareEvent): Row {
         "sensor", "fingerstick" -> Row(time, if (e.type == "sensor") "Sensör ölçümü" else "Parmak ucu ölçümü",
             "${e.value} mg/dL", null, e.source.name)
         else -> {
-            val status = if (e.verification == "conflict") "Çelişkili kayıt" else statuses[e.status] ?: e.status.orEmpty()
+            val status = when {
+                e.verification == "conflict" -> "Çelişkili kayıt"
+                e.possibleDuplicateOf != null -> "Olası kopya"
+                else -> statuses[e.status] ?: e.status.orEmpty()
+            }
             var value = when {
                 e.countedUnits != null -> "${formatUnits(e.countedUnits)} verildi"
                 e.verification == "conflict" -> "Verilen miktar belirsiz"
+                e.possibleDuplicateOf != null -> "${formatUnits(e.deliveredUnits)} bildirildi"
                 e.status == "recommended" -> "${formatUnits(e.requestedUnits)} öneri"
                 e.status == "started" -> "${formatUnits(e.requestedUnits)} istendi"
                 e.status == "cancelled" -> "${formatUnits(e.requestedUnits)} istenmişti"
@@ -99,6 +105,7 @@ fun detailFields(e: CareEvent): List<Pair<String, String>> = buildList {
                 add("Bazal hız" to (e.rateUnitsPerHour?.let { "${formatNumber(it)} ünite/saat" } ?: "bilinmiyor"))
                 add("Dilim bitişi" to (e.endsAt?.let(::formatTime) ?: "bilinmiyor"))
             }
+            e.possibleDuplicateOf?.let { add("Olası kopyası olduğu kayıt" to it) }
             e.mergedFrom.forEach {
                 add("Eşleşen kopya" to "${it.source.name} (${it.sourceEventId}), ${statuses[it.status]?.lowercase(Locale.forLanguageTag("tr"))}, " +
                     "verilen: ${formatUnits(it.deliveredUnits)}, ulaştı: ${formatDateTime(it.receivedAt)}")

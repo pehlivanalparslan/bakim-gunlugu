@@ -20,9 +20,10 @@ export interface CareEvent {
   countedUnits?: number;
   rateUnitsPerHour?: number;
   endsAt?: string;
+  possibleDuplicateOf?: string;
   mergedFrom?: { source: Source; sourceEventId: string; receivedAt: string; status: Status; deliveredUnits?: number }[];
 }
-export interface Gap { code: 'PENDING' | 'UNKNOWN_AMOUNT' | 'CONFLICT' | 'BASAL_HOLE'; count?: number }
+export interface Gap { code: 'PENDING' | 'UNKNOWN_AMOUNT' | 'CONFLICT' | 'POSSIBLE_DUPLICATE' | 'BASAL_HOLE'; count?: number }
 export interface DayView {
   day: string;
   today: string;

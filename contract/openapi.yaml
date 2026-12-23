@@ -43,7 +43,7 @@ components:
             type: object
             required: [code]
             properties:
-              code: { enum: [PENDING, UNKNOWN_AMOUNT, CONFLICT, BASAL_HOLE] }
+              code: { enum: [PENDING, UNKNOWN_AMOUNT, CONFLICT, POSSIBLE_DUPLICATE, BASAL_HOLE] }
               count: { type: integer }
     Source:
       type: object
@@ -74,6 +74,7 @@ components:
         rateUnitsPerHour: { type: number }
         endsAt: { type: string, format: date-time }
         pumpEvent: { type: object, properties: { pumpId: { type: string }, sequence: { type: integer } } }
+        possibleDuplicateOf: { type: string, description: "Başka kaynaktaki bu kimlikli kaydın kopyası olabilir; kesin olmadığı için birleştirilmez ve toplama katılmaz." }
         mergedFrom:
           type: array
           items:

@@ -1,0 +1,46 @@
+[
+ {"name":"pompa kimliği olmayan Loop kaydı ikinci kez sayılmaz",
+  "events":[
+   {"type":"insulin","id":"l","sourceEventId":"l","source":{"kind":"loop","name":"Örnek Loop"},"effectiveAt":"2026-12-23T08:01:00+03:00","receivedAt":"2026-12-23T08:01:30+03:00","verification":"verified","delivery":"bolus","status":"completed","unit":"U","deliveredUnits":5},
+   {"type":"insulin","id":"p","sourceEventId":"p","source":{"kind":"pump","name":"Örnek pompa"},"effectiveAt":"2026-12-23T08:00:00+03:00","receivedAt":"2026-12-23T08:00:30+03:00","verification":"verified","delivery":"bolus","status":"completed","unit":"U","deliveredUnits":5,"pumpEvent":{"pumpId":"ORNEK-POMPA-1","sequence":1}}],
+  "expected":{"total":5,"possibleDuplicates":{"l":"p"},"gaps":["POSSIBLE_DUPLICATE","BASAL_HOLE"]}},
+ {"name":"kesilen bolusun eski miktarı da olası kopyadır",
+  "events":[
+   {"type":"insulin","id":"p","sourceEventId":"p","source":{"kind":"pump","name":"Örnek pompa"},"effectiveAt":"2026-12-23T08:00:00+03:00","receivedAt":"2026-12-23T08:00:30+03:00","verification":"verified","delivery":"bolus","status":"partial","unit":"U","deliveredUnits":2,"pumpEvent":{"pumpId":"ORNEK-POMPA-1","sequence":1}},
+   {"type":"insulin","id":"l","sourceEventId":"l","source":{"kind":"loop","name":"Örnek Loop"},"effectiveAt":"2026-12-23T08:00:00+03:00","receivedAt":"2026-12-23T08:00:30+03:00","verification":"verified","delivery":"bolus","status":"completed","unit":"U","deliveredUnits":5}],
+  "expected":{"total":2,"possibleDuplicates":{"l":"p"},"gaps":["POSSIBLE_DUPLICATE","BASAL_HOLE"]}},
+ {"name":"farklı pompa kimlikli iki doz ayrı sayılır",
+  "events":[
+   {"type":"insulin","id":"p","sourceEventId":"p","source":{"kind":"pump","name":"Örnek pompa"},"effectiveAt":"2026-12-23T08:00:00+03:00","receivedAt":"2026-12-23T08:00:30+03:00","verification":"verified","delivery":"bolus","status":"completed","unit":"U","deliveredUnits":5,"pumpEvent":{"pumpId":"ORNEK-POMPA-1","sequence":1}},
+   {"type":"insulin","id":"l","sourceEventId":"l","source":{"kind":"loop","name":"Örnek Loop"},"effectiveAt":"2026-12-23T08:01:00+03:00","receivedAt":"2026-12-23T08:01:30+03:00","verification":"verified","delivery":"bolus","status":"completed","unit":"U","deliveredUnits":5,"pumpEvent":{"pumpId":"ORNEK-POMPA-1","sequence":2}}],
+  "expected":{"total":10,"possibleDuplicates":{},"gaps":["BASAL_HOLE"]}},
+ {"name":"aynı kaynağın yakın iki dozu ayrı sayılır",
+  "events":[
+   {"type":"insulin","id":"a","sourceEventId":"a","source":{"kind":"pump","name":"Örnek pompa"},"effectiveAt":"2026-12-23T08:00:00+03:00","receivedAt":"2026-12-23T08:00:30+03:00","verification":"verified","delivery":"bolus","status":"completed","unit":"U","deliveredUnits":1},
+   {"type":"insulin","id":"b","sourceEventId":"b","source":{"kind":"pump","name":"Örnek pompa"},"effectiveAt":"2026-12-23T08:01:00+03:00","receivedAt":"2026-12-23T08:01:30+03:00","verification":"verified","delivery":"bolus","status":"completed","unit":"U","deliveredUnits":1}],
+  "expected":{"total":2,"possibleDuplicates":{},"gaps":["BASAL_HOLE"]}},
+ {"name":"iki dakikadan uzak doz ayrı sayılır",
+  "events":[
+   {"type":"insulin","id":"p","sourceEventId":"p","source":{"kind":"pump","name":"Örnek pompa"},"effectiveAt":"2026-12-23T08:00:00+03:00","receivedAt":"2026-12-23T08:00:30+03:00","verification":"verified","delivery":"bolus","status":"completed","unit":"U","deliveredUnits":5,"pumpEvent":{"pumpId":"ORNEK-POMPA-1","sequence":1}},
+   {"type":"insulin","id":"m","sourceEventId":"m","source":{"kind":"manual","name":"Elle giriş (örnek)"},"effectiveAt":"2026-12-23T08:03:00+03:00","receivedAt":"2026-12-23T08:03:30+03:00","verification":"verified","delivery":"bolus","status":"completed","unit":"U","deliveredUnits":3}],
+  "expected":{"total":8,"possibleDuplicates":{},"gaps":["BASAL_HOLE"]}},
+ {"name":"örtüşen bazal iki kaynaktan iki kez sayılmaz",
+  "events":[
+   {"type":"insulin","id":"p","sourceEventId":"p","source":{"kind":"pump","name":"Örnek pompa"},"effectiveAt":"2026-12-23T08:00:00+03:00","receivedAt":"2026-12-23T09:00:30+03:00","verification":"verified","delivery":"basal","status":"completed","unit":"U","deliveredUnits":0.8,"pumpEvent":{"pumpId":"ORNEK-POMPA-1","sequence":1},"endsAt":"2026-12-23T09:00:00+03:00"},
+   {"type":"insulin","id":"l","sourceEventId":"l","source":{"kind":"loop","name":"Örnek Loop"},"effectiveAt":"2026-12-23T08:20:00+03:00","receivedAt":"2026-12-23T08:50:30+03:00","verification":"verified","delivery":"basal","status":"completed","unit":"U","deliveredUnits":0.3,"endsAt":"2026-12-23T08:50:00+03:00"},
+   {"type":"insulin","id":"l2","sourceEventId":"l2","source":{"kind":"loop","name":"Örnek Loop"},"effectiveAt":"2026-12-23T09:00:00+03:00","receivedAt":"2026-12-23T09:30:30+03:00","verification":"verified","delivery":"basal","status":"completed","unit":"U","deliveredUnits":0.4,"endsAt":"2026-12-23T09:30:00+03:00"}],
+  "expected":{"total":1.2,"possibleDuplicates":{"l":"p"},"gaps":["POSSIBLE_DUPLICATE","BASAL_HOLE"]}},
+ {"name":"öneri ve teyitsiz kayıt gerçek dozu kopya yapmaz",
+  "events":[
+   {"type":"insulin","id":"l","sourceEventId":"l","source":{"kind":"loop","name":"Örnek Loop"},"effectiveAt":"2026-12-23T08:00:00+03:00","receivedAt":"2026-12-23T08:00:30+03:00","verification":"unverified","delivery":"bolus","status":"recommended","unit":"U"},
+   {"type":"insulin","id":"p","sourceEventId":"p","source":{"kind":"pump","name":"Örnek pompa"},"effectiveAt":"2026-12-23T08:00:00+03:00","receivedAt":"2026-12-23T08:00:30+03:00","verification":"verified","delivery":"bolus","status":"completed","unit":"U","deliveredUnits":5,"pumpEvent":{"pumpId":"ORNEK-POMPA-1","sequence":1}}],
+  "expected":{"total":5,"possibleDuplicates":{},"gaps":["BASAL_HOLE"]}},
+ {"name":"iptal edilene kadar verilen miktar sayılır",
+  "events":[
+   {"type":"insulin","id":"p","sourceEventId":"p","source":{"kind":"pump","name":"Örnek pompa"},"effectiveAt":"2026-12-23T08:00:00+03:00","receivedAt":"2026-12-23T08:00:30+03:00","verification":"verified","delivery":"bolus","status":"cancelled","unit":"U","deliveredUnits":0.8,"requestedUnits":2,"pumpEvent":{"pumpId":"ORNEK-POMPA-1","sequence":1}}],
+  "expected":{"total":0.8,"possibleDuplicates":{},"gaps":["BASAL_HOLE"]}},
+ {"name":"hiç verilmeden iptal edilen doz sayılmaz",
+  "events":[
+   {"type":"insulin","id":"p","sourceEventId":"p","source":{"kind":"pump","name":"Örnek pompa"},"effectiveAt":"2026-12-23T08:00:00+03:00","receivedAt":"2026-12-23T08:00:30+03:00","verification":"verified","delivery":"bolus","status":"cancelled","unit":"U","deliveredUnits":0,"requestedUnits":2,"pumpEvent":{"pumpId":"ORNEK-POMPA-1","sequence":1}}],
+  "expected":{"possibleDuplicates":{},"gaps":["BASAL_HOLE"]}}
+]

@@ -22,7 +22,7 @@ data class CareEvent(
     val unit: String? = null, val value: Int? = null, val name: String? = null, val consumedCarbsG: Double? = null,
     val delivery: String? = null, val status: String? = null, val requestedUnits: Double? = null,
     val deliveredUnits: Double? = null, val countedUnits: Double? = null, val rateUnitsPerHour: Double? = null,
-    val endsAt: String? = null, val mergedFrom: List<MergedRecord> = emptyList(),
+    val endsAt: String? = null, val possibleDuplicateOf: String? = null, val mergedFrom: List<MergedRecord> = emptyList(),
 ) {
     val isGlucose get() = type == "sensor" || type == "fingerstick"
 }
