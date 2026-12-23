@@ -29,6 +29,15 @@ jobs:
           dotnet build backend-dotnet/Api -v quiet
           nohup dotnet backend-dotnet/Api/bin/Debug/net10.0/Api.dll > backend.log 2>&1 &
           curl --fail --silent --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:8080/api/v1/days/today
+      - name: Arayüz testleri
+        working-directory: ios
+        run: |
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))] | last | .udid')
+          set -o pipefail
+          xcodebuild -project BakimGunlugu.xcodeproj -scheme BakimGunlugu \
+            -destination "id=$UDID" -derivedDataPath build-test test 2>&1 | tee ../uitest.log \
+            | grep -E "Test Case|error:|Executed|\*\* TEST" || { grep -E "error|failed" ../uitest.log | tail -40; exit 1; }
+          xcrun simctl shutdown "$UDID"
       - name: Simülatörde çalıştır ve ekran görüntüsü al
         run: |
           UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))] | last | .udid')

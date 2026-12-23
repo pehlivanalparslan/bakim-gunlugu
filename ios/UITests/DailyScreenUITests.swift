@@ -1,0 +1,79 @@
+import XCTest
+
+/// Arka uç localhost:8080 üzerinde sentetik veriyle çalışıyor olmalı.
+@MainActor
+final class DailyScreenUITests: XCTestCase {
+    private var app = XCUIApplication()
+
+    override func setUp() async throws {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launch()
+        XCTAssertTrue(element(containing: "Bugün · 23 Aralık 2026").waitForExistence(timeout: 60))
+    }
+
+    private func element(containing text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    /// Liste tembel yüklendiği için öğe görünene kadar yavaşça kaydırılır.
+    @discardableResult
+    private func reveal(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        for _ in 0..<40 {
+            if element.exists && element.isHittable { return element }
+            app.swipeUp(velocity: .slow)
+        }
+        XCTFail("Öğe bulunamadı: \(element)", file: file, line: line)
+        return element
+    }
+
+    private func row(_ start: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+    }
+
+    /// Ekranda oluşmuş zaman çizelgesi satırlarının okunan metinleri ("13:50, …").
+    private func visibleRows() -> [String] {
+        app.buttons.matching(NSPredicate(format: "label MATCHES %@", "^[0-9]{2}:[0-9]{2}, .*"))
+            .allElementsBoundByIndex.map(\.label)
+    }
+
+    func testOncekiGuneGidipGeriDonme() {
+        app.buttons["‹ Önceki gün"].tap()
+        XCTAssertTrue(element(containing: "22 Aralık 2026, Salı").waitForExistence(timeout: 15))
+        app.buttons["Sonraki gün ›"].tap()
+        XCTAssertTrue(element(containing: "Bugün · 23 Aralık 2026").waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["Sonraki gün ›"].isEnabled)
+    }
+
+    func testDortFiltre() {
+        reveal(app.buttons["İnsülin"])
+        app.swipeUp(velocity: .slow)
+        for (filter, words) in [("Glukoz", ["Sensör", "Parmak ucu"]), ("Öğün", ["Öğün:"]), ("İnsülin", ["olus", "Bazal"]), ("Tümü", [", "])] {
+            let button = app.buttons[filter]
+            XCTAssertTrue(button.isHittable, "\(filter) düğmesine dokunulamıyor")
+            button.tap()
+            XCTAssertTrue(button.isSelected, "\(filter) seçili değil")
+            let rows = visibleRows()
+            XCTAssertFalse(rows.isEmpty, "\(filter) için satır yok")
+            for text in rows {
+                XCTAssertTrue(words.contains { text.contains($0) }, "\(filter) filtresinde beklenmeyen satır: \(text)")
+            }
+        }
+    }
+
+    func testKayitAcmaVeKapatma() {
+        reveal(app.buttons["İnsülin"]).tap()
+        reveal(row("07:50, Pompa bolusu")).tap()
+        XCTAssertTrue(element(containing: "pump-3100").waitForExistence(timeout: 10))
+        XCTAssertTrue(element(containing: "loop-3100").exists)
+        app.buttons["Kapat"].tap()
+        XCTAssertTrue(app.buttons["Kapat"].waitForNonExistence(timeout: 10))
+    }
+
+    func testBekleyenBolusToplamaGirmez() {
+        reveal(element(containing: "14,55 ünite"))
+        let pending = reveal(row("13:50, Pompa bolusu"))
+        XCTAssertTrue(pending.label.contains("3 ünite istendi"))
+        XCTAssertTrue(pending.label.contains("Toplama katılmadı"))
+    }
+}

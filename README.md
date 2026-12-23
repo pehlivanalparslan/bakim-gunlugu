@@ -73,6 +73,9 @@ cd android && ./gradlew test
 cd ios/BakimCore && swift test
 ```
 
+iOS arayüz testleri (`ios/UITests`) çalışan bir arka uç ister; Xcode'da `Cmd+U` ile ya da
+GitHub Actions'taki `iOS` işinde çalışır.
+
 ## Neler denendi
 
 | Parça | Denenen | Denenmeyen |

@@ -21,3 +21,19 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.bakimgunlugu.app
         SWIFT_VERSION: "6.0"
+  BakimGunluguUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{ target: BakimGunlugu }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.bakimgunlugu.app.uitests
+        GENERATE_INFOPLIST_FILE: true
+        SWIFT_VERSION: "6.0"
+schemes:
+  BakimGunlugu:
+    build:
+      targets: { BakimGunlugu: all, BakimGunluguUITests: [test] }
+    test:
+      targets: [BakimGunluguUITests]
