@@ -88,6 +88,11 @@ private struct FakeDiary: Diary {
     func setSeparate(id: String, otherId: String, separate: Bool) async throws {}
     func saveGlucose(_ glucose: GlucoseUpload) async throws { try await server.save(id, glucose) }
     func savePumpEvents(_ events: PumpEvents) async throws { try await server.save(id, events) }
+    func report(days: Int) async throws -> Report { throw DiaryError("Beklenmeyen çağrı") }
+    func saveTarget(_ target: Target) async throws { throw DiaryError("Beklenmeyen çağrı") }
+    func doseSettings() async throws -> DoseSettings? { throw DiaryError("Beklenmeyen çağrı") }
+    func saveDoseSettings(_ settings: DoseSettings) async throws { throw DiaryError("Beklenmeyen çağrı") }
+    func now(_ question: NowQuestion) async throws -> NowAdvice { throw DiaryError("Beklenmeyen çağrı") }
 }
 
 private final class MemoryStore: DiaryStore {

@@ -1,0 +1,239 @@
+import Foundation
+import Observation
+
+/// Kişinin kendi girdiği doz hesabı değerleri; varsayılan yoktur.
+public struct DoseSettings: Codable, Equatable, Sendable {
+    public struct Period: Codable, Equatable, Sendable {
+        public let from: String
+        public let gramsPerUnit: Double
+        public let mgDlPerUnit: Double
+    }
+
+    public let periods: [Period]
+    public let targetMgDl: Int
+    public let actionHours: Double
+    public let stepUnits: Double
+    public let maxUnits: Double
+    public let automatic: Bool
+}
+
+/// ketones: none, present veya unknown.
+public struct NowQuestion: Encodable, Equatable, Sendable {
+    public var carbsG: Double?
+    public var dosesComplete: Bool?
+    public var ketones: String?
+}
+
+/// Şu anki duruma göre öneri. `dose` yoksa nedeni `noDose` içindedir; `activeUnits` yoksa etkisi süren insülin
+/// bilinmiyordur, sıfır değildir.
+public struct NowAdvice: Decodable, Sendable {
+    public struct Current: Decodable, Sendable {
+        public let mgDl: Int
+        public let at: String
+        public let source: String
+        public let changePerMinute: Double?
+    }
+
+    public struct Dose: Decodable, Sendable {
+        public let units: Double
+        public let steps: [String]
+        public let validUntil: String
+    }
+
+    public let now: String
+    public let glucose: Current?
+    public let level: String
+    public let title: String
+    public let action: String
+    public let activeUnits: Double?
+    public let dose: Dose?
+    public let noDose: [String]
+    public let notes: [String]
+
+    public var low: Bool { level == "LOW" || level == "VERY_LOW" }
+}
+
+public func trendText(_ perMinute: Double?) -> String {
+    guard let perMinute else { return "yönü bilinmiyor" }
+    if perMinute <= -2 { return "hızlı düşüyor" }
+    if perMinute <= -1 { return "düşüyor" }
+    if perMinute < 1 { return "dengeli" }
+    return perMinute < 2 ? "yükseliyor" : "hızlı yükseliyor"
+}
+
+/// Ondalık ayırıcı virgül veya noktadır; belirsiz yazım nil döner.
+public func parseNumber(_ text: String) -> Double? { parseDecimal(text).map { NSDecimalNumber(decimal: $0).doubleValue } }
+
+func parseDecimal(_ text: String) -> Decimal? {
+    let text = text.trimmingCharacters(in: .whitespaces)
+    guard text.range(of: "^[0-9]{1,9}([.,][0-9]{1,9})?$", options: .regularExpression) != nil else { return nil }
+    return Decimal(string: text.replacingOccurrences(of: ",", with: "."), locale: Locale(identifier: "en_US_POSIX"))
+}
+
+/// "Şimdi ne yapmalı?" ekranı. Hesap kaydedilmez, hiçbir cihaza gönderilmez.
+@MainActor @Observable
+public final class NowModel {
+    public private(set) var settings: DoseSettings?
+    public private(set) var advice: NowAdvice?
+    /// Gösterilen öneri, girilen değerlerle yapılmış hesaptır.
+    public private(set) var calculated = false
+    public private(set) var busy = false
+    public private(set) var error: String?
+    /// Her yanıtta artar; ekrandaki süre bununla yeniden başlar.
+    public private(set) var answers = 0
+
+    public var carbs = "" { didSet { if carbs != oldValue { changed() } } }
+    public var dosesComplete = false { didSet { if dosesComplete != oldValue { changed() } } }
+    public var ketones: String? { didSet { if ketones != oldValue { changed() } } }
+
+    private var settingsKnown = false
+    /// Telefon uyurken de ilerler.
+    private var answeredAt = ContinuousClock.now
+    private var calculating = false
+    private(set) var task: Task<Void, Never>?
+    private let day: DayModel
+
+    public init(day: DayModel) { self.day = day }
+
+    public var canCalculate: Bool { advice.map { !$0.low } == true && settings != nil }
+    public var needsSettings: Bool { advice.map { !$0.low } == true && settingsKnown && settings == nil }
+    public var asksKetones: Bool { (advice?.glucose?.mgDl ?? 0) > 250 }
+
+    /// Durumu hesapsız yeniler.
+    public func refresh() { ask(NowQuestion(), calculate: false) }
+
+    public func calculate() {
+        let amount = parseNumber(carbs)
+        if amount == nil, !carbs.trimmingCharacters(in: .whitespaces).isEmpty {
+            error = "Karbonhidratı sayı olarak yazın, örneğin 45. Yemeyecekseniz boş bırakın."
+            return
+        }
+        ask(NowQuestion(carbsG: amount, dosesComplete: dosesComplete, ketones: ketones), calculate: true)
+    }
+
+    /// Yanıtın ekranda kalacağı süre; ölçüm eskiyince rakam kalkar. Örnek kipte saat ilerlemez.
+    public var lifetime: Double? {
+        guard day.personal, let advice else { return nil }
+        guard calculated else { return 60 }
+        guard let dose = advice.dose else { return 300 }
+        return max(1, date(dose.validUntil).timeIntervalSince(date(advice.now)))
+    }
+
+    /// `lifetime` süresinden kalan; sıfır veya altıysa yanıt eskimiştir.
+    public var remaining: Double? {
+        lifetime.map { $0 - Double((ContinuousClock.now - answeredAt).components.seconds) }
+    }
+
+    /// Kaydedildiyse nil, olmadıysa nedeni.
+    public func save(_ next: DoseSettings) async -> String? {
+        do {
+            try await day.request { try await $0.saveDoseSettings(next) }
+        } catch let error as DiaryError {
+            return error.message
+        } catch { return "Kaydedildiği doğrulanamadı. Yeniden deneyin." }
+        settings = next
+        settingsKnown = true
+        refresh()
+        return nil
+    }
+
+    public func stop() { task?.cancel() }
+
+    /// Yalnız son sorunun yanıtı gösterilir.
+    private func ask(_ question: NowQuestion, calculate: Bool) {
+        task?.cancel()
+        busy = true
+        calculating = calculate
+        error = nil
+        calculated = false
+        task = Task {
+            do {
+                if !settingsKnown {
+                    let saved = try await day.request { try await $0.doseSettings() }
+                    guard !Task.isCancelled else { return }
+                    settings = saved
+                    settingsKnown = true
+                }
+                let answer = try await day.request { try await $0.now(question) }
+                guard !Task.isCancelled else { return }
+                advice = answer
+                calculated = calculate
+            } catch {
+                guard !Task.isCancelled else { return }
+                advice = nil
+                self.error = (error as? DiaryError)?.message ?? "Öneri alınamadı. Yeniden deneyin."
+            }
+            answeredAt = .now
+            answers += 1
+            busy = false
+        }
+    }
+
+    /// Girdi değişince eski sonuç ve bekleyen hesap kalkar; durumun kendiliğinden yenilenmesi sürer.
+    private func changed() {
+        calculated = false
+        error = nil
+        guard busy, calculating else { return }
+        task?.cancel()
+        busy = false
+        // İptal edilen hesabın yerine durum yenilenir; eski ölçüm ekranda süresiz kalmasın.
+        answers += 1
+    }
+}
+
+/// Doz ayarları formunda yazılanlar.
+public struct DoseSettingsDraft: Equatable, Sendable {
+    public struct Period: Equatable, Identifiable, Sendable {
+        public let id = UUID()
+        /// Seçilmediyse nil.
+        public var from: String?
+        public var grams = ""
+        public var factor = ""
+
+        public init(from: String?) { self.from = from }
+    }
+
+    public var periods: [Period]
+    public var target = ""
+    public var hours = ""
+    public var max = ""
+    public var step: Double?
+    public var automatic: Bool?
+
+    public init(_ saved: DoseSettings?) {
+        guard let saved else {
+            periods = [Period(from: "00:00")]
+            return
+        }
+        periods = saved.periods.map {
+            var period = Period(from: $0.from)
+            period.grams = formatNumber($0.gramsPerUnit)
+            period.factor = formatNumber($0.mgDlPerUnit)
+            return period
+        }
+        target = String(saved.targetMgDl)
+        hours = formatNumber(saved.actionHours)
+        max = formatNumber(saved.maxUnits)
+        step = saved.stepUnits
+        automatic = saved.automatic
+    }
+
+    /// Eksik değer varsa InvalidEntry fırlatır. Değer sınırlarını sunucu denetler.
+    public func settings() throws -> DoseSettings {
+        func number(_ text: String) throws -> Double {
+            guard let value = parseNumber(text) else { throw InvalidEntry(message: "Bütün değerleri sayı olarak yazın, örneğin 10 veya 4,5.") }
+            return value
+        }
+        let rows = try periods.map {
+            guard let from = $0.from else { throw InvalidEntry(message: "Her dilimin başlangıç saatini seçin.") }
+            return DoseSettings.Period(from: from, gramsPerUnit: try number($0.grams), mgDlPerUnit: try number($0.factor))
+        }
+        let goal = try number(target)
+        guard goal == goal.rounded() else { throw InvalidEntry(message: "Hedef şekeri tam sayı olarak yazın.") }
+        let actionHours = try number(hours), maxUnits = try number(max)
+        guard let step else { throw InvalidEntry(message: "Kaleminizin veya pompanızın doz adımını seçin.") }
+        guard let automatic else { throw InvalidEntry(message: "Otomatik insülin veren bir sistem kullanıp kullanmadığınızı seçin.") }
+        return DoseSettings(periods: rows.sorted { $0.from < $1.from }, targetMgDl: Int(goal), actionHours: actionHours,
+                            stepUnits: step, maxUnits: maxUnits, automatic: automatic)
+    }
+}

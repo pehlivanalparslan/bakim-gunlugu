@@ -19,6 +19,13 @@ public protocol Diary: Sendable {
     func saveGlucose(_ glucose: GlucoseUpload) async throws
     /// Yinelenebilir; aynı liste ikinci kez gönderilince bir şey değişmez.
     func savePumpEvents(_ events: PumpEvents) async throws
+    func report(days: Int) async throws -> Report
+    func saveTarget(_ target: Target) async throws
+    /// Henüz girilmediyse nil.
+    func doseSettings() async throws -> DoseSettings?
+    func saveDoseSettings(_ settings: DoseSettings) async throws
+    /// Sunucuda kayıt oluşturmaz.
+    func now(_ question: NowQuestion) async throws -> NowAdvice
 }
 
 public struct DiaryError: Error, Equatable {
@@ -134,6 +141,35 @@ public final class DiaryClient: Diary {
     public func savePumpEvents(_ events: PumpEvents) async throws {
         let reply = try await send("PUT", ["pump-events"], body: JSONEncoder().encode(events))
         guard reply.status == 204 else { throw failure(reply, prefix: "İnsülin kayıtları günlüğe aktarılamadı: ") }
+    }
+
+    public func report(days: Int) async throws -> Report {
+        let reply = try await send("GET", ["reports", String(days)])
+        guard reply.status == 200 else { throw failure(reply) }
+        return try decode(reply.body)
+    }
+
+    public func saveTarget(_ target: Target) async throws {
+        let reply = try await send("PUT", ["target"], body: JSONEncoder().encode(target))
+        guard reply.status == 204 else { throw failure(reply, prefix: "Kaydedilmedi: ") }
+    }
+
+    public func doseSettings() async throws -> DoseSettings? {
+        let reply = try await send("GET", ["dose-settings"])
+        if reply.status == 204 { return nil }
+        guard reply.status == 200 else { throw failure(reply) }
+        return try decode(reply.body) as DoseSettings
+    }
+
+    public func saveDoseSettings(_ settings: DoseSettings) async throws {
+        let reply = try await send("PUT", ["dose-settings"], body: JSONEncoder().encode(settings))
+        guard reply.status == 204 else { throw failure(reply, prefix: "Kaydedilmedi: ") }
+    }
+
+    public func now(_ question: NowQuestion) async throws -> NowAdvice {
+        let reply = try await send("POST", ["now"], body: JSONEncoder().encode(question))
+        guard reply.status == 200 else { throw failure(reply) }
+        return try decode(reply.body)
     }
 
     private static let unexpected = "Sunucu beklenmeyen bir yanıt verdi."

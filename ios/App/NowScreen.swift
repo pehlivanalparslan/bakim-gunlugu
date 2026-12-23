@@ -1,0 +1,264 @@
+import BakimCore
+import SwiftUI
+
+/// Şu anki duruma göre öneri ve kişinin kendi ayarlarıyla doz hesabı.
+struct NowScreen: View {
+    let day: DayModel
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var model: NowModel
+    @State private var editing = false
+    @FocusState private var focus: Field?
+
+    private enum Field { case carbs }
+
+    /// Süre her yanıtta ve hesap kalkınca yeniden başlar.
+    private struct LifeKey: Equatable { let answers: Int; let calculated: Bool; let active: Bool }
+
+    init(day: DayModel) {
+        self.day = day
+        _model = State(initialValue: NowModel(day: day))
+    }
+
+    var body: some View {
+        ZStack {
+            if day.signedOut { DiarySignIn(model: day) } else { page }
+        }
+        .task { model.refresh() }
+        .task(id: LifeKey(answers: model.answers, calculated: model.calculated, active: scenePhase == .active)) {
+            // Kalan süre telefon uyurken de azalır; uygulama öne gelince süresi geçmiş rakam hemen kalkar.
+            guard scenePhase == .active, let remaining = model.remaining else { return }
+            if remaining > 0 {
+                do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
+            }
+            model.refresh()
+        }
+        .onChange(of: day.signedOut) { if !day.signedOut { model.refresh() } }
+        .onDisappear { model.stop() }
+        .sheet(isPresented: $editing) { DoseSettingsForm(model: model) }
+    }
+
+    private var page: some View {
+        Page {
+            VStack(alignment: .leading, spacing: 18) {
+                SheetHeader(title: "Şimdi ne yapmalı?", closeLabel: "Kapat") { dismiss() }
+                VStack(alignment: .leading, spacing: 18) {
+                    if !day.personal { Notice { WarningText("Örnek kip: değerler sentetiktir, gerçek karar için kullanmayın.") } }
+                    if let advice = model.advice {
+                        // Sonuç, düğmeye basınca görünsün diye en üsttedir.
+                        if model.calculated { result(advice) }
+                        state(advice)
+                        if model.needsSettings { invitation }
+                        if model.canCalculate { questions }
+                    } else if model.busy {
+                        ProgressView("Yükleniyor…").frame(maxWidth: .infinity).padding(.top, 60)
+                    }
+                }
+                .padding(.horizontal, 20)
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if model.canCalculate {
+                SubmitBar(title: model.busy ? "Hesaplanıyor…" : "Hesapla", message: model.error, enabled: !model.busy) {
+                    focus = nil
+                    model.calculate()
+                }
+            } else if model.advice == nil, !model.busy {
+                SubmitBar(title: "Yeniden dene", message: model.error, enabled: true) { model.refresh() }
+            }
+        }
+        .onChange(of: model.calculated) {
+            guard model.calculated, let advice = model.advice else { return }
+            AccessibilityNotification.Announcement(advice.dose.map { "Hesap: \(formatUnits($0.units))" } ?? "Doz rakamı verilmiyor").post()
+        }
+    }
+
+    private func color(_ level: String) -> Color {
+        switch level {
+        case "VERY_LOW": Palette.rangeVeryLow
+        case "LOW", "FALLING": Palette.rangeLow
+        case "IN_RANGE": Palette.glucose
+        case "HIGH": Palette.rangeHigh
+        case "VERY_HIGH": Palette.rangeVeryHigh
+        default: Palette.textMuted
+        }
+    }
+
+    private func state(_ advice: NowAdvice) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let glucose = advice.glucose {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(glucose.mgDl) mg/dL").type(TypeStyle(size: 32, weight: .semibold, maxScale: 1.5))
+                        .foregroundStyle(advice.level == "UNKNOWN" ? Palette.textMuted : Palette.text)
+                    Text("\(formatTime(glucose.at)), \(formatAge(ageMinutes(glucose.at, now: advice.now))), \(trendText(glucose.changePerMinute)), \(glucose.source)")
+                        .type(.secondary).foregroundStyle(Palette.textMuted)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Text(advice.title).sectionTitle()
+            Text(advice.action).type(.body)
+            Text("Etkisi süren insülin: " + (advice.activeUnits.map { "\(formatUnits($0)) (günlükteki kayıtlara göre)" } ?? "bilinmiyor, belirsiz kayıt var"))
+                .type(.secondary).foregroundStyle(Palette.textMuted)
+        }
+        .card()
+        .overlay(alignment: .leading) { Rectangle().fill(color(advice.level)).frame(width: 6) }
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    @ViewBuilder
+    private func result(_ advice: NowAdvice) -> some View {
+        if let dose = advice.dose {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Ayarlarınıza göre hesap").sectionTitle()
+                Text(formatUnits(dose.units)).type(.total)
+                ForEach(dose.steps, id: \.self) { Text($0).type(.body) }
+                ForEach(advice.notes, id: \.self) { Text("• \($0)").type(TypeStyle(size: 15)) }
+                Text("\(formatTime(dose.validUntil)) saatine kadar geçerli. Karar sizin; hiçbir cihaza gönderilmez ve günlüğe yazılmaz. Dozu verdiyseniz kaydını ekleyin.")
+                    .type(.secondary).foregroundStyle(Palette.textMuted)
+            }
+            .card()
+        } else {
+            Notice {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Doz rakamı verilmiyor").fontWeight(.semibold)
+                    ForEach(advice.noDose, id: \.self) { Text("• \($0)") }
+                }
+            }
+        }
+    }
+
+    private var invitation: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Doz hesabı").sectionTitle()
+            Text("Karbonhidrat oranınızı, düzeltme faktörünüzü, hedefinizi ve insülin etki sürenizi bir kez girin. Uygulama bu değerleri tahmin etmez.")
+                .type(.body)
+            Button("Doz ayarlarımı gir") { editing = true }.buttonStyle(SecondaryButtonStyle())
+        }
+        .card()
+    }
+
+    @ViewBuilder
+    private var questions: some View {
+        @Bindable var model = model
+        AmountField(label: "Şimdi yiyeceğim karbonhidrat", unit: "gram", text: $model.carbs, color: Palette.meal,
+                    hint: "Yemeyecekseniz boş bırakın; yalnız düzeltme hesaplanır.", focus: $focus, field: .carbs)
+        if model.asksKetones {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Keton").type(TypeStyle(size: 15, weight: .semibold))
+                Segments(label: "Keton", options: [("none" as String?, "Yok"), ("present", "Var"), ("unknown", "Ölçmedim")], selection: $model.ketones)
+            }
+        }
+        Toggle("Son \(formatNumber(model.settings?.actionHours ?? 0)) saatte verilen bütün hızlı etkili dozlar (kalem ve pompa) günlükte",
+               isOn: $model.dosesComplete)
+            .type(.bodyStrong)
+        Button("Doz ayarlarımı değiştir") { editing = true }.buttonStyle(SecondaryButtonStyle())
+    }
+}
+
+private struct DoseSettingsForm: View {
+    let model: NowModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: DoseSettingsDraft
+    @State private var busy = false
+    @State private var error: String?
+    @FocusState private var focus: String?
+
+    init(model: NowModel) {
+        self.model = model
+        _draft = State(initialValue: DoseSettingsDraft(model.settings))
+    }
+
+    var body: some View {
+        Page {
+            VStack(alignment: .leading, spacing: 18) {
+                SheetHeader(title: "Doz ayarlarım", closeLabel: "Vazgeç") { dismiss() }
+                VStack(alignment: .leading, spacing: 18) {
+                    Text("Pompanızda, doz hesaplayıcınızda veya tedavi planınızda yazan kendi değerlerinizi girin. Rapordaki örüntüler, oranın hangi saatte gözden geçirileceğini gösterir.")
+                        .type(.body)
+                    ForEach($draft.periods) { period($0) }
+                    if draft.periods.count < 12 {
+                        Button("Saat dilimi ekle") { draft.periods.append(.init(from: nil)) }.buttonStyle(SecondaryButtonStyle())
+                    }
+                    number("Hedef şeker (mg/dL)", $draft.target)
+                    number("İnsülinin etki süresi (saat)", $draft.hours)
+                    Text("En az 4 saat olabilir; kısa girilen süre etkisi süren insülini gizler ve dozların üst üste binmesine yol açar.")
+                        .type(.secondary).foregroundStyle(Palette.textMuted)
+                    number("Tek seferde en yüksek doz (ünite)", $draft.max)
+                    choice("Doz adımı (ünite)") {
+                        Segments(label: "Doz adımı", options: [0.05, 0.1, 0.5, 1].map { ($0 as Double?, formatNumber($0)) }, selection: $draft.step)
+                    }
+                    choice("İnsülini kendisi ayarlayan bir sistem (Loop, kapalı döngü) kullanıyor musunuz?") {
+                        Segments(label: "Otomatik insülin sistemi", options: [(true as Bool?, "Evet"), (false, "Hayır")], selection: $draft.automatic)
+                    }
+                    if draft.automatic == true {
+                        Text("Bu durumda doz rakamı verilmez: sistemin verdiği ve kıstığı insülin burada tam bilinmez. Durum önerileri çalışır.")
+                            .type(.secondary).foregroundStyle(Palette.textMuted)
+                    }
+                }
+                .padding(.horizontal, 20)
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            SubmitBar(title: busy ? "Gönderiliyor…" : "Ayarları kaydet", message: error, enabled: true) { save() }
+        }
+        .disabled(busy)
+        .onChange(of: draft) { error = nil }
+        // Yazılanlar yanlışlıkla aşağı kaydırınca kaybolmasın.
+        .interactiveDismissDisabled()
+    }
+
+    private func period(_ period: Binding<DoseSettingsDraft.Period>) -> some View {
+        let id = period.wrappedValue.id, first = id == draft.periods.first?.id
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(period.wrappedValue.from.map { "\($0) itibarıyla" } ?? "Yeni dilim").sectionTitle()
+            if !first {
+                if let from = period.wrappedValue.from {
+                    DatePicker("Başlangıç saati", selection: Binding { date("2026-01-01T\(from):00+03:00") } set: { period.wrappedValue.from = turkeyTime($0) },
+                               displayedComponents: .hourAndMinute)
+                        .environment(\.timeZone, TimeZone(secondsFromGMT: 3 * 3600)!)
+                        .environment(\.locale, Locale(identifier: "tr_TR"))
+                } else {
+                    // Saat tahmin edilmez; kişi dokununca seçici açılır.
+                    Button("Başlangıç saatini seç") { period.wrappedValue.from = "12:00" }.buttonStyle(SecondaryButtonStyle())
+                }
+            }
+            number("1 ünite kaç g karbonhidratı karşılar?", period.grams, id: "\(id) g")
+            number("1 ünite şekeri kaç mg/dL düşürür?", period.factor, id: "\(id) f")
+            if !first {
+                Button("Dilimi kaldır") { draft.periods.removeAll { $0.id == id } }.buttonStyle(SecondaryButtonStyle())
+            }
+        }
+        .card()
+    }
+
+    private func number(_ label: String, _ text: Binding<String>, id: String? = nil) -> some View {
+        InputField(label: label, focused: focus == (id ?? label)) {
+            TextField(label, text: text, prompt: Text(verbatim: "")).keyboardType(.decimalPad).focused($focus, equals: id ?? label)
+                .accessibilityLabel(label)
+        }
+    }
+
+    private func choice<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).type(TypeStyle(size: 15, weight: .semibold))
+            content()
+        }
+    }
+
+    private func save() {
+        focus = nil
+        let next: DoseSettings
+        do { next = try draft.settings() } catch {
+            self.error = (error as? InvalidEntry)?.message
+            return
+        }
+        busy = true
+        Task {
+            error = await model.save(next)
+            busy = false
+            if error == nil { dismiss() }
+        }
+    }
+}

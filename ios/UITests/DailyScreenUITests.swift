@@ -52,6 +52,18 @@ final class DailyScreenUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Sonraki gün"].isEnabled)
     }
 
+    func testRapor() {
+        app.buttons["Rapor"].tap()
+        XCTAssertTrue(element(containing: "Hedef aralıkta geçen süre").waitForExistence(timeout: 20))
+        screenshot("rapor")
+        reveal(element(containing: "Günün saatlerine göre"))
+        app.swipeUp(velocity: .slow)
+        screenshot("rapor-grafik")
+        for _ in 0..<20 where !app.buttons["7 gün"].isHittable { app.swipeDown() }
+        app.buttons["7 gün"].tap()
+        XCTAssertTrue(element(containing: "Son 7 güne göre").waitForExistence(timeout: 20))
+    }
+
     func testDortFiltre() {
         // Filtreler ekranın üst kısmına alınır; altlarında satırlar görünsün.
         let picker = reveal(app.buttons["İnsülin"])

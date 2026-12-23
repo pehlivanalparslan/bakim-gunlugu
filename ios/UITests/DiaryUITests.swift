@@ -109,6 +109,35 @@ final class DiaryUITests: XCTestCase {
         waitFor("Kayıt silindi.")
         XCTAssertFalse(row(containing: "Elle girilen bolus").exists)
 
+        // Doz, kişinin girdiği değerlerden hesaplanır.
+        app.buttons["Kayıt ekle"].tap()
+        tap(app.buttons["Şeker"].firstMatch)
+        write("112", in: app.textFields["Parmak ucu şekeri (mg/dL)"])
+        app.buttons["Kaydet"].tap()
+        waitFor("Kaydedildi")
+        tap(app.buttons["Şimdi ne yapmalı?"])
+        waitFor("Şeker aralıkta")
+        tap(app.buttons["Doz ayarlarımı gir"])
+        write("10", in: app.textFields["1 ünite kaç g karbonhidratı karşılar?"])
+        write("50", in: app.textFields["1 ünite şekeri kaç mg/dL düşürür?"])
+        write("100", in: app.textFields["Hedef şeker (mg/dL)"])
+        write("5", in: app.textFields["İnsülinin etki süresi (saat)"])
+        write("10", in: app.textFields["Tek seferde en yüksek doz (ünite)"])
+        tap(app.buttons["0,5"])
+        tap(app.buttons["Hayır"])
+        screenshot("doz-ayar")
+        app.buttons["Ayarları kaydet"].tap()
+        write("60", in: app.textFields["Şimdi yiyeceğim karbonhidrat (gram)"])
+        let complete = app.switches.matching(NSPredicate(format: "label CONTAINS %@", "hızlı etkili dozlar")).firstMatch
+        for _ in 0..<20 where !complete.isHittable { app.swipeUp(velocity: .slow) }
+        complete.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        app.buttons["Hesapla"].tap()
+        waitFor("Öğün: 60 g ÷ 10 = 6 ünite")
+        screenshot("doz")
+        for _ in 0..<10 where !app.buttons["Kapat"].isHittable { app.swipeDown() }
+        app.buttons["Kapat"].tap()
+        waitFor("Kişisel günlük, saat")
+
         // Canlı kaynaktaki ölçümler ve insülin kayıtları, kişi açınca günlüğe aktarılır.
         app.buttons["Canlı"].tap()
         tap(app.buttons["Kaynak seç"])

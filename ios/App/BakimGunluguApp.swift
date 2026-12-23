@@ -10,7 +10,7 @@ struct BakimGunluguApp: App {
 
 /// Sensörün canlı verisi ile günlük ayrı sekmelerdedir; birbirine karışmaz.
 private struct RootView: View {
-    fileprivate enum Tab { case live, daily }
+    fileprivate enum Tab { case live, daily, report }
     @State private var live: LiveModel
     @State private var day: DayModel
     @State private var export: DiaryExport
@@ -34,6 +34,7 @@ private struct RootView: View {
             TabView(selection: $tab) {
                 LiveScreen(model: live, export: export).toolbar(.hidden, for: .tabBar).tag(Tab.live)
                 DailyScreen(model: day).toolbar(.hidden, for: .tabBar).tag(Tab.daily)
+                ReportScreen(model: day, visible: tab == .report).toolbar(.hidden, for: .tabBar).tag(Tab.report)
             }
             TabBar(tab: $tab, add: add)
         }
@@ -75,7 +76,7 @@ private struct RootView: View {
 
     /// Kayıt eklenemiyorsa nedeni Günlük sekmesinde yazar: giriş gerekir veya gün alınamamıştır.
     private func add() {
-        if day.canAdd { day.add(today: tab == .live) } else { tab = .daily }
+        if day.canAdd { day.add(today: tab != .daily) } else { tab = .daily }
     }
 }
 
@@ -86,6 +87,7 @@ private struct TabBar: View {
     var body: some View {
         HStack(spacing: 0) {
             item(.live, "Canlı", "waveform.path.ecg")
+            item(.daily, "Günlük", "list.bullet.rectangle.portrait")
             Button(action: add) {
                 Image(systemName: "plus")
                     .font(.system(size: 24, weight: .semibold))
@@ -95,7 +97,7 @@ private struct TabBar: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Kayıt ekle")
-            item(.daily, "Günlük", "list.bullet.rectangle.portrait")
+            item(.report, "Rapor", "chart.bar")
         }
         .frame(maxWidth: 640)
         .padding(.horizontal, 20)
