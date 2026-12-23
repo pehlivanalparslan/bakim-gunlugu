@@ -82,7 +82,7 @@ extension View {
     }
 
     func sectionTitle() -> some View {
-        type(.section).foregroundStyle(Palette.text).accessibilityAddTraits(.isHeader)
+        self.type(.section).foregroundStyle(Palette.text).accessibilityAddTraits(.isHeader)
     }
 }
 

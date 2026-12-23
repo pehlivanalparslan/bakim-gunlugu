@@ -176,7 +176,7 @@ private struct LatestValue: View {
                     .foregroundStyle(stale ? Palette.textMuted : Palette.text)
                 VStack(alignment: .leading, spacing: 8) {
                     if let trend { arrow(trend) }
-                    Text(unit).type(.section).fontWeight(.regular).foregroundStyle(Palette.textMuted)
+                    Text(unit).type(TypeStyle(size: 17)).foregroundStyle(Palette.textMuted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.bottom, stale || !measurable ? 14 : 22)

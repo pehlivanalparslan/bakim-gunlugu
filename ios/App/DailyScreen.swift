@@ -9,7 +9,8 @@ struct DailyScreen: View {
     @State private var basalOpen = false
 
     var body: some View {
-        Group {
+        // Group olsaydı içerik değişince .task yeniden çalışır ve gün baştan yüklenirdi.
+        ZStack {
             switch model.state {
             case .loading:
                 ProgressView("Yükleniyor…").frame(maxWidth: .infinity, maxHeight: .infinity).background(Palette.background)
