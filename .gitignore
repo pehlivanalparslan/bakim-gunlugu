@@ -1,0 +1,10 @@
+target/
+bin/
+obj/
+node_modules/
+dist/
+.gradle/
+build/
+.build/
+*.xcodeproj/
+local.properties

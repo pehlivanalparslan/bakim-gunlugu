@@ -1,0 +1,86 @@
+openapi: 3.1.0
+info:
+  title: Bakım Günlüğü örnek API
+  version: 1.0.0
+  description: >
+    Yalnız sentetik veri sunar. Kimlik doğrulama yoktur ve salt okunurdur; gerçek sağlık verisiyle
+    kullanılmaz. Spring ve .NET arka uçları bu sözleşmeyi aynen uygular.
+servers:
+  - url: http://localhost:8080
+paths:
+  /api/v1/days/{day}:
+    get:
+      summary: Bir günün tekilleştirilmiş kayıtları ve teslim özeti
+      parameters:
+        - { name: day, in: path, required: true, description: "YYYY-MM-DD veya today (Türkiye saati)", schema: { type: string } }
+      responses:
+        "200": { description: Gün görünümü, content: { application/json: { schema: { $ref: "#/components/schemas/DayView" } } } }
+        "400": { description: Geçersiz gün }
+components:
+  schemas:
+    DayView:
+      type: object
+      required: [day, today, now, summary, events]
+      properties:
+        day: { type: string, format: date }
+        today: { type: string, format: date }
+        now: { type: string, format: date-time, description: Sabit örnek saat }
+        summary: { $ref: "#/components/schemas/Summary" }
+        events: { type: array, description: "effectiveAt, sonra id sırasında", items: { $ref: "#/components/schemas/Event" } }
+    Summary:
+      type: object
+      required: [gaps]
+      description: Alan yoksa miktar bilinmiyor demektir; sıfır değildir.
+      properties:
+        total: { type: number }
+        bolus: { type: number }
+        microbolus: { type: number }
+        basal: { type: number }
+        lastBolusId: { type: string }
+        gaps:
+          type: array
+          items:
+            type: object
+            required: [code]
+            properties:
+              code: { enum: [PENDING, UNKNOWN_AMOUNT, CONFLICT, BASAL_HOLE] }
+              count: { type: integer }
+    Source:
+      type: object
+      required: [kind, name]
+      properties:
+        kind: { enum: [sensor, meter, pump, loop, manual] }
+        name: { type: string }
+    Event:
+      type: object
+      required: [type, id, sourceEventId, source, effectiveAt, receivedAt, verification]
+      properties:
+        type: { enum: [sensor, fingerstick, meal, insulin] }
+        id: { type: string }
+        sourceEventId: { type: string }
+        source: { $ref: "#/components/schemas/Source" }
+        effectiveAt: { type: string, format: date-time, description: Ölçüm, tüketim veya uygulama zamanı }
+        receivedAt: { type: string, format: date-time, description: Sisteme ulaşma zamanı }
+        verification: { enum: [verified, unverified, conflict] }
+        unit: { enum: [mg/dL, g, U] }
+        value: { type: integer, description: Glukoz }
+        name: { type: string, description: Öğün adı }
+        consumedCarbsG: { type: number }
+        delivery: { enum: [bolus, microbolus, basal] }
+        status: { enum: [recommended, started, completed, partial, cancelled] }
+        requestedUnits: { type: number }
+        deliveredUnits: { type: number }
+        countedUnits: { type: number, description: Yalnız teslim toplamına giren kayıtlarda bulunur }
+        rateUnitsPerHour: { type: number }
+        endsAt: { type: string, format: date-time }
+        pumpEvent: { type: object, properties: { pumpId: { type: string }, sequence: { type: integer } } }
+        mergedFrom:
+          type: array
+          items:
+            type: object
+            properties:
+              source: { $ref: "#/components/schemas/Source" }
+              sourceEventId: { type: string }
+              receivedAt: { type: string, format: date-time }
+              status: { type: string }
+              deliveredUnits: { type: number }

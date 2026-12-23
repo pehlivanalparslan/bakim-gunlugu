@@ -1,0 +1,184 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
+package org.bakimgunlugu.app
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import org.bakimgunlugu.core.DayView
+import org.bakimgunlugu.core.Filter
+import org.bakimgunlugu.core.Item
+import org.bakimgunlugu.core.addDays
+import org.bakimgunlugu.core.ageMinutes
+import org.bakimgunlugu.core.detailFields
+import org.bakimgunlugu.core.formatAge
+import org.bakimgunlugu.core.formatDateTime
+import org.bakimgunlugu.core.formatDay
+import org.bakimgunlugu.core.formatTime
+import org.bakimgunlugu.core.formatUnits
+import org.bakimgunlugu.core.gapText
+import org.bakimgunlugu.core.toItems
+
+private val gap = Arrangement.spacedBy(12.dp)
+
+@Composable
+fun DailyScreen(model: DayViewModel) {
+    var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
+    var open by remember { mutableStateOf<Item?>(null) }
+
+    Scaffold { insets ->
+        val item = open
+        val state = model.state
+        val body = Modifier.fillMaxSize().padding(insets)
+        when {
+            item != null -> {
+                BackHandler { open = null }
+                Details(item, body) { open = null }
+            }
+            state is DayState.Loaded -> Day(state.view, filter, body, { filter = it }, model::load) { open = it }
+            state is DayState.Failed -> Column(body.padding(16.dp), verticalArrangement = gap) {
+                Text("Veri alınamadı. Bu, kayıt olmadığı anlamına gelmez. Arka ucun çalıştığını kontrol edin.")
+                OutlinedButton(onClick = model::retry) { Text("Yeniden dene") }
+                OutlinedButton(onClick = { model.load("today") }) { Text("Bugüne dön") }
+            }
+            else -> Text("Yükleniyor…", body.padding(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun Heading(text: String) =
+    Text(text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+
+@Composable
+private fun Small(text: String) = Text(text, style = MaterialTheme.typography.bodySmall)
+
+@Composable
+private fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
+    Card(modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) { content() } }
+
+@Composable
+private fun Day(
+    view: DayView, filter: Filter, modifier: Modifier,
+    onFilter: (Filter) -> Unit, onDay: (String) -> Unit, onOpen: (Item) -> Unit,
+) {
+    val isToday = view.day == view.today
+    val readings = view.events.filter { it.isGlucose }
+    val last = readings.lastOrNull()
+    val summary = view.summary
+    val lastBolus = view.events.firstOrNull { it.id == summary.lastBolusId }
+    val rows = toItems(view.events, filter)
+
+    LazyColumn(modifier, contentPadding = PaddingValues(16.dp), verticalArrangement = gap) {
+        item {
+            Column(verticalArrangement = gap) {
+                Heading("Bakım Günlüğü")
+                Small("Sentetik örnek veri. Örnek saat: ${formatDateTime(view.now)} (Türkiye). Tedavi önerisi vermez.")
+                Text((if (isToday) "Bugün · " else "") + formatDay(view.day), style = MaterialTheme.typography.titleMedium)
+                FlowRow(horizontalArrangement = gap) {
+                    OutlinedButton(onClick = { onDay(addDays(view.day, -1)) }) { Text("‹ Önceki gün") }
+                    OutlinedButton(enabled = !isToday, onClick = {
+                        val next = addDays(view.day, 1)
+                        onDay(if (next == view.today) "today" else next)
+                    }) { Text("Sonraki gün ›") }
+                }
+                Panel {
+                    Small(if (isToday) "Son glukoz" else "Günün son glukozu")
+                    if (last == null) Text("Veri yok") else {
+                        Text("${last.value} mg/dL", style = MaterialTheme.typography.headlineMedium)
+                        Small("${if (last.type == "sensor") "Sensör" else "Parmak ucu"} · ${formatTime(last.effectiveAt)}")
+                        val age = ageMinutes(last.effectiveAt, view.now)
+                        Small(if (isToday) formatAge(age) + (if (age > 15) " · Güncel değil" else "") else "Geçmiş ölçüm")
+                        Small(last.source.name)
+                    }
+                }
+                Panel {
+                    Small("Teyitli insülin")
+                    Text(summary.total?.let { formatUnits(it) } ?: "Veri yok", style = MaterialTheme.typography.headlineMedium)
+                    if (summary.total != null) {
+                        val state = if (summary.gaps.isEmpty()) "Kaynaklarda bilinen eksik yok" else "Kısmi toplam"
+                        Small(state + if (isToday) " · ${formatTime(view.now)} itibarıyla" else "")
+                    }
+                    Small("Bolus: ${formatUnits(summary.bolus)}")
+                    Small("Mikrobolus: ${summary.microbolus?.let { formatUnits(it) } ?: "kayıt yok"}")
+                    Small("Bazal: ${formatUnits(summary.basal)}")
+                    lastBolus?.let {
+                        Small("Son teyitli bolus: ${formatTime(it.effectiveAt)}, ${formatUnits(it.countedUnits)}, ${it.source.name}")
+                    }
+                    summary.gaps.forEach { Text("Eksik: ${gapText(it)}", color = MaterialTheme.colorScheme.error) }
+                }
+                Panel { GlucoseChart(readings) }
+                Heading("Zaman çizelgesi")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Filter.entries.forEach {
+                        FilterChip(selected = filter == it, onClick = { onFilter(it) },
+                            label = { Text((if (filter == it) "✓ " else "") + it.label) })
+                    }
+                }
+                if (rows.isEmpty()) {
+                    Small("Bu gün ve filtre için kayıt yok. Kayıt olmaması, insülin verilmediği veya öğün yenmediği anlamına gelmez.")
+                }
+            }
+        }
+        items(rows, key = { it.key }) { entry ->
+            val row = entry.row
+            Card(onClick = { onOpen(entry) }, modifier = Modifier.fillMaxWidth()) {
+                // Ekran okuyucu satırı tek cümle olarak okur.
+                Column(Modifier.padding(12.dp).clearAndSetSemantics { contentDescription = row.spoken }) {
+                    Text("${row.time} · ${row.title}", style = MaterialTheme.typography.titleSmall)
+                    Text(row.value)
+                    row.status?.let { Small(it) }
+                    Small("Kaynak: ${row.source}")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Details(item: Item, modifier: Modifier, onClose: () -> Unit) {
+    LazyColumn(modifier, contentPadding = PaddingValues(16.dp), verticalArrangement = gap) {
+        item {
+            Column(verticalArrangement = gap) {
+                OutlinedButton(onClick = onClose) { Text("Kapat") }
+                Heading(item.row.title)
+            }
+        }
+        items(item.events, key = { it.id }) { event ->
+            Panel {
+                detailFields(event).forEach { (label, value) ->
+                    Column(Modifier.padding(vertical = 4.dp).semantics(mergeDescendants = true) {}) {
+                        Small(label)
+                        Text(value)
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,134 @@
+package org.bakimgunlugu;
+
+import static java.util.Comparator.comparing;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Objects;
+import org.bakimgunlugu.Model.Event;
+import org.bakimgunlugu.Model.Gap;
+import org.bakimgunlugu.Model.MergedRecord;
+import org.bakimgunlugu.Model.Summary;
+
+/** Tekilleştirme ve teslim toplamı kuralları. .NET arka ucundaki CareRules.cs ile aynıdır. */
+public final class CareRules {
+    private CareRules() {}
+
+    /** Gün sınırları Türkiye saatine (sabit UTC+3) göredir. */
+    public static final ZoneOffset TURKEY = ZoneOffset.ofHours(3);
+    private static final Duration MATCH_WINDOW = Duration.ofMinutes(2);
+
+    static Instant instant(String iso) {
+        return OffsetDateTime.parse(iso).toInstant();
+    }
+
+    static LocalDate day(String iso) {
+        return instant(iso).atOffset(TURKEY).toLocalDate();
+    }
+
+    public static List<Event> reconcile(List<Event> events) {
+        // Aynı kaynak ve olay kimliğiyle gelenlerden en son ulaşan geçerlidir.
+        var latest = new LinkedHashMap<List<String>, Event>();
+        for (var e : events) {
+            latest.merge(List.of(e.source().name(), e.sourceEventId()), e,
+                    (old, next) -> instant(next.receivedAt()).isBefore(instant(old.receivedAt())) ? old : next);
+        }
+        var result = new ArrayList<Event>();
+        var groups = new ArrayList<List<Event>>();
+        for (var e : latest.values()) {
+            if (!"insulin".equals(e.type()) || e.pumpEvent() == null) {
+                result.add(e);
+                continue;
+            }
+            var match = groups.stream().filter(g -> matches(g.getFirst(), e)).findFirst();
+            if (match.isPresent()) match.get().add(e);
+            else groups.add(new ArrayList<>(List.of(e)));
+        }
+        for (var g : groups) result.add(g.size() == 1 ? g.getFirst() : merge(g));
+        result.sort(comparing((Event e) -> instant(e.effectiveAt())).thenComparing(Event::id));
+        return result;
+    }
+
+    private static boolean matches(Event a, Event b) {
+        return a.pumpEvent().equals(b.pumpEvent()) && a.delivery().equals(b.delivery())
+                && Duration.between(instant(a.effectiveAt()), instant(b.effectiveAt())).abs().compareTo(MATCH_WINDOW) <= 0;
+    }
+
+    private static boolean isFinal(Event e) {
+        return "verified".equals(e.verification())
+                && List.of("completed", "partial", "cancelled").contains(e.status());
+    }
+
+    private static Event merge(List<Event> group) {
+        var finals = group.stream().filter(CareRules::isFinal).toList();
+        var pool = finals.isEmpty() ? group : finals;
+        var base = pool.stream().filter(e -> "pump".equals(e.source().kind())).findFirst().orElse(pool.getLast());
+        var others = group.stream().filter(e -> e != base)
+                .map(e -> new MergedRecord(e.source(), e.sourceEventId(), e.receivedAt(), e.status(), e.deliveredUnits()))
+                .toList();
+        var disagree = finals.stream().anyMatch(e -> !e.status().equals(base.status())
+                || !Objects.equals(e.deliveredUnits(), base.deliveredUnits()));
+        // Kesin kayıtlar çelişirse birini seçmek yerine miktar sayım dışı kalır.
+        return disagree ? base.merged("conflict", null, others) : base.merged(base.verification(), base.deliveredUnits(), others);
+    }
+
+    /** Teslim toplamına girecek miktar; girmiyorsa null. */
+    public static Double countedUnits(Event e) {
+        if (!"insulin".equals(e.type()) || !"verified".equals(e.verification())) return null;
+        if (!"completed".equals(e.status()) && !"partial".equals(e.status())) return null;
+        return e.deliveredUnits();
+    }
+
+    public static Summary summarize(List<Event> dayEvents, LocalDate day, Instant now) {
+        var dayStart = day.atStartOfDay().toInstant(TURKEY);
+        var dayEnd = dayStart.plus(Duration.ofDays(1));
+        // Kayan nokta hatasını önlemek için binde bir ünite olarak toplanır.
+        var milli = new LinkedHashMap<String, Long>();
+        var covered = new ArrayList<Instant[]>();
+        int pending = 0, unknown = 0, conflict = 0, insulin = 0;
+        String lastBolusId = null;
+
+        for (var e : dayEvents) {
+            if (!"insulin".equals(e.type())) continue;
+            insulin++;
+            var units = countedUnits(e);
+            var basal = "basal".equals(e.delivery()) && e.endsAt() != null;
+            if ("conflict".equals(e.verification())) conflict++;
+            else if ("started".equals(e.status())) pending++;
+            else if (("completed".equals(e.status()) || "partial".equals(e.status())) && units == null) unknown++;
+            if (units == null || (basal && instant(e.endsAt()).isAfter(dayEnd))) continue;
+            milli.merge(e.delivery(), Math.round(units * 1000), Long::sum);
+            if ("bolus".equals(e.delivery())) lastBolusId = e.id();
+            if (basal) covered.add(new Instant[] {instant(e.effectiveAt()), instant(e.endsAt())});
+        }
+
+        covered.sort(comparing(c -> c[0]));
+        var reach = dayStart;
+        var hole = false;
+        for (var c : covered) {
+            if (c[0].isAfter(reach)) hole = true;
+            if (c[1].isAfter(reach)) reach = c[1];
+        }
+        if (reach.isBefore(now.isBefore(dayEnd) ? now : dayEnd)) hole = true;
+
+        var gaps = new ArrayList<Gap>();
+        if (pending > 0) gaps.add(new Gap("PENDING", pending));
+        if (unknown > 0) gaps.add(new Gap("UNKNOWN_AMOUNT", unknown));
+        if (conflict > 0) gaps.add(new Gap("CONFLICT", conflict));
+        if (hole && insulin > 0) gaps.add(new Gap("BASAL_HOLE", null));
+
+        Double total = milli.isEmpty() ? null : milli.values().stream().mapToLong(Long::longValue).sum() / 1000.0;
+        return new Summary(total, units(milli.get("bolus")), units(milli.get("microbolus")), units(milli.get("basal")),
+                lastBolusId, gaps);
+    }
+
+    private static Double units(Long milli) {
+        return milli == null ? null : milli / 1000.0;
+    }
+}

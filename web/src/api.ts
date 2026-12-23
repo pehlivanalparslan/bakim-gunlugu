@@ -1,0 +1,38 @@
+// contract/openapi.yaml ile aynı tipler.
+export interface Source { kind: 'sensor' | 'meter' | 'pump' | 'loop' | 'manual'; name: string }
+export type Status = 'recommended' | 'started' | 'completed' | 'partial' | 'cancelled';
+export interface CareEvent {
+  type: 'sensor' | 'fingerstick' | 'meal' | 'insulin';
+  id: string;
+  sourceEventId: string;
+  source: Source;
+  effectiveAt: string;
+  receivedAt: string;
+  verification: 'verified' | 'unverified' | 'conflict';
+  unit?: string;
+  value?: number;
+  name?: string;
+  consumedCarbsG?: number;
+  delivery?: 'bolus' | 'microbolus' | 'basal';
+  status?: Status;
+  requestedUnits?: number;
+  deliveredUnits?: number;
+  countedUnits?: number;
+  rateUnitsPerHour?: number;
+  endsAt?: string;
+  mergedFrom?: { source: Source; sourceEventId: string; receivedAt: string; status: Status; deliveredUnits?: number }[];
+}
+export interface Gap { code: 'PENDING' | 'UNKNOWN_AMOUNT' | 'CONFLICT' | 'BASAL_HOLE'; count?: number }
+export interface DayView {
+  day: string;
+  today: string;
+  now: string;
+  summary: { total?: number; bolus?: number; microbolus?: number; basal?: number; lastBolusId?: string; gaps: Gap[] };
+  events: CareEvent[];
+}
+
+export async function fetchDay(day: string, signal?: AbortSignal): Promise<DayView> {
+  const response = await fetch(`/api/v1/days/${day}`, { signal });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+}

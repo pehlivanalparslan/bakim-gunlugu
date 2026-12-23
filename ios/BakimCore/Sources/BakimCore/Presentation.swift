@@ -1,0 +1,185 @@
+import Foundation
+
+private let months = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
+private let weekdays = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"]
+private let turkeyOffset: TimeInterval = 3 * 3600
+
+private var utc: Calendar {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+    return calendar
+}
+
+public func date(_ iso: String) -> Date { ISO8601DateFormatter().date(from: iso) ?? .distantPast }
+
+private func local(_ date: Date) -> DateComponents {
+    utc.dateComponents([.year, .month, .day, .hour, .minute, .second, .weekday], from: date.addingTimeInterval(turkeyOffset))
+}
+
+private func dayDate(_ day: String) -> Date { date("\(day)T00:00:00Z") }
+
+public func formatTime(_ iso: String) -> String {
+    let c = local(date(iso))
+    return String(format: "%02d:%02d", c.hour!, c.minute!)
+}
+
+public func formatDateTime(_ iso: String) -> String {
+    let c = local(date(iso))
+    return "\(c.day!) \(months[c.month! - 1]) \(formatTime(iso))"
+}
+
+public func formatDay(_ day: String) -> String {
+    let c = utc.dateComponents([.year, .month, .day, .weekday], from: dayDate(day))
+    return "\(c.day!) \(months[c.month! - 1]) \(c.year!), \(weekdays[c.weekday! - 1])"
+}
+
+public func addDays(_ day: String, _ delta: Int) -> String {
+    let next = dayDate(day).addingTimeInterval(Double(delta) * 86_400)
+    return String(ISO8601DateFormatter().string(from: next).prefix(10))
+}
+
+public func ageMinutes(_ iso: String, now: String) -> Int { Int(date(now).timeIntervalSince(date(iso)) / 60) }
+
+/// Grafikte gün içindeki konum, 0..1.
+public func dayFraction(_ iso: String) -> Double {
+    let c = local(date(iso))
+    return Double(c.hour! * 3600 + c.minute! * 60 + c.second!) / 86_400
+}
+
+public func formatAge(_ minutes: Int) -> String {
+    minutes < 60 ? "\(minutes) dakika önce" : "\(minutes / 60) saat \(minutes % 60) dakika önce"
+}
+
+public func formatNumber(_ n: Double) -> String {
+    let rounded = (n * 1000).rounded() / 1000
+    let text = rounded == rounded.rounded() ? String(Int(rounded)) : String(rounded)
+    return text.replacingOccurrences(of: ".", with: ",")
+}
+
+public func formatUnits(_ n: Double?) -> String { n.map { "\(formatNumber($0)) ünite" } ?? "bilinmiyor" }
+
+private let statuses = [
+    "recommended": "Önerildi, uygulanmadı", "started": "Başlatıldı, teyit bekliyor", "completed": "Tamamlandı",
+    "partial": "Kısmen uygulandı", "cancelled": "İptal edildi",
+]
+private let deliveries = ["bolus": "Pompa bolusu", "microbolus": "Otomatik mikrobolus", "basal": "Bazal"]
+private let verifications = [
+    "verified": "Doğrulandı", "unverified": "Doğrulanmadı", "conflict": "Çelişkili: kaynaklar farklı bilgi veriyor",
+]
+
+public func gapText(_ gap: Gap) -> String {
+    switch gap.code {
+    case "PENDING": "\(gap.count ?? 0) uygulama teyit bekliyor"
+    case "UNKNOWN_AMOUNT": "\(gap.count ?? 0) kayıtta verilen miktar bilinmiyor"
+    case "CONFLICT": "\(gap.count ?? 0) kayıtta kaynaklar çelişiyor"
+    case "BASAL_HOLE": "Bazal verisinde boşluk var"
+    default: "Bilinmeyen eksik: \(gap.code)"
+    }
+}
+
+public struct Row: Sendable {
+    public let time: String
+    public let title: String
+    public let value: String
+    public let status: String?
+    public let source: String
+    public var spoken: String { [time, title, value, status, source].compactMap { $0 }.joined(separator: ", ") }
+}
+
+private func describe(_ e: CareEvent) -> Row {
+    let time = formatTime(e.effectiveAt)
+    switch e.type {
+    case "meal":
+        return Row(time: time, title: "Öğün: \(e.name ?? "")",
+                   value: e.consumedCarbsG.map { "\(formatNumber($0)) g karbonhidrat" } ?? "Karbonhidrat bilinmiyor",
+                   status: nil, source: e.source.name)
+    case "sensor", "fingerstick":
+        return Row(time: time, title: e.type == "sensor" ? "Sensör ölçümü" : "Parmak ucu ölçümü",
+                   value: "\(e.value.map(String.init) ?? "bilinmiyor") mg/dL", status: nil, source: e.source.name)
+    default:
+        let status = e.verification == "conflict" ? "Çelişkili kayıt" : statuses[e.status ?? ""] ?? ""
+        var value: String
+        if let counted = e.countedUnits { value = "\(formatUnits(counted)) verildi" }
+        else if e.verification == "conflict" { value = "Verilen miktar belirsiz" }
+        else if e.status == "recommended" { value = "\(formatUnits(e.requestedUnits)) öneri" }
+        else if e.status == "started" { value = "\(formatUnits(e.requestedUnits)) istendi" }
+        else if e.status == "cancelled" { value = "\(formatUnits(e.requestedUnits)) istenmişti" }
+        else { value = "Verilen miktar bilinmiyor" }
+        if e.delivery == "basal", let rate = e.rateUnitsPerHour { value += " · hız \(formatNumber(rate)) ünite/saat" }
+        return Row(time: time, title: e.status == "recommended" ? "Bolus önerisi" : deliveries[e.delivery ?? ""] ?? "",
+                   value: value, status: e.countedUnits == nil ? "\(status). Toplama katılmadı" : status, source: e.source.name)
+    }
+}
+
+public func detailFields(_ e: CareEvent) -> [(label: String, value: String)] {
+    let timeLabel = e.type == "insulin" ? "Uygulama zamanı" : e.type == "meal" ? "Tüketim zamanı" : "Ölçüm zamanı"
+    var fields: [(String, String)] = [
+        (timeLabel, formatDateTime(e.effectiveAt)),
+        ("Sisteme ulaştı", formatDateTime(e.receivedAt)),
+        ("Kaynak", e.source.name),
+        ("Kaynak olay kimliği", e.sourceEventId),
+        ("Doğrulama", verifications[e.verification] ?? e.verification),
+    ]
+    switch e.type {
+    case "meal":
+        fields.append(("Tüketilen karbonhidrat", e.consumedCarbsG.map { "\(formatNumber($0)) g" } ?? "bilinmiyor"))
+    case "insulin":
+        fields += [
+            ("Durum", statuses[e.status ?? ""] ?? ""),
+            ("İstenen veya önerilen", formatUnits(e.requestedUnits)),
+            ("Verildiği bildirilen", formatUnits(e.deliveredUnits)),
+            ("Teslim toplamına katılan", e.countedUnits.map { formatUnits($0) } ?? "katılmadı"),
+            ("Birim", "ünite (U)"),
+        ]
+        if e.delivery == "basal" {
+            fields.append(("Bazal hız", e.rateUnitsPerHour.map { "\(formatNumber($0)) ünite/saat" } ?? "bilinmiyor"))
+            fields.append(("Dilim bitişi", e.endsAt.map(formatTime) ?? "bilinmiyor"))
+        }
+        for other in e.mergedFrom ?? [] {
+            let status = (statuses[other.status] ?? "").lowercased(with: Locale(identifier: "tr"))
+            fields.append(("Eşleşen kopya", "\(other.source.name) (\(other.sourceEventId)), \(status), "
+                + "verilen: \(formatUnits(other.deliveredUnits)), ulaştı: \(formatDateTime(other.receivedAt))"))
+        }
+    default:
+        fields.append(("Değer", e.value.map(String.init) ?? "bilinmiyor"))
+        fields.append(("Birim", e.unit ?? "mg/dL"))
+    }
+    return fields.map { (label: $0.0, value: $0.1) }
+}
+
+public enum Filter: String, CaseIterable, Sendable {
+    case all = "Tümü", glucose = "Glukoz", meal = "Öğün", insulin = "İnsülin"
+}
+
+/// Zaman çizelgesi satırı: tek kayıt ya da bir saatin sensör ölçümleri.
+public struct Item: Identifiable, Sendable {
+    public let id: String
+    public let events: [CareEvent]
+
+    public var row: Row {
+        let first = events[0]
+        guard first.type == "sensor" else { return describe(first) }
+        let values = events.compactMap(\.value)
+        return Row(time: "\(formatTime(first.effectiveAt).prefix(2)):00", title: "Sensör · \(values.count) ölçüm",
+                   value: "\(values.min() ?? 0)–\(values.max() ?? 0) mg/dL", status: nil, source: first.source.name)
+    }
+}
+
+/// Sensör ölçümleri saatlik gruplanır; liste en yeniden eskiye sıralanır.
+public func toItems(_ events: [CareEvent], _ filter: Filter) -> [Item] {
+    let shown = events.filter {
+        switch filter {
+        case .all: true
+        case .glucose: $0.isGlucose
+        case .meal: $0.type == "meal"
+        case .insulin: $0.type == "insulin"
+        }
+    }
+    let groups = Dictionary(grouping: shown.filter { $0.type == "sensor" }) { String(formatTime($0.effectiveAt).prefix(2)) }
+        .map { Item(id: "sensor-\($0.key)", events: $0.value) }
+    let others = shown.filter { $0.type != "sensor" }.map { Item(id: $0.id, events: [$0]) }
+    return (others + groups).sorted {
+        let a = date($0.events[0].effectiveAt), b = date($1.events[0].effectiveAt)
+        return a == b ? $0.id < $1.id : a > b
+    }
+}

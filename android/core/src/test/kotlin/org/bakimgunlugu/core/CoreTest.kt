@@ -1,0 +1,41 @@
+package org.bakimgunlugu.core
+
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private fun day(d: String) = parseDay(File("../../contract/expected/day-$d.json").readText())
+
+class CoreTest {
+    private val today = day("2026-12-23")
+
+    @Test fun `bekleyen bolus görünür ama toplama girmez`() {
+        assertEquals("14,55 ünite", formatUnits(today.summary.total))
+        val row = toItems(today.events, Filter.INSULIN).map { it.row }.single { it.time == "13:50" }
+        assertEquals("3 ünite istendi", row.value)
+        assertEquals("Başlatıldı, teyit bekliyor. Toplama katılmadı", row.status)
+    }
+
+    @Test fun `dört filtre`() {
+        assertEquals(39, toItems(today.events, Filter.ALL).size)
+        assertEquals(15, toItems(today.events, Filter.GLUCOSE).size)
+        assertEquals(3, toItems(today.events, Filter.MEAL).size)
+        assertEquals(21, toItems(today.events, Filter.INSULIN).size)
+    }
+
+    @Test fun `kayıtsız günde toplam yoktur`() = assertNull(day("2026-12-20").summary.total)
+
+    @Test fun `ayrıntıda eşleşen Loop kopyası ve iki ayrı zaman`() {
+        val fields = detailFields(today.events.single { it.id == "pump-3100" })
+        assertTrue(("Uygulama zamanı" to "23 Aralık 07:50") in fields)
+        assertTrue(("Sisteme ulaştı" to "23 Aralık 07:53") in fields)
+        assertTrue(fields.any { it.first == "Eşleşen kopya" && "loop-3100" in it.second })
+    }
+
+    @Test fun `gün geçişi`() {
+        assertEquals("2026-12-22", addDays(today.day, -1))
+        assertEquals("23 Aralık 2026, Çarşamba", formatDay(today.day))
+    }
+}
