@@ -2,6 +2,7 @@ package org.bakimgunlugu.core
 
 import java.time.Instant
 import java.util.UUID
+import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 
 enum class EntryType(val wireName: String, val label: String) {
@@ -24,6 +25,8 @@ data class EntryDraft(
     /** SS:DD; geçmiş gün için tahmin edilmez, kullanıcı seçer. */
     val time: String?,
     val mealName: String = "", val carbs: String = "", val glucose: String = "", val units: String = "",
+    /** Karbonhidrat tahminle doldurulduysa aralığı; [testEstimate] ise yiyecekler uydurmadır. */
+    val estimate: CarbEstimate? = null, val testEstimate: Boolean = false,
 ) {
     /** Eksik veya hatalıysa [InvalidEntry] fırlatır. Değer sınırlarını sunucu denetler. */
     fun toEntry(now: Instant): Entry {
@@ -41,10 +44,13 @@ data class EntryDraft(
         return entry
     }
 
-    private fun number(text: String, message: String): Double {
-        if (!Regex("[0-9]+([.,][0-9]+)?").matches(text.trim())) throw InvalidEntry(message)
-        return text.trim().replace(',', '.').toDouble()
-    }
+    /** Karbonhidratı ve boşsa öğün adını doldurur; kaydetmez. */
+    fun with(picks: List<FoodPick>, estimate: CarbEstimate) = copy(
+        carbs = estimate.carbs.roundToInt().toString(), estimate = estimate, testEstimate = picks.any { it.test },
+        mealName = mealName.ifBlank { picks.joinToString(", ") { it.name }.take(100) },
+    )
+
+    private fun number(text: String, message: String) = parseAmount(text) ?: throw InvalidEntry(message)
 
     companion object {
         fun new(day: String, now: Instant) = EntryDraft(UUID.randomUUID().toString(), false, EntryType.MEAL, day,

@@ -60,6 +60,7 @@ import kotlinx.coroutines.delay
 import org.bakimgunlugu.core.EntryDraft
 import org.bakimgunlugu.core.EntryType
 import org.bakimgunlugu.core.formatFieldDate
+import org.bakimgunlugu.core.range
 
 /** Gerçek saatte açık kalan ekran eski değeri yeni gibi göstermesin; ekran görünürken dakikada bir yenilenir. */
 @Composable
@@ -175,7 +176,7 @@ private fun BigField(label: String, value: String, unit: String, color: Color, e
 
 /** Giriş alanı gibi görünen, dokununca seçici açan düğme. */
 @Composable
-private fun PickField(label: String, value: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) =
+internal fun PickField(label: String, value: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) =
     Column(modifier.clickable(enabled, role = Role.Button, onClick = onClick), Arrangement.spacedBy(6.dp)) {
         Text(label, style = Type.label)
         Box(
@@ -191,6 +192,10 @@ internal fun EntryForm(model: DayViewModel, draft: EntryDraft, modifier: Modifie
     val enabled = !model.busy
     val context = LocalContext.current
 
+    model.meal?.let {
+        MealScreen(model, it, modifier)
+        return
+    }
     BackHandler(onBack = model::closeDraft)
     FormPage(modifier, if (draft.editing) "Kaydı düzelt" else "Kayıt ekle", enabled, model::closeDraft, actions = {
         Problem(model.message)
@@ -201,7 +206,16 @@ internal fun EntryForm(model: DayViewModel, draft: EntryDraft, modifier: Modifie
         when (draft.type) {
             EntryType.MEAL -> {
                 BigField("Karbonhidrat", draft.carbs, "gram", Tint.meal, enabled, KeyboardType.Decimal,
-                    "Bilmiyorsanız boş bırakın. Sıfır değil, “bilinmiyor” yazılır.") { model.change(draft.copy(carbs = it)) }
+                    "Bilmiyorsanız boş bırakın. Sıfır değil, “bilinmiyor” yazılır.") {
+                    model.change(draft.copy(carbs = it, estimate = draft.estimate.takeIf { draft.testEstimate }))
+                }
+                draft.estimate?.let {
+                    Notice {
+                        if (draft.testEstimate) NoticeText("Test verisi, gerçek öğün değil.", strong = true)
+                        NoticeText("Tahmin yazıldı: ${it.range} g arası olabilir. Kaydetmeden önce kontrol edip düzeltin.")
+                    }
+                }
+                SecondButton("Karbonhidratı tahmin et", enabled, onClick = model::openMeal)
                 Field("Ne yendi?", draft.mealName, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { model.change(draft.copy(mealName = it.take(100))) }
             }
             EntryType.FINGERSTICK -> BigField("Parmak ucu şekeri", draft.glucose, "mg/dL", Tint.glucose, enabled, KeyboardType.Number,

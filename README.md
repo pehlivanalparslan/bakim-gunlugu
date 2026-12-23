@@ -64,6 +64,21 @@ için izin verin. Bilgisayarın adresi değişirse bağlantıyı kaldırıp yeni
   `telefon` profilini yalnız güvendiğiniz ağda açın ve modemden internete kapı yönlendirmeyin.
 - Bilgisayar kapalıyken veya telefon ev dışındayken kayıt eklenemez; telefon kayıtları biriktirmez.
 
+### Karbonhidrat tahmini
+
+Öğün formundaki "Karbonhidratı tahmin et", yiyecekleri fotoğraftan veya listeden alır, gramdan karbonhidratı ve olabileceği
+aralığı hesaplar, sonucu forma yazar. Kaydı kullanıcı kontrol edip kendisi ekler; insülin dozu önerilmez.
+
+- **Yiyecek tablosu:** `contract/foods.json`. Karbonhidrat ve porsiyon değerleri yaklaşıktır, henüz resmi bir besin tablosuyla
+  karşılaştırılmadı. Aralık payları (tartılan ±%15, porsiyon yiyeceğe göre, fotoğraf en az ±%35) varsayımdır, ölçülmedi.
+- **Fotoğraf servisi (`photo.service`):** Örnek kipte `test`: fotoğrafa bakılmaz, ekranda "Test verisi" yazan uydurma sonuç gelir.
+  Kişisel kipte `none`: fotoğraf düğmesi görünmez, liste çalışır. Uydurma sonuç kişisel kipte açılamaz.
+- **Gerçek servisi açmak (ücretli):** [platform.claude.com](https://platform.claude.com) hesabında kredi alıp API anahtarı oluşturun,
+  anahtarı sunucuyu başlatan ortamda `ANTHROPIC_API_KEY` olarak tanımlayın ve başlatma komutuna
+  `-Dspring-boot.run.arguments=--photo.service=claude` ekleyin. Model `photo.model` ile değişir (varsayılan `claude-opus-5-6`).
+- **Gizlilik:** Telefon fotoğrafı küçültür, konum bilgisini atar. Sunucu fotoğrafı saklamaz; gerçek servis açıksa Anthropic'e
+  gönderir. Varsayılan model veriyi 30 gün saklar.
+
 ## Web
 
 ```bash
@@ -139,7 +154,7 @@ GitHub Actions'taki `iOS` işinde çalışır.
 
 | Parça | Denenen | Denenmeyen |
 |---|---|---|
-| Spring | Sözleşme testleri; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; telefonun HTTPS kapısı | Yük, bağımsız güvenlik denetimi |
+| Spring | Sözleşme testleri; fotoğraf servisi isteği sahte sunucuyla; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; telefonun HTTPS kapısı | Gerçek fotoğraf servisi ve tahminin isabeti, yük, bağımsız güvenlik denetimi |
 | Web | Birim testleri; Chromium'da arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
-| Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker ve kişisel günlük sahte kaynakla); günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
+| Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker ve kişisel günlük sahte kaynakla); günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, kamera ve galeri, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
 | iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 6 arayüz testi (gün değiştirme, filtreler, kayıt açma, bekleyen bolus, sahte Dexcom ve LibreLinkUp sunucusuyla canlı şeker); kilit ekranı görünümlerinin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, kilit ekranında çalışma ve yenilenme sıklığı, gerçek cihaz, VoiceOver, grafiğe dokunma |

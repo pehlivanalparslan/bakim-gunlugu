@@ -23,6 +23,7 @@ internal object Icons {
     val right = icon("M4 12h16M13 5l7 7-7 7", 2.4f)
     /** Çok hızlı değişimde ok iki uçludur. */
     val rightDouble = icon("M4 12h16M14 6l6 6-6 6M8 6l6 6-6 6", 2.4f)
+    val camera = icon("M4 8h3.5l1.5-2.5h6L16.5 8H20v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z")
     val close = icon("M6 6l12 12M18 6L6 18")
     val link = icon("M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1")
     val check = icon("M5 12.5l4.5 4.5L19 7.5", 3f)

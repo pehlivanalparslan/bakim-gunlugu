@@ -21,10 +21,13 @@ import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DiaryLogin
 import org.bakimgunlugu.core.DiaryProblem
 import org.bakimgunlugu.core.EntryDraft
+import org.bakimgunlugu.core.FoodPick
+import org.bakimgunlugu.core.FoodTable
 import org.bakimgunlugu.core.InvalidEntry
 import org.bakimgunlugu.core.SeparateChoice
 import org.bakimgunlugu.core.instantOf
 import org.bakimgunlugu.core.savedText
+import org.bakimgunlugu.core.total
 import org.bakimgunlugu.core.turkeyDay
 
 sealed interface DayState {
@@ -33,6 +36,11 @@ sealed interface DayState {
     data class Loaded(val view: DayView) : DayState
     /** Kişisel günlüğün oturumu yok; şifre istenir. */
     data object SignedOut : DayState
+}
+
+/** Karbonhidrat tahmininde seçilenler. [photo] son çekilen, küçültülmüş fotoğraftır; yalnız bellektedir. */
+class MealEstimate(val table: FoodTable, val picks: List<FoodPick> = emptyList(), val photo: ByteArray? = null) {
+    fun copy(picks: List<FoodPick> = this.picks, photo: ByteArray? = this.photo) = MealEstimate(table, picks, photo)
 }
 
 /** Örnek günlük veya bağlanılan kişisel günlük. Durum yalnız ana iş parçacığında değişir. */
@@ -66,6 +74,9 @@ class DayViewModel(
         private set
     /** Açık formun hatası. */
     var message by mutableStateOf<String?>(null)
+        private set
+    /** Açık formun üstündeki karbonhidrat tahmini. */
+    var meal by mutableStateOf<MealEstimate?>(null)
         private set
     val formOpen get() = connecting || draft != null || state is DayState.SignedOut
 
@@ -197,6 +208,7 @@ class DayViewModel(
         login = null
         diary = sample
         draft = null
+        meal = null
         message = null
         load("today")
         return true
@@ -226,7 +238,44 @@ class DayViewModel(
     fun closeDraft() {
         if (busy) return
         draft = null
+        meal = null
         retry()
+    }
+
+    fun openMeal() = submit { meal = MealEstimate(ask { it.foods() }) }
+
+    fun changeMeal(next: MealEstimate) {
+        message = null
+        meal = next
+    }
+
+    fun closeMeal() {
+        if (busy) return
+        message = null
+        meal = null
+    }
+
+    /** [load] fotoğrafı küçültülmüş JPEG olarak verir; açılamazsa null. Yeni fotoğraf öncekinin sonucunun yerine geçer. */
+    fun readPhoto(load: () -> ByteArray?) = submit {
+        val jpeg = withContext(io) { load() }
+        if (jpeg == null) {
+            message = "Fotoğraf açılamadı. Başka bir fotoğraf deneyin."
+            return@submit
+        }
+        meal = meal?.copy(photo = jpeg, picks = meal?.picks.orEmpty().filterNot { it.seen })
+        val result = ask { it.readPhoto(jpeg) }
+        meal = meal?.let { m -> m.copy(picks = m.picks + result.items.map { FoodPick.of(it, m.table, result.test) }) }
+        if (result.items.isEmpty()) message = "Fotoğrafta yiyecek bulunamadı. Listeden seçebilirsiniz."
+    }
+
+    /** Tahmini forma yazar; kaydı kullanıcı ayrıca onaylar. */
+    fun useMeal() {
+        val meal = meal ?: return
+        val estimate = meal.picks.total(meal.table) ?: return
+        if (busy) return
+        message = null
+        draft = draft?.with(meal.picks, estimate)
+        this.meal = null
     }
 
     fun save() {
