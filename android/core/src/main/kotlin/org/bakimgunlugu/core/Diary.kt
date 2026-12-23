@@ -30,6 +30,11 @@ interface Diary {
     fun saveTarget(target: Target)
     /** Aynı ölçüm yeniden gönderilebilir; ikinci kayıt oluşmaz. */
     fun saveGlucose(upload: GlucoseUpload)
+    /** Henüz girilmediyse null. */
+    fun doseSettings(): DoseSettings?
+    fun saveDoseSettings(settings: DoseSettings)
+    /** Sunucuda kayıt oluşturmaz. */
+    fun now(question: NowQuestion): NowAdvice
 }
 
 enum class DiaryProblem { SIGNED_OUT, WRONG_PASSWORD, OTHER }
@@ -139,6 +144,24 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null)
     override fun saveGlucose(upload: GlucoseUpload) {
         val reply = send("PUT", "glucose", json.encodeToString(GlucoseUpload.serializer(), upload), OFFLINE)
         if (reply.status != 204) fail(reply, UNEXPECTED, "Ölçümler kaydedilmedi: ")
+    }
+
+    override fun doseSettings(): DoseSettings? {
+        val reply = send("GET", "dose-settings", null, OFFLINE)
+        if (reply.status == 204) return null
+        if (reply.status != 200) fail(reply, UNEXPECTED)
+        return decode(reply.body)
+    }
+
+    override fun saveDoseSettings(settings: DoseSettings) {
+        val reply = send("PUT", "dose-settings", json.encodeToString(DoseSettings.serializer(), settings), OFFLINE)
+        if (reply.status != 204) fail(reply, UNEXPECTED, "Kaydedilmedi: ")
+    }
+
+    override fun now(question: NowQuestion): NowAdvice {
+        val reply = send("POST", "now", json.encodeToString(NowQuestion.serializer(), question), OFFLINE)
+        if (reply.status != 200) fail(reply, UNEXPECTED)
+        return decode(reply.body)
     }
 
     private fun fail(reply: Reply, message: String, prefix: String = ""): Nothing {

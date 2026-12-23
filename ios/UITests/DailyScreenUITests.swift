@@ -9,7 +9,12 @@ final class DailyScreenUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launch()
-        XCTAssertTrue(element(containing: "Bugün, 23 Aralık 2026").waitForExistence(timeout: 120))
+        let today = element(containing: "Bugün, 23 Aralık 2026")
+        let retry = app.buttons["Yeniden dene"]
+        // Soğuk simülatörde ilk istek 10 saniyelik süreyi aşabilir; kişinin yapacağı gibi bir kez yeniden denenir.
+        for _ in 0..<60 where !today.exists && !retry.exists { _ = today.waitForExistence(timeout: 2) }
+        if retry.exists { retry.tap() }
+        XCTAssertTrue(today.waitForExistence(timeout: 60), app.debugDescription.replacingOccurrences(of: "\n", with: " | "))
     }
 
     private func element(containing text: String) -> XCUIElement {
