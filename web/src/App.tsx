@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { fetchDay, type DayView } from './api';
-import { addDays, detailFields, formatAge, formatDateTime, formatDay, formatTime, formatUnits, gapText, isGlucose, itemRow, toItems, type Filter, type Item } from './format';
+import { fetchDay, setSeparate, type CareEvent, type DayView } from './api';
+import { addDays, detailFields, formatAge, formatDateTime, formatDay, formatTime, formatUnits, gapText, isGlucose, itemRow, separateChoice, toItems, type Filter, type Item } from './format';
 import { GlucoseChart } from './GlucoseChart';
 
 const FILTERS: [Filter, string][] = [['all', 'Tümü'], ['glucose', 'Glukoz'], ['meal', 'Öğün'], ['insulin', 'İnsülin']];
@@ -37,7 +37,10 @@ export function App() {
         </div>
       )}
       {current?.view && <Day view={current.view} filter={filter} setFilter={setFilter} go={setRequested} open={setOpen} />}
-      {open && <Details item={open} onClose={() => setOpen(undefined)} />}
+      {open && current?.view && (
+        <Details item={open} events={current.view.events} onClose={() => setOpen(undefined)}
+          onChanged={() => { setOpen(undefined); setAttempt((n) => n + 1); }} />
+      )}
     </main>
   );
 }
@@ -117,7 +120,7 @@ function Day({ view, filter, setFilter, go, open }: {
   );
 }
 
-function Details({ item, onClose }: { item: Item; onClose: () => void }) {
+function Details({ item, events, onClose, onChanged }: { item: Item; events: CareEvent[]; onClose: () => void; onChanged: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   // showModal odağı içeride tutar ve Esc ile kapanır; jsdom desteklemediği için yedek var.
   useEffect(() => {
@@ -129,6 +132,7 @@ function Details({ item, onClose }: { item: Item; onClose: () => void }) {
     <dialog ref={ref} onClose={onClose} aria-labelledby="detail-title">
       <button onClick={onClose}>Kapat</button>
       <h2 id="detail-title">{itemRow(item).title}</h2>
+      {item.events.map((e) => <Separate key={e.id} event={e} events={events} onChanged={onChanged} />)}
       {item.events.map((e) => (
         <dl key={e.id} className="panel">
           {detailFields(e).map(([label, value], i) => (
@@ -137,5 +141,23 @@ function Details({ item, onClose }: { item: Item; onClose: () => void }) {
         </dl>
       ))}
     </dialog>
+  );
+}
+
+/** Olası kopyayı ayrı doz olarak onaylama veya onayı geri alma. */
+function Separate({ event, events, onChanged }: { event: CareEvent; events: CareEvent[]; onChanged: () => void }) {
+  const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle');
+  const choice = separateChoice(event, events);
+  if (!choice) return null;
+  const save = () => {
+    setState('saving');
+    setSeparate(event.id, choice.otherId, choice.separate).then(onChanged, () => setState('failed'));
+  };
+  return (
+    <section className="banner" aria-label="Ayrı doz onayı">
+      <p>{choice.text}</p>
+      <button disabled={state === 'saving'} onClick={save}>{choice.button}</button>
+      {state === 'failed' && <p role="alert">İşlem tamamlanamadı. Kapatıp günü yenileyin ve kaydın durumunu kontrol edin.</p>}
+    </section>
   );
 }

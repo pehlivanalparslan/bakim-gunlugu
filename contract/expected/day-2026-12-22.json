@@ -8,7 +8,12 @@
   "microbolus": 0.2,
   "basal": 16.8,
   "lastBolusId": "pump-2103",
-  "gaps": []
+  "gaps": [
+   {
+    "code": "POSSIBLE_DUPLICATE",
+    "count": 1
+   }
+  ]
  },
  "events": [
   {
@@ -3821,6 +3826,24 @@
    "verification": "verified",
    "value": 84,
    "unit": "mg/dL"
+  },
+  {
+   "type": "insulin",
+   "id": "elle-2001",
+   "sourceEventId": "elle-2001",
+   "source": {
+    "kind": "manual",
+    "name": "Elle giriş (örnek)"
+   },
+   "effectiveAt": "2026-12-22T19:06:00+03:00",
+   "receivedAt": "2026-12-22T19:10:00+03:00",
+   "verification": "verified",
+   "delivery": "bolus",
+   "status": "completed",
+   "deliveredUnits": 2,
+   "unit": "U",
+   "possibleDuplicateOf": "pump-2103",
+   "separateConfirmable": true
   },
   {
    "type": "sensor",

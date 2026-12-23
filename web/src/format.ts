@@ -56,8 +56,10 @@ export function describe(e: CareEvent): Row {
   if (e.type !== 'insulin') {
     return { title: e.type === 'sensor' ? 'Sensör ölçümü' : 'Parmak ucu ölçümü', value: `${e.value} mg/dL` };
   }
-  const title = e.status === 'recommended' ? 'Bolus önerisi' : DELIVERY[e.delivery!];
-  const status = e.verification === 'conflict' ? 'Çelişkili kayıt' : e.possibleDuplicateOf ? 'Olası kopya' : STATUS[e.status!];
+  const title = e.status === 'recommended' ? 'Bolus önerisi'
+    : e.delivery === 'bolus' && e.source.kind === 'manual' ? 'Elle girilen bolus' : DELIVERY[e.delivery!];
+  const status = e.verification === 'conflict' ? 'Çelişkili kayıt' : e.possibleDuplicateOf ? 'Olası kopya'
+    : STATUS[e.status!] + (e.separateFrom ? ' · Ayrı doz olarak onaylandı' : '');
   const counted = e.countedUnits;
   let value =
     counted !== undefined ? `${formatUnits(counted)} ${e.splitEstimate ? 'bu güne düşen tahmini pay' : 'verildi'}`
@@ -99,6 +101,7 @@ export function detailFields(e: CareEvent): [string, string][] {
       );
     }
     if (e.possibleDuplicateOf) fields.push(['Olası kopyası olduğu kayıt', e.possibleDuplicateOf]);
+    if (e.separateFrom) fields.push(['Ayrı doz olarak onaylandığı kayıt', e.separateFrom]);
     for (const other of e.mergedFrom ?? []) {
       fields.push([
         'Eşleşen kopya',
@@ -109,6 +112,23 @@ export function detailFields(e: CareEvent): [string, string][] {
     fields.push(['Değer', String(e.value)], ['Birim', e.unit ?? 'mg/dL']);
   }
   return fields;
+}
+
+export interface SeparateChoice { otherId: string; separate: boolean; text: string; button: string }
+
+/** Kayıt için sunulacak "ayrı doz" seçimi: onaylama ya da onayı geri alma. */
+export function separateChoice(e: CareEvent, events: CareEvent[]): SeparateChoice | undefined {
+  const otherId = e.possibleDuplicateOf ? (e.separateConfirmable ? e.possibleDuplicateOf : undefined) : e.separateFrom;
+  if (!otherId) return undefined;
+  const other = events.find((o) => o.id === otherId);
+  const name = other
+    ? `${formatDateTime(other.effectiveAt)}, ${describe(other).title}, ${formatUnits(other.deliveredUnits)}, ${other.source.name}`
+    : `${otherId} (bu günün listesinde değil)`;
+  return e.possibleDuplicateOf
+    ? { otherId, separate: true, button: 'Ayrı doz olarak onayla',
+        text: `Şu kaydın kopyası olabilir: ${name}. Yalnız iki doz da gerçekten verildiyse onaylayın. Onaylarsanız ${formatUnits(e.deliveredUnits)} toplama eklenir.` }
+    : { otherId, separate: false, button: 'Onayı geri al',
+        text: `Şu kayıttan ayrı doz olarak onaylandı: ${name}. Onayı geri alırsanız ${formatUnits(e.deliveredUnits)} toplamdan çıkar.` };
 }
 
 export type Filter = 'all' | 'glucose' | 'meal' | 'insulin';

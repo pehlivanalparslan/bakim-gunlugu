@@ -20,6 +20,11 @@ Tekilleştirme ve teslim toplamı kuralları yalnız arka uçtadır; istemciler 
 cd backend-spring && mvn spring-boot:run
 ```
 
+Pompa bolusuyla aynı 2 dakika içinde başka kaynaktan gelen doz "olası kopya" sayılır ve toplama girmez.
+Kullanıcı kaydı açıp ayrı doz olarak onaylarsa sayılır; onay geri alınabilir. Onaylar sunucuda
+`data/separate-doses.json` dosyasında durur (`separate-doses.file` ile değişir), yeniden başlatınca kaybolmaz.
+Örnek veride 22 Aralık 19:06 kaydıyla denenebilir.
+
 ## Web
 
 ```bash

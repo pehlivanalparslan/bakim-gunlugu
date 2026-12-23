@@ -23,6 +23,8 @@ export interface CareEvent {
   rateUnitsPerHour?: number;
   endsAt?: string;
   possibleDuplicateOf?: string;
+  separateConfirmable?: boolean;
+  separateFrom?: string;
   mergedFrom?: { source: Source; sourceEventId: string; receivedAt: string; status: Status; deliveredUnits?: number }[];
 }
 export interface Gap { code: 'PENDING' | 'UNKNOWN_AMOUNT' | 'CONFLICT' | 'POSSIBLE_DUPLICATE' | 'CANCELLED_AMOUNT' | 'BASAL_UNFINISHED' | 'BASAL_UNSPLIT' | 'BASAL_HOLE'; count?: number }
@@ -38,4 +40,11 @@ export async function fetchDay(day: string, signal?: AbortSignal): Promise<DayVi
   const response = await fetch(`/api/v1/days/${day}`, { signal });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
+}
+
+/** Kullanıcının "ayrı doz" onayını kaydeder veya geri alır. */
+export async function setSeparate(id: string, otherId: string, separate: boolean): Promise<void> {
+  const response = await fetch(`/api/v1/insulin/${encodeURIComponent(id)}/separate-from/${encodeURIComponent(otherId)}`,
+    { method: separate ? 'PUT' : 'DELETE' });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
 }

@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import java.io.File
+import org.bakimgunlugu.core.SeparateChoice
 import org.bakimgunlugu.core.parseDay
 import org.junit.Rule
 import org.junit.Test
@@ -81,6 +82,31 @@ class DailyScreenTest {
         start(DayViewModel { error("kapalı") })
         shows("Veri alınamadı")
         compose.onNodeWithText("Teyitli insülin").assertDoesNotExist()
+    }
+
+    @Test fun `olası kopya ayrı doz olarak onaylanır`() {
+        val sent = mutableListOf<Pair<String, SeparateChoice>>()
+        var fail = true
+        start(DayViewModel(send = { id, choice -> sent += id to choice; check(!fail) }) { day ->
+            val view = parseDay(File("../../contract/expected/day-2026-12-22.json").readText())
+            if (sent.isEmpty() || fail) view else view.copy(
+                summary = view.summary.copy(total = 32.3, gaps = emptyList()),
+                events = view.events.map {
+                    if (it.id != "elle-2001") it
+                    else it.copy(possibleDuplicateOf = null, separateConfirmable = null, separateFrom = "pump-2103", countedUnits = 2.0)
+                },
+            )
+        })
+        compose.onNode(hasClickAction() and hasAnyDescendant(hasContentDescription("19:06, Elle girilen bolus", substring = true)), useUnmergedTree = true)
+            .performClick()
+        shows("22 Aralık 19:05, Pompa bolusu, 4,8 ünite, Örnek pompa")
+        click("Ayrı doz olarak onayla")
+        shows("İşlem tamamlanamadı")
+        fail = false
+        click("Ayrı doz olarak onayla")
+        shows("32,3 ünite")
+        row("19:06, Elle girilen bolus, 2 ünite verildi, Tamamlandı · Ayrı doz olarak onaylandı").assertExists()
+        assert(sent.all { (id, choice) -> id == "elle-2001" && choice.otherId == "pump-2103" && choice.separate })
     }
 
     @Test @Config(sdk = [36], qualifiers = "w400dp-h1000dp-xhdpi")
