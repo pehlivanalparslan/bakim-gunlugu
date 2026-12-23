@@ -50,7 +50,7 @@ import org.bakimgunlugu.core.gapText
 import org.bakimgunlugu.core.separateChoice
 import org.bakimgunlugu.core.toItems
 
-private val gap = Arrangement.spacedBy(12.dp)
+internal val gap = Arrangement.spacedBy(12.dp)
 
 @Composable
 fun DailyScreen(model: DayViewModel) {
@@ -78,14 +78,14 @@ fun DailyScreen(model: DayViewModel) {
 }
 
 @Composable
-private fun Heading(text: String) =
+internal fun Heading(text: String) =
     Text(text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
 
 @Composable
-private fun Small(text: String) = Text(text, style = MaterialTheme.typography.bodySmall)
+internal fun Small(text: String) = Text(text, style = MaterialTheme.typography.bodySmall)
 
 @Composable
-private fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
+internal fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
     Card(modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) { content() } }
 
 @Composable

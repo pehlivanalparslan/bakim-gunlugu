@@ -26,3 +26,9 @@ ul { list-style: none; padding: 0; display: grid; gap: .6rem; }
 .row { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; color: inherit; border: 0; }
 dialog { border: 0; border-radius: .75rem; padding: 1rem; width: min(40rem, 92vw); background: #f4f5f7; }
 dl div { padding: .35rem 0; } dd { margin: 0; }
+.primary { background: #1c5cab; border-color: #1c5cab; color: #fff; }
+form { display: grid; gap: .6rem; margin: .75rem 0; }
+label { display: grid; gap: .2rem; font-size: .9rem; }
+input { font: inherit; font-size: 1rem; min-height: 2.75rem; padding: .4rem .6rem; border: 1px solid #8a8e96; border-radius: .5rem; background: #fff; color: inherit; box-sizing: border-box; width: 100%; min-width: 0; }
+.when { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.add { margin-bottom: .75rem; }

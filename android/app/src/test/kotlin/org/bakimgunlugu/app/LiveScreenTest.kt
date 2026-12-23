@@ -1,0 +1,242 @@
+package org.bakimgunlugu.app
+
+import android.graphics.Bitmap
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import java.io.File
+import java.time.Instant
+import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.Dispatchers
+import org.bakimgunlugu.core.DexcomLogin
+import org.bakimgunlugu.core.DexcomRegion
+import org.bakimgunlugu.core.GlucoseReading
+import org.bakimgunlugu.core.GlucoseSource
+import org.bakimgunlugu.core.LibreLogin
+import org.bakimgunlugu.core.SavedSource
+import org.bakimgunlugu.core.SourceError
+import org.bakimgunlugu.core.SourceException
+import org.bakimgunlugu.core.SourceLogin
+import org.bakimgunlugu.core.Trend
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+private val dexcom = DexcomLogin("ornek", "dogru", DexcomRegion.OUTSIDE_US)
+private fun person(name: String) = LibreLogin("ornek@example.com", name, name, "https://api-eu.libreview.io", "anahtar", "ozet")
+
+private fun history(value: Int, minutesAgo: Long = 0, trend: Trend? = Trend.SLIGHT_UP) = Instant.now().minusSeconds(minutesAgo * 60 + 5).let { last ->
+    (143 downTo 0).map { GlucoseReading(last.minusSeconds(it * 300L), value + it % 40, trend) }
+}
+
+/** Sahte kaynak ve Android Keystore yerine sıradan bir anahtar kullanılır; telefonun anahtar deposu burada sınanmaz. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w400dp-h900dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class LiveScreenTest {
+    @get:Rule val compose = createComposeRule()
+    @get:Rule val folder = TemporaryFolder()
+
+    private val file by lazy { File(folder.root, "source") }
+    private val store by lazy { CredentialStore(file) { SecretKeySpec(ByteArray(32) { 7 }, "AES") } }
+    private val asked = mutableListOf<SourceLogin>()
+    private var reply: (SourceLogin) -> List<GlucoseReading> = { login ->
+        if ((login as? DexcomLogin)?.password == "yanlis") throw SourceException(SourceError.BAD_LOGIN)
+        history(if (login.person == "Deniz Örnek") 187 else 123)
+    }
+    private var model by mutableStateOf<LiveViewModel?>(null)
+
+    private fun newModel() = LiveViewModel(
+        store,
+        makeSource = { login ->
+            object : GlucoseSource {
+                override fun readings(minutes: Int) = reply(login.also { asked += it })
+            }
+        },
+        librePeople = { _, _ -> listOf(person("Ada Örnek"), person("Deniz Örnek")) },
+        io = Dispatchers.Unconfined,
+    )
+
+    private fun start() {
+        model = newModel()
+        compose.setContent {
+            MaterialTheme(colorScheme = lightColorScheme()) {
+                model?.let { key(it) { MainScreen(it) { Text("Günlük ekranı") } } }
+            }
+        }
+    }
+
+    private fun restart() {
+        compose.runOnIdle { model = newModel() }
+        compose.waitForIdle()
+    }
+
+    private fun shows(text: String) = compose.onAllNodesWithText(text, substring = true).onFirst().assertExists()
+    private fun hides(text: String) = compose.onAllNodesWithText(text, substring = true).assertCountEquals(0)
+    private fun click(text: String) {
+        val node = hasText(text) and hasClickAction()
+        val scrolled = node and hasAnyAncestor(hasScrollAction())
+        // Sekmeler ve iletişim kutusu kaydırılan alanın dışındadır.
+        if (compose.onAllNodes(scrolled).fetchSemanticsNodes().isNotEmpty()) compose.onNode(scrolled).performScrollTo()
+        compose.onNode(node).performClick()
+        compose.waitForIdle()
+    }
+    private fun type(label: String, text: String) = compose.onNodeWithText(label).performTextReplacement(text)
+
+    private fun capture(name: String) {
+        val image = compose.onRoot().captureToImage().asAndroidBitmap()
+        File("build/screenshots").apply { mkdirs() }.resolve(name).outputStream()
+            .use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test fun `giriş, ölçüm, yeniden açma ve çıkış`() {
+        start()
+        shows("Günlük ekranı")
+        click("Canlı")
+        click("Kaynak seç")
+        compose.onNodeWithText("Bağlan").assertIsNotEnabled()
+        type("E-posta veya kullanıcı adı", " ornek ")
+        type("Dexcom şifresi", "yanlis")
+        capture("canli-giris.png")
+        click("Bağlan")
+        shows("Dexcom girişi kabul etmedi")
+        assertNull(store.load())
+
+        type("Dexcom şifresi", "dogru")
+        hides("Dexcom girişi kabul etmedi")
+        click("Bağlan")
+        shows("123 mg/dL")
+        compose.onNodeWithContentDescription("yükseliyor").assertExists()
+        shows("Son 24 saat")
+        // En yeni ölçümde açılır; önceki saatler kaydırılınca görünür.
+        val chart = compose.onNode(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange))
+        val axis = chart.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange]
+        assert(axis.maxValue() > 0 && axis.value() == axis.maxValue())
+        assertEquals(SavedSource(dexcom), store.load())
+        // Dosyada hesap ve şifre okunur halde durmaz.
+        assertFalse(file.readBytes().decodeToString().let { "ornek" in it || "dogru" in it })
+        capture("canli.png")
+
+        // Yeniden açılınca canlı sekmeyle başlar.
+        restart()
+        shows("123 mg/dL")
+        click("Bağlantıyı kes")
+        click("Kes ve girişi sil")
+        shows("Sensör bağlı değil")
+        assertFalse(file.exists())
+    }
+
+    @Test fun `Libre hesabında kişi seçilmeden değer gösterilmez`() {
+        start()
+        click("Canlı")
+        click("Kaynak seç")
+        click("FreeStyle Libre")
+        type("LibreLinkUp e-postası", "ornek@example.com")
+        type("LibreLinkUp şifresi", "dogru")
+        click("Bağlan")
+        shows("Kimin değeri gösterilsin?")
+        assertEquals(emptyList<SourceLogin>(), asked)
+        capture("canli-libre-kisi.png")
+        click("Deniz Örnek")
+        shows("187 mg/dL")
+        shows("Kaynak: FreeStyle Libre · Deniz Örnek")
+        shows("Son 12 saat")
+        capture("canli-libre.png")
+    }
+
+    @Test fun `kaynak değişince şifre silinir ve şifresiz adres kabul edilmez`() {
+        start()
+        click("Canlı")
+        click("Kaynak seç")
+        type("E-posta veya kullanıcı adı", "ornek")
+        type("Dexcom şifresi", "dogru")
+        click("FreeStyle Libre")
+        compose.onNodeWithText("Bağlan").assertIsNotEnabled()
+        click("Nightscout")
+        type("Site adresi (https://…)", "http://ornek.example")
+        click("Bağlan")
+        shows("Site adresi geçerli değil")
+        assertEquals(emptyList<SourceLogin>(), asked)
+    }
+
+    @Test fun `eski ölçüm işaretlenir ve yönü gösterilmez`() {
+        store.save(SavedSource(dexcom))
+        reply = { history(150, minutesAgo = 20) }
+        start()
+        shows("20 dakika önce · Güncel değil")
+        compose.onNodeWithContentDescription("yükseliyor").assertDoesNotExist()
+        capture("canli-eski.png")
+    }
+
+    @Test fun `bağlantı kopunca son ölçüm yaşıyla kalır`() {
+        store.save(SavedSource(dexcom))
+        var calls = 0
+        reply = { if (calls++ == 0) history(150, minutesAgo = 14) else throw SourceException(SourceError.OFFLINE) }
+        start()
+        shows("14 dakika önce")
+        hides("Güncel değil")
+        compose.mainClock.advanceTimeBy(61_000)
+        compose.waitForIdle()
+        shows("Dexcom sunucusuna ulaşılamıyor")
+        // Hata, sorgu aralığını beklemeden yeni bir istek başlatmaz.
+        assertEquals(2, asked.size)
+        shows("150 mg/dL")
+    }
+
+    @Test fun `reddedilen giriş kendiliğinden yeniden denenmez`() {
+        store.save(SavedSource(dexcom))
+        reply = { throw SourceException(SourceError.BAD_LOGIN) }
+        start()
+        shows("Dexcom girişi kabul etmedi")
+        compose.mainClock.advanceTimeBy(600_000)
+        restart()
+        shows("Dexcom girişi kabul etmedi")
+        shows("Veri yok")
+        assertEquals(1, asked.size)
+        reply = { history(123) }
+        click("Yenile")
+        shows("123 mg/dL")
+        assertNull(store.load()?.rejected)
+    }
+
+    @Test fun `grafik çizgisi veri boşluğunda kesilir`() {
+        fun sizes(vararg minutes: Int) = segments(minutes.map { PlotPoint(it / 60f, 100) }).map { it.size }
+        assertEquals(listOf(3, 2, 1), sizes(0, 5, 10, 25, 30, 60))
+        // Tek eksik ölçüm (10 dakika) ve 11 dakika çizgiyi kesmez, iki eksik keser.
+        assertEquals(listOf(4, 1), sizes(0, 5, 15, 20, 35))
+        assertEquals(listOf(4, 2), sizes(1200, 1205, 1210, 1221, 1233, 1238))
+        // Seyrek ölçen sensörün noktaları da birleşir.
+        assertEquals(listOf(4, 2), sizes(0, 15, 30, 45, 90, 105))
+        assertEquals(listOf(1), sizes(3))
+        assertEquals(emptyList<Int>(), sizes())
+    }
+
+    @Test fun `kayıt bozuksa veya anahtar değiştiyse giriş istenir`() {
+        store.save(SavedSource(dexcom))
+        assertNull(CredentialStore(file) { SecretKeySpec(ByteArray(32) { 8 }, "AES") }.load())
+        file.writeBytes(byteArrayOf(1, 2, 3))
+        assertNull(store.load())
+    }
+
+    @Test @Config(sdk = [36], qualifiers = "w400dp-h900dp-xhdpi", fontScale = 2.0f)
+    fun `büyük yazı görüntüsü`() {
+        store.save(SavedSource(dexcom))
+        start()
+        shows("123 mg/dL")
+        capture("canli-buyuk-yazi.png")
+    }
+}

@@ -1,10 +1,12 @@
 openapi: 3.1.0
 info:
   title: Bakım Günlüğü örnek API
-  version: 1.0.0
+  version: 1.2.0
   description: >
-    Yalnız sentetik veri sunar. Kimlik doğrulama yoktur; yazılabilen tek şey "ayrı doz" onayıdır. Gerçek sağlık verisiyle
-    kullanılmaz. Arka uç (`backend-spring`) bu sözleşmeyi aynen uygular.
+    Kullanıcı elle öğün, şeker ve bolus kaydı ekleyebilir, "ayrı doz" onayı verebilir. Örnek kipte sentetik veri ve sabit
+    saat vardır, giriş yoktur; gerçek sağlık verisiyle kullanılmaz. Kişisel kipte gerçek saat kullanılır; /session ve
+    /account dışındaki istekler oturum çerezi ister (yoksa 401). Yazma istekleri XSRF-TOKEN çerezindeki değeri
+    X-XSRF-TOKEN başlığında taşımalıdır (yoksa 403). Arka uç (`backend-spring`) bu sözleşmeyi aynen uygular.
 servers:
   - url: http://localhost:8080
 paths:
@@ -31,15 +33,91 @@ paths:
       responses:
         "204": { description: Onay yok }
         "404": { description: Kayıt yok }
+  /api/v1/entries/{id}:
+    parameters:
+      - { name: id, in: path, required: true, description: İstemcinin ürettiği UUID; Event.id ile aynıdır, schema: { type: string, format: uuid } }
+    put:
+      summary: Elle girilen kaydı ekler veya aynı kimlikli kaydı düzeltir; yinelenen istek ikinci kayıt oluşturmaz
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Entry" } } } }
+      responses:
+        "204": { description: Kaydedildi }
+        "400": { description: Geçersiz kayıt; nedeni detail alanındadır, content: { application/problem+json: { schema: { type: object, properties: { detail: { type: string } } } } } }
+    delete:
+      summary: Elle girilen kaydı kalıcı olarak siler
+      responses:
+        "204": { description: Kayıt yok }
+  /api/v1/session:
+    get:
+      summary: Kip ve oturum durumu; oturum istemez
+      responses:
+        "200":
+          description: Durum
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [personal, accountExists, signedIn]
+                properties:
+                  personal: { type: boolean }
+                  accountExists: { type: boolean, description: "false ise önce /account ile şifre belirlenir" }
+                  signedIn: { type: boolean, description: Örnek kipte her zaman true }
+    post:
+      summary: Şifreyle oturum açar (yalnız kişisel kip)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [password], properties: { password: { type: string } } } } } }
+      responses:
+        "204": { description: Oturum açıldı }
+        "403": { description: Şifre yanlış veya CSRF belirteci yok }
+        "404": { description: Örnek kipte giriş yoktur }
+        "429": { description: Çok fazla yanlış deneme }
+    delete:
+      summary: Oturumu kapatır
+      responses:
+        "204": { description: Oturum yok }
+  /api/v1/account:
+    post:
+      summary: İlk şifreyi belirler ve oturum açar (yalnız kişisel kip)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [setupCode, password], properties: { setupCode: { type: string, description: Sunucu günlüğündeki kod }, password: { type: string, minLength: 12, maxLength: 200 } } } } } }
+      responses:
+        "204": { description: Şifre belirlendi }
+        "400": { description: Şifre kısa }
+        "403": { description: Kurulum kodu yanlış veya CSRF belirteci yok }
+        "404": { description: Örnek kipte giriş yoktur }
+        "409": { description: Şifre zaten var }
+        "429": { description: Çok fazla yanlış deneme }
 components:
   schemas:
+    Entry:
+      description: "Uygulanmış veya ölçülmüş değer; öneri değildir. effectiveAt gelecekte (DayView.now sonrasında) olamaz. Türün alanları dışındaki alanlar kabul edilmez."
+      oneOf:
+        - title: Parmak ucu şekeri
+          type: object
+          required: [type, effectiveAt, glucoseMgDl]
+          properties:
+            type: { const: fingerstick }
+            effectiveAt: { type: string, format: date-time }
+            glucoseMgDl: { type: integer, minimum: 20, maximum: 600 }
+        - title: Öğün
+          type: object
+          required: [type, effectiveAt, mealName]
+          properties:
+            type: { const: meal }
+            effectiveAt: { type: string, format: date-time }
+            mealName: { type: string, minLength: 1, maxLength: 100 }
+            carbsG: { type: number, minimum: 0, maximum: 500, description: "En çok bir ondalık; bilinmiyorsa gönderilmez" }
+        - title: Hızlı etkili insülin (bolus)
+          type: object
+          required: [type, effectiveAt, units]
+          properties:
+            type: { const: insulin }
+            effectiveAt: { type: string, format: date-time }
+            units: { type: number, minimum: 0.01, maximum: 100, description: En çok iki ondalık }
     DayView:
       type: object
       required: [day, today, now, summary, events]
       properties:
         day: { type: string, format: date }
         today: { type: string, format: date }
-        now: { type: string, format: date-time, description: Sabit örnek saat }
+        now: { type: string, format: date-time, description: "Örnek kipte sabit, kişisel kipte gerçek saat" }
         summary: { $ref: "#/components/schemas/Summary" }
         events: { type: array, description: "effectiveAt, sonra id sırasında. Gece yarısını aşan bazal dilim iki günde de bulunur.", items: { $ref: "#/components/schemas/Event" } }
     Summary:
@@ -95,6 +173,7 @@ components:
         possibleDuplicateOf: { type: string, description: "Başka kaynaktaki bu kimlikli kaydın kopyası olabilir; kesin olmadığı için birleştirilmez ve toplama katılmaz." }
         separateConfirmable: { type: boolean, description: "Olası kopya, kullanıcı onayıyla ayrı doz sayılabilir; yoksa alan bulunmaz" }
         separateFrom: { type: string, description: "Kullanıcının bu kimlikli kayıttan ayrı doz olduğunu onayladığı kayıt" }
+        editable: { type: boolean, description: "Kullanıcının girdiği kayıt; /entries/{id} ile düzeltilebilir. Diğerlerinde alan bulunmaz" }
         mergedFrom:
           type: array
           items:

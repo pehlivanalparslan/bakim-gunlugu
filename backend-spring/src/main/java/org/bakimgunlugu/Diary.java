@@ -4,9 +4,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 import org.bakimgunlugu.Model.Event;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
@@ -15,29 +17,51 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Örnek kayıtlar ve kullanıcının ayrı doz onayları. Onaylar dosyada tutulur; yeniden başlatınca kaybolmaz. */
+/** Örnek kayıtlar (yalnız örnek kipte), kullanıcının kendi girdikleri (veritabanında) ve ayrı doz onayları (dosyada). */
 @Component
 class Diary {
     private final JsonMapper json;
     private final Path file;
-    private final List<Event> received;
+    private final List<Event> samples;
+    private final Entries entries;
     private List<SeparateDoses> confirmed;
     private List<Event> events;
 
-    Diary(JsonMapper json, @Value("${separate-doses.file}") Path file) throws IOException {
+    Diary(JsonMapper json, Entries entries, Mode mode, @Value("${separate-doses.file}") Path file) throws IOException {
         this.json = json;
+        this.entries = entries;
         this.file = file.toAbsolutePath();
-        try (var in = new ClassPathResource("sample-events.json").getInputStream()) {
-            received = Arrays.asList(json.readValue(in, Event[].class));
-        }
+        samples = mode.personal() ? List.of() : readSamples();
         // Okunamayan dosya yok sayılmaz: onaylar sessizce kaybolacağına sunucu açılmaz.
         confirmed = Files.exists(this.file)
                 ? List.of(json.readValue(Files.readString(this.file), SeparateDoses[].class)) : List.of();
-        events = CareRules.reconcile(received, confirmed);
+        refresh();
+    }
+
+    private List<Event> readSamples() throws IOException {
+        try (var in = new ClassPathResource("sample-events.json").getInputStream()) {
+            return Arrays.asList(json.readValue(in, Event[].class));
+        }
     }
 
     synchronized List<Event> events() {
         return events;
+    }
+
+    synchronized void saveEntry(UUID id, EntryInput entry, Instant now) {
+        entries.save(id, entry, now);
+        refresh();
+    }
+
+    synchronized void deleteEntry(UUID id) {
+        entries.delete(id);
+        refresh();
+    }
+
+    private void refresh() {
+        var received = new ArrayList<>(samples);
+        received.addAll(entries.all());
+        events = CareRules.reconcile(received, confirmed);
     }
 
     synchronized void confirmSeparate(String id, String otherId) throws IOException {
@@ -71,6 +95,6 @@ class Diary {
         Files.writeString(temporary, json.writeValueAsString(next));
         Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         confirmed = List.copyOf(next);
-        events = CareRules.reconcile(received, confirmed);
+        refresh();
     }
 }

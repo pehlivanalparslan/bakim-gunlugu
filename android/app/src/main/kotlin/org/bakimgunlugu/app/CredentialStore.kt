@@ -1,0 +1,71 @@
+package org.bakimgunlugu.app
+
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.AtomicFile
+import java.io.File
+import java.io.IOException
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import kotlinx.serialization.json.Json
+import org.bakimgunlugu.core.SavedSource
+
+private const val IV_BYTES = 12
+
+/**
+ * Seçilen kaynağın girişini şifreleyip tek dosyada tutar. Şifreleme anahtarı Android Keystore'dadır ve telefondan
+ * çıkmaz. Dosya `noBackupFilesDir` içinde olmalı; yedeklere ve başka cihazlara taşınmaz.
+ */
+class CredentialStore(file: File, private val key: () -> SecretKey = ::keystoreKey) {
+    private val file = AtomicFile(file)
+
+    /** Kayıt yoksa veya artık çözülemiyorsa null döner; kişi yeniden giriş yapar. */
+    fun load(): SavedSource? = try {
+        val bytes = file.readFully()
+        val cipher = cipher()
+        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, IV_BYTES))
+        val text = cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES).decodeToString()
+        Json.decodeFromString(SavedSource.serializer(), text)
+    } catch (e: Exception) {
+        null
+    }
+
+    /** Kaydedilemezse istisna fırlatır; önceki kayıt bozulmaz. */
+    fun save(saved: SavedSource) {
+        val cipher = cipher()
+        cipher.init(Cipher.ENCRYPT_MODE, key())
+        val text = Json.encodeToString(SavedSource.serializer(), saved)
+        val bytes = cipher.iv + cipher.doFinal(text.toByteArray())
+        val out = file.startWrite()
+        try {
+            out.write(bytes)
+            file.finishWrite(out)
+        } catch (e: IOException) {
+            file.failWrite(out)
+            throw e
+        }
+    }
+
+    /** Silinemezse false döner. */
+    fun delete(): Boolean {
+        file.delete()
+        return !file.baseFile.exists()
+    }
+}
+
+private fun cipher() = Cipher.getInstance("AES/GCM/NoPadding")
+
+private fun keystoreKey(): SecretKey {
+    val alias = "org.bakimgunlugu.source"
+    val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+    (store.getKey(alias, null) as? SecretKey)?.let { return it }
+    val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+        .setKeySize(256)
+        .build()
+    return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply { init(spec) }.generateKey()
+}
