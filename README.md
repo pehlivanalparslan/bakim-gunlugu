@@ -80,6 +80,10 @@ sıklığına iOS karar verir ve değer gecikebilir; bu yüzden ölçüm saatini
 | FreeStyle Libre | LibreLinkUp (takip uygulaması) hesabı. Şifre saklanmaz, yalnız oturum anahtarı saklanır. Son 12 saat görünür. Resmi ve belgelenmiş bir API değildir, haber verilmeden kapanabilir |
 | Nightscout | Kullanıcının kendi sitesi, belgelenmiş API |
 
+iPhone'da Nightscout seçildiyse "Canlı" sekmesi son 24 saatin boluslarını ve geçici bazallarını da gösterir. Kayıtlar yalnız
+okunur ve telefona yazılmaz. Toplam hesaplanmaz; eksik miktar "bilinmiyor" görünür, sıfır sayılmaz. Bazal hızı
+verilmiş miktar gibi gösterilmez. Dexcom ve Libre insülin vermez.
+
 Yeni kaynak eklemek için iOS'ta `ios/BakimCore/Sources/BakimCore/GlucoseSource.swift`, Android'de
 `android/core/src/main/kotlin/org/bakimgunlugu/core/GlucoseSource.kt` dosyasına bakın.
 
@@ -120,4 +124,4 @@ GitHub Actions'taki `iOS` işinde çalışır.
 | Spring | Sözleşme testleri; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama | Yük, bağımsız güvenlik denetimi |
 | Web | Birim testleri; Chromium'da arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
 | Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker sahte kaynakla) | Emülatör ve gerçek cihaz, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
-| iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 6 arayüz testi (gün değiştirme, filtreler, kayıt açma, bekleyen bolus, sahte Dexcom ve LibreLinkUp sunucusuyla canlı şeker); kilit ekranı görünümlerinin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, kilit ekranında çalışma ve yenilenme sıklığı, gerçek cihaz, VoiceOver, grafiğe dokunma |
+| iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 6 arayüz testi (gün değiştirme, filtreler, kayıt açma, bekleyen bolus, sahte Dexcom ve LibreLinkUp sunucusuyla canlı şeker); kilit ekranı görünümlerinin çizimi; iPhone ve iPad görüntüleri | İnsülin ekranının derlenmesi ve arayüz testi, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, kilit ekranında çalışma ve yenilenme sıklığı, gerçek cihaz, VoiceOver, grafiğe dokunma |
