@@ -177,6 +177,38 @@ class CareScreenTest {
         hides("Örnek Çocuk")
     }
 
+    @Test fun `yarım form yeniden girişten sonra durur, bağlantı kalkınca kapanır`() {
+        var signedIn = true
+        start(DiaryLogin("192.168.1.20:8443", "ABCDEFGHJKLMNP23"), object : Fake() {
+            private fun check() { if (!signedIn) throw DiaryException(DiaryProblem.SIGNED_OUT, "Oturum kapandı.") }
+            override fun signIn(password: String) { signedIn = true }
+            override fun signOut() { signedIn = false }
+            override fun day(day: String) = expected("2026-12-23").also { check() }
+            override fun care(): CareView { check(); return sampleCare }
+            override fun saveCare(id: String, record: CareRecord) { check(); saved[id] = record }
+            override fun saveCard(card: CareCard) = check()
+        })
+        click("Keton ekle")
+        type("Kandaki keton", "0,4")
+        signedIn = false
+        click("Kaydet")
+        type("Günlüğün şifresi", "sifre")
+        click("Giriş yap")
+        click("Kaydet")
+        assertEquals(0.4, saved.values.single().ketoneMmolL!!, 0.0)
+
+        // Kişisel form örnek kipe taşınmaz.
+        click("Düzenle")
+        type("Çocuğun adı", "Gizli")
+        signedIn = false
+        click("Kaydet")
+        click("Bağlantıyı kaldır")
+        click("Kaldır")
+        shows("Örnek veri. Gerçek sağlık verisi girmeyin.")
+        shows("Yapılacaklar")
+        assertTrue(cards.isEmpty())
+    }
+
     private fun capture(name: String) {
         compose.waitForIdle()
         val image = compose.onRoot().captureToImage().asAndroidBitmap()
