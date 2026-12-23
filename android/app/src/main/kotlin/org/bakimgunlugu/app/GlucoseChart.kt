@@ -35,7 +35,7 @@ import org.bakimgunlugu.core.CareEvent
 import org.bakimgunlugu.core.dayFraction
 import org.bakimgunlugu.core.formatTime
 
-private val SensorColor = Color(0xFF2A78D6)
+internal val SensorColor = Color(0xFF2A78D6)
 private val StickColor = Color(0xFFEB6834)
 /** İki sensör örneği arası bundan uzunsa (gün kesri) çizgi kesilir. */
 private const val BREAK = 11f / 1440f

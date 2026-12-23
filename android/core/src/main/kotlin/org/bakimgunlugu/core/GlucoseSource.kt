@@ -1,0 +1,180 @@
+package org.bakimgunlugu.core
+
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URI
+import java.time.Duration
+import java.time.Instant
+import kotlin.math.max
+import kotlin.math.min
+import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+// Ekran yalnız bu dosyadaki tipleri bilir. Yeni sağlayıcı için: Vendor ve SourceLogin'e birer seçenek,
+// GlucoseSource'u uygulayan bir istemci ve giriş formunda alanları eklenir. iOS'taki karşılığı: GlucoseSource.swift.
+
+enum class Vendor(
+    val title: String,
+    val loginNote: String,
+    val emptyNote: String,
+    /** Kaynağın verdiği ve ekranda gösterilen geçmiş. */
+    val historyHours: Int,
+) {
+    DEXCOM(
+        "Dexcom",
+        "Follow hesabıyla değil, sensörü takan kişinin hesabıyla girin. Telefon numarasıyla açılan hesapta numarayı ülke koduyla yazın (+90…). Bu, Dexcom'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.",
+        "Dexcom uygulamasında Paylaşım'ın açık ve en az bir takipçi ekli olduğunu kontrol edin.",
+        24,
+    ),
+    LIBRE(
+        "FreeStyle Libre",
+        "Takip uygulaması LibreLinkUp'ın hesabıyla girin. Sensörü takan kişi, Libre uygulamasından bu hesaba davet göndermiş ve davet kabul edilmiş olmalı. Şifreniz saklanmaz. Bu, Abbott'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.",
+        "Sensörü takan kişinin telefonunun internete bağlı olduğunu ve LibreLinkUp uygulamasında değerin göründüğünü kontrol edin.",
+        12,
+    ),
+    NIGHTSCOUT(
+        "Nightscout",
+        "Kendi Nightscout sitenizin adresini yazın. Site herkese açık değilse okuma yetkili (readable) bir erişim anahtarı gerekir.",
+        "Nightscout sitenize veri gelip gelmediğini kontrol edin.",
+        24,
+    ),
+}
+
+/** Kullanıcının seçtiği kaynak ve giriş bilgisi. Yalnız telefonda, şifrelenmiş olarak saklanır. */
+@Serializable
+sealed interface SourceLogin {
+    val vendor: Vendor
+    /** Ekranda görünen hesap adı; şifre veya anahtar içermez. */
+    val account: String
+    /** Bir hesap birden çok kişiyi takip edebiliyorsa değerin kime ait olduğu; ekranda değerin yanında yazılır. */
+    val person: String? get() = null
+
+    fun makeSource(): GlucoseSource
+}
+
+/** Saklanan giriş. Kaynak reddettiyse uygulama yeniden açılınca da kendiliğinden denemez; hesap kilitlenmesin. */
+@Serializable
+data class SavedSource(val login: SourceLogin, val rejected: SourceError? = null)
+
+interface GlucoseSource {
+    /**
+     * Son [minutes] dakikanın ölçümleri, eskiden yeniye. Hatalar [SourceException] olur.
+     * Engelleyen çağrıdır; arka plan iş parçacığında çalıştırın.
+     */
+    fun readings(minutes: Int): List<GlucoseReading>
+}
+
+class SourceException(val error: SourceError) : Exception(error.name)
+
+/** [needsSignIn] doğruysa sorgulama durur; kişinin yeniden giriş yapması gerekir. */
+enum class SourceError(val needsSignIn: Boolean) {
+    /** Hesap kilitlenmesin diye kendiliğinden yeniden denenmez. */
+    BAD_LOGIN(true),
+    LOCKED(true),
+    /** Saklanan oturum artık geçerli değil. */
+    SESSION_ENDED(true),
+    /** Kişinin sağlayıcının kendi uygulamasında onay vermesi gerekiyor. */
+    ACTION_NEEDED(true),
+    /** Hesap kimseyi takip etmiyor. */
+    NO_PERSON(true),
+    OFFLINE(false),
+    /** Beklenmeyen yanıt: hizmet değişmiş veya geçici olarak bozuk olabilir. */
+    SERVICE_CHANGED(false);
+
+    fun text(vendor: Vendor) = when (this) {
+        BAD_LOGIN -> "${vendor.title} girişi kabul etmedi. Bilgileri kontrol edin."
+        LOCKED -> "Çok fazla hatalı deneme yapıldı. ${vendor.title} girişi bir süre kapattı; daha sonra yeniden deneyin."
+        SESSION_ENDED -> "${vendor.title} oturumu sona erdi. Yeniden giriş yapın."
+        ACTION_NEEDED -> "Hesabınızda bekleyen bir onay var. LibreLinkUp uygulamasını açıp onaylayın, sonra yeniden giriş yapın."
+        NO_PERSON -> "Bu hesap henüz kimseyi takip etmiyor. Sensörü takan kişi LibreLinkUp daveti göndermeli, siz de daveti kabul etmelisiniz."
+        OFFLINE -> "${vendor.title} sunucusuna ulaşılamıyor. İnternet bağlantısını kontrol edin."
+        SERVICE_CHANGED -> "${vendor.title} beklenmeyen bir yanıt verdi. Güncel değer için sensörün kendi uygulamasına bakın."
+    }
+}
+
+/** [wireName]: Dexcom ve Nightscout aynı yön adlarını kullanır. Hesaplanamayan yön null olur. */
+enum class Trend(val wireName: String, val arrow: String, val spoken: String) {
+    DOUBLE_UP("DoubleUp", "↑↑", "çok hızlı yükseliyor"),
+    UP("SingleUp", "↑", "hızlı yükseliyor"),
+    SLIGHT_UP("FortyFiveUp", "↗", "yükseliyor"),
+    FLAT("Flat", "→", "sabit"),
+    SLIGHT_DOWN("FortyFiveDown", "↘", "düşüyor"),
+    DOWN("SingleDown", "↓", "hızlı düşüyor"),
+    DOUBLE_DOWN("DoubleDown", "↓↓", "çok hızlı düşüyor");
+
+    companion object {
+        fun named(name: String?) = entries.firstOrNull { it.wireName == name }
+    }
+}
+
+data class GlucoseReading(val time: Instant, val mgdl: Int, val trend: Trend?) {
+    /** Sensör 40–400 dışında sayı vermez; kaynaklar bu durumda 39 ve 401 gönderir. */
+    val valueText get() = when {
+        mgdl < 40 -> "DÜŞÜK (40 altı)"
+        mgdl > 400 -> "YÜKSEK (400 üstü)"
+        else -> "$mgdl mg/dL"
+    }
+
+    fun ageMinutes(now: Instant) = max(0, Duration.between(time, now).toMinutes())
+
+    /** 15 dakikadan eski ölçüm güncel sayılmaz. Gelecekteki saat, saat ayarının yanlış olduğunu gösterir. */
+    fun isStale(now: Instant): Boolean {
+        val age = Duration.between(time, now)
+        return age > Duration.ofMinutes(15) || age < Duration.ofMinutes(-5)
+    }
+}
+
+/**
+ * Bir sonraki sorguya kadar beklenecek süre. Sensör 5 dakikada bir ölçer; yeni ölçüm bekleniyorsa
+ * dakikada bir bakılır. Art arda hatalarda aralık 5 dakikaya kadar açılır.
+ */
+fun nextPoll(lastReading: Instant?, now: Instant, failures: Int): Duration {
+    if (failures > 0) return Duration.ofSeconds(min(300L, 30L shl (min(failures, 5) - 1)))
+    val untilNext = lastReading?.let { Duration.between(now, it.plusSeconds(5 * 60 + 15)) }
+    if (untilNext == null || untilNext <= Duration.ZERO) return Duration.ofMinutes(1)
+    return minOf(untilNext, Duration.ofSeconds(315))
+}
+
+internal class HttpRequest(val url: String, val headers: Map<String, String>, val body: String? = null)
+internal class HttpReply(val body: String, val status: Int)
+
+/** İstek gönderir; gövde varsa POST, yoksa GET. Bağlantı kurulamazsa IOException fırlatır. Testlerde değiştirilir. */
+internal typealias Transport = (HttpRequest) -> HttpReply
+
+internal fun sendHttp(request: HttpRequest): HttpReply {
+    val connection = URI(request.url).toURL().openConnection() as HttpURLConnection
+    try {
+        connection.connectTimeout = 20_000
+        connection.readTimeout = 20_000
+        // Şifre ve sağlık verisi önbelleğe yazılmaz.
+        connection.useCaches = false
+        request.headers.forEach(connection::setRequestProperty)
+        request.body?.let { body ->
+            // Şifre taşıyan istek başka bir adrese kendiliğinden yönlenmez.
+            connection.instanceFollowRedirects = false
+            connection.requestMethod = "POST"
+            connection.doOutput = true
+            connection.outputStream.use { it.write(body.toByteArray()) }
+        }
+        val status = connection.responseCode
+        val stream = if (status < 400) connection.inputStream else connection.errorStream
+        return HttpReply(stream?.use { it.readBytes().decodeToString() }.orEmpty(), status)
+    } finally {
+        connection.disconnect()
+    }
+}
+
+internal fun Transport.perform(request: HttpRequest): HttpReply =
+    try { this(request) } catch (e: IOException) { throw SourceException(SourceError.OFFLINE) }
+
+internal val sourceJson = Json { ignoreUnknownKeys = true }
+
+/** Beklenen biçimde değilse null döner. */
+internal fun <T> decodeOrNull(type: DeserializationStrategy<T>, text: String): T? =
+    try { sourceJson.decodeFromString(type, text) } catch (e: IllegalArgumentException) { null }
+
+private val uuid = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+internal fun isUuid(text: String) = uuid.matches(text)
+
+internal fun serviceChanged(): Nothing = throw SourceException(SourceError.SERVICE_CHANGED)
