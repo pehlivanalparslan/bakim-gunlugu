@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { fetchDay, fetchSession, setSeparate, SignedOut, signOut, type CareEvent, type DayView, type Session } from './api';
-import { addDays, describe, detailFields, formatAge, formatDateTime, formatDay, formatNumber, formatTime, formatUnits, gapText, isGlucose, itemRow, separateChoice, toItems, turkeyDay, type Filter, type Item } from './format';
+import { addDays, describe, detailFields, formatAge, formatDateTime, formatDay, formatNumber, formatTime, formatUnits, gapText, glucoseText, isGlucose, itemRow, separateChoice, toItems, turkeyDay, type Filter, type Item } from './format';
 import { EntryForm } from './EntryForm';
 import { GlucoseChart } from './GlucoseChart';
 import { Icon, type IconName } from './Icon';
+import { ReportView } from './Report';
 import { SignIn } from './SignIn';
 
 const FILTERS: [Filter, string][] = [['all', 'Tümü'], ['glucose', 'Şeker'], ['meal', 'Öğün'], ['insulin', 'İnsülin']];
@@ -47,6 +48,7 @@ export function Diary({ personal = false, onSignedOut = () => {} }: { personal?:
   const [form, setForm] = useState<{ event?: CareEvent }>();
   const [notice, setNotice] = useState<{ savedId?: string }>();
 
+  const [tab, setTab] = useState<'diary' | 'report'>('diary');
   const [leaveFailed, setLeaveFailed] = useState(false);
   const lastActivity = useRef(Date.now());
   // Geri çağrı her çizimde değişse de gün yeniden yüklenmesin; açık pencere varken yenileme yapılmaz.
@@ -103,6 +105,11 @@ export function Diary({ personal = false, onSignedOut = () => {} }: { personal?:
         {personal && <button onClick={() => signOut().then(onSignedOut, () => setLeaveFailed(true))}>Çıkış yap</button>}
       </div>
       {leaveFailed && <p role="alert" className="banner">Çıkış yapılamadı, oturum hâlâ açık. Yeniden deneyin.</p>}
+      <div className="segments tabs" role="group" aria-label="Bölüm">
+        <button aria-pressed={tab === 'diary'} onClick={() => setTab('diary')}>Günlük</button>
+        <button aria-pressed={tab === 'report'} onClick={() => setTab('report')}>Rapor</button>
+      </div>
+      {tab === 'report' ? <ReportView personal={personal} onSignedOut={onSignedOut} /> : <>
       {!current && <p role="status">Yükleniyor…</p>}
       {current?.error && (
         <div role="alert" className="banner">
@@ -116,6 +123,7 @@ export function Diary({ personal = false, onSignedOut = () => {} }: { personal?:
         <Day personal={personal} view={current.view} filter={filter} setFilter={setFilter} go={go} open={setOpen}
           add={() => { setNotice(undefined); setForm({}); }} />
       )}
+      </>}
       {open && current?.view && (
         <Details item={open} events={current.view.events} onClose={() => setOpen(undefined)}
           onChanged={() => { setOpen(undefined); setNotice(undefined); reload(); }}
@@ -179,7 +187,7 @@ function Day({ personal, view, filter, setFilter, go, open, add }: {
           <h2>{isToday ? 'Son şeker' : 'Günün son şekeri'}</h2>
           {last ? (
             <div className="reading">
-              <p className={age15 ? 'big stale' : 'big'}>{last.value} <small>mg/dL</small></p>
+              <p className={age15 ? 'big stale' : 'big'}>{glucoseText(last).replace(' mg/dL', '')} <small>mg/dL</small></p>
               <p className="meta">
                 {last.type === 'sensor' ? 'Sensör' : 'Parmak ucu'} · {formatTime(last.effectiveAt)} · {isToday ? formatAge(age) : 'Geçmiş ölçüm'}
                 {age15 && <strong> · Güncel değil</strong>}<br />{last.source.name}
