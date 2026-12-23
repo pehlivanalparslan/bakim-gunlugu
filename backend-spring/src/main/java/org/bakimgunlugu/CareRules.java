@@ -35,7 +35,8 @@ public final class CareRules {
     public static List<Event> reconcile(List<Event> events) {
         // Aynı kaynak ve olay kimliğiyle gelenlerden en son ulaşan geçerlidir.
         var latest = new LinkedHashMap<List<String>, Event>();
-        for (var e : events) {
+        for (var raw : events) {
+            var e = normalizeCancelled(raw);
             latest.merge(List.of(e.source().name(), e.sourceEventId()), e,
                     (old, next) -> instant(next.receivedAt()).isBefore(instant(old.receivedAt())) ? old : next);
         }
@@ -51,13 +52,59 @@ public final class CareRules {
             else groups.add(new ArrayList<>(List.of(e)));
         }
         for (var g : groups) result.add(g.size() == 1 ? g.getFirst() : merge(g));
+        markPossibleDuplicates(result);
         result.sort(comparing((Event e) -> instant(e.effectiveAt())).thenComparing(Event::id));
         return result;
     }
 
     private static boolean matches(Event a, Event b) {
-        return a.pumpEvent().equals(b.pumpEvent()) && a.delivery().equals(b.delivery())
-                && Duration.between(instant(a.effectiveAt()), instant(b.effectiveAt())).abs().compareTo(MATCH_WINDOW) <= 0;
+        return a.pumpEvent().equals(b.pumpEvent()) && a.delivery().equals(b.delivery()) && startsTogether(a, b);
+    }
+
+    /** İptal edilene kadar insülin verildiyse kayıt kısmi teslimdir; verilen miktar kaybolmaz. */
+    private static Event normalizeCancelled(Event e) {
+        return "cancelled".equals(e.status()) && e.deliveredUnits() != null && e.deliveredUnits() > 0
+                ? e.withStatus("partial") : e;
+    }
+
+    /**
+     * Pompa olay kimliği olmayan kayıt başka kaynaktaki bir dozun kopyası olabilir. Kesin olmadığı için
+     * birleştirilmez: listede kalır, işaretlenir ve toplama katılmaz.
+     */
+    private static void markPossibleDuplicates(List<Event> events) {
+        var delivered = events.stream().filter(CareRules::isDelivered)
+                .sorted(comparing(CareRules::sourceRank).thenComparing((Event e) -> instant(e.receivedAt())).thenComparing(Event::id))
+                .toList();
+        var accepted = new ArrayList<Event>();
+        for (var e : delivered) {
+            var original = accepted.stream().filter(a -> mayBeSameDose(a, e)).findFirst();
+            if (original.isPresent()) events.set(events.indexOf(e), e.duplicateOf(original.get().id()));
+            else accepted.add(e);
+        }
+    }
+
+    private static boolean isDelivered(Event e) {
+        return "insulin".equals(e.type()) && isFinal(e) && !"cancelled".equals(e.status()) && e.deliveredUnits() != null;
+    }
+
+    /** Pompa olay kimliği taşıyan, sonra pompaya en yakın kaynak asıl kayıt sayılır. */
+    private static int sourceRank(Event e) {
+        var kind = List.of("pump", "loop").indexOf(e.source().kind());
+        return (e.pumpEvent() == null ? 10 : 0) + (kind < 0 ? 2 : kind);
+    }
+
+    private static boolean mayBeSameDose(Event a, Event b) {
+        if (a.source().name().equals(b.source().name()) || !a.delivery().equals(b.delivery())) return false;
+        // İkisinde de kimlik varsa kesin eşleştirme yukarıda yapılmıştır; kalanlar ayrı dozdur.
+        if (a.pumpEvent() != null && b.pumpEvent() != null) return false;
+        if (startsTogether(a, b)) return true;
+        // Bazal kaynaklarda farklı bölünebilir; aynı anda iki bazal uygulanmayacağı için örtüşme yeterlidir.
+        return "basal".equals(a.delivery()) && a.endsAt() != null && b.endsAt() != null
+                && instant(a.effectiveAt()).isBefore(instant(b.endsAt())) && instant(b.effectiveAt()).isBefore(instant(a.endsAt()));
+    }
+
+    private static boolean startsTogether(Event a, Event b) {
+        return Duration.between(instant(a.effectiveAt()), instant(b.effectiveAt())).abs().compareTo(MATCH_WINDOW) <= 0;
     }
 
     private static boolean isFinal(Event e) {
@@ -82,6 +129,7 @@ public final class CareRules {
     public static Double countedUnits(Event e) {
         if (!"insulin".equals(e.type()) || !"verified".equals(e.verification())) return null;
         if (!"completed".equals(e.status()) && !"partial".equals(e.status())) return null;
+        if (e.possibleDuplicateOf() != null) return null;
         return e.deliveredUnits();
     }
 
@@ -91,7 +139,7 @@ public final class CareRules {
         // Kayan nokta hatasını önlemek için binde bir ünite olarak toplanır.
         var milli = new LinkedHashMap<String, Long>();
         var covered = new ArrayList<Instant[]>();
-        int pending = 0, unknown = 0, conflict = 0, insulin = 0;
+        int pending = 0, unknown = 0, conflict = 0, duplicate = 0, insulin = 0;
         String lastBolusId = null;
 
         for (var e : dayEvents) {
@@ -100,6 +148,7 @@ public final class CareRules {
             var units = countedUnits(e);
             var basal = "basal".equals(e.delivery()) && e.endsAt() != null;
             if ("conflict".equals(e.verification())) conflict++;
+            else if (e.possibleDuplicateOf() != null) duplicate++;
             else if ("started".equals(e.status())) pending++;
             else if (("completed".equals(e.status()) || "partial".equals(e.status())) && units == null) unknown++;
             if (units == null || (basal && instant(e.endsAt()).isAfter(dayEnd))) continue;
@@ -121,6 +170,7 @@ public final class CareRules {
         if (pending > 0) gaps.add(new Gap("PENDING", pending));
         if (unknown > 0) gaps.add(new Gap("UNKNOWN_AMOUNT", unknown));
         if (conflict > 0) gaps.add(new Gap("CONFLICT", conflict));
+        if (duplicate > 0) gaps.add(new Gap("POSSIBLE_DUPLICATE", duplicate));
         if (hole && insulin > 0) gaps.add(new Gap("BASAL_HOLE", null));
 
         Double total = milli.isEmpty() ? null : milli.values().stream().mapToLong(Long::longValue).sum() / 1000.0;

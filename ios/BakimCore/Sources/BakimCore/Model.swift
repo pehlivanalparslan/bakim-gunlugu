@@ -33,6 +33,7 @@ public struct CareEvent: Decodable, Identifiable, Sendable {
     public let countedUnits: Double?
     public let rateUnitsPerHour: Double?
     public let endsAt: String?
+    public let possibleDuplicateOf: String?
     public let mergedFrom: [MergedRecord]?
 
     public var isGlucose: Bool { type == "sensor" || type == "fingerstick" }

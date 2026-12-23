@@ -72,6 +72,7 @@ public func gapText(_ gap: Gap) -> String {
     case "PENDING": "\(gap.count ?? 0) uygulama teyit bekliyor"
     case "UNKNOWN_AMOUNT": "\(gap.count ?? 0) kayıtta verilen miktar bilinmiyor"
     case "CONFLICT": "\(gap.count ?? 0) kayıtta kaynaklar çelişiyor"
+    case "POSSIBLE_DUPLICATE": "\(gap.count ?? 0) kayıt başka bir kaydın kopyası olabilir"
     case "BASAL_HOLE": "Bazal verisinde boşluk var"
     default: "Bilinmeyen eksik: \(gap.code)"
     }
@@ -97,10 +98,12 @@ private func describe(_ e: CareEvent) -> Row {
         return Row(time: time, title: e.type == "sensor" ? "Sensör ölçümü" : "Parmak ucu ölçümü",
                    value: "\(e.value.map(String.init) ?? "bilinmiyor") mg/dL", status: nil, source: e.source.name)
     default:
-        let status = e.verification == "conflict" ? "Çelişkili kayıt" : statuses[e.status ?? ""] ?? ""
+        let status = e.verification == "conflict" ? "Çelişkili kayıt"
+            : e.possibleDuplicateOf != nil ? "Olası kopya" : statuses[e.status ?? ""] ?? ""
         var value: String
         if let counted = e.countedUnits { value = "\(formatUnits(counted)) verildi" }
         else if e.verification == "conflict" { value = "Verilen miktar belirsiz" }
+        else if e.possibleDuplicateOf != nil { value = "\(formatUnits(e.deliveredUnits)) bildirildi" }
         else if e.status == "recommended" { value = "\(formatUnits(e.requestedUnits)) öneri" }
         else if e.status == "started" { value = "\(formatUnits(e.requestedUnits)) istendi" }
         else if e.status == "cancelled" { value = "\(formatUnits(e.requestedUnits)) istenmişti" }
