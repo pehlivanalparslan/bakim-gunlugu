@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import org.bakimgunlugu.CareModel.Ketone;
 import org.bakimgunlugu.Glucose.Reading;
 import org.bakimgunlugu.Model.Event;
 import org.springframework.http.HttpStatus;
@@ -43,6 +44,8 @@ record NowAdvice(String now, Current glucose, String level, String title, String
 
     /** Bundan eski ölçümle doz hesaplanmaz. */
     static final Duration FRESH = Duration.ofMinutes(10);
+    /** Bundan eski normal ölçüm, şeker çok yüksekken yeterli sayılmaz. */
+    private static final Duration KETONE_FRESH = Duration.ofHours(2);
     private static final Duration AFTER_LOW = Duration.ofMinutes(15);
     private static final Duration TREND = Duration.ofMinutes(20);
     /** Bir öğünün karbonhidratı yaklaşık bu süre emilmeye devam eder. */
@@ -55,7 +58,8 @@ record NowAdvice(String now, Current glucose, String level, String title, String
     /** Hızlı etkili insülinin en etkili olduğu dakika. */
     private static final double PEAK = 75;
 
-    static NowAdvice of(Instant now, List<Reading> readings, List<Event> events, DoseSettings settings, Question question) {
+    /** ketone: Bakım bölümündeki son 24 saatin son ölçümü, yoksa null. */
+    static NowAdvice of(Instant now, List<Reading> readings, List<Event> events, DoseSettings settings, Ketone ketone, Question question) {
         var notes = new ArrayList<String>();
         var reasons = new ArrayList<String>();
         var last = latest(now, readings, events);
@@ -125,7 +129,14 @@ record NowAdvice(String now, Current glucose, String level, String title, String
         if (fresh && last.mgDl() >= LOW && lowSince(now.minus(AFTER_LOW), now, readings, events)) {
             reasons.add("Son 15 dakikada şeker 70'in altındaydı. Toparlandığından emin olmak için 15 dakika sonra yeniden ölçün.");
         }
-        if ("present".equals(question.ketones())) {
+        // Eski yüksek ölçüm "keton yok" sayılmaz; engel ancak yeni ölçüm kaydedilince kalkar.
+        var ketoneRaised = ketone != null && !"ok".equals(ketone.advice().level());
+        if (ketoneRaised) {
+            var measured = "%s, kandaki keton %s mmol/L: %s.".formatted(ketone.at().substring(11, 16), number(ketone.ketoneMmolL().doubleValue()), ketone.advice().title());
+            advice += " " + measured + " Bakım bölümündeki adımları izleyin." + (ketone.remeasureDue() ? " Üzerinden 2 saat geçti, ketonu yeniden ölçüp kaydedin." : "");
+            reasons.add(measured + " Bu durumda olağan hesap yetmez; Bakım bölümündeki adımları izleyin.");
+        }
+        if ("present".equals(question.ketones()) && !ketoneRaised) {
             reasons.add("Keton var. Bu durumda olağan hesap yetmez: hastalık günü planınızı uygulayın; kusma, karın ağrısı, derin nefes alma veya yüksek keton varsa hemen acile gidin.");
         }
         if (fresh && last.mgDl() > SENSOR_HIGHEST) reasons.add("Sensör 400'ün üstünü ölçemiyor. Parmak ucundan ölçüp günlüğe girin.");
@@ -141,7 +152,8 @@ record NowAdvice(String now, Current glucose, String level, String title, String
             dose = dose(now, last, trend, events, settings, question, activeUnits, notes, reasons);
         }
         if (dose != null) {
-            if (last.mgDl() > VERY_HIGH && !"none".equals(question.ketones())) notes.add("Ketonu ölçmeden bu dozla yetinmeyin; keton varsa hesap yeterli olmaz.");
+            var ketoneNormal = "none".equals(question.ketones()) || ketone != null && CareRules.instant(ketone.at()).isAfter(now.minus(KETONE_FRESH));
+            if (last.mgDl() > VERY_HIGH && !ketoneNormal) notes.add("Ketonu ölçmeden bu dozla yetinmeyin; keton varsa hesap yeterli olmaz.");
             if (trend == null) notes.add("Şekerin yönü bilinmiyor; düşüyorsa bu doz fazla gelebilir.");
             notes.add("Son saatlerde egzersiz yaptıysanız, birazdan yapacaksanız veya alkol aldıysanız daha az insülin gerekebilir.");
         }

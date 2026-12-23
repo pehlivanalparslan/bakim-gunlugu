@@ -58,7 +58,7 @@ class NowAdviceTest {
     }
 
     private static NowAdvice ask(List<Reading> readings, Integer carbs, Event... events) {
-        return NowAdvice.of(NOW, readings, List.of(events), SETTINGS, new Question(carbs == null ? null : new BigDecimal(carbs), true, null));
+        return NowAdvice.of(NOW, readings, List.of(events), SETTINGS, null, new Question(carbs == null ? null : new BigDecimal(carbs), true, null));
     }
 
     private static void refused(NowAdvice advice, String reason) {
@@ -86,7 +86,7 @@ class NowAdviceTest {
     @Test
     void roundsDownToStep() {
         for (var c : new String[][] {{"0.5", "5.5"}, {"1", "5"}, {"0.05", "5.9"}, {"0.1", "5.9"}}) {
-            var advice = NowAdvice.of(NOW, sensor(100, 0), List.of(), settings(c[0], false), new Question(new BigDecimal(59), true, null));
+            var advice = NowAdvice.of(NOW, sensor(100, 0), List.of(), settings(c[0], false), null, new Question(new BigDecimal(59), true, null));
             assertEquals(Double.parseDouble(c[1]), advice.dose().units(), c[0]);
         }
     }
@@ -95,9 +95,9 @@ class NowAdviceTest {
     void usesPeriodOfNow() {
         var evening = CareRules.instant("2026-12-23T10:59:00+03:00");
         var reading = List.of(new Reading(evening, 100, "Sensör"));
-        assertEquals(3, NowAdvice.of(evening, reading, List.of(), SETTINGS, new Question(new BigDecimal(60), true, null)).dose().units());
+        assertEquals(3, NowAdvice.of(evening, reading, List.of(), SETTINGS, null, new Question(new BigDecimal(60), true, null)).dose().units());
         var start = CareRules.instant("2026-12-23T11:00:00+03:00");
-        assertEquals(6, NowAdvice.of(start, List.of(new Reading(start, 100, "Sensör")), List.of(), SETTINGS, new Question(new BigDecimal(60), true, null)).dose().units());
+        assertEquals(6, NowAdvice.of(start, List.of(new Reading(start, 100, "Sensör")), List.of(), SETTINGS, null, new Question(new BigDecimal(60), true, null)).dose().units());
     }
 
     @Test
@@ -202,13 +202,13 @@ class NowAdviceTest {
         // Etkisi bitmiş belirsizlik, uygulanmamış öneri ve hiç verilmemiş iptal engel değildir.
         assertEquals(8, ask(sensor(200, 0), 60, insulin(301, "started", null, "bolus", "pump", null), insulin(10, "recommended", null, "bolus", "pump", null),
                 insulin(11, "cancelled", 0.0, "bolus", "pump", null)).dose().units());
-        var unconfirmed = NowAdvice.of(NOW, sensor(200, 0), List.of(), SETTINGS, new Question(new BigDecimal(60), null, null));
+        var unconfirmed = NowAdvice.of(NOW, sensor(200, 0), List.of(), SETTINGS, null, new Question(new BigDecimal(60), null, null));
         refused(unconfirmed, "onaylamadınız");
     }
 
     @Test
     void neverGivesFigureWithAutomaticSystem() {
-        refused(NowAdvice.of(NOW, sensor(200, 0), List.of(), settings("0.1", true), new Question(new BigDecimal(60), true, null)), "sistem");
+        refused(NowAdvice.of(NOW, sensor(200, 0), List.of(), settings("0.1", true), null, new Question(new BigDecimal(60), true, null)), "sistem");
         refused(ask(sensor(200, 0), 60, insulin(30, "completed", 0.1, "microbolus", "pump", null)), "sistem");
         refused(ask(sensor(200, 0), 60, insulin(30, "completed", 1.0, "bolus", "loop", null)), "sistem");
         var low = ask(sensor(60, 0), null, insulin(30, "completed", 0.1, "microbolus", "pump", null));
@@ -217,19 +217,40 @@ class NowAdviceTest {
 
     @Test
     void neverGivesFigureWithoutSettingsOrAboveLimit() {
-        refused(NowAdvice.of(NOW, sensor(200, 0), List.of(), null, new Question(new BigDecimal(60), true, null)), "ayarlarınız girilmemiş");
+        refused(NowAdvice.of(NOW, sensor(200, 0), List.of(), null, null, new Question(new BigDecimal(60), true, null)), "ayarlarınız girilmemiş");
         assertEquals(15, ask(sensor(100, 0), 150).dose().units());
         refused(ask(sensor(100, 0), 152), "en yüksek dozu");
     }
 
     @Test
     void ketonesStopCalculation() {
-        refused(NowAdvice.of(NOW, sensor(300, 0), List.of(), SETTINGS, new Question(null, true, "present")), "Keton var");
-        var unknown = NowAdvice.of(NOW, sensor(300, 0), List.of(), SETTINGS, new Question(null, true, "unknown"));
+        refused(NowAdvice.of(NOW, sensor(300, 0), List.of(), SETTINGS, null, new Question(null, true, "present")), "Keton var");
+        var unknown = NowAdvice.of(NOW, sensor(300, 0), List.of(), SETTINGS, null, new Question(null, true, "unknown"));
         assertEquals(4, unknown.dose().units());
         assertTrue(unknown.notes().getFirst().contains("Keton"));
-        var none = NowAdvice.of(NOW, sensor(300, 0), List.of(), SETTINGS, new Question(null, true, "none"));
+        var none = NowAdvice.of(NOW, sensor(300, 0), List.of(), SETTINGS, null, new Question(null, true, "none"));
         assertFalse(none.notes().stream().anyMatch(n -> n.contains("Keton")));
+    }
+
+    private static NowAdvice withKetone(int glucose, String value, boolean vomiting, int minutesAgo, String answer) {
+        var measured = new CareModel.Ketone("k", CareRules.iso(NOW.minus(Duration.ofMinutes(minutesAgo))), new BigDecimal(value), minutesAgo >= 120,
+                CareAdvice.ketone(new BigDecimal(value), vomiting));
+        return NowAdvice.of(NOW, sensor(glucose, 0), List.of(), SETTINGS, measured, new Question(new BigDecimal(60), true, answer));
+    }
+
+    @Test
+    void recordedKetoneStopsCalculation() {
+        for (var value : List.of("0.6", "1.5", "3")) refused(withKetone(200, value, false, 30, null), "Bakım bölümündeki");
+        refused(withKetone(200, "0.2", true, 30, null), "Bakım bölümündeki");
+        assertNotNull(withKetone(200, "0.5", false, 30, null).dose());
+        // Kişi "yok" dese de kayıtlı yüksek ölçüm, eskimiş olsa bile engeldir.
+        var old = withKetone(300, "0.8", false, 130, "none");
+        refused(old, "10:50, kandaki keton 0,8 mmol/L");
+        assertTrue(old.action().contains("yeniden ölçüp kaydedin"));
+        // Yeni normal ölçüm uyarıyı kaldırır, eskisi kaldırmaz.
+        assertFalse(withKetone(300, "0.1", false, 30, null).notes().stream().anyMatch(n -> n.contains("Keton")));
+        assertTrue(withKetone(300, "0.1", false, 121, null).notes().stream().anyMatch(n -> n.contains("Keton")));
+        refused(withKetone(300, "0.1", false, 30, "present"), "Keton var");
     }
 
     @Test
