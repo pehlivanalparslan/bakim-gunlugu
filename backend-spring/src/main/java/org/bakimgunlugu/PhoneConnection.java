@@ -85,7 +85,7 @@ class PhoneConnection implements WebServerFactoryCustomizer<TomcatServletWebServ
                 addresses.isEmpty() ? "ağ bağlantısı yok" : addresses, code);
     }
 
-    /** Sertifikanın SHA-256 özetinin başı; Android'deki ServerCode aynı hesabı yapar. */
+    /** Sertifikanın SHA-256 özetinin başı; Android ve iOS uygulamalarındaki serverCode aynı hesabı yapar. */
     static String code(byte[] certificate) throws GeneralSecurityException {
         var digest = MessageDigest.getInstance("SHA-256").digest(certificate);
         var bits = new BigInteger(1, Arrays.copyOf(digest, CODE_BYTES));

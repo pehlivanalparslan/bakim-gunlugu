@@ -2,9 +2,12 @@ import BakimCore
 import SwiftUI
 
 struct DailyScreen: View {
-    @State private var model = DayModel()
+    let model: DayModel
     @State private var filter = Filter.all
     @State private var open: Item?
+    /// Ayrıntı ekranı kapanınca düzeltme formu açılır; iki ekran üst üste açılamaz.
+    @State private var editing: CareEvent?
+    @Environment(\.scenePhase) private var scenePhase
     @State private var sensorOpen = false
     @State private var basalOpen = false
 
@@ -14,51 +17,91 @@ struct DailyScreen: View {
             switch model.state {
             case .loading:
                 ProgressView("Yükleniyor…").frame(maxWidth: .infinity, maxHeight: .infinity).background(Palette.background)
-            case .failed:
-                failed
+            case .failed(let message):
+                failed(message)
             case .loaded(let view):
                 day(view)
+            case .signedOut:
+                // Kayıt formu açıksa giriş orada istenir.
+                DiarySignIn(model: model)
             }
         }
-        .task { model.load("today") }
-        .sheet(item: $open) { item in
-            DetailSheet(item: item, view: loadedView) { await model.setSeparate($0, $1) }
+        .task(id: scenePhase == .active && open == nil) {
+            guard scenePhase == .active, open == nil else { return }
+            while !Task.isCancelled {
+                model.refresh()
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
+        .onChange(of: model.notice) {
+            if let notice = model.notice { AccessibilityNotification.Announcement(notice).post() }
+        }
+        .sheet(item: $open, onDismiss: {
+            if let event = editing { model.edit(event) }
+            editing = nil
+        }) { item in
+            DetailSheet(item: item, view: model.view, setSeparate: { await model.setSeparate($0, $1) }) {
+                editing = $0
+                open = nil
+            }
         }
     }
 
-    private var loadedView: DayView? {
-        if case .loaded(let view) = model.state { view } else { nil }
-    }
-
-    private var failed: some View {
+    private func failed(_ message: String) -> some View {
         Page {
             VStack(spacing: 16) {
                 Image(systemName: "wifi.exclamationmark").font(.system(size: 40)).foregroundStyle(Palette.textMuted)
                     .accessibilityHidden(true)
                 Text("Veri alınamadı").type(.question).accessibilityAddTraits(.isHeader)
-                Text("Bu, kayıt olmadığı anlamına gelmez. Arka ucun çalıştığını kontrol edin.")
+                Text("Bu, kayıt olmadığı anlamına gelmez. \(message)")
                     .type(.body).foregroundStyle(Palette.textMuted).multilineTextAlignment(.center)
                 Button("Yeniden dene") { model.retry() }.buttonStyle(PrimaryButtonStyle())
                 Button("Bugüne dön") { model.load("today") }.buttonStyle(SecondaryButtonStyle())
+                if model.personal { DisconnectButton(model: model) } else { connectButton }
             }
             .padding(.horizontal, 20)
             .padding(.top, 120)
         }
     }
 
+    private var connectButton: some View {
+        Button("Kişisel günlüğe bağlan") { model.openConnect() }.buttonStyle(SecondaryButtonStyle())
+    }
+
     private func day(_ view: DayView) -> some View {
         Page {
             VStack(alignment: .leading, spacing: 12) {
                 header(view)
-                Text("Örnek veri, örnek saat \(formatDateTime(view.now)) (Türkiye). Tedavi önerisi vermez.")
+                Text(model.personal ? "Kişisel günlük, saat \(formatDateTime(view.now)) (Türkiye). Tedavi önerisi vermez."
+                    : "Örnek veri, örnek saat \(formatDateTime(view.now)) (Türkiye). Tedavi önerisi vermez.")
                     .type(TypeStyle(size: 13)).foregroundStyle(Palette.textMuted)
                     .multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                if !model.personal { connectButton }
+                if let notice = model.notice {
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Image(systemName: "checkmark.circle").foregroundStyle(Palette.accent).accessibilityHidden(true)
+                        Text(notice).type(.body)
+                    }
+                    .card()
+                    .accessibilityElement(children: .combine)
+                }
                 DayChart(view: view).card().id(view.day)
                 InsulinTotal(view: view) { open = $0 }.card()
                 records(view).padding(.top, 16)
+                connection.padding(.top, 16)
             }
             .padding(.horizontal, 12)
             .padding(.top, 20)
+        }
+    }
+
+    @ViewBuilder
+    private var connection: some View {
+        if let login = model.login {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Bilgisayarınız: \(login.address)").type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 8)
+                Button("Çıkış yap") { model.signOut() }.buttonStyle(SecondaryButtonStyle())
+            }
         }
     }
 

@@ -44,7 +44,7 @@ final class LiveScreenUITests: XCTestCase {
     }
 
     func testLibreKisiSecimiVeOlcum() {
-        app.tabBars.buttons["Canlı"].tap()
+        app.buttons["Canlı"].tap()
         app.buttons["Kaynak seç"].tap()
         tap(button(containing: "FreeStyle Libre"))
 
@@ -71,7 +71,7 @@ final class LiveScreenUITests: XCTestCase {
     }
 
     func testNightscoutInsulinKayitlari() {
-        app.tabBars.buttons["Canlı"].tap()
+        app.buttons["Canlı"].tap()
         app.buttons["Kaynak seç"].tap()
         tap(button(containing: "Nightscout"))
 
@@ -99,7 +99,7 @@ final class LiveScreenUITests: XCTestCase {
     }
 
     func testGirisOlcumYenidenAcmaVeCikis() {
-        app.tabBars.buttons["Canlı"].tap()
+        app.buttons["Canlı"].tap()
         app.buttons["Kaynak seç"].tap()
         XCTAssertTrue(app.buttons["Bağlan"].waitForExistence(timeout: 15))
         screenshot("kaynak")
@@ -128,14 +128,14 @@ final class LiveScreenUITests: XCTestCase {
         disconnect()
         app.terminate()
         app.launch()
-        app.tabBars.buttons["Canlı"].tap()
+        app.buttons["Canlı"].tap()
         XCTAssertTrue(app.buttons["Kaynak seç"].waitForExistence(timeout: 15))
     }
 
     func testEskiOlcumGuncelDegilYazar() {
         XCUIDevice.shared.appearance = .dark
         defer { XCUIDevice.shared.appearance = .light }
-        app.tabBars.buttons["Canlı"].tap()
+        app.buttons["Canlı"].tap()
         app.buttons["Kaynak seç"].tap()
         let user = app.textFields["E-posta veya kullanıcı adı"]
         tap(user)

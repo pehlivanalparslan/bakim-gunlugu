@@ -1,7 +1,4 @@
 import Foundation
-#if canImport(FoundationNetworking)
-import FoundationNetworking
-#endif
 
 // contract/openapi.yaml ile aynı tipler. Sayı alanı yoksa nil kalır; sıfır varsayılmaz.
 public struct Source: Decodable, Sendable { public let kind: String; public let name: String }
@@ -39,6 +36,8 @@ public struct CareEvent: Decodable, Identifiable, Sendable {
     public let splitEstimate: Bool?
     public let separateConfirmable: Bool?
     public let separateFrom: String?
+    /// Kullanıcının elle girdiği kayıt; düzeltilebilir ve silinebilir.
+    public let editable: Bool?
 
     public var isGlucose: Bool { type == "sensor" || type == "fingerstick" }
 }
@@ -64,23 +63,3 @@ public struct DayView: Decodable, Sendable {
 }
 
 public func parseDay(_ data: Data) throws -> DayView { try JSONDecoder().decode(DayView.self, from: data) }
-
-public func fetchDay(baseURL: URL, day: String) async throws -> DayView {
-    var request = URLRequest(url: baseURL.appendingPathComponent("api/v1/days/\(day)"))
-    request.timeoutInterval = 10
-    // Sağlık kaydı görünümü diskte önbelleğe alınmaz.
-    request.cachePolicy = .reloadIgnoringLocalCacheData
-    let (data, response) = try await URLSession(configuration: .ephemeral).data(for: request)
-    guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-    return try parseDay(data)
-}
-
-/// Kullanıcının "ayrı doz" onayını kaydeder veya geri alır.
-public func sendSeparate(baseURL: URL, id: String, otherId: String, separate: Bool) async throws {
-    let url = baseURL.appending(components: "api", "v1", "insulin", id, "separate-from", otherId)
-    var request = URLRequest(url: url)
-    request.httpMethod = separate ? "PUT" : "DELETE"
-    request.timeoutInterval = 10
-    let (_, response) = try await URLSession(configuration: .ephemeral).data(for: request)
-    guard (response as? HTTPURLResponse)?.statusCode == 204 else { throw URLError(.badServerResponse) }
-}

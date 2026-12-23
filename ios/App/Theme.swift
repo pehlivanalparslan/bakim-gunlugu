@@ -316,3 +316,46 @@ struct Segments<Value: Hashable>: View {
         .accessibilityLabel(label)
     }
 }
+
+/// Etiketi her zaman görünen giriş alanı.
+struct InputField<Field: View>: View {
+    let label: String
+    let focused: Bool
+    @ViewBuilder let field: Field
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).type(TypeStyle(size: 15, weight: .semibold)).accessibilityHidden(true)
+            field
+                .type(TypeStyle(size: 17))
+                .padding(.horizontal, 14)
+                .frame(minHeight: 52)
+                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(focused ? Palette.accent : Palette.textMuted, lineWidth: focused ? 2 : 1)
+                        .allowsHitTesting(false)
+                }
+        }
+    }
+}
+
+/// Formun gönderme düğmesi ve hatası. Klavyenin üstünde de görünür kalır.
+struct SubmitBar: View {
+    let title: String
+    let message: String?
+    let enabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            if let message { Notice { WarningText(message) } }
+            Button(title, action: action).buttonStyle(PrimaryButtonStyle()).disabled(!enabled)
+        }
+        .frame(maxWidth: 600)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
+        .background(Palette.background)
+    }
+}

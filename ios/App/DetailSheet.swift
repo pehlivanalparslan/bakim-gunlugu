@@ -6,6 +6,7 @@ struct DetailSheet: View {
     let item: Item
     let view: DayView?
     let setSeparate: (String, SeparateChoice) async -> Bool
+    let edit: (CareEvent) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var saving = false
     @State private var failed = false
@@ -21,6 +22,9 @@ struct DetailSheet: View {
                     ForEach(item.events) { event in
                         if let choice = separateChoice(event, in: events) { decision(event, choice) }
                         fields(event)
+                        if event.editable == true {
+                            Button("Düzelt veya sil") { edit(event) }.buttonStyle(SecondaryButtonStyle())
+                        }
                     }
                 }
                 .padding(.horizontal, 20)

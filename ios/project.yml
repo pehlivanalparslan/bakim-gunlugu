@@ -20,8 +20,9 @@ targets:
       properties:
         CFBundleDisplayName: Bakım Günlüğü
         UILaunchScreen: {}
-        # Yalnız yerel ağdaki geliştirme sunucusuna şifresiz bağlantıya izin verir.
+        # Yerel ağdaki geliştirme sunucusuna şifresiz, kişisel günlüğe sertifikası kodla tanınan bağlantıya izin verir.
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+        NSLocalNetworkUsageDescription: Kişisel günlüğünüz kendi bilgisayarınızda durur. Uygulama, aynı ağdaki bu bilgisayara bağlanır.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.bakimgunlugu.app

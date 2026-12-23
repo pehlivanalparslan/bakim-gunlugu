@@ -18,8 +18,15 @@ private func local(_ date: Date) -> DateComponents {
 
 private func dayDate(_ day: String) -> Date { date("\(day)T00:00:00Z") }
 
-public func formatTime(_ iso: String) -> String {
-    let c = local(date(iso))
+public func formatTime(_ iso: String) -> String { turkeyTime(date(iso)) }
+
+/// Anın Türkiye'deki günü (YYYY-AA-GG) ve saati (SS:DD).
+public func turkeyDay(_ date: Date) -> String {
+    String(ISO8601DateFormatter().string(from: date.addingTimeInterval(turkeyOffset)).prefix(10))
+}
+
+public func turkeyTime(_ date: Date) -> String {
+    let c = local(date)
     return String(format: "%02d:%02d", c.hour!, c.minute!)
 }
 
@@ -143,6 +150,14 @@ private func describe(_ e: CareEvent) -> Row {
         return Row(time: time, title: insulinTitle(e),
                    value: value, status: e.countedUnits == nil ? "\(status). Toplama katılmadı" : status, source: e.source.name)
     }
+}
+
+/// Kaydetme sonrası gösterilen cümle; kaydın sunucuda durduğu gibi.
+public func savedText(_ e: CareEvent) -> String {
+    let row = describe(e)
+    return "Kaydedildi: \(formatDateTime(e.effectiveAt)), \(row.title), \(row.value)."
+        + (e.possibleDuplicateOf != nil
+            ? " Başka bir dozun kopyası olabileceği için toplama katılmadı. Ayrı bir dozsa listeden kaydı açıp onaylayın." : "")
 }
 
 public func detailFields(_ e: CareEvent) -> [(label: String, value: String)] {
