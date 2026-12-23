@@ -21,6 +21,9 @@ data class InsulinLog(
     val basals: List<Basal>,
     /** Kaynak bütün kayıtları göndermedi veya bazıları okunamadı. */
     val incomplete: Boolean,
+    /** Okunan aralık; [to] okuma anıdır. */
+    val from: Instant,
+    val to: Instant,
 ) {
     /** [now] anında süren geçici bazal veya pompa durdurması. */
     fun currentBasal(now: Instant) = basals.firstOrNull { it.start <= now && (it.end == null || it.end > now) }

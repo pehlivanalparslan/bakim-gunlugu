@@ -148,5 +148,5 @@ internal fun parseTreatments(text: String, since: Instant, now: Instant, limit: 
         }
         basals += Basal(record.id, time, end, rate)
     }
-    return InsulinLog(boluses, basals, incomplete = all.size >= limit || insulin.any { it.time == null })
+    return InsulinLog(boluses, basals, incomplete = all.size >= limit || insulin.any { it.time == null }, from = since, to = now)
 }

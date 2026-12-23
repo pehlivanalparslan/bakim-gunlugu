@@ -1,5 +1,6 @@
 package org.bakimgunlugu.core
 
+import java.time.Duration
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -87,12 +88,42 @@ class InsulinTest {
     @Test fun `insülin isteği ve yetki`() {
         val fake = Fake("[]" to 200, "" to 401)
         val source = NightscoutClient(NightscoutLogin.parse("ornek.example", "okuma-1")!!, fake)
-        assertEquals(InsulinLog(emptyList(), emptyList(), incomplete = false), source.insulin(1440))
+        val empty = source.insulin(1440)
+        assertEquals(InsulinLog(emptyList(), emptyList(), incomplete = false, empty.from, empty.to), empty)
+        assertEquals(1440, Duration.between(empty.from, empty.to).toMinutes())
         val url = fake.requests[0].url
         assertTrue(url.startsWith("https://ornek.example/api/v1/treatments.json?find%5Bcreated_at%5D%5B%24gte%5D="))
         assertTrue(url.endsWith("&count=2000&token=okuma-1"))
         assertEquals(null, fake.requests[0].body)
         assertSourceError(SourceError.BAD_LOGIN) { source.insulin(1440) }
+    }
+
+    @Test fun `günlüğe eksik liste ve kesin olmayan miktar gönderilmez`() {
+        val records = """{"_id":"a","eventType":"Correction Bolus","created_at":"2026-12-23T11:00:00Z","insulin":1.8,"programmed":5},
+        {"_id":"b","eventType":"Correction Bolus","created_at":"2026-12-23T10:30:00Z","insulin":0.15,"automatic":true},
+        {"_id":"c","eventType":"Combo Bolus","created_at":"2026-12-23T10:00:00Z","insulin":2.5},
+        {"_id":"d","eventType":"Bolus","created_at":"2026-12-23T09:00:00Z","programmed":3},
+        {"_id":"e","eventType":"Bolus","created_at":"2026-12-23T12:03:00Z","insulin":1},
+        {"_id":"f","eventType":"Temp Basal","created_at":"2026-12-23T11:30:00Z","absolute":1.25,"duration":20},
+        {"_id":"g","eventType":"Temp Basal","created_at":"2026-12-22T11:50:00Z","absolute":1,"duration":30},
+        {"_id":"h","eventType":"Suspend Pump","created_at":"2026-12-23T11:55:00Z"},
+        {"_id":"i","eventType":"Temp Basal","created_at":"2026-12-23T08:00:00Z","percent":-50,"duration":30}"""
+        val sent = log(records).forDiary("Nightscout")!!
+        assertEquals(PumpEvents.Source("loop", "Nightscout"), sent.source)
+        assertEquals("2026-12-22T12:00:00Z" to "2026-12-23T12:00:00Z", sent.from to sent.to)
+        assertEquals(
+            listOf(
+                PumpEvents.Item("a", "bolus", "2026-12-23T11:00:00Z", requestedUnits = 5.0, deliveredUnits = 1.8),
+                PumpEvents.Item("b", "microbolus", "2026-12-23T10:30:00Z", deliveredUnits = 0.15),
+                PumpEvents.Item("c", "bolus", "2026-12-23T10:00:00Z", requestedUnits = 2.5),
+                PumpEvents.Item("d", "bolus", "2026-12-23T09:00:00Z", requestedUnits = 3.0),
+                PumpEvents.Item("h", "basal", "2026-12-23T11:55:00Z", rateUnitsPerHour = 0.0),
+                PumpEvents.Item("f", "basal", "2026-12-23T11:30:00Z", "2026-12-23T11:50:00Z", rateUnitsPerHour = 1.25),
+                PumpEvents.Item("i", "basal", "2026-12-23T08:00:00Z", "2026-12-23T08:30:00Z"),
+            ),
+            sent.events,
+        )
+        assertEquals(null, log(records, limit = 9).forDiary("Nightscout"))
     }
 
     @Test fun `yalnız Nightscout insülin verir`() {

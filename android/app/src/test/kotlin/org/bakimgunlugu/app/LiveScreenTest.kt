@@ -188,7 +188,7 @@ class LiveScreenTest {
                 Bolus("a", ago(65), 1.8, 5.0, automatic = false, extended = false, enteredBy = null),
                 Bolus("c", ago(180), null, 3.0, automatic = false, extended = false, enteredBy = null),
             ),
-            listOf(Basal("t", ago(4), now.plusSeconds(1560), BasalRate.UnitsPerHour(1.25))), incomplete = false,
+            listOf(Basal("t", ago(4), now.plusSeconds(1560), BasalRate.UnitsPerHour(1.25))), incomplete = false, from = ago(1440), to = now,
         )
         var insulin: () -> InsulinLog = { log }
         val source = object : InsulinSource {
