@@ -19,7 +19,9 @@ sealed interface DayState {
     data class Loaded(val view: DayView) : DayState
 }
 
-class DayViewModel : ViewModel() {
+class DayViewModel(
+    private val fetch: suspend (String) -> DayView = { day -> withContext(Dispatchers.IO) { fetchDay(BuildConfig.API_URL, day) } },
+) : ViewModel() {
     var state by mutableStateOf<DayState>(DayState.Loading)
         private set
     private var requested = "today"
@@ -34,8 +36,7 @@ class DayViewModel : ViewModel() {
         state = DayState.Loading
         job = viewModelScope.launch {
             state = try {
-                val view = withContext(Dispatchers.IO) { fetchDay(BuildConfig.API_URL, day) }
-                DayState.Loaded(view)
+                DayState.Loaded(fetch(day))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

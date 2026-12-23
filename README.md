@@ -33,7 +33,7 @@ cd web && npm install && npm run dev
 
 ## Android
 
-Android Studio ile `android/` klasörünü açın. Emülatör arka uca `10.0.2.2:8080` üzerinden ulaşır.
+Android Studio ile `android/` klasörünü açın (compileSdk 37.1). Emülatör arka uca `10.0.2.2:8080` üzerinden ulaşır.
 
 ## iOS
 
@@ -66,9 +66,18 @@ cd web && npm test
 ```
 
 ```bash
-cd android && gradle :core:test
+cd android && ./gradlew test
 ```
 
 ```bash
 cd ios/BakimCore && swift test
 ```
+
+## Neler denendi
+
+| Parça | Denenen | Denenmeyen |
+|---|---|---|
+| Spring, .NET | Sözleşme testleri | Yük, güvenlik |
+| Web | Birim testleri; Chromium'da iki arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
+| Android | APK derlemesi, lint, Robolectric ekran testleri | Emülatör ve gerçek cihaz, TalkBack |
+| iOS | `BakimCore` testleri (Linux'ta); `App` dosyalarında yalnız sözdizimi denetimi | SwiftUI derlemesi, simülatör, cihaz, VoiceOver |

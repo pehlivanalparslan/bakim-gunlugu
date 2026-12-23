@@ -1,0 +1,98 @@
+package org.bakimgunlugu.app
+
+import android.graphics.Bitmap
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import java.io.File
+import org.bakimgunlugu.core.parseDay
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Arka ucun yerine sözleşmenin beklenen çıktıları kullanılır. */
+private fun model() = DayViewModel { day ->
+    val date = if (day == "today") "2026-12-23" else day
+    parseDay(File("../../contract/expected/day-$date.json").readText())
+}
+
+// Bütün satırlar oluşsun diye ekran yüksek tutulur.
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w400dp-h6000dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class DailyScreenTest {
+    @get:Rule val compose = createComposeRule()
+
+    private fun start(model: DayViewModel = model()) {
+        compose.setContent { MaterialTheme(colorScheme = lightColorScheme()) { DailyScreen(model) } }
+        compose.waitForIdle()
+    }
+
+    private fun click(text: String) {
+        compose.onNode(hasText(text, substring = true) and hasClickAction()).performClick()
+        compose.waitForIdle()
+    }
+
+    private fun shows(text: String) = compose.onNodeWithText(text, substring = true).assertExists()
+    private fun row(spoken: String) = compose.onNode(hasContentDescription(spoken, substring = true), useUnmergedTree = true)
+    private fun rows(pattern: String) =
+        compose.onAllNodes(SemanticsMatcher("satır") { node ->
+            node.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription) { null }
+                ?.any { Regex("^\\d\\d:\\d\\d, .*(?:$pattern)").containsMatchIn(it) } == true
+        }, useUnmergedTree = true).fetchSemanticsNodes().size
+
+    @Test fun `önceki güne gidip geri döner`() {
+        start()
+        shows("Bugün · 23 Aralık")
+        click("Önceki gün")
+        shows("22 Aralık 2026, Salı")
+        click("Sonraki gün")
+        shows("Bugün · 23 Aralık")
+        compose.onNode(hasText("Sonraki gün", substring = true) and hasClickAction()).assertIsNotEnabled()
+    }
+
+    @Test fun `dört filtre ve bekleyen bolus`() {
+        start()
+        shows("14,55 ünite")
+        row("13:50, Pompa bolusu, 3 ünite istendi, Başlatıldı, teyit bekliyor. Toplama katılmadı").assertExists()
+        assert(rows("") == 39)
+        click("Glukoz"); assert(rows("") == 15 && rows("Sensör|Parmak ucu") == 15)
+        click("Öğün"); assert(rows("") == 3 && rows("Öğün:") == 3)
+        click("İnsülin"); assert(rows("") == 21 && rows("bolus|Bolus|Bazal") == 21)
+        click("Tümü"); assert(rows("") == 39)
+    }
+
+    @Test fun `kayıt açılır ve kapanır`() {
+        start()
+        compose.onNode(hasClickAction() and hasAnyDescendant(hasContentDescription("07:50, Pompa bolusu", substring = true)), useUnmergedTree = true)
+            .performClick()
+        shows("pump-3100")
+        shows("Örnek Loop (loop-3100)")
+        click("Kapat")
+        compose.onNodeWithText("pump-3100").assertDoesNotExist()
+    }
+
+    @Test fun `bağlantı hatasında veri gösterilmez`() {
+        start(DayViewModel { error("kapalı") })
+        shows("Veri alınamadı")
+        compose.onNodeWithText("Teyitli insülin").assertDoesNotExist()
+    }
+
+    @Test @Config(sdk = [36], qualifiers = "w400dp-h1000dp-xhdpi")
+    fun `ekran görüntüsü`() = capture("android.png")
+
+    @Test @Config(sdk = [36], qualifiers = "w400dp-h1000dp-xhdpi", fontScale = 2.0f)
+    fun `büyük yazı görüntüsü`() = capture("android-buyuk-yazi.png")
+
+    private fun capture(name: String) {
+        start()
+        val image = compose.onRoot().captureToImage().asAndroidBitmap()
+        File("build/screenshots").apply { mkdirs() }.resolve(name).outputStream()
+            .use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}

@@ -1,12 +1,18 @@
 [versions]
-agp = "9.0.0"
-composeBom = "2026.01.00"
-activityCompose = "1.12.0"
-lifecycle = "2.10.0"
+robolectric = "4.18.1"
+junit = "4.13.2"
+agp = "9.5.3"
+composeBom = "2026.12.00"
+activityCompose = "1.13.1"
+lifecycle = "2.11.1"
 kotlin = "2.4.21"
 serialization = "1.13.0"
 
 [libraries]
+compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
+compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+junit = { module = "junit:junit", version.ref = "junit" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 compose-material3 = { module = "androidx.compose.material3:material3" }
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
