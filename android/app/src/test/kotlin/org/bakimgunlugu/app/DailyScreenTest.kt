@@ -75,7 +75,7 @@ class DailyScreenTest {
         start()
         shows("14,55")
         shows("Toplam kısmi, üç eksik var")
-        shows("Örnek veri. Tedavi önerisi vermez.")
+        shows("Örnek veri. Gerçek sağlık verisi girmeyin.")
         shows("70–180 mg/dL genel aralıktır, kişisel hedef değildir.")
         row("13:50, Pompa bolusu, 3 ünite istendi, Başlatıldı, teyit bekliyor. Toplama katılmadı").assertExists()
         val folds = { listOf("Sensör ölçümleri, 90–176", "Bazal, 9 ünite").map { row(it).isDisplayed() } }

@@ -1,0 +1,223 @@
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { askNow, fetchDoseSettings, saveDoseSettings, type DoseSettings, type NowAdvice, type NowQuestion } from './api';
+import { Icon } from './Icon';
+import { formatAge, formatNumber, formatTime, formatUnits, parseNumber } from './format';
+
+const COLOR: Record<NowAdvice['level'], string> = {
+  UNKNOWN: '', VERY_LOW: 'very-low', LOW: 'low', FALLING: 'low', IN_RANGE: 'in-range', HIGH: 'high', VERY_HIGH: 'very-high',
+};
+const KETONES: [NonNullable<NowQuestion['ketones']>, string][] = [['none', 'Yok'], ['present', 'Var'], ['unknown', 'Ölçmedim']];
+
+const trendText = (perMinute?: number) =>
+  perMinute === undefined ? 'yönü bilinmiyor' : perMinute <= -2 ? 'hızlı düşüyor' : perMinute <= -1 ? 'düşüyor' : perMinute < 1 ? 'dengeli' : perMinute < 2 ? 'yükseliyor' : 'hızlı yükseliyor';
+
+/** Şu anki duruma göre öneri ve kişinin kendi ayarlarıyla doz hesabı. Hesap kaydedilmez, hiçbir cihaza gönderilmez. */
+export function NowDialog({ personal, onClose }: { personal: boolean; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  /** null: henüz girilmemiş, undefined: yükleniyor. */
+  const [settings, setSettings] = useState<DoseSettings | null>();
+  const [editing, setEditing] = useState(false);
+  const [advice, setAdvice] = useState<NowAdvice>();
+  const [calculated, setCalculated] = useState(false);
+  const [carbs, setCarbs] = useState('');
+  const [complete, setComplete] = useState(false);
+  const [ketones, setKetones] = useState<NowQuestion['ketones']>();
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  // Yalnız son sorunun yanıtı gösterilir; girdi değişince bekleyen yanıt da geçersizdir.
+  const latest = useRef(0);
+  const calculating = useRef(false);
+
+  const ask = (question: NowQuestion, dose: boolean) => {
+    const turn = ++latest.current;
+    calculating.current = dose;
+    setBusy(true);
+    setError(undefined);
+    setCalculated(false);
+    askNow(question).then((a) => { if (turn === latest.current) { setAdvice(a); setCalculated(dose); } },
+      (e: Error) => { if (turn === latest.current) { setAdvice(undefined); setError(e.message); } })
+      .finally(() => { if (turn === latest.current) setBusy(false); });
+  };
+  const load = () => {
+    ask({}, false);
+    fetchDoseSettings().then((s) => setSettings(s ?? null), (e: Error) => setError(e.message));
+  };
+
+  useEffect(() => {
+    const dialog = ref.current!;
+    if (dialog.showModal) dialog.showModal();
+    else dialog.setAttribute('open', '');
+    load();
+    return () => { latest.current++; };
+  }, []);
+
+  // Ölçüm eskiyince rakam ekranda kalmaz. Örnek kipte saat ilerlemez.
+  useEffect(() => {
+    if (!personal || !advice) return;
+    const until = !calculated ? 60_000 : advice.dose ? Date.parse(advice.dose.validUntil) - Date.parse(advice.now) : 5 * 60_000;
+    const timer = setTimeout(() => ask({}, false), Math.max(1000, until));
+    return () => clearTimeout(timer);
+  }, [advice, calculated, personal]);
+
+  /** Girdi değişince eski sonuç ve bekleyen hesap kalkar; durumun kendiliğinden yenilenmesi sürer. */
+  const change = (apply: () => void) => {
+    apply();
+    setCalculated(false);
+    setError(undefined);
+    if (busy && calculating.current) { latest.current++; setBusy(false); }
+  };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const carbsG = carbs.trim() ? parseNumber(carbs) : undefined;
+    if (Number.isNaN(carbsG)) return setError('Karbonhidratı sayı olarak yazın, örneğin 45. Yemeyecekseniz boş bırakın.');
+    ask({ carbsG, dosesComplete: complete, ketones }, true);
+  };
+
+  const glucose = advice?.glucose;
+  const low = advice?.level === 'LOW' || advice?.level === 'VERY_LOW';
+  return (
+    <dialog ref={ref} onClose={onClose} aria-labelledby="now-title" className="now-sheet">
+      <div className="sheet-top">
+        <button type="button" className="square" aria-label="Kapat" onClick={onClose}><Icon name="close" /></button>
+        <h2 id="now-title">{editing ? 'Doz ayarlarım' : 'Şimdi ne yapmalı?'}</h2>
+      </div>
+      {!personal && <p className="banner">Örnek kip: değerler sentetiktir, gerçek karar için kullanmayın.</p>}
+      {editing ? (
+        <SettingsForm settings={settings ?? undefined} onCancel={() => setEditing(false)}
+          onSaved={(s) => { setSettings(s); setEditing(false); ask({}, false); }} />
+      ) : (
+        <>
+          {!advice && busy && <p role="status">Yükleniyor…</p>}
+          {advice && (
+            <section className={`panel state ${COLOR[advice.level]}`} aria-label="Şu anki durum">
+              {glucose && (
+                <p><span className={advice.level === 'UNKNOWN' ? 'big stale' : 'big'}>{glucose.mgDl} <small>mg/dL</small></span>{' '}
+                  <span className="meta">{formatTime(glucose.at)}, {formatAge(Math.floor((Date.parse(advice.now) - Date.parse(glucose.at)) / 60_000))} · {trendText(glucose.changePerMinute)} · {glucose.source}</span></p>
+              )}
+              <h3>{advice.title}</h3>
+              <p>{advice.action}</p>
+              <p className="meta">Etkisi süren insülin: {advice.activeUnits === undefined ? 'bilinmiyor, belirsiz kayıt var' : `${formatUnits(advice.activeUnits)} (günlükteki kayıtlara göre)`}</p>
+            </section>
+          )}
+          {error && <p role="alert" className="banner">{error} {!advice && <button onClick={load}>Yeniden dene</button>}</p>}
+          {advice && !low && settings === null && (
+            <section className="panel" aria-label="Doz hesabı">
+              <h3>Doz hesabı</h3>
+              <p>Karbonhidrat oranınızı, düzeltme faktörünüzü, hedefinizi ve insülin etki sürenizi bir kez girin. Uygulama bu değerleri tahmin etmez.</p>
+              <button onClick={() => setEditing(true)}>Doz ayarlarımı gir</button>
+            </section>
+          )}
+          {advice && !low && settings && (
+            <form onSubmit={submit} aria-label="Doz hesabı">
+              <div className="amount" style={{ '--mark': 'var(--meal)' } as CSSProperties}>
+                <label>Şimdi yiyeceğim karbonhidrat (g)<input value={carbs} inputMode="decimal" autoComplete="off" aria-describedby="now-carbs" onChange={(e) => change(() => setCarbs(e.target.value))} /></label>
+                <p id="now-carbs" className="meta">Yemeyecekseniz boş bırakın; yalnız düzeltme hesaplanır.</p>
+              </div>
+              {(glucose?.mgDl ?? 0) > 250 && (
+                <div role="group" aria-label="Keton">
+                  <p className="group-title">Keton</p>
+                  <div className="segments">
+                    {KETONES.map(([key, label]) => <button key={key} type="button" aria-pressed={ketones === key} onClick={() => change(() => setKetones(key))}>{label}</button>)}
+                  </div>
+                </div>
+              )}
+              <label className="check">
+                <input type="checkbox" checked={complete} onChange={(e) => change(() => setComplete(e.target.checked))} />
+                <span>Son {formatNumber(settings.actionHours)} saatte verilen bütün hızlı etkili dozlar (kalem ve pompa) günlükte</span>
+              </label>
+              <button type="submit" className="primary" disabled={busy}>Hesapla</button>
+            </form>
+          )}
+          <div aria-live="polite">
+            {advice && calculated && (advice.dose ? (
+              <section className="panel" aria-label="Hesabın sonucu">
+                <h3>Ayarlarınıza göre hesap</h3>
+                <p className="big" data-testid="dose">{formatNumber(advice.dose.units)} <small>ünite</small></p>
+                <ol className="steps">{advice.dose.steps.map((s) => <li key={s}>{s}</li>)}</ol>
+                <ul className="notes">{advice.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+                <p className="meta">{formatTime(advice.dose.validUntil)} saatine kadar geçerli. Karar sizin; hiçbir cihaza gönderilmez ve günlüğe yazılmaz. Dozu verdiyseniz kaydını ekleyin.</p>
+              </section>
+            ) : (
+              <section className="banner" aria-label="Hesabın sonucu">
+                <strong>Doz rakamı verilmiyor</strong>
+                <ul>{advice.noDose.map((n) => <li key={n}>{n}</li>)}</ul>
+              </section>
+            ))}
+          </div>
+          {settings && <button onClick={() => setEditing(true)}>Doz ayarlarımı değiştir</button>}
+        </>
+      )}
+    </dialog>
+  );
+}
+
+const text = (n?: number) => (n === undefined ? '' : formatNumber(n));
+
+function SettingsForm({ settings, onSaved, onCancel }: { settings?: DoseSettings; onSaved: (s: DoseSettings) => void; onCancel: () => void }) {
+  const [periods, setPeriods] = useState(() => (settings?.periods ?? [undefined]).map((p) => ({ from: p?.from ?? '00:00', grams: text(p?.gramsPerUnit), factor: text(p?.mgDlPerUnit) })));
+  const [target, setTarget] = useState(text(settings?.targetMgDl));
+  const [hours, setHours] = useState(text(settings?.actionHours));
+  const [step, setStep] = useState(settings?.stepUnits);
+  const [max, setMax] = useState(text(settings?.maxUnits));
+  const [automatic, setAutomatic] = useState(settings?.automatic);
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+
+  const edit = (index: number, part: Partial<(typeof periods)[number]>) => setPeriods(periods.map((p, i) => (i === index ? { ...p, ...part } : p)));
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (step === undefined) return setError('Kaleminizin veya pompanızın doz adımını seçin.');
+    if (automatic === undefined) return setError('Otomatik insülin veren bir sistem kullanıp kullanmadığınızı seçin.');
+    const next: DoseSettings = {
+      periods: periods.map((p) => ({ from: p.from, gramsPerUnit: parseNumber(p.grams), mgDlPerUnit: parseNumber(p.factor) })).sort((a, b) => a.from.localeCompare(b.from)),
+      targetMgDl: parseNumber(target), actionHours: parseNumber(hours), stepUnits: step, maxUnits: parseNumber(max), automatic,
+    };
+    const numbers = [...next.periods.flatMap((p) => [p.gramsPerUnit, p.mgDlPerUnit]), next.targetMgDl, next.actionHours, next.maxUnits];
+    if (numbers.some(Number.isNaN)) return setError('Bütün değerleri sayı olarak yazın, örneğin 10 veya 4,5.');
+    if (!Number.isInteger(next.targetMgDl)) return setError('Hedef şekeri tam sayı olarak yazın.');
+    setBusy(true);
+    setError(undefined);
+    saveDoseSettings(next).then(() => onSaved(next), (e: Error) => { setBusy(false); setError(e.message); });
+  };
+  const field = (label: string, value: string, set: (v: string) => void) => (
+    <label>{label}<input value={value} inputMode="decimal" autoComplete="off" required onChange={(e) => set(e.target.value)} /></label>
+  );
+  return (
+    <form onSubmit={submit}>
+      <p>Pompanızda, doz hesaplayıcınızda veya tedavi planınızda yazan kendi değerlerinizi girin. Rapordaki örüntüler, oranın hangi saatte gözden geçirileceğini gösterir.</p>
+      {periods.map((p, i) => (
+        <fieldset key={i} className="panel">
+          <legend>{p.from || '--:--'} itibarıyla</legend>
+          <div className="when">
+            {i > 0 && <label>Başlangıç saati<input type="time" required value={p.from} onChange={(e) => edit(i, { from: e.target.value })} /></label>}
+            {field('1 ünite kaç g karbonhidratı karşılar?', p.grams, (grams) => edit(i, { grams }))}
+            {field('1 ünite şekeri kaç mg/dL düşürür?', p.factor, (factor) => edit(i, { factor }))}
+          </div>
+          {i > 0 && <button type="button" onClick={() => setPeriods(periods.filter((_, n) => n !== i))}>Dilimi kaldır</button>}
+        </fieldset>
+      ))}
+      {periods.length < 12 && <button type="button" onClick={() => setPeriods([...periods, { from: '', grams: '', factor: '' }])}>Saat dilimi ekle</button>}
+      <div className="when">
+        {field('Hedef şeker (mg/dL)', target, setTarget)}
+        {field('İnsülinin etki süresi (saat)', hours, setHours)}
+        {field('Tek seferde en yüksek doz (ünite)', max, setMax)}
+      </div>
+      <p className="meta">Etki süresi en az 4 saat olabilir; kısa girilen süre etkisi süren insülini gizler ve dozların üst üste binmesine yol açar.</p>
+      <div role="group" aria-label="Doz adımı">
+        <p className="group-title">Doz adımı (ünite)</p>
+        <div className="segments">{[0.05, 0.1, 0.5, 1].map((n) => <button key={n} type="button" aria-pressed={step === n} onClick={() => setStep(n)}>{formatNumber(n)}</button>)}</div>
+      </div>
+      <div role="group" aria-label="Otomatik insülin sistemi">
+        <p className="group-title">İnsülini kendisi ayarlayan bir sistem (Loop, kapalı döngü) kullanıyor musunuz?</p>
+        <div className="segments">
+          <button type="button" aria-pressed={automatic === true} onClick={() => setAutomatic(true)}>Evet</button>
+          <button type="button" aria-pressed={automatic === false} onClick={() => setAutomatic(false)}>Hayır</button>
+        </div>
+        {automatic && <p className="meta">Bu durumda doz rakamı verilmez: sistemin verdiği ve kıstığı insülin burada tam bilinmez. Durum önerileri çalışır.</p>}
+      </div>
+      {error && <p role="alert" className="banner">{error}</p>}
+      <button type="submit" className="primary" disabled={busy}>Ayarları kaydet</button>
+      <button type="button" onClick={onCancel}>Vazgeç</button>
+    </form>
+  );
+}

@@ -158,7 +158,7 @@ internal fun Disconnect(model: DayViewModel) {
 
 /** Miktarın büyük yazıldığı kart; alt çizginin rengi kaydın türünü gösterir. */
 @Composable
-private fun BigField(label: String, value: String, unit: String, color: Color, enabled: Boolean, keyboard: KeyboardType, note: String, onChange: (String) -> Unit) =
+internal fun BigField(label: String, value: String, unit: String, color: Color, enabled: Boolean, keyboard: KeyboardType, note: String, onChange: (String) -> Unit) =
     Panel(padding = PaddingValues(20.dp)) {
         Text(label, Modifier.semantics { hideFromAccessibility() }, style = Type.label)
         Row(Modifier.padding(top = 6.dp).heightIn(min = 76.dp), Arrangement.spacedBy(10.dp)) {
@@ -175,7 +175,7 @@ private fun BigField(label: String, value: String, unit: String, color: Color, e
 
 /** Giriş alanı gibi görünen, dokununca seçici açan düğme. */
 @Composable
-private fun PickField(label: String, value: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) =
+internal fun PickField(label: String, value: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) =
     Column(modifier.clickable(enabled, role = Role.Button, onClick = onClick), Arrangement.spacedBy(6.dp)) {
         Text(label, style = Type.label)
         Box(

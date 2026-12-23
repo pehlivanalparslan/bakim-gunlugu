@@ -67,7 +67,10 @@ class DayViewModel(
     /** Açık formun hatası. */
     var message by mutableStateOf<String?>(null)
         private set
-    val formOpen get() = connecting || draft != null || state is DayState.SignedOut
+    /** Şu anki durum önerisi açık. */
+    var advising by mutableStateOf(false)
+        private set
+    val formOpen get() = connecting || draft != null || advising || state is DayState.SignedOut
 
     private var savedId by mutableStateOf<String?>(null)
     private var deleted by mutableStateOf(false)
@@ -206,6 +209,7 @@ class DayViewModel(
         login = null
         diary = sample
         draft = null
+        advising = false
         message = null
         load("today")
         return true
@@ -223,6 +227,16 @@ class DayViewModel(
         clearNotice()
         message = null
         draft = make(view)
+    }
+
+    fun advise() {
+        clearNotice()
+        advising = true
+    }
+
+    fun closeAdvice() {
+        advising = false
+        retry()
     }
 
     fun change(next: EntryDraft) {
