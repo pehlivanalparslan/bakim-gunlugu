@@ -162,6 +162,9 @@ class PersonalDiaryTest {
             browser.send("POST", "session", "{\"password\":\"" + PASSWORD + "\"}");
             assertEquals(10, json.readTree(browser.send("GET", "dose-settings", null).body()).get("maxUnits").asInt());
             assertEquals(6, json.readTree(browser.send("POST", "now", question).body()).get("dose").get("units").asDouble());
+            assertEquals(204, browser.send("PUT", "care/records/" + java.util.UUID.randomUUID(),
+                    "{\"kind\":\"ketone\",\"at\":\"" + CareRules.iso(time) + "\",\"ketoneMmolL\":0.9}").statusCode());
+            assertFalse(json.readTree(browser.send("POST", "now", question).body()).has("dose"), "Bakım'daki keton ölçümü hesabı durdurur");
             var view = json.readValue(browser.send("GET", "days/" + CareRules.day(CareRules.iso(time)), null).body(), DayView.class);
             assertTrue(view.events().stream().noneMatch(e -> "insulin".equals(e.type())), "Hesap kayıt oluşturmaz");
         }
