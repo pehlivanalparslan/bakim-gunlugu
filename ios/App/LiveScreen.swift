@@ -51,11 +51,6 @@ struct LiveScreen: View {
                         Text("Son \(login.vendor.historyHours) saat").textCase(nil)
                     }
                 }
-                if model.readsInsulin {
-                    Section { InsulinSummary(model: model, vendor: login.vendor, now: context.date) } header: {
-                        Text("İnsülin").textCase(nil)
-                    }
-                }
                 Section {
                     Text("Alarm vermez. Sensörün kendi uygulamasını ve takip uygulamasını açık tutun; tedavi kararı için oradaki değere bakın.")
                         .font(.footnote)

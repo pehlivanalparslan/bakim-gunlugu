@@ -130,7 +130,7 @@ class LiveScreenTest {
         val chart = compose.onNode(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange))
         val axis = chart.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange]
         assert(axis.maxValue() > 0 && axis.value() == axis.maxValue())
-        assertEquals(SavedSource(dexcom), store.load())
+        assertEquals(dexcom to 123, store.load()?.let { it.login to it.last?.mgdl })
         // Dosyada hesap ve şifre okunur halde durmaz.
         assertFalse(file.readBytes().decodeToString().let { "ornek" in it || "dogru" in it })
         capture("canli.png")
@@ -256,6 +256,27 @@ class LiveScreenTest {
         compose.onNodeWithContentDescription("Yenile").performClick()
         shows("123")
         assertNull(store.load()?.rejected)
+    }
+
+    @Test fun `kilit ekranı kartı açılır, eksik izni gösterir ve kapanır`() {
+        store.save(SavedSource(dexcom))
+        val real = LiveUpdates.openStore
+        LiveUpdates.openStore = { store }
+        try {
+            val app = org.robolectric.RuntimeEnvironment.getApplication()
+            org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+            start()
+            click("Aç")
+            assert(LiveUpdates.isOn(app))
+            shows("Pil kısıtlaması açık")
+            compose.onNodeWithText("Kısıtlamayı kaldır").performScrollTo()
+            capture("kilit-karti.png")
+            click("Kapat")
+            assertFalse(LiveUpdates.isOn(app))
+            shows("Telefona bakan herkes")
+        } finally {
+            LiveUpdates.openStore = real
+        }
     }
 
     @Test fun `grafik çizgisi veri boşluğunda kesilir`() {

@@ -1,0 +1,321 @@
+package org.bakimgunlugu.app
+
+import android.app.TimePickerDialog
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import java.time.Duration
+import java.time.LocalTime
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.bakimgunlugu.core.DiaryException
+import org.bakimgunlugu.core.DoseSettings
+import org.bakimgunlugu.core.NowAdvice
+import org.bakimgunlugu.core.NowQuestion
+import org.bakimgunlugu.core.formatAge
+import org.bakimgunlugu.core.formatNumber
+import org.bakimgunlugu.core.formatTime
+import org.bakimgunlugu.core.formatUnits
+import org.bakimgunlugu.core.instantOf
+import org.bakimgunlugu.core.parseNumber
+import org.bakimgunlugu.core.trendText
+
+private val ketoneOptions = listOf("none" to "Yok", "present" to "Var", "unknown" to "Ölçmedim")
+private val steps = listOf(0.05, 0.1, 0.5, 1.0)
+
+/** Şu anki duruma göre öneri ve kişinin kendi ayarlarıyla doz hesabı. Hesap kaydedilmez, hiçbir cihaza gönderilmez. */
+@Composable
+internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
+    val scope = rememberCoroutineScope()
+    var settings by remember { mutableStateOf<DoseSettings?>(null) }
+    var settingsKnown by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    var advice by remember { mutableStateOf<NowAdvice?>(null) }
+    /** Gösterilen öneri, girilen değerlerle yapılmış hesaptır. */
+    var calculated by remember { mutableStateOf(false) }
+    var carbs by remember { mutableStateOf("") }
+    var complete by remember { mutableStateOf(false) }
+    var ketones by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var job by remember { mutableStateOf<Job?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var calculating by remember { mutableStateOf(false) }
+
+    // Yalnız son sorunun yanıtı gösterilir.
+    fun ask(question: NowQuestion, dose: Boolean) {
+        job?.cancel()
+        busy = true
+        calculating = dose
+        error = null
+        calculated = false
+        job = scope.launch {
+            try {
+                if (!settingsKnown) {
+                    settings = model.request { it.doseSettings() }
+                    settingsKnown = true
+                }
+                advice = model.request { it.now(question) }
+                calculated = dose
+            } catch (e: DiaryException) {
+                advice = null
+                error = e.message
+            }
+            busy = false
+        }
+    }
+    /** Girdi değişince eski sonuç ve bekleyen hesap kalkar; durumun kendiliğinden yenilenmesi sürer. */
+    fun changed() {
+        calculated = false
+        error = null
+        if (busy && calculating) {
+            job?.cancel()
+            busy = false
+        }
+    }
+    LaunchedEffect(Unit) { ask(NowQuestion(), false) }
+    // Ölçüm eskiyince rakam ekranda kalmaz. Örnek kipte saat ilerlemez.
+    LaunchedEffect(advice, calculated) {
+        val shown = advice ?: return@LaunchedEffect
+        if (!model.personal) return@LaunchedEffect
+        val dose = shown.dose
+        delay(when {
+            !calculated -> 60_000L
+            dose == null -> 300_000L
+            else -> Duration.between(instantOf(shown.now), instantOf(dose.validUntil)).toMillis().coerceAtLeast(1_000)
+        })
+        ask(NowQuestion(), false)
+    }
+
+    if (editing) {
+        SettingsForm(settings, model, modifier, onClose = { editing = false }) {
+            settings = it
+            editing = false
+            ask(NowQuestion(), false)
+        }
+        return
+    }
+    BackHandler(onBack = model::closeAdvice)
+    val current = advice
+    val ready = current != null && !current.low && settings != null
+    FormPage(modifier, "Şimdi ne yapmalı?", true, model::closeAdvice, actions = {
+        Problem(error)
+        when {
+            current == null && !busy -> MainButton("Yeniden dene") { ask(NowQuestion(), false) }
+            ready -> MainButton(if (busy) "Hesaplanıyor…" else "Hesapla", !busy) {
+                val amount = parseNumber(carbs)
+                if (carbs.isNotBlank() && amount == null) error = "Karbonhidratı sayı olarak yazın, örneğin 45. Yemeyecekseniz boş bırakın."
+                else ask(NowQuestion(amount, complete, ketones), true)
+            }
+        }
+    }) {
+        if (!model.personal) Small("Örnek kip: değerler sentetiktir, gerçek karar için kullanmayın.")
+        if (current == null) {
+            if (busy) Text("Yükleniyor…", color = Tint.muted)
+            return@FormPage
+        }
+        // Sonuç, düğmeye basınca görünsün diye en üsttedir.
+        if (calculated) Result(current)
+        State(current)
+        if (current.low) return@FormPage
+        if (settings == null) {
+            Panel {
+                Heading("Doz hesabı", style = Type.section)
+                Text("Karbonhidrat oranınızı, düzeltme faktörünüzü, hedefinizi ve insülin etki sürenizi bir kez girin. Uygulama bu değerleri tahmin etmez.",
+                    Modifier.padding(vertical = 10.dp))
+                SecondButton("Doz ayarlarımı gir") { editing = true }
+            }
+            return@FormPage
+        }
+        BigField("Şimdi yiyeceğim karbonhidrat", carbs, "gram", Tint.meal, true, KeyboardType.Decimal, "Yemeyecekseniz boş bırakın; yalnız düzeltme hesaplanır.") {
+            carbs = it
+            changed()
+        }
+        if ((current.glucose?.mgDl ?: 0) > 250) Labelled("Keton") {
+            Choice(ketoneOptions, ketoneOptions.firstOrNull { it.first == ketones }, { it!!.second }) {
+                ketones = it!!.first
+                changed()
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().toggleable(complete, role = Role.Checkbox) {
+                complete = it
+                changed()
+            }.heightIn(min = 48.dp),
+            gap, Alignment.CenterVertically,
+        ) {
+            Checkbox(complete, onCheckedChange = null)
+            Text("Son ${formatNumber(settings!!.actionHours)} saatte verilen bütün hızlı etkili dozlar (kalem ve pompa) günlükte", style = Type.label)
+        }
+        SecondButton("Doz ayarlarımı değiştir") { editing = true }
+    }
+}
+
+@Composable
+private fun State(advice: NowAdvice) = Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(CardShape).background(Tint.surface)) {
+    val color = when (advice.level) {
+        "VERY_LOW" -> Tint.rangeVeryLow
+        "LOW", "FALLING" -> Tint.rangeLow
+        "IN_RANGE" -> Tint.glucose
+        "HIGH" -> Tint.rangeHigh
+        "VERY_HIGH" -> Tint.rangeVeryHigh
+        else -> Tint.muted
+    }
+    Box(Modifier.width(6.dp).fillMaxHeight().background(color))
+    Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
+        advice.glucose?.let {
+            val age = Duration.between(instantOf(it.at), instantOf(advice.now)).toMinutes()
+            Column(Modifier.semantics(mergeDescendants = true) {}) {
+                Text("${it.mgDl} mg/dL", color = if (advice.level == "UNKNOWN") Tint.muted else Tint.text, style = Type.compare)
+                Small("${formatTime(it.at)}, ${formatAge(age)}, ${trendText(it.changePerMinute)}, ${it.source}")
+            }
+        }
+        Heading(advice.title, style = Type.section)
+        Text(advice.action)
+        Small("Etkisi süren insülin: " + (advice.activeUnits?.let { "${formatUnits(it)} (günlükteki kayıtlara göre)" } ?: "bilinmiyor, belirsiz kayıt var"))
+    }
+}
+
+@Composable
+private fun Result(advice: NowAdvice) {
+    val dose = advice.dose
+    if (dose == null) {
+        Notice {
+            NoticeText("Doz rakamı verilmiyor", strong = true)
+            advice.noDose.forEach { NoticeText("• $it") }
+        }
+        return
+    }
+    Panel(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+        Heading("Ayarlarınıza göre hesap", style = Type.section)
+        Text(formatUnits(dose.units), Modifier.padding(vertical = 6.dp), style = Type.total)
+        dose.steps.forEach { Text(it, Modifier.padding(bottom = 4.dp)) }
+        advice.notes.forEach { Text("• $it", Modifier.padding(top = 6.dp), style = Type.label.copy(fontWeight = null)) }
+        Small("${formatTime(dose.validUntil)} saatine kadar geçerli. Karar sizin; hiçbir cihaza gönderilmez ve günlüğe yazılmaz. Dozu verdiyseniz kaydını ekleyin.",
+            Modifier.padding(top = 10.dp))
+    }
+}
+
+@Composable
+private fun Labelled(title: String, content: @Composable ColumnScope.() -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Text(title, style = Type.label)
+    content()
+}
+
+private data class PeriodDraft(val from: String?, val grams: String = "", val factor: String = "")
+
+@Composable
+private fun SettingsForm(saved: DoseSettings?, model: DayViewModel, modifier: Modifier, onClose: () -> Unit, onSaved: (DoseSettings) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val periods = remember {
+        mutableStateListOf<PeriodDraft>().apply {
+            addAll(saved?.periods?.map { PeriodDraft(it.from, formatNumber(it.gramsPerUnit), formatNumber(it.mgDlPerUnit)) } ?: listOf(PeriodDraft("00:00")))
+        }
+    }
+    var target by remember { mutableStateOf(saved?.targetMgDl?.toString().orEmpty()) }
+    var hours by remember { mutableStateOf(saved?.actionHours?.let(::formatNumber).orEmpty()) }
+    var max by remember { mutableStateOf(saved?.maxUnits?.let(::formatNumber).orEmpty()) }
+    var step by remember { mutableStateOf(saved?.stepUnits) }
+    var automatic by remember { mutableStateOf(saved?.automatic) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    /** Eksik değer varsa neden yazılır ve null döner. */
+    fun read(): DoseSettings? {
+        val rows = periods.map {
+            DoseSettings.Period(
+                it.from ?: return null.also { error = "Her dilimin başlangıç saatini seçin." },
+                parseNumber(it.grams) ?: return null.also { error = NUMBERS }, parseNumber(it.factor) ?: return null.also { error = NUMBERS },
+            )
+        }
+        return DoseSettings(
+            rows.sortedBy { it.from },
+            target.trim().toIntOrNull() ?: return null.also { error = "Hedef şekeri tam sayı olarak yazın." },
+            parseNumber(hours) ?: return null.also { error = NUMBERS },
+            step ?: return null.also { error = "Kaleminizin veya pompanızın doz adımını seçin." },
+            parseNumber(max) ?: return null.also { error = NUMBERS },
+            automatic ?: return null.also { error = "Otomatik insülin veren bir sistem kullanıp kullanmadığınızı seçin." },
+        )
+    }
+
+    BackHandler { if (!busy) onClose() }
+    FormPage(modifier, "Doz ayarlarım", !busy, onClose, actions = {
+        Problem(error)
+        MainButton(if (busy) "Gönderiliyor…" else "Ayarları kaydet", !busy) {
+            error = null
+            val next = read() ?: return@MainButton
+            busy = true
+            scope.launch {
+                try {
+                    model.request { it.saveDoseSettings(next) }
+                    onSaved(next)
+                } catch (e: DiaryException) {
+                    error = e.message
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }) {
+        Text("Pompanızda, doz hesaplayıcınızda veya tedavi planınızda yazan kendi değerlerinizi girin. Rapordaki örüntüler, oranın hangi saatte gözden geçirileceğini gösterir.")
+        periods.forEachIndexed { i, p ->
+            Panel {
+                Column(verticalArrangement = gap) {
+                    Heading("${p.from ?: "Yeni dilim"}${if (p.from == null) "" else " itibarıyla"}", style = Type.section)
+                    if (i > 0) PickField("Başlangıç saati", p.from ?: "Saat seçin", !busy, Modifier) {
+                        val time = p.from?.let(LocalTime::parse) ?: LocalTime.NOON
+                        TimePickerDialog(context, { _, hour, minute -> periods[i] = periods[i].copy(from = "%02d:%02d".format(hour, minute)) }, time.hour, time.minute, true).show()
+                    }
+                    Field("1 ünite kaç g karbonhidratı karşılar?", p.grams, !busy, KeyboardType.Decimal) { periods[i] = p.copy(grams = it) }
+                    Field("1 ünite şekeri kaç mg/dL düşürür?", p.factor, !busy, KeyboardType.Decimal) { periods[i] = p.copy(factor = it) }
+                    if (i > 0) SecondButton("Dilimi kaldır", !busy) { periods.removeAt(i) }
+                }
+            }
+        }
+        if (periods.size < 12) SecondButton("Saat dilimi ekle", !busy) { periods += PeriodDraft(null) }
+        Field("Hedef şeker (mg/dL)", target, !busy, KeyboardType.Number) { target = it }
+        Field("İnsülinin etki süresi (saat)", hours, !busy, KeyboardType.Decimal) { hours = it }
+        Small("En az 4 saat olabilir; kısa girilen süre etkisi süren insülini gizler ve dozların üst üste binmesine yol açar.")
+        Field("Tek seferde en yüksek doz (ünite)", max, !busy, KeyboardType.Decimal) { max = it }
+        Labelled("Doz adımı (ünite)") { Choice(steps, step, { formatNumber(it!!) }, enabled = !busy) { step = it } }
+        Labelled("İnsülini kendisi ayarlayan bir sistem (Loop, kapalı döngü) kullanıyor musunuz?") {
+            Choice(listOf(true, false), automatic, { if (it!!) "Evet" else "Hayır" }, enabled = !busy) { automatic = it }
+            if (automatic == true) Small("Bu durumda doz rakamı verilmez: sistemin verdiği ve kıstığı insülin burada tam bilinmez. Durum önerileri çalışır.")
+        }
+    }
+}
+
+private const val NUMBERS = "Bütün değerleri sayı olarak yazın, örneğin 10 veya 4,5."

@@ -34,7 +34,7 @@ export function EntryForm({ personal, event, day, today: viewToday, now: viewNow
     else dialog.setAttribute('open', '');
   }, []);
 
-  const run = (action: Promise<void>, done: () => void) => {
+  const run = (action: Promise<unknown>, done: () => void) => {
     setBusy(true);
     setError(undefined);
     action.then(done, (e: Error) => { setBusy(false); setError(e.message); });
@@ -121,7 +121,7 @@ export function EntryForm({ personal, event, day, today: viewToday, now: viewNow
 }
 
 /** crypto.randomUUID yalnız https ve localhost'ta vardır; aynı biçim elle kurulur. */
-function newId() {
+export function newId() {
   const b = crypto.getRandomValues(new Uint8Array(16));
   b[6] = (b[6] & 0x0f) | 0x40;
   b[8] = (b[8] & 0x3f) | 0x80;

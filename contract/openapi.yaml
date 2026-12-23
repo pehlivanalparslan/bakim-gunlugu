@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Bakım Günlüğü örnek API
-  version: 1.3.0
+  version: 1.4.0
   description: >
     Kullanıcı elle öğün, şeker ve bolus kaydı ekleyebilir, "ayrı doz" onayı verebilir. Örnek kipte sentetik veri ve sabit
     saat vardır, giriş yoktur; gerçek sağlık verisiyle kullanılmaz. Kişisel kipte gerçek saat kullanılır; /session ve
@@ -47,6 +47,51 @@ paths:
       summary: Elle girilen kaydı kalıcı olarak siler
       responses:
         "204": { description: Kayıt yok }
+  /api/v1/care:
+    get:
+      summary: Bakım bölümü; cihaz süreleri, stok, keton adımları, kontroller, acil durum kartı ve yapılacaklar
+      description: Süre, stok ve eşik kuralları ile Türkçe metinler yalnız sunucudadır; istemciler gösterir.
+      responses:
+        "200": { description: Bakım görünümü, content: { application/json: { schema: { $ref: "#/components/schemas/CareView" } } } }
+  /api/v1/care/records/{id}:
+    parameters:
+      - { name: id, in: path, required: true, description: İstemcinin ürettiği UUID, schema: { type: string, format: uuid } }
+    put:
+      summary: Kaydı ekler veya aynı kimlikli kaydı düzeltir
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CareInput" } } } }
+      responses:
+        "204": { description: Kaydedildi }
+        "400": { description: Geçersiz kayıt; nedeni detail alanındadır }
+    delete:
+      summary: Kaydı kalıcı olarak siler
+      responses:
+        "204": { description: Kayıt yok }
+  /api/v1/care/card:
+    put:
+      summary: Acil durum kartının tamamını değiştirir
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CareCard" } } } }
+      responses:
+        "204": { description: Kaydedildi }
+        "400": { description: Geçersiz kart }
+  /api/v1/care/exercise-check:
+    post:
+      summary: Egzersize başlamadan önceki durum için yapılacaklar; hiçbir şey saklamaz
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [glucoseMgDl, falling, severeLow, loop]
+              properties:
+                glucoseMgDl: { type: integer, minimum: 20, maximum: 600 }
+                ketoneMmolL: { type: number, minimum: 0, maximum: 10, description: Ölçülmediyse gönderilmez }
+                falling: { type: boolean }
+                severeLow: { type: boolean, description: Son 24 saatte ağır düşük şeker }
+                loop: { type: boolean, description: Pompa otomatik modda }
+      responses:
+        "200": { description: Yapılacaklar, content: { application/json: { schema: { $ref: "#/components/schemas/Advice" } } } }
+        "400": { description: Geçersiz değer }
   /api/v1/glucose:
     put:
       summary: Sensör ölçümlerini ekler (yalnız kişisel kip); aynı kaynak ve zamandaki ölçüm yinelenmez, listede olmayan ölçüm silinmez
@@ -87,6 +132,26 @@ paths:
       responses:
         "204": { description: Kaydedildi }
         "400": { description: Sınır dışında }
+  /api/v1/now:
+    post:
+      summary: Şu anki duruma göre öneri ve kişinin kendi ayarlarından doz hesabı
+      description: "Hesap kaydedilmez, hiçbir cihaza gönderilmez. Güvenle hesaplanamıyorsa dose yoktur, nedenleri noDose içindedir."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NowQuestion" } } } }
+      responses:
+        "200": { description: Öneri, content: { application/json: { schema: { $ref: "#/components/schemas/NowAdvice" } } } }
+        "400": { description: Sınır dışında }
+  /api/v1/dose-settings:
+    get:
+      summary: Kişinin girdiği doz hesabı değerleri
+      responses:
+        "200": { description: Ayarlar, content: { application/json: { schema: { $ref: "#/components/schemas/DoseSettings" } } } }
+        "204": { description: Henüz girilmedi }
+    put:
+      summary: Doz hesabı değerlerini kaydeder
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/DoseSettings" } } } }
+      responses:
+        "204": { description: Kaydedildi }
+        "400": { description: Eksik veya sınır dışında }
   /api/v1/reports/{days}:
     get:
       summary: Bugün dahil son günlerin sensör raporu
@@ -147,6 +212,59 @@ paths:
         "429": { description: Çok fazla yanlış deneme }
 components:
   schemas:
+    CareInput:
+      type: object
+      required: [kind, at]
+      description: >
+        Türe göre alanlar. change: item, lastsDays, isteğe bağlı site. ketone: ketoneMmolL, isteğe bağlı vomiting. exercise: name, minutes.
+        checkup: test, everyMonths, yalnız hba1c için isteğe bağlı valuePercent. supply: name, count, isteğe bağlı item ve expires. Başka alan kabul edilmez.
+      properties:
+        kind: { enum: [change, ketone, exercise, checkup, supply] }
+        at: { type: string, format: date-time, description: "Gelecekte olamaz. supply için sayım zamanıdır; item'ın sonraki her değişimi stoktan bir adet düşer" }
+        item: { enum: [sensor, set, reservoir, battery] }
+        lastsDays: { type: integer, minimum: 1, maximum: 365 }
+        site: { enum: [abdomenLeft, abdomenRight, thighLeft, thighRight, armLeft, armRight, buttockLeft, buttockRight], description: Yalnız sensor ve set }
+        ketoneMmolL: { type: number, minimum: 0, maximum: 10 }
+        vomiting: { type: boolean }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        minutes: { type: integer, minimum: 1, maximum: 1440 }
+        test: { enum: [hba1c, kidney, nerve, thyroid, celiac, eye, lipid] }
+        everyMonths: { type: integer, minimum: 1, maximum: 120 }
+        valuePercent: { type: number, minimum: 3, maximum: 20 }
+        count: { type: integer, minimum: 0, maximum: 10000 }
+        expires: { type: string, format: date }
+    CareCard:
+      type: object
+      properties:
+        name: { type: string, maxLength: 100 }
+        weightKg: { type: number, minimum: 2, maximum: 300 }
+        devices: { type: string, maxLength: 500 }
+        glucagon: { type: string, maxLength: 500 }
+        notes: { type: string, maxLength: 500 }
+        contacts: { type: array, maxItems: 5, items: { type: object, required: [name, phone], properties: { name: { type: string }, phone: { type: string } } } }
+    Advice:
+      type: object
+      required: [level, title, steps]
+      properties:
+        level: { enum: [ok, caution, stop, emergency] }
+        title: { type: string }
+        steps: { type: array, items: { type: string } }
+    CareView:
+      type: object
+      required: [now, todos, devices, sites, supplies, checkups, card, records]
+      description: Örneği contract/expected/care.json dosyasındadır. Olmayan alan "bilinmiyor" demektir.
+      properties:
+        now: { type: string, format: date-time }
+        todos: { type: array, description: Önem sırasında, items: { type: object, properties: { level: { enum: [caution, stop, emergency] }, text: { type: string } } } }
+        devices: { type: array, items: { type: object, properties: { item: { type: string }, recordId: { type: string }, changedAt: { type: string }, dueAt: { type: string }, site: { type: string }, status: { enum: [ok, soon, due, unrecorded] } } } }
+        sites: { type: array, items: { type: object, properties: { site: { type: string }, lastUsedAt: { type: string } } } }
+        nextSite: { type: string, description: Kullanılmış bölgelerden en uzun süredir dinleneni }
+        supplies: { type: array, items: { type: object, properties: { recordId: { type: string }, name: { type: string }, item: { type: string }, remaining: { type: integer }, daysLeft: { type: integer }, expires: { type: string, format: date }, status: { enum: [ok, low, out, expiring, expired] } } } }
+        checkups: { type: array, items: { type: object, properties: { test: { type: string }, everyMonths: { type: integer }, recordId: { type: string }, last: { type: string, format: date }, next: { type: string, format: date }, valuePercent: { type: number }, status: { enum: [ok, soon, due, unrecorded] } } } }
+        ketone: { type: object, description: Son 24 saatteki son ölçüm, properties: { recordId: { type: string }, at: { type: string }, ketoneMmolL: { type: number }, remeasureDue: { type: boolean }, advice: { $ref: "#/components/schemas/Advice" } } }
+        lowWatchUntil: { type: string, format: date-time, description: Egzersiz sonrası geç düşüklük izleme sonu }
+        card: { type: object, properties: { card: { $ref: "#/components/schemas/CareCard" }, sections: { type: array, items: { type: object, properties: { title: { type: string }, steps: { type: array, items: { type: string } } } } } } }
+        records: { type: array, description: En yeni önce, items: { allOf: [{ $ref: "#/components/schemas/CareInput" }, { type: object, properties: { id: { type: string }, editable: { type: boolean } } }] } }
     Entry:
       description: "Uygulanmış veya ölçülmüş değer; öneri değildir. effectiveAt gelecekte (DayView.now sonrasında) olamaz. Türün alanları dışındaki alanlar kabul edilmez."
       oneOf:
@@ -179,6 +297,69 @@ components:
         lowMgDl: { type: integer, minimum: 60, maximum: 110, description: Aralığa dahil }
         highMgDl: { type: integer, minimum: 120, maximum: 240, description: Aralığa dahil }
         goalPercent: { type: integer, minimum: 10, maximum: 100, description: Ölçülen sürenin aralıkta geçmesi istenen en az payı }
+    DoseSettings:
+      type: object
+      description: Varsayılan değer yoktur; hepsini kişi girer.
+      required: [periods, targetMgDl, actionHours, stepUnits, maxUnits, automatic]
+      properties:
+        periods:
+          type: array
+          minItems: 1
+          maxItems: 12
+          description: Saat sırasında; ilki 00:00'da başlar
+          items:
+            type: object
+            required: [from, gramsPerUnit, mgDlPerUnit]
+            properties:
+              from: { type: string, pattern: '^\d{2}:\d{2}$' }
+              gramsPerUnit: { type: number, minimum: 1, maximum: 150, description: 1 ünitenin karşıladığı karbonhidrat }
+              mgDlPerUnit: { type: number, minimum: 5, maximum: 400, description: 1 ünitenin düşürdüğü şeker }
+        targetMgDl: { type: integer, minimum: 80, maximum: 180 }
+        actionHours: { type: number, minimum: 4, maximum: 8, description: İnsülinin etki süresi }
+        stepUnits: { type: number, enum: [0.05, 0.1, 0.5, 1] }
+        maxUnits: { type: number, minimum: 0.5, maximum: 50 }
+        automatic: { type: boolean, description: İnsülini kendisi ayarlayan bir sistem kullanılıyor; doğruysa doz hesaplanmaz }
+    NowQuestion:
+      type: object
+      properties:
+        carbsG: { type: number, minimum: 0, maximum: 300, description: Şimdi yenecek karbonhidrat }
+        dosesComplete: { type: boolean, description: Kişi son saatlerdeki bütün dozların günlükte olduğunu onayladı; onaylamadıysa doz hesaplanmaz }
+        ketones: { type: string, enum: [none, present, unknown] }
+    NowAdvice:
+      type: object
+      required: [now, level, title, action, activeDoses, noDose, notes]
+      properties:
+        now: { type: string, format: date-time }
+        glucose:
+          type: object
+          required: [mgDl, at, source]
+          properties:
+            mgDl: { type: integer }
+            at: { type: string, format: date-time }
+            source: { type: string }
+            changePerMinute: { type: number, description: Son 20 dakikanın eğimi; bilinmiyorsa yoktur }
+        level: { type: string, enum: [UNKNOWN, VERY_LOW, LOW, FALLING, IN_RANGE, HIGH, VERY_HIGH] }
+        title: { type: string }
+        action: { type: string }
+        activeUnits: { type: number, description: Etkisi süren insülin; belirsiz kayıt varsa yoktur, sıfır değildir }
+        activeDoses:
+          type: array
+          items:
+            type: object
+            required: [at, units, remainingUnits]
+            properties: { at: { type: string, format: date-time }, units: { type: number }, remainingUnits: { type: number } }
+        dose:
+          type: object
+          required: [units, mealUnits, correctionUnits, activeSubtracted, steps, validUntil]
+          properties:
+            units: { type: number }
+            mealUnits: { type: number }
+            correctionUnits: { type: number }
+            activeSubtracted: { type: number }
+            steps: { type: array, items: { type: string }, description: Hesabın gösterilecek adımları }
+            validUntil: { type: string, format: date-time, description: Bundan sonra gösterilmez }
+        noDose: { type: array, items: { type: string }, description: Doz hesaplanmamasının nedenleri }
+        notes: { type: array, items: { type: string } }
     Report:
       type: object
       description: "Yüzdeler ölçülen süreye göredir. Ölçüm yoksa ilgili alan bulunmaz; sıfır değildir."

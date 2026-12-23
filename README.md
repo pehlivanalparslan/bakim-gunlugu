@@ -1,7 +1,8 @@
 # Bakım Günlüğü
 
-Tip 1 diyabet için günlük ekranı, iOS ve Android'de canlı şeker değeri. Cihaza komut göndermez, alarm vermez,
-doz veya ayar değeri hesaplamaz; [rapor](#rapor) yalnız hangi ayarın hangi yönde gözden geçirileceğini söyler. Arka uç varsayılan olarak **yalnız sentetik veri** içindir ve
+Tip 1 diyabet için günlük ekranı, iOS ve Android'de canlı şeker değeri. Cihaza komut göndermez, alarm vermez.
+[Rapor](#rapor) hangi ayarın hangi yönde gözden geçirileceğini söyler, yeni ayar değeri üretmez.
+[Doz hesabı](#şimdi-ne-yapmalı) yalnız kişinin kendi girdiği değerlerle yapılır. Arka uç varsayılan olarak **yalnız sentetik veri** içindir ve
 giriş istemez; gerçek kayıtlar için şifreli [kişisel günlük](#kişisel-günlük) kipi vardır.
 
 | Klasör | İçerik |
@@ -28,6 +29,20 @@ Kullanıcı kaydı açıp ayrı doz olarak onaylarsa sayılır; onay geri alına
 
 Web'den öğün, parmak ucu şekeri ve hızlı etkili doz (bolus) elle girilebilir. Bu komut **örnek kipi** açar:
 sentetik veri, sabit saat (23 Aralık 2026 14:00) ve giriş yoktur. Gerçek sağlık verisi girmeyin.
+
+### Bakım bölümü
+
+Web'deki ve Android'deki "Bakım" sekmesi günlükten ayrıdır ve iki kipte de çalışır. Kayıtlar aynı anahtarla şifrelenip saklanır.
+
+- **Sensör ve pompa:** sensör, set, rezervuar ve pil değişimi; süresi dolunca uyarı satırı; en uzun süredir dinlenen vücut bölgesi.
+- **Malzeme:** kalan adet ve son kullanma tarihi. Kaydedilen her değişim, bağlı stoktan bir adet düşer.
+- **Hastalık ve keton, egzersiz öncesi kontrol:** ISPAD ve Sağlık Bakanlığı rehberlerindeki eşiklerle yapılacaklar. İnsülin dozu
+  yazmaz. Eşikler ve kaynakları `CareAdvice.java` dosyasındadır; uygulamaya özgü bir klinik onay yoktur.
+- **Düzenli kontroller:** HbA1c, tiroit, çölyak, göz ve diğerlerinin sonraki tarihi.
+- **Acil durum ve okul kartı:** kiloya göre şeker miktarı, adımlar ve telefonlar; web'de yazdırılabilir, Android'de
+  numaraya dokununca arama ekranı açılır.
+
+Uyarılar yalnız ekran açıkken görünür; telefona bildirim gitmez.
 
 ### Kişisel günlük
 
@@ -59,6 +74,22 @@ dağılım, önceki dönemle karşılaştırma ve öneriler. Hedef aralık deği
   "Verileri kişisel günlüğe kaydet" açıkken, uygulama açık ve bilgisayar aynı ağdayken gönderir. Kaynaklar yalnız son 12–24 saati
   verdiği için uygulama günde en az iki kez açılmalıdır; Nightscout'tan son 90 gün bir kez alınır. iOS uygulaması henüz göndermiyor.
 - Örnek kipte yaklaşık altı aylık sentetik geçmiş vardır.
+
+### Şimdi ne yapmalı?
+
+Web'de ve Android'de bugünün günlüğündeki düğme, son şekere, yönüne ve etkisi süren insüline göre ne yapılacağını yazar.
+Kişi karbonhidrat oranını, düzeltme faktörünü, hedefini, insülin etki süresini, doz adımını ve en yüksek dozu girerse doz da hesaplanır.
+
+- Hesap (`NowAdvice.java`): karbonhidrat ÷ oran + (şeker − hedef) ÷ düzeltme faktörü − etkisi süren insülin; adıma aşağı yuvarlanır ve adımları gösterilir.
+  Aralıktaki şekere yalnız düzeltme için insülin hesaplanmaz; şeker düşerken düzeltme eklenmez.
+- Etkisi süren insülin, Loop'un üstel eğrisiyle (en etkili an 75. dakika) hesaplanır. Önce düzeltmeden düşülür; son 3 saatte öğün kaydı yoksa
+  veya şeker düşüyorsa yeni öğünden de düşülür.
+- **Rakam verilmez, nedeni yazılır:** ayarlar eksikse; son ölçüm 10 dakikadan eskiyse; şeker düşükse, son 15 dakikada düşük ölçüldüyse, hızlı
+  düşüyorsa veya yarım saatte 70'in altına inecekse; keton varsa (Bakım bölümünde son 24 saatin son ölçümü 0,6 mmol/L veya üstündeyse ya da kusma işaretliyse de); son saatlerde miktarı bilinmeyen, teyit bekleyen veya olası kopya doz varsa; kişi bütün
+  dozların günlükte olduğunu onaylamadıysa; insülini kendisi ayarlayan bir sistem çalışıyorsa; sonuç en yüksek dozu aşıyorsa.
+- Hesap kaydedilmez ve hiçbir cihaza gönderilmez. Ayarlar günlükteki kayıtlar gibi şifreli saklanır.
+- Düşük şeker önerisi ADA 2026 (15 g, 15 dakika sonra yeniden ölçüm; otomatik sistemlerde 5–10 g) ve Sağlık Bakanlığı okul rehberine dayanır.
+- Hesap klinik olarak doğrulanmamıştır.
 
 ### Android'den kişisel günlük
 
@@ -105,9 +136,25 @@ Simülatör `localhost:8080` adresini kullanır.
 bilgisi bizim arka uca gitmez. Ölçümler yalnız kişi açarsa kendi [kişisel günlüğüne](#rapor) kaydedilir. Giriş bilgisi iOS'ta
 anahtar zincirinde, Android'de anahtarı Android Keystore'da duran şifreli bir dosyada saklanır.
 
-Uygulama açıkken yeni ölçüm yaklaşık 5 dakikada bir gelir. Kilit ekranı bileşeni yalnız iOS'ta vardır; kendisi yenilenir, ama
-sıklığına iOS karar verir ve değer gecikebilir; bu yüzden ölçüm saatini yazar, 15 dakikadan eski değeri
-"Güncel değil" olarak gösterir.
+Uygulama açıkken yeni ölçüm yaklaşık 5 dakikada bir gelir. Uygulama kapalıyken de değer görünür: iOS'ta kilit ekranı
+bileşeniyle, Android'de kilit ekranı bildirimi ve bileşenle. Hepsi ölçüm saatini yazar ve 15 dakikadan eski değeri
+"Güncel değil" olarak gösterir. iOS'ta yenilenme sıklığına sistem karar verir, değer gecikebilir.
+
+### Android'de kilit ekranı ve arka plan
+
+"Canlı" sekmesindeki "Kilit ekranında göster" kartından açılır. Bir ön plan hizmeti her ölçüm beklendiğinde telefonu
+uyandırıp kaynağa sorar; elle yenilemek gerekmez. Değer kilit ekranı bildiriminde, durum çubuğunda ve ana ekran
+bileşeninde görünür. Sistemin garanti etmediği noktalar:
+
+- Pil kısıtlaması kaldırılmazsa uyuyan telefonda yenileme 9 dakika veya daha çok gecikebilir. Kart bunu söyler ve ayarı açar.
+- Bazı üreticiler arka plandaki uygulamaları ayrıca durdurur. "Zorla durdur" seçilirse uygulama açılana kadar yenilenmez.
+- Telefon yeniden başlayınca, ilk kilit açılışından sonra sürer.
+- İnternet yoksa veya kaynak ölçümü geç yayımlarsa yeni değer gelmez.
+- Bildirim ve kilit ekranı ayarları değeri gizleyebilir. Öne çıkan canlı bildirim Android 16 ve sonrasında, kilit ekranı
+  bileşeni yalnız destekleyen telefonlarda vardır.
+- Google Play'de yayımlanırsa `specialUse` hizmeti ve pil izni ayrıca incelenir.
+
+Alarm değildir. Wear OS saat uygulaması yoktur; süregelen bildirimler saate aktarılmaz.
 
 | Kaynak | Bağlantı |
 |---|---|
@@ -115,7 +162,7 @@ sıklığına iOS karar verir ve değer gecikebilir; bu yüzden ölçüm saatini
 | FreeStyle Libre | LibreLinkUp (takip uygulaması) hesabı. Şifre saklanmaz, yalnız oturum anahtarı saklanır. Son 12 saat görünür. Resmi ve belgelenmiş bir API değildir, haber verilmeden kapanabilir |
 | Nightscout | Kullanıcının kendi sitesi, belgelenmiş API |
 
-Nightscout seçildiyse "Canlı" sekmesi son 24 saatin boluslarını ve geçici bazallarını da gösterir. Kayıtlar yalnız
+Android'de Nightscout seçildiyse "Canlı" sekmesi son 24 saatin boluslarını ve geçici bazallarını da gösterir. Kayıtlar yalnız
 okunur ve telefona yazılmaz. Toplam hesaplanmaz; eksik miktar "bilinmiyor" görünür, sıfır sayılmaz. Bazal hızı
 verilmiş miktar gibi gösterilmez. Dexcom ve Libre insülin vermez.
 
@@ -163,7 +210,7 @@ GitHub Actions'taki `iOS` işinde çalışır.
 
 | Parça | Denenen | Denenmeyen |
 |---|---|---|
-| Spring | Sözleşme testleri; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları | Yük, bağımsız güvenlik denetimi |
+| Spring | Sözleşme testleri; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; doz hesabı ve rakam verilmeyen durumlar | Yük, bağımsız güvenlik denetimi |
 | Web | Birim testleri; Chromium'da arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
-| Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker ve kişisel günlük sahte kaynakla); günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
-| iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 8 arayüz testi (gün değiştirme, filtreler, kayıt açma, bekleyen bolus, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, Nightscout'tan insülin); kilit ekranı görünümlerinin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, kilit ekranında çalışma ve yenilenme sıklığı, gerçek cihaz, VoiceOver, grafiğe dokunma |
+| Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker ve kişisel günlük sahte kaynakla); arka planda yenileme, bildirim ve bileşen sahte kaynakla; günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, uyuyan telefonda yenileme, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
+| iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 6 arayüz testi (gün değiştirme, filtreler, kayıt açma, bekleyen bolus, sahte Dexcom ve LibreLinkUp sunucusuyla canlı şeker); kilit ekranı görünümlerinin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, kilit ekranında çalışma ve yenilenme sıklığı, gerçek cihaz, VoiceOver, grafiğe dokunma |

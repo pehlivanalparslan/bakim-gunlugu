@@ -34,8 +34,9 @@ class Seal {
         var path = file.toAbsolutePath();
         if (Files.notExists(path)) {
             // Yeni anahtar eski kayıtları açamaz; sessizce ikinci bir anahtarla devam edilmez.
-            if (db.sql("SELECT (SELECT COUNT(*) FROM sealed_entry) + (SELECT COUNT(*) FROM sealed_glucose_day)"
-                    + " + (SELECT COUNT(*) FROM sealed_insulin_day) + (SELECT COUNT(*) FROM sealed_setting)").query(Integer.class).single() > 0) {
+            if (db.sql("SELECT (SELECT COUNT(*) FROM sealed_entry) + (SELECT COUNT(*) FROM sealed_glucose_day) + (SELECT COUNT(*) FROM sealed_setting) "
+                    + "+ (SELECT COUNT(*) FROM sealed_care) + (SELECT COUNT(*) FROM sealed_insulin_day)")
+                    .query(Integer.class).single() > 0) {
                 throw new IllegalStateException("Kayıtların şifre anahtarı bulunamadı: " + path + ". Yedekten geri koyun.");
             }
             create(path);

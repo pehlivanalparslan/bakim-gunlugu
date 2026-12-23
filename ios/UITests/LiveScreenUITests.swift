@@ -10,26 +10,11 @@ final class LiveScreenUITests: XCTestCase {
         app = XCUIApplication()
         app.launchEnvironment["DEXCOM_URL"] = "http://localhost:8090"
         app.launchEnvironment["LIBRE_URL"] = "http://localhost:8090"
-        app.launchEnvironment["NIGHTSCOUT_URL"] = "http://localhost:8090"
         app.launch()
     }
 
     private func element(containing text: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-    }
-
-    /// Satır yüklenip görünene kadar yavaşça kaydırır. Bulunamazsa ekranı hataya yazar.
-    @discardableResult
-    private func reveal(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
-        for _ in 0..<10 {
-            if element.waitForExistence(timeout: 3) && element.isHittable { return element }
-            app.swipeUp(velocity: .slow)
-        }
-        screenshot("bulunamadi")
-        // Tek satır yazılır; iş günlüğü yalnız hata satırını süzer.
-        let screen = app.debugDescription.replacingOccurrences(of: "\n", with: " | ")
-        XCTFail("Öğe bulunamadı. Ekran: \(screen)", file: file, line: line)
-        return element
     }
 
     private func screenshot(_ name: String) {
@@ -76,43 +61,6 @@ final class LiveScreenUITests: XCTestCase {
         app.terminate()
         app.launch()
         XCTAssertTrue(element(containing: "187 mg/dL").waitForExistence(timeout: 15))
-        disconnect()
-    }
-
-    func testNightscoutInsulinKayitlari() {
-        app.tabBars.buttons["Canlı"].tap()
-        app.buttons["Kaynak seç"].tap()
-        let picker = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dexcom'")).firstMatch
-        XCTAssertTrue(picker.waitForExistence(timeout: 15))
-        picker.tap()
-        app.buttons["Nightscout"].firstMatch.tap()
-
-        let site = app.textFields["Site adresi (https://…)"]
-        XCTAssertTrue(site.waitForExistence(timeout: 15))
-        site.tap()
-        site.typeText("ornek.example")
-        let token = app.secureTextFields["Erişim anahtarı (gerekiyorsa)"]
-        token.tap()
-        token.typeText("dogru")
-        app.buttons["Bağlan"].tap()
-        XCTAssertTrue(element(containing: "141 mg/dL").waitForExistence(timeout: 15))
-
-        // iOS'un "Şifre kaydedilsin mi?" penceresi ekranı örtüp kaydırmayı engeller; yeniden açılınca kalkar.
-        app.terminate()
-        app.launch()
-        XCTAssertTrue(element(containing: "141 mg/dL").waitForExistence(timeout: 15))
-
-        // İnsülin şekerden sonra yüklenir; satırlar yukarıdan aşağıya sırayla aranır.
-        reveal(element(containing: "0,15 ünite"))
-        reveal(element(containing: "1,25 ünite/saat"))
-        let history = reveal(app.buttons["Son 24 saatin insülin kayıtları"])
-        screenshot("insulin-ozet")
-        history.tap()
-        XCTAssertTrue(element(containing: "1,8 ünite (5 ünite istenmişti)").waitForExistence(timeout: 15))
-        XCTAssertTrue(element(containing: "Verilen miktar bilinmiyor (3 ünite istenmişti)").exists)
-        screenshot("insulin-liste")
-
-        app.navigationBars.buttons.firstMatch.tap()
         disconnect()
     }
 

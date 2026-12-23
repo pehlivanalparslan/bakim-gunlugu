@@ -1,0 +1,226 @@
+package org.bakimgunlugu.app
+
+import android.app.AlarmManager
+import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.TextView
+import java.io.File
+import java.time.Instant
+import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.Dispatchers
+import org.bakimgunlugu.core.DexcomLogin
+import org.bakimgunlugu.core.DexcomRegion
+import org.bakimgunlugu.core.GlucoseReading
+import org.bakimgunlugu.core.GlucoseSource
+import org.bakimgunlugu.core.LibreLogin
+import org.bakimgunlugu.core.SavedSource
+import org.bakimgunlugu.core.SourceError
+import org.bakimgunlugu.core.SourceException
+import org.bakimgunlugu.core.SourceLogin
+import org.bakimgunlugu.core.Trend
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+private val login = DexcomLogin("ornek", "dogru", DexcomRegion.OUTSIDE_US)
+private fun reading(minutesAgo: Long, mgdl: Int = 142) = GlucoseReading(Instant.now().minusSeconds(minutesAgo * 60), mgdl, Trend.SLIGHT_UP)
+
+/** Hizmet, çalar saat, bildirim ve bileşen; veriler üretilmiştir. Gerçek telefonun uyku davranışı burada sınanmaz. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w400dp-h900dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class LiveUpdatesTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val app: Application get() = RuntimeEnvironment.getApplication()
+    private val store by lazy { CredentialStore(File(folder.root, "source"), SavedSource.serializer()) { SecretKeySpec(ByteArray(32) { 7 }, "AES") } }
+    private var asked = 0
+    private var reply: () -> List<GlucoseReading> = { listOf(reading(0)) }
+
+    private val realStore = LiveUpdates.openStore
+    private val realSource = LiveUpdates.makeSource
+
+    @Before fun setUp() {
+        LiveUpdates.openStore = { store }
+        LiveUpdates.makeSource = { object : GlucoseSource { override fun readings(minutes: Int): List<GlucoseReading> { asked++; return reply() } } }
+        LiveUpdates.io = Dispatchers.Unconfined
+        shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    @After fun tearDown() {
+        LiveUpdates.openStore = realStore
+        LiveUpdates.makeSource = realSource
+        LiveUpdates.io = Dispatchers.IO
+    }
+
+    private fun turnOn(last: GlucoseReading?) {
+        store.save(SavedSource(login, last = last))
+        LiveUpdates.setOn(app, true)
+    }
+
+    private fun run() = Robolectric.buildService(LiveService::class.java).create().startCommand(0, 1)
+    private val alarms get() = shadowOf(app.getSystemService(AlarmManager::class.java))
+    private fun notification(id: Int = NOTIFICATION_ID): Notification? = shadowOf(app.getSystemService(NotificationManager::class.java)).getNotification(id)
+    private val Notification.title get() = extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+    private val secondsToAlarm get() = (alarms.scheduledAlarms.single().triggerAtMs - android.os.SystemClock.elapsedRealtime()) / 1000
+
+    @Test fun `yeni ölçümü kendiliğinden alır ve bir sonrakine uyanır`() {
+        turnOn(reading(6, 120))
+        assertEquals(LiveService::class.java.name, shadowOf(app).nextStartedService.component?.className)
+        val service = run()
+        assertEquals(1, asked)
+        assertEquals("142 mg/dL ↗", notification()!!.title)
+        assertEquals(142, store.load()!!.last!!.mgdl)
+        assertTrue(secondsToAlarm in 310..315)
+
+        // Çalar saat çalınca, uygulama açılmadan sıradaki ölçüm gelir.
+        store.save(SavedSource(login, last = reading(6)))
+        reply = { listOf(reading(0, 155)) }
+        AlarmReceiver().onReceive(app, Intent())
+        assertEquals("155 mg/dL ↗", notification()!!.title)
+        assertEquals(2, asked)
+        service.destroy()
+    }
+
+    @Test fun `bildirim kilit ekranında görünür, öne çıkar ve yaşını sayar`() {
+        val last = reading(2)
+        turnOn(last)
+        val service = run()
+        // Taze ölçüm için kaynağa yeniden sorulmaz.
+        assertEquals(0, asked)
+        val shown = notification()!!
+        assertEquals(Notification.VISIBILITY_PUBLIC, shown.visibility)
+        assertEquals(last.time.toEpochMilli(), shown.`when`)
+        assertTrue(shown.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        assertTrue(shown.extras.getBoolean("android.requestPromotedOngoing"))
+        assertTrue(shown.flags and Notification.FLAG_ONGOING_EVENT != 0)
+        val channel = app.getSystemService(NotificationManager::class.java).getNotificationChannel(shown.channelId)
+        assertNull(channel.sound)
+        shown.smallIcon.loadDrawable(app)!!.let { icon ->
+            val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+            icon.setBounds(0, 0, 96, 96)
+            Canvas(bitmap).apply { drawColor(android.graphics.Color.DKGRAY) }.let(icon::draw)
+            save(bitmap, "bildirim-simgesi.png")
+        }
+        service.destroy()
+    }
+
+    @Test fun `bağlantı yoksa son ölçüm kalır, 15 dakikada eskir`() {
+        reply = { throw SourceException(SourceError.OFFLINE) }
+        turnOn(reading(8))
+        val service = run()
+        assertEquals("142 mg/dL ↗", notification()!!.title)
+        assertTrue(secondsToAlarm in 25..30)
+        store.save(SavedSource(login, last = reading(16)))
+        AlarmReceiver().onReceive(app, Intent())
+        assertEquals("Güncel değil", notification()!!.title)
+        service.destroy()
+    }
+
+    @Test fun `reddedilen giriş bir daha denenmez`() {
+        reply = { throw SourceException(SourceError.BAD_LOGIN) }
+        turnOn(reading(8))
+        val service = run()
+        assertEquals(1, asked)
+        assertEquals(SourceError.BAD_LOGIN, store.load()!!.rejected)
+        assertEquals("Bağlantı gerekli", notification(SIGN_IN_ID)!!.title)
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+        service.destroy()
+        LiveUpdates.sync(app)
+        assertEquals(1, asked)
+    }
+
+    @Test fun `kapatılınca ve çıkışta durur`() {
+        turnOn(reading(2))
+        val service = run()
+        assertNotNull(notification())
+        LiveUpdates.setOn(app, false)
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+        assertNull(notification())
+        service.destroy()
+        shadowOf(app).clearStartedServices()
+        BootReceiver().onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))
+        assertNull(shadowOf(app).nextStartedService)
+    }
+
+    @Test fun `telefon açılınca kendiliğinden başlar`() {
+        turnOn(reading(2))
+        shadowOf(app).clearStartedServices()
+        BootReceiver().onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))
+        assertEquals(LiveService::class.java.name, shadowOf(app).nextStartedService.component?.className)
+    }
+
+    private fun widget(saved: SavedSource?, on: Boolean = true) = widgetViews(app, saved, on, Instant.now()).apply(app, FrameLayout(app))
+    private fun View.text(id: Int) = findViewById<TextView>(id).let { if (it.visibility == View.VISIBLE) it.text.toString() else null }
+
+    @Test fun `bileşen durumları`() {
+        val person = LibreLogin("ornek@example.com", "Deniz Örnek", "1", "https://api-eu.libreview.io", "anahtar", "ozet")
+        val states = listOf(
+            widget(SavedSource(login, last = reading(2))), widget(SavedSource(person, last = reading(2, 401))),
+            widget(SavedSource(login, last = reading(20))), widget(SavedSource(login)), widget(null),
+            widget(SavedSource(login, last = reading(2)), on = false),
+        )
+        assertEquals(listOf("142", "YÜKSEK", "Güncel değil", "Veri yok", "Bağlantı gerekli", "Yenileme kapalı"), states.map { it.text(R.id.value) })
+        assertEquals("Deniz Örnek", states[1].text(R.id.person))
+        assertEquals("", states[2].text(R.id.trend))
+        assertTrue(states[0].text(R.id.age)!!.endsWith("önce"))
+        assertNull(states[5].text(R.id.age))
+        assertFalse("142" in states[5].contentDescription)
+        capture(states, "bilesen.png")
+    }
+
+    @Test @Config(sdk = [36], qualifiers = "w400dp-h900dp-night-xhdpi")
+    fun `koyu bileşen görüntüsü`() =
+        capture(listOf(widget(SavedSource(login, last = reading(2))), widget(SavedSource(login, last = reading(20)))), "bilesen-koyu.png")
+
+    @Test fun `eklenen bileşen yenilenir`() {
+        val manager = AppWidgetManager.getInstance(app)
+        val id = shadowOf(manager).createWidget(GlucoseWidget::class.java, R.layout.widget_glucose)
+        assertEquals(id, manager.getAppWidgetIds(ComponentName(app, GlucoseWidget::class.java)).single())
+        turnOn(reading(6, 120))
+        val service = run()
+        assertEquals("142", shadowOf(manager).getViewFor(id).text(R.id.value))
+        service.destroy()
+    }
+
+    private fun capture(views: List<View>, name: String) {
+        val width = 460
+        val height = 190
+        val bitmap = Bitmap.createBitmap(width + 40, (height + 20) * views.size + 20, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap).apply { drawColor(app.getColor(R.color.segment_track)) }
+        views.forEachIndexed { i, view ->
+            view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+            view.layout(0, 0, width, height)
+            canvas.save()
+            canvas.translate(20f, 20f + i * (height + 20))
+            view.draw(canvas)
+            canvas.restore()
+        }
+        save(bitmap, name)
+    }
+
+    private fun save(bitmap: Bitmap, name: String) = File("build/screenshots").apply { mkdirs() }.resolve(name).outputStream()
+        .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+}

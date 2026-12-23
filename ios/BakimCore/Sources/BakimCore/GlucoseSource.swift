@@ -4,8 +4,7 @@ import FoundationNetworking
 #endif
 
 // Ekran yalnız bu dosyadaki tipleri bilir. Yeni sağlayıcı için: Vendor ve SourceLogin'e birer seçenek,
-// GlucoseSource'u uygulayan bir istemci ve giriş formunda alanları eklenir. Kaynak insülin de veriyorsa
-// istemci InsulinSource'u da uygular (Insulin.swift).
+// GlucoseSource'u uygulayan bir istemci ve giriş formunda alanları eklenir.
 
 public enum Vendor: String, CaseIterable, Codable, Sendable {
     case dexcom, libre, nightscout
@@ -66,12 +65,12 @@ public enum SourceLogin: Codable, Equatable, Sendable {
         if case .libre(let login) = self { login.person } else { nil }
     }
 
-    /// Adresler yalnız arayüz testleri içindir.
-    public func makeSource(dexcomURL: URL? = nil, nightscoutURL: URL? = nil) -> any GlucoseSource {
+    /// `dexcomURL` yalnız arayüz testleri içindir.
+    public func makeSource(dexcomURL: URL? = nil) -> any GlucoseSource {
         switch self {
         case .dexcom(let login): DexcomShareClient(credentials: login, baseURL: dexcomURL)
         case .libre(let login): LibreLinkUpClient(login: login)
-        case .nightscout(let login): NightscoutClient(login: login, baseURL: nightscoutURL)
+        case .nightscout(let login): NightscoutClient(login: login)
         }
     }
 }
