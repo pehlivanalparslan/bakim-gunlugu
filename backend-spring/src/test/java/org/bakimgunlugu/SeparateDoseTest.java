@@ -111,7 +111,7 @@ class SeparateDoseTest {
     @Test
     void failedWriteChangesNothing() throws Exception {
         var blocked = Files.writeString(folder.resolve("dosya"), "");
-        var diary = new Diary(JsonMapper.builder().build(), EntriesTest.entries(folder), new Mode(false), blocked.resolve("onay.json"));
+        var diary = new Diary(JsonMapper.builder().build(), EntriesTest.entries(folder), PumpEventsTest.open(folder), new Mode(false), blocked.resolve("onay.json"));
         assertThrows(IOException.class, () -> diary.confirmSeparate("elle-2001", "pump-2103"));
         assertEquals("pump-2103", find(diary.events(), "elle-2001").possibleDuplicateOf());
     }

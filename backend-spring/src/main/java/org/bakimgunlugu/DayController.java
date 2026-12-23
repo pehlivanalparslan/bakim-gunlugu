@@ -22,10 +22,12 @@ import org.springframework.web.server.ResponseStatusException;
 public class DayController {
     private final Diary diary;
     private final Clock clock;
+    private final Mode mode;
 
-    DayController(Diary diary, Clock clock) {
+    DayController(Diary diary, Clock clock, Mode mode) {
         this.diary = diary;
         this.clock = clock;
+        this.mode = mode;
     }
 
     @GetMapping("/api/v1/days/{day}")
@@ -57,6 +59,16 @@ public class DayController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void deleteEntry(@PathVariable("id") UUID id) {
         diary.deleteEntry(id);
+    }
+
+    /** Kaynağın [from, to) aralığındaki kayıtlarının yerine geçer. İstemci eksik okuduğu listeyi göndermemelidir. */
+    @PutMapping(path = "/api/v1/pump-events", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void replacePumpEvents(@RequestBody PumpEvents.Batch batch) {
+        if (!mode.personal()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Örnek kipte pompa kaydı alınmaz");
+        var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+        batch.check(now);
+        diary.replacePumpEvents(batch, now);
     }
 
     @PutMapping("/api/v1/insulin/{id}/separate-from/{otherId}")
