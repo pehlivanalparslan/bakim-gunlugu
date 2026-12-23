@@ -90,24 +90,28 @@ private func libreRequest(_ server: URL, _ path: String, token: String? = nil, a
     return request
 }
 
+private struct LibreStatus: Decodable { let status: Int }
+
+private struct LibrePending: Decodable {
+    struct Payload: Decodable { let step: Step }
+    struct Step: Decodable { let type: String }
+    let data: Payload
+}
+
+private struct LibreBody<T: Decodable>: Decodable { let data: T }
+
 /// Hata, HTTP 200 yanıtının içindeki `status` alanında da gelebilir.
 private func libreData<T: Decodable>(_ data: Data, _ http: Int, signingIn: Bool = false) throws -> T {
-    struct Head: Decodable { let status: Int }
-    struct Pending: Decodable {
-        struct Step: Decodable { struct Kind: Decodable { let type: String }; let step: Kind }
-        let data: Step
-    }
-    struct Body: Decodable { let data: T }
     let decoder = JSONDecoder()
-    let status = (try? decoder.decode(Head.self, from: data))?.status
+    let status = (try? decoder.decode(LibreStatus.self, from: data))?.status
     if http == 401 { throw signingIn ? SourceError.badLogin : .sessionEnded }
     // Veri okurken gelen 429 geçicidir; sorgu aralığı açılarak yeniden denenir.
     if signingIn, http == 429 || status == 429 { throw SourceError.locked }
     guard http == 200 else { throw SourceError.serviceChanged }
     // Kullanım koşulu, gizlilik metni veya e-posta onayı bekliyor; onayı kişi Abbott'un uygulamasında verir.
-    if (try? decoder.decode(Pending.self, from: data)) != nil { throw SourceError.actionNeeded }
+    if (try? decoder.decode(LibrePending.self, from: data)) != nil { throw SourceError.actionNeeded }
     if signingIn, status == 2 { throw SourceError.badLogin }
-    guard status == 0, let body = try? decoder.decode(Body.self, from: data) else { throw SourceError.serviceChanged }
+    guard status == 0, let body = try? decoder.decode(LibreBody<T>.self, from: data) else { throw SourceError.serviceChanged }
     return body.data
 }
 
