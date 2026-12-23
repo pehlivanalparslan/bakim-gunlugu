@@ -15,6 +15,7 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import org.bakimgunlugu.Model.Event;
+import org.bakimgunlugu.Model.Gap;
 import org.bakimgunlugu.Model.Source;
 import org.bakimgunlugu.PumpEvents.Batch;
 import org.bakimgunlugu.PumpEvents.Item;
@@ -118,7 +119,8 @@ class PumpEventsTest {
         var events = CareRules.reconcile(store.all());
         var summary = CareRules.summarize(events, TODAY, NOW);
         assertNull(summary.total());
-        assertEquals(2, summary.gaps().stream().filter(g -> g.code().equals("UNKNOWN_AMOUNT")).findFirst().orElseThrow().count());
+        // Bolus tek tek bildirilir; yalnız hızı bilinen bazal ise bazal boşluğudur.
+        assertEquals(List.of(new Gap("UNKNOWN_AMOUNT", 1), new Gap("BASAL_HOLE", null)), summary.gaps());
         assertEquals(1.25, events.getLast().rateUnitsPerHour());
     }
 

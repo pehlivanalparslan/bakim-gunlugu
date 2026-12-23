@@ -247,6 +247,14 @@ public final class CareRules {
         return (2 * milli * elapsed + length) / (2 * length);
     }
 
+    /**
+     * Loop bazalın yalnız hızını bildirir ve beş dakikada bir yenisini yazar. Bunlar bazal boşluğu olarak bildirilir;
+     * ayrıca tek tek sayılırsa miktarı bilinmeyen bir bolus yüzlerce kaydın arasında kaybolur.
+     */
+    private static boolean isRateOnly(Event e) {
+        return "loop".equals(e.source().kind()) && "basal".equals(e.delivery()) && e.deliveredUnits() == null && e.rateUnitsPerHour() != null && isFinal(e);
+    }
+
     private static Double verifiedUnits(Event e) {
         if (!"insulin".equals(e.type()) || !"verified".equals(e.verification())) return null;
         if (!"completed".equals(e.status()) && !"partial".equals(e.status())) return null;
@@ -273,6 +281,7 @@ public final class CareRules {
             else if ("started".equals(e.status())) pending++;
             else if (hasCancelledAmount(e)) cancelled++;
             else if ("completed".equals(e.status()) || "partial".equals(e.status())) {
+                if (isRateOnly(e)) continue;
                 if (verifiedUnits(e) == null) unknown++;
                 else if (isUnfinished(e, now)) unfinished++;
                 else if (isUnsplittable(e)) unsplit++;
