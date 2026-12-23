@@ -30,4 +30,15 @@ final class DayModel {
     }
 
     func retry() { load(requested) }
+
+    /// Başarılıysa gün yeniden yüklenir; toplam yalnız arka uçta hesaplanır.
+    func setSeparate(_ id: String, _ choice: SeparateChoice) async -> Bool {
+        do {
+            try await sendSeparate(baseURL: baseURL, id: id, otherId: choice.otherId, separate: choice.separate)
+        } catch {
+            return false
+        }
+        retry()
+        return true
+    }
 }

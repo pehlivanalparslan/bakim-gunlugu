@@ -3,7 +3,7 @@ info:
   title: Bakım Günlüğü örnek API
   version: 1.0.0
   description: >
-    Yalnız sentetik veri sunar. Kimlik doğrulama yoktur ve salt okunurdur; gerçek sağlık verisiyle
+    Yalnız sentetik veri sunar. Kimlik doğrulama yoktur; yazılabilen tek şey "ayrı doz" onayıdır. Gerçek sağlık verisiyle
     kullanılmaz. Arka uç (`backend-spring`) bu sözleşmeyi aynen uygular.
 servers:
   - url: http://localhost:8080
@@ -16,6 +16,21 @@ paths:
       responses:
         "200": { description: Gün görünümü, content: { application/json: { schema: { $ref: "#/components/schemas/DayView" } } } }
         "400": { description: Geçersiz gün }
+  /api/v1/insulin/{id}/separate-from/{otherId}:
+    parameters:
+      - { name: id, in: path, required: true, description: Olası kopya sayılan kayıt, schema: { type: string } }
+      - { name: otherId, in: path, required: true, description: possibleDuplicateOf veya separateFrom değeri, schema: { type: string } }
+    put:
+      summary: Kullanıcı iki kaydın ayrı doz olduğunu onaylar; kayıt toplama katılır
+      responses:
+        "204": { description: Onay kaydedildi veya zaten vardı }
+        "404": { description: Kayıt yok }
+        "409": { description: Kayıt şu anda otherId'nin onaylanabilir olası kopyası değil }
+    delete:
+      summary: Onayı geri alır; kayıt yeniden olası kopya sayılır
+      responses:
+        "204": { description: Onay yok }
+        "404": { description: Kayıt yok }
 components:
   schemas:
     DayView:
@@ -78,6 +93,8 @@ components:
         endsAt: { type: string, format: date-time }
         pumpEvent: { type: object, properties: { pumpId: { type: string }, sequence: { type: integer } } }
         possibleDuplicateOf: { type: string, description: "Başka kaynaktaki bu kimlikli kaydın kopyası olabilir; kesin olmadığı için birleştirilmez ve toplama katılmaz." }
+        separateConfirmable: { type: boolean, description: "Olası kopya, kullanıcı onayıyla ayrı doz sayılabilir; yoksa alan bulunmaz" }
+        separateFrom: { type: string, description: "Kullanıcının bu kimlikli kayıttan ayrı doz olduğunu onayladığı kayıt" }
         mergedFrom:
           type: array
           items:

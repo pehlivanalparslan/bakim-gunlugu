@@ -42,6 +42,18 @@ class CoreTest {
         assertEquals("1 kayıt başka bir kaydın kopyası olabilir", gapText(Gap("POSSIBLE_DUPLICATE", 1)))
     }
 
+    @Test fun `ayrı doz seçimi yalnız uygun kayıtta sunulur`() {
+        val events = day("2026-12-22").events
+        val dose = events.single { it.id == "elle-2001" }
+        val choice = separateChoice(dose, events)!!
+        assertEquals("pump-2103" to true, choice.otherId to choice.separate)
+        assertNull(separateChoice(dose.copy(separateConfirmable = null), events))
+        assertNull(separateChoice(events.single { it.id == "pump-2103" }, events))
+        val confirmed = dose.copy(possibleDuplicateOf = null, separateFrom = "pump-2103", countedUnits = 2.0)
+        assertEquals("Onayı geri al", separateChoice(confirmed, events)!!.button)
+        assertEquals("Tamamlandı · Ayrı doz olarak onaylandı", toItems(listOf(confirmed), Filter.INSULIN).single().row.status)
+    }
+
     @Test fun `gün geçişi`() {
         assertEquals("2026-12-22", addDays(today.day, -1))
         assertEquals("23 Aralık 2026, Çarşamba", formatDay(today.day))

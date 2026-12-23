@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -31,9 +32,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import org.bakimgunlugu.core.CareEvent
 import org.bakimgunlugu.core.DayView
 import org.bakimgunlugu.core.Filter
 import org.bakimgunlugu.core.Item
+import org.bakimgunlugu.core.SeparateChoice
 import org.bakimgunlugu.core.addDays
 import org.bakimgunlugu.core.ageMinutes
 import org.bakimgunlugu.core.detailFields
@@ -43,6 +47,7 @@ import org.bakimgunlugu.core.formatDay
 import org.bakimgunlugu.core.formatTime
 import org.bakimgunlugu.core.formatUnits
 import org.bakimgunlugu.core.gapText
+import org.bakimgunlugu.core.separateChoice
 import org.bakimgunlugu.core.toItems
 
 private val gap = Arrangement.spacedBy(12.dp)
@@ -59,7 +64,7 @@ fun DailyScreen(model: DayViewModel) {
         when {
             item != null -> {
                 BackHandler { open = null }
-                Details(item, body) { open = null }
+                Details(item, (state as? DayState.Loaded)?.view?.events.orEmpty(), body, model::setSeparate) { open = null }
             }
             state is DayState.Loaded -> Day(state.view, filter, body, { filter = it }, model::load) { open = it }
             state is DayState.Failed -> Column(body.padding(16.dp), verticalArrangement = gap) {
@@ -163,12 +168,20 @@ private fun Day(
 }
 
 @Composable
-private fun Details(item: Item, modifier: Modifier, onClose: () -> Unit) {
+private fun Details(
+    item: Item, events: List<CareEvent>, modifier: Modifier,
+    onSeparate: suspend (String, SeparateChoice) -> Boolean, onClose: () -> Unit,
+) {
     LazyColumn(modifier, contentPadding = PaddingValues(16.dp), verticalArrangement = gap) {
         item {
             Column(verticalArrangement = gap) {
                 OutlinedButton(onClick = onClose) { Text("Kapat") }
                 Heading(item.row.title)
+                item.events.forEach { event ->
+                    separateChoice(event, events)?.let { choice ->
+                        SeparatePanel(choice, { onSeparate(event.id, choice) }, onClose)
+                    }
+                }
             }
         }
         items(item.events, key = { it.id }) { event ->
@@ -181,5 +194,28 @@ private fun Details(item: Item, modifier: Modifier, onClose: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** Olası kopyayı ayrı doz olarak onaylama veya onayı geri alma. */
+@Composable
+private fun SeparatePanel(choice: SeparateChoice, send: suspend () -> Boolean, onDone: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    Panel {
+        Text(choice.text)
+        OutlinedButton(enabled = !saving, onClick = {
+            saving = true
+            failed = false
+            scope.launch {
+                if (send()) onDone() else failed = true
+                saving = false
+            }
+        }) { Text(choice.button) }
+        if (failed) Text(
+            "İşlem tamamlanamadı. Kapatıp günü yenileyin ve kaydın durumunu kontrol edin.",
+            color = MaterialTheme.colorScheme.error,
+        )
     }
 }

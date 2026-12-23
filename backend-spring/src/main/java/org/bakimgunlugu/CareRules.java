@@ -33,6 +33,11 @@ public final class CareRules {
     }
 
     public static List<Event> reconcile(List<Event> events) {
+        return reconcile(events, List.of());
+    }
+
+    /** Kullanıcının ayrı doz olduğunu onayladığı çiftler kopya sayılmaz. */
+    public static List<Event> reconcile(List<Event> events, List<SeparateDoses> confirmed) {
         // Aynı kaynak ve olay kimliğiyle gelenlerden en son ulaşan geçerlidir.
         var latest = new LinkedHashMap<List<String>, Event>();
         for (var e : events) {
@@ -51,7 +56,7 @@ public final class CareRules {
             else groups.add(new ArrayList<>(List.of(e)));
         }
         for (var g : groups) result.add(g.size() == 1 ? g.getFirst() : merge(g));
-        markPossibleDuplicates(result);
+        markPossibleDuplicates(result, confirmed);
         result.sort(comparing((Event e) -> instant(e.effectiveAt())).thenComparing(Event::id));
         return result;
     }
@@ -62,18 +67,33 @@ public final class CareRules {
 
     /**
      * Pompa olay kimliği olmayan kayıt başka kaynaktaki bir dozun kopyası olabilir. Kesin olmadığı için
-     * birleştirilmez: listede kalır, işaretlenir ve toplama katılmaz.
+     * birleştirilmez: listede kalır, işaretlenir ve toplama katılmaz. Kullanıcı ikisinin ayrı doz olduğunu
+     * onayladıysa sayılır; onay yalnız o çift içindir, üçüncü bir kayıtla benzerliği yine işaretlenir.
      */
-    private static void markPossibleDuplicates(List<Event> events) {
+    private static void markPossibleDuplicates(List<Event> events, List<SeparateDoses> confirmed) {
         var delivered = events.stream().filter(CareRules::isDelivered)
                 .sorted(comparing(CareRules::sourceRank).thenComparing((Event e) -> instant(e.receivedAt())).thenComparing(Event::id))
                 .toList();
         var accepted = new ArrayList<Event>();
         for (var e : delivered) {
-            var original = accepted.stream().filter(a -> mayBeSameDose(a, e)).findFirst();
-            if (original.isPresent()) events.set(events.indexOf(e), e.duplicateOf(original.get().id()));
-            else accepted.add(e);
+            var similar = accepted.stream().filter(a -> mayBeSameDose(a, e)).toList();
+            var separate = similar.stream().filter(a -> isConfirmed(a, e, confirmed)).findFirst();
+            var original = similar.stream().filter(a -> !isConfirmed(a, e, confirmed)).findFirst();
+            var marked = separate.isPresent() ? e.separateFrom(separate.get().id()) : e;
+            if (original.isPresent()) {
+                marked = marked.duplicateOf(original.get().id(), canBeSeparate(original.get(), e) ? true : null);
+            } else accepted.add(e);
+            events.set(events.indexOf(e), marked);
         }
+    }
+
+    private static boolean isConfirmed(Event a, Event b, List<SeparateDoses> confirmed) {
+        return canBeSeparate(a, b) && confirmed.stream().anyMatch(c -> c.covers(a, b));
+    }
+
+    /** İptal edilen kayıt onaylansa da sayılmaz; pompa aynı anda iki bazal dilimi uygulayamaz. */
+    private static boolean canBeSeparate(Event original, Event e) {
+        return !"cancelled".equals(e.status()) && !(isSegment(original) && isSegment(e));
     }
 
     /** İptal kaydı toplama girmez ama bildirilen miktarı varsa başka kaynaktaki kopyası da sayılmamalıdır. */

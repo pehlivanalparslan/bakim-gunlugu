@@ -11,7 +11,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.bakimgunlugu.core.DayView
+import org.bakimgunlugu.core.SeparateChoice
 import org.bakimgunlugu.core.fetchDay
+import org.bakimgunlugu.core.sendSeparate
 
 sealed interface DayState {
     data object Loading : DayState
@@ -20,6 +22,9 @@ sealed interface DayState {
 }
 
 class DayViewModel(
+    private val send: suspend (id: String, choice: SeparateChoice) -> Unit = { id, choice ->
+        withContext(Dispatchers.IO) { sendSeparate(BuildConfig.API_URL, id, choice.otherId, choice.separate) }
+    },
     private val fetch: suspend (String) -> DayView = { day -> withContext(Dispatchers.IO) { fetchDay(BuildConfig.API_URL, day) } },
 ) : ViewModel() {
     var state by mutableStateOf<DayState>(DayState.Loading)
@@ -46,4 +51,17 @@ class DayViewModel(
     }
 
     fun retry() = load(requested)
+
+    /** Başarılıysa gün yeniden yüklenir; toplam yalnız arka uçta hesaplanır. */
+    suspend fun setSeparate(id: String, choice: SeparateChoice): Boolean {
+        try {
+            send(id, choice)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return false
+        }
+        retry()
+        return true
+    }
 }
