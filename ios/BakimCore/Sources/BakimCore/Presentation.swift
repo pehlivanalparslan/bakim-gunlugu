@@ -23,6 +23,14 @@ public func formatTime(_ iso: String) -> String {
     return String(format: "%02d:%02d", c.hour!, c.minute!)
 }
 
+/// Canlı ölçümün saati, telefonun saat diliminde ve her zaman iki haneli ("13:05").
+public func formatClock(_ date: Date, timeZone: TimeZone = .current) -> String {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = timeZone
+    let c = calendar.dateComponents([.hour, .minute], from: date)
+    return String(format: "%02d:%02d", c.hour!, c.minute!)
+}
+
 public func formatDateTime(_ iso: String) -> String {
     let c = local(date(iso))
     return "\(c.day!) \(months[c.month! - 1]) \(formatTime(iso))"

@@ -1,0 +1,187 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+// Ekran yalnız bu dosyadaki tipleri bilir. Yeni sağlayıcı için: Vendor ve SourceLogin'e birer seçenek,
+// GlucoseSource'u uygulayan bir istemci ve giriş formunda alanları eklenir.
+
+public enum Vendor: String, CaseIterable, Codable, Sendable {
+    case dexcom, nightscout
+
+    public var title: String {
+        switch self {
+        case .dexcom: "Dexcom"
+        case .nightscout: "Nightscout"
+        }
+    }
+
+    public var loginNote: String {
+        switch self {
+        case .dexcom: "Follow hesabıyla değil, sensörü takan kişinin hesabıyla girin. Telefon numarasıyla açılan hesapta numarayı ülke koduyla yazın (+90…). Bu, Dexcom'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir."
+        case .nightscout: "Kendi Nightscout sitenizin adresini yazın. Site herkese açık değilse okuma yetkili (readable) bir erişim anahtarı gerekir."
+        }
+    }
+
+    public var emptyNote: String {
+        switch self {
+        case .dexcom: "Dexcom uygulamasında Paylaşım'ın açık ve en az bir takipçi ekli olduğunu kontrol edin."
+        case .nightscout: "Nightscout sitenize veri gelip gelmediğini kontrol edin."
+        }
+    }
+}
+
+/// Kullanıcının seçtiği kaynak ve giriş bilgisi. Yalnız telefonun anahtar zincirinde saklanır.
+public enum SourceLogin: Codable, Equatable, Sendable {
+    case dexcom(DexcomCredentials)
+    case nightscout(NightscoutLogin)
+
+    public var vendor: Vendor {
+        switch self {
+        case .dexcom: .dexcom
+        case .nightscout: .nightscout
+        }
+    }
+
+    /// Ekranda görünen hesap adı; şifre veya anahtar içermez.
+    public var account: String {
+        switch self {
+        case .dexcom(let login): login.username
+        case .nightscout(let login): login.site.host() ?? ""
+        }
+    }
+
+    /// `dexcomURL` yalnız arayüz testleri içindir.
+    public func makeSource(dexcomURL: URL? = nil) -> any GlucoseSource {
+        switch self {
+        case .dexcom(let login): DexcomShareClient(credentials: login, baseURL: dexcomURL)
+        case .nightscout(let login): NightscoutClient(login: login)
+        }
+    }
+}
+
+public protocol GlucoseSource: AnyObject, Sendable {
+    /// Son `minutes` dakikanın ölçümleri, eskiden yeniye. Hatalar SourceError'a çevrilir.
+    func readings(minutes: Int) async throws -> [GlucoseReading]
+}
+
+public enum SourceError: String, Error, Codable, Sendable {
+    /// Hesap kilitlenmesin diye kendiliğinden yeniden denenmez.
+    case badLogin
+    case locked
+    case offline
+    /// Beklenmeyen yanıt: hizmet değişmiş veya geçici olarak bozuk olabilir.
+    case serviceChanged
+
+    /// Doğruysa sorgulama durur; kişinin yeniden giriş yapması gerekir.
+    public var needsSignIn: Bool { self == .badLogin || self == .locked }
+
+    public func text(_ vendor: Vendor) -> String {
+        switch self {
+        case .badLogin: "\(vendor.title) girişi kabul etmedi. Bilgileri kontrol edin."
+        case .locked: "Çok fazla hatalı deneme yapıldı. \(vendor.title) girişi bir süre kapattı; daha sonra yeniden deneyin."
+        case .offline: "\(vendor.title) sunucusuna ulaşılamıyor. İnternet bağlantısını kontrol edin."
+        case .serviceChanged: "\(vendor.title) beklenmeyen bir yanıt verdi. Güncel değer için sensörün kendi uygulamasına bakın."
+        }
+    }
+}
+
+public struct GlucoseReading: Codable, Equatable, Sendable {
+    public enum Trend: String, Codable, Sendable {
+        case doubleUp, up, slightUp, flat, slightDown, down, doubleDown
+
+        /// Dexcom ve Nightscout aynı yön adlarını kullanır. Hesaplanamayan yön nil olur.
+        init?(name: String) {
+            switch name {
+            case "DoubleUp": self = .doubleUp
+            case "SingleUp": self = .up
+            case "FortyFiveUp": self = .slightUp
+            case "Flat": self = .flat
+            case "FortyFiveDown": self = .slightDown
+            case "SingleDown": self = .down
+            case "DoubleDown": self = .doubleDown
+            default: return nil
+            }
+        }
+
+        public var arrow: String {
+            switch self {
+            case .doubleUp: "↑↑"
+            case .up: "↑"
+            case .slightUp: "↗"
+            case .flat: "→"
+            case .slightDown: "↘"
+            case .down: "↓"
+            case .doubleDown: "↓↓"
+            }
+        }
+
+        public var spoken: String {
+            switch self {
+            case .doubleUp: "çok hızlı yükseliyor"
+            case .up: "hızlı yükseliyor"
+            case .slightUp: "yükseliyor"
+            case .flat: "sabit"
+            case .slightDown: "düşüyor"
+            case .down: "hızlı düşüyor"
+            case .doubleDown: "çok hızlı düşüyor"
+            }
+        }
+    }
+
+    public let time: Date
+    public let mgdl: Int
+    public let trend: Trend?
+
+    public init(time: Date, mgdl: Int, trend: Trend?) {
+        self.time = time
+        self.mgdl = mgdl
+        self.trend = trend
+    }
+
+    /// Sensör 40–400 dışında sayı vermez; kaynaklar bu durumda 39 ve 401 gönderir.
+    public var valueText: String {
+        mgdl < 40 ? "DÜŞÜK (40 altı)" : mgdl > 400 ? "YÜKSEK (400 üstü)" : "\(mgdl) mg/dL"
+    }
+
+    public func ageMinutes(now: Date) -> Int { max(0, Int(now.timeIntervalSince(time) / 60)) }
+
+    /// 15 dakikadan eski ölçüm güncel sayılmaz. Gelecekteki saat, saat ayarının yanlış olduğunu gösterir.
+    public func isStale(now: Date) -> Bool {
+        let age = now.timeIntervalSince(time)
+        return age > 15 * 60 || age < -5 * 60
+    }
+}
+
+/// İstek gönderir; gövdeyi ve HTTP durum kodunu döndürür. Testlerde değiştirilir.
+typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
+
+func defaultTransport() -> Transport {
+    // Şifre ve sağlık verisi diske yazılmasın diye önbellek ve çerez diskte tutulmaz.
+    let session = URLSession(configuration: .ephemeral)
+    return { request in
+        let (data, response) = try await session.data(for: request)
+        return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+    }
+}
+
+func perform(_ request: URLRequest, _ send: Transport) async throws -> (Data, Int) {
+    do {
+        return try await send(request)
+    } catch let error as URLError where error.code == .cancelled {
+        throw CancellationError()
+    } catch let error as CancellationError {
+        throw error
+    } catch {
+        throw SourceError.offline
+    }
+}
+
+/// Bir sonraki sorguya kadar beklenecek saniye. Sensör 5 dakikada bir ölçer; yeni ölçüm bekleniyorsa
+/// dakikada bir bakılır. Art arda hatalarda aralık 5 dakikaya kadar açılır.
+public func nextPoll(lastReading: Date?, now: Date, failures: Int) -> TimeInterval {
+    if failures > 0 { return min(300, 30 * pow(2, Double(min(failures, 5) - 1))) }
+    guard let lastReading else { return 60 }
+    let untilNext = lastReading.addingTimeInterval(5 * 60 + 15).timeIntervalSince(now)
+    return untilNext > 0 ? min(untilNext, 315) : 60
+}

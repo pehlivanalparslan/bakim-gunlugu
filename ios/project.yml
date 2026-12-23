@@ -8,8 +8,13 @@ targets:
   BakimGunlugu:
     type: application
     platform: iOS
-    sources: [App]
-    dependencies: [{ package: BakimCore }]
+    sources: [App, Shared]
+    dependencies: [{ package: BakimCore }, { target: BakimGunluguWidget }]
+    entitlements:
+      path: App/App.entitlements
+      properties:
+        # Uygulama ve kilit ekranı bileşeni girişi bu grupla paylaşır.
+        keychain-access-groups: ["$(AppIdentifierPrefix)org.bakimgunlugu.shared"]
     info:
       path: App/Info.plist
       properties:
@@ -20,6 +25,35 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.bakimgunlugu.app
+        SWIFT_VERSION: "6.0"
+  BakimGunluguWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Shared]
+    dependencies: [{ package: BakimCore }]
+    entitlements:
+      path: Widget/Widget.entitlements
+      properties:
+        # Uygulama ve kilit ekranı bileşeni girişi bu grupla paylaşır.
+        keychain-access-groups: ["$(AppIdentifierPrefix)org.bakimgunlugu.shared"]
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Canlı şeker
+        NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.bakimgunlugu.app.widget
+        SWIFT_VERSION: "6.0"
+  BakimGunluguGlanceTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [GlanceTests, Widget/GlanceViews.swift]
+    dependencies: [{ package: BakimCore }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.bakimgunlugu.app.glancetests
+        GENERATE_INFOPLIST_FILE: true
         SWIFT_VERSION: "6.0"
   BakimGunluguUITests:
     type: bundle.ui-testing
@@ -34,6 +68,6 @@ targets:
 schemes:
   BakimGunlugu:
     build:
-      targets: { BakimGunlugu: all, BakimGunluguUITests: [test] }
+      targets: { BakimGunlugu: all, BakimGunluguUITests: [test], BakimGunluguGlanceTests: [test] }
     test:
-      targets: [BakimGunluguUITests]
+      targets: [BakimGunluguGlanceTests, BakimGunluguUITests]

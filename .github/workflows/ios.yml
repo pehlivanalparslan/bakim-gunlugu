@@ -30,6 +30,7 @@ jobs:
         run: |
           mvn -f backend-spring/pom.xml -B -ntp package
           nohup java -jar backend-spring/target/backend-spring-0.1.0.jar > backend.log 2>&1 &
+          nohup python3 ios/UITests/dexcom-stub.py > dexcom-stub.log 2>&1 &
           curl --fail --silent --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:8080/api/v1/days/today
       - name: Arayüz testleri
         working-directory: ios
@@ -37,7 +38,7 @@ jobs:
           UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))] | last | .udid')
           set -o pipefail
           xcodebuild -project BakimGunlugu.xcodeproj -scheme BakimGunlugu \
-            -destination "id=$UDID" -derivedDataPath build-test test 2>&1 | tee ../uitest.log \
+            -destination "id=$UDID" -derivedDataPath build-test -resultBundlePath ../uitest.xcresult test 2>&1 | tee ../uitest.log \
             | grep -E "Test Case|error:|Executed|\*\* TEST" || { grep -E "error|failed" ../uitest.log | tail -40; exit 1; }
           xcrun simctl shutdown "$UDID" || true
       - name: Simülatörde çalıştır ve ekran görüntüsü al
@@ -63,6 +64,11 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" ios/build/Build/Products/Debug-iphonesimulator/BakimGunlugu.app
           shot ipad large
+          # Canlı ekran ve kilit ekranı görüntüleri testlerden gelir (sahte veri).
+          xcrun xcresulttool export attachments --path uitest.xcresult --output-path attachments
+          for name in canli kilit; do
+            cp "attachments/$(jq -r --arg n "$name" '[.[].attachments[] | select(.suggestedHumanReadableName | startswith($n))][0].exportedFileName' attachments/manifest.json)" "shots/$name.png"
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: ios-ekran-goruntuleri
