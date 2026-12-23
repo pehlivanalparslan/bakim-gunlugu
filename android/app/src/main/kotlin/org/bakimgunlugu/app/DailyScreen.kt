@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -61,16 +62,23 @@ fun DailyScreen(model: DayViewModel) {
         val item = open
         val state = model.state
         val body = Modifier.fillMaxSize().padding(insets)
+        if (model.personal && state is DayState.Loaded && item == null && !model.formOpen) KeepFresh(model)
         when {
+            model.connecting || state is DayState.SignedOut -> DiaryForm(body) { DiarySignIn(model) }
+            model.draft != null -> DiaryForm(body) { EntryForm(model, model.draft!!) }
             item != null -> {
                 BackHandler { open = null }
-                Details(item, (state as? DayState.Loaded)?.view?.events.orEmpty(), body, model::setSeparate) { open = null }
+                Details(item, (state as? DayState.Loaded)?.view?.events.orEmpty(), body, model::setSeparate,
+                    onEdit = { open = null; model.edit(it) }) { open = null }
             }
-            state is DayState.Loaded -> Day(state.view, filter, body, { filter = it }, model::load) { open = it }
+            state is DayState.Loaded -> Day(model, state.view, filter, body, { filter = it }) { open = it }
             state is DayState.Failed -> Column(body.padding(16.dp), verticalArrangement = gap) {
-                Text("Veri alınamadı. Bu, kayıt olmadığı anlamına gelmez. Arka ucun çalıştığını kontrol edin.")
+                Text("Veri alınamadı. Bu, kayıt olmadığı anlamına gelmez.")
+                Text(state.message)
                 OutlinedButton(onClick = model::retry) { Text("Yeniden dene") }
                 OutlinedButton(onClick = { model.load("today") }) { Text("Bugüne dön") }
+                if (model.personal) Disconnect(model)
+                else OutlinedButton(onClick = model::openConnect) { Text("Kişisel günlüğe bağlan") }
             }
             else -> Text("Yükleniyor…", body.padding(16.dp))
         }
@@ -90,8 +98,8 @@ internal fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Uni
 
 @Composable
 private fun Day(
-    view: DayView, filter: Filter, modifier: Modifier,
-    onFilter: (Filter) -> Unit, onDay: (String) -> Unit, onOpen: (Item) -> Unit,
+    model: DayViewModel, view: DayView, filter: Filter, modifier: Modifier,
+    onFilter: (Filter) -> Unit, onOpen: (Item) -> Unit,
 ) {
     val isToday = view.day == view.today
     val readings = view.events.filter { it.isGlucose }
@@ -104,15 +112,20 @@ private fun Day(
         item {
             Column(verticalArrangement = gap) {
                 Heading("Bakım Günlüğü")
-                Small("Sentetik örnek veri. Örnek saat: ${formatDateTime(view.now)} (Türkiye). Tedavi önerisi vermez.")
+                Small(if (model.personal) "Kişisel günlük. Saat: ${formatDateTime(view.now)} (Türkiye). Tedavi önerisi vermez."
+                    else "Sentetik örnek veri. Örnek saat: ${formatDateTime(view.now)} (Türkiye). Tedavi önerisi vermez. Gerçek sağlık verisi girmeyin.")
+                if (model.personal) OutlinedButton(onClick = model::signOut) { Text("Çıkış yap") }
+                else OutlinedButton(onClick = model::openConnect) { Text("Kişisel günlüğe bağlan") }
+                model.noticeText?.let { Panel { Text(it) } }
                 Text((if (isToday) "Bugün · " else "") + formatDay(view.day), style = MaterialTheme.typography.titleMedium)
                 FlowRow(horizontalArrangement = gap) {
-                    OutlinedButton(onClick = { onDay(addDays(view.day, -1)) }) { Text("‹ Önceki gün") }
+                    OutlinedButton(onClick = { model.load(addDays(view.day, -1)) }) { Text("‹ Önceki gün") }
                     OutlinedButton(enabled = !isToday, onClick = {
                         val next = addDays(view.day, 1)
-                        onDay(if (next == view.today) "today" else next)
+                        model.load(if (next == view.today) "today" else next)
                     }) { Text("Sonraki gün ›") }
                 }
+                Button(onClick = model::add) { Text("+ Kayıt ekle") }
                 Panel {
                     Small(if (isToday) "Son glukoz" else "Günün son glukozu")
                     if (last == null) Text("Veri yok") else {
@@ -170,12 +183,16 @@ private fun Day(
 @Composable
 private fun Details(
     item: Item, events: List<CareEvent>, modifier: Modifier,
-    onSeparate: suspend (String, SeparateChoice) -> Boolean, onClose: () -> Unit,
+    onSeparate: suspend (String, SeparateChoice) -> Boolean, onEdit: (CareEvent) -> Unit, onClose: () -> Unit,
 ) {
     LazyColumn(modifier, contentPadding = PaddingValues(16.dp), verticalArrangement = gap) {
         item {
             Column(verticalArrangement = gap) {
-                OutlinedButton(onClick = onClose) { Text("Kapat") }
+                FlowRow(horizontalArrangement = gap) {
+                    OutlinedButton(onClick = onClose) { Text("Kapat") }
+                    val event = item.events.first()
+                    if (event.editable == true) OutlinedButton(onClick = { onEdit(event) }) { Text("Düzelt veya sil") }
+                }
                 Heading(item.row.title)
                 item.events.forEach { event ->
                     separateChoice(event, events)?.let { choice ->

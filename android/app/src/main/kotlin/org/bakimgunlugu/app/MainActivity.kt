@@ -25,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.io.File
+import org.bakimgunlugu.core.DiaryLogin
+import org.bakimgunlugu.core.SavedSource
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -32,9 +34,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MaterialTheme(colorScheme = lightColorScheme()) {
-                MainScreen(viewModel { LiveViewModel(CredentialStore(File(applicationContext.noBackupFilesDir, "source"))) }) {
-                    DailyScreen(viewModel())
-                }
+                val folder = applicationContext.noBackupFilesDir
+                val diary = viewModel { DayViewModel(CredentialStore(File(folder, "diary"), DiaryLogin.serializer())) }
+                MainScreen(
+                    viewModel { LiveViewModel(CredentialStore(File(folder, "source"), SavedSource.serializer())) },
+                    diaryForm = diary.formOpen,
+                ) { DailyScreen(diary) }
             }
         }
     }
@@ -45,13 +50,13 @@ private enum class Tab(val label: String, val icon: Int) {
     DAILY("Günlük", R.drawable.ic_daily),
 }
 
-/** Gerçek sensör verisi ile sentetik günlük ayrı sekmelerdedir; birbirine karışmaz. */
+/** Canlı sensör verisi ile günlük ayrı sekmelerdedir; birbirine karışmaz. */
 @Composable
-fun MainScreen(live: LiveViewModel, daily: @Composable () -> Unit) {
+fun MainScreen(live: LiveViewModel, diaryForm: Boolean = false, daily: @Composable () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(if (live.login != null) Tab.LIVE else Tab.DAILY) }
     val states = rememberSaveableStateHolder()
-    // Giriş formu açıkken sekmeler gizlenir; klavyeye yer kalır.
-    val showTabs = tab != Tab.LIVE || !live.signingIn
+    // Form açıkken sekmeler gizlenir; klavyeye yer kalır.
+    val showTabs = if (tab == Tab.LIVE) !live.signingIn else !diaryForm
     Column {
         Box(Modifier.weight(1f).then(if (showTabs) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
             states.SaveableStateProvider(tab) { if (tab == Tab.LIVE) LiveScreen(live) else daily() }

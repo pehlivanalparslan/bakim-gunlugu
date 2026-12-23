@@ -1,0 +1,203 @@
+package org.bakimgunlugu.core
+
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.Proxy
+import java.net.URI
+import java.net.URISyntaxException
+import java.net.URLDecoder
+import java.net.URLEncoder
+import java.security.MessageDigest
+import java.security.cert.Certificate
+import java.security.cert.CertificateException
+import java.security.cert.X509Certificate
+import java.util.Locale
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLContext
+import javax.net.ssl.X509TrustManager
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** Günlük sunucusu. Çağrılar engelleyicidir; arka plan iş parçacığında çalıştırın. Hatalar [DiaryException] olur. */
+interface Diary {
+    fun signIn(password: String)
+    fun signOut()
+    fun day(day: String): DayView
+    fun saveEntry(id: String, entry: Entry)
+    fun deleteEntry(id: String)
+    fun setSeparate(id: String, otherId: String, separate: Boolean)
+}
+
+enum class DiaryProblem { SIGNED_OUT, WRONG_PASSWORD, OTHER }
+
+/** [message] kullanıcıya gösterilir. */
+class DiaryException(val problem: DiaryProblem, override val message: String) : Exception(message)
+
+/** Kişisel günlüğün bağlantısı. Yalnız telefonda, şifrelenmiş olarak saklanır; [password] yalnız kullanıcı isterse. */
+@Serializable
+data class DiaryLogin(val address: String, val code: String, val password: String? = null) {
+    fun makeDiary(): Diary = DiaryClient("https://$address", code)
+
+    companion object {
+        private const val DEFAULT_PORT = 8443
+        private val codePattern = Regex("[A-Z2-7]{16}")
+
+        /** Adres veya kod geçerli değilse [DiaryException] fırlatır. Bağlantı her zaman HTTPS'tir. */
+        fun parse(address: String, code: String, password: String?): DiaryLogin {
+            val uri = try { URI("https://" + address.trim().removePrefix("https://").removeSuffix("/")) } catch (e: URISyntaxException) { null }
+            if (uri?.host == null || uri.rawUserInfo != null || uri.rawPath.isNotEmpty() || uri.rawQuery != null || uri.rawFragment != null) {
+                throw DiaryException(DiaryProblem.OTHER, "Adresi sunucunun yazdığı gibi yazın, örneğin 192.168.1.20:8443.")
+            }
+            val letters = code.uppercase(Locale.ROOT).filterNot { it == '-' || it.isWhitespace() }
+            if (!codePattern.matches(letters)) {
+                throw DiaryException(DiaryProblem.OTHER, "Güvenlik kodu 16 harf ve rakamdan oluşur, örneğin ABCD-EFGH-JKLM-NP23.")
+            }
+            return DiaryLogin("${uri.host}:${if (uri.port == -1) DEFAULT_PORT else uri.port}", letters, password)
+        }
+    }
+}
+
+/**
+ * [code] varsa bağlantı yalnız sertifikası bu koda uyan sunucuyla kurulur; şifre ve kayıtlar başkasına gitmez.
+ * Kod yoksa örnek kiptir.
+ */
+class DiaryClient(private val baseUrl: String, private val code: String? = null) : Diary {
+    private class Reply(val status: Int, val body: String)
+
+    @Serializable
+    private class Session(val personal: Boolean, val accountExists: Boolean)
+
+    @Serializable
+    private class Problem(val detail: String? = null)
+
+    @Serializable
+    private class Password(val password: String)
+
+    /** Oturum çerezi yalnız bellektedir. */
+    private val cookies = mutableMapOf<String, String>()
+    private val trust = code?.let(::OnlyThisServer)
+    private val sockets = trust?.let { SSLContext.getInstance("TLS").apply { init(null, arrayOf(it), null) }.socketFactory }
+
+    override fun signIn(password: String) {
+        val session = decode<Session>(send("GET", "session", null, OFFLINE).also { if (it.status != 200) fail(it, UNEXPECTED) }.body)
+        if (!session.personal) throw DiaryException(DiaryProblem.OTHER, "Bu sunucu kişisel günlük değil, örnek veri gösteriyor.")
+        if (!session.accountExists) {
+            throw DiaryException(DiaryProblem.OTHER, "Günlüğün şifresi henüz belirlenmemiş. Önce bilgisayardaki web ekranından şifre belirleyin.")
+        }
+        val reply = send("POST", "session", json.encodeToString(Password.serializer(), Password(password)), OFFLINE)
+        if (reply.status == 403) throw DiaryException(DiaryProblem.WRONG_PASSWORD, "Şifre yanlış.")
+        if (reply.status != 204) fail(reply, UNEXPECTED)
+    }
+
+    override fun signOut() {
+        try {
+            send("DELETE", "session", null, OFFLINE)
+        } finally {
+            cookies.clear()
+        }
+    }
+
+    override fun day(day: String): DayView {
+        val reply = send("GET", "days/$day", null, OFFLINE)
+        if (reply.status != 200) fail(reply, UNEXPECTED)
+        return decode(reply.body)
+    }
+
+    override fun saveEntry(id: String, entry: Entry) {
+        val unsure = "Kaydedildiği doğrulanamadı. Yeniden Kaydet'e basın; kayıt iki kez eklenmez."
+        val reply = send("PUT", "entries/${pathPart(id)}", json.encodeToString(Entry.serializer(), entry), unsure)
+        if (reply.status != 204) fail(reply, unsure, "Kaydedilmedi: ")
+    }
+
+    override fun deleteEntry(id: String) {
+        val unsure = "Silindiği doğrulanamadı. Yeniden deneyin."
+        val reply = send("DELETE", "entries/${pathPart(id)}", null, unsure)
+        if (reply.status != 204) fail(reply, unsure, "Silinmedi: ")
+    }
+
+    override fun setSeparate(id: String, otherId: String, separate: Boolean) {
+        val path = "insulin/${pathPart(id)}/separate-from/${pathPart(otherId)}"
+        val reply = send(if (separate) "PUT" else "DELETE", path, null, OFFLINE)
+        if (reply.status != 204) fail(reply, UNEXPECTED)
+    }
+
+    private fun fail(reply: Reply, message: String, prefix: String = ""): Nothing {
+        if (reply.status == 401) throw DiaryException(DiaryProblem.SIGNED_OUT, "Oturum kapandı. Yeniden giriş yapın.")
+        val detail = if (reply.status < 500) decodeOrNull(Problem.serializer(), reply.body)?.detail else null
+        throw DiaryException(DiaryProblem.OTHER, if (detail != null) "$prefix$detail." else message)
+    }
+
+    private inline fun <reified T> decode(body: String): T =
+        try { json.decodeFromString<T>(body) } catch (e: IllegalArgumentException) { throw DiaryException(DiaryProblem.OTHER, UNEXPECTED) }
+
+    /** İstekler sırayla gider; aynı oturum çerezini paylaşırlar. */
+    @Synchronized
+    private fun send(method: String, path: String, body: String?, failure: String): Reply {
+        // Adres yerel ağdadır; telefonun vekil sunucusu kullanılmaz.
+        val connection = URI("$baseUrl/api/v1/$path").toURL().openConnection(Proxy.NO_PROXY) as HttpURLConnection
+        try {
+            if (connection is HttpsURLConnection) {
+                val trust = checkNotNull(trust) { "Güvenlik kodu olmadan HTTPS kullanılmaz" }
+                connection.sslSocketFactory = sockets
+                // Bilgisayarın adresi değişebilir; sunucuyu tanıtan ad değil koddur.
+                connection.setHostnameVerifier { _, session -> trust.accepts(session.peerCertificates.first()) }
+            }
+            connection.connectTimeout = 5_000
+            connection.readTimeout = 10_000
+            connection.useCaches = false
+            connection.instanceFollowRedirects = false
+            connection.requestMethod = method
+            if (cookies.isNotEmpty()) connection.setRequestProperty("Cookie", cookies.entries.joinToString("; ") { "${it.key}=${it.value}" })
+            cookies["XSRF-TOKEN"]?.let { connection.setRequestProperty("X-XSRF-TOKEN", URLDecoder.decode(it, "UTF-8")) }
+            if (body != null) {
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.doOutput = true
+                connection.outputStream.use { it.write(body.toByteArray()) }
+            }
+            val status = connection.responseCode
+            remember(connection)
+            val stream = if (status < 400) connection.inputStream else connection.errorStream
+            return Reply(status, stream?.use { it.readBytes().decodeToString() }.orEmpty())
+        } catch (e: IOException) {
+            val stranger = generateSequence<Throwable>(e) { it.cause }.any { it is CertificateException }
+            throw DiaryException(DiaryProblem.OTHER, if (stranger) WRONG_SERVER else failure)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun remember(connection: HttpURLConnection) {
+        connection.headerFields.filterKeys { it?.equals("Set-Cookie", ignoreCase = true) == true }.values.flatten().forEach { header ->
+            val (name, value) = header.substringBefore(';').split('=', limit = 2).takeIf { it.size == 2 } ?: return@forEach
+            if (value.isEmpty()) cookies.remove(name.trim()) else cookies[name.trim()] = value.trim()
+        }
+    }
+
+    private companion object {
+        val json = Json { ignoreUnknownKeys = true }
+        const val OFFLINE = "Sunucuya ulaşılamadı. Bilgisayarda sunucunun çalıştığını ve telefonun aynı ağa bağlı olduğunu kontrol edin."
+        const val UNEXPECTED = "Sunucu beklenmeyen bir yanıt verdi."
+        const val WRONG_SERVER = "Güvenlik kodu bu adresteki sunucuyla uyuşmuyor. Şifreniz gönderilmedi. Adresi ve kodu bilgisayarda yazan ile karşılaştırın."
+        fun pathPart(id: String): String = URLEncoder.encode(id, "UTF-8").replace("+", "%20")
+    }
+}
+
+/**
+ * Sunucunun sertifikasını bir sertifika kuruluşu değil, kullanıcının bilgisayardan okuyup yazdığı kod tanıtır. Kod,
+ * sertifikanın SHA-256 özetinin ilk 80 bitidir; arka uçtaki PhoneConnection aynı hesabı yapar.
+ */
+internal class OnlyThisServer(private val code: String) : X509TrustManager {
+    fun accepts(certificate: Certificate) = serverCode(certificate.encoded) == code
+
+    override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
+        if (chain.isEmpty() || !accepts(chain[0])) throw CertificateException("Güvenlik kodu uyuşmuyor")
+    }
+
+    override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = throw CertificateException("Kullanılmaz")
+    override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+}
+
+internal fun serverCode(certificate: ByteArray): String =
+    MessageDigest.getInstance("SHA-256").digest(certificate).take(10)
+        .joinToString("") { (it.toInt() and 0xff).toString(2).padStart(8, '0') }
+        .chunked(5) { "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[it.toString().toInt(2)] }.joinToString("")
