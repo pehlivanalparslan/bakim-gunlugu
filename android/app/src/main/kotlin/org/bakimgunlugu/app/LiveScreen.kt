@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
@@ -27,6 +28,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -61,13 +63,13 @@ import org.bakimgunlugu.core.formatAge
 import org.bakimgunlugu.core.formatClock
 
 @Composable
-fun LiveScreen(model: LiveViewModel) {
+fun LiveScreen(model: LiveViewModel, export: GlucoseExport) {
     val login = model.login
     Scaffold { insets ->
         val body = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
         when {
             model.signingIn -> SourceSignIn(model, body)
-            login != null -> Live(model, login, body)
+            login != null -> Live(model, login, export, body)
             else -> Column(body.verticalScroll(rememberScrollState())) {
                 TopBar("Canlı şeker")
                 Column(Modifier.padding(20.dp), gap) {
@@ -81,7 +83,7 @@ fun LiveScreen(model: LiveViewModel) {
 }
 
 @Composable
-private fun Live(model: LiveViewModel, login: SourceLogin, modifier: Modifier) {
+private fun Live(model: LiveViewModel, login: SourceLogin, export: GlucoseExport, modifier: Modifier) {
     var now by remember { mutableStateOf(Instant.now()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, model.source, model.error?.needsSignIn == true) {
@@ -117,11 +119,25 @@ private fun Live(model: LiveViewModel, login: SourceLogin, modifier: Modifier) {
         }
         if (model.readings.isNotEmpty()) LiveChart(model.readings, now, login.vendor.historyHours)
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 24.dp), Arrangement.spacedBy(14.dp)) {
+            ExportCard(export)
             LinkCard(listOfNotNull(login.vendor.title, login.person).joinToString(" · "), "Kaynağı değiştir veya bağlantıyı kes", model::openSignIn)
             Small("Alarm vermez. Sensörün kendi uygulamasını ve takip uygulamasını açık tutun; tedavi kararı için oradaki değere bakın.",
                 Modifier.padding(horizontal = 4.dp))
         }
     }
+}
+
+/** Rapor, kişisel günlükte saklanan ölçümlerden çıkar; kaynaklar yalnız son saatleri verir. */
+@Composable
+private fun ExportCard(export: GlucoseExport) = Panel {
+    Row(
+        Modifier.fillMaxWidth().toggleable(export.on, enabled = export.possible, role = Role.Switch) { export.turn(it) }.heightIn(min = 48.dp),
+        gap, Alignment.CenterVertically,
+    ) {
+        Text("Verileri kişisel günlüğe kaydet", Modifier.weight(1f), style = Type.bodyStrong)
+        Switch(export.on, null, enabled = export.possible)
+    }
+    Small(export.status)
 }
 
 @Composable
