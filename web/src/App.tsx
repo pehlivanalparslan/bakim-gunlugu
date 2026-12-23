@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { fetchDay, fetchSession, setSeparate, SignedOut, signOut, type CareEvent, type DayView, type Session } from './api';
-import { addDays, describe, detailFields, formatAge, formatDateTime, formatDay, formatTime, formatUnits, gapText, isGlucose, itemRow, separateChoice, toItems, type Filter, type Item } from './format';
+import { addDays, describe, detailFields, formatAge, formatDateTime, formatDay, formatNumber, formatTime, formatUnits, gapText, isGlucose, itemRow, separateChoice, toItems, turkeyDay, type Filter, type Item } from './format';
 import { EntryForm } from './EntryForm';
 import { GlucoseChart } from './GlucoseChart';
+import { Icon, type IconName } from './Icon';
 import { SignIn } from './SignIn';
 
-const FILTERS: [Filter, string][] = [['all', 'Tümü'], ['glucose', 'Glukoz'], ['meal', 'Öğün'], ['insulin', 'İnsülin']];
+const FILTERS: [Filter, string][] = [['all', 'Tümü'], ['glucose', 'Şeker'], ['meal', 'Öğün'], ['insulin', 'İnsülin']];
 
 /** Oturum durumuna göre giriş ekranını veya günlüğü gösterir. */
 export function App() {
@@ -21,7 +22,7 @@ export function App() {
 
   if (session && session !== 'error' && session.signedIn) return <Diary personal={session.personal} onSignedOut={check} />;
   return (
-    <main>
+    <main className="signin">
       <h1>Bakım Günlüğü</h1>
       {!session && <p role="status">Yükleniyor…</p>}
       {session === 'error' && (
@@ -96,9 +97,11 @@ export function Diary({ personal = false, onSignedOut = () => {} }: { personal?:
   const reload = () => setAttempt((n) => n + 1);
 
   return (
-    <main>
-      <h1>Bakım Günlüğü</h1>
-      {personal && <p><button onClick={() => signOut().then(onSignedOut, () => setLeaveFailed(true))}>Çıkış yap</button></p>}
+    <main className={personal ? 'diary personal' : 'diary'}>
+      <div className="top">
+        <h1>Bakım Günlüğü</h1>
+        {personal && <button onClick={() => signOut().then(onSignedOut, () => setLeaveFailed(true))}>Çıkış yap</button>}
+      </div>
       {leaveFailed && <p role="alert" className="banner">Çıkış yapılamadı, oturum hâlâ açık. Yeniden deneyin.</p>}
       {!current && <p role="status">Yükleniyor…</p>}
       {current?.error && (
@@ -153,73 +156,139 @@ function Day({ personal, view, filter, setFilter, go, open, add }: {
   const last = readings[readings.length - 1];
   const age = last ? Math.floor((Date.parse(now) - Date.parse(last.effectiveAt)) / 60_000) : 0;
   const lastBolus = events.find((e) => e.id === summary.lastBolusId);
-  const items = toItems(events, filter);
+  const age15 = isToday && age > 15;
+  const parts = [['bolus', 'Bolus', summary.bolus], ['microbolus', 'Mikrobolus', summary.microbolus], ['basal', 'Bazal', summary.basal]] as const;
+  // Ayrı doz olarak onaylanabilecek kayıt, uyarıdan doğrudan açılır.
+  const duplicate = events.find((e) => e.possibleDuplicateOf && e.separateConfirmable);
 
   return (
     <>
-      <p className="banner">
+      <nav className="days" aria-label="Gün">
+        <button className="square" aria-label="Önceki gün" onClick={() => go(addDays(day, -1))}><Icon name="back" /></button>
+        <h2>{isToday && 'Bugün '}<span>{formatDay(day)}</span></h2>
+        <button className="square" aria-label="Sonraki gün" disabled={isToday} onClick={() => go(addDays(day, 1) === today ? 'today' : addDays(day, 1))}><Icon name="next" /></button>
+      </nav>
+      <p className="meta context">
         {personal ? `Kişisel günlük. Saat: ${formatDateTime(now)} (Türkiye). Tedavi önerisi vermez.`
           : `Sentetik örnek veri. Örnek saat: ${formatDateTime(now)} (Türkiye). Tedavi önerisi vermez. Gerçek sağlık verisi girmeyin.`}
       </p>
-      <h2>{isToday ? 'Bugün · ' : ''}{formatDay(day)}</h2>
-      <nav className="days">
-        <button onClick={() => go(addDays(day, -1))}>‹ Önceki gün</button>
-        <button disabled={isToday} onClick={() => go(addDays(day, 1) === today ? 'today' : addDays(day, 1))}>Sonraki gün ›</button>
-      </nav>
-      <p className="add"><button className="primary" onClick={add}>+ Kayıt ekle</button></p>
+      <p className="add"><button className="primary" onClick={add}><Icon name="plus" />Kayıt ekle</button></p>
 
-      <div className="cards">
-        <section className="panel" aria-label="Glukoz özeti">
-          <h3>{isToday ? 'Son glukoz' : 'Günün son glukozu'}</h3>
+      <div className="columns">
+        <section className="panel" aria-label="Şeker özeti">
+          <h2>{isToday ? 'Son şeker' : 'Günün son şekeri'}</h2>
           {last ? (
-            <>
-              <p className="big">{last.value} mg/dL</p>
-              <p className="meta">{last.type === 'sensor' ? 'Sensör' : 'Parmak ucu'} · {formatTime(last.effectiveAt)}</p>
-              <p className="meta">{isToday ? `${formatAge(age)}${age > 15 ? ' · Güncel değil' : ''}` : 'Geçmiş ölçüm'}</p>
-              <p className="meta">{last.source.name}</p>
-            </>
+            <div className="reading">
+              <p className={age15 ? 'big stale' : 'big'}>{last.value} <small>mg/dL</small></p>
+              <p className="meta">
+                {last.type === 'sensor' ? 'Sensör' : 'Parmak ucu'} · {formatTime(last.effectiveAt)} · {isToday ? formatAge(age) : 'Geçmiş ölçüm'}
+                {age15 && <strong> · Güncel değil</strong>}<br />{last.source.name}
+              </p>
+            </div>
           ) : <p className="meta">Veri yok</p>}
+          <GlucoseChart key={day} readings={readings} events={events} day={day} />
         </section>
-        <section className="panel" aria-label="İnsülin özeti">
-          <h3>Teyitli insülin</h3>
-          <p className="big" data-testid="total">{summary.total === undefined ? 'Veri yok' : formatUnits(summary.total)}</p>
+
+        <section className="panel side" aria-label="İnsülin özeti">
+          <h2>Teyitli insülin</h2>
+          <p className="big" data-testid="total">
+            {summary.total === undefined ? 'Veri yok' : <>{formatNumber(summary.total)} <small>ünite</small></>}
+          </p>
           {summary.total !== undefined && (
             <p className="meta">{summary.gaps.length ? 'Kısmi toplam' : 'Kaynaklarda bilinen eksik yok'}{isToday ? ` · ${formatTime(now)} itibarıyla` : ''}</p>
           )}
           {summary.estimated && <p className="meta">Toplamın bir kısmı gece yarısını aşan bazaldan süreye göre tahmin edildi</p>}
-          <p className="meta">Bolus: {formatUnits(summary.bolus)}</p>
-          <p className="meta">Mikrobolus: {summary.microbolus === undefined ? 'kayıt yok' : formatUnits(summary.microbolus)}</p>
-          <p className="meta">Bazal: {formatUnits(summary.basal)}</p>
-          {lastBolus && <p className="meta">Son teyitli bolus: {formatTime(lastBolus.effectiveAt)}, {formatUnits(lastBolus.countedUnits)}, {lastBolus.source.name}</p>}
-          {summary.gaps.map((g) => <p key={g.code} className="gap">Eksik: {gapText(g)}</p>)}
+          {!!summary.total && (
+            <div className="split" aria-hidden="true">
+              {parts.map(([key, , units]) => !!units && <span key={key} className={key} style={{ flexGrow: units, flexBasis: 0 }} />)}
+            </div>
+          )}
+          <dl className="parts">
+            {parts.map(([key, label, units]) => (
+              <div key={key}><dt className={`meta ${key}`}>{label}</dt><dd>{units === undefined && key === 'microbolus' ? 'kayıt yok' : formatUnits(units)}</dd></div>
+            ))}
+          </dl>
+          {lastBolus && <p className="meta last">Son teyitli bolus: {formatTime(lastBolus.effectiveAt)}, {formatUnits(lastBolus.countedUnits)}, {lastBolus.source.name}</p>}
+          {!!summary.gaps.length && (
+            <div className="banner">
+              <strong>Toplamda eksik var</strong>
+              <ul>{summary.gaps.map((g) => <li key={g.code}>{gapText(g)}</li>)}</ul>
+              {duplicate && <button onClick={() => open({ key: duplicate.id, time: duplicate.effectiveAt, events: [duplicate] })}>Olası kopyayı incele</button>}
+            </div>
+          )}
         </section>
+
+        <Records events={events} filter={filter} setFilter={setFilter} open={open} />
       </div>
+    </>
+  );
+}
 
-      <GlucoseChart key={day} readings={readings} day={day} />
+const isBasal = (item: Item) => item.events[0].delivery === 'basal';
+const isSensor = (item: Item) => item.events[0].type === 'sensor';
 
-      <h2>Zaman çizelgesi</h2>
+/** Kayıt listesi. Sık tekrar eden sensör ve bazal satırları sondaki iki grupta toplanır. */
+function Records({ events, filter, setFilter, open }: {
+  events: CareEvent[]; filter: Filter; setFilter: (f: Filter) => void; open: (item: Item) => void;
+}) {
+  const items = toItems(events, filter);
+  const sensor = items.filter(isSensor);
+  const basal = items.filter(isBasal);
+  const single = items.filter((i) => !isSensor(i) && !isBasal(i));
+  const values = sensor.flatMap((i) => i.events.map((e) => e.value!));
+  const counted = basal.flatMap((i) => i.events[0].countedUnits ?? []);
+  const missing = basal.length - counted.length;
+  const rows = (list: Item[]) => <ul>{list.map((item) => <li key={item.key}><Record item={item} open={open} /></li>)}</ul>;
+  return (
+    <section className="records" aria-label="Kayıtlar">
+      <h2>Kayıtlar</h2>
       <div className="filters" role="group" aria-label="Kayıt türü">
-        {FILTERS.map(([key, label]) => (
-          <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{filter === key ? '✓ ' : ''}{label}</button>
-        ))}
+        {FILTERS.map(([key, label]) => <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}</button>)}
       </div>
       {!items.length && <p className="meta">Bu gün ve filtre için kayıt yok. Kayıt olmaması, insülin verilmediği veya öğün yenmediği anlamına gelmez.</p>}
-      <ul>
-        {items.map((item) => {
-          const row = itemRow(item);
-          return (
-            <li key={item.key}>
-              <button className="row" onClick={() => open(item)}>
-                <strong>{row.time} · {row.title}</strong>
-                <span>{row.value}</span>
-                {row.status && <span className="meta">{row.status}</span>}
-                <span className="meta">Kaynak: {row.source}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </>
+      <div className="list">
+        {!!single.length && rows(single)}
+        {!!sensor.length && (
+          <details key={`sensor-${filter}`} open={filter === 'glucose'}>
+            <summary>
+              <Kind name="sensor" />
+              <span><strong>Sensör ölçümleri</strong><span className="meta">{values.length} ölçüm, saatlere göre</span></span>
+              <span className="value"><strong>{Math.min(...values)}–{Math.max(...values)}</strong><span className="meta">mg/dL</span></span>
+              <Icon name="next" size={18} />
+            </summary>
+            {rows(sensor)}
+          </details>
+        )}
+        {!!basal.length && (
+          <details key="basal">
+            <summary>
+              <Kind name="insulin" />
+              <span><strong>Bazal</strong><span className="meta">{basal.length} dilim{missing ? `, ${missing} dilim toplama katılmadı` : ''}</span></span>
+              <span className="value"><strong>{counted.length ? formatUnits(counted.reduce((a, b) => a + b, 0)) : 'bilinmiyor'}</strong></span>
+              <Icon name="next" size={18} />
+            </summary>
+            {rows(basal)}
+          </details>
+        )}
+      </div>
+    </section>
+  );
+}
+
+const Kind = ({ name }: { name: IconName }) => <span className={`kind ${name}`}><Icon name={name} size={19} /></span>;
+
+function Record({ item, open }: { item: Item; open: (item: Item) => void }) {
+  const row = itemRow(item);
+  const [first] = item.events;
+  // "3 ünite istendi" gibi değerde miktar öne çıkar, açıklaması altına yazılır.
+  const [, amount, note] = /^([\d,–]+ (?:ünite|g|mg\/dL))(?: (?:· )?(.*))?$/.exec(row.value) ?? [];
+  return (
+    <button className={first.type === 'insulin' && first.countedUnits === undefined ? 'row uncounted' : 'row'} onClick={() => open(item)}>
+      <Kind name={first.type} />
+      <strong className="name">{row.time} · {row.title}</strong>{' '}
+      <span className="value">{amount ? <><strong>{amount}</strong> {note && <span className="meta">{note}</span>}</> : <span className="meta">{row.value}</span>}</span>{' '}
+      <span className="meta about">{row.status?.split(/(?<=\.) /).map((part) => <Fragment key={part}>{part} <br /></Fragment>)}{row.source}</span>
+    </button>
   );
 }
 
@@ -235,12 +304,14 @@ function Details({ item, events, onClose, onChanged, onEdit }: {
   }, []);
   return (
     <dialog ref={ref} onClose={onClose} aria-labelledby="detail-title">
-      <button onClick={onClose}>Kapat</button>{' '}
-      {item.events[0].editable && <button onClick={() => onEdit(item.events[0])}>Düzelt veya sil</button>}
-      <h2 id="detail-title">{itemRow(item).title}</h2>
+      <div className="sheet-top">
+        <button className="square" aria-label="Kapat" onClick={onClose}><Icon name="close" /></button>
+        <h2 id="detail-title">{itemRow(item).title}</h2>
+        {item.events[0].editable && <button onClick={() => onEdit(item.events[0])}>Düzelt veya sil</button>}
+      </div>
       {item.events.map((e) => <Separate key={e.id} event={e} events={events} onChanged={onChanged} />)}
       {item.events.map((e) => (
-        <dl key={e.id} className="panel">
+        <dl key={e.id} className="panel fields">
           {detailFields(e).map(([label, value], i) => (
             <div key={i}><dt className="meta">{label}</dt><dd>{value}</dd></div>
           ))}
@@ -260,10 +331,25 @@ function Separate({ event, events, onChanged }: { event: CareEvent; events: Care
     setSeparate(event.id, choice.otherId, choice.separate).then(onChanged, () => setState('failed'));
   };
   return (
-    <section className="banner" aria-label="Ayrı doz onayı">
-      <p>{choice.text}</p>
-      <button disabled={state === 'saving'} onClick={save}>{choice.button}</button>
-      {state === 'failed' && <p role="alert">İşlem tamamlanamadı. Kapatıp günü yenileyin ve kaydın durumunu kontrol edin.</p>}
+    <section className="separate" aria-label="Ayrı doz onayı">
+      {choice.separate && <h3>Bu iki kayıt aynı doz mu, yoksa ikisi de verildi mi?</h3>}
+      {choice.other ? <><Dose event={choice.other} /><Dose event={event} /></> : <p>Eşleşen kayıt: {choice.otherId} (bu günün listesinde değil)</p>}
+      <p className="meta">{choice.text}</p>
+      <button className={choice.separate ? 'primary' : undefined} disabled={state === 'saving'} onClick={save}>{choice.button}</button>
+      {state === 'failed' && <p role="alert" className="banner">İşlem tamamlanamadı. Kapatıp günü yenileyin ve kaydın durumunu kontrol edin.</p>}
     </section>
   );
 }
+
+const Dose = ({ event }: { event: CareEvent }) => (
+  <div className="dose">
+    <Kind name="insulin" />
+    <span>
+      <strong>{formatTime(event.effectiveAt)} · {describe(event).title}</strong>
+      <span className="meta">{formatDay(turkeyDay(event.effectiveAt))}</span>
+      <span className="meta">{event.source.name}</span>
+      <span className="meta">{event.countedUnits === undefined ? 'Toplama katılmadı' : 'Toplama katıldı'}</span>
+    </span>
+    <strong>{formatUnits(event.deliveredUnits)}</strong>
+  </div>
+);

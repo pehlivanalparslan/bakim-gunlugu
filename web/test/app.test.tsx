@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -20,11 +20,11 @@ const rows = () => [...document.querySelectorAll('.row')].map((r) => r.textConte
 test('önceki güne gidip geri döner', async () => {
   serve();
   render(<App />);
-  await screen.findByText(/Bugün · 23 Aralık/);
+  await screen.findByRole('heading', { name: /Bugün 23 Aralık/ });
   click(/Önceki gün/);
   await screen.findByText(/22 Aralık 2026, Salı/);
   click(/Sonraki gün/);
-  await screen.findByText(/Bugün · 23 Aralık/);
+  await screen.findByRole('heading', { name: /Bugün 23 Aralık/ });
 });
 
 test('dört filtre çalışır ve bekleyen bolus toplama girmez', async () => {
@@ -34,7 +34,7 @@ test('dört filtre çalışır ve bekleyen bolus toplama girmez', async () => {
   expect(screen.getByTestId('total').textContent).toBe('14,55 ünite');
   expect(rows().some((r) => /13:50.*3 ünite istendi.*Toplama katılmadı/.test(r))).toBe(true);
   const all = rows().length;
-  for (const [label, pattern] of [[/Glukoz$/, /Sensör ·|Parmak ucu/], [/Öğün$/, /Öğün:/], [/İnsülin$/, /bolus|Bolus|Bazal/]] as const) {
+  for (const [label, pattern] of [[/Şeker$/, /Sensör ·|Parmak ucu/], [/Öğün$/, /Öğün:/], [/İnsülin$/, /bolus|Bolus|Bazal/]] as const) {
     click(label);
     expect(rows().length).toBeGreaterThan(0);
     expect(rows().every((r) => pattern.test(r))).toBe(true);
@@ -96,19 +96,20 @@ test('olası kopya ayrı doz olarak onaylanır ve gün yeniden yüklenir', async
   const openDose = async () => fireEvent.click((await screen.findByText(/19:06 · Elle girilen bolus/)).closest('button')!);
 
   await openDose();
-  expect(screen.getByText(/22 Aralık 19:05, Pompa bolusu, 4,8 ünite, Örnek pompa/)).toBeTruthy();
+  expect(screen.getByRole('region', { name: 'Ayrı doz onayı' }).textContent)
+    .toMatch(/19:05 · Pompa bolusu.*Örnek pompa.*4,8 ünite.*19:06 · Elle girilen bolus.*2 ünite/);
   click(/Ayrı doz olarak onayla/);
   expect((await screen.findByRole('alert')).textContent).toContain('İşlem tamamlanamadı');
   expect(screen.getByTestId('total').textContent).toBe('30,3 ünite');
 
   fail = false;
   click(/Ayrı doz olarak onayla/);
-  await screen.findByText('32,3 ünite');
+  await waitFor(() => expect(screen.getByTestId('total').textContent).toBe('32,3 ünite'));
   expect(rows().some((r) => /19:06.*2 ünite verildi.*Ayrı doz olarak onaylandı/.test(r))).toBe(true);
 
   await openDose();
   click(/Onayı geri al/);
-  await screen.findByText('30,3 ünite');
+  await waitFor(() => expect(screen.getByTestId('total').textContent).toBe('30,3 ünite'));
   const path = '/api/v1/insulin/elle-2001/separate-from/pump-2103';
   expect(calls).toEqual([`PUT ${path}`, `PUT ${path}`, `DELETE ${path}`]);
 });
