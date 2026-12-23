@@ -46,4 +46,15 @@ class CoreTest {
         assertEquals("2026-12-22", addDays(today.day, -1))
         assertEquals("23 Aralık 2026, Çarşamba", formatDay(today.day))
     }
+
+    @Test
+    fun carriedSegmentShowsDateAndEstimate() {
+        val event = CareEvent(
+            "insulin", "a", "a", Source("pump", "Örnek pompa"), "2026-12-21T23:00:00+03:00", "2026-12-22T00:30:00+03:00",
+            "verified", delivery = "basal", status = "completed", countedUnits = 0.233, carriedOver = true, splitEstimate = true,
+        )
+        val row = toItems(listOf(event), Filter.ALL).single().row
+        assertEquals("21 Aralık 23:00", row.time)
+        assertEquals("0,233 ünite bu güne düşen tahmini pay", row.value)
+    }
 }

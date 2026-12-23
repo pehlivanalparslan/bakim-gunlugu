@@ -20,30 +20,30 @@ public final class Model {
             String verification, String unit, Integer value, String name, Double consumedCarbsG, String delivery,
             String status, Double requestedUnits, Double deliveredUnits, Double countedUnits,
             Double rateUnitsPerHour, String endsAt, PumpEvent pumpEvent, List<MergedRecord> mergedFrom,
-            String possibleDuplicateOf) {
+            Boolean carriedOver, Boolean splitEstimate, String possibleDuplicateOf) {
 
         Event merged(String newVerification, Double delivered, List<MergedRecord> others) {
             return new Event(type, id, sourceEventId, source, effectiveAt, receivedAt, newVerification, unit, value,
                     name, consumedCarbsG, delivery, status, requestedUnits, delivered, countedUnits,
-                    rateUnitsPerHour, endsAt, pumpEvent, others, possibleDuplicateOf);
+                    rateUnitsPerHour, endsAt, pumpEvent, others, carriedOver, splitEstimate, possibleDuplicateOf);
         }
 
-        Event counted(Double units) {
+        Event inDay(Double units, Boolean carried, Boolean estimate) {
             return new Event(type, id, sourceEventId, source, effectiveAt, receivedAt, verification, unit, value,
                     name, consumedCarbsG, delivery, status, requestedUnits, deliveredUnits, units,
-                    rateUnitsPerHour, endsAt, pumpEvent, mergedFrom, possibleDuplicateOf);
+                    rateUnitsPerHour, endsAt, pumpEvent, mergedFrom, carried, estimate, possibleDuplicateOf);
         }
 
         Event withStatus(String newStatus) {
             return new Event(type, id, sourceEventId, source, effectiveAt, receivedAt, verification, unit, value,
                     name, consumedCarbsG, delivery, newStatus, requestedUnits, deliveredUnits, countedUnits,
-                    rateUnitsPerHour, endsAt, pumpEvent, mergedFrom, possibleDuplicateOf);
+                    rateUnitsPerHour, endsAt, pumpEvent, mergedFrom, carriedOver, splitEstimate, possibleDuplicateOf);
         }
 
         Event duplicateOf(String otherId) {
             return new Event(type, id, sourceEventId, source, effectiveAt, receivedAt, verification, unit, value,
                     name, consumedCarbsG, delivery, status, requestedUnits, deliveredUnits, countedUnits,
-                    rateUnitsPerHour, endsAt, pumpEvent, mergedFrom, otherId);
+                    rateUnitsPerHour, endsAt, pumpEvent, mergedFrom, carriedOver, splitEstimate, otherId);
         }
     }
 
@@ -51,7 +51,8 @@ public final class Model {
     public record Gap(String code, Integer count) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Summary(Double total, Double bolus, Double microbolus, Double basal, String lastBolusId, List<Gap> gaps) {}
+    public record Summary(
+            Double total, Double bolus, Double microbolus, Double basal, String lastBolusId, Boolean estimated, List<Gap> gaps) {}
 
     public record DayView(String day, String today, String now, Summary summary, List<Event> events) {}
 }

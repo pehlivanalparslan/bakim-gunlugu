@@ -50,6 +50,8 @@ fun gapText(gap: Gap) = when (gap.code) {
     "UNKNOWN_AMOUNT" -> "${gap.count} kayıtta verilen miktar bilinmiyor"
     "CONFLICT" -> "${gap.count} kayıtta kaynaklar çelişiyor"
     "POSSIBLE_DUPLICATE" -> "${gap.count} kayıt başka bir kaydın kopyası olabilir"
+    "BASAL_UNFINISHED" -> "${gap.count} bazal dilimi henüz bitmedi, miktarı sayılmadı"
+    "BASAL_UNSPLIT" -> "${gap.count} kısmi bazal dilimi günlere bölünemedi, sayılmadı"
     "BASAL_HOLE" -> "Bazal verisinde boşluk var"
     else -> "Bilinmeyen eksik: ${gap.code}"
 }
@@ -59,7 +61,7 @@ data class Row(val time: String, val title: String, val value: String, val statu
 }
 
 private fun describe(e: CareEvent): Row {
-    val time = formatTime(e.effectiveAt)
+    val time = if (e.carriedOver == true) formatDateTime(e.effectiveAt) else formatTime(e.effectiveAt)
     return when (e.type) {
         "meal" -> Row(time, "Öğün: ${e.name}",
             e.consumedCarbsG?.let { "${formatNumber(it)} g karbonhidrat" } ?: "Karbonhidrat bilinmiyor", null, e.source.name)
@@ -72,7 +74,8 @@ private fun describe(e: CareEvent): Row {
                 else -> statuses[e.status] ?: e.status.orEmpty()
             }
             var value = when {
-                e.countedUnits != null -> "${formatUnits(e.countedUnits)} verildi"
+                e.countedUnits != null ->
+                    "${formatUnits(e.countedUnits)} ${if (e.splitEstimate == true) "bu güne düşen tahmini pay" else "verildi"}"
                 e.verification == "conflict" -> "Verilen miktar belirsiz"
                 e.possibleDuplicateOf != null -> "${formatUnits(e.deliveredUnits)} bildirildi"
                 e.status == "recommended" -> "${formatUnits(e.requestedUnits)} öneri"
@@ -99,11 +102,13 @@ fun detailFields(e: CareEvent): List<Pair<String, String>> = buildList {
             add("Durum" to (statuses[e.status] ?: e.status.orEmpty()))
             add("İstenen veya önerilen" to formatUnits(e.requestedUnits))
             add("Verildiği bildirilen" to formatUnits(e.deliveredUnits))
-            add("Teslim toplamına katılan" to (e.countedUnits?.let { formatUnits(it) } ?: "katılmadı"))
+            add("Teslim toplamına katılan" to (e.countedUnits?.let {
+                formatUnits(it) + if (e.splitEstimate == true) " (süreye göre tahmin)" else ""
+            } ?: "katılmadı"))
             add("Birim" to "ünite (U)")
             if (e.delivery == "basal") {
                 add("Bazal hız" to (e.rateUnitsPerHour?.let { "${formatNumber(it)} ünite/saat" } ?: "bilinmiyor"))
-                add("Dilim bitişi" to (e.endsAt?.let(::formatTime) ?: "bilinmiyor"))
+                add("Dilim bitişi" to (e.endsAt?.let(::formatDateTime) ?: "bilinmiyor"))
             }
             e.possibleDuplicateOf?.let { add("Olası kopyası olduğu kayıt" to it) }
             e.mergedFrom.forEach {

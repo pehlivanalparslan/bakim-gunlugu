@@ -23,6 +23,7 @@ data class CareEvent(
     val delivery: String? = null, val status: String? = null, val requestedUnits: Double? = null,
     val deliveredUnits: Double? = null, val countedUnits: Double? = null, val rateUnitsPerHour: Double? = null,
     val endsAt: String? = null, val possibleDuplicateOf: String? = null, val mergedFrom: List<MergedRecord> = emptyList(),
+    val carriedOver: Boolean? = null, val splitEstimate: Boolean? = null,
 ) {
     val isGlucose get() = type == "sensor" || type == "fingerstick"
 }
@@ -33,7 +34,7 @@ data class Gap(val code: String, val count: Int? = null)
 @Serializable
 data class Summary(
     val total: Double? = null, val bolus: Double? = null, val microbolus: Double? = null, val basal: Double? = null,
-    val lastBolusId: String? = null, val gaps: List<Gap> = emptyList(),
+    val lastBolusId: String? = null, val estimated: Boolean? = null, val gaps: List<Gap> = emptyList(),
 )
 
 @Serializable

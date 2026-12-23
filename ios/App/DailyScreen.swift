@@ -98,6 +98,9 @@ struct DailyScreen: View {
                         Text((summary.gaps.isEmpty ? "Kaynaklarda bilinen eksik yok" : "Kısmi toplam")
                             + (isToday ? " · \(formatTime(view.now)) itibarıyla" : ""))
                     }
+                    if summary.estimated == true {
+                        Text("Toplamın bir kısmı gece yarısını aşan bazaldan süreye göre tahmin edildi")
+                    }
                     Text("Bolus: \(formatUnits(summary.bolus))")
                     Text("Mikrobolus: \(summary.microbolus.map { formatUnits($0) } ?? "kayıt yok")")
                     Text("Bazal: \(formatUnits(summary.basal))")
