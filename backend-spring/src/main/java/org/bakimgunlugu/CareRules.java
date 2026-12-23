@@ -16,7 +16,7 @@ import org.bakimgunlugu.Model.Gap;
 import org.bakimgunlugu.Model.MergedRecord;
 import org.bakimgunlugu.Model.Summary;
 
-/** Tekilleştirme ve teslim toplamı kuralları. .NET arka ucundaki CareRules.cs ile aynıdır. */
+/** Tekilleştirme ve teslim toplamı kuralları. */
 public final class CareRules {
     private CareRules() {}
 

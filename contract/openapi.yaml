@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: >
     Yalnız sentetik veri sunar. Kimlik doğrulama yoktur ve salt okunurdur; gerçek sağlık verisiyle
-    kullanılmaz. Spring ve .NET arka uçları bu sözleşmeyi aynen uygular.
+    kullanılmaz. Arka uç (`backend-spring`) bu sözleşmeyi aynen uygular.
 servers:
   - url: http://localhost:8080
 paths:
