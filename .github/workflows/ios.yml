@@ -1,7 +1,6 @@
 name: iOS
+# Ücretsiz GitHub dakikaları harcanmasın diye yalnız elle başlatılır.
 on:
-  push:
-    paths: ['ios/**', 'contract/**', 'backend-spring/**', '.github/workflows/ios.yml']
   workflow_dispatch:
 permissions:
   contents: read
