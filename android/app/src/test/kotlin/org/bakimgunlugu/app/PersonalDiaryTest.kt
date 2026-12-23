@@ -1,8 +1,6 @@
 package org.bakimgunlugu.app
 
 import android.graphics.Bitmap
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +19,7 @@ import org.bakimgunlugu.core.DiaryLogin
 import org.bakimgunlugu.core.DiaryProblem
 import org.bakimgunlugu.core.Entry
 import org.bakimgunlugu.core.Gap
+import org.bakimgunlugu.core.SavedSource
 import org.bakimgunlugu.core.Source
 import org.bakimgunlugu.core.Summary
 import org.junit.Assert.assertEquals
@@ -76,7 +75,7 @@ private class Server {
 }
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "w400dp-h1400dp-xhdpi")
+@Config(sdk = [36], qualifiers = "w400dp-h2600dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PersonalDiaryTest {
     @get:Rule val compose = createComposeRule()
@@ -89,9 +88,11 @@ class PersonalDiaryTest {
     private fun newModel() = DayViewModel(store, object : FakeDiary() { override fun day(day: String) = expected("2026-12-23") },
         makeDiary = { server.open() }, clock = { Instant.parse("2026-12-23T15:30:20Z") }, io = Dispatchers.Unconfined)
 
+    private val live by lazy { LiveViewModel(CredentialStore(File(folder.root, "source"), SavedSource.serializer()) { error("kullanılmaz") }) }
+
     private fun start() {
         model = newModel()
-        compose.setContent { MaterialTheme(colorScheme = lightColorScheme()) { model?.let { key(it) { DailyScreen(it) } } } }
+        compose.setContent { AppTheme { model?.let { key(it) { MainScreen(live, it) } } } }
     }
 
     private fun restart() {
@@ -102,11 +103,11 @@ class PersonalDiaryTest {
     private fun shows(text: String) = compose.onAllNodesWithText(text, substring = true).onFirst().assertExists()
     private fun hides(text: String) = compose.onAllNodesWithText(text, substring = true).assertCountEquals(0)
     private fun click(text: String) {
-        compose.onNode(hasText(text, substring = true) and hasClickAction() and hasSetTextAction().not()).performClick()
+        compose.onNode((hasText(text, substring = true) or hasContentDescription(text)) and hasClickAction() and hasSetTextAction().not()).performClick()
         compose.waitForIdle()
     }
     private fun type(label: String, text: String) {
-        compose.onNode(hasText(label, substring = true) and hasSetTextAction()).performTextReplacement(text)
+        compose.onNode(hasContentDescription(label, substring = true) and hasSetTextAction()).performTextReplacement(text)
         compose.waitForIdle()
     }
     private fun open(spoken: String) {
@@ -121,21 +122,21 @@ class PersonalDiaryTest {
         type("Günlüğün şifresi", PASSWORD)
         if (keep) click("Şifreyi bu telefonda sakla")
         click("Bağlan")
-        shows("Kişisel günlük. Saat: 23 Aralık 18:30")
+        shows("Kişisel günlük, 23 Aralık 18:30 itibarıyla")
     }
 
     @Test fun `bağlanır, öğün, şeker ve insülin ekler`() {
         start()
-        shows("Sentetik örnek veri")
+        shows("Örnek veri.")
         click("Kişisel günlüğe bağlan")
         capture("gunluk-baglan.png")
         click("Vazgeç")
         connect()
-        hides("Sentetik")
+        hides("Örnek veri")
         assertEquals(DiaryLogin("192.168.1.20:8443", CODE), store.load())
 
-        click("+ Kayıt ekle")
-        shows("Saat: 18:30")
+        click("Kayıt ekle")
+        shows("18:30")
         click("Kaydet")
         shows("Ne yendiğini yazın.")
         type("Ne yendi?", "Mercimek çorbası")
@@ -144,11 +145,11 @@ class PersonalDiaryTest {
         click("Kaydet")
         shows("Kaydedildi: 23 Aralık 18:30, Öğün: Mercimek çorbası, 22,5 g karbonhidrat.")
 
-        click("+ Kayıt ekle")
+        click("Kayıt ekle")
         click("Şeker")
         type("Parmak ucu", "112")
         click("Kaydet")
-        click("+ Kayıt ekle")
+        click("Kayıt ekle")
         click("İnsülin")
         type("Verilen doz", "2,5")
         click("Kaydet")
@@ -182,7 +183,7 @@ class PersonalDiaryTest {
     @Test fun `yanıt kaybolunca yeniden kaydetmek ikinci kayıt oluşturmaz`() {
         start()
         connect()
-        click("+ Kayıt ekle")
+        click("Kayıt ekle")
         type("Ne yendi?", "Elma")
         server.loseReply = true
         click("Kaydet")
@@ -196,7 +197,7 @@ class PersonalDiaryTest {
     @Test fun `oturum kapanınca yazılanlar kaybolmaz`() {
         start()
         connect()
-        click("+ Kayıt ekle")
+        click("Kayıt ekle")
         type("Ne yendi?", "Elma")
         server.sessions.clear()
         click("Kaydet")
@@ -222,7 +223,7 @@ class PersonalDiaryTest {
         click("Şifreyi bu telefonda sakla")
         click("Giriş yap")
         restart()
-        shows("Kişisel günlük. Saat")
+        shows("Kişisel günlük, 23")
 
         // Şifre değiştiyse eskisi yalnız bir kez denenir; sunucu girişi kilitlemesin.
         server.password = "yeni şifre"
@@ -244,7 +245,7 @@ class PersonalDiaryTest {
         hides("Teyitli insülin")
         click("Bağlantıyı kaldır")
         click("Kaldır")
-        shows("Sentetik örnek veri")
+        shows("Örnek veri.")
         assertNull(store.load())
     }
 

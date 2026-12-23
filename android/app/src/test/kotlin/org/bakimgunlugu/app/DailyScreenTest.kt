@@ -1,8 +1,6 @@
 package org.bakimgunlugu.app
 
 import android.graphics.Bitmap
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -26,7 +24,7 @@ private fun model() = sampleModel(object : FakeDiary() {
 })
 
 /** Bağlantı kurulmamış, yani örnek kipteki uygulama. */
-private fun sampleModel(diary: Diary) =
+internal fun sampleModel(diary: Diary) =
     DayViewModel(CredentialStore(File("yok"), DiaryLogin.serializer()) { error("kullanılmaz") }, diary, io = Dispatchers.Unconfined)
 
 // Bütün satırlar oluşsun diye ekran yüksek tutulur.
@@ -37,12 +35,17 @@ class DailyScreenTest {
     @get:Rule val compose = createComposeRule()
 
     private fun start(model: DayViewModel = model()) {
-        compose.setContent { MaterialTheme(colorScheme = lightColorScheme()) { DailyScreen(model) } }
+        compose.setContent { AppTheme { DailyScreen(model) } }
         compose.waitForIdle()
     }
 
     private fun click(text: String) {
-        compose.onNode(hasText(text, substring = true) and hasClickAction()).performClick()
+        compose.onNode((hasText(text, substring = true) or hasContentDescription(text)) and hasClickAction()).performClick()
+        compose.waitForIdle()
+    }
+
+    private fun open(spoken: String) {
+        compose.onNode(hasClickAction() and hasAnyDescendant(hasContentDescription(spoken, substring = true)), useUnmergedTree = true).performClick()
         compose.waitForIdle()
     }
 
@@ -56,32 +59,62 @@ class DailyScreenTest {
 
     @Test fun `önceki güne gidip geri döner`() {
         start()
-        shows("Bugün · 23 Aralık")
+        shows("23 Aralık Çarşamba")
         click("Önceki gün")
-        shows("22 Aralık 2026, Salı")
+        shows("Dün")
+        shows("22 Aralık Salı")
+        click("Önceki gün")
+        shows("21 Aralık Pazartesi")
         click("Sonraki gün")
-        shows("Bugün · 23 Aralık")
-        compose.onNode(hasText("Sonraki gün", substring = true) and hasClickAction()).assertIsNotEnabled()
+        click("Sonraki gün")
+        shows("23 Aralık Çarşamba")
+        compose.onNode(hasContentDescription("Sonraki gün") and hasClickAction()).assertIsNotEnabled()
     }
 
     @Test fun `dört filtre ve bekleyen bolus`() {
         start()
-        shows("14,55 ünite")
+        shows("14,55")
+        shows("Toplam kısmi, üç eksik var")
+        shows("Örnek veri. Tedavi önerisi vermez.")
+        shows("70–180 mg/dL genel aralıktır, kişisel hedef değildir.")
         row("13:50, Pompa bolusu, 3 ünite istendi, Başlatıldı, teyit bekliyor. Toplama katılmadı").assertExists()
-        assert(rows("") == 39)
-        click("Glukoz"); assert(rows("") == 15 && rows("Sensör|Parmak ucu") == 15)
-        click("Öğün"); assert(rows("") == 3 && rows("Öğün:") == 3)
-        click("İnsülin"); assert(rows("") == 21 && rows("bolus|Bolus|Bazal") == 21)
-        click("Tümü"); assert(rows("") == 39)
+        val folds = { listOf("Sensör ölçümleri, 90–176", "Bazal, 9 ünite").map { row(it).isDisplayed() } }
+        fun choose(filter: String) = compose.onNode(hasText(filter) and isSelectable()).performClick()
+        assert(rows("") == 11 && folds() == listOf(true, true))
+        choose("Şeker"); assert(rows("") == 1 && rows("Parmak ucu") == 1 && folds() == listOf(true, false))
+        choose("Öğün"); assert(rows("") == 3 && rows("Öğün:") == 3 && folds() == listOf(false, false))
+        choose("İnsülin"); assert(rows("") == 7 && rows("bolus|Bolus") == 7 && folds() == listOf(false, true))
+        choose("Tümü"); assert(rows("") == 11)
+    }
+
+    @Test fun `sensör satırı saatlere, saat tek tek ölçümlere açılır`() {
+        start()
+        open("Sensör ölçümleri")
+        assert(rows("Sensör") == 14)
+        open("13:00, Sensör")
+        shows("23 Aralık 13:55")
+        click("Geri")
+        assert(rows("Sensör") == 14)
+        click("Geri")
+        shows("Teyitli insülin")
+        open("Bazal, 9 ünite")
+        assert(rows("Bazal") == 14)
+    }
+
+    @Test fun `öğün ve doz işaretleri bilinmeyen miktarı ayırır, öneri ve iptali göstermez`() {
+        val events = expected("2026-12-23").events
+        assert(mealMarks(events).map { it.label to it.known } == listOf("45 g" to true, "? g" to false, "60 g" to true))
+        val (small, doses) = doseMarks(events).partition { it.small }
+        assert(small.size == 2 && doses.map { it.label to it.known } == listOf("4,5" to true, "0,8" to true, "3?" to false))
+        assert(chartRange(listOf(90, 176)) == 50..250 && chartRange(listOf(39, 262)) == 30..300 && chartRange(emptyList()) == 50..250)
     }
 
     @Test fun `kayıt açılır ve kapanır`() {
         start()
-        compose.onNode(hasClickAction() and hasAnyDescendant(hasContentDescription("07:50, Pompa bolusu", substring = true)), useUnmergedTree = true)
-            .performClick()
+        open("07:50, Pompa bolusu")
         shows("pump-3100")
         shows("Örnek Loop (loop-3100)")
-        click("Kapat")
+        click("Geri")
         compose.onNodeWithText("pump-3100").assertDoesNotExist()
     }
 
@@ -112,26 +145,32 @@ class DailyScreenTest {
                 )
             }
         }))
-        compose.onNode(hasClickAction() and hasAnyDescendant(hasContentDescription("19:06, Elle girilen bolus", substring = true)), useUnmergedTree = true)
-            .performClick()
-        shows("22 Aralık 19:05, Pompa bolusu, 4,8 ünite, Örnek pompa")
+        click("1 kayıt başka bir kaydın kopyası olabilir")
+        shows("19:05 · Pompa bolusu")
+        shows("19:06 · Elle girilen bolus")
+        shows("1 dakika arayla, 22 Aralık")
+        shows("32,3")
+        capture("kopya.png")
         click("Ayrı doz olarak onayla")
         shows("İşlem tamamlanamadı")
         fail = false
         click("Ayrı doz olarak onayla")
-        shows("32,3 ünite")
+        shows("Teyitli insülin")
+        shows("32,3")
         row("19:06, Elle girilen bolus, 2 ünite verildi, Tamamlandı · Ayrı doz olarak onaylandı").assertExists()
         assert(sent.all { it == Triple("elle-2001", "pump-2103", true) })
     }
 
-    @Test @Config(sdk = [36], qualifiers = "w400dp-h1000dp-xhdpi")
-    fun `ekran görüntüsü`() = capture("android.png")
+    @Test @Config(sdk = [36], qualifiers = "w400dp-h2200dp-xhdpi")
+    fun `ekran görüntüsü`() { start(); capture("android.png") }
 
-    @Test @Config(sdk = [36], qualifiers = "w400dp-h1000dp-xhdpi", fontScale = 2.0f)
-    fun `büyük yazı görüntüsü`() = capture("android-buyuk-yazi.png")
+    @Test @Config(sdk = [36], qualifiers = "w400dp-h2200dp-night-xhdpi")
+    fun `koyu tema görüntüsü`() { start(); capture("android-koyu.png") }
+
+    @Test @Config(sdk = [36], qualifiers = "w400dp-h2600dp-xhdpi", fontScale = 2.0f)
+    fun `büyük yazı görüntüsü`() { start(); capture("android-buyuk-yazi.png") }
 
     private fun capture(name: String) {
-        start()
         val image = compose.onRoot().captureToImage().asAndroidBitmap()
         File("build/screenshots").apply { mkdirs() }.resolve(name).outputStream()
             .use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
