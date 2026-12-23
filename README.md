@@ -61,14 +61,16 @@ kullanılır; iOS uygulaması bu kipe henüz bağlanamaz.
 
 ### Rapor
 
-Web'de "Rapor" sekmesi son 7, 14, 30 günü veya 3 ayı gösterir: her aralıkta geçen süre, saatlere ve günlere göre
+Web'de ve Android'de "Rapor" sekmesi son 7, 14, 30 günü veya 3 ayı gösterir: her aralıkta geçen süre, saatlere ve günlere göre
 dağılım, önceki dönemle karşılaştırma ve öneriler. Hedef aralık değiştirilebilir (başlangıçta 70–180 mg/dL, en az %70).
 
 - Yüzdeler ölçülen süreye göredir. Ölçülmeyen süre hiçbir aralığa yazılmaz, ayrıca bildirilir. 16 dakikadan uzun
   ölçüm aralığı ölçülmemiş sayılır. Parmak ucu ölçümleri rapora katılmaz.
 - Öneriler kurallarla çıkar (`Advice.java`): son 14 günde aynı saatlerde tekrarlayan düşük ve yüksekler. Düşükler önce
   gelir; düşük görülen saatte insülini artırma yönünde öneri verilmez.
-- Ölçümler `PUT /api/v1/glucose` ile gelir ve günlükteki diğer kayıtlar gibi şifreli saklanır. Uygulamalar henüz göndermiyor.
+- Ölçümler `PUT /api/v1/glucose` ile gelir ve günlükteki diğer kayıtlar gibi şifreli saklanır. Android bunları "Canlı" sekmesindeki
+  "Verileri kişisel günlüğe kaydet" açıkken, uygulama açık ve bilgisayar aynı ağdayken gönderir. Kaynaklar yalnız son 12–24 saati
+  verdiği için uygulama günde en az iki kez açılmalıdır; Nightscout'tan son 90 gün bir kez alınır. iOS uygulaması henüz göndermiyor.
 - Örnek kipte yaklaşık altı aylık sentetik geçmiş vardır.
 
 ### Android'den kişisel günlük
@@ -87,7 +89,8 @@ için izin verin. Bilgisayarın adresi değişirse bağlantıyı kaldırıp yeni
   telefon şifreyi göndermez. Şifre, siz isterseniz telefonda Android Keystore anahtarıyla şifrelenip saklanır.
 - **Korunmayan:** Aynı ağdaki biri yanlış şifre deneyerek girişi geçici olarak kilitleyebilir, ama kayıtları göremez. Bu yüzden
   `telefon` profilini yalnız güvendiğiniz ağda açın ve modemden internete kapı yönlendirmeyin.
-- Bilgisayar kapalıyken veya telefon ev dışındayken kayıt eklenemez; telefon kayıtları biriktirmez.
+- Bilgisayar kapalıyken veya telefon ev dışındayken kayıt eklenemez; telefon kayıtları biriktirmez. Bu sırada alınan sensör
+  ölçümleri, kaynak hâlâ veriyorsa sonraki bağlantıda gönderilir.
 
 ## Web
 
@@ -112,7 +115,7 @@ Simülatör `localhost:8080` adresini kullanır.
 ## Canlı şeker
 
 "Canlı" sekmesinde kullanıcı verinin geleceği kaynağı seçer. Telefon kaynağa doğrudan bağlanır; giriş
-bilgisi ve ölçümler bizim arka uca gitmez. Giriş bilgisi iOS'ta
+bilgisi bizim arka uca gitmez. Ölçümler yalnız kişi açarsa kendi [kişisel günlüğüne](#rapor) kaydedilir. Giriş bilgisi iOS'ta
 anahtar zincirinde, Android'de anahtarı Android Keystore'da duran şifreli bir dosyada saklanır.
 
 Uygulama açıkken yeni ölçüm yaklaşık 5 dakikada bir gelir. Kilit ekranı bileşeni yalnız iOS'ta vardır; kendisi yenilenir, ama

@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 internal object Icons {
     val live = icon("M3 12h4l3-7 4 14 3-7h4")
     val list = icon("M5 4h14v16H5zM9 9h6M9 13h6")
+    val report = icon("M5 20V11M12 20V4M19 20v-6")
     val plus = icon("M12 5v14M5 12h14", 2.2f)
     val back = icon("M15 5l-7 7 7 7")
     val forward = icon("M9 5l7 7-7 7")

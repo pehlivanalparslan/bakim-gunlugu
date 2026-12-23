@@ -60,7 +60,13 @@ sealed interface SourceLogin {
 
 /** Saklanan giriş. Kaynak reddettiyse uygulama yeniden açılınca da kendiliğinden denemez; hesap kilitlenmesin. */
 @Serializable
-data class SavedSource(val login: SourceLogin, val rejected: SourceError? = null)
+data class SavedSource(
+    val login: SourceLogin, val rejected: SourceError? = null,
+    /** Kişi bu hesabın verilerinin kişisel günlüğe kaydedilmesini istedi. */
+    val toDiary: Boolean = false,
+    /** Kaynağın eski ölçümleri günlüğe bir kez aktarıldı. */
+    val historySent: Boolean = false,
+)
 
 interface GlucoseSource {
     /**

@@ -56,6 +56,9 @@ class ContractTest {
         assertEquals(90, report.get("daily").size());
         assertEquals(true, report.get("coveragePercent").asDouble() > 90);
         assertEquals("LOW", report.get("advice").get(0).get("kind").asString());
+        var expected = json.readTree(Files.readString(Path.of("../contract/expected/report-14.json")));
+        var actual = json.readTree(getPath("reports/14").body());
+        assertEquals(true, same(expected, actual), () -> "Fark: " + actual);
         try (var client = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).build()) {
             var body = "{\"source\":\"Dexcom\",\"readings\":[{\"at\":\"2026-12-23T13:00:00+03:00\",\"mgDl\":120}]}";
             var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/glucose")).header("Content-Type", "application/json")
