@@ -37,7 +37,7 @@ jobs:
           xcodebuild -project BakimGunlugu.xcodeproj -scheme BakimGunlugu \
             -destination "id=$UDID" -derivedDataPath build-test test 2>&1 | tee ../uitest.log \
             | grep -E "Test Case|error:|Executed|\*\* TEST" || { grep -E "error|failed" ../uitest.log | tail -40; exit 1; }
-          xcrun simctl shutdown "$UDID"
+          xcrun simctl shutdown "$UDID" || true
       - name: Simülatörde çalıştır ve ekran görüntüsü al
         run: |
           UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))] | last | .udid')
