@@ -1,7 +1,7 @@
 # Bakım Günlüğü
 
 Tip 1 diyabet için günlük ekranı, iOS ve Android'de canlı şeker değeri. Cihaza komut göndermez, alarm vermez,
-doz veya oran önermez. Arka uç varsayılan olarak **yalnız sentetik veri** içindir ve
+doz veya ayar değeri hesaplamaz; [rapor](#rapor) yalnız hangi ayarın hangi yönde gözden geçirileceğini söyler. Arka uç varsayılan olarak **yalnız sentetik veri** içindir ve
 giriş istemez; gerçek kayıtlar için şifreli [kişisel günlük](#kişisel-günlük) kipi vardır.
 
 | Klasör | İçerik |
@@ -58,6 +58,18 @@ kullanılır; iOS uygulaması bu kipe henüz bağlanamaz.
 - **Korunan:** Şifreyi bilmeyen kişi günlüğü ekrandan açamaz. Yalnız veritabanını ele geçiren kayıtları okuyamaz.
 - **Korunmayan:** Bilgisayardaki kullanıcı hesabınıza giren kişi hem veritabanını hem anahtarı okuyabilir ve şifreyi
   sıfırlayabilir. Bilgisayarda oturum şifresi ve disk şifreleme kullanın.
+
+### Rapor
+
+Web'de "Rapor" sekmesi son 7, 14, 30 günü veya 3 ayı gösterir: her aralıkta geçen süre, saatlere ve günlere göre
+dağılım, önceki dönemle karşılaştırma ve öneriler. Hedef aralık değiştirilebilir (başlangıçta 70–180 mg/dL, en az %70).
+
+- Yüzdeler ölçülen süreye göredir. Ölçülmeyen süre hiçbir aralığa yazılmaz, ayrıca bildirilir. 16 dakikadan uzun
+  ölçüm aralığı ölçülmemiş sayılır. Parmak ucu ölçümleri rapora katılmaz.
+- Öneriler kurallarla çıkar (`Advice.java`): son 14 günde aynı saatlerde tekrarlayan düşük ve yüksekler. Düşükler önce
+  gelir; düşük görülen saatte insülini artırma yönünde öneri verilmez.
+- Ölçümler `PUT /api/v1/glucose` ile gelir ve günlükteki diğer kayıtlar gibi şifreli saklanır. Uygulamalar henüz göndermiyor.
+- Örnek kipte yaklaşık altı aylık sentetik geçmiş vardır.
 
 ### Android'den kişisel günlük
 
@@ -152,7 +164,7 @@ GitHub Actions'taki `iOS` işinde çalışır.
 
 | Parça | Denenen | Denenmeyen |
 |---|---|---|
-| Spring | Sözleşme testleri; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; telefonun HTTPS kapısı | Yük, bağımsız güvenlik denetimi |
+| Spring | Sözleşme testleri; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları | Yük, bağımsız güvenlik denetimi |
 | Web | Birim testleri; Chromium'da arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
 | Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker ve kişisel günlük sahte kaynakla); günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
 | iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 6 arayüz testi (gün değiştirme, filtreler, kayıt açma, bekleyen bolus, sahte Dexcom ve LibreLinkUp sunucusuyla canlı şeker); kilit ekranı görünümlerinin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, kilit ekranında çalışma ve yenilenme sıklığı, gerçek cihaz, VoiceOver, grafiğe dokunma |

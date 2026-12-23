@@ -1,0 +1,311 @@
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
+import { deleteGlucoseSource, fetchReport, saveTarget, SignedOut, type Advice, type Band, type HourBand, type Report, type ReportDay, type Target } from './api';
+import { formatDuration, formatNumber, formatPercent, formatShortDay } from './format';
+
+const PERIODS: [number, string][] = [[7, '7 gün'], [14, '14 gün'], [30, '30 gün'], [90, '3 ay']];
+/** Bundan az ölçülen dönemin özeti yanıltabilir. */
+const ENOUGH_COVERAGE = 70;
+const BANDS: Record<Band['code'], [string, string]> = {
+  VERY_HIGH: ['very-high', 'Çok yüksek'], HIGH: ['high', 'Yüksek'], IN_RANGE: ['in-range', 'Hedef aralıkta'], LOW: ['low', 'Düşük'], VERY_LOW: ['very-low', 'Çok düşük'],
+};
+const ADVICE_COLOR: Record<Advice['kind'], string> = { LOW: 'low', HIGH: 'high', VARIATION: 'high', GOAL: 'in-range', DATA: '' };
+
+const limits = ({ fromMgDl: from, toMgDl: to }: Band) =>
+  from === undefined ? `${to! + 1} mg/dL altı` : to === undefined ? `${from - 1} mg/dL üstü` : `${from}–${to} mg/dL`;
+const perDay = (percent: number) => formatDuration((percent / 100) * 1440);
+
+export function ReportView({ personal, onSignedOut }: { personal: boolean; onSignedOut: () => void }) {
+  const [days, setDays] = useState(14);
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ days: number; report?: Report }>();
+  const signedOut = useRef(onSignedOut);
+  signedOut.current = onSignedOut;
+
+  useEffect(() => {
+    const abort = new AbortController();
+    fetchReport(days, abort.signal).then(
+      (report) => { if (!abort.signal.aborted) setResult({ days, report }); },
+      (e) => {
+        if (abort.signal.aborted) return;
+        if (e instanceof SignedOut) signedOut.current();
+        else setResult({ days });
+      },
+    );
+    return () => abort.abort();
+  }, [days, attempt]);
+
+  // Başka dönemin sonucu yeni başlık altında görünmez.
+  const current = result?.days === days ? result : undefined;
+  const reload = () => setAttempt((n) => n + 1);
+  return (
+    <div className="report">
+      <div className="segments full" role="group" aria-label="Dönem">
+        {PERIODS.map(([n, label]) => <button key={n} aria-pressed={days === n} onClick={() => setDays(n)}>{label}</button>)}
+      </div>
+      {!current && <p role="status">Yükleniyor…</p>}
+      {current && !current.report && (
+        <div role="alert" className="banner full">Rapor alınamadı. Arka ucun çalıştığını kontrol edin. <button onClick={() => { setResult(undefined); reload(); }}>Yeniden dene</button></div>
+      )}
+      {current?.report && <Content report={current.report} personal={personal} reload={reload} />}
+    </div>
+  );
+}
+
+function Content({ report, personal, reload }: { report: Report; personal: boolean; reload: () => void }) {
+  const { bands, target, previous } = report;
+  const inRange = bands.find((b) => b.code === 'IN_RANGE');
+  const change = previous && inRange && Math.round((inRange.percent - previous.inRangePercent) * 10) / 10;
+  return (
+    <>
+      <div className="report-top full">
+        <p className="meta">
+          {formatShortDay(report.from)} – {formatShortDay(report.to)}. Ölçülen süre {formatPercent(report.coveragePercent)}, {report.daysWithData} günde veri var.
+          {!personal && ' Sentetik örnek veri.'}
+        </p>
+        <button className="no-print" onClick={() => window.print()}>Yazdır veya PDF kaydet</button>
+      </div>
+      {report.coveragePercent < ENOUGH_COVERAGE && !!bands.length && (
+        <p className="banner full">
+          Bu dönemin yalnız bir kısmı ölçüldü. Yüzdeler ölçülen süreye göredir; ölçülmeyen {formatDuration(report.measuredMinutes / (report.coveragePercent / 100) - report.measuredMinutes)} hiçbir aralığa yazılmadı.
+        </p>
+      )}
+      <section className="panel" aria-label="Aralıkta geçen süre">
+        <h2>Hedef aralıkta geçen süre</h2>
+        {!inRange ? <p className="meta">Veri yok</p> : (
+          <>
+            <p className="big" data-testid="in-range">{formatPercent(inRange.percent)}</p>
+            <p className="meta">
+              Günde ortalama {perDay(inRange.percent)} · {target.lowMgDl}–{target.highMgDl} mg/dL · Hedef en az {formatPercent(target.goalPercent)}
+              {change !== undefined && <><br />Önceki {report.days} güne göre {change === 0 ? 'değişmedi' : `${formatNumber(Math.abs(change))} puan ${change > 0 ? 'arttı' : 'azaldı'}`}</>}
+            </p>
+            <div className="ranges" aria-hidden="true">
+              {bands.map((b) => b.percent > 0 && <span key={b.code} className={BANDS[b.code][0]} style={{ flexGrow: b.percent, flexBasis: 0 }} title={`${BANDS[b.code][1]}: ${formatPercent(b.percent)}`} />)}
+            </div>
+            <table>
+              <thead><tr className="meta"><th scope="col">Aralık</th><th scope="col">Günde ortalama</th><th scope="col">Pay</th></tr></thead>
+              <tbody>
+                {[...bands].reverse().map((b) => (
+                  <tr key={b.code} className={BANDS[b.code][0]}>
+                    <th scope="row"><span><strong>{BANDS[b.code][1]}</strong>{' '}<span className="meta">{limits(b)}</span></span></th>
+                    <td>{perDay(b.percent)}{' '}<span className="meta">toplam {formatDuration(b.minutes < 60 ? b.minutes : Math.round(b.minutes / 60) * 60)}</span></td>
+                    <td><strong>{formatPercent(b.percent)}</strong></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
+        <TargetForm target={target} onSaved={reload} />
+      </section>
+
+      <section className="panel" aria-label="Öneriler">
+        <h2>Ne yapabilirsiniz?</h2>
+        <p className="meta">Son {report.adviceDays} güne göre, önem sırasıyla.</p>
+        <ul className="advice">
+          {report.advice.map((a) => (
+            <li key={a.title} className={ADVICE_COLOR[a.kind]}><h3>{a.title}</h3><p className="meta">{a.finding}</p><p>{a.action}</p></li>
+          ))}
+        </ul>
+        {report.advice.some((a) => a.kind === 'LOW' || a.kind === 'HIGH') && (
+          <p className="meta last">Bir seferde tek ayarı, küçük bir adımla değiştirin ve sonucu en az 3 gün izleyin. Öneriler ölçümlerdeki örüntüden çıkar; hastalık, egzersiz veya set sorunu gibi nedenleri siz ayırın.</p>
+        )}
+      </section>
+
+      {!!report.hours.length && (
+        <section className="panel full" aria-label="Günün saatlerine göre">
+          <h2>Günün saatlerine göre</h2>
+          <HoursPlot hours={report.hours} target={target} />
+        </section>
+      )}
+      {!!bands.length && (
+        <section className="panel full" aria-label="Gün gün">
+          <h2>Gün gün hedef aralıkta geçen süre</h2>
+          <DaysPlot daily={report.daily} goal={target.goalPercent} />
+        </section>
+      )}
+
+      {report.averageMgDl !== undefined && (
+        <section className="panel" aria-label="Özet değerler">
+          <dl className="tiles">
+            <div><dt className="meta">Ortalama şeker</dt><dd>{formatNumber(Math.round(report.averageMgDl))} <small>mg/dL</small></dd></div>
+            <div><dt className="meta">Değişkenlik (hedef en çok %36)</dt><dd>{formatPercent(report.variationPercent!)}</dd></div>
+            <div><dt className="meta">Sensöre göre tahmini A1c</dt><dd>{report.estimatedA1cPercent === undefined ? <small>En az 14 günün %70'i ölçülünce hesaplanır</small> : formatPercent(report.estimatedA1cPercent)}</dd></div>
+          </dl>
+          <p className="meta last">Tahmini A1c laboratuvar sonucunun yerini tutmaz.</p>
+        </section>
+      )}
+      <Sources report={report} personal={personal} reload={reload} />
+    </>
+  );
+}
+
+function TargetForm({ target, onSaved }: { target: Target; onSaved: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [low, setLow] = useState(String(target.lowMgDl));
+  const [high, setHigh] = useState(String(target.highMgDl));
+  const [goal, setGoal] = useState(String(target.goalPercent));
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(undefined);
+    saveTarget({ lowMgDl: Number(low), highMgDl: Number(high), goalPercent: Number(goal) })
+      .then(() => { setOpen(false); onSaved(); }, (e: Error) => setError(e.message)).finally(() => setBusy(false));
+  };
+  if (!open) return <p className="last no-print"><button onClick={() => setOpen(true)}>Hedefi değiştir</button></p>;
+  const field = (label: string, value: string, set: (v: string) => void, min: number, max: number) => (
+    <label>{label}<input type="number" inputMode="numeric" step={1} min={min} max={max} required value={value} onChange={(e) => set(e.target.value)} /></label>
+  );
+  return (
+    <form className="target" onSubmit={submit}>
+      <div className="when">
+        {field('Alt sınır (mg/dL)', low, setLow, 60, 110)}
+        {field('Üst sınır (mg/dL)', high, setHigh, 120, 240)}
+        {field('En az süre (%)', goal, setGoal, 10, 100)}
+      </div>
+      <p className="meta">Çoğu yetişkin için yaygın hedef 70–180 mg/dL aralığında en az %70'tir. Gebelikte ve ileri yaşta farklıdır.</p>
+      {error && <p role="alert" className="banner">{error}</p>}
+      <p><button type="submit" disabled={busy}>Hedefi kaydet</button> <button type="button" onClick={() => setOpen(false)}>Vazgeç</button></p>
+    </form>
+  );
+}
+
+function Sources({ report, personal, reload }: { report: Report; personal: boolean; reload: () => void }) {
+  const [asking, setAsking] = useState<string>();
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const remove = (name: string) => {
+    setBusy(true);
+    setError(undefined);
+    deleteGlucoseSource(name).then(() => { setAsking(undefined); reload(); }, (e: Error) => setError(e.message)).finally(() => setBusy(false));
+  };
+  return (
+    <section className="panel sources" aria-label="Veri kaynakları">
+      <h2>Veri kaynakları</h2>
+      {!report.sources.length && <p className="meta">Bu dönemde sensör ölçümü yok.</p>}
+      <ul>
+        {report.sources.map((s) => (
+          <li key={s.name}>
+            <span>{s.name}<span className="meta"> · {s.readings.toLocaleString('tr')} ölçüm</span></span>
+            {personal && <button className="no-print" onClick={() => setAsking(s.name)}>Sil</button>}
+          </li>
+        ))}
+      </ul>
+      {asking && (
+        <div className="banner" role="group" aria-label="Silme onayı">
+          <p>{asking} kaynağından kaydedilmiş bütün ölçümler, yalnız bu dönem değil, kalıcı olarak silinir ve geri alınamaz.</p>
+          <button disabled={busy} onClick={() => remove(asking)}>Evet, sil</button><button disabled={busy} onClick={() => setAsking(undefined)}>Hayır, kalsın</button>
+        </div>
+      )}
+      {error && <p role="alert" className="banner">{error}</p>}
+      <p className="meta last">Rapor yalnız sensör ölçümlerini kullanır; parmak ucu ölçümleri katılmaz. İki ölçüm arası 16 dakikayı geçerse aradaki süre ölçülmemiş sayılır.</p>
+    </section>
+  );
+}
+
+/** Çizim genişliği kabın genişliğidir; yazılar küçülmez. */
+function useWidth() {
+  const ref = useRef<SVGSVGElement>(null);
+  const [width, setWidth] = useState(640);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setWidth(node.clientWidth || 640));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
+
+const pointerX = (e: PointerEvent<SVGSVGElement>) => e.clientX - e.currentTarget.getBoundingClientRect().left;
+
+/** Saat saat tipik değer ve yayılım. Ölçümü olmayan saatte çizgi kesilir. */
+function HoursPlot({ hours, target }: { hours: HourBand[]; target: Target }) {
+  const [ref, width] = useWidth();
+  const [selected, setSelected] = useState<HourBand>();
+  const left = 40, right = 12, top = 10, base = 210, height = 236;
+  const max = Math.max(250, ...hours.map((h) => h.p90)), min = Math.min(50, ...hours.map((h) => h.p10));
+  const x = (hour: number) => left + ((hour + 0.5) / 24) * (width - left - right);
+  const y = (v: number) => top + (1 - (v - min) / (max - min)) * (base - top);
+  const runs: HourBand[][] = [];
+  for (const h of hours) {
+    const run = runs.at(-1);
+    if (run && run.at(-1)!.hour === h.hour - 1) run.push(h);
+    else runs.push([h]);
+  }
+  const line = (run: HourBand[], key: 'median' | 'p10' | 'p25' | 'p75' | 'p90') => run.map((h) => `${x(h.hour)} ${y(h[key])}`).join('L');
+  const area = (run: HourBand[], low: 'p10' | 'p25', high: 'p75' | 'p90') => `M${line(run, high)}L${line([...run].reverse(), low)}Z`;
+  const pick = (e: PointerEvent<SVGSVGElement>) => {
+    const px = pointerX(e);
+    setSelected(hours.reduce((a, b) => (Math.abs(x(b.hour) - px) < Math.abs(x(a.hour) - px) ? b : a)));
+  };
+  const two = (h: number) => `${String(h).padStart(2, '0')}:00`;
+  const highest = hours.reduce((a, b) => (b.median > a.median ? b : a)), lowest = hours.reduce((a, b) => (b.median < a.median ? b : a));
+  return (
+    <>
+      <svg ref={ref} className="plot" height={height} role="img" onPointerMove={pick} onPointerDown={pick}
+        aria-label={`Saatlere göre tipik şeker. En yüksek ${two(highest.hour)}, ${highest.median} mg/dL. En düşük ${two(lowest.hour)}, ${lowest.median} mg/dL.`}>
+        <rect x={left} y={y(target.highMgDl)} width={width - left - right} height={y(target.lowMgDl) - y(target.highMgDl)} className="band" />
+        {[target.lowMgDl, target.highMgDl, 250].map((v) => (
+          <g key={v}><line x1={left} x2={width - right} y1={y(v)} y2={y(v)} className="grid" /><text x={left - 6} y={y(v) + 4} textAnchor="end">{v}</text></g>
+        ))}
+        {runs.map((run) => (
+          <g key={run[0].hour}>
+            <path d={area(run, 'p10', 'p90')} className="wide-band" />
+            <path d={area(run, 'p25', 'p75')} className="mid-band" />
+            <path d={`M${line(run, 'median')}`} className="median" />
+            {run.length === 1 && <circle cx={x(run[0].hour)} cy={y(run[0].median)} r={4} className="dot" />}
+          </g>
+        ))}
+        {[0, 6, 12, 18, 24].map((h) => (
+          <text key={h} x={left + (h / 24) * (width - left - right)} y={base + 20} textAnchor={h === 0 ? 'start' : h === 24 ? 'end' : 'middle'}>{two(h)}</text>
+        ))}
+        {selected && <line x1={x(selected.hour)} x2={x(selected.hour)} y1={top} y2={base} className="cursor" />}
+      </svg>
+      <p className="meta" aria-live="polite">
+        {selected ? `${two(selected.hour)}–${two(selected.hour + 1)}: tipik ${selected.median} mg/dL, sürenin yarısı ${selected.p25}–${selected.p75}, yüzde 80'i ${selected.p10}–${selected.p90} arasında (${selected.days} gün)`
+          : 'Çizgi tipik (ortanca) değer; koyu alan sürenin yarısı, açık alan yüzde 80\'i. Saatin değerlerini görmek için dokunun.'}
+      </p>
+    </>
+  );
+}
+
+/** Her gün bir sütun; ölçülmeyen gün boş kalır, yarıdan az ölçülen gün soluk çizilir. */
+function DaysPlot({ daily, goal }: { daily: ReportDay[]; goal: number }) {
+  const [ref, width] = useWidth();
+  const [selected, setSelected] = useState<ReportDay>();
+  const left = 40, right = 12, top = 12, base = 142, height = 168;
+  const slot = (width - left - right) / daily.length;
+  const bar = Math.min(24, Math.max(1, slot - 2));
+  const y = (p: number) => base - (p / 100) * (base - top);
+  const pick = (e: PointerEvent<SVGSVGElement>) =>
+    setSelected(daily[Math.max(0, Math.min(daily.length - 1, Math.floor((pointerX(e) - left) / slot)))]);
+  const measured = daily.filter((d) => d.inRangePercent !== undefined);
+  return (
+    <>
+      <svg ref={ref} className="plot" height={height} role="img" onPointerMove={pick} onPointerDown={pick}
+        aria-label={`Gün gün hedef aralıkta geçen süre. Ölçülen ${measured.length} günden ${measured.filter((d) => d.inRangePercent! >= goal).length} tanesinde hedefe ulaşıldı.`}>
+        {[0, 50, 100].map((p) => <g key={p}><line x1={left} x2={width - right} y1={y(p)} y2={y(p)} className="grid" /><text x={left - 6} y={y(p) + 4} textAnchor="end">%{p}</text></g>)}
+        {daily.map((d, i) => d.inRangePercent !== undefined && (
+          <path key={d.day} className={d.measuredMinutes < 720 ? 'bar weak' : 'bar'} d={column(left + i * slot + (slot - bar) / 2, y(d.inRangePercent), bar, base)} />
+        ))}
+        <line x1={left} x2={width - right} y1={y(goal)} y2={y(goal)} className="limit" />
+        {selected && <line x1={left + (daily.indexOf(selected) + 0.5) * slot} x2={left + (daily.indexOf(selected) + 0.5) * slot} y1={top} y2={base} className="cursor" />}
+        <text x={left} y={base + 20}>{formatShortDay(daily[0].day)}</text>
+        <text x={width - right} y={base + 20} textAnchor="end">{formatShortDay(daily[daily.length - 1].day)}</text>
+      </svg>
+      <p className="meta" aria-live="polite">
+        {!selected ? `Kesikli çizgi hedefiniz (${formatPercent(goal)}). Soluk sütun yarıdan az ölçülen, boş yer ölçülmeyen gündür. Günü görmek için dokunun.`
+          : selected.inRangePercent === undefined ? `${formatShortDay(selected.day)}: ölçüm yok`
+          : `${formatShortDay(selected.day)}: aralıkta ${formatPercent(selected.inRangePercent)}, altında ${formatPercent(selected.belowPercent!)}, üstünde ${formatPercent(selected.abovePercent!)} (${formatDuration(selected.measuredMinutes)} ölçüldü)`}
+      </p>
+    </>
+  );
+}
+
+/** Üst köşeleri yuvarlak sütun. */
+function column(x: number, y: number, width: number, base: number) {
+  const r = Math.min(4, width / 2, Math.max(0, base - y));
+  return `M${x} ${base}V${y + r}q0 ${-r} ${r} ${-r}h${width - 2 * r}q${r} 0 ${r} ${r}V${base}Z`;
+}

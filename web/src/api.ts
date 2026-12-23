@@ -61,6 +61,39 @@ export async function fetchDay(day: string, signal?: AbortSignal): Promise<DayVi
   return response.json();
 }
 
+export interface Target { lowMgDl: number; highMgDl: number; goalPercent: number }
+export interface Band { code: 'VERY_LOW' | 'LOW' | 'IN_RANGE' | 'HIGH' | 'VERY_HIGH'; fromMgDl?: number; toMgDl?: number; minutes: number; percent: number }
+export interface HourBand { hour: number; p10: number; p25: number; median: number; p75: number; p90: number; days: number }
+export interface ReportDay { day: string; measuredMinutes: number; belowPercent?: number; inRangePercent?: number; abovePercent?: number }
+export interface Advice { kind: 'LOW' | 'HIGH' | 'VARIATION' | 'GOAL' | 'DATA'; title: string; finding: string; action: string }
+export interface Report {
+  days: number;
+  from: string;
+  to: string;
+  now: string;
+  target: Target;
+  measuredMinutes: number;
+  coveragePercent: number;
+  daysWithData: number;
+  bands: Band[];
+  averageMgDl?: number;
+  variationPercent?: number;
+  estimatedA1cPercent?: number;
+  previous?: { inRangePercent: number; coveragePercent: number };
+  hours: HourBand[];
+  daily: ReportDay[];
+  sources: { name: string; readings: number }[];
+  adviceDays: number;
+  advice: Advice[];
+}
+
+export async function fetchReport(days: number, signal?: AbortSignal): Promise<Report> {
+  const response = await fetch(`/api/v1/reports/${days}`, { signal });
+  if (response.status === 401) throw new SignedOut();
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+}
+
 /** Kullanıcının "ayrı doz" onayını kaydeder veya geri alır. */
 export async function setSeparate(id: string, otherId: string, separate: boolean): Promise<void> {
   const response = await fetch(`/api/v1/insulin/${encodeURIComponent(id)}/separate-from/${encodeURIComponent(otherId)}`,
@@ -77,6 +110,13 @@ export const saveEntry = (id: string, entry: Entry) =>
 
 export const deleteEntry = (id: string) =>
   send(`entries/${id}`, 'DELETE', undefined, 'Silindiği doğrulanamadı. Yeniden deneyin.', 'Silinmedi: ');
+
+export const saveTarget = (target: Target) =>
+  send('target', 'PUT', target, 'Kaydedildiği doğrulanamadı. Yeniden deneyin.', 'Kaydedilmedi: ');
+
+/** Kaynaktan aktarılmış bütün ölçümleri siler. */
+export const deleteGlucoseSource = (name: string) =>
+  send(`glucose?source=${encodeURIComponent(name)}`, 'DELETE', undefined, 'Silindiği doğrulanamadı. Yeniden deneyin.', 'Silinmedi: ');
 
 const OFFLINE = 'Sunucuya ulaşılamadı. Çalıştığını kontrol edip yeniden deneyin.';
 export const signIn = (password: string) => send('session', 'POST', { password }, OFFLINE);

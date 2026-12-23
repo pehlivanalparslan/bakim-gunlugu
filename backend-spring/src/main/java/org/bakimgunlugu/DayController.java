@@ -1,12 +1,16 @@
 package org.bakimgunlugu;
 
+import static java.util.Comparator.comparing;
+
 import java.io.IOException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.bakimgunlugu.Model.DayView;
+import org.bakimgunlugu.Model.Event;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -21,10 +25,12 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 public class DayController {
     private final Diary diary;
+    private final Glucose glucose;
     private final Clock clock;
 
-    DayController(Diary diary, Clock clock) {
+    DayController(Diary diary, Glucose glucose, Clock clock) {
         this.diary = diary;
+        this.glucose = glucose;
         this.clock = clock;
     }
 
@@ -40,8 +46,9 @@ public class DayController {
         }
         var ofDay = CareRules.eventsOf(diary.events(), date);
         var summary = CareRules.summarize(ofDay, date, now);
-        return new DayView(date.toString(), today.toString(), CareRules.iso(now), summary,
-                ofDay.stream().map(e -> CareRules.inDay(e, date, now)).toList());
+        var events = Stream.concat(ofDay.stream().map(e -> CareRules.inDay(e, date, now)), glucose.eventsOf(date).stream())
+                .sorted(comparing((Event e) -> CareRules.instant(e.effectiveAt())).thenComparing(Event::id)).toList();
+        return new DayView(date.toString(), today.toString(), CareRules.iso(now), summary, events);
     }
 
     /** Kimliği istemci üretir: yanıtı kaybolan istek yinelenince ikinci bir kayıt oluşmaz. */

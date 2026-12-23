@@ -1,10 +1,11 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { fetchDay, fetchSession, setSeparate, SignedOut, signOut, type CareEvent, type DayView, type Session } from './api';
-import { addDays, describe, detailFields, formatAge, formatDateTime, formatDay, formatNumber, formatTime, formatUnits, gapText, isGlucose, itemRow, separateChoice, toItems, turkeyDay, type Filter, type Item } from './format';
+import { addDays, describe, detailFields, formatAge, formatDateTime, formatDay, formatNumber, formatTime, formatUnits, gapText, glucoseText, isGlucose, itemRow, separateChoice, toItems, turkeyDay, type Filter, type Item } from './format';
 import { Care } from './Care';
 import { EntryForm } from './EntryForm';
 import { GlucoseChart } from './GlucoseChart';
 import { Icon, type IconName } from './Icon';
+import { ReportView } from './Report';
 import { SignIn } from './SignIn';
 import { useAutoRefresh } from './useAutoRefresh';
 
@@ -37,11 +38,10 @@ export function App() {
   );
 }
 
-const SECTIONS = [['diary', 'Günlük', Diary], ['care', 'Bakım', Care]] as const;
+const SECTIONS = [['diary', 'Günlük'], ['report', 'Rapor'], ['care', 'Bakım']] as const;
 
 function Sections({ personal, onSignedOut }: { personal: boolean; onSignedOut: () => void }) {
   const [section, setSection] = useState<(typeof SECTIONS)[number][0]>('diary');
-  const Page = SECTIONS.find(([key]) => key === section)![2];
   return (
     <>
       <nav className="sections" aria-label="Bölümler">
@@ -51,12 +51,12 @@ function Sections({ personal, onSignedOut }: { personal: boolean; onSignedOut: (
           ))}
         </div>
       </nav>
-      <Page personal={personal} onSignedOut={onSignedOut} />
+      {section === 'care' ? <Care personal={personal} onSignedOut={onSignedOut} /> : <Diary tab={section} personal={personal} onSignedOut={onSignedOut} />}
     </>
   );
 }
 
-export function Diary({ personal = false, onSignedOut = () => {} }: { personal?: boolean; onSignedOut?: () => void }) {
+export function Diary({ tab = 'diary', personal = false, onSignedOut = () => {} }: { tab?: 'diary' | 'report'; personal?: boolean; onSignedOut?: () => void }) {
   const [requested, setRequested] = useState('today');
   const [result, setResult] = useState<{ requested: string; view?: DayView; error?: boolean }>();
   const [attempt, setAttempt] = useState(0);
@@ -101,6 +101,7 @@ export function Diary({ personal = false, onSignedOut = () => {} }: { personal?:
         {personal && <button onClick={() => signOut().then(onSignedOut, () => setLeaveFailed(true))}>Çıkış yap</button>}
       </div>
       {leaveFailed && <p role="alert" className="banner">Çıkış yapılamadı, oturum hâlâ açık. Yeniden deneyin.</p>}
+      {tab === 'report' ? <ReportView personal={personal} onSignedOut={onSignedOut} /> : <>
       {!current && <p role="status">Yükleniyor…</p>}
       {current?.error && (
         <div role="alert" className="banner">
@@ -114,6 +115,7 @@ export function Diary({ personal = false, onSignedOut = () => {} }: { personal?:
         <Day personal={personal} view={current.view} filter={filter} setFilter={setFilter} go={go} open={setOpen}
           add={() => { setNotice(undefined); setForm({}); }} />
       )}
+      </>}
       {open && current?.view && (
         <Details item={open} events={current.view.events} onClose={() => setOpen(undefined)}
           onChanged={() => { setOpen(undefined); setNotice(undefined); reload(); }}
@@ -177,7 +179,7 @@ function Day({ personal, view, filter, setFilter, go, open, add }: {
           <h2>{isToday ? 'Son şeker' : 'Günün son şekeri'}</h2>
           {last ? (
             <div className="reading">
-              <p className={age15 ? 'big stale' : 'big'}>{last.value} <small>mg/dL</small></p>
+              <p className={age15 ? 'big stale' : 'big'}>{glucoseText(last).replace(' mg/dL', '')} <small>mg/dL</small></p>
               <p className="meta">
                 {last.type === 'sensor' ? 'Sensör' : 'Parmak ucu'} · {formatTime(last.effectiveAt)} · {isToday ? formatAge(age) : 'Geçmiş ölçüm'}
                 {age15 && <strong> · Güncel değil</strong>}<br />{last.source.name}

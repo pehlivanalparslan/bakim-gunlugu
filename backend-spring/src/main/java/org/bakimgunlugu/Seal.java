@@ -10,8 +10,10 @@ import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.HexFormat;
 import java.util.Set;
 import javax.crypto.Cipher;
+import javax.crypto.Mac;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
@@ -32,7 +34,9 @@ class Seal {
         var path = file.toAbsolutePath();
         if (Files.notExists(path)) {
             // Yeni anahtar eski kayıtları açamaz; sessizce ikinci bir anahtarla devam edilmez.
-            if (db.sql("SELECT (SELECT COUNT(*) FROM sealed_entry) + (SELECT COUNT(*) FROM sealed_care)").query(Integer.class).single() > 0) {
+            if (db.sql("SELECT (SELECT COUNT(*) FROM sealed_entry) + (SELECT COUNT(*) FROM sealed_glucose_day) + (SELECT COUNT(*) FROM sealed_setting) "
+                    + "+ (SELECT COUNT(*) FROM sealed_care)")
+                    .query(Integer.class).single() > 0) {
                 throw new IllegalStateException("Kayıtların şifre anahtarı bulunamadı: " + path + ". Yedekten geri koyun.");
             }
             create(path);
@@ -49,6 +53,20 @@ class Seal {
         var options = Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE, StandardOpenOption.SYNC);
         try (var out = Files.newByteChannel(path, options, Database.ownerOnly(path))) {
             out.write(ByteBuffer.wrap(Base64.getEncoder().encode(bytes)));
+        }
+    }
+
+    /** Aynı ad için hep aynı, anahtarsız tahmin edilemeyen satır kimliği. */
+    String id(String name) {
+        try {
+            var mac = Mac.getInstance("HmacSHA256");
+            // Şifreleme anahtarı başka işte doğrudan kullanılmaz; kimlikler için ondan ayrı bir anahtar türetilir.
+            mac.init(new SecretKeySpec(key.getEncoded(), "HmacSHA256"));
+            var derived = mac.doFinal("bakim-gunlugu/row-id".getBytes(StandardCharsets.UTF_8));
+            mac.init(new SecretKeySpec(derived, "HmacSHA256"));
+            return HexFormat.of().formatHex(mac.doFinal(name.getBytes(StandardCharsets.UTF_8)));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("Satır kimliği üretilemedi", e);
         }
     }
 
