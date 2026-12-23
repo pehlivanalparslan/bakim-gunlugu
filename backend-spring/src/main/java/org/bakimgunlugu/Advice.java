@@ -49,6 +49,8 @@ final class Advice {
     private static final double LOW_EVENT = 15;
     private static final double HIGH_EVENT = 60;
     private static final int VERY_LOW = 54;
+    /** Hedefin dışında kalan paydan düşüklere ayrılan bölüm; genel hedefte yükseklere %25 kalır. */
+    private static final int LOW_SHARE = 5;
     private static final double LOW_LIMIT = 4, VERY_LOW_LIMIT = 1, VARIATION_LIMIT = 36;
     /** Gecenin sonu başından bu kadar yüksekse yükselme gece olmuştur. */
     private static final double NIGHT_RISE = 30;
@@ -78,7 +80,7 @@ final class Advice {
             var all = days.stream().flatMap(List::stream).toList();
             var above = Report.percent(all, v -> v > target.highMgDl());
             var highDays = days.stream().filter(d -> minutesAbove(d, target.highMgDl()) >= HIGH_EVENT).count();
-            if (above > 100 - target.goalPercent() && highDays * 2 >= days.size()) {
+            if (above > Math.max(0, 100 - target.goalPercent() - LOW_SHARE) && highDays * 2 >= days.size()) {
                 highs.add(highs(slot, days, above, highDays, target, events, spans, automatic));
             }
         });
@@ -106,7 +108,7 @@ final class Advice {
                     "Ölçülen süre %%%s; güvenilir bir sonuç için en az %%70 gerekir.".formatted(number(coverage)),
                     "Eksik günleri azaltmak için telefonda uygulamayı ev ağındayken günde en az iki kez açın. Kaynaklar yalnız son 12–24 saati verir."));
         } else {
-            result.add(goal(spans, target, anyLow || below >= LOW_LIMIT));
+            result.add(goal(spans, target, anyLow || below >= LOW_LIMIT, !highs.isEmpty()));
         }
         return result;
     }
@@ -172,11 +174,12 @@ final class Advice {
         return !s.at().isBefore(from) && !s.at().isAfter(to);
     }
 
-    private static Item goal(List<Span> spans, Target target, boolean lows) {
+    private static Item goal(List<Span> spans, Target target, boolean lows, boolean highs) {
         double inRange = Report.percent(spans, v -> v >= target.lowMgDl() && v <= target.highMgDl());
         var reached = "Aralıkta geçen süre %%%s (%d–%d mg/dL); hedef en az %%%d.".formatted(number(inRange), target.lowMgDl(), target.highMgDl(), target.goalPercent());
         if (inRange >= target.goalPercent()) {
             return lows ? new Item("GOAL", "Aralık hedefi tamam, düşükler sürüyor", reached, "Hedefi korurken düşükleri azaltmaya odaklanın.")
+                    : highs ? new Item("GOAL", "Hedefe ulaşıldı", reached, "Daha da iyileştirmek isterseniz yukarıdaki saatlerden başlayın.")
                     : new Item("GOAL", "Hedefe ulaşıldı", reached, "Bu düzen işe yarıyor; ayarları değiştirmeden sürdürün.");
         }
         var worst = spans.stream().filter(s -> s.mgDl() < target.lowMgDl() || s.mgDl() > target.highMgDl())
