@@ -10,25 +10,25 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,12 +40,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -55,7 +59,7 @@ import java.time.LocalTime
 import kotlinx.coroutines.delay
 import org.bakimgunlugu.core.EntryDraft
 import org.bakimgunlugu.core.EntryType
-import org.bakimgunlugu.core.formatDay
+import org.bakimgunlugu.core.formatFieldDate
 
 /** Gerçek saatte açık kalan ekran eski değeri yeni gibi göstermesin; ekran görünürken dakikada bir yenilenir. */
 @Composable
@@ -71,28 +75,9 @@ internal fun KeepFresh(model: DayViewModel) {
     }
 }
 
-@Composable
-internal fun DiaryForm(modifier: Modifier, content: @Composable () -> Unit) =
-    Column(modifier.imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = gap) { content() }
-
-@Composable
-private fun Field(
-    label: String, value: String, enabled: Boolean, keyboard: KeyboardType,
-    capitals: KeyboardCapitalization = KeyboardCapitalization.None, onChange: (String) -> Unit,
-) = OutlinedTextField(
-    value, onChange, Modifier.fillMaxWidth(), enabled = enabled, label = { Text(label) }, singleLine = true,
-    keyboardOptions = KeyboardOptions(capitals, autoCorrectEnabled = keyboard == KeyboardType.Text && capitals == KeyboardCapitalization.Sentences, keyboardType = keyboard),
-    visualTransformation = if (keyboard == KeyboardType.Password) PasswordVisualTransformation() else VisualTransformation.None,
-)
-
-@Composable
-private fun Problem(message: String?) {
-    message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-}
-
 /** İlk bağlantıda adres, güvenlik kodu ve şifre; oturum kapandığında yalnız şifre ister. */
 @Composable
-internal fun DiarySignIn(model: DayViewModel) {
+internal fun DiarySignIn(model: DayViewModel, modifier: Modifier) {
     val saved = model.login
     var address by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
@@ -117,41 +102,45 @@ internal fun DiarySignIn(model: DayViewModel) {
         if (needed) permission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) else send()
     }
 
-    if (saved == null) {
-        BackHandler(onBack = model::closeConnect)
-        OutlinedButton(enabled = enabled, onClick = model::closeConnect) { Text("Vazgeç") }
-        Heading("Kişisel günlüğe bağlan")
-        Text("Günlük kendi bilgisayarınızda durur. Sunucuyu telefon bağlantısıyla başlatınca adresi ve güvenlik kodunu yazar. Telefon bilgisayarla aynı ağda olmalı.")
-        Field("Adres (ör. 192.168.1.20:8443)", address, enabled, KeyboardType.Uri) { address = it }
-        Field("Güvenlik kodu", code, enabled, KeyboardType.Ascii, KeyboardCapitalization.Characters) { code = it }
-        Small("Kod, telefonun doğru bilgisayara bağlandığını kanıtlar. Uyuşmazsa şifreniz gönderilmez.")
-    } else {
-        Heading("Giriş")
-        Small("Sunucu: ${saved.address}")
-        if (model.draft != null) Text("Yazdığınız kayıt henüz kaydedilmedi. Giriş yapınca form yeniden açılır.")
-    }
-    Field("Günlüğün şifresi", password, enabled, KeyboardType.Password) { password = it }
-    Row(
-        Modifier.fillMaxWidth().toggleable(keep, enabled = enabled, role = Role.Checkbox) { keep = it },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Checkbox(keep, onCheckedChange = null, Modifier.padding(12.dp), enabled = enabled)
-        Text("Şifreyi bu telefonda sakla")
-    }
-    Small("Saklarsanız telefonunuzun kilidini açabilen herkes günlüğü görebilir. Saklamazsanız 30 dakika kullanılmayınca yeniden sorulur.")
-    Problem(if (refused) "Android yerel ağ izni verilmedi; telefon bilgisayara bağlanamaz. İzni telefonun uygulama ayarlarından açabilirsiniz." else model.message)
     val complete = password.isNotEmpty() && (saved != null || address.isNotBlank() && code.isNotBlank())
-    Button(enabled = enabled && complete, onClick = ::submit) {
-        Text(if (model.busy) "Bağlanılıyor…" else if (saved == null) "Bağlan" else "Giriş yap")
+    if (saved == null) BackHandler(onBack = model::closeConnect)
+    FormPage(
+        modifier, if (saved == null) "Kişisel günlüğe bağlan" else "Günlüğe giriş", enabled,
+        if (saved == null) model::closeConnect else null,
+        actions = {
+            Problem(if (refused) "Android yerel ağ izni verilmedi; telefon bilgisayara bağlanamaz. İzni telefonun uygulama ayarlarından açabilirsiniz." else model.message)
+            MainButton(if (model.busy) "Bağlanılıyor…" else if (saved == null) "Bağlan" else "Giriş yap", enabled && complete, ::submit)
+        },
+    ) {
+        if (saved == null) {
+            Text("Günlük kendi bilgisayarınızda durur. Sunucuyu telefon bağlantısıyla başlatınca adresi ve güvenlik kodunu yazar. Telefon bilgisayarla aynı ağda olmalı.")
+            Field("Adres", address, enabled, KeyboardType.Uri, hint = "192.168.1.20:8443") { address = it }
+            Field("Güvenlik kodu", code, enabled, KeyboardType.Ascii, KeyboardCapitalization.Characters) { code = it }
+            Small("Kod, telefonun doğru bilgisayara bağlandığını kanıtlar. Uyuşmazsa şifreniz gönderilmez.")
+        } else {
+            Small("Sunucu: ${saved.address}")
+            if (model.draft != null) Text("Yazdığınız kayıt henüz kaydedilmedi. Giriş yapınca form yeniden açılır.")
+        }
+        Field("Günlüğün şifresi", password, enabled, KeyboardType.Password) { password = it }
+        Column {
+            Row(
+                Modifier.fillMaxWidth().toggleable(keep, enabled = enabled, role = Role.Checkbox) { keep = it }.heightIn(min = 48.dp),
+                gap, Alignment.CenterVertically,
+            ) {
+                Checkbox(keep, onCheckedChange = null, enabled = enabled)
+                Text("Şifreyi bu telefonda sakla")
+            }
+            Small("Saklarsanız telefonunuzun kilidini açabilen herkes günlüğü görebilir. Saklamazsanız 30 dakika kullanılmayınca yeniden sorulur.")
+        }
+        if (saved != null) Disconnect(model)
     }
-    if (saved != null) Disconnect(model)
 }
 
 @Composable
 internal fun Disconnect(model: DayViewModel) {
     var asking by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    OutlinedButton(enabled = !model.busy, onClick = { asking = true }) { Text("Bağlantıyı kaldır") }
+    SecondButton("Bağlantıyı kaldır", enabled = !model.busy) { asking = true }
     if (asking) AlertDialog(
         onDismissRequest = { asking = false },
         title = { Text("Bağlantı kaldırılsın mı?") },
@@ -167,53 +156,77 @@ internal fun Disconnect(model: DayViewModel) {
     if (failed) Problem("Bağlantı bilgisi silinemedi. Yeniden deneyin.")
 }
 
+/** Miktarın büyük yazıldığı kart; alt çizginin rengi kaydın türünü gösterir. */
+@Composable
+private fun BigField(label: String, value: String, unit: String, color: Color, enabled: Boolean, keyboard: KeyboardType, note: String, onChange: (String) -> Unit) =
+    Panel(padding = PaddingValues(20.dp)) {
+        Text(label, Modifier.semantics { hideFromAccessibility() }, style = Type.label)
+        Row(Modifier.padding(top = 6.dp).heightIn(min = 76.dp), Arrangement.spacedBy(10.dp)) {
+            BasicTextField(
+                value, onChange, Modifier.weight(1f).alignByBaseline().semantics { contentDescription = "$label ($unit)" }, enabled,
+                textStyle = Type.entry.copy(color = Tint.text), singleLine = true, cursorBrush = SolidColor(Tint.accent),
+                keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+            )
+            Text(unit, Modifier.alignByBaseline().semantics { hideFromAccessibility() }, color = Tint.muted, style = Type.section.copy(fontWeight = null))
+        }
+        HorizontalDivider(thickness = 3.dp, color = color)
+        Small(note, Modifier.padding(top = 12.dp))
+    }
+
+/** Giriş alanı gibi görünen, dokununca seçici açan düğme. */
+@Composable
+private fun PickField(label: String, value: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) =
+    Column(modifier.clickable(enabled, role = Role.Button, onClick = onClick), Arrangement.spacedBy(6.dp)) {
+        Text(label, style = Type.label)
+        Box(
+            Modifier.fillMaxWidth().clip(ControlShape).background(Tint.surface).border(1.dp, Tint.muted, ControlShape).heightIn(min = 56.dp).padding(horizontal = 16.dp),
+            Alignment.CenterStart,
+        ) { Text(value, style = Type.section.copy(fontWeight = null)) }
+    }
+
 /** Yeni kayıt ekleme veya kullanıcının kendi girdiği kaydı düzeltme ve silme. */
 @Composable
-internal fun EntryForm(model: DayViewModel, draft: EntryDraft) {
+internal fun EntryForm(model: DayViewModel, draft: EntryDraft, modifier: Modifier) {
     var asking by remember { mutableStateOf(false) }
     val enabled = !model.busy
     val context = LocalContext.current
 
     BackHandler(onBack = model::closeDraft)
-    OutlinedButton(enabled = enabled, onClick = model::closeDraft) { Text("Vazgeç") }
-    Heading(if (draft.editing) "Kaydı düzelt" else "Kayıt ekle")
-    if (!model.personal) Text("Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.")
-    if (!draft.editing) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        EntryType.entries.forEach {
-            FilterChip(selected = it == draft.type, enabled = enabled, onClick = { model.change(draft.copy(type = it)) },
-                label = { Text((if (it == draft.type) "✓ " else "") + it.label) })
+    FormPage(modifier, if (draft.editing) "Kaydı düzelt" else "Kayıt ekle", enabled, model::closeDraft, actions = {
+        Problem(model.message)
+        MainButton(if (model.busy) "Gönderiliyor…" else "Kaydet", enabled, model::save)
+    }) {
+        if (!model.personal) Small("Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.")
+        if (!draft.editing) Choice(EntryType.entries, draft.type, { it.label }, enabled = enabled) { model.change(draft.copy(type = it)) }
+        when (draft.type) {
+            EntryType.MEAL -> {
+                BigField("Karbonhidrat", draft.carbs, "gram", Tint.meal, enabled, KeyboardType.Decimal,
+                    "Bilmiyorsanız boş bırakın. Sıfır değil, “bilinmiyor” yazılır.") { model.change(draft.copy(carbs = it)) }
+                Field("Ne yendi?", draft.mealName, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { model.change(draft.copy(mealName = it.take(100))) }
+            }
+            EntryType.FINGERSTICK -> BigField("Parmak ucu şekeri", draft.glucose, "mg/dL", Tint.glucose, enabled, KeyboardType.Number,
+                "Ölçüm cihazında gördüğünüz değeri yazın.") { model.change(draft.copy(glucose = it)) }
+            EntryType.INSULIN -> BigField("Verilen doz", draft.units, "ünite", Tint.insulin, enabled, KeyboardType.Decimal,
+                "Yalnız kalem veya enjektörle verilmiş hızlı etkili dozu yazın. Pompanın verdiği dozu yazmayın. Uzun etkili (bazal) insülin bu sürümde girilemez.") {
+                model.change(draft.copy(units = it))
+            }
         }
-    }
-    when (draft.type) {
-        EntryType.MEAL -> {
-            Field("Ne yendi?", draft.mealName, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { model.change(draft.copy(mealName = it.take(100))) }
-            Field("Karbonhidrat (g)", draft.carbs, enabled, KeyboardType.Decimal) { model.change(draft.copy(carbs = it)) }
-            Small("Bilmiyorsanız boş bırakın; sıfır değil \"bilinmiyor\" yazılır.")
+        FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
+            PickField("Tarih", formatFieldDate(draft.date), enabled, Modifier.weight(1f)) {
+                val date = LocalDate.parse(draft.date)
+                DatePickerDialog(context, { _, year, month, day ->
+                    model.change(draft.copy(date = LocalDate.of(year, month + 1, day).toString()))
+                }, date.year, date.monthValue - 1, date.dayOfMonth).show()
+            }
+            PickField("Saat", draft.time ?: "Saat seçin", enabled, Modifier.weight(1f)) {
+                val time = draft.time?.let(LocalTime::parse) ?: LocalTime.NOON
+                TimePickerDialog(context, { _, hour, minute ->
+                    model.change(draft.copy(time = LocalTime.of(hour, minute).toString()))
+                }, time.hour, time.minute, true).show()
+            }
         }
-        EntryType.FINGERSTICK ->
-            Field("Parmak ucu şekeri (mg/dL)", draft.glucose, enabled, KeyboardType.Number) { model.change(draft.copy(glucose = it)) }
-        EntryType.INSULIN -> {
-            Field("Verilen doz (ünite)", draft.units, enabled, KeyboardType.Decimal) { model.change(draft.copy(units = it)) }
-            Small("Yalnız kalem veya enjektörle verilmiş hızlı etkili dozu yazın. Pompanın verdiği dozu yazmayın. Uzun etkili (bazal) insülin bu sürümde girilemez.")
-        }
+        if (draft.editing) SecondButton("Kaydı sil", enabled) { asking = true }
     }
-    FlowRow(horizontalArrangement = gap) {
-        OutlinedButton(enabled = enabled, onClick = {
-            val date = LocalDate.parse(draft.date)
-            DatePickerDialog(context, { _, year, month, day ->
-                model.change(draft.copy(date = LocalDate.of(year, month + 1, day).toString()))
-            }, date.year, date.monthValue - 1, date.dayOfMonth).show()
-        }) { Text("Tarih: ${formatDay(draft.date)}") }
-        OutlinedButton(enabled = enabled, onClick = {
-            val time = draft.time?.let(LocalTime::parse) ?: LocalTime.NOON
-            TimePickerDialog(context, { _, hour, minute ->
-                model.change(draft.copy(time = LocalTime.of(hour, minute).toString()))
-            }, time.hour, time.minute, true).show()
-        }) { Text(draft.time?.let { "Saat: $it" } ?: "Saat seçin") }
-    }
-    Problem(model.message)
-    Button(enabled = enabled, onClick = model::save) { Text(if (model.busy) "Gönderiliyor…" else "Kaydet") }
-    if (draft.editing) OutlinedButton(enabled = enabled, onClick = { asking = true }) { Text("Kaydı sil") }
     if (asking) AlertDialog(
         onDismissRequest = { asking = false },
         title = { Text("Kayıt silinsin mi?") },

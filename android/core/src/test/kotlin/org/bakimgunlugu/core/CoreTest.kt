@@ -19,10 +19,32 @@ class CoreTest {
     }
 
     @Test fun `dört filtre`() {
-        assertEquals(39, toItems(today.events, Filter.ALL).size)
-        assertEquals(15, toItems(today.events, Filter.GLUCOSE).size)
-        assertEquals(3, toItems(today.events, Filter.MEAL).size)
-        assertEquals(21, toItems(today.events, Filter.INSULIN).size)
+        assertEquals(listOf(11, 1, 3, 7), Filter.entries.map { toItems(today.events, it).size })
+        assertEquals(listOf(2, 1, 0, 1), Filter.entries.map { folds(today, it).size })
+    }
+
+    @Test fun `sensör ve bazal tek satırda toplanır, hiçbir kayıt kaybolmaz`() {
+        val (sensor, basal) = folds(today, Filter.ALL)
+        assertEquals("90–176" to "157 ölçüm, mg/dL", sensor.amount to sensor.note)
+        assertEquals("9 ünite" to "14 dilim, 1 dilim toplama katılmadı", basal.amount to basal.note)
+        val listed = (toItems(today.events, Filter.ALL) + sensor.items + basal.items).flatMap { it.events }.map { it.id }
+        assertEquals(today.events.map { it.id }.sorted(), listed.sorted())
+    }
+
+    @Test fun `listede toplama katılmayan miktar metinle de belirtilir`() {
+        fun line(id: String) = toItems(today.events, Filter.ALL).single { it.key == id }.row.line
+        val lines = toItems(today.events, Filter.INSULIN).map { it.row }.associate { it.time to it.line }
+        assertEquals(Line("Pompa bolusu", "3 ünite", "Teyit bekliyor", "Toplama katılmadı", false), lines["13:50"])
+        assertEquals(Line("Pompa bolusu", "0,8 ünite", "Kısmen uygulandı", "2 ünite istendi"), lines["10:35"])
+        assertEquals("Karbonhidrat bilinmiyor", line(today.events.single { it.type == "meal" && it.consumedCarbsG == null }.id).more)
+        val conflict = today.events.single { it.id == "pump-3103" }.copy(countedUnits = null, verification = "conflict")
+        assertEquals("? ünite", toItems(listOf(conflict), Filter.ALL).single().row.line.amount)
+    }
+
+    @Test fun `eksik uyarısının başlığı ve olası kopyanın miktarı`() {
+        assertEquals("Toplam kısmi, üç eksik var", gapTitle(today.summary.gaps))
+        val duplicates = day("2026-12-22").events.filter { it.possibleDuplicateOf != null }
+        assertEquals("2 ünite toplama katılmadı. İnceleyin.", duplicateText(duplicates))
     }
 
     @Test fun `kayıtsız günde toplam yoktur`() = assertNull(day("2026-12-20").summary.total)
@@ -65,7 +87,7 @@ class CoreTest {
             "insulin", "a", "a", Source("pump", "Örnek pompa"), "2026-12-21T23:00:00+03:00", "2026-12-22T00:30:00+03:00",
             "verified", delivery = "basal", status = "completed", countedUnits = 0.233, carriedOver = true, splitEstimate = true,
         )
-        val row = toItems(listOf(event), Filter.ALL).single().row
+        val row = Item("a", listOf(event)).row
         assertEquals("21 Aralık 23:00", row.time)
         assertEquals("0,233 ünite bu güne düşen tahmini pay", row.value)
     }

@@ -3,207 +3,318 @@
 package org.bakimgunlugu.app
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.max
 import kotlinx.coroutines.launch
 import org.bakimgunlugu.core.CareEvent
 import org.bakimgunlugu.core.DayView
 import org.bakimgunlugu.core.Filter
+import org.bakimgunlugu.core.Fold
 import org.bakimgunlugu.core.Item
 import org.bakimgunlugu.core.SeparateChoice
 import org.bakimgunlugu.core.addDays
 import org.bakimgunlugu.core.ageMinutes
+import org.bakimgunlugu.core.countedText
 import org.bakimgunlugu.core.detailFields
-import org.bakimgunlugu.core.formatAge
+import org.bakimgunlugu.core.duplicateText
+import org.bakimgunlugu.core.folds
 import org.bakimgunlugu.core.formatDateTime
-import org.bakimgunlugu.core.formatDay
+import org.bakimgunlugu.core.formatNumber
+import org.bakimgunlugu.core.formatShortDay
 import org.bakimgunlugu.core.formatTime
-import org.bakimgunlugu.core.formatUnits
 import org.bakimgunlugu.core.gapText
+import org.bakimgunlugu.core.gapTitle
+import org.bakimgunlugu.core.instantOf
 import org.bakimgunlugu.core.separateChoice
 import org.bakimgunlugu.core.toItems
-
-internal val gap = Arrangement.spacedBy(12.dp)
 
 @Composable
 fun DailyScreen(model: DayViewModel) {
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
+    var fold by remember { mutableStateOf<Boolean?>(null) }
     var open by remember { mutableStateOf<Item?>(null) }
+    // Kayıt eklemek veya düzeltmek açık ayrıntıyı kapatır; kaydedince günün listesine dönülür.
+    LaunchedEffect(model.draft?.id) {
+        if (model.draft != null) {
+            open = null
+            fold = null
+        }
+    }
 
     Scaffold { insets ->
         val item = open
         val state = model.state
-        val body = Modifier.fillMaxSize().padding(insets)
+        val body = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
         if (model.personal && state is DayState.Loaded && item == null && !model.formOpen) KeepFresh(model)
         when {
-            model.connecting || state is DayState.SignedOut -> DiaryForm(body) { DiarySignIn(model) }
-            model.draft != null -> DiaryForm(body) { EntryForm(model, model.draft!!) }
+            model.connecting || state is DayState.SignedOut -> DiarySignIn(model, body)
+            model.draft != null -> EntryForm(model, model.draft!!, body)
             item != null -> {
                 BackHandler { open = null }
-                Details(item, (state as? DayState.Loaded)?.view?.events.orEmpty(), body, model::setSeparate,
-                    onEdit = { open = null; model.edit(it) }) { open = null }
+                Details(item, (state as? DayState.Loaded)?.view, body, model::setSeparate, model::edit) { open = null }
             }
-            state is DayState.Loaded -> Day(model, state.view, filter, body, { filter = it }) { open = it }
-            state is DayState.Failed -> Column(body.padding(16.dp), verticalArrangement = gap) {
-                Text("Veri alınamadı. Bu, kayıt olmadığı anlamına gelmez.")
-                Text(state.message)
-                OutlinedButton(onClick = model::retry) { Text("Yeniden dene") }
-                OutlinedButton(onClick = { model.load("today") }) { Text("Bugüne dön") }
-                if (model.personal) Disconnect(model)
-                else OutlinedButton(onClick = model::openConnect) { Text("Kişisel günlüğe bağlan") }
+            state is DayState.Loaded -> {
+                val opened = folds(state.view, Filter.ALL).firstOrNull { it.sensor == fold }
+                if (opened != null) {
+                    BackHandler { fold = null }
+                    FoldPage(opened, body, { open = it }) { fold = null }
+                } else Day(model, state.view, filter, body, { filter = it }, { fold = it.sensor }) { open = it }
             }
-            else -> Text("Yükleniyor…", body.padding(16.dp))
+            state is DayState.Failed -> Failed(model, state.message, body)
+            else -> Text("Yükleniyor…", body.padding(20.dp), color = Tint.muted)
         }
     }
 }
 
 @Composable
-internal fun Heading(text: String) =
-    Text(text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+private fun Failed(model: DayViewModel, message: String, modifier: Modifier) = Column(modifier.verticalScroll(rememberScrollState())) {
+    TopBar("Günlük")
+    Column(Modifier.padding(20.dp), gap) {
+        Notice {
+            NoticeText("Veri alınamadı. Bu, kayıt olmadığı anlamına gelmez.", strong = true)
+            NoticeText(message)
+        }
+        MainButton("Yeniden dene", onClick = model::retry)
+        SecondButton("Bugüne dön") { model.load("today") }
+        if (model.personal) Disconnect(model) else SecondButton("Kişisel günlüğe bağlan", onClick = model::openConnect)
+    }
+}
 
 @Composable
-internal fun Small(text: String) = Text(text, style = MaterialTheme.typography.bodySmall)
+private fun DayHeader(model: DayViewModel, view: DayView) {
+    val isToday = view.day == view.today
+    Column(Modifier.padding(horizontal = 6.dp)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            SquareButton(Icons.back, "Önceki gün") { model.load(addDays(view.day, -1)) }
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
+                val year = view.day.take(4).takeIf { it != view.today.take(4) }
+                val date = listOfNotNull(formatShortDay(view.day), year).joinToString(" ")
+                val name = if (isToday) "Bugün" else if (view.day == addDays(view.today, -1)) "Dün" else null
+                Heading(name ?: date)
+                if (name != null) Small(date)
+            }
+            SquareButton(Icons.forward, "Sonraki gün", enabled = !isToday) {
+                val next = addDays(view.day, 1)
+                model.load(if (next == view.today) "today" else next)
+            }
+        }
+        Text(
+            if (model.personal) "Kişisel günlük, ${formatDateTime(view.now)} itibarıyla. Tedavi önerisi vermez."
+            else "Örnek veri. Tedavi önerisi vermez. Gerçek sağlık verisi girmeyin.",
+            Modifier.fillMaxWidth().padding(top = 8.dp), color = Tint.muted, style = Type.secondary, textAlign = TextAlign.Center,
+        )
+    }
+}
 
 @Composable
-internal fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
-    Card(modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) { content() } }
+private fun InsulinCard(view: DayView, onDuplicate: (CareEvent) -> Unit) = Panel {
+    val summary = view.summary
+    Heading("Teyitli insülin", style = Type.section)
+    val total = summary.total
+    if (total == null) Text("Veri yok", Modifier.padding(vertical = 6.dp), color = Tint.muted, style = Type.question)
+    else FlowRow(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(8.dp)) {
+        Text(formatNumber(total), Modifier.alignByBaseline(), style = Type.total)
+        Text("ünite" + if (view.day == view.today) ", ${formatTime(view.now)} itibarıyla" else "", Modifier.alignByBaseline(), color = Tint.muted)
+    }
+    if (total != null) {
+        val parts = listOf(
+            Triple("Bolus", summary.bolus, Tint.insulin), Triple("Mikrobolus", summary.microbolus, Tint.text),
+            Triple("Bazal", summary.basal, Tint.insulinBasal),
+        )
+        val filled = parts.filter { (it.second ?: 0.0) > 0 }
+        if (filled.isNotEmpty()) Row(Modifier.padding(top = 12.dp).fillMaxWidth().height(14.dp).clip(RoundedCornerShape(5.dp)), Arrangement.spacedBy(2.dp)) {
+            // Çok küçük pay da görünür kalır; gerçek miktar altında yazar.
+            filled.forEach { (_, units, color) -> Box(Modifier.weight(max(units!!.toFloat(), total.toFloat() * 0.015f)).fillMaxHeight().background(color)) }
+        }
+        FlowRow(Modifier.padding(top = 14.dp).fillMaxWidth(), Arrangement.spacedBy(28.dp), Arrangement.spacedBy(8.dp)) {
+            parts.forEach { (name, units, color) ->
+                Column(Modifier.semantics(mergeDescendants = true) {}) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(color))
+                        Text(name, color = Tint.muted, style = Type.secondary, maxLines = 1)
+                    }
+                    Text(units?.let(::formatNumber) ?: if (name == "Mikrobolus") "kayıt yok" else "bilinmiyor", style = Type.section)
+                }
+            }
+        }
+    }
+    if (summary.estimated == true) Small("Toplamın bir kısmı gece yarısını aşan bazaldan süreye göre tahmin edildi.", Modifier.padding(top = 10.dp))
+
+    val (duplicate, others) = summary.gaps.partition { it.code == "POSSIBLE_DUPLICATE" }
+    val events = view.events.filter { it.possibleDuplicateOf != null }
+    if (others.isNotEmpty()) Notice(Modifier.padding(top = 16.dp)) {
+        NoticeText(gapTitle(others), strong = true)
+        others.forEach { NoticeText("• ${gapText(it)}") }
+    }
+    duplicate.forEach { gap ->
+        Notice(Modifier.padding(top = 16.dp), events.firstOrNull()?.let { { onDuplicate(it) } }) {
+            NoticeText(gapText(gap), strong = true)
+            NoticeText(duplicateText(events))
+        }
+    }
+    if (total != null && summary.gaps.isEmpty()) Small("Kaynaklarda bilinen eksik yok.", Modifier.padding(top = 10.dp))
+}
 
 @Composable
 private fun Day(
     model: DayViewModel, view: DayView, filter: Filter, modifier: Modifier,
-    onFilter: (Filter) -> Unit, onOpen: (Item) -> Unit,
+    onFilter: (Filter) -> Unit, onFold: (Fold) -> Unit, onOpen: (Item) -> Unit,
 ) {
-    val isToday = view.day == view.today
-    val readings = view.events.filter { it.isGlucose }
-    val last = readings.lastOrNull()
-    val summary = view.summary
-    val lastBolus = view.events.firstOrNull { it.id == summary.lastBolusId }
     val rows = toItems(view.events, filter)
-
-    LazyColumn(modifier, contentPadding = PaddingValues(16.dp), verticalArrangement = gap) {
+    val folds = folds(view, filter)
+    val count = rows.size + folds.size
+    LazyColumn(modifier, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 24.dp)) {
         item {
             Column(verticalArrangement = gap) {
-                Heading("Bakım Günlüğü")
-                Small(if (model.personal) "Kişisel günlük. Saat: ${formatDateTime(view.now)} (Türkiye). Tedavi önerisi vermez."
-                    else "Sentetik örnek veri. Örnek saat: ${formatDateTime(view.now)} (Türkiye). Tedavi önerisi vermez. Gerçek sağlık verisi girmeyin.")
-                if (model.personal) OutlinedButton(onClick = model::signOut) { Text("Çıkış yap") }
-                else OutlinedButton(onClick = model::openConnect) { Text("Kişisel günlüğe bağlan") }
-                model.noticeText?.let { Panel { Text(it) } }
-                Text((if (isToday) "Bugün · " else "") + formatDay(view.day), style = MaterialTheme.typography.titleMedium)
-                FlowRow(horizontalArrangement = gap) {
-                    OutlinedButton(onClick = { model.load(addDays(view.day, -1)) }) { Text("‹ Önceki gün") }
-                    OutlinedButton(enabled = !isToday, onClick = {
-                        val next = addDays(view.day, 1)
-                        model.load(if (next == view.today) "today" else next)
-                    }) { Text("Sonraki gün ›") }
+                DayHeader(model, view)
+                model.noticeText?.let {
+                    Text(it, Modifier.fillMaxWidth().clip(ControlShape).background(Tint.accentSoft).padding(horizontal = 16.dp, vertical = 14.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite }, style = Type.label.copy(fontWeight = null))
                 }
-                Button(onClick = model::add) { Text("+ Kayıt ekle") }
-                Panel {
-                    Small(if (isToday) "Son glukoz" else "Günün son glukozu")
-                    if (last == null) Text("Veri yok") else {
-                        Text("${last.value} mg/dL", style = MaterialTheme.typography.headlineMedium)
-                        Small("${if (last.type == "sensor") "Sensör" else "Parmak ucu"} · ${formatTime(last.effectiveAt)}")
-                        val age = ageMinutes(last.effectiveAt, view.now)
-                        Small(if (isToday) formatAge(age) + (if (age > 15) " · Güncel değil" else "") else "Geçmiş ölçüm")
-                        Small(last.source.name)
-                    }
-                }
-                Panel {
-                    Small("Teyitli insülin")
-                    Text(summary.total?.let { formatUnits(it) } ?: "Veri yok", style = MaterialTheme.typography.headlineMedium)
-                    if (summary.total != null) {
-                        val state = if (summary.gaps.isEmpty()) "Kaynaklarda bilinen eksik yok" else "Kısmi toplam"
-                        Small(state + if (isToday) " · ${formatTime(view.now)} itibarıyla" else "")
-                    }
-                    if (summary.estimated == true) Small("Toplamın bir kısmı gece yarısını aşan bazaldan süreye göre tahmin edildi")
-                    Small("Bolus: ${formatUnits(summary.bolus)}")
-                    Small("Mikrobolus: ${summary.microbolus?.let { formatUnits(it) } ?: "kayıt yok"}")
-                    Small("Bazal: ${formatUnits(summary.basal)}")
-                    lastBolus?.let {
-                        Small("Son teyitli bolus: ${formatTime(it.effectiveAt)}, ${formatUnits(it.countedUnits)}, ${it.source.name}")
-                    }
-                    summary.gaps.forEach { Text("Eksik: ${gapText(it)}", color = MaterialTheme.colorScheme.error) }
-                }
-                Panel { GlucoseChart(readings) }
-                Heading("Zaman çizelgesi")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Filter.entries.forEach {
-                        FilterChip(selected = filter == it, onClick = { onFilter(it) },
-                            label = { Text((if (filter == it) "✓ " else "") + it.label) })
-                    }
-                }
-                if (rows.isEmpty()) {
-                    Small("Bu gün ve filtre için kayıt yok. Kayıt olmaması, insülin verilmediği veya öğün yenmediği anlamına gelmez.")
+                Panel(padding = PaddingValues(top = 16.dp, bottom = 16.dp)) { GlucoseChart(view) }
+                InsulinCard(view) { onOpen(Item(it.id, listOf(it))) }
+                Heading("Kayıtlar", Modifier.padding(start = 8.dp, top = 16.dp))
+                Choice(Filter.entries, filter, { it.label }, track = false, onSelect = onFilter)
+                if (count == 0) {
+                    Small("Bu gün ve süzgeç için kayıt yok. Kayıt olmaması, insülin verilmediği veya öğün yenmediği anlamına gelmez.",
+                        Modifier.padding(horizontal = 8.dp))
                 }
             }
         }
-        items(rows, key = { it.key }) { entry ->
-            val row = entry.row
-            Card(onClick = { onOpen(entry) }, modifier = Modifier.fillMaxWidth()) {
-                // Ekran okuyucu satırı tek cümle olarak okur.
-                Column(Modifier.padding(12.dp).clearAndSetSemantics { contentDescription = row.spoken }) {
-                    Text("${row.time} · ${row.title}", style = MaterialTheme.typography.titleSmall)
-                    Text(row.value)
-                    row.status?.let { Small(it) }
-                    Small("Kaynak: ${row.source}")
-                }
+        item { Spacer(Modifier.height(12.dp)) }
+        itemsIndexed(rows, key = { _, it -> it.key }) { i, item -> EntryRow(item, i, count) { onOpen(item) } }
+        itemsIndexed(folds, key = { _, it -> it.title }) { i, fold ->
+            val (icon, color, ground) = if (fold.sensor) Triple(Icons.live, Tint.glucose, Tint.accentSoft) else Triple(Icons.drop, Tint.insulin, Tint.insulinSoft)
+            ListRow(rows.size + i, count, "${fold.title}, ${fold.amount}, ${fold.note}", { onFold(fold) }, { IconBox(icon, color, ground) },
+                fold.title, fold.note, null, fold.amount, Tint.text)
+        }
+        item {
+            Column(Modifier.padding(top = 28.dp), gap) {
+                if (model.personal) {
+                    Column(Modifier.padding(horizontal = 8.dp).semantics(mergeDescendants = true) {}) {
+                        Text("Kişisel günlük", style = Type.bodyStrong)
+                        Small("Sunucu: ${model.login?.address}")
+                    }
+                    SecondButton("Çıkış yap", onClick = model::signOut)
+                } else LinkCard("Kişisel günlüğe bağlan", "Kendi bilgisayarınızda duran günlük", model::openConnect)
             }
         }
+    }
+}
+
+@Composable
+private fun EntryRow(item: Item, index: Int, count: Int, onClick: () -> Unit) {
+    val row = item.row
+    val line = row.line
+    ListRow(index, count, row.spoken, onClick, { EventIcon(item.events.first()) }, line.title, "${row.time} · ${line.note}", line.more, line.amount,
+        if (line.counted) Tint.text else Tint.muted)
+}
+
+@Composable
+private fun EventIcon(event: CareEvent) = when (event.type) {
+    "meal" -> IconBox(Icons.meal, Tint.meal, Tint.mealSoft)
+    "insulin" -> IconBox(Icons.drop, Tint.insulin, Tint.insulinSoft)
+    "sensor" -> IconBox(Icons.live, Tint.glucose, Tint.accentSoft)
+    else -> IconBox(Icons.diamond, Tint.glucose, Tint.accentSoft)
+}
+
+/** Ekran okuyucu satırı tek cümle ([spoken]) olarak okur. */
+@Composable
+private fun ListRow(
+    index: Int, count: Int, spoken: String, onClick: () -> Unit, icon: @Composable () -> Unit,
+    title: String, note: String, more: String?, amount: String, color: Color,
+) = Column(Modifier.fillMaxWidth().clip(rowShape(index, count)).background(Tint.surface).clickable(role = Role.Button, onClick = onClick)) {
+    if (index > 0) HorizontalDivider(color = Tint.line)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(horizontal = 16.dp, vertical = 10.dp).clearAndSetSemantics { contentDescription = spoken },
+        gap, Alignment.CenterVertically,
+    ) {
+        icon()
+        Column(Modifier.weight(1f)) {
+            Text(title, style = Type.bodyStrong)
+            Small(note)
+            more?.let { Small(it) }
+        }
+        Text(amount, color = color, style = Type.section, maxLines = 1)
+    }
+}
+
+@Composable
+private fun FoldPage(fold: Fold, modifier: Modifier, onOpen: (Item) -> Unit, onClose: () -> Unit) = Column(modifier) {
+    TopBar(fold.title, onClose = onClose)
+    LazyColumn(contentPadding = PaddingValues(12.dp)) {
+        itemsIndexed(fold.items, key = { _, it -> it.key }) { i, item -> EntryRow(item, i, fold.items.size) { onOpen(item) } }
     }
 }
 
 @Composable
 private fun Details(
-    item: Item, events: List<CareEvent>, modifier: Modifier,
+    item: Item, view: DayView?, modifier: Modifier,
     onSeparate: suspend (String, SeparateChoice) -> Boolean, onEdit: (CareEvent) -> Unit, onClose: () -> Unit,
-) {
-    LazyColumn(modifier, contentPadding = PaddingValues(16.dp), verticalArrangement = gap) {
-        item {
-            Column(verticalArrangement = gap) {
-                FlowRow(horizontalArrangement = gap) {
-                    OutlinedButton(onClick = onClose) { Text("Kapat") }
-                    val event = item.events.first()
-                    if (event.editable == true) OutlinedButton(onClick = { onEdit(event) }) { Text("Düzelt veya sil") }
-                }
-                Heading(item.row.title)
-                item.events.forEach { event ->
-                    separateChoice(event, events)?.let { choice ->
-                        SeparatePanel(choice, { onSeparate(event.id, choice) }, onClose)
-                    }
-                }
-            }
+) = Column(modifier) {
+    val event = item.events.first()
+    val choice = separateChoice(event, view?.events.orEmpty())
+    TopBar(if (choice?.separate == true) "Olası kopya" else item.row.line.title, onClose = onClose)
+    LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp), verticalArrangement = gap) {
+        if (choice != null) item {
+            Compare(event, choice, view?.summary?.total, { onSeparate(event.id, choice) }, onClose)
+            Heading("Kayıt bilgileri", Modifier.padding(top = 32.dp), Type.section)
         }
-        items(item.events, key = { it.id }) { event ->
+        items(item.events, key = { it.id }) { shown ->
             Panel {
-                detailFields(event).forEach { (label, value) ->
+                detailFields(shown).forEach { (label, value) ->
                     Column(Modifier.padding(vertical = 4.dp).semantics(mergeDescendants = true) {}) {
                         Small(label)
                         Text(value)
@@ -211,28 +322,68 @@ private fun Details(
                 }
             }
         }
+        if (event.editable == true) item { SecondButton("Düzelt veya sil") { onEdit(event) } }
     }
+}
+
+@Composable
+private fun DoseCard(event: CareEvent) = Row(
+    Modifier.fillMaxWidth().clip(ButtonShape).background(Tint.surface).padding(16.dp).semantics(mergeDescendants = true) {},
+    Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+) {
+    EventIcon(event)
+    Column(Modifier.weight(1f)) {
+        Text("${formatTime(event.effectiveAt)} · ${Item(event.id, listOf(event)).row.line.title}", style = Type.bodyStrong)
+        Small(event.source.name)
+        Small(countedText(event))
+    }
+    Text(buildAnnotatedString {
+        append(event.deliveredUnits?.let(::formatNumber) ?: "?")
+        withStyle(SpanStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium)) { append(" ünite") }
+    }, style = Type.dose, maxLines = 1)
 }
 
 /** Olası kopyayı ayrı doz olarak onaylama veya onayı geri alma. */
 @Composable
-private fun SeparatePanel(choice: SeparateChoice, send: suspend () -> Boolean, onDone: () -> Unit) {
+private fun Compare(event: CareEvent, choice: SeparateChoice, total: Double?, send: suspend () -> Boolean, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    Panel {
-        Text(choice.text)
-        OutlinedButton(enabled = !saving, onClick = {
-            saving = true
-            failed = false
-            scope.launch {
-                if (send()) onDone() else failed = true
-                saving = false
+    Column {
+        Heading(if (choice.separate) "Bu iki kayıt aynı doz mu, yoksa ikisi de verildi mi?" else "Bu iki kayıt ayrı doz olarak onaylandı.",
+            Modifier.padding(bottom = 20.dp), Type.question)
+        val other = choice.other
+        val doses = listOfNotNull(event, other).sortedBy { instantOf(it.effectiveAt) }
+        DoseCard(doses.first())
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Box(Modifier.width(36.dp), Alignment.Center) { Box(Modifier.size(2.dp, 22.dp).background(Tint.line)) }
+            Small(if (other == null) "Diğer kayıt bu günün listesinde değil: ${choice.otherId}"
+                else "${ageMinutes(doses[0].effectiveAt, doses[1].effectiveAt)} dakika arayla, ${formatDateTime(event.effectiveAt).substringBeforeLast(' ')}")
+        }
+        if (other != null) DoseCard(doses.last())
+        HorizontalDivider(Modifier.padding(vertical = 20.dp), color = Tint.line)
+        if (total != null) FlowRow(Modifier.fillMaxWidth().padding(bottom = 24.dp), Arrangement.spacedBy(16.dp), Arrangement.spacedBy(8.dp)) {
+            @Composable
+            fun Total(label: String, units: Double, color: Color) = Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+                Small(label)
+                Text(formatNumber(units), color = color, style = Type.compare)
+                Small("ünite")
             }
-        }) { Text(choice.button) }
-        if (failed) Text(
-            "İşlem tamamlanamadı. Kapatıp günü yenileyin ve kaydın durumunu kontrol edin.",
-            color = MaterialTheme.colorScheme.error,
-        )
+            Total("Şu anki toplam", total, Tint.text)
+            if (choice.separate) event.deliveredUnits?.let { Total("Onaylarsanız", total + it, Tint.insulin) }
+        }
+        Text(choice.text, Modifier.padding(bottom = 12.dp), color = Tint.muted, style = Type.label.copy(fontWeight = null))
+        Column(verticalArrangement = gap) {
+            if (failed) Problem("İşlem tamamlanamadı. Geri dönüp günü yenileyin ve kaydın durumunu kontrol edin.")
+            MainButton(choice.button, enabled = !saving) {
+                saving = true
+                failed = false
+                scope.launch {
+                    if (send()) onDone() else failed = true
+                    saving = false
+                }
+            }
+            SecondButton(if (choice.separate) "Şimdilik böyle kalsın" else "Günlüğe dön", enabled = !saving, onClick = onDone)
+        }
     }
 }

@@ -26,6 +26,10 @@ fun formatClock(time: Instant, zone: ZoneId = ZoneId.systemDefault()): String = 
 fun formatDay(day: String) = LocalDate.parse(day).let {
     "${it.dayOfMonth} ${months[it.monthValue - 1]} ${it.year}, ${weekdays[it.dayOfWeek.value - 1]}"
 }
+/** Yılsız kısa tarih; ekran başlığında kullanılır. */
+fun formatShortDay(day: String) = LocalDate.parse(day).let { "${it.dayOfMonth} ${months[it.monthValue - 1]} ${weekdays[it.dayOfWeek.value - 1]}" }
+/** Form alanındaki tarih: 23.12.2026. */
+fun formatFieldDate(day: String): String = LocalDate.parse(day).format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
 fun addDays(day: String, delta: Long): String = LocalDate.parse(day).plusDays(delta).toString()
 fun ageMinutes(iso: String, now: String) = Duration.between(local(iso), local(now)).toMinutes()
 /** Grafikte gün içindeki konum, 0..1. */
@@ -63,7 +67,19 @@ fun gapText(gap: Gap) = when (gap.code) {
     else -> "Bilinmeyen eksik: ${gap.code}"
 }
 
-data class Row(val time: String, val title: String, val value: String, val status: String?, val source: String) {
+private val countWords = listOf("bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz")
+
+fun gapTitle(gaps: List<Gap>) = "Toplam kısmi, ${countWords.getOrElse(gaps.size - 1) { "${gaps.size}" }} eksik var"
+
+/** Toplama katılmayan olası kopyaların bildirilen miktarı. */
+fun duplicateText(events: List<CareEvent>) =
+    "${formatUnits(events.mapNotNull { it.deliveredUnits }.takeIf { it.isNotEmpty() }?.sum())} toplama katılmadı. İnceleyin."
+
+/** Listede görünen kısa satır. [counted] yanlışsa miktar soluk yazılır; [more] bunu metinle de söyler. */
+data class Line(val title: String, val amount: String, val note: String, val more: String? = null, val counted: Boolean = true)
+
+/** Ekran okuyucunun okuduğu tam cümle ve listede görünen kısa satır. */
+data class Row(val time: String, val title: String, val value: String, val status: String?, val source: String, val line: Line) {
     val spoken get() = listOfNotNull(time, title, value, status, source).joinToString(", ")
 }
 
@@ -81,9 +97,12 @@ private fun describe(e: CareEvent): Row {
     val time = if (e.carriedOver == true) formatDateTime(e.effectiveAt) else formatTime(e.effectiveAt)
     return when (e.type) {
         "meal" -> Row(time, "Öğün: ${e.name}",
-            e.consumedCarbsG?.let { "${formatNumber(it)} g karbonhidrat" } ?: "Karbonhidrat bilinmiyor", null, e.source.name)
+            e.consumedCarbsG?.let { "${formatNumber(it)} g karbonhidrat" } ?: "Karbonhidrat bilinmiyor", null, e.source.name,
+            Line(e.name.orEmpty(), e.consumedCarbsG?.let { "${formatNumber(it)} g" } ?: "? g", "Öğün",
+                if (e.consumedCarbsG == null) "Karbonhidrat bilinmiyor" else null))
         "sensor", "fingerstick" -> Row(time, if (e.type == "sensor") "Sensör ölçümü" else "Parmak ucu ölçümü",
-            "${e.value} mg/dL", null, e.source.name)
+            "${e.value} mg/dL", null, e.source.name,
+            Line(if (e.type == "sensor") "Sensör" else "Parmak ucu", "${e.value}", "mg/dL"))
         else -> {
             val status = when {
                 e.verification == "conflict" -> "Çelişkili kayıt"
@@ -103,9 +122,33 @@ private fun describe(e: CareEvent): Row {
             }
             if (e.delivery == "basal" && e.rateUnitsPerHour != null) value += " · hız ${formatNumber(e.rateUnitsPerHour)} ünite/saat"
             Row(time, insulinTitle(e), value,
-                if (e.countedUnits == null) "$status. Toplama katılmadı" else status, e.source.name)
+                if (e.countedUnits == null) "$status. Toplama katılmadı" else status, e.source.name, insulinLine(e))
         }
     }
+}
+
+private fun insulinLine(e: CareEvent): Line {
+    val conflict = e.verification == "conflict"
+    val amount = if (conflict) null else e.countedUnits ?: e.deliveredUnits ?: e.requestedUnits
+    return Line(
+        insulinTitle(e), amount?.let(::formatUnits) ?: "? ünite",
+        when {
+            conflict -> "Çelişkili kayıt"
+            e.possibleDuplicateOf != null -> "Olası kopya"
+            e.status == "started" -> "Teyit bekliyor"
+            e.status == "completed" && e.countedUnits != null -> "Verildi"
+            else -> statuses[e.status] ?: e.status.orEmpty()
+        },
+        listOfNotNull(
+            "Toplama katılmadı".takeIf { e.countedUnits == null },
+            "Verilen miktar bilinmiyor".takeIf { !conflict && e.deliveredUnits == null && (e.status == "completed" || e.status == "partial") },
+            "${formatUnits(e.requestedUnits)} istendi".takeIf { e.status == "partial" && e.requestedUnits != null },
+            "Bu güne düşen tahmini pay".takeIf { e.splitEstimate == true },
+            "Hız ${formatNumber(e.rateUnitsPerHour ?: 0.0)} ünite/saat".takeIf { e.delivery == "basal" && e.rateUnitsPerHour != null },
+            "Ayrı doz olarak onaylandı".takeIf { e.separateFrom != null },
+        ).joinToString(" · ").ifEmpty { null },
+        counted = e.countedUnits != null,
+    )
 }
 
 fun detailFields(e: CareEvent): List<Pair<String, String>> = buildList {
@@ -142,49 +185,71 @@ fun detailFields(e: CareEvent): List<Pair<String, String>> = buildList {
     }
 }
 
-/** Kayıt için sunulacak "ayrı doz" seçimi: onaylama ya da onayı geri alma. */
-data class SeparateChoice(val otherId: String, val separate: Boolean, val text: String, val button: String)
+/** Kayıt için sunulacak "ayrı doz" seçimi: onaylama ya da onayı geri alma. [other] bu günün listesinde yoksa null'dır. */
+data class SeparateChoice(val otherId: String, val other: CareEvent?, val separate: Boolean, val text: String, val button: String)
 
 fun separateChoice(e: CareEvent, events: List<CareEvent>): SeparateChoice? {
     val separate = e.possibleDuplicateOf != null
     val otherId = (if (separate) e.possibleDuplicateOf.takeIf { e.separateConfirmable == true } else e.separateFrom) ?: return null
-    val name = events.firstOrNull { it.id == otherId }
-        ?.let { "${formatDateTime(it.effectiveAt)}, ${insulinTitle(it)}, ${formatUnits(it.deliveredUnits)}, ${it.source.name}" }
-        ?: "$otherId (bu günün listesinde değil)"
     val units = formatUnits(e.deliveredUnits)
-    return if (separate) SeparateChoice(otherId, true,
-        "Şu kaydın kopyası olabilir: $name. Yalnız iki doz da gerçekten verildiyse onaylayın. Onaylarsanız $units toplama eklenir.",
-        "Ayrı doz olarak onayla")
-    else SeparateChoice(otherId, false,
-        "Şu kayıttan ayrı doz olarak onaylandı: $name. Onayı geri alırsanız $units toplamdan çıkar.", "Onayı geri al")
+    return SeparateChoice(
+        otherId, events.firstOrNull { it.id == otherId }, separate,
+        if (separate) "Yalnız iki doz da gerçekten verildiyse onaylayın. Onaylarsanız $units toplama eklenir."
+        else "İki doz ayrı sayılıyor. Onayı geri alırsanız $units toplamdan çıkar.",
+        if (separate) "Ayrı doz olarak onayla" else "Onayı geri al",
+    )
 }
 
-enum class Filter(val label: String) { ALL("Tümü"), GLUCOSE("Glukoz"), MEAL("Öğün"), INSULIN("İnsülin") }
+/** Karşılaştırılan iki dozdan birinin toplama katılıp katılmadığı. */
+fun countedText(e: CareEvent) = when {
+    e.countedUnits == null -> "Toplama katılmadı"
+    e.separateFrom != null -> "Ayrı doz olarak onaylandı"
+    else -> "Toplama katıldı"
+}
 
-/** Zaman çizelgesi satırı: tek kayıt ya da bir saatin sensör ölçümleri. */
+enum class Filter(val label: String) { ALL("Tümü"), GLUCOSE("Şeker"), MEAL("Öğün"), INSULIN("İnsülin") }
+
+/** Liste satırı: tek kayıt ya da bir saatin sensör ölçümleri. */
 data class Item(val key: String, val events: List<CareEvent>) {
     val row: Row
         get() {
             val first = events.first()
             if (first.type != "sensor") return describe(first)
             val values = events.mapNotNull { it.value }
-            return Row("${formatTime(first.effectiveAt).take(2)}:00", "Sensör · ${values.size} ölçüm",
-                "${values.min()}–${values.max()} mg/dL", null, first.source.name)
+            val hour = "${formatTime(first.effectiveAt).take(2)}:00"
+            val title = "Sensör · ${values.size} ölçüm"
+            val range = "${values.min()}–${values.max()}"
+            return Row(hour, title, "$range mg/dL", null, first.source.name, Line(title, range, "mg/dL"))
         }
 }
 
-/** Sensör ölçümleri saatlik gruplanır; liste en yeniden eskiye sıralanır. */
-fun toItems(events: List<CareEvent>, filter: Filter): List<Item> {
-    val shown = events.filter {
-        when (filter) {
-            Filter.ALL -> true
-            Filter.GLUCOSE -> it.isGlucose
-            Filter.MEAL -> it.type == "meal"
-            Filter.INSULIN -> it.type == "insulin"
-        }
+private fun newestFirst(items: List<Item>) = items.sortedByDescending { instantOf(it.events.first().effectiveAt) }
+
+/** Günün listesinde tek tek görünen kayıtlar, en yeniden eskiye. Sensör ve bazal [folds] ile tek satırda toplanır. */
+fun toItems(events: List<CareEvent>, filter: Filter): List<Item> = newestFirst(events.filter {
+    it.type != "sensor" && it.delivery != "basal" && when (filter) {
+        Filter.ALL -> true
+        Filter.GLUCOSE -> it.isGlucose
+        Filter.MEAL -> it.type == "meal"
+        Filter.INSULIN -> it.type == "insulin"
     }
-    val (sensor, others) = shown.partition { it.type == "sensor" }
-    val groups = sensor.groupBy { formatTime(it.effectiveAt).take(2) }.map { (hour, list) -> Item("sensor-$hour", list) }
-    return (others.map { Item(it.id, listOf(it)) } + groups)
-        .sortedByDescending { OffsetDateTime.parse(it.events.first().effectiveAt).toInstant() }
+}.map { Item(it.id, listOf(it)) })
+
+/** Çok sayıda kaydı tek satırda toplar; açılınca [items] görünür. */
+data class Fold(val sensor: Boolean, val title: String, val amount: String, val note: String, val items: List<Item>)
+
+fun folds(view: DayView, filter: Filter): List<Fold> = buildList {
+    val sensor = view.events.filter { it.type == "sensor" }
+    val values = sensor.mapNotNull { it.value }
+    if (values.isNotEmpty() && (filter == Filter.ALL || filter == Filter.GLUCOSE)) add(Fold(
+        true, "Sensör ölçümleri", "${values.min()}–${values.max()}", "${values.size} ölçüm, mg/dL",
+        newestFirst(sensor.groupBy { formatTime(it.effectiveAt).take(2) }.map { (hour, list) -> Item("sensor-$hour", list) }),
+    ))
+    val basal = view.events.filter { it.delivery == "basal" }
+    if (basal.isNotEmpty() && (filter == Filter.ALL || filter == Filter.INSULIN)) {
+        val uncounted = basal.count { it.countedUnits == null }
+        add(Fold(false, "Bazal", view.summary.basal?.let(::formatUnits) ?: "? ünite",
+            "${basal.size} dilim" + if (uncounted > 0) ", $uncounted dilim toplama katılmadı" else "",
+            newestFirst(basal.map { Item(it.id, listOf(it)) })))
+    }
 }

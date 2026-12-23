@@ -1,37 +1,56 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
 package org.bakimgunlugu.app
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -40,15 +59,22 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import org.bakimgunlugu.core.CareEvent
+import org.bakimgunlugu.core.DayView
 import org.bakimgunlugu.core.GlucoseReading
 import org.bakimgunlugu.core.dayFraction
 import org.bakimgunlugu.core.formatClock
+import org.bakimgunlugu.core.formatNumber
 import org.bakimgunlugu.core.formatTime
 
-private val SensorColor = Color(0xFF2A78D6)
-private val StickColor = Color(0xFFEB6834)
-/** Saat başına genişlik: 5 dakikalık iki ölçümün arası 6 dp olur, noktalar birbirine değmez. */
-private val HourWidth = 72.dp
+/** Saat başına genişlik: 5 dakikalık iki ölçümün arası 6,4 dp olur, noktalar birbirine değmez. */
+private val HourWidth = 76.8.dp
+private val StartPad = 10.dp
+private val EndPad = 22.dp
+/** Genel aralık; kişisel hedef değildir. */
+private val Band = 70..180
+/** Dokunulan yerin en çok bu kadar uzağındaki ölçüm seçilir (saat). */
+private const val TapReach = 10f / 60
+
 /** [hour]: grafiğin başından itibaren geçen saat. */
 internal data class PlotPoint(val hour: Float, val value: Int)
 
@@ -69,126 +95,271 @@ internal fun segments(points: List<PlotPoint>): List<List<PlotPoint>> {
     return parts
 }
 
+/** Öğün veya doz şeridindeki işaret. [known] yanlışsa miktar bilinmiyordur ya da toplama katılmamıştır. */
+internal data class Mark(val hour: Float, val label: String, val known: Boolean, val small: Boolean = false)
+
+/** Öneri ve iptal gösterilmez; mikrobolus yalnız küçük bir noktadır. */
+internal fun doseMarks(events: List<CareEvent>) = events
+    .filter { (it.delivery == "bolus" || it.delivery == "microbolus") && it.status != "recommended" && it.status != "cancelled" && it.carriedOver != true }
+    .map { e ->
+        val known = e.countedUnits != null
+        val amount = if (e.verification == "conflict") null else e.countedUnits ?: e.deliveredUnits ?: e.requestedUnits
+        Mark(dayHour(e), amount?.let(::formatNumber).orEmpty() + if (known) "" else "?", known, e.delivery == "microbolus")
+    }
+
+internal fun mealMarks(events: List<CareEvent>) = events.filter { it.type == "meal" && it.carriedOver != true }
+    .map { Mark(dayHour(it), "${it.consumedCarbsG?.let(::formatNumber) ?: "?"} g", it.consumedCarbsG != null) }
+
+private fun dayHour(event: CareEvent) = dayFraction(event.effectiveAt) * 24
+
+/** Eksen 50–250'dir; değer dışına çıkarsa genişler. */
+internal fun chartRange(values: List<Int>) =
+    min(50, (values.minOrNull() ?: 50) / 10 * 10)..max(250, ((values.maxOrNull() ?: 0) + 49) / 50 * 50)
+
 /**
- * Yana kaydırılan grafik; en yeni ölçümde açılır, soldaki mg/dL etiketleri yerinde kalır.
+ * Yana kaydırılan grafik; en yeni ölçümde açılır, soldaki mg/dL etiketleri yerinde kalır. [hours] eksenin uzunluğudur.
  * [firstTick]: ilk tam saatin konumu; [tickLabel]: o saatten [Int] saat sonrasının etiketi.
+ * [meals] ve [doses] null değilse altta aynı eksende iki şerit çizilir.
  */
 @Composable
 private fun GlucosePlot(
-    sensor: List<PlotPoint>, hours: Int, range: IntRange, levels: List<Int>, description: String,
-    firstTick: Float, tickLabel: (Int) -> String,
-    sticks: List<PlotPoint> = emptyList(), selected: Float? = null, onTap: (Float) -> Unit = {},
+    sensor: List<PlotPoint>, hours: Float, description: String, firstTick: Float, tickLabel: (Int) -> String,
+    selected: PlotPoint?, markLatest: Boolean, ground: Color, sticks: List<PlotPoint> = emptyList(),
+    meals: List<Mark>? = null, doses: List<Mark>? = null, onTap: (Float) -> Unit,
 ) {
     val measurer = rememberTextMeasurer()
-    val label = TextStyle(fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    val grid = MaterialTheme.colorScheme.outlineVariant
+    val label = Type.chart.copy(color = Tint.muted)
+    val strong = Type.chartStrong.copy(color = Tint.text)
+    val (grid, band, ink) = Triple(Tint.line, Tint.glucoseBand, Tint.text)
+    val (glucose, meal, insulin) = Triple(Tint.glucose, Tint.meal, Tint.insulin)
+    val mealIcon = rememberVectorPainter(Icons.meal)
+    val doseIcon = rememberVectorPainter(Icons.drop)
+    val range = chartRange((sensor + sticks).map { it.value })
+    val levels = listOf(70, 180, 250) + listOfNotNull(range.last.takeIf { it >= 300 })
     // Eksen boşlukları yazı boyutu büyüdükçe büyür.
     val density = LocalDensity.current
     val scale = density.fontScale
-    val height = (180 + 40 * scale).dp
+    val top = 12.dp
+    val plotBottom = top + 188.dp
+    val mealLane = plotBottom + 48.dp * scale
+    val doseLane = mealLane + 34.dp * scale
+    val height = if (meals != null) doseLane + 20.dp else plotBottom + 26.dp * scale
     val scroll = rememberScrollState()
-    val pad = 8.dp
     val newest = (sensor + sticks).maxOfOrNull { it.hour }
+    val tap by rememberUpdatedState(onTap)
+    var followed by remember { mutableIntStateOf(-1) }
     fun DrawScope.y(value: Int): Float {
-        val top = 10.dp.toPx()
-        val bottom = (22 * scale).dp.toPx()
         val part = (value.coerceIn(range) - range.first).toFloat() / (range.last - range.first)
-        return top + (1f - part) * (size.height - top - bottom)
+        return plotBottom.toPx() - part * (plotBottom - top).toPx()
     }
 
     Row(Modifier.semantics { contentDescription = description }) {
-        Canvas(Modifier.width((34 * scale).dp).height(height)) {
+        Canvas(Modifier.width(42.dp * scale).height(height)) {
+            val edge = size.width - 8.dp.toPx()
             levels.forEach { v ->
                 val text = measurer.measure("$v", label)
-                drawText(text, topLeft = Offset(size.width - text.size.width - 4.dp.toPx(), y(v) - text.size.height / 2))
+                drawText(text, topLeft = Offset(edge - text.size.width, y(v) - text.size.height / 2))
+            }
+            if (meals != null) listOf(Triple(mealIcon, mealLane, meal), Triple(doseIcon, doseLane, insulin)).forEach { (icon, lane, color) ->
+                val side = 18.dp.toPx()
+                translate(edge - side, lane.toPx() - side / 2) {
+                    with(icon) { draw(Size(side, side), colorFilter = ColorFilter.tint(color)) }
+                }
             }
         }
         BoxWithConstraints(Modifier.weight(1f)) {
             val viewport = constraints.maxWidth
-            LaunchedEffect(viewport, hours) {
-                // Son ölçümün sağında saat etiketine yer kalır.
-                if (newest != null) scroll.scrollTo(with(density) { (HourWidth * newest + pad + 24.dp).toPx() }.toInt() - viewport)
-            }
-            Canvas(
-                Modifier.horizontalScroll(scroll).width(HourWidth * hours + pad * 2).height(height)
-                    .pointerInput(onTap) { detectTapGestures { onTap((it.x - pad.toPx()) / HourWidth.toPx()) } },
-            ) {
-                fun x(hour: Float) = pad.toPx() + hour * HourWidth.toPx()
-                fun at(point: PlotPoint) = Offset(x(point.hour), y(point.value))
-                levels.forEach { drawLine(grid, Offset(0f, y(it)), Offset(size.width, y(it))) }
-                for (i in 0..hours step if (scale <= 1.3f) 1 else 2) {
-                    if (firstTick + i > hours) break
-                    val text = measurer.measure(tickLabel(i), label)
-                    val left = (x(firstTick + i) - text.size.width / 2).coerceIn(0f, size.width - text.size.width)
-                    drawText(text, topLeft = Offset(left, size.height - text.size.height))
+            LaunchedEffect(viewport, newest) {
+                // Kullanıcı eski saatlere kaydırdıysa yeni ölçüm gelince yerinden oynatılmaz.
+                if (newest != null && (followed < 0 || scroll.value == followed)) {
+                    scroll.scrollTo(with(density) { (HourWidth * newest + StartPad + EndPad).toPx() }.toInt() - viewport)
+                    followed = scroll.value
                 }
-                segments(sensor).forEach { part ->
-                    part.zipWithNext { a, b -> drawLine(SensorColor, at(a), at(b), 1.5.dp.toPx()) }
-                    part.forEach { drawCircle(SensorColor, 2.dp.toPx(), at(it)) }
+            }
+            val width = maxOf(HourWidth * hours + StartPad + EndPad, maxWidth)
+            Canvas(
+                Modifier.horizontalScroll(scroll).width(width).height(height)
+                    .pointerInput(Unit) { detectTapGestures { tap((it.x - StartPad.toPx()) / HourWidth.toPx()) } },
+            ) {
+                val bottom = plotBottom.toPx()
+                fun x(hour: Float) = StartPad.toPx() + hour * HourWidth.toPx()
+                fun at(point: PlotPoint) = Offset(x(point.hour), y(point.value))
+                drawRect(band, Offset(0f, y(Band.last)), Size(size.width, y(Band.first) - y(Band.last)))
+                listOf(range.first, range.last).forEach { drawLine(grid, Offset(0f, y(it)), Offset(size.width, y(it)), 1.dp.toPx()) }
+                for (i in 0..hours.toInt() step if (scale <= 1.3f) 1 else 2) {
+                    if (firstTick + i > hours) break
+                    val at = x(firstTick + i)
+                    drawLine(grid, Offset(at, top.toPx()), Offset(at, bottom), 1.dp.toPx())
+                    val text = measurer.measure(tickLabel(i), label)
+                    val left = (at - text.size.width / 2).coerceIn(0f, size.width - text.size.width)
+                    drawText(text, topLeft = Offset(left, bottom + 5.dp.toPx()))
+                }
+
+                val parts = segments(sensor)
+                val missing = measurer.measure("Veri yok", label)
+                parts.zipWithNext { a, b ->
+                    val (from, to) = x(a.last().hour) to x(b.first().hour)
+                    if (to - from > missing.size.width + 16.dp.toPx())
+                        drawText(missing, topLeft = Offset((from + to - missing.size.width) / 2, (y(Band.first) + y(Band.last) - missing.size.height) / 2))
+                }
+                parts.forEach { part ->
+                    part.zipWithNext { a, b -> drawLine(glucose, at(a), at(b), 1.5.dp.toPx()) }
+                    part.forEach { drawCircle(glucose, 2.3.dp.toPx(), at(it)) }
+                }
+                if (markLatest) sensor.lastOrNull()?.let {
+                    drawCircle(ground, 7.5.dp.toPx(), at(it))
+                    drawCircle(glucose, 5.dp.toPx(), at(it))
                 }
                 sticks.forEach {
-                    val side = 9.dp.toPx()
-                    rotate(45f, at(it)) { drawRect(StickColor, at(it) - Offset(side / 2, side / 2), Size(side, side)) }
+                    val side = 9.9.dp.toPx()
+                    rotate(45f, at(it)) {
+                        drawRect(ground, at(it) - Offset(side / 2, side / 2), Size(side, side))
+                        drawRect(ink, at(it) - Offset(side / 2, side / 2), Size(side, side), style = Stroke(2.dp.toPx()))
+                    }
+                    val text = measurer.measure("${it.value}", strong)
+                    val space = 11.dp.toPx()
+                    val right = at(it).x + space
+                    val left = if (right + text.size.width <= size.width) right else at(it).x - space - text.size.width
+                    drawText(text, topLeft = Offset(left, at(it).y - text.size.height / 2f))
                 }
-                selected?.let { drawLine(label.color, Offset(x(it), 0f), Offset(x(it), y(range.first))) }
+
+                // Etiket işaretin soluna, yer yoksa sağına yazılır; ikisi de doluysa yazılmaz, miktar listede durur.
+                fun lane(marks: List<Mark>, lane: Float, half: Float, draw: (Mark, Float) -> Unit) {
+                    drawLine(grid, Offset(0f, lane), Offset(size.width, lane), 1.dp.toPx())
+                    val centers = marks.runningFold(Float.NEGATIVE_INFINITY) { before, mark -> max(x(mark.hour), before + half * 2 + 3.dp.toPx()) }.drop(1)
+                    val taken = centers.map { it - half..it + half }.toMutableList()
+                    marks.zip(centers).forEach { (mark, center) ->
+                        draw(mark, center)
+                        if (mark.small) return@forEach
+                        val text = measurer.measure(mark.label, strong)
+                        val space = half + 4.dp.toPx()
+                        val left = listOf(center - space - text.size.width, center + space).firstOrNull { from ->
+                            from >= 0 && from + text.size.width <= size.width &&
+                                taken.none { it.start < from + text.size.width && from < it.endInclusive }
+                        } ?: return@forEach
+                        taken += left..left + text.size.width
+                        drawText(text, topLeft = Offset(left, lane - text.size.height - 1.dp.toPx()))
+                    }
+                }
+                if (meals != null) lane(meals, mealLane.toPx(), 6.5.dp.toPx()) { mark, center ->
+                    val at = Offset(center, mealLane.toPx())
+                    drawCircle(if (mark.known) meal else ground, 5.5.dp.toPx(), at)
+                    drawCircle(meal, 5.5.dp.toPx(), at, style = Stroke(2.dp.toPx()))
+                }
+                if (doses != null) lane(doses, doseLane.toPx(), 5.dp.toPx()) { mark, center ->
+                    val lane = doseLane.toPx()
+                    if (mark.small) drawCircle(insulin, 3.dp.toPx(), Offset(center, lane)) else {
+                        val from = Offset(center - 4.dp.toPx(), lane - 9.dp.toPx())
+                        val box = Size(8.dp.toPx(), 18.dp.toPx())
+                        val round = CornerRadius(4.dp.toPx())
+                        drawRoundRect(if (mark.known) insulin else ground, from, box, round)
+                        drawRoundRect(insulin, from, box, round, style = Stroke(2.dp.toPx()))
+                    }
+                }
+                selected?.let {
+                    drawLine(ink, Offset(x(it.hour), top.toPx()), Offset(x(it.hour), bottom), 1.5.dp.toPx())
+                    drawCircle(ink, 5.5.dp.toPx(), at(it))
+                }
             }
         }
     }
+}
+
+@Composable
+private fun ChartTitle(title: String, unit: String?, readout: String?) = TitleRow(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Heading(title, style = Type.section)
+        unit?.let { Small(it) }
+    }
+    Small(readout ?: "Değer için dokunun", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+}
+
+@Composable
+private fun Legend(stick: Boolean) = Column(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp), Arrangement.spacedBy(4.dp)) {
+    val glucose = Tint.glucose
+    val ink = Tint.text
+    @Composable
+    fun Entry(text: String, sign: @Composable () -> Unit) =
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { sign(); Small(text) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Entry("Sensör") {
+            Canvas(Modifier.size(24.dp, 10.dp)) {
+                drawLine(glucose, Offset(3.dp.toPx(), center.y), Offset(21.dp.toPx(), center.y), 1.5.dp.toPx())
+                listOf(3, 12, 21).forEach { drawCircle(glucose, 2.5.dp.toPx(), Offset(it.dp.toPx(), center.y)) }
+            }
+        }
+        if (stick) Entry("Parmak ucu") {
+            Canvas(Modifier.size(14.dp)) {
+                rotate(45f) { drawRect(ink, Offset(3.dp.toPx(), 3.dp.toPx()), Size(8.dp.toPx(), 8.dp.toPx()), style = Stroke(2.dp.toPx())) }
+            }
+        }
+        Entry("70–180 mg/dL") { Box(Modifier.size(16.dp, 12.dp).clip(RoundedCornerShape(3.dp)).background(Tint.line).padding(1.dp).background(Tint.glucoseBand)) }
+    }
+    Small("70–180 mg/dL genel aralıktır, kişisel hedef değildir.")
 }
 
 /** Canlı kaynağın son [hours] saati. */
 @Composable
 internal fun LiveChart(readings: List<GlucoseReading>, now: Instant, hours: Int) {
+    var picked by remember { mutableStateOf<GlucoseReading?>(null) }
     val start = now.minus(Duration.ofHours(hours.toLong()))
     fun hour(time: Instant) = Duration.between(start, time).toMillis() / 3_600_000f
+    fun point(reading: GlucoseReading) = PlotPoint(hour(reading.time).coerceAtMost(hours.toFloat()), reading.mgdl)
     val shown = readings.filter { it.time >= start }
-    if (shown.isEmpty()) {
-        Text("Son $hours saatte ölçüm yok.")
-        return
+    val selected = picked?.takeIf { it in shown }
+    Column(Modifier.fillMaxWidth()) {
+        ChartTitle("Son $hours saat", null, selected?.let { "${formatClock(it.time)} · ${it.valueText}" })
+        if (shown.isEmpty()) {
+            Small("Son $hours saatte ölçüm yok.", Modifier.padding(horizontal = 16.dp))
+            return@Column
+        }
+        val low = shown.minBy { it.mgdl }
+        val high = shown.maxBy { it.mgdl }
+        val first = start.atZone(ZoneId.systemDefault()).truncatedTo(ChronoUnit.HOURS).plusHours(1)
+        GlucosePlot(
+            sensor = shown.map(::point), hours = hours.toFloat(),
+            description = "Canlı şeker grafiği. Son $hours saatte ${shown.size} ölçüm, " +
+                "en düşük ${low.valueText}, saat ${formatClock(low.time)}; en yüksek ${high.valueText}, saat ${formatClock(high.time)}.",
+            firstTick = hour(first.toInstant()), tickLabel = { formatClock(first.plusHours(it.toLong()).toInstant()) },
+            selected = selected?.let(::point), markLatest = true, ground = Tint.background,
+            onTap = { at -> picked = shown.minBy { abs(hour(it.time) - at) }.takeIf { abs(hour(it.time) - at) <= TapReach } },
+        )
+        Legend(stick = false)
     }
-    val low = shown.minBy { it.mgdl }
-    val high = shown.maxBy { it.mgdl }
-    val first = start.atZone(ZoneId.systemDefault()).truncatedTo(ChronoUnit.HOURS).plusHours(1)
-    GlucosePlot(
-        sensor = shown.map { PlotPoint(hour(it.time).coerceAtMost(hours.toFloat()), it.mgdl) },
-        hours = hours, range = 0..420, levels = listOf(0, 100, 200, 300, 400),
-        description = "Canlı şeker grafiği. Son $hours saatte ${shown.size} ölçüm, " +
-            "en düşük ${low.valueText}, saat ${formatClock(low.time)}; en yüksek ${high.valueText}, saat ${formatClock(high.time)}.",
-        firstTick = hour(first.toInstant()), tickLabel = { formatClock(first.plusHours(it.toLong()).toInstant()) },
-    )
 }
 
 private fun summary(readings: List<CareEvent>): String {
-    if (readings.isEmpty()) return "Glukoz grafiği. Bu gün için glukoz verisi yok."
+    if (readings.isEmpty()) return "Şeker grafiği. Bu gün için şeker verisi yok."
     val values = readings.mapNotNull { it.value }
     val last = readings.last()
-    return "Glukoz grafiği, mg/dL. En düşük ${values.min()}, en yüksek ${values.max()}, " +
-        "son ${last.value}, saat ${formatTime(last.effectiveAt)}. Ölçümlerin listesi zaman çizelgesindedir."
+    return "Şeker grafiği, mg/dL. En düşük ${values.min()}, en yüksek ${values.max()}, " +
+        "son ${last.value}, saat ${formatTime(last.effectiveAt)}. Ölçümler, öğünler ve dozlar aşağıdaki listededir."
 }
 
+/** Günün şekeri; altında aynı saat ekseninde öğünler ve dozlar. */
 @Composable
-fun GlucoseChart(readings: List<CareEvent>) {
-    var selected by remember(readings) { mutableStateOf<CareEvent?>(null) }
-    fun hour(event: CareEvent) = dayFraction(event.effectiveAt) * 24
-    fun points(type: String) = readings.filter { it.type == type }.mapNotNull { e -> e.value?.let { PlotPoint(hour(e), it) } }
+internal fun GlucoseChart(view: DayView) {
+    val readings = view.events.filter { it.isGlucose && it.value != null }
+    var picked by remember(readings) { mutableStateOf<CareEvent?>(null) }
+    fun point(event: CareEvent) = PlotPoint(dayHour(event), event.value ?: 0)
+    fun points(type: String) = readings.filter { it.type == type }.map(::point)
+    val meals = mealMarks(view.events)
+    val doses = doseMarks(view.events)
+    val isToday = view.day == view.today
+    val last = (readings.map(::dayHour) + meals.map { it.hour } + doses.map { it.hour }).maxOrNull() ?: 0f
 
-    Column {
-        Text("● Sensör   ◆ Parmak ucu   Birim: mg/dL", style = MaterialTheme.typography.bodySmall)
+    Column(Modifier.fillMaxWidth()) {
+        ChartTitle("Şeker", "mg/dL", picked?.let {
+            "${formatTime(it.effectiveAt)} · ${it.value} mg/dL" + if (it.type == "fingerstick") ", parmak ucu" else ""
+        })
+        if (readings.isEmpty()) Small("Bu gün için şeker verisi yok.", Modifier.padding(horizontal = 16.dp))
         GlucosePlot(
-            sensor = points("sensor"), sticks = points("fingerstick"), hours = 24,
-            range = min(50, readings.minOfOrNull { it.value ?: 50 } ?: 50)..max(250, readings.maxOfOrNull { it.value ?: 0 } ?: 0),
-            levels = listOf(100, 150, 200, 250), description = summary(readings),
-            firstTick = 0f, tickLabel = { "%02d:00".format(it) }, selected = selected?.let(::hour),
-            onTap = { tapped -> selected = readings.minByOrNull { abs(hour(it) - tapped) } },
+            sensor = points("sensor"), sticks = points("fingerstick"), meals = meals, doses = doses,
+            hours = if (isToday) max(dayFraction(view.now) * 24, last) else 24f, description = summary(readings),
+            firstTick = 0f, tickLabel = { "%02d:00".format(it % 24) },
+            selected = picked?.let(::point), markLatest = isToday, ground = Tint.surface,
+            onTap = { at -> picked = readings.minByOrNull { abs(dayHour(it) - at) }?.takeIf { abs(dayHour(it) - at) <= TapReach } },
         )
-        Text(
-            when {
-                readings.isEmpty() -> "Bu gün için glukoz verisi yok."
-                else -> selected?.let {
-                    "${formatTime(it.effectiveAt)} · ${it.value} mg/dL · ${if (it.type == "sensor") "Sensör" else "Parmak ucu"}"
-                } ?: "Değer görmek için grafiğe dokunun, önceki saatler için kaydırın. Çizgideki boşluk veri olmadığını gösterir."
-            },
-            style = MaterialTheme.typography.bodySmall,
-        )
+        Legend(stick = true)
     }
 }

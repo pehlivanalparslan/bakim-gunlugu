@@ -25,6 +25,7 @@ import org.bakimgunlugu.core.InvalidEntry
 import org.bakimgunlugu.core.SeparateChoice
 import org.bakimgunlugu.core.instantOf
 import org.bakimgunlugu.core.savedText
+import org.bakimgunlugu.core.turkeyDay
 
 sealed interface DayState {
     data object Loading : DayState
@@ -204,7 +205,8 @@ class DayViewModel(
     /** Örnek kipte saat sabittir. */
     private fun now() = if (personal) clock() else instantOf((state as DayState.Loaded).view.now)
 
-    fun add() = openDraft { EntryDraft.new(it.day, now()) }
+    /** [today] doğruysa ekrandaki gün ne olursa olsun bugüne eklenir. */
+    fun add(today: Boolean = false) = openDraft { EntryDraft.new(if (today) turkeyDay(now()) else it.day, now()) }
     fun edit(event: CareEvent) = openDraft { EntryDraft.of(event) }
 
     private fun openDraft(make: (DayView) -> EntryDraft) {
