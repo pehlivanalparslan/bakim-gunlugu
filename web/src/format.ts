@@ -37,6 +37,7 @@ export const gapText = ({ code, count }: Gap) =>
     PENDING: `${count} uygulama teyit bekliyor`,
     UNKNOWN_AMOUNT: `${count} kayıtta verilen miktar bilinmiyor`,
     CONFLICT: `${count} kayıtta kaynaklar çelişiyor`,
+    POSSIBLE_DUPLICATE: `${count} kayıt başka bir kaydın kopyası olabilir`,
     BASAL_HOLE: 'Bazal verisinde boşluk var',
   })[code];
 
@@ -53,11 +54,12 @@ export function describe(e: CareEvent): Row {
     return { title: e.type === 'sensor' ? 'Sensör ölçümü' : 'Parmak ucu ölçümü', value: `${e.value} mg/dL` };
   }
   const title = e.status === 'recommended' ? 'Bolus önerisi' : DELIVERY[e.delivery!];
-  const status = e.verification === 'conflict' ? 'Çelişkili kayıt' : STATUS[e.status!];
+  const status = e.verification === 'conflict' ? 'Çelişkili kayıt' : e.possibleDuplicateOf ? 'Olası kopya' : STATUS[e.status!];
   const counted = e.countedUnits;
   let value =
     counted !== undefined ? `${formatUnits(counted)} verildi`
     : e.verification === 'conflict' ? 'Verilen miktar belirsiz'
+    : e.possibleDuplicateOf ? `${formatUnits(e.deliveredUnits)} bildirildi`
     : e.status === 'recommended' ? `${formatUnits(e.requestedUnits)} öneri`
     : e.status === 'started' ? `${formatUnits(e.requestedUnits)} istendi`
     : e.status === 'cancelled' ? `${formatUnits(e.requestedUnits)} istenmişti`
@@ -91,6 +93,7 @@ export function detailFields(e: CareEvent): [string, string][] {
         ['Dilim bitişi', e.endsAt ? formatTime(e.endsAt) : 'bilinmiyor'],
       );
     }
+    if (e.possibleDuplicateOf) fields.push(['Olası kopyası olduğu kayıt', e.possibleDuplicateOf]);
     for (const other of e.mergedFrom ?? []) {
       fields.push([
         'Eşleşen kopya',

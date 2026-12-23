@@ -59,3 +59,15 @@ test('arka uca ulaşılamazsa sıfır veya boş gün gösterilmez', async () => 
   expect((await screen.findByRole('alert')).textContent).toContain('Veri alınamadı');
   expect(screen.queryByTestId('total')).toBeNull();
 });
+
+test('olası kopya satırda ve eksiklerde açıkça yazılır', async () => {
+  const view = JSON.parse(fixture('2026-12-23'));
+  const dose = view.events.find((e: { id: string }) => e.id === 'pump-3103');
+  delete dose.countedUnits;
+  dose.possibleDuplicateOf = 'pump-3100';
+  view.summary.gaps = [{ code: 'POSSIBLE_DUPLICATE', count: 1 }];
+  vi.stubGlobal('fetch', async () => new Response(JSON.stringify(view)));
+  render(<App />);
+  await screen.findByText(/1 kayıt başka bir kaydın kopyası olabilir/);
+  expect(rows().some((r) => /10:35.*0,8 ünite bildirildi.*Olası kopya. Toplama katılmadı/.test(r))).toBe(true);
+});
