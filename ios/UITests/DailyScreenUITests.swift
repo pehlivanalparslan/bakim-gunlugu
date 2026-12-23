@@ -46,8 +46,11 @@ final class DailyScreenUITests: XCTestCase {
     }
 
     func testDortFiltre() {
-        reveal(app.buttons["İnsülin"])
-        app.swipeUp(velocity: .slow)
+        // Filtreler ekranın üst kısmına alınır; altlarında satırlar görünsün.
+        let picker = reveal(app.buttons["İnsülin"])
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+        picker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: top, withVelocity: .slow, thenHoldForDuration: 0.2)
         for (filter, words) in [("Glukoz", ["Sensör", "Parmak ucu"]), ("Öğün", ["Öğün:"]), ("İnsülin", ["olus", "Bazal"]), ("Tümü", [", "])] {
             let button = app.buttons[filter]
             XCTAssertTrue(button.isHittable, "\(filter) düğmesine dokunulamıyor")
@@ -65,7 +68,8 @@ final class DailyScreenUITests: XCTestCase {
         reveal(app.buttons["İnsülin"]).tap()
         reveal(row("07:50, Pompa bolusu")).tap()
         XCTAssertTrue(element(containing: "pump-3100").waitForExistence(timeout: 10))
-        XCTAssertTrue(element(containing: "loop-3100").exists)
+        // Eşleşen kopya listenin sonundadır.
+        reveal(element(containing: "loop-3100"))
         app.buttons["Kapat"].tap()
         XCTAssertTrue(app.buttons["Kapat"].waitForNonExistence(timeout: 10))
     }
