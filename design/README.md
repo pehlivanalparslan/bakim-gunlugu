@@ -8,7 +8,7 @@ Ekran çizimleri: <https://claude.ai/artifact/4ZbGTTGXiWUeFR5oKzGE1t>. Renk, yaz
 - **Yazı tipi:** Web'de Figtree. iOS ve Android'de sistemin yazı tipi. Rakamlar eşit genişlikte (tabular). Yazı boyutları
   kullanıcının ayarıyla büyür; büyük yazıda satırlar alta kayar, kesilmez.
 - **Tema:** Açık ve koyu, telefonun ayarını izler.
-- **Gezinme:** Altta Canlı, ortada "+" (Kayıt ekle), Günlük. "+" yalnız kayıt eklenebilen uygulamada görünür.
+- **Gezinme:** Altta Canlı, "+" (Kayıt ekle), Günlük, Rapor. "+" yalnız kayıt eklenebilen uygulamada görünür.
 - **Canlı değer:** Yaş ve ölçüm saati her zaman yanındadır. 15 dakikadan eskiyse değer küçülür, `textMuted` olur, yön oku kalkar
   ve uyarı kutusu çıkar. Değer yaşının yanındaki üç nokta 5'er dakikayı gösterir ve süre geçtikçe boşalır; anlamı metinde de yazar.
 - **Grafik:** Her ölçüm bir nokta, ardışıklar birleşik. 11 dakikadan uzun boşluk birleştirilmez. Yana kayar, en yeni ölçümde açılır.
@@ -22,5 +22,6 @@ Ekran çizimleri: <https://claude.ai/artifact/4ZbGTTGXiWUeFR5oKzGE1t>. Renk, yaz
   "?" bilinmeyen ya da toplama katılmayan miktardır. Öneri ve iptal şeritte gösterilmez. Mikrobolus küçük noktadır.
 - **Birim:** "ünite" ve "mg/dL" tam yazılır, "Ü" veya "U" diye kısaltılmaz.
 - **Renk tek başına anlam taşımaz:** her durum metinle de yazılır.
-- **Uyarı metinleri kaldırılmaz:** "Alarm vermez…", "Tedavi önerisi vermez" ve örnek veri uyarısı.
+- **Uyarı metinleri kaldırılmaz:** "Alarm vermez…", örnek veri uyarısı ve doz sonucunun altındaki geçerlilik saati ile "Karar sizin; hiçbir cihaza gönderilmez".
+- **Doz hesabı:** Rakam hesabın adımlarıyla birlikte gösterilir, girdi değişince veya ölçüm eskiyince kalkar. Rakam verilmiyorsa nedeni yazılır.
 - **Kaynaklar eşittir:** Dexcom, FreeStyle Libre ve Nightscout aynı biçimde listelenir; marka logosu kullanılmaz.

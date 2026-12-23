@@ -46,6 +46,11 @@ class LiveViewModel(
     var refreshing by mutableStateOf(false)
         private set
     private var failures = 0
+    /** Ölçümler kişisel günlüğe de kaydedilir. Yalnız bu hesap içindir; hesap değişince kapanır. */
+    var toDiary by mutableStateOf(false)
+        private set
+    var historySent = false
+        private set
 
     var signingIn by mutableStateOf(false)
         private set
@@ -61,6 +66,8 @@ class LiveViewModel(
         store.load()?.let {
             use(it.login, makeSource(it.login))
             error = it.rejected
+            toDiary = it.toDiary
+            historySent = it.historySent
         }
     }
 
@@ -71,6 +78,19 @@ class LiveViewModel(
         error = null
         loaded = false
         failures = 0
+        toDiary = false
+        historySent = false
+    }
+
+    /** Saklanamazsa seçim değişmez. */
+    fun saveToDiary(on: Boolean) {
+        val login = login ?: return
+        if (runCatching { store.save(SavedSource(login, error?.takeIf { it.needsSignIn }, on, historySent)) }.isSuccess) toDiary = on
+    }
+
+    fun markHistorySent() {
+        historySent = true
+        saveToDiary(toDiary)
     }
 
     fun openSignIn() {
@@ -124,8 +144,13 @@ class LiveViewModel(
     private suspend fun signIn(newLogin: SourceLogin) {
         val candidate = makeSource(newLogin)
         val first = withContext(io) { candidate.readings(DAY_MINUTES) }
-        store.save(SavedSource(newLogin))
+        // Aynı hesaba yeniden girişte seçim korunur; başka kişinin verisi günlüğe kendiliğinden karışmaz.
+        val same = login?.let { it.vendor == newLogin.vendor && it.account == newLogin.account && it.person == newLogin.person } == true
+        val saved = SavedSource(newLogin, toDiary = same && toDiary, historySent = same && historySent)
+        store.save(saved)
         use(newLogin, candidate)
+        toDiary = saved.toDiary
+        historySent = saved.historySent
         readings = first
         loaded = true
         signingIn = false
@@ -169,7 +194,7 @@ class LiveViewModel(
     private fun saveRejected(rejected: SourceError?) {
         val login = login ?: return
         // Kaydedilemezse yalnız uygulama yeniden açıldığında bir kez daha denenir.
-        runCatching { store.save(SavedSource(login, rejected)) }
+        runCatching { store.save(SavedSource(login, rejected, toDiary, historySent)) }
     }
 
     /** Ekran açıkken çalışır; ekran kapanınca iptal edilir. */

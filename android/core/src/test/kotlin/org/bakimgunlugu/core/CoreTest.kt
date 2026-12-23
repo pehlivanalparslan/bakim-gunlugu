@@ -92,3 +92,23 @@ class CoreTest {
         assertEquals("0,233 ünite bu güne düşen tahmini pay", row.value)
     }
 }
+
+class ReportTest {
+    private val report = kotlinx.serialization.json.Json.decodeFromString(Report.serializer(), java.io.File("../../contract/expected/report-14.json").readText())
+
+    @kotlin.test.Test fun `sözleşmedeki rapor okunur`() {
+        kotlin.test.assertEquals(listOf("54 mg/dL altı", "54–69 mg/dL", "70–180 mg/dL", "181–250 mg/dL", "250 mg/dL üstü"), report.bands.map { it.limits })
+        kotlin.test.assertEquals("20 Aralık: ölçüm yok", dayText(report.daily.first { it.day == "2026-12-20" }))
+        kotlin.test.assertEquals("Önceki 14 güne göre 2,6 puan arttı", changeText(report))
+        kotlin.test.assertEquals(null, changeText(report.copy(previous = null)))
+    }
+
+    @kotlin.test.Test fun `süre yazımı`() =
+        kotlin.test.assertEquals(listOf("0 dakika", "1 saat", "21 saat 7 dakika"), listOf(0, 60, 1267).map(::formatDuration))
+
+    @kotlin.test.Test fun `gönderilen ölçümün biçimi`() {
+        val upload = GlucoseUpload.of("Dexcom", listOf(GlucoseReading(java.time.Instant.parse("2026-12-23T10:00:00.123Z"), 120, null)))
+        kotlin.test.assertEquals("""{"source":"Dexcom","readings":[{"at":"2026-12-23T10:00:00Z","mgDl":120}]}""",
+            kotlinx.serialization.json.Json.encodeToString(GlucoseUpload.serializer(), upload))
+    }
+}

@@ -100,6 +100,7 @@ fun DailyScreen(model: DayViewModel) {
         if (model.personal && state is DayState.Loaded && item == null && !model.formOpen) KeepFresh(model)
         when {
             model.connecting || state is DayState.SignedOut -> DiarySignIn(model, body)
+            model.advising -> NowScreen(model, body)
             model.draft != null -> EntryForm(model, model.draft!!, body)
             item != null -> {
                 BackHandler { open = null }
@@ -151,8 +152,8 @@ private fun DayHeader(model: DayViewModel, view: DayView) {
             }
         }
         Text(
-            if (model.personal) "Kişisel günlük, ${formatDateTime(view.now)} itibarıyla. Tedavi önerisi vermez."
-            else "Örnek veri. Tedavi önerisi vermez. Gerçek sağlık verisi girmeyin.",
+            if (model.personal) "Kişisel günlük, ${formatDateTime(view.now)} itibarıyla."
+            else "Örnek veri. Gerçek sağlık verisi girmeyin.",
             Modifier.fillMaxWidth().padding(top = 8.dp), color = Tint.muted, style = Type.secondary, textAlign = TextAlign.Center,
         )
     }
@@ -224,6 +225,7 @@ private fun Day(
                         .semantics { liveRegion = LiveRegionMode.Polite }, style = Type.label.copy(fontWeight = null))
                 }
                 Panel(padding = PaddingValues(top = 16.dp, bottom = 16.dp)) { GlucoseChart(view) }
+                if (view.day == view.today) SecondButton("Şimdi ne yapmalı?", onClick = model::advise)
                 InsulinCard(view) { onOpen(Item(it.id, listOf(it))) }
                 Heading("Kayıtlar", Modifier.padding(start = 8.dp, top = 16.dp))
                 Choice(Filter.entries, filter, { it.label }, track = false, onSelect = onFilter)

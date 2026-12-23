@@ -1,20 +1,25 @@
 name: iOS
 # Depo herkese açıkken ücretsizdir. Depo gizlenmeden önce push ve pull_request tetikleyicilerini kaldırın.
 on:
+  # Ücretsiz Mac sayısı az: pull request'te yalnız iPhone'u ilgilendiren değişiklikler sınanır (PR'ın tamamına bakılır).
+  # Arka uç değişikliğinin iPhone'a etkisi main'de sınanır.
+  pull_request:
+    paths: ['ios/**', 'contract/expected/**', 'contract/sample-events.json', '.github/workflows/ios.yml']
   push:
+    branches: [main]
     paths: ['ios/**', 'contract/**', 'backend-spring/**', '!backend-spring/src/test/**', '.github/workflows/ios.yml']
   workflow_dispatch:
 permissions:
   contents: read
-# Aynı dala yeni gönderim gelince eskisi iptal olur; Mac sırasını boşuna tutmaz.
+# Aynı PR'a yeni gönderim gelince eskisi iptal olur. main'de süren çalışma biter, sırada yalnız en yenisi bekler.
 concurrency:
   group: ios-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   build:
     # Apple işlemcili ücretsiz Mac'ler sırada bekleyip iptal oluyor; Intel olanlar hemen açılıyor.
     runs-on: macos-15-intel
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - name: BakimCore testleri

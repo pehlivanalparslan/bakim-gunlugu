@@ -67,7 +67,10 @@ class DayViewModel(
     /** Açık formun hatası. */
     var message by mutableStateOf<String?>(null)
         private set
-    val formOpen get() = connecting || draft != null || state is DayState.SignedOut
+    /** Şu anki durum önerisi açık. */
+    var advising by mutableStateOf(false)
+        private set
+    val formOpen get() = connecting || draft != null || advising || state is DayState.SignedOut
 
     private var savedId by mutableStateOf<String?>(null)
     private var deleted by mutableStateOf(false)
@@ -123,6 +126,15 @@ class DayViewModel(
             }
         }
     }
+
+    /** Rapor ve ölçüm aktarma gibi günlük ekranı dışındaki istekler. Oturum kapandıysa giriş istenir ve hata yine fırlatılır. */
+    suspend fun <T> request(action: (Diary) -> T): T =
+        try {
+            ask(action)
+        } catch (e: DiaryException) {
+            signedOut(e)
+            throw e
+        }
 
     /** Hata giriş gerektiriyorsa giriş formuna geçer. */
     private fun signedOut(e: DiaryException): Boolean {
@@ -197,6 +209,7 @@ class DayViewModel(
         login = null
         diary = sample
         draft = null
+        advising = false
         message = null
         load("today")
         return true
@@ -214,6 +227,16 @@ class DayViewModel(
         clearNotice()
         message = null
         draft = make(view)
+    }
+
+    fun advise() {
+        clearNotice()
+        advising = true
+    }
+
+    fun closeAdvice() {
+        advising = false
+        retry()
     }
 
     fun change(next: EntryDraft) {

@@ -1,0 +1,96 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, test, vi } from 'vitest';
+import type { DoseSettings, NowAdvice } from '../src/api';
+import { NowDialog } from '../src/Now';
+
+const settings: DoseSettings = { periods: [{ from: '00:00', gramsPerUnit: 10, mgDlPerUnit: 50 }], targetMgDl: 100, actionHours: 5, stepUnits: 0.5, maxUnits: 10, automatic: false };
+const state: NowAdvice = {
+  now: '2026-12-23T14:00:00+03:00', glucose: { mgDl: 200, at: '2026-12-23T13:57:00+03:00', source: 'Sensör', changePerMinute: 0 }, level: 'HIGH', title: 'Yüksek', action: 'Yapılacak',
+  activeUnits: 1, activeDoses: [], noDose: ['Neden'], notes: [],
+};
+const dose = { units: 7, mealUnits: 6, correctionUnits: 2, activeSubtracted: 1, steps: ['Öğün: 60 g ÷ 10 = 6 ünite'], validUntil: '2026-12-23T14:07:00+03:00' };
+
+function serve(saved: DoseSettings | undefined, answer: (body: Record<string, unknown>) => NowAdvice) {
+  const calls: [string, unknown][] = [];
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    const body = init.body ? JSON.parse(init.body as string) : undefined;
+    calls.push([`${init.method} ${url.split('/').pop()}`, body]);
+    if (url.endsWith('/now')) return Response.json(answer(body));
+    return init.method === 'GET' && saved ? Response.json(saved) : new Response(null, { status: 204 });
+  });
+  return calls;
+}
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const type = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const open = (personal = false) => render(<NowDialog personal={personal} onClose={() => {}} />);
+
+test('hesap adımlarıyla gösterilir, girdi değişince kalkar', async () => {
+  const calls = serve(settings, (q) => (q.dosesComplete ? { ...state, dose, noDose: [] } : state));
+  open();
+  await screen.findByLabelText(/Şimdi yiyeceğim/);
+  type(/Şimdi yiyeceğim/, '60');
+  fireEvent.click(screen.getByLabelText(/Son 5 saatte/));
+  click('Hesapla');
+  expect((await screen.findByTestId('dose')).textContent).toBe('7 ünite');
+  expect(screen.getByText('Öğün: 60 g ÷ 10 = 6 ünite')).toBeTruthy();
+  expect(calls.at(-1)).toEqual(['POST now', { carbsG: 60, dosesComplete: true }]);
+  type(/Şimdi yiyeceğim/, '6');
+  expect(screen.queryByTestId('dose')).toBeNull();
+});
+
+test('rakam verilmiyorsa nedeni yazılır', async () => {
+  serve(settings, () => ({ ...state, activeUnits: undefined }));
+  open();
+  await screen.findByLabelText(/Son 5 saatte/);
+  expect(screen.getByText(/bilinmiyor, belirsiz kayıt var/)).toBeTruthy();
+  expect(screen.queryByText('Neden')).toBeNull();
+  click('Hesapla');
+  expect(await screen.findByText('Neden')).toBeTruthy();
+  expect(screen.queryByTestId('dose')).toBeNull();
+});
+
+test('düşükte doz alanı açılmaz, yüksekte keton sorulur', async () => {
+  serve(settings, () => ({ ...state, level: 'LOW', title: 'Düşük', glucose: { ...state.glucose!, mgDl: 60 } }));
+  open();
+  await screen.findByText('Doz ayarlarımı değiştir');
+  await screen.findByText('Düşük');
+  expect(screen.queryByRole('button', { name: 'Hesapla' })).toBeNull();
+  cleanup();
+  const calls = serve(settings, () => ({ ...state, level: 'VERY_HIGH', glucose: { ...state.glucose!, mgDl: 300 } }));
+  open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Var' }));
+  click('Hesapla');
+  await vi.waitFor(() => expect(calls.at(-1)![1]).toEqual({ dosesComplete: false, ketones: 'present' }));
+});
+
+test('ayarlar varsayılan değer olmadan girilir', async () => {
+  const calls = serve(undefined, () => state);
+  open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Doz ayarlarımı gir' }));
+  for (const label of [/kaç g/, /kaç mg/, /Hedef şeker/, /etki süresi/, /en yüksek doz/]) expect((screen.getByLabelText(label) as HTMLInputElement).value).toBe('');
+  type(/kaç g/, '10'); type(/kaç mg/, '50'); type(/Hedef şeker/, '100'); type(/etki süresi/, '5'); type(/en yüksek doz/, '10');
+  click('Ayarları kaydet');
+  expect(screen.getByRole('alert').textContent).toContain('doz adımını');
+  click('0,5');
+  click('Ayarları kaydet');
+  expect(screen.getByRole('alert').textContent).toContain('Otomatik');
+  click('Hayır');
+  click('Ayarları kaydet');
+  await screen.findByRole('button', { name: 'Hesapla' });
+  expect(calls.find(([c]) => c === 'PUT dose-settings')![1]).toEqual(settings);
+});
+
+test('ölçüm eskiyince rakam kendiliğinden kalkar', async () => {
+  serve(settings, (q) => (q.dosesComplete ? { ...state, dose, noDose: [] } : state));
+  open(true);
+  fireEvent.click(await screen.findByLabelText(/Son 5 saatte/));
+  vi.useFakeTimers();
+  await act(async () => { click('Hesapla'); await vi.advanceTimersByTimeAsync(0); });
+  expect(screen.getByTestId('dose')).toBeTruthy();
+  await act(() => vi.advanceTimersByTimeAsync(6 * 60_000));
+  expect(screen.getByTestId('dose')).toBeTruthy();
+  await act(() => vi.advanceTimersByTimeAsync(61_000));
+  expect(screen.queryByTestId('dose')).toBeNull();
+});
