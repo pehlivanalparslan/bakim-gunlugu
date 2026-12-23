@@ -40,6 +40,14 @@ final class DiaryUITests: XCTestCase {
         add(attachment)
     }
 
+    /// iOS girişten sonra şifreyi kendi parolalarına kaydetmeyi önerebilir; pencere ekranı örter.
+    private func dismissPasswordOffer() {
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for host in [app, system] where host.buttons["Not Now"].waitForExistence(timeout: 4) {
+            host.buttons["Not Now"].tap()
+        }
+    }
+
     private func row(containing text: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
@@ -60,6 +68,7 @@ final class DiaryUITests: XCTestCase {
         write(code, in: app.textFields["Güvenlik kodu"])
         app.buttons["Bağlan"].tap()
         waitFor("Kişisel günlük, saat")
+        dismissPasswordOffer()
 
         // Canlı sekmesinden de eklenir.
         app.buttons["Canlı"].tap()
@@ -98,6 +107,7 @@ final class DiaryUITests: XCTestCase {
         write(password, in: app.secureTextFields["Günlüğün şifresi"])
         app.buttons["Giriş yap"].tap()
         waitFor("Kişisel günlük, saat")
+        dismissPasswordOffer()
         tap(app.buttons["Çıkış yap"])
         tap(app.buttons["Bağlantıyı kaldır"])
         app.buttons["Kaldır"].firstMatch.tap()
