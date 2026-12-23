@@ -152,8 +152,6 @@ final class LiveScreenUITests: XCTestCase {
     }
 
     func testEskiOlcumGuncelDegilYazar() {
-        XCUIDevice.shared.appearance = .dark
-        defer { XCUIDevice.shared.appearance = .light }
         app.tabBars.buttons["Canlı"].tap()
         app.buttons["Kaynak seç"].tap()
         let user = app.textFields["E-posta veya kullanıcı adı"]
