@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.stream.Stream;
 import org.bakimgunlugu.Model.DayView;
@@ -105,9 +106,9 @@ class PersonalDiaryTest {
         var now = CareRules.iso(time);
         var body = "{\"source\":\"Gizli kaynak\",\"readings\":[{\"at\":\"" + now + "\",\"mgDl\":123}]}";
         try (var server = start(); var browser = new Browser(server)) {
-            for (var request : new String[] {"PUT glucose", "DELETE glucose?source=x", "PUT target", "GET reports/7"}) {
+            for (var request : new String[] {"PUT glucose", "DELETE glucose?source=x", "PUT target", "GET reports/7", "GET dose-settings", "PUT dose-settings", "POST now"}) {
                 var parts = request.split(" ");
-                assertEquals(401, browser.send(parts[0], parts[1], "PUT".equals(parts[0]) ? "{}" : null).statusCode(), request);
+                assertEquals(401, browser.send(parts[0], parts[1], "GET".equals(parts[0]) || "DELETE".equals(parts[0]) ? null : "{}").statusCode(), request);
             }
             browser.send("POST", "account", account(output));
             assertEquals(204, browser.send("PUT", "glucose", body).statusCode());
@@ -134,6 +135,35 @@ class PersonalDiaryTest {
             assertEquals(123, view.events().getFirst().value());
             assertEquals(204, browser.send("DELETE", "glucose?source=Gizli%20kaynak", null).statusCode());
             assertEquals(0, json.readTree(browser.send("GET", "reports/7", null).body()).get("sources").size());
+        }
+    }
+
+    @Test
+    void doseUsesOnlySavedSettingsAndLeavesNoRecord(CapturedOutput output) throws Exception {
+        var time = Instant.now().minusSeconds(60).truncatedTo(ChronoUnit.SECONDS);
+        var glucose = "{\"source\":\"A\",\"readings\":[{\"at\":\"" + CareRules.iso(time) + "\",\"mgDl\":100}]}";
+        var settings = "{\"periods\":[{\"from\":\"00:00\",\"gramsPerUnit\":10,\"mgDlPerUnit\":50}],\"targetMgDl\":100,\"actionHours\":5,"
+                + "\"stepUnits\":0.5,\"maxUnits\":10,\"automatic\":false}";
+        var question = "{\"carbsG\":60,\"dosesComplete\":true}";
+        var json = JsonMapper.builder().build();
+        try (var server = start(); var browser = new Browser(server)) {
+            browser.send("POST", "account", account(output));
+            browser.send("PUT", "glucose", glucose);
+            assertEquals(204, browser.send("GET", "dose-settings", null).statusCode());
+            assertFalse(json.readTree(browser.send("POST", "now", question).body()).has("dose"), "Ayar yokken rakam verilmez");
+            for (var bad : new String[] {"{}", settings.replace("\"actionHours\":5", "\"actionHours\":2"), settings.replace(",\"automatic\":false", "")}) {
+                assertEquals(400, browser.send("PUT", "dose-settings", bad).statusCode(), bad);
+            }
+            assertEquals(204, browser.send("PUT", "dose-settings", settings).statusCode());
+            assertEquals(400, browser.send("POST", "now", "{\"carbsG\":-5}").statusCode());
+        }
+        assertFalse(new String(Files.readAllBytes(folder.resolve("alt/kisisel.db")), StandardCharsets.ISO_8859_1).contains("gramsPerUnit"));
+        try (var server = start(); var browser = new Browser(server)) {
+            browser.send("POST", "session", "{\"password\":\"" + PASSWORD + "\"}");
+            assertEquals(10, json.readTree(browser.send("GET", "dose-settings", null).body()).get("maxUnits").asInt());
+            assertEquals(6, json.readTree(browser.send("POST", "now", question).body()).get("dose").get("units").asDouble());
+            var view = json.readValue(browser.send("GET", "days/" + CareRules.day(CareRules.iso(time)), null).body(), DayView.class);
+            assertTrue(view.events().stream().noneMatch(e -> "insulin".equals(e.type())), "Hesap kayıt oluşturmaz");
         }
     }
 
