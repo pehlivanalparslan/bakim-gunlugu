@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { deleteEntry, saveEntry, type CareEvent, type Entry, type EntryType } from './api';
+import { Icon } from './Icon';
 import { formatNumber, formatTime, parseNumber, turkeyDay } from './format';
 
 const TYPES: [EntryType, string][] = [['meal', 'Öğün'], ['fingerstick', 'Şeker'], ['insulin', 'İnsülin']];
@@ -63,37 +64,43 @@ export function EntryForm({ personal, event, day, today: viewToday, now: viewNow
 
   return (
     <dialog ref={ref} onClose={onClose} aria-labelledby="entry-title">
-      <button type="button" onClick={onClose}>Vazgeç</button>
-      <h2 id="entry-title">{event ? 'Kaydı düzelt' : 'Kayıt ekle'}</h2>
+      <div className="sheet-top">
+        <button type="button" className="square" aria-label="Vazgeç" onClick={onClose}><Icon name="close" /></button>
+        <h2 id="entry-title">{event ? 'Kaydı düzelt' : 'Kayıt ekle'}</h2>
+      </div>
       {!personal && <p className="banner">Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.</p>}
       <form onSubmit={submit}>
         {!event && (
-          <div className="filters" role="group" aria-label="Eklenecek kayıt">
+          <div className="segments" role="group" aria-label="Eklenecek kayıt">
             {TYPES.map(([key, label]) => (
               <button key={key} type="button" aria-pressed={type === key} onClick={() => { setType(key); setError(undefined); }}>
-                {type === key ? '✓ ' : ''}{label}
+                {label}
               </button>
             ))}
           </div>
         )}
         {type === 'meal' && (
           <>
+            <div className="amount" style={{ '--mark': 'var(--meal)' } as CSSProperties}>
+              <label>Karbonhidrat (g)<input value={carbs} inputMode="decimal" autoComplete="off" aria-describedby="carbs-hint" onChange={(e) => setCarbs(e.target.value)} /></label>
+              <p id="carbs-hint" className="meta">Bilmiyorsanız boş bırakın; sıfır değil "bilinmiyor" yazılır.</p>
+            </div>
             <label>Ne yendi?<input value={mealName} maxLength={100} required onChange={(e) => setMealName(e.target.value)} /></label>
-            <label>Karbonhidrat (g)<input value={carbs} inputMode="decimal" aria-describedby="carbs-hint" onChange={(e) => setCarbs(e.target.value)} /></label>
-            <p id="carbs-hint" className="meta">Bilmiyorsanız boş bırakın; sıfır değil "bilinmiyor" yazılır.</p>
           </>
         )}
         {type === 'fingerstick' && (
-          <label>Parmak ucu şekeri (mg/dL)<input value={glucose} inputMode="numeric" required onChange={(e) => setGlucose(e.target.value)} /></label>
+          <div className="amount" style={{ '--mark': 'var(--glucose)' } as CSSProperties}>
+            <label>Parmak ucu şekeri (mg/dL)<input value={glucose} inputMode="numeric" autoComplete="off" required onChange={(e) => setGlucose(e.target.value)} /></label>
+          </div>
         )}
         {type === 'insulin' && (
-          <>
-            <label>Verilen doz (ünite)<input value={units} inputMode="decimal" required aria-describedby="units-hint" onChange={(e) => setUnits(e.target.value)} /></label>
+          <div className="amount" style={{ '--mark': 'var(--insulin)' } as CSSProperties}>
+            <label>Verilen doz (ünite)<input value={units} inputMode="decimal" autoComplete="off" required aria-describedby="units-hint" onChange={(e) => setUnits(e.target.value)} /></label>
             <p id="units-hint" className="meta">
               Yalnız kalem veya enjektörle verilmiş hızlı etkili dozu yazın. Pompanın verdiği dozu yazmayın.
               Uzun etkili (bazal) insülin bu sürümde girilemez.
             </p>
-          </>
+          </div>
         )}
         <div className="when">
           <label>Tarih<input type="date" value={date} max={today} required onChange={(e) => setDate(e.target.value)} /></label>

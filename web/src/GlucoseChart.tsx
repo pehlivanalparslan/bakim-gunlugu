@@ -1,26 +1,51 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import type { CareEvent } from './api';
-import { formatTime } from './format';
+import { formatNumber, formatTime } from './format';
+import { Icon } from './Icon';
 
 const DAY_MS = 86_400_000;
 /** İki sensör örneği arası bundan uzunsa çizgi kesilir; eksik veri uydurulmaz. */
 const BREAK_MS = 11 * 60_000;
 /** 5 dakikada bir gelen noktalar ayrı görünsün diye en az aralık; sığmayan gün yana kaydırılır. */
-const STEP_PX = 6;
-const LEVELS = [100, 150, 200, 250];
+const STEP_PX = 6.4;
+/** Genel aralık; kişisel hedef değildir ve değerler buna göre yorumlanmaz. */
+const BAND = [70, 180];
+const LEVELS = [...BAND, 250];
+/** Yan yana işaretlerin ve yazılarının birbirine binmemesi için en az aralıklar. */
+const MARK_PX = 11, LABEL_PX = 44;
 const HOURS = Array.from({ length: 25 }, (_, h) => h);
 
 export function chartSummary(readings: CareEvent[]) {
-  if (!readings.length) return 'Glukoz grafiği. Bu gün için glukoz verisi yok.';
+  if (!readings.length) return 'Şeker grafiği. Bu gün için şeker verisi yok.';
   const values = readings.map((r) => r.value!);
   const sensor = readings.filter((r) => r.type === 'sensor').length;
   const last = readings[readings.length - 1];
-  return `Glukoz grafiği, mg/dL. ${sensor} sensör ve ${readings.length - sensor} parmak ucu ölçümü. ` +
+  return `Şeker grafiği, mg/dL. ${sensor} sensör ve ${readings.length - sensor} parmak ucu ölçümü. ` +
     `En düşük ${Math.min(...values)}, en yüksek ${Math.max(...values)}, son ${last.value}, saat ${formatTime(last.effectiveAt)}. ` +
-    'Ölçümlerin listesi aşağıdaki zaman çizelgesindedir.';
+    'Ölçümlerin, öğünlerin ve dozların listesi aşağıdaki kayıtlardadır.';
 }
 
-export function GlucoseChart({ readings, day }: { readings: CareEvent[]; day: string }) {
+interface Mark { id: string; x: number; label?: string; solid: boolean; small: boolean }
+
+/** Öğün veya doz şeridindeki işaretler. Miktarı bilinmeyen ya da toplama katılmayan kayıt boş çizilir ve "?" alır. */
+export function laneMarks(events: CareEvent[], type: 'meal' | 'insulin', x: (iso: string) => number): Mark[] {
+  const marks: Mark[] = [];
+  let lastLabel = -Infinity;
+  for (const e of events) {
+    if (e.type !== type || e.carriedOver || e.delivery === 'basal' || e.status === 'recommended' || e.status === 'cancelled') continue;
+    const at = Math.max(x(e.effectiveAt), (marks.at(-1)?.x ?? -Infinity) + MARK_PX);
+    const small = e.delivery === 'microbolus';
+    const known = type === 'meal' ? e.consumedCarbsG : e.countedUnits;
+    const reported = known ?? e.deliveredUnits ?? e.requestedUnits;
+    const text = (reported === undefined ? '' : formatNumber(reported)) + (known === undefined ? '?' : '') + (type === 'meal' ? ' g' : '');
+    const label = !small && at - lastLabel >= LABEL_PX ? text : undefined;
+    if (label) lastLabel = at;
+    marks.push({ id: e.id, x: at, label, solid: known !== undefined, small });
+  }
+  return marks;
+}
+
+export function GlucoseChart({ readings, events = [], day }: { readings: CareEvent[]; events?: CareEvent[]; day: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(600);
   const [selected, setSelected] = useState<CareEvent>();
@@ -32,15 +57,19 @@ export function GlucoseChart({ readings, day }: { readings: CareEvent[]; day: st
     return () => observer.disconnect();
   }, []);
 
-  const height = 220, left = 8, right = 8, top = 10, bottom = 22;
+  // Üstte şeker eğrisi, altında aynı saat ekseninde öğün ve doz şeritleri.
+  const axis = 44, left = 10, right = 22, top = 10, base = 198;
+  const mealY = base + 50, insulinY = mealY + 34, height = insulinY + 18;
   const width = Math.max(visible, 288 * STEP_PX + left + right);
   const start = Date.parse(`${day}T00:00:00+03:00`);
   const max = Math.max(250, ...readings.map((r) => r.value!));
   const min = Math.min(50, ...readings.map((r) => r.value!));
   const x = (iso: string) => left + ((Date.parse(iso) - start) / DAY_MS) * (width - left - right);
-  const y = (v: number) => top + (1 - (v - min) / (max - min)) * (height - top - bottom);
+  const y = (v: number) => top + (1 - (v - min) / (max - min)) * (base - top);
+  const hourX = (h: number) => left + (h / 24) * (width - left - right);
 
   const sensor = readings.filter((r) => r.type === 'sensor');
+  const latest = sensor.at(-1);
   let path = '';
   let previous = 0;
   for (const r of sensor) {
@@ -48,12 +77,14 @@ export function GlucoseChart({ readings, day }: { readings: CareEvent[]; day: st
     path += `${t - previous <= BREAK_MS ? 'L' : 'M'}${x(r.effectiveAt)} ${y(r.value!)}`;
     previous = t;
   }
+  const meals = laneMarks(events, 'meal', x);
+  const doses = laneMarks(events, 'insulin', x);
 
   // Grafik en yeni ölçümde açılır.
   const newest = readings.at(-1)?.effectiveAt;
   useLayoutEffect(() => {
-    if (box.current && newest) box.current.scrollLeft = x(newest) + 24 - box.current.clientWidth;
-  }, [newest, width]);
+    if (box.current && newest) box.current.scrollLeft = x(newest) + 28 - box.current.clientWidth;
+  }, [newest, width, visible]);
 
   const pick = (event: PointerEvent<SVGSVGElement>) => {
     const px = event.clientX - event.currentTarget.getBoundingClientRect().left;
@@ -63,39 +94,62 @@ export function GlucoseChart({ readings, day }: { readings: CareEvent[]; day: st
   };
 
   return (
-    <section className="panel">
-      <p className="legend meta">
-        <span><b className="sensor">●</b> Sensör</span>
-        <span><b className="stick">◆</b> Parmak ucu</span>
-        <span>Birim: mg/dL</span>
-      </p>
+    <>
       <div className="chart">
-      <svg aria-hidden="true" width={28} height={height}>
-        {LEVELS.map((v) => <text key={v} x={24} y={y(v) + 4} textAnchor="end">{v}</text>)}
-      </svg>
-      <div ref={box} className="scroll" tabIndex={0} role="group" aria-label="Glukoz grafiği, yana kaydırılır">
-      <svg role="img" aria-label={chartSummary(readings)} width={width} height={height} onPointerMove={pick} onPointerDown={pick}>
-        {LEVELS.map((v) => <line key={v} x1={0} x2={width} y1={y(v)} y2={y(v)} className="grid" />)}
-        {HOURS.map((h) => (
-          <text key={h} x={left + (h / 24) * (width - left - right)} y={height - 4} textAnchor={h === 0 ? 'start' : h === 24 ? 'end' : 'middle'}>
-            {`${String(h).padStart(2, '0')}:00`}
-          </text>
-        ))}
-        <path d={path} className="line" />
-        {sensor.map((r) => <circle key={r.id} cx={x(r.effectiveAt)} cy={y(r.value!)} r={2} className="dot" />)}
-        {readings.filter((r) => r.type === 'fingerstick').map((r) => (
-          <rect key={r.id} x={x(r.effectiveAt) - 5} y={y(r.value!) - 5} width={10} height={10} className="diamond"
-            transform={`rotate(45 ${x(r.effectiveAt)} ${y(r.value!)})`} />
-        ))}
-        {selected && <line x1={x(selected.effectiveAt)} x2={x(selected.effectiveAt)} y1={top} y2={height - bottom} className="cursor" />}
-      </svg>
+        <svg aria-hidden="true" width={axis} height={height}>
+          {LEVELS.map((v) => <text key={v} x={axis - 8} y={y(v) + 4} textAnchor="end">{v}</text>)}
+          <g className="lane-meal" transform={`translate(${axis - 26} ${mealY - 9})`}><Icon name="meal" size={18} /></g>
+          <g className="lane-insulin" transform={`translate(${axis - 26} ${insulinY - 9})`}><Icon name="insulin" size={18} /></g>
+        </svg>
+        <div ref={box} className="scroll" tabIndex={0} role="group" aria-label="Şeker grafiği, yana kaydırılır">
+          <svg role="img" aria-label={chartSummary(readings)} width={width} height={height} onPointerMove={pick} onPointerDown={pick}>
+            <rect x={0} y={y(BAND[1])} width={width} height={y(BAND[0]) - y(BAND[1])} className="band" />
+            {HOURS.map((h) => <line key={h} x1={hourX(h)} x2={hourX(h)} y1={top} y2={base} className="grid" />)}
+            {[y(250), base, mealY, insulinY].map((v) => <line key={v} x1={0} x2={width} y1={v} y2={v} className="grid" />)}
+            {HOURS.map((h) => (
+              <text key={h} x={hourX(h)} y={base + 18} textAnchor={h === 0 ? 'start' : 'middle'}>{`${String(h).padStart(2, '0')}:00`}</text>
+            ))}
+            <path d={path} className="line" />
+            {sensor.map((r) => <circle key={r.id} cx={x(r.effectiveAt)} cy={y(r.value!)} r={2.3} className="dot" />)}
+            {latest && <circle cx={x(latest.effectiveAt)} cy={y(latest.value!)} r={6} className="latest" />}
+            {readings.filter((r) => r.type === 'fingerstick').map((r) => (
+              <rect key={r.id} x={x(r.effectiveAt) - 5} y={y(r.value!) - 5} width={10} height={10} className="diamond"
+                transform={`rotate(45 ${x(r.effectiveAt)} ${y(r.value!)})`} />
+            ))}
+            {meals.map((m) => (
+              <g key={m.id}>
+                <circle cx={m.x} cy={mealY} r={5.5} className={m.solid ? 'mark-meal' : 'mark-meal hollow'} />
+                <Label mark={m} y={mealY - 5} />
+              </g>
+            ))}
+            {doses.map((m) => (
+              <g key={m.id}>
+                {m.small ? <circle cx={m.x} cy={insulinY} r={2} className="mark-insulin" />
+                  : <rect x={m.x - 4} y={insulinY - 9} width={8} height={18} rx={4} className={m.solid ? 'mark-insulin' : 'mark-insulin hollow'} />}
+                <Label mark={m} y={insulinY - 5} />
+              </g>
+            ))}
+            {selected && <line x1={x(selected.effectiveAt)} x2={x(selected.effectiveAt)} y1={top} y2={base} className="cursor" />}
+          </svg>
+        </div>
       </div>
-      </div>
+      <p className="legend meta">
+        <span><svg aria-hidden="true" width="24" height="10"><path d="M3 5h18" className="line" /><path d="M3 5h0M12 5h0M21 5h0" className="dots" /></svg>Sensör</span>
+        <span><svg aria-hidden="true" width="14" height="14"><path d="M7 1.5l5.5 5.5L7 12.5 1.5 7z" className="diamond" /></svg>Parmak ucu</span>
+        <span><svg aria-hidden="true" width="16" height="12"><rect width="16" height="12" rx="3" className="band" /></svg>70–180 mg/dL genel aralıktır, kişisel hedef değildir.</span>
+      </p>
       <p className="meta" aria-live="polite">
-        {!readings.length ? 'Bu gün için glukoz verisi yok.'
+        {!readings.length ? 'Bu gün için şeker verisi yok.'
           : selected ? `${formatTime(selected.effectiveAt)} · ${selected.value} mg/dL · ${selected.type === 'sensor' ? 'Sensör' : 'Parmak ucu'}`
           : 'Değer görmek için grafiğe dokunun, önceki saatler için kaydırın. Çizgideki boşluk veri olmadığını gösterir.'}
       </p>
-    </section>
+    </>
   );
+}
+
+/** Miktar, işaretin soluna yazılır; günün başında sığmazsa sağına. */
+function Label({ mark, y }: { mark: Mark; y: number }) {
+  if (!mark.label) return null;
+  const right = mark.x < LABEL_PX;
+  return <text className="strong" x={mark.x + (right ? 10 : -10)} y={y} textAnchor={right ? 'start' : 'end'}>{mark.label}</text>;
 }

@@ -9,6 +9,7 @@ giriş istemez; gerçek kayıtlar için şifreli [kişisel günlük](#kişisel-g
 | `contract/` | API sözleşmesi, örnek veri, arka ucun ve istemcilerin sınandığı beklenen çıktılar |
 | `backend-spring/` | Spring Boot 4, Java 21 |
 | `web/` | React, TypeScript, Vite |
+| `design/` | Üç uygulamanın ortak renk, yazı ve boşluk değerleri, tasarım kuralları |
 | `android/` | Kotlin, Jetpack Compose (`core`: Android'siz mantık, `app`: ekran) |
 | `ios/` | SwiftUI (`BakimCore`: arayüzsüz mantık, `App`: ekran) |
 

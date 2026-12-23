@@ -2,7 +2,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, test } from 'vitest';
 import type { CareEvent } from '../src/api';
-import { GlucoseChart } from '../src/GlucoseChart';
+import { GlucoseChart, laneMarks } from '../src/GlucoseChart';
 
 afterEach(cleanup);
 
@@ -31,5 +31,19 @@ test('her ölçüm noktadır, yalnız komşu ölçümler birleşir', () => {
 test('ölçüm yoksa boş gün yazılır', () => {
   const { container } = render(<GlucoseChart day="2026-12-23" readings={[]} />);
   expect(document.querySelectorAll('circle')).toHaveLength(0);
-  expect(container.textContent).toContain('Bu gün için glukoz verisi yok.');
+  expect(container.textContent).toContain('Bu gün için şeker verisi yok.');
+});
+
+test('şeritte bilinmeyen ve toplama katılmayan miktar boş işaretlenir, öneri ve iptal gösterilmez', () => {
+  const at = (minute: string, rest: object) => ({ id: minute, effectiveAt: `2026-12-23T10:${minute}:00+03:00`, ...rest }) as CareEvent;
+  const bolus = { type: 'insulin', delivery: 'bolus' };
+  const events = [
+    at('00', { type: 'meal', consumedCarbsG: 45 }), at('01', { type: 'meal' }),
+    at('02', { ...bolus, status: 'completed', deliveredUnits: 2, countedUnits: 2 }),
+    at('30', { ...bolus, status: 'started', requestedUnits: 3 }),
+    at('40', { ...bolus, status: 'recommended', requestedUnits: 1 }), at('50', { ...bolus, status: 'cancelled', requestedUnits: 1 }),
+  ];
+  const x = (iso: string) => Number(iso.slice(14, 16)) * 2;
+  expect(laneMarks(events, 'meal', x)).toMatchObject([{ x: 0, label: '45 g', solid: true }, { x: 11, label: undefined, solid: false }]);
+  expect(laneMarks(events, 'insulin', x)).toMatchObject([{ label: '2', solid: true }, { label: '3?', solid: false }]);
 });
