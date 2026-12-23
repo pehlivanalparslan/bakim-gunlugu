@@ -35,8 +35,7 @@ public final class CareRules {
     public static List<Event> reconcile(List<Event> events) {
         // Aynı kaynak ve olay kimliğiyle gelenlerden en son ulaşan geçerlidir.
         var latest = new LinkedHashMap<List<String>, Event>();
-        for (var raw : events) {
-            var e = normalizeCancelled(raw);
+        for (var e : events) {
             latest.merge(List.of(e.source().name(), e.sourceEventId()), e,
                     (old, next) -> instant(next.receivedAt()).isBefore(instant(old.receivedAt())) ? old : next);
         }
@@ -61,12 +60,6 @@ public final class CareRules {
         return a.pumpEvent().equals(b.pumpEvent()) && a.delivery().equals(b.delivery()) && startsTogether(a, b);
     }
 
-    /** İptal edilene kadar insülin verildiyse kayıt kısmi teslimdir; verilen miktar kaybolmaz. */
-    private static Event normalizeCancelled(Event e) {
-        return "cancelled".equals(e.status()) && e.deliveredUnits() != null && e.deliveredUnits() > 0
-                ? e.withStatus("partial") : e;
-    }
-
     /**
      * Pompa olay kimliği olmayan kayıt başka kaynaktaki bir dozun kopyası olabilir. Kesin olmadığı için
      * birleştirilmez: listede kalır, işaretlenir ve toplama katılmaz.
@@ -83,8 +76,14 @@ public final class CareRules {
         }
     }
 
+    /** İptal kaydı toplama girmez ama bildirilen miktarı varsa başka kaynaktaki kopyası da sayılmamalıdır. */
     private static boolean isDelivered(Event e) {
-        return "insulin".equals(e.type()) && isFinal(e) && !"cancelled".equals(e.status()) && e.deliveredUnits() != null;
+        return "insulin".equals(e.type()) && isFinal(e) && e.deliveredUnits() != null
+                && (!"cancelled".equals(e.status()) || hasCancelledAmount(e));
+    }
+
+    private static boolean hasCancelledAmount(Event e) {
+        return "cancelled".equals(e.status()) && e.deliveredUnits() != null && e.deliveredUnits() > 0;
     }
 
     /** Pompa olay kimliği taşıyan, sonra pompaya en yakın kaynak asıl kayıt sayılır. */
@@ -196,7 +195,7 @@ public final class CareRules {
         var dayEnd = dayStart.plus(Duration.ofDays(1));
         var milli = new LinkedHashMap<String, Long>();
         var covered = new ArrayList<Instant[]>();
-        int pending = 0, unknown = 0, conflict = 0, duplicate = 0, unfinished = 0, unsplit = 0, insulin = 0;
+        int pending = 0, unknown = 0, conflict = 0, duplicate = 0, unfinished = 0, unsplit = 0, cancelled = 0, insulin = 0;
         var estimated = false;
         String lastBolusId = null;
 
@@ -208,6 +207,7 @@ public final class CareRules {
             if ("conflict".equals(e.verification())) conflict++;
             else if (e.possibleDuplicateOf() != null) duplicate++;
             else if ("started".equals(e.status())) pending++;
+            else if (hasCancelledAmount(e)) cancelled++;
             else if ("completed".equals(e.status()) || "partial".equals(e.status())) {
                 if (verifiedUnits(e) == null) unknown++;
                 else if (isUnfinished(e, now)) unfinished++;
@@ -234,6 +234,7 @@ public final class CareRules {
         if (unknown > 0) gaps.add(new Gap("UNKNOWN_AMOUNT", unknown));
         if (conflict > 0) gaps.add(new Gap("CONFLICT", conflict));
         if (duplicate > 0) gaps.add(new Gap("POSSIBLE_DUPLICATE", duplicate));
+        if (cancelled > 0) gaps.add(new Gap("CANCELLED_AMOUNT", cancelled));
         if (unfinished > 0) gaps.add(new Gap("BASAL_UNFINISHED", unfinished));
         if (unsplit > 0) gaps.add(new Gap("BASAL_UNSPLIT", unsplit));
         if (hole && insulin > 0) gaps.add(new Gap("BASAL_HOLE", null));

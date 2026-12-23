@@ -44,7 +44,7 @@ components:
             type: object
             required: [code]
             properties:
-              code: { enum: [PENDING, UNKNOWN_AMOUNT, CONFLICT, POSSIBLE_DUPLICATE, BASAL_UNFINISHED, BASAL_UNSPLIT, BASAL_HOLE] }
+              code: { enum: [PENDING, UNKNOWN_AMOUNT, CONFLICT, POSSIBLE_DUPLICATE, CANCELLED_AMOUNT, BASAL_UNFINISHED, BASAL_UNSPLIT, BASAL_HOLE] }
               count: { type: integer }
     Source:
       type: object

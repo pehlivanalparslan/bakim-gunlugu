@@ -50,6 +50,7 @@ fun gapText(gap: Gap) = when (gap.code) {
     "UNKNOWN_AMOUNT" -> "${gap.count} kayıtta verilen miktar bilinmiyor"
     "CONFLICT" -> "${gap.count} kayıtta kaynaklar çelişiyor"
     "POSSIBLE_DUPLICATE" -> "${gap.count} kayıt başka bir kaydın kopyası olabilir"
+    "CANCELLED_AMOUNT" -> "${gap.count} iptal kaydında bildirilen miktar toplama katılmadı"
     "BASAL_UNFINISHED" -> "${gap.count} bazal dilimi henüz bitmedi, miktarı sayılmadı"
     "BASAL_UNSPLIT" -> "${gap.count} kısmi bazal dilimi günlere bölünemedi, sayılmadı"
     "BASAL_HOLE" -> "Bazal verisinde boşluk var"
@@ -80,6 +81,7 @@ private fun describe(e: CareEvent): Row {
                 e.possibleDuplicateOf != null -> "${formatUnits(e.deliveredUnits)} bildirildi"
                 e.status == "recommended" -> "${formatUnits(e.requestedUnits)} öneri"
                 e.status == "started" -> "${formatUnits(e.requestedUnits)} istendi"
+                e.status == "cancelled" && (e.deliveredUnits ?: 0.0) > 0 -> "${formatUnits(e.deliveredUnits)} bildirildi"
                 e.status == "cancelled" -> "${formatUnits(e.requestedUnits)} istenmişti"
                 else -> "Verilen miktar bilinmiyor"
             }

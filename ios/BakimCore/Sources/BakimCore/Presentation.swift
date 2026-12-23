@@ -73,6 +73,7 @@ public func gapText(_ gap: Gap) -> String {
     case "UNKNOWN_AMOUNT": "\(gap.count ?? 0) kayıtta verilen miktar bilinmiyor"
     case "CONFLICT": "\(gap.count ?? 0) kayıtta kaynaklar çelişiyor"
     case "POSSIBLE_DUPLICATE": "\(gap.count ?? 0) kayıt başka bir kaydın kopyası olabilir"
+    case "CANCELLED_AMOUNT": "\(gap.count ?? 0) iptal kaydında bildirilen miktar toplama katılmadı"
     case "BASAL_UNFINISHED": "\(gap.count ?? 0) bazal dilimi henüz bitmedi, miktarı sayılmadı"
     case "BASAL_UNSPLIT": "\(gap.count ?? 0) kısmi bazal dilimi günlere bölünemedi, sayılmadı"
     case "BASAL_HOLE": "Bazal verisinde boşluk var"
@@ -110,6 +111,7 @@ private func describe(_ e: CareEvent) -> Row {
         else if e.possibleDuplicateOf != nil { value = "\(formatUnits(e.deliveredUnits)) bildirildi" }
         else if e.status == "recommended" { value = "\(formatUnits(e.requestedUnits)) öneri" }
         else if e.status == "started" { value = "\(formatUnits(e.requestedUnits)) istendi" }
+        else if e.status == "cancelled", (e.deliveredUnits ?? 0) > 0 { value = "\(formatUnits(e.deliveredUnits)) bildirildi" }
         else if e.status == "cancelled" { value = "\(formatUnits(e.requestedUnits)) istenmişti" }
         else { value = "Verilen miktar bilinmiyor" }
         if e.delivery == "basal", let rate = e.rateUnitsPerHour { value += " · hız \(formatNumber(rate)) ünite/saat" }

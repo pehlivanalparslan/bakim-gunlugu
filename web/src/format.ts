@@ -38,6 +38,7 @@ export const gapText = ({ code, count }: Gap) =>
     UNKNOWN_AMOUNT: `${count} kayıtta verilen miktar bilinmiyor`,
     CONFLICT: `${count} kayıtta kaynaklar çelişiyor`,
     POSSIBLE_DUPLICATE: `${count} kayıt başka bir kaydın kopyası olabilir`,
+    CANCELLED_AMOUNT: `${count} iptal kaydında bildirilen miktar toplama katılmadı`,
     BASAL_UNFINISHED: `${count} bazal dilimi henüz bitmedi, miktarı sayılmadı`,
     BASAL_UNSPLIT: `${count} kısmi bazal dilimi günlere bölünemedi, sayılmadı`,
     BASAL_HOLE: 'Bazal verisinde boşluk var',
@@ -64,6 +65,7 @@ export function describe(e: CareEvent): Row {
     : e.possibleDuplicateOf ? `${formatUnits(e.deliveredUnits)} bildirildi`
     : e.status === 'recommended' ? `${formatUnits(e.requestedUnits)} öneri`
     : e.status === 'started' ? `${formatUnits(e.requestedUnits)} istendi`
+    : e.status === 'cancelled' && e.deliveredUnits ? `${formatUnits(e.deliveredUnits)} bildirildi`
     : e.status === 'cancelled' ? `${formatUnits(e.requestedUnits)} istenmişti`
     : 'Verilen miktar bilinmiyor';
   if (e.delivery === 'basal' && e.rateUnitsPerHour !== undefined) value += ` · hız ${formatNumber(e.rateUnitsPerHour)} ünite/saat`;
