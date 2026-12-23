@@ -90,9 +90,25 @@ Simülatör `localhost:8080` adresini kullanır.
 bilgisi ve ölçümler bizim arka uca gitmez. Giriş bilgisi iOS'ta
 anahtar zincirinde, Android'de anahtarı Android Keystore'da duran şifreli bir dosyada saklanır.
 
-Uygulama açıkken yeni ölçüm yaklaşık 5 dakikada bir gelir. Kilit ekranı bileşeni yalnız iOS'ta vardır; kendisi yenilenir, ama
-sıklığına iOS karar verir ve değer gecikebilir; bu yüzden ölçüm saatini yazar, 15 dakikadan eski değeri
-"Güncel değil" olarak gösterir.
+Uygulama açıkken yeni ölçüm yaklaşık 5 dakikada bir gelir. Uygulama kapalıyken de değer görünür: iOS'ta kilit ekranı
+bileşeniyle, Android'de kilit ekranı bildirimi ve bileşenle. Hepsi ölçüm saatini yazar ve 15 dakikadan eski değeri
+"Güncel değil" olarak gösterir. iOS'ta yenilenme sıklığına sistem karar verir, değer gecikebilir.
+
+### Android'de kilit ekranı ve arka plan
+
+"Canlı" sekmesindeki "Kilit ekranında göster" kartından açılır. Bir ön plan hizmeti her ölçüm beklendiğinde telefonu
+uyandırıp kaynağa sorar; elle yenilemek gerekmez. Değer kilit ekranı bildiriminde, durum çubuğunda ve ana ekran
+bileşeninde görünür. Sistemin garanti etmediği noktalar:
+
+- Pil kısıtlaması kaldırılmazsa uyuyan telefonda yenileme 9 dakika veya daha çok gecikebilir. Kart bunu söyler ve ayarı açar.
+- Bazı üreticiler arka plandaki uygulamaları ayrıca durdurur. "Zorla durdur" seçilirse uygulama açılana kadar yenilenmez.
+- Telefon yeniden başlayınca, ilk kilit açılışından sonra sürer.
+- İnternet yoksa veya kaynak ölçümü geç yayımlarsa yeni değer gelmez.
+- Bildirim ve kilit ekranı ayarları değeri gizleyebilir. Öne çıkan canlı bildirim Android 16 ve sonrasında, kilit ekranı
+  bileşeni yalnız destekleyen telefonlarda vardır.
+- Google Play'de yayımlanırsa `specialUse` hizmeti ve pil izni ayrıca incelenir.
+
+Alarm değildir. Wear OS saat uygulaması yoktur; süregelen bildirimler saate aktarılmaz.
 
 | Kaynak | Bağlantı |
 |---|---|
@@ -141,5 +157,5 @@ GitHub Actions'taki `iOS` işinde çalışır.
 |---|---|---|
 | Spring | Sözleşme testleri; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; telefonun HTTPS kapısı | Yük, bağımsız güvenlik denetimi |
 | Web | Birim testleri; Chromium'da arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
-| Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker ve kişisel günlük sahte kaynakla); günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
+| Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker ve kişisel günlük sahte kaynakla); arka planda yenileme, bildirim ve bileşen sahte kaynakla; günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, uyuyan telefonda yenileme, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
 | iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 6 arayüz testi (gün değiştirme, filtreler, kayıt açma, bekleyen bolus, sahte Dexcom ve LibreLinkUp sunucusuyla canlı şeker); kilit ekranı görünümlerinin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, kilit ekranında çalışma ve yenilenme sıklığı, gerçek cihaz, VoiceOver, grafiğe dokunma |

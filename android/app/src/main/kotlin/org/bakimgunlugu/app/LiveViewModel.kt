@@ -31,6 +31,8 @@ class LiveViewModel(
     private val makeSource: (SourceLogin) -> GlucoseSource = { it.makeSource() },
     private val librePeople: (email: String, password: String) -> List<LibreLogin> = { email, password -> LibreLogin.signIn(email, password) },
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** Giriş veya son ölçüm değişti; bildirim ve bileşen yenilenir. */
+    private val onChange: () -> Unit = {},
 ) : ViewModel() {
     var login by mutableStateOf<SourceLogin?>(null)
         private set
@@ -124,17 +126,19 @@ class LiveViewModel(
     private suspend fun signIn(newLogin: SourceLogin) {
         val candidate = makeSource(newLogin)
         val first = withContext(io) { candidate.readings(DAY_MINUTES) }
-        store.save(SavedSource(newLogin))
+        store.save(SavedSource(newLogin, last = first.lastOrNull()))
         use(newLogin, candidate)
         readings = first
         loaded = true
         signingIn = false
+        onChange()
     }
 
     /** Giriş bilgisi silinemezse false döner ve bağlantı kalır. */
     fun signOut(): Boolean {
         if (!store.delete()) return false
         use(null, null)
+        onChange()
         return true
     }
 
@@ -151,7 +155,9 @@ class LiveViewModel(
             // Bu sırada çıkış yapıldıysa veya hesap değiştiyse eski hesabın verisi gösterilmez.
             if (current !== source) return
             // Elle yenileme başarılı olduysa giriş yeniden geçerlidir.
-            if (error?.needsSignIn == true) saveRejected(null)
+            if (error?.needsSignIn == true || latest.lastOrNull() != readings.lastOrNull()) {
+                save { it.copy(rejected = null, last = latest.lastOrNull() ?: it.last) }
+            }
             readings = latest
             error = null
             loaded = true
@@ -160,16 +166,15 @@ class LiveViewModel(
             if (current !== source) return
             error = e.error
             failures += 1
-            if (e.error.needsSignIn) saveRejected(e.error)
+            if (e.error.needsSignIn) save { it.copy(rejected = e.error) }
         } finally {
             refreshing = false
         }
     }
 
-    private fun saveRejected(rejected: SourceError?) {
-        val login = login ?: return
-        // Kaydedilemezse yalnız uygulama yeniden açıldığında bir kez daha denenir.
-        runCatching { store.save(SavedSource(login, rejected)) }
+    private fun save(change: (SavedSource) -> SavedSource) {
+        store.update(login ?: return, change)
+        onChange()
     }
 
     /** Ekran açıkken çalışır; ekran kapanınca iptal edilir. */

@@ -117,6 +117,7 @@ private fun Live(model: LiveViewModel, login: SourceLogin, modifier: Modifier) {
         }
         if (model.readings.isNotEmpty()) LiveChart(model.readings, now, login.vendor.historyHours)
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 24.dp), Arrangement.spacedBy(14.dp)) {
+            LiveUpdatesCard()
             LinkCard(listOfNotNull(login.vendor.title, login.person).joinToString(" · "), "Kaynağı değiştir veya bağlantıyı kes", model::openSignIn)
             Small("Alarm vermez. Sensörün kendi uygulamasını ve takip uygulamasını açık tutun; tedavi kararı için oradaki değere bakın.",
                 Modifier.padding(horizontal = 4.dp))
