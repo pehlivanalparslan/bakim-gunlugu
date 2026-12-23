@@ -73,14 +73,36 @@ public static class CareRules
         [.. events.Where(e => Day(e.EffectiveAt) == day
             || (IsSegment(e) && Day(e.EffectiveAt) < day && Instant(e.EndsAt!) > StartOf(day)))];
 
+    private static bool CrossesMidnight(Event e) =>
+        IsSegment(e) && Instant(e.EndsAt!) > StartOf(Day(e.EffectiveAt).AddDays(1));
+
+    /// <summary>Henüz bitmemiş dilimin ne kadarının verildiği bilinemez.</summary>
+    private static bool IsUnfinished(Event e, DateTimeOffset now) => IsSegment(e) && Instant(e.EndsAt!) > now;
+
+    /// <summary>Erken duran dilimde insülinin hangi güne ait olduğu bilinemez.</summary>
+    private static bool IsUnsplittable(Event e) => e.Status == "partial" && CrossesMidnight(e);
+
+    /// <summary>Olayı istenen günün görünümüne hazırlar.</summary>
+    public static Event InDay(Event e, DateOnly day, DateTimeOffset now)
+    {
+        var units = CountedUnits(e, day, now);
+        return e with
+        {
+            CountedUnits = units,
+            CarriedOver = Day(e.EffectiveAt) < day ? true : null,
+            SplitEstimate = units is not null && CrossesMidnight(e) ? true : null,
+        };
+    }
+
     /// <summary>Kaydın o günün teslim toplamına girecek miktarı; girmiyorsa null.</summary>
-    public static double? CountedUnits(Event e, DateOnly day) => CountedMilli(e, day) / 1000.0;
+    public static double? CountedUnits(Event e, DateOnly day, DateTimeOffset now) => CountedMilli(e, day, now) / 1000.0;
 
     /// <summary>Kayan nokta hatasını önlemek için binde bir ünite olarak hesaplanır.</summary>
-    private static long? CountedMilli(Event e, DateOnly day)
+    private static long? CountedMilli(Event e, DateOnly day, DateTimeOffset now)
     {
-        if (VerifiedUnits(e) is not { } units) return null;
-        var milli = (long)Math.Round(units * 1000);
+        if (VerifiedUnits(e) is not { } units || IsUnfinished(e, now) || IsUnsplittable(e)) return null;
+        // Java'daki Math.round ile aynı: yarım binde yukarı yuvarlanır.
+        var milli = (long)Math.Round(units * 1000, MidpointRounding.AwayFromZero);
         if (!IsSegment(e)) return milli;
         // Dilim boyunca hız sabit sayılır. İki kümülatif değerin farkı alındığı için günlerin payları tam miktarı verir.
         var dayStart = StartOf(day);
@@ -104,18 +126,25 @@ public static class CareRules
         var dayEnd = dayStart.AddDays(1);
         var milli = new Dictionary<string, long>();
         var covered = new List<(DateTimeOffset From, DateTimeOffset To)>();
-        int pending = 0, unknown = 0, conflict = 0, insulin = 0;
+        int pending = 0, unknown = 0, conflict = 0, unfinished = 0, unsplit = 0, insulin = 0;
+        var estimated = false;
         string? lastBolusId = null;
 
         foreach (var e in dayEvents.Where(e => e.Type == "insulin"))
         {
             insulin++;
-            var units = CountedMilli(e, day);
+            var units = CountedMilli(e, day, now);
             var basal = e.Delivery == "basal" && e.EndsAt is not null;
             if (e.Verification == "conflict") conflict++;
             else if (e.Status == "started") pending++;
-            else if (e.Status is "completed" or "partial" && units is null) unknown++;
+            else if (e.Status is "completed" or "partial")
+            {
+                if (VerifiedUnits(e) is null) unknown++;
+                else if (IsUnfinished(e, now)) unfinished++;
+                else if (IsUnsplittable(e)) unsplit++;
+            }
             if (units is null) continue;
+            if (CrossesMidnight(e)) estimated = true;
             milli[e.Delivery!] = milli.GetValueOrDefault(e.Delivery!) + units.Value;
             if (e.Delivery == "bolus") lastBolusId = e.Id;
             if (basal) covered.Add((Instant(e.EffectiveAt), Instant(e.EndsAt!)));
@@ -134,10 +163,12 @@ public static class CareRules
         if (pending > 0) gaps.Add(new("PENDING", pending));
         if (unknown > 0) gaps.Add(new("UNKNOWN_AMOUNT", unknown));
         if (conflict > 0) gaps.Add(new("CONFLICT", conflict));
+        if (unfinished > 0) gaps.Add(new("BASAL_UNFINISHED", unfinished));
+        if (unsplit > 0) gaps.Add(new("BASAL_UNSPLIT", unsplit));
         if (hole && insulin > 0) gaps.Add(new("BASAL_HOLE", null));
 
         double? Units(string key) => milli.TryGetValue(key, out var v) ? v / 1000.0 : null;
         double? total = milli.Count == 0 ? null : milli.Values.Sum() / 1000.0;
-        return new(total, Units("bolus"), Units("microbolus"), Units("basal"), lastBolusId, gaps);
+        return new(total, Units("bolus"), Units("microbolus"), Units("basal"), lastBolusId, estimated ? true : null, gaps);
     }
 }

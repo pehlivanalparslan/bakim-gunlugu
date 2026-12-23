@@ -72,6 +72,8 @@ public func gapText(_ gap: Gap) -> String {
     case "PENDING": "\(gap.count ?? 0) uygulama teyit bekliyor"
     case "UNKNOWN_AMOUNT": "\(gap.count ?? 0) kayıtta verilen miktar bilinmiyor"
     case "CONFLICT": "\(gap.count ?? 0) kayıtta kaynaklar çelişiyor"
+    case "BASAL_UNFINISHED": "\(gap.count ?? 0) bazal dilimi henüz bitmedi, miktarı sayılmadı"
+    case "BASAL_UNSPLIT": "\(gap.count ?? 0) kısmi bazal dilimi günlere bölünemedi, sayılmadı"
     case "BASAL_HOLE": "Bazal verisinde boşluk var"
     default: "Bilinmeyen eksik: \(gap.code)"
     }
@@ -87,7 +89,7 @@ public struct Row: Sendable {
 }
 
 private func describe(_ e: CareEvent) -> Row {
-    let time = formatTime(e.effectiveAt)
+    let time = e.carriedOver == true ? formatDateTime(e.effectiveAt) : formatTime(e.effectiveAt)
     switch e.type {
     case "meal":
         return Row(time: time, title: "Öğün: \(e.name ?? "")",
@@ -99,7 +101,9 @@ private func describe(_ e: CareEvent) -> Row {
     default:
         let status = e.verification == "conflict" ? "Çelişkili kayıt" : statuses[e.status ?? ""] ?? ""
         var value: String
-        if let counted = e.countedUnits { value = "\(formatUnits(counted)) verildi" }
+        if let counted = e.countedUnits {
+            value = "\(formatUnits(counted)) \(e.splitEstimate == true ? "bu güne düşen tahmini pay" : "verildi")"
+        }
         else if e.verification == "conflict" { value = "Verilen miktar belirsiz" }
         else if e.status == "recommended" { value = "\(formatUnits(e.requestedUnits)) öneri" }
         else if e.status == "started" { value = "\(formatUnits(e.requestedUnits)) istendi" }
@@ -128,12 +132,14 @@ public func detailFields(_ e: CareEvent) -> [(label: String, value: String)] {
             ("Durum", statuses[e.status ?? ""] ?? ""),
             ("İstenen veya önerilen", formatUnits(e.requestedUnits)),
             ("Verildiği bildirilen", formatUnits(e.deliveredUnits)),
-            ("Teslim toplamına katılan", e.countedUnits.map { formatUnits($0) } ?? "katılmadı"),
+            ("Teslim toplamına katılan", e.countedUnits.map {
+                formatUnits($0) + (e.splitEstimate == true ? " (süreye göre tahmin)" : "")
+            } ?? "katılmadı"),
             ("Birim", "ünite (U)"),
         ]
         if e.delivery == "basal" {
             fields.append(("Bazal hız", e.rateUnitsPerHour.map { "\(formatNumber($0)) ünite/saat" } ?? "bilinmiyor"))
-            fields.append(("Dilim bitişi", e.endsAt.map(formatTime) ?? "bilinmiyor"))
+            fields.append(("Dilim bitişi", e.endsAt.map(formatDateTime) ?? "bilinmiyor"))
         }
         for other in e.mergedFrom ?? [] {
             let status = (statuses[other.status] ?? "").lowercased(with: Locale(identifier: "tr"))

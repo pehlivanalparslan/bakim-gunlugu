@@ -18,7 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** Gece yarısını aşan bazal dilimler; .NET testleri de aynı dosyayı kullanır. */
 class MidnightBasalTest {
-    record Expected(String day, Double basal, Map<String, Double> counted, List<String> gaps) {}
+    record Expected(String day, Double basal, Map<String, Double> counted, List<String> gaps, Boolean estimated) {}
 
     record Case(String name, List<Event> events, List<Expected> expected) {
         @Override
@@ -36,14 +36,20 @@ class MidnightBasalTest {
     @MethodSource("cases")
     void splitsByDay(Case c) {
         var events = CareRules.reconcile(c.events());
+        var now = CareRules.instant("2026-12-25T00:00:00+03:00");
         for (var expected : c.expected()) {
             var day = LocalDate.parse(expected.day());
             var ofDay = CareRules.eventsOf(events, day);
-            var summary = CareRules.summarize(ofDay, day, CareRules.instant("2026-12-25T00:00:00+03:00"));
+            var summary = CareRules.summarize(ofDay, day, now);
             var counted = new LinkedHashMap<String, Double>();
-            for (var e : ofDay) counted.put(e.id(), CareRules.countedUnits(e, day));
+            for (var e : ofDay) counted.put(e.id(), CareRules.countedUnits(e, day, now));
 
             assertEquals(expected.counted(), counted, expected.day());
+            assertEquals(expected.estimated(), summary.estimated(), expected.day());
+            for (var e : ofDay) {
+                var carried = CareRules.inDay(e, day, now).carriedOver();
+                assertEquals(CareRules.day(e.effectiveAt()).isBefore(day) ? true : null, carried, expected.day());
+            }
             assertEquals(expected.basal(), summary.basal(), expected.day());
             assertEquals(expected.basal(), summary.total(), expected.day());
             assertEquals(expected.gaps(), summary.gaps().stream().map(Gap::code).toList(), expected.day());

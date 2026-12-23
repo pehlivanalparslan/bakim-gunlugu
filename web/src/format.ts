@@ -37,6 +37,8 @@ export const gapText = ({ code, count }: Gap) =>
     PENDING: `${count} uygulama teyit bekliyor`,
     UNKNOWN_AMOUNT: `${count} kayıtta verilen miktar bilinmiyor`,
     CONFLICT: `${count} kayıtta kaynaklar çelişiyor`,
+    BASAL_UNFINISHED: `${count} bazal dilimi henüz bitmedi, miktarı sayılmadı`,
+    BASAL_UNSPLIT: `${count} kısmi bazal dilimi günlere bölünemedi, sayılmadı`,
     BASAL_HOLE: 'Bazal verisinde boşluk var',
   })[code];
 
@@ -56,7 +58,7 @@ export function describe(e: CareEvent): Row {
   const status = e.verification === 'conflict' ? 'Çelişkili kayıt' : STATUS[e.status!];
   const counted = e.countedUnits;
   let value =
-    counted !== undefined ? `${formatUnits(counted)} verildi`
+    counted !== undefined ? `${formatUnits(counted)} ${e.splitEstimate ? 'bu güne düşen tahmini pay' : 'verildi'}`
     : e.verification === 'conflict' ? 'Verilen miktar belirsiz'
     : e.status === 'recommended' ? `${formatUnits(e.requestedUnits)} öneri`
     : e.status === 'started' ? `${formatUnits(e.requestedUnits)} istendi`
@@ -82,13 +84,14 @@ export function detailFields(e: CareEvent): [string, string][] {
       ['Durum', STATUS[e.status!]],
       ['İstenen veya önerilen', formatUnits(e.requestedUnits)],
       ['Verildiği bildirilen', formatUnits(e.deliveredUnits)],
-      ['Teslim toplamına katılan', e.countedUnits === undefined ? 'katılmadı' : formatUnits(e.countedUnits)],
+      ['Teslim toplamına katılan', e.countedUnits === undefined ? 'katılmadı'
+        : `${formatUnits(e.countedUnits)}${e.splitEstimate ? ' (süreye göre tahmin)' : ''}`],
       ['Birim', 'ünite (U)'],
     );
     if (e.delivery === 'basal') {
       fields.push(
         ['Bazal hız', e.rateUnitsPerHour === undefined ? 'bilinmiyor' : `${formatNumber(e.rateUnitsPerHour)} ünite/saat`],
-        ['Dilim bitişi', e.endsAt ? formatTime(e.endsAt) : 'bilinmiyor'],
+        ['Dilim bitişi', e.endsAt ? formatDateTime(e.endsAt) : 'bilinmiyor'],
       );
     }
     for (const other of e.mergedFrom ?? []) {
@@ -132,7 +135,10 @@ export function toItems(events: CareEvent[], filter: Filter): Item[] {
 
 export function itemRow(item: Item): Row & { time: string; source: string } {
   const [first] = item.events;
-  if (first.type !== 'sensor') return { ...describe(first), time: formatTime(first.effectiveAt), source: first.source.name };
+  if (first.type !== 'sensor') {
+    const time = first.carriedOver ? formatDateTime(first.effectiveAt) : formatTime(first.effectiveAt);
+    return { ...describe(first), time, source: first.source.name };
+  }
   const values = item.events.map((e) => e.value!);
   return {
     time: `${formatTime(first.effectiveAt).slice(0, 2)}:00`,

@@ -91,16 +91,38 @@ public final class CareRules {
                 || isSegment(e) && day(e.effectiveAt()).isBefore(day) && instant(e.endsAt()).isAfter(dayStart)).toList();
     }
 
+    private static boolean crossesMidnight(Event e) {
+        return isSegment(e)
+                && instant(e.endsAt()).isAfter(day(e.effectiveAt()).plusDays(1).atStartOfDay().toInstant(TURKEY));
+    }
+
+    /** Henüz bitmemiş dilimin ne kadarının verildiği bilinemez. */
+    private static boolean isUnfinished(Event e, Instant now) {
+        return isSegment(e) && instant(e.endsAt()).isAfter(now);
+    }
+
+    /** Erken duran dilimde insülinin hangi güne ait olduğu bilinemez. */
+    private static boolean isUnsplittable(Event e) {
+        return "partial".equals(e.status()) && crossesMidnight(e);
+    }
+
+    /** Olayı istenen günün görünümüne hazırlar. */
+    public static Event inDay(Event e, LocalDate day, Instant now) {
+        var units = countedUnits(e, day, now);
+        return e.inDay(units, day(e.effectiveAt()).isBefore(day) ? true : null,
+                units != null && crossesMidnight(e) ? true : null);
+    }
+
     /** Kaydın o günün teslim toplamına girecek miktarı; girmiyorsa null. */
-    public static Double countedUnits(Event e, LocalDate day) {
-        var milli = countedMilli(e, day);
+    public static Double countedUnits(Event e, LocalDate day, Instant now) {
+        var milli = countedMilli(e, day, now);
         return milli == null ? null : milli / 1000.0;
     }
 
     /** Kayan nokta hatasını önlemek için binde bir ünite olarak hesaplanır. */
-    private static Long countedMilli(Event e, LocalDate day) {
+    private static Long countedMilli(Event e, LocalDate day, Instant now) {
         var units = verifiedUnits(e);
-        if (units == null) return null;
+        if (units == null || isUnfinished(e, now) || isUnsplittable(e)) return null;
         var milli = Math.round(units * 1000);
         if (!isSegment(e)) return milli;
         // Dilim boyunca hız sabit sayılır. İki kümülatif değerin farkı alındığı için günlerin payları tam miktarı verir.
@@ -126,18 +148,24 @@ public final class CareRules {
         var dayEnd = dayStart.plus(Duration.ofDays(1));
         var milli = new LinkedHashMap<String, Long>();
         var covered = new ArrayList<Instant[]>();
-        int pending = 0, unknown = 0, conflict = 0, insulin = 0;
+        int pending = 0, unknown = 0, conflict = 0, unfinished = 0, unsplit = 0, insulin = 0;
+        var estimated = false;
         String lastBolusId = null;
 
         for (var e : dayEvents) {
             if (!"insulin".equals(e.type())) continue;
             insulin++;
-            var units = countedMilli(e, day);
+            var units = countedMilli(e, day, now);
             var basal = "basal".equals(e.delivery()) && e.endsAt() != null;
             if ("conflict".equals(e.verification())) conflict++;
             else if ("started".equals(e.status())) pending++;
-            else if (("completed".equals(e.status()) || "partial".equals(e.status())) && units == null) unknown++;
+            else if ("completed".equals(e.status()) || "partial".equals(e.status())) {
+                if (verifiedUnits(e) == null) unknown++;
+                else if (isUnfinished(e, now)) unfinished++;
+                else if (isUnsplittable(e)) unsplit++;
+            }
             if (units == null) continue;
+            if (crossesMidnight(e)) estimated = true;
             milli.merge(e.delivery(), units, Long::sum);
             if ("bolus".equals(e.delivery())) lastBolusId = e.id();
             if (basal) covered.add(new Instant[] {instant(e.effectiveAt()), instant(e.endsAt())});
@@ -156,11 +184,13 @@ public final class CareRules {
         if (pending > 0) gaps.add(new Gap("PENDING", pending));
         if (unknown > 0) gaps.add(new Gap("UNKNOWN_AMOUNT", unknown));
         if (conflict > 0) gaps.add(new Gap("CONFLICT", conflict));
+        if (unfinished > 0) gaps.add(new Gap("BASAL_UNFINISHED", unfinished));
+        if (unsplit > 0) gaps.add(new Gap("BASAL_UNSPLIT", unsplit));
         if (hole && insulin > 0) gaps.add(new Gap("BASAL_HOLE", null));
 
         Double total = milli.isEmpty() ? null : milli.values().stream().mapToLong(Long::longValue).sum() / 1000.0;
         return new Summary(total, units(milli.get("bolus")), units(milli.get("microbolus")), units(milli.get("basal")),
-                lastBolusId, gaps);
+                lastBolusId, estimated ? true : null, gaps);
     }
 
     private static Double units(Long milli) {

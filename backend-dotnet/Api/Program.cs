@@ -23,7 +23,7 @@ app.MapGet("/api/v1/days/{day}", (string day) =>
         return Results.Problem("Gün YYYY-MM-DD biçiminde olmalı", statusCode: StatusCodes.Status400BadRequest);
     var ofDay = CareRules.EventsOf(events, date);
     var summary = CareRules.Summarize(ofDay, date, CareRules.Instant(Now));
-    var view = ofDay.Select(e => e with { CountedUnits = CareRules.CountedUnits(e, date) }).ToList();
+    var view = ofDay.Select(e => CareRules.InDay(e, date, CareRules.Instant(Now))).ToList();
     return Results.Ok(new DayView(date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), Now, summary, view));
 });

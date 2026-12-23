@@ -80,6 +80,7 @@ function Day({ view, filter, setFilter, go, open }: {
           {summary.total !== undefined && (
             <p className="meta">{summary.gaps.length ? 'Kısmi toplam' : 'Kaynaklarda bilinen eksik yok'}{isToday ? ` · ${formatTime(now)} itibarıyla` : ''}</p>
           )}
+          {summary.estimated && <p className="meta">Toplamın bir kısmı gece yarısını aşan bazaldan süreye göre tahmin edildi</p>}
           <p className="meta">Bolus: {formatUnits(summary.bolus)}</p>
           <p className="meta">Mikrobolus: {summary.microbolus === undefined ? 'kayıt yok' : formatUnits(summary.microbolus)}</p>
           <p className="meta">Bazal: {formatUnits(summary.basal)}</p>

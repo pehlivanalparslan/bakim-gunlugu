@@ -40,6 +40,6 @@ public class DayController {
         var ofDay = CareRules.eventsOf(events, date);
         var summary = CareRules.summarize(ofDay, date, CareRules.instant(NOW));
         return new DayView(date.toString(), today.toString(), NOW, summary,
-                ofDay.stream().map(e -> e.counted(CareRules.countedUnits(e, date))).toList());
+                ofDay.stream().map(e -> CareRules.inDay(e, date, CareRules.instant(NOW))).toList());
     }
 }

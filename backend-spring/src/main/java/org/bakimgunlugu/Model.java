@@ -19,18 +19,19 @@ public final class Model {
             String type, String id, String sourceEventId, Source source, String effectiveAt, String receivedAt,
             String verification, String unit, Integer value, String name, Double consumedCarbsG, String delivery,
             String status, Double requestedUnits, Double deliveredUnits, Double countedUnits,
-            Double rateUnitsPerHour, String endsAt, PumpEvent pumpEvent, List<MergedRecord> mergedFrom) {
+            Double rateUnitsPerHour, String endsAt, PumpEvent pumpEvent, List<MergedRecord> mergedFrom,
+            Boolean carriedOver, Boolean splitEstimate) {
 
         Event merged(String newVerification, Double delivered, List<MergedRecord> others) {
             return new Event(type, id, sourceEventId, source, effectiveAt, receivedAt, newVerification, unit, value,
                     name, consumedCarbsG, delivery, status, requestedUnits, delivered, countedUnits,
-                    rateUnitsPerHour, endsAt, pumpEvent, others);
+                    rateUnitsPerHour, endsAt, pumpEvent, others, carriedOver, splitEstimate);
         }
 
-        Event counted(Double units) {
+        Event inDay(Double units, Boolean carried, Boolean estimate) {
             return new Event(type, id, sourceEventId, source, effectiveAt, receivedAt, verification, unit, value,
                     name, consumedCarbsG, delivery, status, requestedUnits, deliveredUnits, units,
-                    rateUnitsPerHour, endsAt, pumpEvent, mergedFrom);
+                    rateUnitsPerHour, endsAt, pumpEvent, mergedFrom, carried, estimate);
         }
     }
 
@@ -38,7 +39,8 @@ public final class Model {
     public record Gap(String code, Integer count) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Summary(Double total, Double bolus, Double microbolus, Double basal, String lastBolusId, List<Gap> gaps) {}
+    public record Summary(
+            Double total, Double bolus, Double microbolus, Double basal, String lastBolusId, Boolean estimated, List<Gap> gaps) {}
 
     public record DayView(String day, String today, String now, Summary summary, List<Event> events) {}
 }

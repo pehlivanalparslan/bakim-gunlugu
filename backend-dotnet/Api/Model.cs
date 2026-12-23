@@ -29,10 +29,12 @@ public record Event
     public string? EndsAt { get; init; }
     public PumpEvent? PumpEvent { get; init; }
     public IReadOnlyList<MergedRecord>? MergedFrom { get; init; }
+    public bool? CarriedOver { get; init; }
+    public bool? SplitEstimate { get; init; }
 }
 
 public record Gap(string Code, int? Count);
 
-public record Summary(double? Total, double? Bolus, double? Microbolus, double? Basal, string? LastBolusId, IReadOnlyList<Gap> Gaps);
+public record Summary(double? Total, double? Bolus, double? Microbolus, double? Basal, string? LastBolusId, bool? Estimated, IReadOnlyList<Gap> Gaps);
 
 public record DayView(string Day, string Today, string Now, Summary Summary, IReadOnlyList<Event> Events);
