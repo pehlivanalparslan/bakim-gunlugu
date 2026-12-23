@@ -70,6 +70,9 @@ yalnız güvendiğiniz ağda ve sentetik veriyle yapın.
 
 ## Testler
 
+Spring, web ve Android testleri her pull request'te ve `main`'e her gönderimde GitHub Actions'taki `Testler` işinde
+kendiliğinden çalışır. Elle çalıştırmak için:
+
 ```bash
 cd backend-spring && mvn test
 ```
