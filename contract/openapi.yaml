@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: >
     Yalnız sentetik veri sunar. Kimlik doğrulama yoktur ve salt okunurdur; gerçek sağlık verisiyle
-    kullanılmaz. Spring ve .NET arka uçları bu sözleşmeyi aynen uygular.
+    kullanılmaz. Arka uç (`backend-spring`) bu sözleşmeyi aynen uygular.
 servers:
   - url: http://localhost:8080
 paths:
@@ -26,7 +26,7 @@ components:
         today: { type: string, format: date }
         now: { type: string, format: date-time, description: Sabit örnek saat }
         summary: { $ref: "#/components/schemas/Summary" }
-        events: { type: array, description: "effectiveAt, sonra id sırasında", items: { $ref: "#/components/schemas/Event" } }
+        events: { type: array, description: "effectiveAt, sonra id sırasında. Gece yarısını aşan bazal dilim iki günde de bulunur.", items: { $ref: "#/components/schemas/Event" } }
     Summary:
       type: object
       required: [gaps]
@@ -37,13 +37,14 @@ components:
         microbolus: { type: number }
         basal: { type: number }
         lastBolusId: { type: string }
+        estimated: { type: boolean, description: "Toplamın bir kısmı gece yarısını aşan bazalın süreye göre paylaştırılmasıdır; yoksa alan bulunmaz" }
         gaps:
           type: array
           items:
             type: object
             required: [code]
             properties:
-              code: { enum: [PENDING, UNKNOWN_AMOUNT, CONFLICT, POSSIBLE_DUPLICATE, BASAL_HOLE] }
+              code: { enum: [PENDING, UNKNOWN_AMOUNT, CONFLICT, POSSIBLE_DUPLICATE, BASAL_UNFINISHED, BASAL_UNSPLIT, BASAL_HOLE] }
               count: { type: integer }
     Source:
       type: object
@@ -70,7 +71,9 @@ components:
         status: { enum: [recommended, started, completed, partial, cancelled] }
         requestedUnits: { type: number }
         deliveredUnits: { type: number }
-        countedUnits: { type: number, description: Yalnız teslim toplamına giren kayıtlarda bulunur }
+        countedUnits: { type: number, description: "Yalnız teslim toplamına giren kayıtlarda bulunur. Gece yarısını aşan bazal dilimde süreyle orantılı olarak o güne düşen paydır; günlerin payları deliveredUnits eder. Bitişi now sonrasında olan dilim ve gece yarısını aşan partial dilim sayılmaz." }
+        carriedOver: { type: boolean, description: Kayıt istenen günden önce başladı }
+        splitEstimate: { type: boolean, description: countedUnits süreye göre hesaplanmış tahmini paydır }
         rateUnitsPerHour: { type: number }
         endsAt: { type: string, format: date-time }
         pumpEvent: { type: object, properties: { pumpId: { type: string }, sequence: { type: integer } } }

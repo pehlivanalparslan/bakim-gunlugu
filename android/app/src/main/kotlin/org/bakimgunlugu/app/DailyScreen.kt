@@ -125,6 +125,7 @@ private fun Day(
                         val state = if (summary.gaps.isEmpty()) "Kaynaklarda bilinen eksik yok" else "Kısmi toplam"
                         Small(state + if (isToday) " · ${formatTime(view.now)} itibarıyla" else "")
                     }
+                    if (summary.estimated == true) Small("Toplamın bir kısmı gece yarısını aşan bazaldan süreye göre tahmin edildi")
                     Small("Bolus: ${formatUnits(summary.bolus)}")
                     Small("Mikrobolus: ${summary.microbolus?.let { formatUnits(it) } ?: "kayıt yok"}")
                     Small("Bazal: ${formatUnits(summary.basal)}")

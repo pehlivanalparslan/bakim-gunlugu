@@ -18,17 +18,19 @@ export interface CareEvent {
   requestedUnits?: number;
   deliveredUnits?: number;
   countedUnits?: number;
+  carriedOver?: boolean;
+  splitEstimate?: boolean;
   rateUnitsPerHour?: number;
   endsAt?: string;
   possibleDuplicateOf?: string;
   mergedFrom?: { source: Source; sourceEventId: string; receivedAt: string; status: Status; deliveredUnits?: number }[];
 }
-export interface Gap { code: 'PENDING' | 'UNKNOWN_AMOUNT' | 'CONFLICT' | 'POSSIBLE_DUPLICATE' | 'BASAL_HOLE'; count?: number }
+export interface Gap { code: 'PENDING' | 'UNKNOWN_AMOUNT' | 'CONFLICT' | 'POSSIBLE_DUPLICATE' | 'BASAL_UNFINISHED' | 'BASAL_UNSPLIT' | 'BASAL_HOLE'; count?: number }
 export interface DayView {
   day: string;
   today: string;
   now: string;
-  summary: { total?: number; bolus?: number; microbolus?: number; basal?: number; lastBolusId?: string; gaps: Gap[] };
+  summary: { total?: number; bolus?: number; microbolus?: number; basal?: number; lastBolusId?: string; estimated?: boolean; gaps: Gap[] };
   events: CareEvent[];
 }
 

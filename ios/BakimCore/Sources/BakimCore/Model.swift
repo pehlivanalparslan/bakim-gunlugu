@@ -35,6 +35,8 @@ public struct CareEvent: Decodable, Identifiable, Sendable {
     public let endsAt: String?
     public let possibleDuplicateOf: String?
     public let mergedFrom: [MergedRecord]?
+    public let carriedOver: Bool?
+    public let splitEstimate: Bool?
 
     public var isGlucose: Bool { type == "sensor" || type == "fingerstick" }
 }
@@ -47,6 +49,7 @@ public struct Summary: Decodable, Sendable {
     public let microbolus: Double?
     public let basal: Double?
     public let lastBolusId: String?
+    public let estimated: Bool?
     public let gaps: [Gap]
 }
 

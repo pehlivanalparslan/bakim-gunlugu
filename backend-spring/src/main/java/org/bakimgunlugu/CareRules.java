@@ -16,7 +16,7 @@ import org.bakimgunlugu.Model.Gap;
 import org.bakimgunlugu.Model.MergedRecord;
 import org.bakimgunlugu.Model.Summary;
 
-/** Tekilleştirme ve teslim toplamı kuralları. .NET arka ucundaki CareRules.cs ile aynıdır. */
+/** Tekilleştirme ve teslim toplamı kuralları. */
 public final class CareRules {
     private CareRules() {}
 
@@ -125,8 +125,66 @@ public final class CareRules {
         return disagree ? base.merged("conflict", null, others) : base.merged(base.verification(), base.deliveredUnits(), others);
     }
 
-    /** Teslim toplamına girecek miktar; girmiyorsa null. */
-    public static Double countedUnits(Event e) {
+    /** Bitişi bilinen bazal dilim; gece yarısını aşarsa iki güne de aittir. */
+    private static boolean isSegment(Event e) {
+        return "insulin".equals(e.type()) && "basal".equals(e.delivery()) && e.endsAt() != null
+                && instant(e.endsAt()).isAfter(instant(e.effectiveAt()));
+    }
+
+    /** O gün başlayan kayıtlar ve önceki günden o güne sarkan bazal dilimler. */
+    public static List<Event> eventsOf(List<Event> events, LocalDate day) {
+        var dayStart = day.atStartOfDay().toInstant(TURKEY);
+        return events.stream().filter(e -> day(e.effectiveAt()).equals(day)
+                || isSegment(e) && day(e.effectiveAt()).isBefore(day) && instant(e.endsAt()).isAfter(dayStart)).toList();
+    }
+
+    private static boolean crossesMidnight(Event e) {
+        return isSegment(e)
+                && instant(e.endsAt()).isAfter(day(e.effectiveAt()).plusDays(1).atStartOfDay().toInstant(TURKEY));
+    }
+
+    /** Henüz bitmemiş dilimin ne kadarının verildiği bilinemez. */
+    private static boolean isUnfinished(Event e, Instant now) {
+        return isSegment(e) && instant(e.endsAt()).isAfter(now);
+    }
+
+    /** Erken duran dilimde insülinin hangi güne ait olduğu bilinemez. */
+    private static boolean isUnsplittable(Event e) {
+        return "partial".equals(e.status()) && crossesMidnight(e);
+    }
+
+    /** Olayı istenen günün görünümüne hazırlar. */
+    public static Event inDay(Event e, LocalDate day, Instant now) {
+        var units = countedUnits(e, day, now);
+        return e.inDay(units, day(e.effectiveAt()).isBefore(day) ? true : null,
+                units != null && crossesMidnight(e) ? true : null);
+    }
+
+    /** Kaydın o günün teslim toplamına girecek miktarı; girmiyorsa null. */
+    public static Double countedUnits(Event e, LocalDate day, Instant now) {
+        var milli = countedMilli(e, day, now);
+        return milli == null ? null : milli / 1000.0;
+    }
+
+    /** Kayan nokta hatasını önlemek için binde bir ünite olarak hesaplanır. */
+    private static Long countedMilli(Event e, LocalDate day, Instant now) {
+        var units = verifiedUnits(e);
+        if (units == null || isUnfinished(e, now) || isUnsplittable(e)) return null;
+        var milli = Math.round(units * 1000);
+        if (!isSegment(e)) return milli;
+        // Dilim boyunca hız sabit sayılır. İki kümülatif değerin farkı alındığı için günlerin payları tam miktarı verir.
+        var dayStart = day.atStartOfDay().toInstant(TURKEY);
+        return deliveredBy(e, milli, dayStart.plus(Duration.ofDays(1))) - deliveredBy(e, milli, dayStart);
+    }
+
+    private static long deliveredBy(Event e, long milli, Instant until) {
+        var start = instant(e.effectiveAt());
+        var length = Duration.between(start, instant(e.endsAt())).toMillis();
+        var elapsed = Math.clamp(Duration.between(start, until).toMillis(), 0L, length);
+        return (2 * milli * elapsed + length) / (2 * length);
+    }
+
+    private static Double verifiedUnits(Event e) {
         if (!"insulin".equals(e.type()) || !"verified".equals(e.verification())) return null;
         if (!"completed".equals(e.status()) && !"partial".equals(e.status())) return null;
         if (e.possibleDuplicateOf() != null) return null;
@@ -136,23 +194,28 @@ public final class CareRules {
     public static Summary summarize(List<Event> dayEvents, LocalDate day, Instant now) {
         var dayStart = day.atStartOfDay().toInstant(TURKEY);
         var dayEnd = dayStart.plus(Duration.ofDays(1));
-        // Kayan nokta hatasını önlemek için binde bir ünite olarak toplanır.
         var milli = new LinkedHashMap<String, Long>();
         var covered = new ArrayList<Instant[]>();
-        int pending = 0, unknown = 0, conflict = 0, duplicate = 0, insulin = 0;
+        int pending = 0, unknown = 0, conflict = 0, duplicate = 0, unfinished = 0, unsplit = 0, insulin = 0;
+        var estimated = false;
         String lastBolusId = null;
 
         for (var e : dayEvents) {
             if (!"insulin".equals(e.type())) continue;
             insulin++;
-            var units = countedUnits(e);
+            var units = countedMilli(e, day, now);
             var basal = "basal".equals(e.delivery()) && e.endsAt() != null;
             if ("conflict".equals(e.verification())) conflict++;
             else if (e.possibleDuplicateOf() != null) duplicate++;
             else if ("started".equals(e.status())) pending++;
-            else if (("completed".equals(e.status()) || "partial".equals(e.status())) && units == null) unknown++;
-            if (units == null || (basal && instant(e.endsAt()).isAfter(dayEnd))) continue;
-            milli.merge(e.delivery(), Math.round(units * 1000), Long::sum);
+            else if ("completed".equals(e.status()) || "partial".equals(e.status())) {
+                if (verifiedUnits(e) == null) unknown++;
+                else if (isUnfinished(e, now)) unfinished++;
+                else if (isUnsplittable(e)) unsplit++;
+            }
+            if (units == null) continue;
+            if (crossesMidnight(e)) estimated = true;
+            milli.merge(e.delivery(), units, Long::sum);
             if ("bolus".equals(e.delivery())) lastBolusId = e.id();
             if (basal) covered.add(new Instant[] {instant(e.effectiveAt()), instant(e.endsAt())});
         }
@@ -171,11 +234,13 @@ public final class CareRules {
         if (unknown > 0) gaps.add(new Gap("UNKNOWN_AMOUNT", unknown));
         if (conflict > 0) gaps.add(new Gap("CONFLICT", conflict));
         if (duplicate > 0) gaps.add(new Gap("POSSIBLE_DUPLICATE", duplicate));
+        if (unfinished > 0) gaps.add(new Gap("BASAL_UNFINISHED", unfinished));
+        if (unsplit > 0) gaps.add(new Gap("BASAL_UNSPLIT", unsplit));
         if (hole && insulin > 0) gaps.add(new Gap("BASAL_HOLE", null));
 
         Double total = milli.isEmpty() ? null : milli.values().stream().mapToLong(Long::longValue).sum() / 1000.0;
         return new Summary(total, units(milli.get("bolus")), units(milli.get("microbolus")), units(milli.get("basal")),
-                lastBolusId, gaps);
+                lastBolusId, estimated ? true : null, gaps);
     }
 
     private static Double units(Long milli) {
