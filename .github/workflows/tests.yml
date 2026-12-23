@@ -1,9 +1,16 @@
 name: Testler
-# Ücretsiz GitHub dakikaları harcanmasın diye yalnız elle başlatılır.
+# İş dalları pull request üzerinden, main doğrudan sınanır; aynı commit iki kez çalışmaz.
+# Depo herkese açıkken ücretsizdir. Depo gizlenmeden önce push ve pull_request tetikleyicilerini kaldırın.
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: testler-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 jobs:
   spring:
     name: Spring
