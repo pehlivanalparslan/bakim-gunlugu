@@ -2,6 +2,7 @@
 name: BakimGunlugu
 options:
   deploymentTarget: { iOS: "17.0" }
+  developmentLanguage: tr
 packages:
   BakimCore: { path: BakimCore }
 targets:
@@ -19,6 +20,9 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Bakım Günlüğü
+        # Sistem düğmeleri ("Geri" gibi) de Türkçe olsun.
+        CFBundleDevelopmentRegion: tr
+        CFBundleLocalizations: [tr]
         UILaunchScreen: {}
         # Yerel ağdaki geliştirme sunucusuna şifresiz, kişisel günlüğe sertifikası kodla tanınan bağlantıya izin verir.
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
@@ -41,6 +45,8 @@ targets:
       path: Widget/Info.plist
       properties:
         CFBundleDisplayName: Canlı şeker
+        CFBundleDevelopmentRegion: tr
+        CFBundleLocalizations: [tr]
         NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
     settings:
       base:

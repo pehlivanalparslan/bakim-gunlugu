@@ -3,7 +3,6 @@ package org.bakimgunlugu.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DiaryProblem
@@ -68,7 +67,7 @@ class GlucoseExport(private val live: LiveViewModel, private val diary: DayViewM
         try {
             // Nightscout eski kayıtları da tutar; ilk açılışta üç aylık rapor hemen dolsun.
             val history = login.vendor == Vendor.NIGHTSCOUT && !live.historySent
-            val all = (if (history) withContext(Dispatchers.IO) { current.readings(HISTORY_MINUTES) } else live.readings).filter { it.canBeStored }
+            val all = (if (history) withContext(live.io) { current.readings(HISTORY_MINUTES) } else live.readings).filter { it.canBeStored }
             val name = listOfNotNull(login.vendor.title, login.person).joinToString(" · ").take(50)
             all.filter { it !in sent }.chunked(GlucoseUpload.MAX).forEach { part -> diary.request { it.saveGlucose(GlucoseUpload.of(name, part)) } }
             sent = all.toSet()

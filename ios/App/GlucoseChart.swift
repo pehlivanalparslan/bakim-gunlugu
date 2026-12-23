@@ -207,7 +207,8 @@ struct GlucoseChart: View {
         AxisMarks(values: .stride(by: .hour)) { mark in
             AxisGridLine().foregroundStyle(Palette.line)
             AxisValueLabel(anchor: .top) {
-                if let time = mark.as(Date.self) {
+                // Kenara sığmayan etiket "…" diye kısalır; yazılmaz.
+                if let time = mark.as(Date.self), domain.upperBound.timeIntervalSince(time) > 720 {
                     Text(formatClock(time, timeZone: zone)).type(.chartLabel).foregroundStyle(Palette.textMuted)
                 }
             }
