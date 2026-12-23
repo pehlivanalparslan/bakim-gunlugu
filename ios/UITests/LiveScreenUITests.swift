@@ -18,15 +18,17 @@ final class LiveScreenUITests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
-    /// Satır yüklenip görünene kadar yavaşça kaydırır. Bulunamazsa ekrandaki metinleri hataya yazar.
+    /// Satır yüklenip görünene kadar yavaşça kaydırır. Bulunamazsa ekranı hataya yazar.
     @discardableResult
     private func reveal(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         for _ in 0..<10 {
             if element.waitForExistence(timeout: 3) && element.isHittable { return element }
             app.swipeUp(velocity: .slow)
         }
-        let texts = app.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " | ")
-        XCTFail("Öğe bulunamadı. Ekrandakiler: \(texts)", file: file, line: line)
+        screenshot("bulunamadi")
+        // Tek satır yazılır; iş günlüğü yalnız hata satırını süzer.
+        let screen = app.debugDescription.replacingOccurrences(of: "\n", with: " | ")
+        XCTFail("Öğe bulunamadı. Ekran: \(screen)", file: file, line: line)
         return element
     }
 
@@ -94,6 +96,11 @@ final class LiveScreenUITests: XCTestCase {
         tap(token)
         token.typeText("dogru")
         tap(app.buttons["Bağlan"])
+        XCTAssertTrue(element(containing: "141 mg/dL").waitForExistence(timeout: 15))
+
+        // iOS'un "Şifre kaydedilsin mi?" penceresi ekranı örtüp kaydırmayı engeller; yeniden açılınca kalkar.
+        app.terminate()
+        app.launch()
         XCTAssertTrue(element(containing: "141 mg/dL").waitForExistence(timeout: 15))
 
         // İnsülin şekerden sonra yüklenir; satırlar yukarıdan aşağıya sırayla aranır.
@@ -200,8 +207,6 @@ final class LiveScreenUITests: XCTestCase {
     }
 
     func testEskiOlcumGuncelDegilYazar() {
-        XCUIDevice.shared.appearance = .dark
-        defer { XCUIDevice.shared.appearance = .light }
         app.buttons["Canlı"].tap()
         app.buttons["Kaynak seç"].tap()
         let user = app.textFields["E-posta veya kullanıcı adı"]
