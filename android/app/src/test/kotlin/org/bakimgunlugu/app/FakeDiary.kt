@@ -13,6 +13,7 @@ import org.bakimgunlugu.core.ExerciseCheck
 import org.bakimgunlugu.core.GlucoseUpload
 import org.bakimgunlugu.core.NowAdvice
 import org.bakimgunlugu.core.NowQuestion
+import org.bakimgunlugu.core.PumpEvents
 import org.bakimgunlugu.core.Report
 import org.bakimgunlugu.core.Target
 import org.bakimgunlugu.core.parseDay
@@ -36,6 +37,7 @@ open class FakeDiary : Diary {
     override fun deleteCare(id: String): Unit = error("beklenmeyen çağrı")
     override fun saveCard(card: CareCard): Unit = error("beklenmeyen çağrı")
     override fun checkExercise(check: ExerciseCheck): CareAdvice = error("beklenmeyen çağrı")
+    override fun savePumpEvents(events: PumpEvents): Unit = error("beklenmeyen çağrı")
 }
 
 /** Sözleşmenin beklenen çıktısı. */

@@ -27,11 +27,13 @@ public class DayController {
     private final Diary diary;
     private final Glucose glucose;
     private final Clock clock;
+    private final Mode mode;
 
-    DayController(Diary diary, Glucose glucose, Clock clock) {
+    DayController(Diary diary, Glucose glucose, Clock clock, Mode mode) {
         this.diary = diary;
         this.glucose = glucose;
         this.clock = clock;
+        this.mode = mode;
     }
 
     @GetMapping("/api/v1/days/{day}")
@@ -64,6 +66,16 @@ public class DayController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void deleteEntry(@PathVariable("id") UUID id) {
         diary.deleteEntry(id);
+    }
+
+    /** Kaynağın [from, to) aralığındaki kayıtlarının yerine geçer. İstemci eksik okuduğu listeyi göndermemelidir. */
+    @PutMapping(path = "/api/v1/pump-events", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void replacePumpEvents(@RequestBody PumpEvents.Batch batch) {
+        if (!mode.personal()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Pompa kayıtları yalnız kişisel günlüğe kaydedilir");
+        var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+        batch.check(now);
+        diary.replacePumpEvents(batch, now);
     }
 
     @PutMapping("/api/v1/insulin/{id}/separate-from/{otherId}")

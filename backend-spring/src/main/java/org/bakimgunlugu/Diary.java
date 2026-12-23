@@ -17,19 +17,21 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Örnek kayıtlar (yalnız örnek kipte), kullanıcının kendi girdikleri (veritabanında) ve ayrı doz onayları (dosyada). */
+/** Örnek kayıtlar (yalnız örnek kipte), kullanıcının kendi girdikleri, pompa ve Loop kayıtları (veritabanında) ve ayrı doz onayları (dosyada). */
 @Component
 class Diary {
     private final JsonMapper json;
     private final Path file;
     private final List<Event> samples;
     private final Entries entries;
+    private final PumpEvents pumpEvents;
     private List<SeparateDoses> confirmed;
     private List<Event> events;
 
-    Diary(JsonMapper json, Entries entries, Mode mode, @Value("${separate-doses.file}") Path file) throws IOException {
+    Diary(JsonMapper json, Entries entries, PumpEvents pumpEvents, Mode mode, @Value("${separate-doses.file}") Path file) throws IOException {
         this.json = json;
         this.entries = entries;
+        this.pumpEvents = pumpEvents;
         this.file = file.toAbsolutePath();
         samples = mode.personal() ? List.of() : readSamples();
         // Okunamayan dosya yok sayılmaz: onaylar sessizce kaybolacağına sunucu açılmaz.
@@ -58,9 +60,14 @@ class Diary {
         refresh();
     }
 
+    synchronized void replacePumpEvents(PumpEvents.Batch batch, Instant now) {
+        if (pumpEvents.replace(batch, now)) refresh();
+    }
+
     private void refresh() {
         var received = new ArrayList<>(samples);
         received.addAll(entries.all());
+        received.addAll(pumpEvents.all());
         events = CareRules.reconcile(received, confirmed);
     }
 

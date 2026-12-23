@@ -5,10 +5,12 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import java.io.File
+import java.time.Duration
 import java.time.Instant
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.Json
+import org.bakimgunlugu.core.Bolus
 import org.bakimgunlugu.core.DexcomLogin
 import org.bakimgunlugu.core.DexcomRegion
 import org.bakimgunlugu.core.DiaryException
@@ -17,7 +19,10 @@ import org.bakimgunlugu.core.DiaryProblem
 import org.bakimgunlugu.core.GlucoseReading
 import org.bakimgunlugu.core.GlucoseSource
 import org.bakimgunlugu.core.GlucoseUpload
+import org.bakimgunlugu.core.InsulinLog
+import org.bakimgunlugu.core.InsulinSource
 import org.bakimgunlugu.core.NightscoutLogin
+import org.bakimgunlugu.core.PumpEvents
 import org.bakimgunlugu.core.Report
 import org.bakimgunlugu.core.SavedSource
 import org.bakimgunlugu.core.SourceLogin
@@ -53,6 +58,8 @@ class ReportScreenTest {
     private val start = Instant.now().minusSeconds(600)
     private var readings = listOf(GlucoseReading(start, 120, null), GlucoseReading(start.plusSeconds(300), 5, null))
     private val asked = mutableListOf<Int>()
+    private val pumps = mutableListOf<PumpEvents>()
+    private var insulinLog: (Instant, Instant) -> InsulinLog = { from, to -> InsulinLog(emptyList(), emptyList(), incomplete = true, from, to) }
 
     private val fake = object : FakeDiary() {
         override fun signIn(password: String) {}
@@ -67,6 +74,10 @@ class ReportScreenTest {
             problem?.let { throw it }
             uploads += upload
         }
+        override fun savePumpEvents(events: PumpEvents) {
+            problem?.let { throw it }
+            pumps += events
+        }
     }
 
     private fun <T> store(name: String, type: kotlinx.serialization.KSerializer<T>) =
@@ -74,7 +85,10 @@ class ReportScreenTest {
     private val sources by lazy { store("source", SavedSource.serializer()) }
     private val live by lazy {
         LiveViewModel(sources, makeSource = {
-            object : GlucoseSource {
+            if (it is NightscoutLogin) object : InsulinSource {
+                override fun readings(minutes: Int) = readings.also { asked += minutes }
+                override fun insulin(from: Instant, to: Instant) = insulinLog(from, to)
+            } else object : GlucoseSource {
                 override fun readings(minutes: Int) = readings.also { asked += minutes }
             }
         }, io = Dispatchers.Unconfined)
@@ -211,6 +225,36 @@ class ReportScreenTest {
         assertEquals(listOf(2000, 2000, 500), uploads.map { it.readings.size })
         assertEquals(1, asked.count { it == 90 * 1440 })
         assertTrue(sources.load()!!.historySent)
+    }
+
+    @Test fun `insülin son 24 saatten başlayıp açık kalan günlerle aktarılır`() {
+        val site = NightscoutLogin.parse("https://ornek.example", "")!!
+        insulinLog = { from, to ->
+            // Eksik okunan gün gönderilmez.
+            val broken = Duration.between(from, Instant.now()).toDays() == 5L
+            InsulinLog(listOf(Bolus("b$from", from, 1.0, null, false, false, null)), emptyList(), incomplete = broken, from, to)
+        }
+        start(login = site)
+        assertEquals(0, pumps.size)
+        click("Verileri kişisel günlüğe kaydet")
+        compose.waitUntil(10_000) { live.insulinSentTo?.let { it > Instant.now().minusSeconds(60) } == true }
+        // İlk aktarım: son gün, sonra 89 eski gün; eksik olan bir gün hariç.
+        assertEquals(89, pumps.size)
+        assertEquals(PumpEvents.Source("loop", "Nightscout"), pumps[0].source)
+        assertEquals(1, pumps[0].events.size)
+        assertTrue(Instant.parse(pumps[1].from) < Instant.now().minus(Duration.ofDays(89)))
+        assertEquals(live.insulinSentTo!!.epochSecond, sources.load()!!.insulinSentTo)
+
+        // Yeniden okunan son 24 saat yine gönderilir, eski günler gönderilmez.
+        compose.onNodeWithContentDescription("Yenile").performClick()
+        compose.waitForIdle()
+        assertEquals(90, pumps.size)
+
+        insulinLog = { from, to -> InsulinLog(emptyList(), emptyList(), incomplete = true, from, to) }
+        compose.onNodeWithContentDescription("Yenile").performClick()
+        compose.waitForIdle()
+        shows("bazı kayıtları eksik gönderdi")
+        assertEquals(90, pumps.size)
     }
 
     @Test fun `örnek günlüğe ölçüm kaydedilemez`() {

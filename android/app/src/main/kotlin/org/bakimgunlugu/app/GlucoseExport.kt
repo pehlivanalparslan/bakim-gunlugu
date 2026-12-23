@@ -25,6 +25,7 @@ class GlucoseExport(private val live: LiveViewModel, private val diary: DayViewM
     /** Kişisel günlük bağlı değilse kaydedilecek yer yoktur. */
     val possible get() = diary.personal
     val on get() = possible && live.toDiary
+    private val insulin = InsulinExport(live, diary)
     private var problem by mutableStateOf<String?>(null)
     private var sentAt by mutableStateOf<String?>(null)
     private var source: GlucoseSource? = null
@@ -38,6 +39,13 @@ class GlucoseExport(private val live: LiveViewModel, private val diary: DayViewM
             sentAt != null -> "Son kayıt $sentAt. Uygulama açıkken kaydeder; günde en az iki kez ev ağındayken açın."
             else -> "Açık. Yeni ölçüm gelince kaydedilir."
         }
+
+    /** İnsülin ayrıca gönderilir; ölçümler kaydedilirken insülin takılabilir. */
+    val insulinProblem get() = insulin.problem.takeIf { on }
+
+    suspend fun runInsulin() {
+        if (on && diary.state !is DayState.SignedOut) insulin.run()
+    }
 
     fun turn(on: Boolean) {
         problem = null
