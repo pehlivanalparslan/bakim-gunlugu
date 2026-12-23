@@ -134,7 +134,6 @@ final class DiaryUITests: XCTestCase {
         app.buttons["Hesapla"].tap()
         waitFor("Öğün: 60 g ÷ 10 = 6 ünite")
         screenshot("doz")
-        for _ in 0..<10 where !app.buttons["Kapat"].isHittable { app.swipeDown() }
         app.buttons["Kapat"].tap()
         waitFor("Kişisel günlük, saat")
 

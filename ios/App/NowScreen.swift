@@ -22,7 +22,14 @@ struct NowScreen: View {
 
     var body: some View {
         ZStack {
-            if day.signedOut { DiarySignIn(model: day) } else { page }
+            if day.signedOut {
+                DiarySignIn(model: day)
+            } else {
+                ScrollViewReader { reader in
+                    // Sonuç en üsttedir; aşağıdaki düğmeye basınca oraya gidilir.
+                    page.onChange(of: model.calculated) { if model.calculated { withAnimation { reader.scrollTo("top", anchor: .top) } } }
+                }
+            }
         }
         .task { model.refresh() }
         .task(id: LifeKey(answers: model.answers, calculated: model.calculated, active: scenePhase == .active)) {
@@ -41,11 +48,10 @@ struct NowScreen: View {
     private var page: some View {
         Page {
             VStack(alignment: .leading, spacing: 18) {
-                SheetHeader(title: "Şimdi ne yapmalı?", closeLabel: "Kapat") { dismiss() }
+                SheetHeader(title: "Şimdi ne yapmalı?", closeLabel: "Kapat") { dismiss() }.id("top")
                 VStack(alignment: .leading, spacing: 18) {
                     if !day.personal { Notice { WarningText("Örnek kip: değerler sentetiktir, gerçek karar için kullanmayın.") } }
                     if let advice = model.advice {
-                        // Sonuç, düğmeye basınca görünsün diye en üsttedir.
                         if model.calculated { result(advice) }
                         state(advice)
                         if model.needsSettings { invitation }
