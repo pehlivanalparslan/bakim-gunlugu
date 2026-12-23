@@ -33,7 +33,7 @@ class LiveViewModel(
     private val store: CredentialStore<SavedSource>,
     private val makeSource: (SourceLogin) -> GlucoseSource = { it.makeSource() },
     private val librePeople: (email: String, password: String) -> List<LibreLogin> = { email, password -> LibreLogin.signIn(email, password) },
-    private val io: CoroutineDispatcher = Dispatchers.IO,
+    val io: CoroutineDispatcher = Dispatchers.IO,
     /** Giriş veya son ölçüm değişti; bildirim ve bileşen yenilenir. */
     private val onChange: () -> Unit = {},
 ) : ViewModel() {
