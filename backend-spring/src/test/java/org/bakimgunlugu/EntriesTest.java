@@ -1,0 +1,159 @@
+package org.bakimgunlugu;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Path;
+import org.bakimgunlugu.Model.DayView;
+import org.bakimgunlugu.Model.Event;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Elle girilen kayıtların eklenmesi, düzeltilmesi, silinmesi ve saklanması. */
+class EntriesTest {
+    private static final String ID = "0b9f7c1e-6d2a-4f0e-9a53-3c1d2e4f5a6b";
+    private static final String OTHER = "1b9f7c1e-6d2a-4f0e-9a53-3c1d2e4f5a6b";
+
+    @TempDir
+    Path folder;
+
+    static Entries entries(Path folder) throws Exception {
+        var source = Database.dataSource(folder.resolve("gunluk.db"));
+        new ResourceDatabasePopulator(new ClassPathResource("schema.sql")).execute(source);
+        return new Entries(JdbcClient.create(source));
+    }
+
+    @Test
+    void keepsEntriesAfterRestart() throws Exception {
+        try (var server = start()) {
+            assertEquals(204, put(server, ID, """
+                    {"type":"insulin","effectiveAt":"2026-12-23T08:30:00Z","units":2.5}"""));
+            // Yanıtı kaybolup yinelenen istek dozu iki kez saymaz.
+            assertEquals(204, put(server, ID, """
+                    {"type":"insulin","effectiveAt":"2026-12-23T08:30:00Z","units":2.5}"""));
+            assertEquals(204, put(server, OTHER, """
+                    {"type":"meal","effectiveAt":"2026-12-23T11:31:00+03:00","mealName":" Elma "}"""));
+        }
+        try (var server = start()) {
+            var view = view(server, "2026-12-23");
+            assertEquals(17.05, view.summary().total());
+            assertEquals(ID, view.summary().lastBolusId());
+            var dose = find(view, ID);
+            assertEquals("2026-12-23T11:30:00+03:00", dose.effectiveAt());
+            assertEquals(2.5, dose.countedUnits());
+            assertEquals(true, dose.editable());
+            var meal = find(view, OTHER);
+            assertEquals("Elma", meal.name());
+            assertNull(meal.consumedCarbsG(), "Bilinmeyen karbonhidrat sıfır olmamalı");
+            assertNull(meal.value());
+        }
+    }
+
+    @Test
+    void correctsMovesAndDeletes() throws Exception {
+        try (var server = start()) {
+            put(server, ID, """
+                    {"type":"fingerstick","effectiveAt":"2026-12-23T11:30:00+03:00","glucoseMgDl":121}""");
+            assertEquals(121, find(view(server, "2026-12-23"), ID).value());
+            put(server, ID, """
+                    {"type":"fingerstick","effectiveAt":"2026-12-22T11:30:00+03:00","glucoseMgDl":112}""");
+            assertTrue(view(server, "2026-12-23").events().stream().noneMatch(e -> e.id().equals(ID)));
+            assertEquals(112, find(view(server, "2026-12-22"), ID).value());
+            assertEquals(204, send(server, "DELETE", "entries/" + ID, null).statusCode());
+            assertEquals(204, send(server, "DELETE", "entries/" + ID, null).statusCode());
+        }
+        try (var server = start()) {
+            assertTrue(view(server, "2026-12-22").events().stream().noneMatch(e -> e.id().equals(ID)));
+        }
+    }
+
+    /** Pompanın bildirdiği dozu elle de giren kullanıcı toplamı artırmaz; ayrı dozsa onaylayabilir. */
+    @Test
+    void entryNearPumpBolusIsPossibleDuplicate() throws Exception {
+        try (var server = start()) {
+            put(server, ID, """
+                    {"type":"insulin","effectiveAt":"2026-12-23T07:51:00+03:00","units":2}""");
+            assertEquals("pump-3100", find(view(server, "2026-12-23"), ID).possibleDuplicateOf());
+            assertEquals(14.55, view(server, "2026-12-23").summary().total());
+            assertEquals(204, send(server, "PUT", "insulin/" + ID + "/separate-from/pump-3100", null).statusCode());
+            assertEquals(16.55, view(server, "2026-12-23").summary().total());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "{}",
+        "bozuk",
+        "{\"type\":\"sensor\",\"effectiveAt\":\"2026-12-23T11:30:00+03:00\",\"glucoseMgDl\":120}",
+        "{\"type\":\"fingerstick\",\"glucoseMgDl\":120}",
+        "{\"type\":\"fingerstick\",\"effectiveAt\":\"2026-12-23T14:01:00+03:00\",\"glucoseMgDl\":120}",
+        "{\"type\":\"fingerstick\",\"effectiveAt\":\"0026-12-23T11:30:00+03:00\",\"glucoseMgDl\":120}",
+        "{\"type\":\"fingerstick\",\"effectiveAt\":\"2026-12-23T11:30:00+03:00\",\"glucoseMgDl\":12}",
+        "{\"type\":\"fingerstick\",\"effectiveAt\":\"2026-12-23T11:30:00+03:00\",\"glucoseMgDl\":120.5}",
+        "{\"type\":\"meal\",\"effectiveAt\":\"2026-12-23T11:30:00+03:00\",\"mealName\":\" \"}",
+        "{\"type\":\"meal\",\"effectiveAt\":\"2026-12-23T11:30:00+03:00\",\"mealName\":\"Elma\",\"carbsG\":-1}",
+        "{\"type\":\"insulin\",\"effectiveAt\":\"2026-12-23T11:30:00+03:00\"}",
+        "{\"type\":\"insulin\",\"effectiveAt\":\"2026-12-23T11:30:00+03:00\",\"units\":0}",
+        "{\"type\":\"insulin\",\"effectiveAt\":\"2026-12-23T11:30:00+03:00\",\"units\":101}",
+        "{\"type\":\"insulin\",\"effectiveAt\":\"2026-12-23T11:30:00+03:00\",\"units\":1.005}",
+        "{\"type\":\"insulin\",\"effectiveAt\":\"2026-12-23T11:30:00+03:00\",\"units\":2,\"carbsG\":10}"
+    })
+    void rejectsInvalid(String body) throws Exception {
+        try (var server = start()) {
+            assertEquals(400, put(server, ID, body));
+            assertEquals(14.55, view(server, "2026-12-23").summary().total());
+        }
+    }
+
+    @Test
+    void explainsRejectionAndProtectsSampleData() throws Exception {
+        try (var server = start()) {
+            var answer = send(server, "PUT", "entries/" + ID, """
+                    {"type":"insulin","effectiveAt":"2026-12-23T11:30:00+03:00","units":250}""");
+            assertEquals("Doz 0,01 ile 100 ünite arasında, en çok iki ondalıklı olmalı",
+                    JsonMapper.builder().build().readTree(answer.body()).get("detail").asString());
+            assertEquals(400, send(server, "DELETE", "entries/pump-3100", null).statusCode());
+        }
+    }
+
+    private ConfigurableApplicationContext start() {
+        return new SpringApplicationBuilder(Application.class).run("--server.port=0",
+                "--separate-doses.file=" + folder.resolve("onay.json"), "--diary.database=" + folder.resolve("alt/gunluk.db"));
+    }
+
+    private static Event find(DayView view, String id) {
+        return view.events().stream().filter(e -> e.id().equals(id)).findFirst().orElseThrow();
+    }
+
+    private static DayView view(ApplicationContext server, String day) throws Exception {
+        return JsonMapper.builder().build().readValue(send(server, "GET", "days/" + day, null).body(), DayView.class);
+    }
+
+    private static int put(ApplicationContext server, String id, String body) throws Exception {
+        return send(server, "PUT", "entries/" + id, body).statusCode();
+    }
+
+    private static HttpResponse<String> send(ApplicationContext server, String method, String path, String body) throws Exception {
+        var port = server.getEnvironment().getProperty("local.server.port");
+        try (var client = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).build()) {
+            var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/" + path))
+                    .header("Content-Type", "application/json")
+                    .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body)).build();
+            return client.send(request, HttpResponse.BodyHandlers.ofString());
+        }
+    }
+}

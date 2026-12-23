@@ -25,6 +25,11 @@ Kullanıcı kaydı açıp ayrı doz olarak onaylarsa sayılır; onay geri alına
 `data/separate-doses.json` dosyasında durur (`separate-doses.file` ile değişir), yeniden başlatınca kaybolmaz.
 Örnek veride 22 Aralık 19:06 kaydıyla denenebilir.
 
+Web'den elle girilen öğün, parmak ucu şekeri ve hızlı etkili doz (bolus) SQLite veritabanında,
+`data/gunluk.db` dosyasında durur (`diary.database` ile değişir). Yedeklemek için sunucu kapalıyken dosyayı kopyalayın.
+Dosya şifrelenmez ve giriş yoktur: bu bilgisayarı kullanan herkes kayıtları okuyup değiştirebilir. Sunucu örnek
+verinin sabit saatini kullanır; bu saatten (23 Aralık 2026 14:00) sonrasına kayıt eklenemez.
+
 ## Web
 
 ```bash
@@ -93,7 +98,7 @@ GitHub Actions'taki `iOS` işinde çalışır.
 
 | Parça | Denenen | Denenmeyen |
 |---|---|---|
-| Spring | Sözleşme testleri | Yük, güvenlik |
+| Spring | Sözleşme testleri; kayıtların yeniden başlatmada korunması | Yük, güvenlik |
 | Web | Birim testleri; Chromium'da arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
 | Android | APK derlemesi, lint, Robolectric ekran testleri | Emülatör ve gerçek cihaz, TalkBack |
 | iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 6 arayüz testi (gün değiştirme, filtreler, kayıt açma, bekleyen bolus, sahte Dexcom ve LibreLinkUp sunucusuyla canlı şeker); kilit ekranı görünümlerinin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, kilit ekranında çalışma ve yenilenme sıklığı, gerçek cihaz, VoiceOver, grafiğe dokunma |

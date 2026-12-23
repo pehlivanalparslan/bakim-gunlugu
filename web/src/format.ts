@@ -20,6 +20,9 @@ export const formatAge = (minutes: number) =>
   minutes < 60 ? `${minutes} dakika önce` : `${Math.floor(minutes / 60)} saat ${minutes % 60} dakika önce`;
 
 export const formatNumber = (n: number) => String(Math.round(n * 1000) / 1000).replace('.', ',');
+/** Virgül de nokta da ondalık ayırıcıdır; sayı değilse NaN. */
+export const parseNumber = (text: string) =>
+  /^\d+([.,]\d+)?$/.test(text.trim()) ? Number(text.trim().replace(',', '.')) : NaN;
 export const formatUnits = (n?: number) => (n === undefined ? 'bilinmiyor' : `${formatNumber(n)} ünite`);
 
 const STATUS: Record<Status, string> = {

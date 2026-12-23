@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: Bakım Günlüğü örnek API
-  version: 1.0.0
+  version: 1.1.0
   description: >
-    Yalnız sentetik veri sunar. Kimlik doğrulama yoktur; yazılabilen tek şey "ayrı doz" onayıdır. Gerçek sağlık verisiyle
-    kullanılmaz. Arka uç (`backend-spring`) bu sözleşmeyi aynen uygular.
+    Sentetik örnek veriyle çalışır. Kullanıcı elle öğün, şeker ve bolus kaydı ekleyebilir, "ayrı doz" onayı verebilir.
+    Kimlik doğrulama ve şifreleme yoktur; gerçek sağlık verisiyle kullanılmaz. Arka uç (`backend-spring`) bu sözleşmeyi aynen uygular.
 servers:
   - url: http://localhost:8080
 paths:
@@ -31,8 +31,46 @@ paths:
       responses:
         "204": { description: Onay yok }
         "404": { description: Kayıt yok }
+  /api/v1/entries/{id}:
+    parameters:
+      - { name: id, in: path, required: true, description: İstemcinin ürettiği UUID; Event.id ile aynıdır, schema: { type: string, format: uuid } }
+    put:
+      summary: Elle girilen kaydı ekler veya aynı kimlikli kaydı düzeltir; yinelenen istek ikinci kayıt oluşturmaz
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Entry" } } } }
+      responses:
+        "204": { description: Kaydedildi }
+        "400": { description: Geçersiz kayıt; nedeni detail alanındadır, content: { application/problem+json: { schema: { type: object, properties: { detail: { type: string } } } } } }
+    delete:
+      summary: Elle girilen kaydı kalıcı olarak siler
+      responses:
+        "204": { description: Kayıt yok }
 components:
   schemas:
+    Entry:
+      description: "Uygulanmış veya ölçülmüş değer; öneri değildir. effectiveAt gelecekte (DayView.now sonrasında) olamaz. Türün alanları dışındaki alanlar kabul edilmez."
+      oneOf:
+        - title: Parmak ucu şekeri
+          type: object
+          required: [type, effectiveAt, glucoseMgDl]
+          properties:
+            type: { const: fingerstick }
+            effectiveAt: { type: string, format: date-time }
+            glucoseMgDl: { type: integer, minimum: 20, maximum: 600 }
+        - title: Öğün
+          type: object
+          required: [type, effectiveAt, mealName]
+          properties:
+            type: { const: meal }
+            effectiveAt: { type: string, format: date-time }
+            mealName: { type: string, minLength: 1, maxLength: 100 }
+            carbsG: { type: number, minimum: 0, maximum: 500, description: "En çok bir ondalık; bilinmiyorsa gönderilmez" }
+        - title: Hızlı etkili insülin (bolus)
+          type: object
+          required: [type, effectiveAt, units]
+          properties:
+            type: { const: insulin }
+            effectiveAt: { type: string, format: date-time }
+            units: { type: number, minimum: 0.01, maximum: 100, description: En çok iki ondalık }
     DayView:
       type: object
       required: [day, today, now, summary, events]
@@ -95,6 +133,7 @@ components:
         possibleDuplicateOf: { type: string, description: "Başka kaynaktaki bu kimlikli kaydın kopyası olabilir; kesin olmadığı için birleştirilmez ve toplama katılmaz." }
         separateConfirmable: { type: boolean, description: "Olası kopya, kullanıcı onayıyla ayrı doz sayılabilir; yoksa alan bulunmaz" }
         separateFrom: { type: string, description: "Kullanıcının bu kimlikli kayıttan ayrı doz olduğunu onayladığı kayıt" }
+        editable: { type: boolean, description: "Kullanıcının girdiği kayıt; /entries/{id} ile düzeltilebilir. Diğerlerinde alan bulunmaz" }
         mergedFrom:
           type: array
           items:

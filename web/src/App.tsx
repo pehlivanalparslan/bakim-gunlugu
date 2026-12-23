@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { fetchDay, setSeparate, type CareEvent, type DayView } from './api';
-import { addDays, detailFields, formatAge, formatDateTime, formatDay, formatTime, formatUnits, gapText, isGlucose, itemRow, separateChoice, toItems, type Filter, type Item } from './format';
+import { addDays, describe, detailFields, formatAge, formatDateTime, formatDay, formatTime, formatUnits, gapText, isGlucose, itemRow, separateChoice, toItems, type Filter, type Item } from './format';
+import { EntryForm } from './EntryForm';
 import { GlucoseChart } from './GlucoseChart';
 
 const FILTERS: [Filter, string][] = [['all', 'Tümü'], ['glucose', 'Glukoz'], ['meal', 'Öğün'], ['insulin', 'İnsülin']];
@@ -11,6 +12,8 @@ export function App() {
   const [attempt, setAttempt] = useState(0);
   const [filter, setFilter] = useState<Filter>('all');
   const [open, setOpen] = useState<Item>();
+  const [form, setForm] = useState<{ event?: CareEvent }>();
+  const [notice, setNotice] = useState<{ savedId?: string }>();
 
   useEffect(() => {
     const abort = new AbortController();
@@ -25,6 +28,9 @@ export function App() {
   // Yalnız istenen güne ait yanıt gösterilir; başka günün verisi yeni tarih altında görünmez.
   const current = result?.requested === requested ? result : undefined;
 
+  const go = (day: string) => { setNotice(undefined); setRequested(day); };
+  const reload = () => setAttempt((n) => n + 1);
+
   return (
     <main>
       <h1>Bakım Günlüğü</h1>
@@ -36,17 +42,44 @@ export function App() {
           {requested !== 'today' && <button onClick={() => setRequested('today')}>Bugüne dön</button>}
         </div>
       )}
-      {current?.view && <Day view={current.view} filter={filter} setFilter={setFilter} go={setRequested} open={setOpen} />}
+      {current?.view && notice && <Notice saved={current.view.events.find((e) => e.id === notice.savedId)} deleted={!notice.savedId} />}
+      {current?.view && (
+        <Day view={current.view} filter={filter} setFilter={setFilter} go={go} open={setOpen}
+          add={() => { setNotice(undefined); setForm({}); }} />
+      )}
       {open && current?.view && (
         <Details item={open} events={current.view.events} onClose={() => setOpen(undefined)}
-          onChanged={() => { setOpen(undefined); setAttempt((n) => n + 1); }} />
+          onChanged={() => { setOpen(undefined); setNotice(undefined); reload(); }}
+          onEdit={(event) => { setOpen(undefined); setNotice(undefined); setForm({ event }); }} />
+      )}
+      {form && current?.view && (
+        <EntryForm event={form.event} day={current.view.day} today={current.view.today} now={current.view.now}
+          onClose={() => setForm(undefined)}
+          onSaved={(savedId, day) => {
+            setForm(undefined);
+            setNotice({ savedId });
+            setRequested(day === current.view!.today ? 'today' : day);
+            reload();
+          }}
+          onDeleted={() => { setForm(undefined); setNotice({}); reload(); }} />
       )}
     </main>
   );
 }
 
-function Day({ view, filter, setFilter, go, open }: {
-  view: DayView; filter: Filter; setFilter: (f: Filter) => void; go: (day: string) => void; open: (item: Item) => void;
+function Notice({ saved, deleted }: { saved?: CareEvent; deleted: boolean }) {
+  if (deleted) return <p role="status" className="banner">Kayıt silindi.</p>;
+  if (!saved) return null;
+  return (
+    <p role="status" className="banner">
+      Kaydedildi: {formatDateTime(saved.effectiveAt)}, {describe(saved).title}, {describe(saved).value}.
+      {saved.possibleDuplicateOf && ' Başka bir dozun kopyası olabileceği için toplama katılmadı. Ayrı bir dozsa listeden kaydı açıp onaylayın.'}
+    </p>
+  );
+}
+
+function Day({ view, filter, setFilter, go, open, add }: {
+  view: DayView; filter: Filter; setFilter: (f: Filter) => void; go: (day: string) => void; open: (item: Item) => void; add: () => void;
 }) {
   const { day, today, now, summary, events } = view;
   const isToday = day === today;
@@ -58,12 +91,13 @@ function Day({ view, filter, setFilter, go, open }: {
 
   return (
     <>
-      <p className="banner">Sentetik örnek veri. Örnek saat: {formatDateTime(now)} (Türkiye). Tedavi önerisi vermez.</p>
+      <p className="banner">Sentetik örnek veri. Örnek saat: {formatDateTime(now)} (Türkiye). Tedavi önerisi vermez. Gerçek sağlık verisi girmeyin.</p>
       <h2>{isToday ? 'Bugün · ' : ''}{formatDay(day)}</h2>
       <nav className="days">
         <button onClick={() => go(addDays(day, -1))}>‹ Önceki gün</button>
         <button disabled={isToday} onClick={() => go(addDays(day, 1) === today ? 'today' : addDays(day, 1))}>Sonraki gün ›</button>
       </nav>
+      <p className="add"><button className="primary" onClick={add}>+ Kayıt ekle</button></p>
 
       <div className="cards">
         <section className="panel" aria-label="Glukoz özeti">
@@ -120,7 +154,9 @@ function Day({ view, filter, setFilter, go, open }: {
   );
 }
 
-function Details({ item, events, onClose, onChanged }: { item: Item; events: CareEvent[]; onClose: () => void; onChanged: () => void }) {
+function Details({ item, events, onClose, onChanged, onEdit }: {
+  item: Item; events: CareEvent[]; onClose: () => void; onChanged: () => void; onEdit: (event: CareEvent) => void;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   // showModal odağı içeride tutar ve Esc ile kapanır; jsdom desteklemediği için yedek var.
   useEffect(() => {
@@ -130,7 +166,8 @@ function Details({ item, events, onClose, onChanged }: { item: Item; events: Car
   }, []);
   return (
     <dialog ref={ref} onClose={onClose} aria-labelledby="detail-title">
-      <button onClick={onClose}>Kapat</button>
+      <button onClick={onClose}>Kapat</button>{' '}
+      {item.events[0].editable && <button onClick={() => onEdit(item.events[0])}>Düzelt veya sil</button>}
       <h2 id="detail-title">{itemRow(item).title}</h2>
       {item.events.map((e) => <Separate key={e.id} event={e} events={events} onChanged={onChanged} />)}
       {item.events.map((e) => (

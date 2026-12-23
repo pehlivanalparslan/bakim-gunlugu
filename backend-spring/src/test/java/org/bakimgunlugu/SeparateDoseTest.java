@@ -37,14 +37,14 @@ class SeparateDoseTest {
         var at = "2026-12-23T" + time + ":00+03:00";
         return new Event("insulin", id, id, new Source(kind, source), at, at, "verified", "U", null, null, null,
                 "bolus", "completed", null, units, null, null, null,
-                sequence == null ? null : new PumpEvent("ORNEK-POMPA-1", sequence), null, null, null, null, null, null);
+                sequence == null ? null : new PumpEvent("ORNEK-POMPA-1", sequence), null, null, null, null, null, null, null);
     }
 
     private static Event basal(String id, String source, String endsAt, Integer sequence) {
         var at = "2026-12-23T08:00:00+03:00";
         return new Event("insulin", id, id, new Source("pump", source), at, at, "verified", "U", null, null, null,
                 "basal", "completed", null, 0.8, null, null, endsAt,
-                sequence == null ? null : new PumpEvent("ORNEK-POMPA-1", sequence), null, null, null, null, null, null);
+                sequence == null ? null : new PumpEvent("ORNEK-POMPA-1", sequence), null, null, null, null, null, null, null);
     }
 
     private static Event find(List<Event> events, String id) {
@@ -111,7 +111,7 @@ class SeparateDoseTest {
     @Test
     void failedWriteChangesNothing() throws Exception {
         var blocked = Files.writeString(folder.resolve("dosya"), "");
-        var diary = new Diary(JsonMapper.builder().build(), blocked.resolve("onay.json"));
+        var diary = new Diary(JsonMapper.builder().build(), EntriesTest.entries(folder), blocked.resolve("onay.json"));
         assertThrows(IOException.class, () -> diary.confirmSeparate("elle-2001", "pump-2103"));
         assertEquals("pump-2103", find(diary.events(), "elle-2001").possibleDuplicateOf());
     }
@@ -144,7 +144,8 @@ class SeparateDoseTest {
 
     private ConfigurableApplicationContext start() {
         return new SpringApplicationBuilder(Application.class)
-                .run("--server.port=0", "--separate-doses.file=" + folder.resolve("alt/onay.json"));
+                .run("--server.port=0", "--separate-doses.file=" + folder.resolve("alt/onay.json"),
+                "--diary.database=" + folder.resolve("alt/gunluk.db"));
     }
 
     private static Double dayTotal(ApplicationContext server) throws Exception {
