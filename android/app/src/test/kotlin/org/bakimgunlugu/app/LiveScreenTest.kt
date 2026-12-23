@@ -188,6 +188,8 @@ class LiveScreenTest {
         compose.mainClock.advanceTimeBy(61_000)
         compose.waitForIdle()
         shows("Dexcom sunucusuna ulaşılamıyor")
+        // Hata, sorgu aralığını beklemeden yeni bir istek başlatmaz.
+        assertEquals(2, asked.size)
         shows("150 mg/dL")
     }
 

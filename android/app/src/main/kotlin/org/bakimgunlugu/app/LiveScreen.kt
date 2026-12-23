@@ -89,7 +89,7 @@ fun LiveScreen(model: LiveViewModel) {
 private fun Live(model: LiveViewModel, login: SourceLogin) {
     var now by remember { mutableStateOf(Instant.now()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle, model.source, model.error?.needsSignIn) {
+    LaunchedEffect(lifecycle, model.source, model.error?.needsSignIn == true) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { model.poll() }
     }
     // Ölçümün yaşı, yeni veri gelmese de ilerler.
