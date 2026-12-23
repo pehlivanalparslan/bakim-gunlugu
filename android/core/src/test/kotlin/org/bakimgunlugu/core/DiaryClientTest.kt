@@ -76,8 +76,38 @@ class DiaryClientTest {
         assertEquals("""PUT entries/kimlik {"type":"meal","effectiveAt":"2026-12-23T08:00:00+03:00","mealName":"Çorba"}""", requests.last())
         diary.setSeparate("a b", "c/d", true)
         assertEquals("PUT insulin/a%20b/separate-from/c%2Fd", requests.last())
+        val bolus = PumpEvents.Item("a", "bolus", "2026-12-23T08:00:00Z", deliveredUnits = 1.8)
+        diary.savePumpEvents(PumpEvents(PumpEvents.Source("loop", "Nightscout"), "2026-12-22T12:00:00Z", "2026-12-23T12:00:00Z", listOf(bolus)))
+        assertEquals(
+            """PUT pump-events {"source":{"kind":"loop","name":"Nightscout"},"from":"2026-12-22T12:00:00Z","to":"2026-12-23T12:00:00Z",""" +
+                """"events":[{"id":"a","delivery":"bolus","at":"2026-12-23T08:00:00Z","deliveredUnits":1.8}]}""",
+            requests.last(),
+        )
         diary.signOut()
         assertEquals(DiaryProblem.SIGNED_OUT, assertFailsWith<DiaryException> { diary.day("today") }.problem)
+    }
+
+    @Test fun `bakım bölümünü okur ve gönderir`() {
+        signedInServer()
+        val session = reply
+        reply = { exchange, path ->
+            when (path) {
+                "care" -> 200 to File("../../contract/expected/care.json").readText()
+                "care/exercise-check" -> 200 to """{"level":"stop","title":"Başlamayın","steps":["Bekleyin"]}"""
+                else -> session(exchange, path)
+            }
+        }
+        val diary = DiaryLogin.parse(address, code, null).makeDiary()
+        diary.signIn("gizli")
+        assertEquals("2026-12-23T14:00:00+03:00", diary.care().now)
+        diary.saveCare("kimlik", CareRecord("ketone", "2026-12-23T08:00:00+03:00", ketoneMmolL = 0.8))
+        assertEquals("""PUT care/records/kimlik {"kind":"ketone","at":"2026-12-23T08:00:00+03:00","ketoneMmolL":0.8}""", requests.last())
+        diary.saveCard(CareCard(name = "Örnek"))
+        assertEquals("""PUT care/card {"name":"Örnek"}""", requests.last())
+        diary.deleteCare("kimlik")
+        assertEquals("DELETE care/records/kimlik", requests.last())
+        assertEquals("stop", diary.checkExercise(ExerciseCheck(80, null, falling = true, severeLow = false, loop = false)).level)
+        assertEquals("""POST care/exercise-check {"glucoseMgDl":80,"falling":true,"severeLow":false,"loop":false}""", requests.last())
     }
 
     @Test fun `kod uyuşmazsa sunucuya hiçbir şey gönderilmez`() {

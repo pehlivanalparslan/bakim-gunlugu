@@ -93,4 +93,10 @@ test('ölçüm eskiyince rakam kendiliğinden kalkar', async () => {
   expect(screen.getByTestId('dose')).toBeTruthy();
   await act(() => vi.advanceTimersByTimeAsync(61_000));
   expect(screen.queryByTestId('dose')).toBeNull();
+  // Cihaz uyuduysa zamanlayıcı ilerlemez; uyanınca rakam yine de kalkar.
+  await act(async () => { click('Hesapla'); await vi.advanceTimersByTimeAsync(0); });
+  expect(screen.getByTestId('dose')).toBeTruthy();
+  vi.setSystemTime(Date.now() + 30 * 60_000);
+  await act(() => vi.advanceTimersByTimeAsync(1_000));
+  expect(screen.queryByTestId('dose')).toBeNull();
 });

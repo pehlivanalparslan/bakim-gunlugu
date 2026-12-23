@@ -12,6 +12,8 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
+import org.bakimgunlugu.core.SavedSource
+import org.bakimgunlugu.core.SourceLogin
 
 private const val IV_BYTES = 12
 
@@ -54,6 +56,12 @@ class CredentialStore<T>(file: File, private val type: KSerializer<T>, private v
         file.delete()
         return !file.baseFile.exists()
     }
+}
+
+/** Yalnız kayıt hâlâ aynı girişe aitse değiştirir; silinen veya değişen girişi geri getirmez. Ana iş parçacığında çağrılır. */
+fun CredentialStore<SavedSource>.update(login: SourceLogin, change: (SavedSource) -> SavedSource) {
+    // Kaydedilemezse yalnız uygulama yeniden açıldığında bir kez daha denenir.
+    runCatching { load()?.takeIf { it.login == login }?.let { save(change(it)) } }
 }
 
 private fun cipher() = Cipher.getInstance("AES/GCM/NoPadding")

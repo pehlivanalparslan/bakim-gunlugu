@@ -5,6 +5,7 @@ package org.bakimgunlugu.app
 import android.Manifest
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -123,17 +124,20 @@ internal fun DiarySignIn(model: DayViewModel, modifier: Modifier) {
         }
         Field("Günlüğün şifresi", password, enabled, KeyboardType.Password) { password = it }
         Column {
-            Row(
-                Modifier.fillMaxWidth().toggleable(keep, enabled = enabled, role = Role.Checkbox) { keep = it }.heightIn(min = 48.dp),
-                gap, Alignment.CenterVertically,
-            ) {
-                Checkbox(keep, onCheckedChange = null, enabled = enabled)
-                Text("Şifreyi bu telefonda sakla")
-            }
+            Tick("Şifreyi bu telefonda sakla", keep, enabled) { keep = it }
             Small("Saklarsanız telefonunuzun kilidini açabilen herkes günlüğü görebilir. Saklamazsanız 30 dakika kullanılmayınca yeniden sorulur.")
         }
         if (saved != null) Disconnect(model)
     }
+}
+
+@Composable
+internal fun Tick(label: String, on: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().toggleable(on, enabled = enabled, role = Role.Checkbox, onValueChange = onChange).heightIn(min = 48.dp),
+    gap, Alignment.CenterVertically,
+) {
+    Checkbox(on, onCheckedChange = null, enabled = enabled)
+    Text(label)
 }
 
 @Composable
@@ -184,12 +188,29 @@ internal fun PickField(label: String, value: String, enabled: Boolean, modifier:
         ) { Text(value, style = Type.section.copy(fontWeight = null)) }
     }
 
+internal fun pickDate(context: Context, day: String, onPick: (String) -> Unit) {
+    val date = LocalDate.parse(day)
+    DatePickerDialog(context, { _, year, month, dayOfMonth -> onPick(LocalDate.of(year, month + 1, dayOfMonth).toString()) },
+        date.year, date.monthValue - 1, date.dayOfMonth).show()
+}
+
+@Composable
+internal fun WhenFields(date: String, time: String?, enabled: Boolean, onDate: (String) -> Unit, onTime: (String) -> Unit) {
+    val context = LocalContext.current
+    FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
+        PickField("Tarih", formatFieldDate(date), enabled, Modifier.weight(1f)) { pickDate(context, date, onDate) }
+        PickField("Saat", time ?: "Saat seçin", enabled, Modifier.weight(1f)) {
+            val start = time?.let(LocalTime::parse) ?: LocalTime.NOON
+            TimePickerDialog(context, { _, hour, minute -> onTime(LocalTime.of(hour, minute).toString()) }, start.hour, start.minute, true).show()
+        }
+    }
+}
+
 /** Yeni kayıt ekleme veya kullanıcının kendi girdiği kaydı düzeltme ve silme. */
 @Composable
 internal fun EntryForm(model: DayViewModel, draft: EntryDraft, modifier: Modifier) {
     var asking by remember { mutableStateOf(false) }
     val enabled = !model.busy
-    val context = LocalContext.current
 
     BackHandler(onBack = model::closeDraft)
     FormPage(modifier, if (draft.editing) "Kaydı düzelt" else "Kayıt ekle", enabled, model::closeDraft, actions = {
@@ -211,20 +232,7 @@ internal fun EntryForm(model: DayViewModel, draft: EntryDraft, modifier: Modifie
                 model.change(draft.copy(units = it))
             }
         }
-        FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
-            PickField("Tarih", formatFieldDate(draft.date), enabled, Modifier.weight(1f)) {
-                val date = LocalDate.parse(draft.date)
-                DatePickerDialog(context, { _, year, month, day ->
-                    model.change(draft.copy(date = LocalDate.of(year, month + 1, day).toString()))
-                }, date.year, date.monthValue - 1, date.dayOfMonth).show()
-            }
-            PickField("Saat", draft.time ?: "Saat seçin", enabled, Modifier.weight(1f)) {
-                val time = draft.time?.let(LocalTime::parse) ?: LocalTime.NOON
-                TimePickerDialog(context, { _, hour, minute ->
-                    model.change(draft.copy(time = LocalTime.of(hour, minute).toString()))
-                }, time.hour, time.minute, true).show()
-            }
-        }
+        WhenFields(draft.date, draft.time, enabled, { model.change(draft.copy(date = it)) }) { model.change(draft.copy(time = it)) }
         if (draft.editing) SecondButton("Kaydı sil", enabled) { asking = true }
     }
     if (asking) AlertDialog(

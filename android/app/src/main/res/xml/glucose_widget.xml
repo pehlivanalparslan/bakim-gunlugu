@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Yenilemeyi LiveService yapar; yarım saatlik süre yalnız hizmet durdurulduğunda eski değeri işaretlemek içindir. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="140dp" android:minHeight="64dp" android:minResizeWidth="110dp" android:minResizeHeight="56dp"
+    android:targetCellWidth="3" android:targetCellHeight="1" android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="1800000" android:widgetCategory="home_screen|keyguard"
+    android:initialLayout="@layout/widget_glucose" android:previewLayout="@layout/widget_glucose"
+    android:description="@string/widget_description" />
