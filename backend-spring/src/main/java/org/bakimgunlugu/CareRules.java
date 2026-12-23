@@ -78,8 +78,44 @@ public final class CareRules {
         return disagree ? base.merged("conflict", null, others) : base.merged(base.verification(), base.deliveredUnits(), others);
     }
 
-    /** Teslim toplamına girecek miktar; girmiyorsa null. */
-    public static Double countedUnits(Event e) {
+    /** Bitişi bilinen bazal dilim; gece yarısını aşarsa iki güne de aittir. */
+    private static boolean isSegment(Event e) {
+        return "insulin".equals(e.type()) && "basal".equals(e.delivery()) && e.endsAt() != null
+                && instant(e.endsAt()).isAfter(instant(e.effectiveAt()));
+    }
+
+    /** O gün başlayan kayıtlar ve önceki günden o güne sarkan bazal dilimler. */
+    public static List<Event> eventsOf(List<Event> events, LocalDate day) {
+        var dayStart = day.atStartOfDay().toInstant(TURKEY);
+        return events.stream().filter(e -> day(e.effectiveAt()).equals(day)
+                || isSegment(e) && day(e.effectiveAt()).isBefore(day) && instant(e.endsAt()).isAfter(dayStart)).toList();
+    }
+
+    /** Kaydın o günün teslim toplamına girecek miktarı; girmiyorsa null. */
+    public static Double countedUnits(Event e, LocalDate day) {
+        var milli = countedMilli(e, day);
+        return milli == null ? null : milli / 1000.0;
+    }
+
+    /** Kayan nokta hatasını önlemek için binde bir ünite olarak hesaplanır. */
+    private static Long countedMilli(Event e, LocalDate day) {
+        var units = verifiedUnits(e);
+        if (units == null) return null;
+        var milli = Math.round(units * 1000);
+        if (!isSegment(e)) return milli;
+        // Dilim boyunca hız sabit sayılır. İki kümülatif değerin farkı alındığı için günlerin payları tam miktarı verir.
+        var dayStart = day.atStartOfDay().toInstant(TURKEY);
+        return deliveredBy(e, milli, dayStart.plus(Duration.ofDays(1))) - deliveredBy(e, milli, dayStart);
+    }
+
+    private static long deliveredBy(Event e, long milli, Instant until) {
+        var start = instant(e.effectiveAt());
+        var length = Duration.between(start, instant(e.endsAt())).toMillis();
+        var elapsed = Math.clamp(Duration.between(start, until).toMillis(), 0L, length);
+        return (2 * milli * elapsed + length) / (2 * length);
+    }
+
+    private static Double verifiedUnits(Event e) {
         if (!"insulin".equals(e.type()) || !"verified".equals(e.verification())) return null;
         if (!"completed".equals(e.status()) && !"partial".equals(e.status())) return null;
         return e.deliveredUnits();
@@ -88,7 +124,6 @@ public final class CareRules {
     public static Summary summarize(List<Event> dayEvents, LocalDate day, Instant now) {
         var dayStart = day.atStartOfDay().toInstant(TURKEY);
         var dayEnd = dayStart.plus(Duration.ofDays(1));
-        // Kayan nokta hatasını önlemek için binde bir ünite olarak toplanır.
         var milli = new LinkedHashMap<String, Long>();
         var covered = new ArrayList<Instant[]>();
         int pending = 0, unknown = 0, conflict = 0, insulin = 0;
@@ -97,13 +132,13 @@ public final class CareRules {
         for (var e : dayEvents) {
             if (!"insulin".equals(e.type())) continue;
             insulin++;
-            var units = countedUnits(e);
+            var units = countedMilli(e, day);
             var basal = "basal".equals(e.delivery()) && e.endsAt() != null;
             if ("conflict".equals(e.verification())) conflict++;
             else if ("started".equals(e.status())) pending++;
             else if (("completed".equals(e.status()) || "partial".equals(e.status())) && units == null) unknown++;
-            if (units == null || (basal && instant(e.endsAt()).isAfter(dayEnd))) continue;
-            milli.merge(e.delivery(), Math.round(units * 1000), Long::sum);
+            if (units == null) continue;
+            milli.merge(e.delivery(), units, Long::sum);
             if ("bolus".equals(e.delivery())) lastBolusId = e.id();
             if (basal) covered.add(new Instant[] {instant(e.effectiveAt()), instant(e.endsAt())});
         }

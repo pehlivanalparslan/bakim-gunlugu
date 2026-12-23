@@ -37,9 +37,9 @@ public class DayController {
         } catch (DateTimeParseException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Gün YYYY-MM-DD biçiminde olmalı");
         }
-        var ofDay = events.stream().filter(e -> CareRules.day(e.effectiveAt()).equals(date)).toList();
+        var ofDay = CareRules.eventsOf(events, date);
         var summary = CareRules.summarize(ofDay, date, CareRules.instant(NOW));
         return new DayView(date.toString(), today.toString(), NOW, summary,
-                ofDay.stream().map(e -> e.counted(CareRules.countedUnits(e))).toList());
+                ofDay.stream().map(e -> e.counted(CareRules.countedUnits(e, date))).toList());
     }
 }

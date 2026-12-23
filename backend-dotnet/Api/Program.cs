@@ -21,9 +21,9 @@ app.MapGet("/api/v1/days/{day}", (string day) =>
     var date = today;
     if (day != "today" && !DateOnly.TryParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
         return Results.Problem("Gün YYYY-MM-DD biçiminde olmalı", statusCode: StatusCodes.Status400BadRequest);
-    var ofDay = events.Where(e => CareRules.Day(e.EffectiveAt) == date).ToList();
+    var ofDay = CareRules.EventsOf(events, date);
     var summary = CareRules.Summarize(ofDay, date, CareRules.Instant(Now));
-    var view = ofDay.Select(e => e with { CountedUnits = CareRules.CountedUnits(e) }).ToList();
+    var view = ofDay.Select(e => e with { CountedUnits = CareRules.CountedUnits(e, date) }).ToList();
     return Results.Ok(new DayView(date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), Now, summary, view));
 });

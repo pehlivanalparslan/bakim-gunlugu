@@ -26,7 +26,7 @@ components:
         today: { type: string, format: date }
         now: { type: string, format: date-time, description: Sabit örnek saat }
         summary: { $ref: "#/components/schemas/Summary" }
-        events: { type: array, description: "effectiveAt, sonra id sırasında", items: { $ref: "#/components/schemas/Event" } }
+        events: { type: array, description: "effectiveAt, sonra id sırasında. Gece yarısını aşan bazal dilim iki günde de bulunur.", items: { $ref: "#/components/schemas/Event" } }
     Summary:
       type: object
       required: [gaps]
@@ -70,7 +70,7 @@ components:
         status: { enum: [recommended, started, completed, partial, cancelled] }
         requestedUnits: { type: number }
         deliveredUnits: { type: number }
-        countedUnits: { type: number, description: Yalnız teslim toplamına giren kayıtlarda bulunur }
+        countedUnits: { type: number, description: "Yalnız teslim toplamına giren kayıtlarda bulunur. Gece yarısını aşan bazal dilimde süreyle orantılı olarak o güne düşen paydır; günlerin payları deliveredUnits eder." }
         rateUnitsPerHour: { type: number }
         endsAt: { type: string, format: date-time }
         pumpEvent: { type: object, properties: { pumpId: { type: string }, sequence: { type: integer } } }

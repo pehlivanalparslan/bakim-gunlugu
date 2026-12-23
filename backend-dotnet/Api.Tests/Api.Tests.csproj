@@ -14,5 +14,6 @@
   <ItemGroup>
     <ProjectReference Include="../Api/Api.csproj" />
     <None Include="../../contract/expected/*.json" Link="expected/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../contract/midnight-basal-cases.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

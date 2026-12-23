@@ -62,15 +62,46 @@ public static class CareRules
             : chosen with { MergedFrom = others };
     }
 
-    /// <summary>Teslim toplamına girecek miktar; girmiyorsa null.</summary>
-    public static double? CountedUnits(Event e) =>
+    /// <summary>Bitişi bilinen bazal dilim; gece yarısını aşarsa iki güne de aittir.</summary>
+    private static bool IsSegment(Event e) =>
+        e is { Type: "insulin", Delivery: "basal", EndsAt: not null } && Instant(e.EndsAt) > Instant(e.EffectiveAt);
+
+    private static DateTimeOffset StartOf(DateOnly day) => new(day.ToDateTime(TimeOnly.MinValue), Turkey);
+
+    /// <summary>O gün başlayan kayıtlar ve önceki günden o güne sarkan bazal dilimler.</summary>
+    public static List<Event> EventsOf(IEnumerable<Event> events, DateOnly day) =>
+        [.. events.Where(e => Day(e.EffectiveAt) == day
+            || (IsSegment(e) && Day(e.EffectiveAt) < day && Instant(e.EndsAt!) > StartOf(day)))];
+
+    /// <summary>Kaydın o günün teslim toplamına girecek miktarı; girmiyorsa null.</summary>
+    public static double? CountedUnits(Event e, DateOnly day) => CountedMilli(e, day) / 1000.0;
+
+    /// <summary>Kayan nokta hatasını önlemek için binde bir ünite olarak hesaplanır.</summary>
+    private static long? CountedMilli(Event e, DateOnly day)
+    {
+        if (VerifiedUnits(e) is not { } units) return null;
+        var milli = (long)Math.Round(units * 1000);
+        if (!IsSegment(e)) return milli;
+        // Dilim boyunca hız sabit sayılır. İki kümülatif değerin farkı alındığı için günlerin payları tam miktarı verir.
+        var dayStart = StartOf(day);
+        return DeliveredBy(e, milli, dayStart.AddDays(1)) - DeliveredBy(e, milli, dayStart);
+    }
+
+    private static long DeliveredBy(Event e, long milli, DateTimeOffset until)
+    {
+        var start = Instant(e.EffectiveAt);
+        var length = (long)(Instant(e.EndsAt!) - start).TotalMilliseconds;
+        var elapsed = Math.Clamp((long)(until - start).TotalMilliseconds, 0L, length);
+        return (2 * milli * elapsed + length) / (2 * length);
+    }
+
+    private static double? VerifiedUnits(Event e) =>
         e is { Type: "insulin", Verification: "verified", Status: "completed" or "partial" } ? e.DeliveredUnits : null;
 
     public static Summary Summarize(IEnumerable<Event> dayEvents, DateOnly day, DateTimeOffset now)
     {
-        var dayStart = new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), Turkey);
+        var dayStart = StartOf(day);
         var dayEnd = dayStart.AddDays(1);
-        // Kayan nokta hatasını önlemek için binde bir ünite olarak toplanır.
         var milli = new Dictionary<string, long>();
         var covered = new List<(DateTimeOffset From, DateTimeOffset To)>();
         int pending = 0, unknown = 0, conflict = 0, insulin = 0;
@@ -79,13 +110,13 @@ public static class CareRules
         foreach (var e in dayEvents.Where(e => e.Type == "insulin"))
         {
             insulin++;
-            var units = CountedUnits(e);
+            var units = CountedMilli(e, day);
             var basal = e.Delivery == "basal" && e.EndsAt is not null;
             if (e.Verification == "conflict") conflict++;
             else if (e.Status == "started") pending++;
             else if (e.Status is "completed" or "partial" && units is null) unknown++;
-            if (units is null || (basal && Instant(e.EndsAt!) > dayEnd)) continue;
-            milli[e.Delivery!] = milli.GetValueOrDefault(e.Delivery!) + (long)Math.Round(units.Value * 1000);
+            if (units is null) continue;
+            milli[e.Delivery!] = milli.GetValueOrDefault(e.Delivery!) + units.Value;
             if (e.Delivery == "bolus") lastBolusId = e.Id;
             if (basal) covered.Add((Instant(e.EffectiveAt), Instant(e.EndsAt!)));
         }

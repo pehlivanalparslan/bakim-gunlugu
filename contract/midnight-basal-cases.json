@@ -1,0 +1,41 @@
+[
+ {"name":"payları süreyle orantılı bölünür",
+  "events":[
+   {"type":"insulin","id":"a","sourceEventId":"a","source":{"kind":"pump","name":"Örnek pompa"},"effectiveAt":"2026-12-21T23:00:00+03:00","receivedAt":"2026-12-22T00:30:00+03:00","verification":"verified","delivery":"basal","status":"completed","unit":"U","endsAt":"2026-12-22T00:30:00+03:00","deliveredUnits":0.7}],
+  "expected":[
+   {"day":"2026-12-21","basal":0.467,"counted":{"a":0.467},"gaps":["BASAL_HOLE"]},
+   {"day":"2026-12-22","basal":0.233,"counted":{"a":0.233},"gaps":["BASAL_HOLE"]}]},
+ {"name":"kesintisiz bazalda boşluk görünmez",
+  "events":[
+   {"type":"insulin","id":"a","sourceEventId":"a","source":{"kind":"pump","name":"Örnek pompa"},"effectiveAt":"2026-12-21T00:00:00+03:00","receivedAt":"2026-12-21T23:00:00+03:00","verification":"verified","delivery":"basal","status":"completed","unit":"U","endsAt":"2026-12-21T23:00:00+03:00","deliveredUnits":16.1},
+   {"type":"insulin","id":"b","sourceEventId":"b","source":{"kind":"pump","name":"Örnek pompa"},"effectiveAt":"2026-12-21T23:00:00+03:00","receivedAt":"2026-12-22T01:00:00+03:00","verification":"verified","delivery":"basal","status":"completed","unit":"U","endsAt":"2026-12-22T01:00:00+03:00","deliveredUnits":1.4},
+   {"type":"insulin","id":"c","sourceEventId":"c","source":{"kind":"pump","name":"Örnek pompa"},"effectiveAt":"2026-12-22T01:00:00+03:00","receivedAt":"2026-12-23T00:00:00+03:00","verification":"verified","delivery":"basal","status":"completed","unit":"U","endsAt":"2026-12-23T00:00:00+03:00","deliveredUnits":16.1}],
+  "expected":[
+   {"day":"2026-12-21","basal":16.8,"counted":{"a":16.1,"b":0.7},"gaps":[]},
+   {"day":"2026-12-22","basal":16.8,"counted":{"b":0.7,"c":16.1},"gaps":[]}]},
+ {"name":"tam gece yarısı biten dilim ertesi güne geçmez",
+  "events":[
+   {"type":"insulin","id":"a","sourceEventId":"a","source":{"kind":"pump","name":"Örnek pompa"},"effectiveAt":"2026-12-21T23:00:00+03:00","receivedAt":"2026-12-22T00:00:00+03:00","verification":"verified","delivery":"basal","status":"completed","unit":"U","endsAt":"2026-12-22T00:00:00+03:00","deliveredUnits":0.7}],
+  "expected":[
+   {"day":"2026-12-21","basal":0.7,"counted":{"a":0.7},"gaps":["BASAL_HOLE"]},
+   {"day":"2026-12-22","counted":{},"gaps":[]}]},
+ {"name":"miktarı bilinmeyen dilim iki günde de eksik görünür",
+  "events":[
+   {"type":"insulin","id":"a","sourceEventId":"a","source":{"kind":"pump","name":"Örnek pompa"},"effectiveAt":"2026-12-21T23:00:00+03:00","receivedAt":"2026-12-22T00:30:00+03:00","verification":"verified","delivery":"basal","status":"completed","unit":"U","endsAt":"2026-12-22T00:30:00+03:00"}],
+  "expected":[
+   {"day":"2026-12-21","counted":{"a":null},"gaps":["UNKNOWN_AMOUNT","BASAL_HOLE"]},
+   {"day":"2026-12-22","counted":{"a":null},"gaps":["UNKNOWN_AMOUNT","BASAL_HOLE"]}]},
+ {"name":"iki gece yarısını aşan dilim üç güne bölünür",
+  "events":[
+   {"type":"insulin","id":"a","sourceEventId":"a","source":{"kind":"pump","name":"Örnek pompa"},"effectiveAt":"2026-12-21T18:00:00+03:00","receivedAt":"2026-12-23T06:00:00+03:00","verification":"verified","delivery":"basal","status":"completed","unit":"U","endsAt":"2026-12-23T06:00:00+03:00","deliveredUnits":3.6}],
+  "expected":[
+   {"day":"2026-12-21","basal":0.6,"counted":{"a":0.6},"gaps":["BASAL_HOLE"]},
+   {"day":"2026-12-22","basal":2.4,"counted":{"a":2.4},"gaps":[]},
+   {"day":"2026-12-23","basal":0.6,"counted":{"a":0.6},"gaps":["BASAL_HOLE"]}]},
+ {"name":"gün sınırı Türkiye saatine göredir",
+  "events":[
+   {"type":"insulin","id":"a","sourceEventId":"a","source":{"kind":"pump","name":"Örnek pompa"},"effectiveAt":"2026-12-21T20:30:00Z","receivedAt":"2026-12-21T21:30:00Z","verification":"verified","delivery":"basal","status":"completed","unit":"U","endsAt":"2026-12-21T21:30:00Z","deliveredUnits":0.6}],
+  "expected":[
+   {"day":"2026-12-21","basal":0.3,"counted":{"a":0.3},"gaps":["BASAL_HOLE"]},
+   {"day":"2026-12-22","basal":0.3,"counted":{"a":0.3},"gaps":["BASAL_HOLE"]}]}
+]
