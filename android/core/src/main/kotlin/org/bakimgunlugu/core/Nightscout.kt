@@ -4,10 +4,16 @@ import java.net.URI
 import java.net.URISyntaxException
 import java.net.URLEncoder
 import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 
 /** [token], Nightscout yönetim ekranında açılan erişim anahtarıdır; herkese açık sitede gerekmez. */
 @Serializable
@@ -35,18 +41,35 @@ data class NightscoutLogin internal constructor(internal val site: String, inter
 }
 
 /** Nightscout'un belgelenmiş REST API'si (v1), yalnız okuma. */
-internal class NightscoutClient(private val login: NightscoutLogin, private val send: Transport = ::sendHttp) : GlucoseSource {
+internal class NightscoutClient(private val login: NightscoutLogin, private val send: Transport = ::sendHttp) : InsulinSource {
     override fun readings(minutes: Int): List<GlucoseReading> {
         val since = Instant.now().minusSeconds(minutes * 60L).toEpochMilli()
         // Bazı sensörler dakikada bir ölçer; count buna göredir.
+        return parseNightscout(get("entries/sgv.json?find%5Bdate%5D%5B%24gte%5D=$since&count=$minutes"))
+    }
+
+    override fun insulin(minutes: Int): InsulinLog {
+        val now = Instant.now()
+        val since = now.minusSeconds(minutes * 60L)
+        // Aralıktan önce başlayıp süren bazal da gelsin diye 12 saat geriden istenir.
+        val from = since.minusSeconds(12 * 3600).truncatedTo(ChronoUnit.SECONDS)
+        val body = get("treatments.json?find%5Bcreated_at%5D%5B%24gte%5D=${URLEncoder.encode(from.toString(), "UTF-8")}&count=$TREATMENT_LIMIT")
+        return parseTreatments(body, since, now, TREATMENT_LIMIT)
+    }
+
+    private fun get(path: String): String {
         val token = login.token?.let { "&token=" + URLEncoder.encode(it, "UTF-8") }.orEmpty()
-        val url = "${login.site}/api/v1/entries/sgv.json?find%5Bdate%5D%5B%24gte%5D=$since&count=$minutes$token"
-        val reply = send.perform(HttpRequest(url, mapOf("Accept" to "application/json")))
+        val reply = send.perform(HttpRequest("${login.site}/api/v1/$path$token", mapOf("Accept" to "application/json")))
         return when (reply.status) {
-            200 -> parseNightscout(reply.body)
+            200 -> reply.body
             401, 403 -> throw SourceException(SourceError.BAD_LOGIN)
             else -> serviceChanged()
         }
+    }
+
+    private companion object {
+        /** Tek yanıtta istenen en çok tedavi kaydı. 5 dakikada bir mikrobolus ve bazal günde yaklaşık 600 kayıttır. */
+        const val TREATMENT_LIMIT = 2000
     }
 }
 
@@ -61,4 +84,69 @@ internal fun parseNightscout(text: String): List<GlucoseReading> {
         .distinctBy { it.date }
         .map { GlucoseReading(Instant.ofEpochMilli(it.date.toLong()), it.sgv.roundToInt(), Trend.named(it.direction)) }
         .sortedBy { it.time }
+}
+
+/** Tedavi kaydı. Alanların çoğunu kaydı yazan uygulama seçer (Loop, AndroidAPS, elle giriş…), bu yüzden hepsi isteğe bağlıdır. */
+private class Treatment(private val fields: JsonObject) {
+    private fun text(key: String) = (fields[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    private fun flag(key: String) = (fields[key] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
+    // Bazı uygulamalar sayıyı metin olarak yazar.
+    private fun number(key: String) = (fields[key] as? JsonPrimitive)?.content?.toDoubleOrNull()?.takeIf { it.isFinite() }
+
+    val eventType = text("eventType").orEmpty()
+    val time = (text("created_at") ?: text("timestamp"))?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() }
+    // Aynı kayıt iki kez yüklenirse uygulamanın verdiği kimlik aynı kalır, Nightscout'unki değişir.
+    val id = text("syncIdentifier") ?: text("identifier") ?: text("_id") ?: "$eventType-${text("created_at").orEmpty()}"
+    // Nightscout v1 sıfırı saklamaz; eksik veya sıfır gelen miktar bu yüzden "bilinmiyor" sayılır.
+    val insulin = number("insulin")?.takeIf { it > 0 }
+    val programmed = number("programmed")
+    val rate = number("absolute") ?: number("rate")
+    val percent = number("percent")
+    val seconds = ((number("duration") ?: 0.0) * 60).toLong()
+    private val type = text("type")?.lowercase(Locale.ROOT)
+    val automatic = flag("automatic") == true || flag("isSMB") == true || type == "smb" || eventType == "SMB"
+    val extended = eventType == "Combo Bolus" || type == "square" || type == "dual"
+    val deleted = flag("isValid") == false
+    val enteredBy = text("enteredBy")?.ifEmpty { null }
+
+    val isSuspend = "Suspend" in eventType
+    val isResume = "Resume" in eventType
+    private val isTempBasal = "Temp Basal" in eventType
+    // Yalnız karbonhidrat içeren "Meal Bolus" bir öğün kaydıdır.
+    val isBolus = !isTempBasal && (insulin != null || programmed != null ||
+        ("Bolus" in eventType || eventType == "SMB") && (number("carbs") ?: 0.0) == 0.0)
+    val isInsulin = isBolus || isTempBasal || isSuspend || isResume
+}
+
+internal fun parseTreatments(text: String, since: Instant, now: Instant, limit: Int): InsulinLog {
+    val all = decodeOrNull(ListSerializer(JsonObject.serializer()), text) ?: serviceChanged()
+    val insulin = all.map(::Treatment).filter { !it.deleted && it.isInsulin }
+    val records = insulin.mapNotNull { record -> record.time?.let { it to record } }
+        // Henüz başlamamış kayıt gösterilmez; küçük saat farkına izin verilir.
+        .filter { (time) -> time <= now.plusSeconds(5 * 60) }
+        .sortedByDescending { it.first }
+        .distinctBy { it.second.id }
+
+    val boluses = records.filter { (time, record) -> record.isBolus && time >= since }.map { (time, it) ->
+        Bolus(it.id, time, it.insulin, it.programmed, it.automatic, it.extended, it.enteredBy)
+    }
+
+    val basals = mutableListOf<Basal>()
+    // Bir sonraki bazal olayının başlangıcı; yeni kayıt eskisinin yerine geçer.
+    var next: Instant? = null
+    for ((time, record) in records) {
+        if (record.isBolus) continue
+        val end = listOfNotNull(if (record.isSuspend) null else time.plusSeconds(record.seconds), next).minOrNull()
+        next = time
+        // Süresi sıfır olan kayıt, önceki geçici bazalı bitirir.
+        if (record.isResume || end != null && end <= maxOf(time, since)) continue
+        val rate = when {
+            record.isSuspend -> BasalRate.Suspended
+            record.rate != null -> BasalRate.UnitsPerHour(record.rate)
+            record.percent != null -> BasalRate.Percent(record.percent)
+            else -> BasalRate.Unknown
+        }
+        basals += Basal(record.id, time, end, rate)
+    }
+    return InsulinLog(boluses, basals, incomplete = all.size >= limit || insulin.any { it.time == null })
 }

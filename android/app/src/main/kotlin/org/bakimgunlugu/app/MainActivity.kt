@@ -69,7 +69,7 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel) {
     var tab by rememberSaveable { mutableStateOf(if (live.login != null) Tab.LIVE else Tab.DAILY) }
     val states = rememberSaveableStateHolder()
     // Form açıkken sekmeler gizlenir; klavyeye yer kalır.
-    val showTabs = if (tab == Tab.LIVE) !live.signingIn else !diary.formOpen
+    val showTabs = if (tab == Tab.LIVE) !live.signingIn && !live.showInsulin else !diary.formOpen
     Column {
         Box(Modifier.weight(1f).then(if (showTabs) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
             states.SaveableStateProvider(tab) { if (tab == Tab.LIVE) LiveScreen(live) else DailyScreen(diary) }

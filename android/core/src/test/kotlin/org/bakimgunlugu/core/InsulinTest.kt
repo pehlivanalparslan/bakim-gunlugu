@@ -1,0 +1,102 @@
+package org.bakimgunlugu.core
+
+import java.time.Instant
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** iOS'taki InsulinTests.swift ile aynı kayıtlar. */
+class InsulinTest {
+    private val now = Instant.parse("2026-12-23T12:00:00Z")
+
+    private fun log(json: String, limit: Int = 2000) = parseTreatments("[$json]", now.minusSeconds(86_400), now, limit)
+
+    @Test fun `bolusta verilen, istenen ve otomatik`() {
+        val result = log("""{"_id":"a","eventType":"Correction Bolus","created_at":"2026-12-23T11:00:00.000Z","insulin":1.8,"programmed":5,"enteredBy":"loop://iPhone","carbs":null},
+        {"_id":"b","eventType":"Correction Bolus","created_at":"2026-12-23T14:30:00+03:00","insulin":0.15,"programmed":0.15,"automatic":true},
+        {"_id":"c","eventType":"Correction Bolus","created_at":"2026-12-23T10:00:00Z","insulin":0.2,"type":"SMB","isSMB":true},
+        {"_id":"d","eventType":"Combo Bolus","created_at":"2026-12-23T09:00:00Z","insulin":"2.5"}
+        """)
+        assertEquals(listOf("b", "a", "c", "d"), result.boluses.map { it.id })
+        assertEquals(listOf("Otomatik bolus", "Bolus", "Otomatik bolus", "Yayma bolus"), result.boluses.map { it.title })
+        assertEquals(listOf("0,15 ünite", "1,8 ünite (5 ünite istenmişti)", "0,2 ünite", "2,5 ünite · yayılan kısım dahil olmayabilir"), result.boluses.map { it.amountText })
+        assertEquals("loop://iPhone", result.boluses[1].enteredBy)
+        assertTrue(!result.incomplete)
+    }
+
+    @Test fun `bilinmeyen miktar sıfır gösterilmez`() {
+        val result = log("""{"_id":"a","eventType":"Correction Bolus","created_at":"2026-12-23T11:00:00Z","insulin":null,"programmed":3},
+        {"_id":"b","eventType":"Bolus","created_at":"2026-12-23T10:00:00Z","insulin":0},
+        {"_id":"c","eventType":"Meal Bolus","created_at":"2026-12-23T09:00:00Z","insulin":null,"carbs":40},
+        {"_id":"d","eventType":"Note","created_at":"2026-12-23T08:00:00Z","insulin":null}
+        """)
+        assertEquals(listOf<Double?>(null, null), result.boluses.map { it.units })
+        assertEquals("Verilen miktar bilinmiyor (3 ünite istenmişti)", result.boluses[0].amountText)
+    }
+
+    @Test fun `silinen, tekrarlanan ve gelecekteki kayıt`() {
+        val result = log("""{"_id":"1","syncIdentifier":"x","eventType":"Bolus","created_at":"2026-12-23T11:00:00Z","insulin":1},
+        {"_id":"2","syncIdentifier":"x","eventType":"Bolus","created_at":"2026-12-23T11:00:00Z","insulin":1},
+        {"_id":"3","eventType":"Bolus","created_at":"2026-12-23T10:00:00Z","insulin":4,"isValid":false},
+        {"_id":"4","eventType":"Bolus","created_at":"2026-12-23T13:00:00Z","insulin":4},
+        {"_id":"5","eventType":"Bolus","created_at":"2026-12-22T11:59:00Z","insulin":4}
+        """)
+        assertEquals(listOf("x"), result.boluses.map { it.id })
+    }
+
+    @Test fun `yeni bazal eskisinin yerine geçer`() {
+        val result = log("""{"_id":"a","eventType":"Temp Basal","created_at":"2026-12-23T11:50:00Z","absolute":0,"duration":30},
+        {"_id":"b","eventType":"Temp Basal","created_at":"2026-12-23T11:30:00Z","rate":1.25,"duration":30},
+        {"_id":"c","eventType":"Temp Basal","created_at":"2026-12-23T10:00:00Z","percent":-50,"duration":30},
+        {"_id":"d","eventType":"Temp Basal","created_at":"2026-12-22T11:45:00Z","absolute":0.8,"duration":30},
+        {"_id":"e","eventType":"Temp Basal","created_at":"2026-12-22T11:00:00Z","absolute":0.8,"duration":30}
+        """)
+        assertEquals(listOf("a", "b", "c", "d"), result.basals.map { it.id })
+        assertEquals(listOf("0 ünite/saat", "1,25 ünite/saat", "programlı bazalın %50 kadarı", "0,8 ünite/saat"), result.basals.map { it.rate.text })
+        assertEquals(Instant.parse("2026-12-23T11:50:00Z"), result.basals[1].end)
+        assertEquals("a", result.currentBasal(now)?.id)
+        assertEquals(null, result.currentBasal(now.plusSeconds(20 * 60)))
+        assertTrue(result.boluses.isEmpty())
+    }
+
+    @Test fun `sıfır süreli kayıt ve pompa durdurma bazalı bitirir`() {
+        val cancelled = log("""{"_id":"a","eventType":"Temp Basal","created_at":"2026-12-23T11:55:00Z","duration":0},
+        {"_id":"b","eventType":"Temp Basal","created_at":"2026-12-23T11:40:00Z","absolute":2,"duration":60}
+        """)
+        assertEquals(null, cancelled.currentBasal(now))
+        assertEquals(listOf<Instant?>(Instant.parse("2026-12-23T11:55:00Z")), cancelled.basals.map { it.end })
+
+        val suspended = """{"_id":"b","eventType":"Suspend Pump","created_at":"2026-12-23T11:50:00Z"},
+        {"_id":"a","eventType":"Temp Basal","created_at":"2026-12-23T11:40:00Z","absolute":2,"duration":60}
+        """
+        assertEquals<BasalRate?>(BasalRate.Suspended, log(suspended).currentBasal(now)?.rate)
+        val resumed = log("""{"_id":"c","eventType":"Resume Pump","created_at":"2026-12-23T11:58:00Z"},""" + suspended)
+        assertEquals(null, resumed.currentBasal(now))
+        assertEquals(Instant.parse("2026-12-23T11:58:00Z"), resumed.basals.firstOrNull()?.end)
+    }
+
+    @Test fun `eksik liste belirtilir`() {
+        val bolus = """{"_id":"a","eventType":"Bolus","created_at":"2026-12-23T11:00:00Z","insulin":1}"""
+        assertTrue(log(bolus, limit = 1).incomplete)
+        val undated = log("""{"_id":"a","eventType":"Bolus","created_at":"dün","insulin":1}""")
+        assertTrue(undated.incomplete && undated.boluses.isEmpty())
+        assertSourceError(SourceError.SERVICE_CHANGED) { log("<") }
+    }
+
+    @Test fun `insülin isteği ve yetki`() {
+        val fake = Fake("[]" to 200, "" to 401)
+        val source = NightscoutClient(NightscoutLogin.parse("ornek.example", "okuma-1")!!, fake)
+        assertEquals(InsulinLog(emptyList(), emptyList(), incomplete = false), source.insulin(1440))
+        val url = fake.requests[0].url
+        assertTrue(url.startsWith("https://ornek.example/api/v1/treatments.json?find%5Bcreated_at%5D%5B%24gte%5D="))
+        assertTrue(url.endsWith("&count=2000&token=okuma-1"))
+        assertEquals(null, fake.requests[0].body)
+        assertSourceError(SourceError.BAD_LOGIN) { source.insulin(1440) }
+    }
+
+    @Test fun `yalnız Nightscout insülin verir`() {
+        assertTrue(NightscoutLogin.parse("ornek.example", "")!!.makeSource() is InsulinSource)
+        assertFalse(DexcomLogin("a", "b", DexcomRegion.OUTSIDE_US).makeSource() is InsulinSource)
+    }
+}
