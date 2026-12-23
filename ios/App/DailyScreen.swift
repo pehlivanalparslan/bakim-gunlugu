@@ -31,6 +31,21 @@ struct DailyScreen: View {
         .sheet(item: $open) { DetailSheet(item: $0) }
     }
 
+    private func previousButton(_ view: DayView) -> some View {
+        Button("‹ Önceki gün") { model.load(addDays(view.day, -1)) }
+    }
+
+    private func nextButton(_ view: DayView) -> some View {
+        Button("Sonraki gün ›") {
+            let next = addDays(view.day, 1)
+            model.load(next == view.today ? "today" : next)
+        }
+        .disabled(view.day == view.today)
+    }
+
+    /// Sistem başlıkları İngilizce kuralla büyütür ("TEYITLI"); yazıldığı gibi gösterilir.
+    private func header(_ title: String) -> some View { Text(title).textCase(nil) }
+
     private func day(_ view: DayView) -> some View {
         let isToday = view.day == view.today
         let readings = view.events.filter(\.isGlucose)
@@ -43,19 +58,22 @@ struct DailyScreen: View {
                 Text("Sentetik örnek veri. Örnek saat: \(formatDateTime(view.now)) (Türkiye). Tedavi önerisi vermez.")
                     .font(.footnote)
                 Text((isToday ? "Bugün · " : "") + formatDay(view.day)).font(.headline)
-                HStack {
-                    Button("‹ Önceki gün") { model.load(addDays(view.day, -1)) }
-                    Spacer()
-                    Button("Sonraki gün ›") {
-                        let next = addDays(view.day, 1)
-                        model.load(next == view.today ? "today" : next)
+                // Yazı büyüyünce kelimeler bölünmesin diye düğmeler alt alta geçer.
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        previousButton(view).fixedSize()
+                        Spacer()
+                        nextButton(view).fixedSize()
                     }
-                    .disabled(isToday)
+                    VStack(alignment: .leading) {
+                        previousButton(view)
+                        nextButton(view)
+                    }
                 }
                 .buttonStyle(.bordered)
             }
 
-            Section(isToday ? "Son glukoz" : "Günün son glukozu") {
+            Section {
                 if let last = readings.last, let value = last.value {
                     let age = ageMinutes(last.effectiveAt, now: view.now)
                     VStack(alignment: .leading) {
@@ -69,9 +87,11 @@ struct DailyScreen: View {
                 } else {
                     Text("Veri yok")
                 }
+            } header: {
+                header(isToday ? "Son glukoz" : "Günün son glukozu")
             }
 
-            Section("Teyitli insülin") {
+            Section {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(summary.total.map { formatUnits($0) } ?? "Veri yok").font(.title.bold())
                     if summary.total != nil {
@@ -90,13 +110,15 @@ struct DailyScreen: View {
                 }
                 .font(.footnote)
                 .accessibilityElement(children: .combine)
+            } header: {
+                header("Teyitli insülin")
             }
 
             Section {
                 GlucoseChart(readings: readings, day: view.day).id(view.day)
             }
 
-            Section("Zaman çizelgesi") {
+            Section {
                 Picker("Kayıt türü", selection: $filter) {
                     ForEach(Filter.allCases, id: \.self) { Text($0.rawValue) }
                 }
@@ -121,6 +143,8 @@ struct DailyScreen: View {
                     .accessibilityLabel(row.spoken)
                     .accessibilityHint("Kayıt ayrıntılarını açar")
                 }
+            } header: {
+                header("Zaman çizelgesi")
             }
         }
     }

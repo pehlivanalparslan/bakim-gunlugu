@@ -45,6 +45,13 @@ jobs:
           }
           shot ios large
           shot ios-buyuk-yazi accessibility-large
+          # Grafik ve zaman çizelgesi de görünsün diye büyük ekran.
+          xcrun simctl shutdown "$UDID"
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPad Pro"))] | last | .udid')
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" ios/build/Build/Products/Debug-iphonesimulator/BakimGunlugu.app
+          shot ipad large
       - uses: actions/upload-artifact@v7
         with:
           name: ios-ekran-goruntuleri
