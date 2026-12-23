@@ -9,6 +9,8 @@ final class DiaryUITests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         app = XCUIApplication()
+        // Sahte kaynak sunucusu (source-stub.py).
+        app.launchEnvironment["NIGHTSCOUT_URL"] = "http://localhost:8090"
         app.launch()
     }
 
@@ -107,13 +109,39 @@ final class DiaryUITests: XCTestCase {
         waitFor("Kayıt silindi.")
         XCTAssertFalse(row(containing: "Elle girilen bolus").exists)
 
+        // Canlı kaynaktaki ölçümler ve insülin kayıtları, kişi açınca günlüğe aktarılır.
+        app.buttons["Canlı"].tap()
+        tap(app.buttons["Kaynak seç"])
+        tap(row(containing: "Nightscout"))
+        write("ornek.example", in: app.textFields["Site adresi (https://…)"])
+        write("dogru", in: app.secureTextFields["Erişim anahtarı (gerekiyorsa)"])
+        tap(app.buttons["Bağlan"])
+        waitFor("141 mg/dL")
+        dismissPasswordOffer()
+        let saving = app.switches["Verileri kişisel günlüğe kaydet"].firstMatch
+        waitFor("Raporlar bu kayıtlardan çıkar")
+        for _ in 0..<20 where !saving.isHittable { app.swipeUp(velocity: .slow) }
+        // Dokunma, yazıya değil anahtarın kendisine gelsin.
+        saving.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        waitFor("Son kayıt ")
+        screenshot("gunluge-kaydet")
+
         // Şifre saklanmadı; uygulama yeniden açılınca sorulur.
         app.terminate()
         app.launch()
+        app.buttons["Günlük"].tap()
         write(password, in: app.secureTextFields["Günlüğün şifresi"])
         app.buttons["Giriş yap"].tap()
         waitFor("Kişisel günlük, saat")
         dismissPasswordOffer()
+        waitFor("Otomatik mikrobolus")
+        screenshot("aktarilan-insulin")
+        app.buttons["Canlı"].tap()
+        tap(row(containing: "Kaynağı değiştir"))
+        tap(app.buttons["Bağlantıyı kes"])
+        app.buttons["Kes ve girişi sil"].firstMatch.tap()
+        waitFor("Sensör bağlı değil")
+        app.buttons["Günlük"].tap()
         tap(app.buttons["Çıkış yap"])
         tap(app.buttons["Bağlantıyı kaldır"])
         app.buttons["Kaldır"].firstMatch.tap()

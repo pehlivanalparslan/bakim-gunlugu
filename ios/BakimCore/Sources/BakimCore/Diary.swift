@@ -15,6 +15,10 @@ public protocol Diary: Sendable {
     func saveEntry(id: String, _ entry: Entry) async throws
     func deleteEntry(id: String) async throws
     func setSeparate(id: String, otherId: String, separate: Bool) async throws
+    /// Aynı kaynak ve zamandaki ölçüm yinelenmez.
+    func saveGlucose(_ glucose: GlucoseUpload) async throws
+    /// Yinelenebilir; aynı liste ikinci kez gönderilince bir şey değişmez.
+    func savePumpEvents(_ events: PumpEvents) async throws
 }
 
 public struct DiaryError: Error, Equatable {
@@ -120,6 +124,16 @@ public final class DiaryClient: Diary {
     public func setSeparate(id: String, otherId: String, separate: Bool) async throws {
         let reply = try await send(separate ? "PUT" : "DELETE", ["insulin", id, "separate-from", otherId])
         guard reply.status == 204 else { throw failure(reply) }
+    }
+
+    public func saveGlucose(_ glucose: GlucoseUpload) async throws {
+        let reply = try await send("PUT", ["glucose"], body: JSONEncoder().encode(glucose))
+        guard reply.status == 204 else { throw failure(reply, prefix: "Ölçümler kaydedilmedi: ") }
+    }
+
+    public func savePumpEvents(_ events: PumpEvents) async throws {
+        let reply = try await send("PUT", ["pump-events"], body: JSONEncoder().encode(events))
+        guard reply.status == 204 else { throw failure(reply, prefix: "İnsülin kayıtları günlüğe aktarılamadı: ") }
     }
 
     private static let unexpected = "Sunucu beklenmeyen bir yanıt verdi."

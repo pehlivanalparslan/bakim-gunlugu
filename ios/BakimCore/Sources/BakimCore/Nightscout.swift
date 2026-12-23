@@ -48,16 +48,16 @@ final class NightscoutClient: InsulinSource {
         ]))
     }
 
-    func insulin(minutes: Int) async throws -> InsulinLog {
-        let now = Date.now
-        let since = now.addingTimeInterval(-Double(minutes) * 60)
-        // Aralıktan önce başlayıp süren bazal da gelsin diye 12 saat geriden istenir.
-        let from = ISO8601DateFormatter().string(from: since.addingTimeInterval(-12 * 3600))
+    func insulin(from: Date, to: Date) async throws -> InsulinLog {
+        // Aralıktan önce başlayıp süren bazal ve onu bitiren sonraki kayıt da gelsin diye iki yandan 12 saat fazla istenir.
+        let margin: TimeInterval = 12 * 3600
+        let formatter = ISO8601DateFormatter()
         let data = try await get("treatments.json", [
-            URLQueryItem(name: "find[created_at][$gte]", value: from),
+            URLQueryItem(name: "find[created_at][$gte]", value: formatter.string(from: from.addingTimeInterval(-margin))),
+            URLQueryItem(name: "find[created_at][$lte]", value: formatter.string(from: to.addingTimeInterval(margin))),
             URLQueryItem(name: "count", value: String(Self.treatmentLimit)),
         ])
-        return try parseTreatments(data, since: since, now: now, limit: Self.treatmentLimit)
+        return try parseTreatments(data, since: from, to: to, now: .now, limit: Self.treatmentLimit)
     }
 
     private func get(_ path: String, _ items: [URLQueryItem]) async throws -> Data {
@@ -148,7 +148,7 @@ private func parseISO(_ text: String) -> Date? {
     return formatter.date(from: text)
 }
 
-func parseTreatments(_ data: Data, since: Date, now: Date, limit: Int) throws -> InsulinLog {
+func parseTreatments(_ data: Data, since: Date, to: Date, now: Date, limit: Int) throws -> InsulinLog {
     guard let all = try? JSONDecoder().decode([Treatment].self, from: data) else { throw SourceError.serviceChanged }
     let insulinRecords = all.filter { !$0.deleted && ($0.isBolus || $0.isTempBasal || $0.isSuspend || $0.isResume) }
     var ids = Set<String>()
@@ -182,5 +182,5 @@ func parseTreatments(_ data: Data, since: Date, now: Date, limit: Int) throws ->
         basals.append(Basal(id: record.id, start: time, end: end, rate: rate))
     }
     return InsulinLog(boluses: boluses, basals: basals,
-                      incomplete: all.count >= limit || insulinRecords.contains { $0.time == nil })
+                      incomplete: all.count >= limit || insulinRecords.contains { $0.time == nil }, from: since, to: to)
 }

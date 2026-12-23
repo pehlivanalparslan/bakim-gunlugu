@@ -125,7 +125,7 @@ public enum SourceError: String, Error, Codable, Sendable {
     }
 }
 
-public struct GlucoseReading: Codable, Equatable, Sendable {
+public struct GlucoseReading: Codable, Hashable, Sendable {
     public enum Trend: String, Codable, Sendable {
         case doubleUp, up, slightUp, flat, slightDown, down, doubleDown
 

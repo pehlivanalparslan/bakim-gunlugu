@@ -27,9 +27,10 @@ struct KeychainItem<Value: Codable> {
         guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else { throw Failure() }
     }
 
-    func update(_ value: Value) {
-        guard let data = try? JSONEncoder().encode(value) else { return }
-        SecItemUpdate(query as CFDictionary, [kSecValueData: data] as CFDictionary)
+    @discardableResult
+    func update(_ value: Value) -> Bool {
+        guard let data = try? JSONEncoder().encode(value) else { return false }
+        return SecItemUpdate(query as CFDictionary, [kSecValueData: data] as CFDictionary) == errSecSuccess
     }
 
     func delete() throws {
@@ -51,9 +52,10 @@ enum CredentialStore {
     static func delete() throws { try item.delete() }
 
     /// Yalnız kayıt hâlâ aynı girişe aitse değiştirir; silinen veya değişen girişi geri getirmez.
-    static func update(_ login: SourceLogin, _ change: (inout SavedSource) -> Void) {
-        guard var saved = load(), saved.login == login else { return }
+    @discardableResult
+    static func update(_ login: SourceLogin, _ change: (inout SavedSource) -> Void) -> Bool {
+        guard var saved = load(), saved.login == login else { return false }
         change(&saved)
-        item.update(saved)
+        return item.update(saved)
     }
 }

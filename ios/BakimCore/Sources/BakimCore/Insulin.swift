@@ -4,9 +4,9 @@ import Foundation
 
 /// İnsülin kaydı da verebilen kaynaklar bunu ayrıca uygular; uygulamayan kaynakta ekranda insülin bölümü olmaz.
 public protocol InsulinSource: GlucoseSource {
-    /// Son `minutes` dakikanın kayıtları. Her seferinde bütün aralık yeniden okunur; böylece kaynakta
+    /// `from` ile `to` arasının kayıtları. Son 24 saat her seferinde baştan okunur; böylece kaynakta
     /// sonradan düzeltilen veya silinen kayıt burada da düzelir.
-    func insulin(minutes: Int) async throws -> InsulinLog
+    func insulin(from: Date, to: Date) async throws -> InsulinLog
 }
 
 public struct InsulinLog: Equatable, Sendable {
@@ -16,6 +16,9 @@ public struct InsulinLog: Equatable, Sendable {
     public let basals: [Basal]
     /// Kaynak bütün kayıtları göndermedi veya bazıları okunamadı.
     public let incomplete: Bool
+    /// İstenen aralık. Sınırdaki bazal için aralığın biraz dışından kayıt da bulunabilir.
+    public let from: Date
+    public let to: Date
 
     /// `now` anında süren geçici bazal veya pompa durdurması.
     public func currentBasal(now: Date) -> Basal? {

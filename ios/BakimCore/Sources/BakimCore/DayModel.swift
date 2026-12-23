@@ -129,6 +129,16 @@ public final class DayModel {
         }
     }
 
+    /// Kayıt aktarma gibi günlük ekranı dışındaki istekler. Oturum kapandıysa giriş istenir ve hata yine fırlatılır.
+    public func request<Value: Sendable>(_ action: @Sendable (any Diary) async throws -> Value) async throws -> Value {
+        do {
+            return try await ask(action)
+        } catch let error as DiaryError {
+            if !Task.isCancelled { _ = handleSignedOut(error) }
+            throw error
+        }
+    }
+
     // MARK: Bağlantı
 
     /// Hata giriş gerektiriyorsa giriş formuna geçer.

@@ -13,6 +13,8 @@ private struct RootView: View {
     fileprivate enum Tab { case live, daily }
     @State private var live: LiveModel
     @State private var day: DayModel
+    @State private var export: DiaryExport
+    @Environment(\.scenePhase) private var scenePhase
     @State private var tab: Tab
 
     init() {
@@ -20,7 +22,9 @@ private struct RootView: View {
         _live = State(initialValue: model)
         // Simülatörden geliştirme bilgisayarındaki örnek arka uç. Şema ortam değişkeni API_URL ile değiştirilir.
         let sample = URL(string: ProcessInfo.processInfo.environment["API_URL"] ?? "http://localhost:8080")!
-        _day = State(initialValue: DayModel(store: DiaryKeychain(), sample: DiaryClient(baseURL: sample)))
+        let diary = DayModel(store: DiaryKeychain(), sample: DiaryClient(baseURL: sample))
+        _day = State(initialValue: diary)
+        _export = State(initialValue: DiaryExport(diary: diary))
         _tab = State(initialValue: model.signedIn ? .live : .daily)
     }
 
@@ -28,7 +32,7 @@ private struct RootView: View {
         VStack(spacing: 0) {
             // Sistemin sekme çubuğu ortada "+" düğmesine izin vermez; yerini TabBar alır.
             TabView(selection: $tab) {
-                LiveScreen(model: live).toolbar(.hidden, for: .tabBar).tag(Tab.live)
+                LiveScreen(model: live, export: export).toolbar(.hidden, for: .tabBar).tag(Tab.live)
                 DailyScreen(model: day).toolbar(.hidden, for: .tabBar).tag(Tab.daily)
             }
             TabBar(tab: $tab, add: add)
@@ -37,12 +41,36 @@ private struct RootView: View {
         .background(Palette.background)
         .tint(Palette.accent)
         .task { day.load("today") }
+        .task(id: exportKey(live.readings.last?.time)) {
+            guard scenePhase == .active, let source = live.client, let login = live.login else { return }
+            await export.sendGlucose(live.readings, from: source, login, live.export) { live.updateExport(login, $0) }
+        }
+        .task(id: exportKey(live.insulinReadAt)) {
+            guard scenePhase == .active, let source = live.client as? any InsulinSource, let login = live.login,
+                  let insulin = live.insulin else { return }
+            await export.sendInsulin(insulin, from: source, login, live.export) { live.updateExport(login, $0) }
+        }
         .sheet(isPresented: Binding { day.connecting } set: { if !$0 { day.closeConnect() } }) {
             DiarySignIn(model: day, connecting: true)
         }
         .sheet(item: Binding { day.draft } set: { if $0 == nil { day.closeDraft() } }) { draft in
             EntryForm(model: day, opened: draft) { tab = .daily }
         }
+    }
+
+    /// Yeni veri gelince, kaydetme açılınca, günlüğe girilince veya uygulama öne gelince aktarım yeniden başlar.
+    private struct ExportKey: Equatable {
+        let data: Date?
+        let connection: Int
+        let on: Bool
+        let diary: DiaryLogin?
+        let signedOut: Bool
+        let active: Bool
+    }
+
+    private func exportKey(_ data: Date?) -> ExportKey {
+        ExportKey(data: data, connection: live.connection, on: live.export.on, diary: day.login, signedOut: day.signedOut,
+                  active: scenePhase == .active)
     }
 
     /// Kayıt eklenemiyorsa nedeni Günlük sekmesinde yazar: giriş gerekir veya gün alınamamıştır.

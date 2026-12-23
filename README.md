@@ -54,9 +54,9 @@ dağılım, önceki dönemle karşılaştırma ve öneriler. Hedef aralık deği
   ölçüm aralığı ölçülmemiş sayılır. Parmak ucu ölçümleri rapora katılmaz.
 - Öneriler kurallarla çıkar (`Advice.java`): son 14 günde aynı saatlerde tekrarlayan düşük ve yüksekler. Düşükler önce
   gelir; düşük görülen saatte insülini artırma yönünde öneri verilmez.
-- Ölçümler `PUT /api/v1/glucose` ile gelir ve günlükteki diğer kayıtlar gibi şifreli saklanır. Android bunları "Canlı" sekmesindeki
+- Ölçümler `PUT /api/v1/glucose` ile gelir ve günlükteki diğer kayıtlar gibi şifreli saklanır. Telefon uygulamaları bunları "Canlı" sekmesindeki
   "Verileri kişisel günlüğe kaydet" açıkken, uygulama açık ve bilgisayar aynı ağdayken gönderir. Kaynaklar yalnız son 12–24 saati
-  verdiği için uygulama günde en az iki kez açılmalıdır; Nightscout'tan son 90 gün bir kez alınır. iOS uygulaması henüz göndermiyor.
+  verdiği için uygulama günde en az iki kez açılmalıdır; Nightscout'tan son 90 gün bir kez alınır.
 - Örnek kipte yaklaşık altı aylık sentetik geçmiş vardır.
 
 ### Telefondan kişisel günlük

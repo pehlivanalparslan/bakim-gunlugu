@@ -9,6 +9,8 @@ private let signedOut = DiaryError("Oturum kapandı. Yeniden giriş yapın.", .s
 private actor Server {
     var entries: [String: Entry] = [:]
     var sessions: Set<UUID> = []
+    var pumpEvents: [PumpEvents] = []
+    var glucose: [GlucoseUpload] = []
     var password = BakimCoreTests.password
     var signIns = 0
     var loseReply = false
@@ -59,6 +61,16 @@ private actor Server {
         if loseReply { throw DiaryError("Kaydedildiği doğrulanamadı.") }
     }
 
+    func save(_ session: UUID, _ upload: GlucoseUpload) throws {
+        try check(session)
+        glucose.append(upload)
+    }
+
+    func save(_ session: UUID, _ events: PumpEvents) throws {
+        try check(session)
+        pumpEvents.append(events)
+    }
+
     func delete(_ session: UUID, _ id: String) throws {
         try check(session)
         entries[id] = nil
@@ -74,6 +86,8 @@ private struct FakeDiary: Diary {
     func saveEntry(id entry: String, _ value: Entry) async throws { try await server.save(id, entry, value) }
     func deleteEntry(id entry: String) async throws { try await server.delete(id, entry) }
     func setSeparate(id: String, otherId: String, separate: Bool) async throws {}
+    func saveGlucose(_ glucose: GlucoseUpload) async throws { try await server.save(id, glucose) }
+    func savePumpEvents(_ events: PumpEvents) async throws { try await server.save(id, events) }
 }
 
 private final class MemoryStore: DiaryStore {
@@ -272,5 +286,113 @@ private final class Phone {
         phone.clock = date("2030-01-01T00:00:00Z")
         model.add(today: true)
         #expect(model.draft?.date == "2026-12-23" && model.draft?.time == "18:30")
+    }
+}
+
+/// Her gün için bir bolus verir; `broken` ile başlayan günde liste eksiktir. Eski ölçümler dakikada birdir.
+private final class FakeSource: InsulinSource {
+    let to: Date
+    let broken: Date?
+    init(to: Date, broken: Date? = nil) {
+        self.to = to
+        self.broken = broken
+    }
+    func readings(minutes: Int) async throws -> [GlucoseReading] {
+        (1...4500).reversed().map { GlucoseReading(time: to.addingTimeInterval(-60.0 * Double($0)), mgdl: $0 == 1 ? 700 : 120, trend: nil) }
+    }
+    func insulin(from: Date, to: Date) async throws -> InsulinLog {
+        let bolus = Bolus(id: "\(from)", time: from, units: 1, requested: nil, automatic: false, extended: false, enteredBy: nil)
+        return InsulinLog(boluses: [bolus], basals: [], incomplete: from == broken, from: from, to: to)
+    }
+}
+
+@MainActor struct DiaryExportTests {
+    private let phone = Phone()
+    private let day: TimeInterval = 86_400
+    private let nightscout = SourceLogin.nightscout(NightscoutLogin(site: "ornek.example", token: "")!)
+    private var state = ExportState()
+
+    init() { state.on = true }
+
+    @Test mutating func insulinSonGundenBaslayipAcikKalanGunlerleAktarilir() async throws {
+        try await phone.connect(keep: true)
+        let export = DiaryExport(diary: phone.model)
+        let to = phone.clock
+        let source = FakeSource(to: to, broken: to.addingTimeInterval(-5 * day))
+        let latest = try await source.insulin(from: to.addingTimeInterval(-day), to: to)
+        // Sunucu kapalıyken hiçbir gün gönderilmiş sayılmaz.
+        await phone.server.setDown(true)
+        await export.sendInsulin(latest, from: source, nightscout, state) { $0(&state) }
+        #expect(state.insulinSentTo == nil && export.insulinProblem(state) == "İnsülin: Sunucuya ulaşılamadı.")
+
+        // Son gün, sonra 89 eski gün; eksik olan bir gün hariç. Kapanan oturum saklı şifreyle yeniden açılır.
+        await phone.server.setDown(false)
+        await phone.server.endSessions()
+        await export.sendInsulin(latest, from: source, nightscout, state) { $0(&state) }
+        var sent = await phone.server.pumpEvents
+        #expect(sent.count == 89 && state.insulinSentTo == to && export.insulinProblem(state) == nil)
+        #expect(sent[0].from == "2026-12-22T15:30:20.000Z" && sent[0].to == "2026-12-23T15:30:20.000Z")
+        #expect(sent[1].from == "2026-09-24T15:30:20.000Z")
+
+        // Son gün yine gönderilir, eski günler gönderilmez. Üç gün açılmadıysa ara tamamlanır.
+        await export.sendInsulin(latest, from: source, nightscout, state) { $0(&state) }
+        sent = await phone.server.pumpEvents
+        #expect(sent.count == 90)
+        state.insulinSentTo = to.addingTimeInterval(-3 * day)
+        await export.sendInsulin(latest, from: source, nightscout, state) { $0(&state) }
+        sent = await phone.server.pumpEvents
+        #expect(sent.count == 93)
+    }
+
+    @Test mutating func eksikInsulinListesiAktarilmaz() async throws {
+        try await phone.connect()
+        let export = DiaryExport(diary: phone.model)
+        let to = phone.clock, from = to.addingTimeInterval(-day)
+        let source = FakeSource(to: to, broken: from)
+        await export.sendInsulin(try await source.insulin(from: from, to: to), from: source, nightscout, state) { $0(&state) }
+        #expect(export.insulinProblem(state) == "İnsülin kaydedilemiyor: Nightscout bazı kayıtları eksik gönderdi.")
+        #expect(await phone.server.pumpEvents.isEmpty && state.insulinSentTo == nil)
+    }
+
+    @Test mutating func olcumlerBirKezGonderilir() async throws {
+        try await phone.connect()
+        let export = DiaryExport(diary: phone.model)
+        let source = FakeSource(to: phone.clock)
+        var latest = [GlucoseReading(time: phone.clock.addingTimeInterval(0.7), mgdl: 130, trend: nil)]
+        // İlk seferde Nightscout'taki eski ölçümler; sınır dışı değer gönderilmez.
+        await export.sendGlucose(latest, from: source, nightscout, state) { $0(&state) }
+        var sent = await phone.server.glucose
+        #expect(sent.map(\.readings.count) == [2000, 2000, 499] && state.historySent)
+        #expect(sent[0].source == "Nightscout")
+        // Sonra yalnız yeni ölçüm.
+        await export.sendGlucose(latest, from: source, nightscout, state) { $0(&state) }
+        await export.sendGlucose(latest, from: source, nightscout, state) { $0(&state) }
+        latest.append(GlucoseReading(time: phone.clock.addingTimeInterval(300), mgdl: 135, trend: nil))
+        await export.sendGlucose(latest, from: source, nightscout, state) { $0(&state) }
+        sent = await phone.server.glucose
+        #expect(sent.dropFirst(3).map(\.readings) == [[.init(at: "2026-12-23T15:30:20Z", mgDl: 130)], [.init(at: "2026-12-23T15:35:20Z", mgDl: 135)]])
+        #expect(export.status(state).hasPrefix("Son kayıt "))
+    }
+
+    @Test mutating func kapaliykenVeOrnekGunlukteGonderilmez() async throws {
+        try await phone.start()
+        let export = DiaryExport(diary: phone.model)
+        let source = FakeSource(to: phone.clock)
+        let latest = [GlucoseReading(time: phone.clock, mgdl: 130, trend: nil)]
+        await export.sendGlucose(latest, from: source, nightscout, state) { $0(&state) }
+        #expect(!export.isOn(state) && export.status(state).contains("Önce Günlük sekmesinden"))
+        #expect(await phone.sampleServer.glucose.isEmpty)
+
+        try await phone.connect()
+        state.on = false
+        let personal = DiaryExport(diary: phone.model)
+        await personal.sendGlucose(latest, from: source, nightscout, state) { $0(&state) }
+        #expect(await phone.server.glucose.isEmpty)
+
+        // Şifre saklanmadıysa kapanan oturum yeniden giriş ister.
+        state.on = true
+        await phone.server.endSessions()
+        await personal.sendGlucose(latest, from: source, nightscout, state) { $0(&state) }
+        #expect(personal.status(state) == "Kaydedilemiyor. Günlük sekmesinden giriş yapın." && phone.model.signedOut && !state.historySent)
     }
 }
