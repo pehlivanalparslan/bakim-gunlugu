@@ -1,0 +1,342 @@
+{
+  "now": "2026-12-23T14:00:00+03:00",
+  "todos": [
+    {
+      "level": "stop",
+      "text": "İnfüzyon seti değişim zamanı geçti"
+    },
+    {
+      "level": "caution",
+      "text": "Keton 0,8 mmol/L: Keton yükselmeye başlamış. Ölçümün üzerinden 2 saat geçti, yeniden ölçün"
+    },
+    {
+      "level": "caution",
+      "text": "Egzersiz sonrası şeker geç düşebilir; gece de kontrol edin"
+    },
+    {
+      "level": "caution",
+      "text": "Sensör: 1 adet kaldı"
+    },
+    {
+      "level": "caution",
+      "text": "Glukagon: son kullanma tarihi yaklaşıyor"
+    },
+    {
+      "level": "caution",
+      "text": "HbA1c kontrolünün zamanı geldi"
+    }
+  ],
+  "devices": [
+    {
+      "item": "sensor",
+      "recordId": "care-sensor-2",
+      "changedAt": "2026-12-14T19:30:00+03:00",
+      "dueAt": "2026-12-24T19:30:00+03:00",
+      "site": "armLeft",
+      "status": "ok"
+    },
+    {
+      "item": "set",
+      "recordId": "care-set-4",
+      "changedAt": "2026-12-20T08:15:00+03:00",
+      "dueAt": "2026-12-23T08:15:00+03:00",
+      "site": "abdomenLeft",
+      "status": "due"
+    },
+    {
+      "item": "reservoir",
+      "recordId": "care-reservoir-1",
+      "changedAt": "2026-12-22T08:15:00+03:00",
+      "dueAt": "2026-12-25T08:15:00+03:00",
+      "status": "ok"
+    },
+    {
+      "item": "battery",
+      "status": "unrecorded"
+    }
+  ],
+  "sites": [
+    {
+      "site": "abdomenLeft",
+      "lastUsedAt": "2026-12-20T08:15:00+03:00"
+    },
+    {
+      "site": "abdomenRight",
+      "lastUsedAt": "2026-12-14T20:05:00+03:00"
+    },
+    {
+      "site": "thighLeft"
+    },
+    {
+      "site": "thighRight",
+      "lastUsedAt": "2026-12-11T20:00:00+03:00"
+    },
+    {
+      "site": "armLeft",
+      "lastUsedAt": "2026-12-14T19:30:00+03:00"
+    },
+    {
+      "site": "armRight",
+      "lastUsedAt": "2026-12-04T19:10:00+03:00"
+    },
+    {
+      "site": "buttockLeft",
+      "lastUsedAt": "2026-12-17T19:50:00+03:00"
+    },
+    {
+      "site": "buttockRight"
+    }
+  ],
+  "nextSite": "armRight",
+  "supplies": [
+    {
+      "recordId": "care-supply-set",
+      "name": "İnfüzyon seti",
+      "item": "set",
+      "remaining": 10,
+      "daysLeft": 30,
+      "expires": "2028-02-29",
+      "status": "ok"
+    },
+    {
+      "recordId": "care-supply-sensor",
+      "name": "Sensör",
+      "item": "sensor",
+      "remaining": 1,
+      "daysLeft": 10,
+      "expires": "2027-08-31",
+      "status": "low"
+    },
+    {
+      "recordId": "care-supply-glucagon",
+      "name": "Glukagon",
+      "remaining": 1,
+      "expires": "2027-01-15",
+      "status": "expiring"
+    }
+  ],
+  "checkups": [
+    {
+      "test": "hba1c",
+      "everyMonths": 3,
+      "recordId": "care-hba1c-2",
+      "last": "2026-09-14",
+      "next": "2026-12-14",
+      "valuePercent": 7.2,
+      "status": "due"
+    },
+    {
+      "test": "kidney",
+      "everyMonths": 12,
+      "status": "unrecorded"
+    },
+    {
+      "test": "nerve",
+      "everyMonths": 12,
+      "status": "unrecorded"
+    },
+    {
+      "test": "thyroid",
+      "everyMonths": 24,
+      "recordId": "care-thyroid-1",
+      "last": "2026-03-02",
+      "next": "2028-03-02",
+      "status": "ok"
+    },
+    {
+      "test": "celiac",
+      "everyMonths": 24,
+      "status": "unrecorded"
+    },
+    {
+      "test": "eye",
+      "everyMonths": 24,
+      "status": "unrecorded"
+    },
+    {
+      "test": "lipid",
+      "everyMonths": 36,
+      "status": "unrecorded"
+    }
+  ],
+  "ketone": {
+    "recordId": "care-ketone-1",
+    "at": "2026-12-23T11:20:00+03:00",
+    "ketoneMmolL": 0.8,
+    "remeasureDue": true,
+    "advice": {
+      "level": "caution",
+      "title": "Keton yükselmeye başlamış",
+      "steps": [
+        "Şekere de bakın. Şeker yüksekse hastalık günü planınızdaki ek insülini kalemle verin; şeker düşükse önce karbonhidratlı sıvı verin.",
+        "Pompa kullanılıyorsa seti ve bağlantıyı kontrol edin; düzeltme dozundan sonra şeker düşmüyorsa seti değiştirin. Otomatik modu kapatın.",
+        "Şekeri ve ketonu 2 saat içinde yeniden ölçün, gece de sürdürün.",
+        "Şu durumlarda beklemeden acile gidin veya 112'yi arayın: 2 saatten uzun süren kusma, sıvı içememe, hızlı ve derin soluma, şiddetli karın ağrısı, uyku hâli veya bilinç bulanıklığı, şekerin 70'in üzerinde tutulamaması."
+      ]
+    }
+  },
+  "lowWatchUntil": "2026-12-23T17:45:00+03:00",
+  "card": {
+    "card": {
+      "name": "Örnek Çocuk",
+      "weightKg": 30,
+      "devices": "Sensör sol kolda, pompa belde",
+      "glucagon": "Okul revirindeki buzdolabında, turuncu kutu",
+      "notes": "Beden eğitiminden önce şekerine bakılır.",
+      "contacts": [
+        {
+          "name": "Örnek Anne",
+          "phone": "0500 000 00 01"
+        },
+        {
+          "name": "Örnek Baba",
+          "phone": "0500 000 00 02"
+        }
+      ]
+    },
+    "sections": [
+      {
+        "title": "Şeker 70 mg/dL veya altındaysa ya da titreme, terleme, solukluk, dalgınlık varsa",
+        "steps": [
+          "9 gram hızlı şeker verin: meyve suyu, kesme şeker veya glukoz tableti. Ölçemiyorsanız düşük kabul edin.",
+          "15 dakika sonra yeniden ölçün. Hâlâ düşükse aynı miktarı yineleyin.",
+          "Yalnız bırakmayın ve aileyi arayın."
+        ]
+      },
+      {
+        "title": "Bayılma veya kasılma varsa",
+        "steps": [
+          "Ağızdan hiçbir şey vermeyin, yan yatırın.",
+          "Eğitim almış ve ailenin onay verdiği kişi glukagon uygular.",
+          "112'yi arayın, sonra aileyi arayın."
+        ]
+      },
+      {
+        "title": "Şeker üst üste iki ölçümde 250 mg/dL'nin üstündeyse",
+        "steps": [
+          "Aileyi arayın, su verin, ağır egzersiz yaptırmayın.",
+          "Bulantı, kusma veya karın ağrısı varsa aileyi hemen arayın. Hızlı soluma veya uyku hâli varsa 112'yi arayın."
+        ]
+      }
+    ]
+  },
+  "records": [
+    {
+      "id": "care-ketone-1",
+      "kind": "ketone",
+      "at": "2026-12-23T11:20:00+03:00",
+      "ketoneMmolL": 0.8
+    },
+    {
+      "id": "care-exercise-1",
+      "kind": "exercise",
+      "at": "2026-12-22T17:00:00+03:00",
+      "name": "Yüzme",
+      "minutes": 45
+    },
+    {
+      "id": "care-reservoir-1",
+      "kind": "change",
+      "at": "2026-12-22T08:15:00+03:00",
+      "item": "reservoir",
+      "lastsDays": 3
+    },
+    {
+      "id": "care-set-4",
+      "kind": "change",
+      "at": "2026-12-20T08:15:00+03:00",
+      "item": "set",
+      "lastsDays": 3,
+      "site": "abdomenLeft"
+    },
+    {
+      "id": "care-set-3",
+      "kind": "change",
+      "at": "2026-12-17T19:50:00+03:00",
+      "item": "set",
+      "lastsDays": 3,
+      "site": "buttockLeft"
+    },
+    {
+      "id": "care-supply-set",
+      "kind": "supply",
+      "at": "2026-12-15T10:00:00+03:00",
+      "item": "set",
+      "name": "İnfüzyon seti",
+      "count": 12,
+      "expires": "2028-02-29"
+    },
+    {
+      "id": "care-set-2",
+      "kind": "change",
+      "at": "2026-12-14T20:05:00+03:00",
+      "item": "set",
+      "lastsDays": 3,
+      "site": "abdomenRight"
+    },
+    {
+      "id": "care-sensor-2",
+      "kind": "change",
+      "at": "2026-12-14T19:30:00+03:00",
+      "item": "sensor",
+      "lastsDays": 10,
+      "site": "armLeft"
+    },
+    {
+      "id": "care-set-1",
+      "kind": "change",
+      "at": "2026-12-11T20:00:00+03:00",
+      "item": "set",
+      "lastsDays": 3,
+      "site": "thighRight"
+    },
+    {
+      "id": "care-sensor-1",
+      "kind": "change",
+      "at": "2026-12-04T19:10:00+03:00",
+      "item": "sensor",
+      "lastsDays": 10,
+      "site": "armRight"
+    },
+    {
+      "id": "care-supply-sensor",
+      "kind": "supply",
+      "at": "2026-12-01T10:00:00+03:00",
+      "item": "sensor",
+      "name": "Sensör",
+      "count": 3,
+      "expires": "2027-08-31"
+    },
+    {
+      "id": "care-hba1c-2",
+      "kind": "checkup",
+      "at": "2026-09-14T10:00:00+03:00",
+      "test": "hba1c",
+      "everyMonths": 3,
+      "valuePercent": 7.2
+    },
+    {
+      "id": "care-hba1c-1",
+      "kind": "checkup",
+      "at": "2026-06-10T10:00:00+03:00",
+      "test": "hba1c",
+      "everyMonths": 3,
+      "valuePercent": 7.6
+    },
+    {
+      "id": "care-thyroid-1",
+      "kind": "checkup",
+      "at": "2026-03-02T10:00:00+03:00",
+      "test": "thyroid",
+      "everyMonths": 24
+    },
+    {
+      "id": "care-supply-glucagon",
+      "kind": "supply",
+      "at": "2026-01-10T10:00:00+03:00",
+      "name": "Glukagon",
+      "count": 1,
+      "expires": "2027-01-15"
+    }
+  ]
+}

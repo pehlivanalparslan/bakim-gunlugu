@@ -8,11 +8,17 @@ import java.time.Instant
 import kotlin.math.max
 import kotlin.math.min
 import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 
 // Ekran yalnız bu dosyadaki tipleri bilir. Yeni sağlayıcı için: Vendor ve SourceLogin'e birer seçenek,
-// GlucoseSource'u uygulayan bir istemci ve giriş formunda alanları eklenir. iOS'taki karşılığı: GlucoseSource.swift.
+// GlucoseSource'u uygulayan bir istemci ve giriş formunda alanları eklenir. Kaynak insülin de veriyorsa istemci
+// InsulinSource'u da uygular (Insulin.kt). iOS'taki karşılığı: GlucoseSource.swift.
 
 enum class Vendor(
     val title: String,
@@ -62,10 +68,14 @@ sealed interface SourceLogin {
 @Serializable
 data class SavedSource(
     val login: SourceLogin, val rejected: SourceError? = null,
+    /** Bildirim ve ana ekran bileşeni için son bilinen ölçüm. */
+    val last: GlucoseReading? = null,
     /** Kişi bu hesabın verilerinin kişisel günlüğe kaydedilmesini istedi. */
     val toDiary: Boolean = false,
     /** Kaynağın eski ölçümleri günlüğe bir kez aktarıldı. */
     val historySent: Boolean = false,
+    /** İnsülin kayıtları günlüğe bu ana kadar aktarıldı (epoch saniye). Uygulama uzun süre açılmazsa ara buradan tamamlanır. */
+    val insulinSentTo: Long? = null,
 )
 
 interface GlucoseSource {
@@ -105,27 +115,30 @@ enum class SourceError(val needsSignIn: Boolean) {
 }
 
 /** [wireName]: Dexcom ve Nightscout aynı yön adlarını kullanır. Hesaplanamayan yön null olur. */
-enum class Trend(val wireName: String, val spoken: String) {
-    DOUBLE_UP("DoubleUp", "çok hızlı yükseliyor"),
-    UP("SingleUp", "hızlı yükseliyor"),
-    SLIGHT_UP("FortyFiveUp", "yükseliyor"),
-    FLAT("Flat", "sabit"),
-    SLIGHT_DOWN("FortyFiveDown", "düşüyor"),
-    DOWN("SingleDown", "hızlı düşüyor"),
-    DOUBLE_DOWN("DoubleDown", "çok hızlı düşüyor");
+enum class Trend(val wireName: String, val spoken: String, val arrow: String) {
+    DOUBLE_UP("DoubleUp", "çok hızlı yükseliyor", "↑↑"),
+    UP("SingleUp", "hızlı yükseliyor", "↑"),
+    SLIGHT_UP("FortyFiveUp", "yükseliyor", "↗"),
+    FLAT("Flat", "sabit", "→"),
+    SLIGHT_DOWN("FortyFiveDown", "düşüyor", "↘"),
+    DOWN("SingleDown", "hızlı düşüyor", "↓"),
+    DOUBLE_DOWN("DoubleDown", "çok hızlı düşüyor", "↓↓");
 
     companion object {
         fun named(name: String?) = entries.firstOrNull { it.wireName == name }
     }
 }
 
-data class GlucoseReading(val time: Instant, val mgdl: Int, val trend: Trend?) {
+@Serializable
+data class GlucoseReading(@Serializable(InstantMillis::class) val time: Instant, val mgdl: Int, val trend: Trend?) {
     /** Sensör 40–400 dışında sayı vermez; kaynaklar bu durumda 39 ve 401 gönderir. */
     val valueText get() = if (inRange) "$mgdl mg/dL" else "$shortText ($rangeText)"
     /** Büyük yazılan kısım; sensörün ölçebildiği aralığın dışında sayı yerine sözcüktür. */
     val shortText get() = if (mgdl < 40) "DÜŞÜK" else if (mgdl > 400) "YÜKSEK" else "$mgdl"
     /** Büyük değerin yanındaki birim veya ölçüm sınırı. */
     val rangeText get() = if (mgdl < 40) "40 altı" else if (mgdl > 400) "400 üstü" else "mg/dL"
+    /** Dar alan (durum çubuğu, bildirim simgesi) için kısa değer. */
+    val compactText get() = if (mgdl < 40) "<40" else if (mgdl > 400) ">400" else "$mgdl"
     private val inRange get() = mgdl in 40..400
 
     fun ageMinutes(now: Instant) = max(0, Duration.between(time, now).toMinutes())
@@ -135,6 +148,12 @@ data class GlucoseReading(val time: Instant, val mgdl: Int, val trend: Trend?) {
         val age = Duration.between(time, now)
         return age > Duration.ofMinutes(15) || age < Duration.ofMinutes(-5)
     }
+}
+
+private object InstantMillis : KSerializer<Instant> {
+    override val descriptor = PrimitiveSerialDescriptor("InstantMillis", PrimitiveKind.LONG)
+    override fun serialize(encoder: Encoder, value: Instant) = encoder.encodeLong(value.toEpochMilli())
+    override fun deserialize(decoder: Decoder): Instant = Instant.ofEpochMilli(decoder.decodeLong())
 }
 
 /**

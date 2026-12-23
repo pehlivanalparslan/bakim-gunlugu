@@ -30,11 +30,18 @@ interface Diary {
     fun saveTarget(target: Target)
     /** Aynı ölçüm yeniden gönderilebilir; ikinci kayıt oluşmaz. */
     fun saveGlucose(upload: GlucoseUpload)
+    /** Yinelenebilir; aynı liste ikinci kez gönderilince bir şey değişmez. */
+    fun savePumpEvents(events: PumpEvents)
     /** Henüz girilmediyse null. */
     fun doseSettings(): DoseSettings?
     fun saveDoseSettings(settings: DoseSettings)
     /** Sunucuda kayıt oluşturmaz. */
     fun now(question: NowQuestion): NowAdvice
+    fun care(): CareView
+    fun saveCare(id: String, record: CareRecord)
+    fun deleteCare(id: String)
+    fun saveCard(card: CareCard)
+    fun checkExercise(check: ExerciseCheck): CareAdvice
 }
 
 enum class DiaryProblem { SIGNED_OUT, WRONG_PASSWORD, OTHER }
@@ -112,15 +119,34 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null)
         return decode(reply.body)
     }
 
-    override fun saveEntry(id: String, entry: Entry) {
+    override fun saveEntry(id: String, entry: Entry) = put("entries/${pathPart(id)}", json.encodeToString(Entry.serializer(), entry))
+    override fun deleteEntry(id: String) = delete("entries/${pathPart(id)}")
+
+    override fun care(): CareView {
+        val reply = send("GET", "care", null, OFFLINE)
+        if (reply.status != 200) fail(reply, UNEXPECTED)
+        return decode(reply.body)
+    }
+
+    override fun saveCare(id: String, record: CareRecord) = put("care/records/${pathPart(id)}", json.encodeToString(CareRecord.serializer(), record))
+    override fun deleteCare(id: String) = delete("care/records/${pathPart(id)}")
+    override fun saveCard(card: CareCard) = put("care/card", json.encodeToString(CareCard.serializer(), card))
+
+    override fun checkExercise(check: ExerciseCheck): CareAdvice {
+        val reply = send("POST", "care/exercise-check", json.encodeToString(ExerciseCheck.serializer(), check), OFFLINE)
+        if (reply.status != 200) fail(reply, UNEXPECTED)
+        return decode(reply.body)
+    }
+
+    private fun put(path: String, body: String) {
         val unsure = "Kaydedildiği doğrulanamadı. Yeniden Kaydet'e basın; kayıt iki kez eklenmez."
-        val reply = send("PUT", "entries/${pathPart(id)}", json.encodeToString(Entry.serializer(), entry), unsure)
+        val reply = send("PUT", path, body, unsure)
         if (reply.status != 204) fail(reply, unsure, "Kaydedilmedi: ")
     }
 
-    override fun deleteEntry(id: String) {
+    private fun delete(path: String) {
         val unsure = "Silindiği doğrulanamadı. Yeniden deneyin."
-        val reply = send("DELETE", "entries/${pathPart(id)}", null, unsure)
+        val reply = send("DELETE", path, null, unsure)
         if (reply.status != 204) fail(reply, unsure, "Silinmedi: ")
     }
 
@@ -128,6 +154,11 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null)
         val path = "insulin/${pathPart(id)}/separate-from/${pathPart(otherId)}"
         val reply = send(if (separate) "PUT" else "DELETE", path, null, OFFLINE)
         if (reply.status != 204) fail(reply, UNEXPECTED)
+    }
+
+    override fun savePumpEvents(events: PumpEvents) {
+        val reply = send("PUT", "pump-events", json.encodeToString(PumpEvents.serializer(), events), OFFLINE)
+        if (reply.status != 204) fail(reply, UNEXPECTED, "İnsülin kayıtları günlüğe aktarılamadı: ")
     }
 
     override fun report(days: Int): Report {

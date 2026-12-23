@@ -1,12 +1,14 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { fetchDay, fetchSession, setSeparate, SignedOut, signOut, type CareEvent, type DayView, type Session } from './api';
 import { addDays, describe, detailFields, formatAge, formatDateTime, formatDay, formatNumber, formatTime, formatUnits, gapText, glucoseText, isGlucose, itemRow, separateChoice, toItems, turkeyDay, type Filter, type Item } from './format';
+import { Care } from './Care';
 import { EntryForm } from './EntryForm';
 import { GlucoseChart } from './GlucoseChart';
 import { Icon, type IconName } from './Icon';
 import { NowDialog } from './Now';
 import { ReportView } from './Report';
 import { SignIn } from './SignIn';
+import { useAutoRefresh } from './useAutoRefresh';
 
 const FILTERS: [Filter, string][] = [['all', 'Tümü'], ['glucose', 'Şeker'], ['meal', 'Öğün'], ['insulin', 'İnsülin']];
 
@@ -22,7 +24,7 @@ export function App() {
     return () => abort.abort();
   }, [attempt]);
 
-  if (session && session !== 'error' && session.signedIn) return <Diary personal={session.personal} onSignedOut={check} />;
+  if (session && session !== 'error' && session.signedIn) return <Sections personal={session.personal} onSignedOut={check} />;
   return (
     <main className="signin">
       <h1>Bakım Günlüğü</h1>
@@ -37,10 +39,25 @@ export function App() {
   );
 }
 
-const REFRESH_MS = 60_000;
-const IDLE_MS = 30 * 60_000;
+const SECTIONS = [['diary', 'Günlük'], ['report', 'Rapor'], ['care', 'Bakım']] as const;
 
-export function Diary({ personal = false, onSignedOut = () => {} }: { personal?: boolean; onSignedOut?: () => void }) {
+function Sections({ personal, onSignedOut }: { personal: boolean; onSignedOut: () => void }) {
+  const [section, setSection] = useState<(typeof SECTIONS)[number][0]>('diary');
+  return (
+    <>
+      <nav className="sections" aria-label="Bölümler">
+        <div className="segments">
+          {SECTIONS.map(([key, label]) => (
+            <button key={key} aria-current={section === key ? 'page' : undefined} onClick={() => setSection(key)}>{label}</button>
+          ))}
+        </div>
+      </nav>
+      {section === 'care' ? <Care personal={personal} onSignedOut={onSignedOut} /> : <Diary tab={section} personal={personal} onSignedOut={onSignedOut} />}
+    </>
+  );
+}
+
+export function Diary({ tab = 'diary', personal = false, onSignedOut = () => {} }: { tab?: 'diary' | 'report'; personal?: boolean; onSignedOut?: () => void }) {
   const [requested, setRequested] = useState('today');
   const [result, setResult] = useState<{ requested: string; view?: DayView; error?: boolean }>();
   const [attempt, setAttempt] = useState(0);
@@ -50,18 +67,15 @@ export function Diary({ personal = false, onSignedOut = () => {} }: { personal?:
   const [asking, setAsking] = useState(false);
   const [notice, setNotice] = useState<{ savedId?: string }>();
 
-  const [tab, setTab] = useState<'diary' | 'report'>('diary');
   const [leaveFailed, setLeaveFailed] = useState(false);
-  const lastActivity = useRef(Date.now());
-  // Geri çağrı her çizimde değişse de gün yeniden yüklenmesin; açık pencere varken yenileme yapılmaz.
+  // Geri çağrı her çizimde değişse de gün yeniden yüklenmesin.
   const signedOut = useRef(onSignedOut);
   signedOut.current = onSignedOut;
-  const busy = useRef(false);
-  busy.current = !!open || !!form || asking;
+  const load = useRef(() => {});
 
   useEffect(() => {
     const abort = new AbortController();
-    const load = () => fetchDay(requested, abort.signal).then(
+    load.current = () => fetchDay(requested, abort.signal).then(
       (view) => { if (!abort.signal.aborted) setResult({ requested, view }); },
       (e) => {
         if (abort.signal.aborted) return;
@@ -70,29 +84,11 @@ export function Diary({ personal = false, onSignedOut = () => {} }: { personal?:
       },
     );
     setResult(undefined);
-    load();
-    if (!personal) return () => abort.abort();
+    load.current();
+    return () => abort.abort();
+  }, [requested, attempt]);
 
-    // Gerçek saatte açık kalan ekran eski değeri yeni gibi göstermemelidir; yenilenemezse hata yazılır.
-    // Yenileme oturumu açık tuttuğu için uzun süre dokunulmayan ekranda çıkış yapılır.
-    const active = () => { lastActivity.current = Date.now(); };
-    const refresh = () => {
-      if (document.visibilityState === 'hidden') return;
-      if (Date.now() - lastActivity.current > IDLE_MS) signOut().catch(() => {}).then(() => signedOut.current());
-      else if (!busy.current) load();
-    };
-    const timer = setInterval(refresh, REFRESH_MS);
-    document.addEventListener('visibilitychange', refresh);
-    document.addEventListener('pointerdown', active);
-    document.addEventListener('keydown', active);
-    return () => {
-      abort.abort();
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', refresh);
-      document.removeEventListener('pointerdown', active);
-      document.removeEventListener('keydown', active);
-    };
-  }, [requested, attempt, personal]);
+  useAutoRefresh(personal, !!open || !!form || asking, () => load.current(), onSignedOut);
 
   // Yalnız istenen güne ait yanıt gösterilir; başka günün verisi yeni tarih altında görünmez.
   const current = result?.requested === requested ? result : undefined;
@@ -107,10 +103,6 @@ export function Diary({ personal = false, onSignedOut = () => {} }: { personal?:
         {personal && <button onClick={() => signOut().then(onSignedOut, () => setLeaveFailed(true))}>Çıkış yap</button>}
       </div>
       {leaveFailed && <p role="alert" className="banner">Çıkış yapılamadı, oturum hâlâ açık. Yeniden deneyin.</p>}
-      <div className="segments tabs" role="group" aria-label="Bölüm">
-        <button aria-pressed={tab === 'diary'} onClick={() => setTab('diary')}>Günlük</button>
-        <button aria-pressed={tab === 'report'} onClick={() => setTab('report')}>Rapor</button>
-      </div>
       {tab === 'report' ? <ReportView personal={personal} onSignedOut={onSignedOut} /> : <>
       {!current && <p role="status">Yükleniyor…</p>}
       {current?.error && (
