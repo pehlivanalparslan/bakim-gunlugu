@@ -52,6 +52,7 @@ sıklığına iOS karar verir ve değer gecikebilir; bu yüzden ölçüm saatini
 | Kaynak | Bağlantı |
 |---|---|
 | Dexcom (G7 dahil) | Dexcom Share. Resmi ve belgelenmiş bir API değildir, haber verilmeden kapanabilir |
+| FreeStyle Libre | LibreLinkUp (takip uygulaması) hesabı. Şifre saklanmaz, yalnız oturum anahtarı saklanır. Son 12 saat görünür. Resmi ve belgelenmiş bir API değildir, haber verilmeden kapanabilir |
 | Nightscout | Kullanıcının kendi sitesi, belgelenmiş API |
 
 Yeni kaynak eklemek için `BakimCore/Sources/BakimCore/GlucoseSource.swift` dosyasına bakın.
@@ -80,7 +81,7 @@ cd android && ./gradlew test
 cd ios/BakimCore && swift test
 ```
 
-iOS arayüz testleri (`ios/UITests`) çalışan bir arka uç ve `python3 ios/UITests/dexcom-stub.py` ister; Xcode'da `Cmd+U` ile ya da
+iOS arayüz testleri (`ios/UITests`) çalışan bir arka uç ve `python3 ios/UITests/source-stub.py` ister; Xcode'da `Cmd+U` ile ya da
 GitHub Actions'taki `iOS` işinde çalışır.
 
 ## Neler denendi
@@ -90,4 +91,4 @@ GitHub Actions'taki `iOS` işinde çalışır.
 | Spring | Sözleşme testleri | Yük, güvenlik |
 | Web | Birim testleri; Chromium'da arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
 | Android | APK derlemesi, lint, Robolectric ekran testleri | Emülatör ve gerçek cihaz, TalkBack |
-| iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 5 arayüz testi (gün değiştirme, filtreler, kayıt açma, bekleyen bolus, sahte Dexcom sunucusuyla canlı şeker); kilit ekranı görünümlerinin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom ve Nightscout hesabı, kilit ekranında çalışma ve yenilenme sıklığı, gerçek cihaz, VoiceOver, grafiğe dokunma |
+| iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 6 arayüz testi (gün değiştirme, filtreler, kayıt açma, bekleyen bolus, sahte Dexcom ve LibreLinkUp sunucusuyla canlı şeker); kilit ekranı görünümlerinin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, kilit ekranında çalışma ve yenilenme sıklığı, gerçek cihaz, VoiceOver, grafiğe dokunma |
