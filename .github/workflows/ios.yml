@@ -1,16 +1,16 @@
 name: iOS
 on:
   push:
-    paths: ['ios/**', 'contract/**', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'contract/**', 'backend-dotnet/**', '.github/workflows/ios.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: BakimCore testleri
         run: swift test --package-path ios/BakimCore
       - name: XcodeGen kur
@@ -20,4 +20,41 @@ jobs:
         run: |
           xcodegen generate
           xcodebuild -project BakimGunlugu.xcodeproj -scheme BakimGunlugu \
-            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Arka ucu başlat (sentetik veri)
+        run: |
+          dotnet build backend-dotnet/Api -v quiet
+          nohup dotnet backend-dotnet/Api/bin/Debug/net10.0/Api.dll > backend.log 2>&1 &
+          curl --fail --silent --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:8080/api/v1/days/today
+      - name: Simülatörde çalıştır ve ekran görüntüsü al
+        run: |
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))] | last | .udid')
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" ios/build/Build/Products/Debug-iphonesimulator/BakimGunlugu.app
+          mkdir shots
+          shot() {
+            xcrun simctl terminate "$UDID" org.bakimgunlugu.app || true
+            xcrun simctl ui "$UDID" content_size "$2"
+            xcrun simctl launch "$UDID" org.bakimgunlugu.app
+            sleep 25
+            xcrun simctl io "$UDID" screenshot "shots/$1.png"
+          }
+          shot ios large
+          shot ios-buyuk-yazi accessibility-large
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ios-ekran-goruntuleri
+          path: shots
+      # Görüntüleri yalnız günlükten okuyabilen araçlar için küçültülmüş kopya (sentetik veri).
+      - name: Küçük kopyaları günlüğe yaz
+        run: |
+          for f in shots/*.png; do
+            sips -Z 1400 -s format jpeg -s formatOptions 70 "$f" --out small.jpg > /dev/null
+            echo "SHOT-BEGIN $(basename "$f" .png)"
+            base64 -i small.jpg | fold -w 200
+            echo "SHOT-END"
+          done
