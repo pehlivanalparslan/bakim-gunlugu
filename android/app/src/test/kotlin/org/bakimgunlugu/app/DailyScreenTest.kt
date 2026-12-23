@@ -7,8 +7,12 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import java.io.File
-import org.bakimgunlugu.core.SeparateChoice
-import org.bakimgunlugu.core.parseDay
+import kotlinx.coroutines.Dispatchers
+import org.bakimgunlugu.core.DayView
+import org.bakimgunlugu.core.Diary
+import org.bakimgunlugu.core.DiaryException
+import org.bakimgunlugu.core.DiaryLogin
+import org.bakimgunlugu.core.DiaryProblem
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,10 +21,13 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /** Arka ucun yerine sözleşmenin beklenen çıktıları kullanılır. */
-private fun model() = DayViewModel { day ->
-    val date = if (day == "today") "2026-12-23" else day
-    parseDay(File("../../contract/expected/day-$date.json").readText())
-}
+private fun model() = sampleModel(object : FakeDiary() {
+    override fun day(day: String) = expected(if (day == "today") "2026-12-23" else day)
+})
+
+/** Bağlantı kurulmamış, yani örnek kipteki uygulama. */
+private fun sampleModel(diary: Diary) =
+    DayViewModel(CredentialStore(File("yok"), DiaryLogin.serializer()) { error("kullanılmaz") }, diary, io = Dispatchers.Unconfined)
 
 // Bütün satırlar oluşsun diye ekran yüksek tutulur.
 @RunWith(RobolectricTestRunner::class)
@@ -79,24 +86,32 @@ class DailyScreenTest {
     }
 
     @Test fun `bağlantı hatasında veri gösterilmez`() {
-        start(DayViewModel { error("kapalı") })
+        start(sampleModel(object : FakeDiary() {
+            override fun day(day: String) = throw DiaryException(DiaryProblem.OTHER, "Sunucuya ulaşılamadı.")
+        }))
         shows("Veri alınamadı")
         compose.onNodeWithText("Teyitli insülin").assertDoesNotExist()
     }
 
     @Test fun `olası kopya ayrı doz olarak onaylanır`() {
-        val sent = mutableListOf<Pair<String, SeparateChoice>>()
+        val sent = mutableListOf<Triple<String, String, Boolean>>()
         var fail = true
-        start(DayViewModel(send = { id, choice -> sent += id to choice; check(!fail) }) { day ->
-            val view = parseDay(File("../../contract/expected/day-2026-12-22.json").readText())
-            if (sent.isEmpty() || fail) view else view.copy(
-                summary = view.summary.copy(total = 32.3, gaps = emptyList()),
-                events = view.events.map {
-                    if (it.id != "elle-2001") it
-                    else it.copy(possibleDuplicateOf = null, separateConfirmable = null, separateFrom = "pump-2103", countedUnits = 2.0)
-                },
-            )
-        })
+        start(sampleModel(object : FakeDiary() {
+            override fun setSeparate(id: String, otherId: String, separate: Boolean) {
+                sent += Triple(id, otherId, separate)
+                if (fail) throw DiaryException(DiaryProblem.OTHER, "Sunucuya ulaşılamadı.")
+            }
+            override fun day(day: String): DayView {
+                val view = expected("2026-12-22")
+                return if (sent.isEmpty() || fail) view else view.copy(
+                    summary = view.summary.copy(total = 32.3, gaps = emptyList()),
+                    events = view.events.map {
+                        if (it.id != "elle-2001") it
+                        else it.copy(possibleDuplicateOf = null, separateConfirmable = null, separateFrom = "pump-2103", countedUnits = 2.0)
+                    },
+                )
+            }
+        }))
         compose.onNode(hasClickAction() and hasAnyDescendant(hasContentDescription("19:06, Elle girilen bolus", substring = true)), useUnmergedTree = true)
             .performClick()
         shows("22 Aralık 19:05, Pompa bolusu, 4,8 ünite, Örnek pompa")
@@ -106,7 +121,7 @@ class DailyScreenTest {
         click("Ayrı doz olarak onayla")
         shows("32,3 ünite")
         row("19:06, Elle girilen bolus, 2 ünite verildi, Tamamlandı · Ayrı doz olarak onaylandı").assertExists()
-        assert(sent.all { (id, choice) -> id == "elle-2001" && choice.otherId == "pump-2103" && choice.separate })
+        assert(sent.all { it == Triple("elle-2001", "pump-2103", true) })
     }
 
     @Test @Config(sdk = [36], qualifiers = "w400dp-h1000dp-xhdpi")
