@@ -2,9 +2,11 @@ import BackgroundTasks
 import BakimCore
 import SwiftUI
 
+/// project.yml'deki izinli görev adıyla aynıdır.
+private let refreshTask = "org.bakimgunlugu.app.yenile"
+
 @main
 struct BakimGunluguApp: App {
-    private static let refreshTask = "org.bakimgunlugu.app.yenile"
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -19,7 +21,7 @@ struct BakimGunluguApp: App {
                 if scenePhase == .background { Self.enteredBackground() }
             }
             // Sensör yakında değilken tek ücretsiz yol; ne zaman çalışacağına iOS karar verir.
-            .backgroundTask(.appRefresh(Self.refreshTask)) {
+            .backgroundTask(.appRefresh(refreshTask)) {
                 Self.scheduleRefresh()
                 await LiveModel.shared.wake()
             }
