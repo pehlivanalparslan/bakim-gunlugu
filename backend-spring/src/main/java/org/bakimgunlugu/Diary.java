@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Örnek kayıtlar, kullanıcının kendi girdikleri (veritabanında) ve ayrı doz onayları (dosyada). */
+/** Örnek kayıtlar (yalnız örnek kipte), kullanıcının kendi girdikleri (veritabanında) ve ayrı doz onayları (dosyada). */
 @Component
 class Diary {
     private final JsonMapper json;
@@ -27,17 +27,21 @@ class Diary {
     private List<SeparateDoses> confirmed;
     private List<Event> events;
 
-    Diary(JsonMapper json, Entries entries, @Value("${separate-doses.file}") Path file) throws IOException {
+    Diary(JsonMapper json, Entries entries, Mode mode, @Value("${separate-doses.file}") Path file) throws IOException {
         this.json = json;
         this.entries = entries;
         this.file = file.toAbsolutePath();
-        try (var in = new ClassPathResource("sample-events.json").getInputStream()) {
-            samples = Arrays.asList(json.readValue(in, Event[].class));
-        }
+        samples = mode.personal() ? List.of() : readSamples();
         // Okunamayan dosya yok sayılmaz: onaylar sessizce kaybolacağına sunucu açılmaz.
         confirmed = Files.exists(this.file)
                 ? List.of(json.readValue(Files.readString(this.file), SeparateDoses[].class)) : List.of();
         refresh();
+    }
+
+    private List<Event> readSamples() throws IOException {
+        try (var in = new ClassPathResource("sample-events.json").getInputStream()) {
+            return Arrays.asList(json.readValue(in, Event[].class));
+        }
     }
 
     synchronized List<Event> events() {

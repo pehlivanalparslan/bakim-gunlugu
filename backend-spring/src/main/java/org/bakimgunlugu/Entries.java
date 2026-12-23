@@ -1,79 +1,70 @@
 package org.bakimgunlugu;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.Instant;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
 import org.bakimgunlugu.Model.Event;
 import org.bakimgunlugu.Model.Source;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import tools.jackson.databind.json.JsonMapper;
 
-/** Kullanıcının elle girdiği kayıtların veritabanı. */
+/** Kullanıcının elle girdiği kayıtların şifreli veritabanı. */
 @Repository
 class Entries {
     private static final Source SOURCE = new Source("manual", "Elle giriş");
 
-    private final JdbcClient db;
+    /** Şifrelenen içerik. Boş alan yazılmaz; okununca sıfır olmaz. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Payload(String type, String effectiveAt, String receivedAt, Integer glucoseMgDl, String mealName, BigDecimal carbsG, BigDecimal units) {}
 
-    Entries(JdbcClient db) {
+    private final JdbcClient db;
+    private final Seal seal;
+    private final JsonMapper json;
+
+    Entries(JdbcClient db, Seal seal, JsonMapper json) {
         this.db = db;
+        this.seal = seal;
+        this.json = json;
     }
 
     List<Event> all() {
-        return db.sql("SELECT * FROM entry ORDER BY effective_at, id").query((row, n) -> event(row)).list();
+        return db.sql("SELECT id, payload FROM sealed_entry ORDER BY id")
+                .query((row, n) -> event(row.getString("id"), open(row.getString("id"), row.getBytes("payload")))).list();
     }
 
     /** Aynı kimlik yeniden gelirse kayıt düzeltilir; ilk ulaşma zamanı korunur. */
-    void save(UUID id, EntryInput entry, Instant now) {
-        db.sql("""
-                INSERT INTO entry (id, type, effective_at, received_at, glucose_mg_dl, meal_name, carbs_g, units)
-                VALUES (:id, :type, :effectiveAt, :receivedAt, :glucose, :mealName, :carbs, :units)
-                ON CONFLICT (id) DO UPDATE SET type = excluded.type, effective_at = excluded.effective_at,
-                    glucose_mg_dl = excluded.glucose_mg_dl, meal_name = excluded.meal_name,
-                    carbs_g = excluded.carbs_g, units = excluded.units
-                """)
-                .param("id", id.toString())
-                .param("type", entry.type())
-                .param("effectiveAt", iso(entry.effectiveAt().toInstant()))
-                .param("receivedAt", iso(now))
-                .param("glucose", entry.glucoseMgDl() == null ? null : entry.glucoseMgDl().intValueExact())
-                .param("mealName", entry.mealName() == null ? null : entry.mealName().strip())
-                .param("carbs", number(entry.carbsG()))
-                .param("units", number(entry.units()))
-                .update();
+    void save(UUID uuid, EntryInput entry, Instant now) {
+        var id = uuid.toString();
+        var receivedAt = db.sql("SELECT payload FROM sealed_entry WHERE id = :id").param("id", id)
+                .query((row, n) -> open(id, row.getBytes("payload")).receivedAt()).optional().orElse(CareRules.iso(now));
+        var payload = new Payload(entry.type(), CareRules.iso(entry.effectiveAt().toInstant()), receivedAt,
+                entry.glucoseMgDl() == null ? null : entry.glucoseMgDl().intValueExact(),
+                entry.mealName() == null ? null : entry.mealName().strip(), entry.carbsG(), entry.units());
+        db.sql("INSERT INTO sealed_entry (id, payload) VALUES (:id, :payload) ON CONFLICT (id) DO UPDATE SET payload = excluded.payload")
+                .param("id", id).param("payload", seal.close(id, json.writeValueAsBytes(payload))).update();
     }
 
     void delete(UUID id) {
-        db.sql("DELETE FROM entry WHERE id = :id").param("id", id.toString()).update();
+        db.sql("DELETE FROM sealed_entry WHERE id = :id").param("id", id.toString()).update();
+    }
+
+    private Payload open(String id, byte[] sealed) {
+        return json.readValue(seal.open(id, sealed), Payload.class);
+    }
+
+    private static Event event(String id, Payload p) {
+        var insulin = "insulin".equals(p.type());
+        var unit = insulin ? "U" : "meal".equals(p.type()) ? "g" : "mg/dL";
+        return new Event(p.type(), id, id, SOURCE, p.effectiveAt(), p.receivedAt(), "verified", unit,
+                p.glucoseMgDl(), p.mealName(), number(p.carbsG()),
+                insulin ? "bolus" : null, insulin ? "completed" : null, null, number(p.units()), null,
+                null, null, null, null, null, null, null, null, null, true);
     }
 
     private static Double number(BigDecimal value) {
         return value == null ? null : value.doubleValue();
-    }
-
-    private static String iso(Instant time) {
-        return DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(time.atOffset(CareRules.TURKEY));
-    }
-
-    private static Event event(ResultSet row) throws SQLException {
-        var id = row.getString("id");
-        var type = row.getString("type");
-        var insulin = "insulin".equals(type);
-        var glucose = row.getInt("glucose_mg_dl");
-        var unit = insulin ? "U" : "meal".equals(type) ? "g" : "mg/dL";
-        return new Event(type, id, id, SOURCE, row.getString("effective_at"), row.getString("received_at"), "verified", unit,
-                "fingerstick".equals(type) ? glucose : null, row.getString("meal_name"), real(row, "carbs_g"),
-                insulin ? "bolus" : null, insulin ? "completed" : null, null, real(row, "units"), null,
-                null, null, null, null, null, null, null, null, null, true);
-    }
-
-    /** Boş alan sıfır olarak okunmaz. */
-    private static Double real(ResultSet row, String column) throws SQLException {
-        var value = row.getDouble(column);
-        return row.wasNull() ? null : value;
     }
 }

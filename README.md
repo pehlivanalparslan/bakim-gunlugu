@@ -1,8 +1,8 @@
 # Bakım Günlüğü
 
 Tip 1 diyabet için günlük ekranı ve iOS'ta canlı şeker değeri. Cihaza komut göndermez, alarm vermez,
-doz veya oran önermez. Günlük ve arka uç **yalnız sentetik veri** içindir; kimlik doğrulama yoktur,
-gerçek sağlık verisi yüklemeyin.
+doz veya oran önermez. Arka uç varsayılan olarak **yalnız sentetik veri** içindir ve
+giriş istemez; gerçek kayıtlar için şifreli [kişisel günlük](#kişisel-günlük) kipi vardır.
 
 | Klasör | İçerik |
 |---|---|
@@ -25,10 +25,24 @@ Kullanıcı kaydı açıp ayrı doz olarak onaylarsa sayılır; onay geri alına
 `data/separate-doses.json` dosyasında durur (`separate-doses.file` ile değişir), yeniden başlatınca kaybolmaz.
 Örnek veride 22 Aralık 19:06 kaydıyla denenebilir.
 
-Web'den elle girilen öğün, parmak ucu şekeri ve hızlı etkili doz (bolus) SQLite veritabanında,
-`data/gunluk.db` dosyasında durur (`diary.database` ile değişir). Yedeklemek için sunucu kapalıyken dosyayı kopyalayın.
-Dosya şifrelenmez ve giriş yoktur: bu bilgisayarı kullanan herkes kayıtları okuyup değiştirebilir. Sunucu örnek
-verinin sabit saatini kullanır; bu saatten (23 Aralık 2026 14:00) sonrasına kayıt eklenemez.
+Web'den öğün, parmak ucu şekeri ve hızlı etkili doz (bolus) elle girilebilir. Bu komut **örnek kipi** açar:
+sentetik veri, sabit saat (23 Aralık 2026 14:00) ve giriş yoktur. Gerçek sağlık verisi girmeyin.
+
+### Kişisel günlük
+
+```bash
+cd backend-spring && mvn spring-boot:run -Dspring-boot.run.profiles=kisisel
+```
+
+Örnek veri yoktur, gerçek saat kullanılır ve şifre istenir. İlk açılışta şifreyi, sunucunun yazdığı kurulum
+koduyla belirlersiniz. Şimdilik yalnız web'den kullanılır; telefon uygulamaları bu kipe bağlanamaz.
+
+- **Yedek:** `backend-spring/data/kisisel.db` ve `~/.bakim-gunlugu/gunluk.key` dosyalarının ikisi de gerekir. Anahtar
+  kaybolursa kayıtlar bir daha açılamaz. İkisini ayrı yerlerde saklayın.
+- **Unutulan şifre:** Sunucuyu bir kez `-Dspring-boot.run.arguments=--diary.reset-password=true` ile başlatın; kayıtlar kalır.
+- **Korunan:** Şifreyi bilmeyen kişi günlüğü ekrandan açamaz. Yalnız veritabanını ele geçiren kayıtları okuyamaz.
+- **Korunmayan:** Bilgisayardaki kullanıcı hesabınıza giren kişi hem veritabanını hem anahtarı okuyabilir ve şifreyi
+  sıfırlayabilir. Bilgisayarda oturum şifresi ve disk şifreleme kullanın.
 
 ## Web
 
@@ -101,7 +115,7 @@ GitHub Actions'taki `iOS` işinde çalışır.
 
 | Parça | Denenen | Denenmeyen |
 |---|---|---|
-| Spring | Sözleşme testleri; kayıtların yeniden başlatmada korunması | Yük, güvenlik |
+| Spring | Sözleşme testleri; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama | Yük, bağımsız güvenlik denetimi |
 | Web | Birim testleri; Chromium'da arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
 | Android | APK derlemesi, lint, Robolectric ekran testleri | Emülatör ve gerçek cihaz, TalkBack |
 | iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 6 arayüz testi (gün değiştirme, filtreler, kayıt açma, bekleyen bolus, sahte Dexcom ve LibreLinkUp sunucusuyla canlı şeker); kilit ekranı görünümlerinin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, kilit ekranında çalışma ve yenilenme sıklığı, gerçek cihaz, VoiceOver, grafiğe dokunma |

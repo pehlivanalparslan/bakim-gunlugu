@@ -5,6 +5,7 @@ const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz'
 const WEEKDAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
 const local = (iso: string) => new Date(Date.parse(iso) + OFFSET_MS);
 
+export const turkeyDay = (iso: string) => local(iso).toISOString().slice(0, 10);
 export const formatTime = (iso: string) => local(iso).toISOString().slice(11, 16);
 export const formatDateTime = (iso: string) => {
   const d = local(iso);

@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { deleteEntry, saveEntry, type CareEvent, type Entry, type EntryType } from './api';
-import { formatNumber, formatTime, parseNumber } from './format';
+import { formatNumber, formatTime, parseNumber, turkeyDay } from './format';
 
 const TYPES: [EntryType, string][] = [['meal', 'Öğün'], ['fingerstick', 'Şeker'], ['insulin', 'İnsülin']];
 
 /** Yeni kayıt ekleme veya kullanıcının kendi girdiği kaydı düzeltme ve silme. */
-export function EntryForm({ event, day, today, now, onClose, onSaved, onDeleted }: {
-  event?: CareEvent; day: string; today: string; now: string;
+export function EntryForm({ personal, event, day, today: viewToday, now: viewNow, onClose, onSaved, onDeleted }: {
+  personal: boolean; event?: CareEvent; day: string; today: string; now: string;
   onClose: () => void; onSaved: (id: string, day: string) => void; onDeleted: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // Ekran açıldığından beri zaman geçmiş olabilir; örnek kipte saat sabittir.
+  const now = personal ? new Date().toISOString() : viewNow;
+  const today = personal ? turkeyDay(now) : viewToday;
   // Kimlik form açılınca bir kez üretilir: yanıt kaybolup yeniden kaydedilirse ikinci kayıt oluşmaz.
   const [id] = useState(() => event?.id ?? newId());
   const [type, setType] = useState<EntryType>(event ? (event.type as EntryType) : 'meal');
@@ -54,7 +57,7 @@ export function EntryForm({ event, day, today, now, onClose, onSaved, onDeleted 
       if (Number.isNaN(amount)) return setError('Dozu sayı olarak yazın, örneğin 2,5.');
       entry = { type, effectiveAt, units: amount };
     }
-    if (Date.parse(effectiveAt) > Date.parse(now)) return setError(`Kayıt zamanı örnek saatten (${formatTime(now)}) sonra olamaz.`);
+    if (Date.parse(effectiveAt) > Date.parse(now)) return setError(`Kayıt zamanı ${personal ? 'şu andan' : 'örnek saatten'} (${formatTime(now)}) sonra olamaz.`);
     run(saveEntry(id, entry), () => onSaved(id, date));
   };
 
@@ -62,7 +65,7 @@ export function EntryForm({ event, day, today, now, onClose, onSaved, onDeleted 
     <dialog ref={ref} onClose={onClose} aria-labelledby="entry-title">
       <button type="button" onClick={onClose}>Vazgeç</button>
       <h2 id="entry-title">{event ? 'Kaydı düzelt' : 'Kayıt ekle'}</h2>
-      <p className="banner">Deneme sürümü: giriş koruması ve şifreleme yok. Gerçek sağlık verisi girmeyin.</p>
+      {!personal && <p className="banner">Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.</p>}
       <form onSubmit={submit}>
         {!event && (
           <div className="filters" role="group" aria-label="Eklenecek kayıt">

@@ -111,7 +111,7 @@ class SeparateDoseTest {
     @Test
     void failedWriteChangesNothing() throws Exception {
         var blocked = Files.writeString(folder.resolve("dosya"), "");
-        var diary = new Diary(JsonMapper.builder().build(), EntriesTest.entries(folder), blocked.resolve("onay.json"));
+        var diary = new Diary(JsonMapper.builder().build(), EntriesTest.entries(folder), new Mode(false), blocked.resolve("onay.json"));
         assertThrows(IOException.class, () -> diary.confirmSeparate("elle-2001", "pump-2103"));
         assertEquals("pump-2103", find(diary.events(), "elle-2001").possibleDuplicateOf());
     }
@@ -145,7 +145,8 @@ class SeparateDoseTest {
     private ConfigurableApplicationContext start() {
         return new SpringApplicationBuilder(Application.class)
                 .run("--server.port=0", "--separate-doses.file=" + folder.resolve("alt/onay.json"),
-                "--diary.database=" + folder.resolve("alt/gunluk.db"));
+                "--diary.database=" + folder.resolve("alt/gunluk.db"),
+                "--diary.key-file=" + folder.resolve("gunluk.key"));
     }
 
     private static Double dayTotal(ApplicationContext server) throws Exception {

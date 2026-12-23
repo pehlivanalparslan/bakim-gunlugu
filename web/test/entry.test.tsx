@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { CareEvent, Entry } from '../src/api';
-import { App } from '../src/App';
+import { Diary as App } from '../src/App';
 import { parseNumber } from '../src/format';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });

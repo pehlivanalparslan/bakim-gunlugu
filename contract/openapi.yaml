@@ -1,10 +1,12 @@
 openapi: 3.1.0
 info:
   title: Bakım Günlüğü örnek API
-  version: 1.1.0
+  version: 1.2.0
   description: >
-    Sentetik örnek veriyle çalışır. Kullanıcı elle öğün, şeker ve bolus kaydı ekleyebilir, "ayrı doz" onayı verebilir.
-    Kimlik doğrulama ve şifreleme yoktur; gerçek sağlık verisiyle kullanılmaz. Arka uç (`backend-spring`) bu sözleşmeyi aynen uygular.
+    Kullanıcı elle öğün, şeker ve bolus kaydı ekleyebilir, "ayrı doz" onayı verebilir. Örnek kipte sentetik veri ve sabit
+    saat vardır, giriş yoktur; gerçek sağlık verisiyle kullanılmaz. Kişisel kipte gerçek saat kullanılır; /session ve
+    /account dışındaki istekler oturum çerezi ister (yoksa 401). Yazma istekleri XSRF-TOKEN çerezindeki değeri
+    X-XSRF-TOKEN başlığında taşımalıdır (yoksa 403). Arka uç (`backend-spring`) bu sözleşmeyi aynen uygular.
 servers:
   - url: http://localhost:8080
 paths:
@@ -44,6 +46,44 @@ paths:
       summary: Elle girilen kaydı kalıcı olarak siler
       responses:
         "204": { description: Kayıt yok }
+  /api/v1/session:
+    get:
+      summary: Kip ve oturum durumu; oturum istemez
+      responses:
+        "200":
+          description: Durum
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [personal, accountExists, signedIn]
+                properties:
+                  personal: { type: boolean }
+                  accountExists: { type: boolean, description: "false ise önce /account ile şifre belirlenir" }
+                  signedIn: { type: boolean, description: Örnek kipte her zaman true }
+    post:
+      summary: Şifreyle oturum açar (yalnız kişisel kip)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [password], properties: { password: { type: string } } } } } }
+      responses:
+        "204": { description: Oturum açıldı }
+        "403": { description: Şifre yanlış veya CSRF belirteci yok }
+        "404": { description: Örnek kipte giriş yoktur }
+        "429": { description: Çok fazla yanlış deneme }
+    delete:
+      summary: Oturumu kapatır
+      responses:
+        "204": { description: Oturum yok }
+  /api/v1/account:
+    post:
+      summary: İlk şifreyi belirler ve oturum açar (yalnız kişisel kip)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [setupCode, password], properties: { setupCode: { type: string, description: Sunucu günlüğündeki kod }, password: { type: string, minLength: 12, maxLength: 200 } } } } } }
+      responses:
+        "204": { description: Şifre belirlendi }
+        "400": { description: Şifre kısa }
+        "403": { description: Kurulum kodu yanlış veya CSRF belirteci yok }
+        "404": { description: Örnek kipte giriş yoktur }
+        "409": { description: Şifre zaten var }
+        "429": { description: Çok fazla yanlış deneme }
 components:
   schemas:
     Entry:
@@ -77,7 +117,7 @@ components:
       properties:
         day: { type: string, format: date }
         today: { type: string, format: date }
-        now: { type: string, format: date-time, description: Sabit örnek saat }
+        now: { type: string, format: date-time, description: "Örnek kipte sabit, kişisel kipte gerçek saat" }
         summary: { $ref: "#/components/schemas/Summary" }
         events: { type: array, description: "effectiveAt, sonra id sırasında. Gece yarısını aşan bazal dilim iki günde de bulunur.", items: { $ref: "#/components/schemas/Event" } }
     Summary:

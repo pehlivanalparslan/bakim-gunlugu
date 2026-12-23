@@ -11,6 +11,8 @@ import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import org.bakimgunlugu.Model.DayView;
 import org.bakimgunlugu.Model.Event;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -29,17 +31,32 @@ class EntriesTest {
     private static final String OTHER = "1b9f7c1e-6d2a-4f0e-9a53-3c1d2e4f5a6b";
 
     @TempDir
+    static Path sharedFolder;
+    private static ConfigurableApplicationContext shared;
+
+    @TempDir
     Path folder;
+
+    @BeforeAll
+    static void startShared() {
+        shared = start(sharedFolder);
+    }
+
+    @AfterAll
+    static void stopShared() {
+        shared.close();
+    }
 
     static Entries entries(Path folder) throws Exception {
         var source = Database.dataSource(folder.resolve("gunluk.db"));
         new ResourceDatabasePopulator(new ClassPathResource("schema.sql")).execute(source);
-        return new Entries(JdbcClient.create(source));
+        var db = JdbcClient.create(source);
+        return new Entries(db, new Seal(db, folder.resolve("gunluk.key")), JsonMapper.builder().build());
     }
 
     @Test
     void keepsEntriesAfterRestart() throws Exception {
-        try (var server = start()) {
+        try (var server = start(folder)) {
             assertEquals(204, put(server, ID, """
                     {"type":"insulin","effectiveAt":"2026-12-23T08:30:00Z","units":2.5}"""));
             // Yanıtı kaybolup yinelenen istek dozu iki kez saymaz.
@@ -48,7 +65,7 @@ class EntriesTest {
             assertEquals(204, put(server, OTHER, """
                     {"type":"meal","effectiveAt":"2026-12-23T11:31:00+03:00","mealName":" Elma "}"""));
         }
-        try (var server = start()) {
+        try (var server = start(folder)) {
             var view = view(server, "2026-12-23");
             assertEquals(17.05, view.summary().total());
             assertEquals(ID, view.summary().lastBolusId());
@@ -65,7 +82,7 @@ class EntriesTest {
 
     @Test
     void correctsMovesAndDeletes() throws Exception {
-        try (var server = start()) {
+        try (var server = start(folder)) {
             put(server, ID, """
                     {"type":"fingerstick","effectiveAt":"2026-12-23T11:30:00+03:00","glucoseMgDl":121}""");
             assertEquals(121, find(view(server, "2026-12-23"), ID).value());
@@ -76,7 +93,7 @@ class EntriesTest {
             assertEquals(204, send(server, "DELETE", "entries/" + ID, null).statusCode());
             assertEquals(204, send(server, "DELETE", "entries/" + ID, null).statusCode());
         }
-        try (var server = start()) {
+        try (var server = start(folder)) {
             assertTrue(view(server, "2026-12-22").events().stream().noneMatch(e -> e.id().equals(ID)));
         }
     }
@@ -84,7 +101,7 @@ class EntriesTest {
     /** Pompanın bildirdiği dozu elle de giren kullanıcı toplamı artırmaz; ayrı dozsa onaylayabilir. */
     @Test
     void entryNearPumpBolusIsPossibleDuplicate() throws Exception {
-        try (var server = start()) {
+        try (var server = start(folder)) {
             put(server, ID, """
                     {"type":"insulin","effectiveAt":"2026-12-23T07:51:00+03:00","units":2}""");
             assertEquals("pump-3100", find(view(server, "2026-12-23"), ID).possibleDuplicateOf());
@@ -113,15 +130,13 @@ class EntriesTest {
         "{\"type\":\"insulin\",\"effectiveAt\":\"2026-12-23T11:30:00+03:00\",\"units\":2,\"carbsG\":10}"
     })
     void rejectsInvalid(String body) throws Exception {
-        try (var server = start()) {
-            assertEquals(400, put(server, ID, body));
-            assertEquals(14.55, view(server, "2026-12-23").summary().total());
-        }
+        assertEquals(400, put(shared, ID, body));
+        assertEquals(14.55, view(shared, "2026-12-23").summary().total());
     }
 
     @Test
     void explainsRejectionAndProtectsSampleData() throws Exception {
-        try (var server = start()) {
+        try (var server = start(folder)) {
             var answer = send(server, "PUT", "entries/" + ID, """
                     {"type":"insulin","effectiveAt":"2026-12-23T11:30:00+03:00","units":250}""");
             assertEquals("Doz 0,01 ile 100 ünite arasında, en çok iki ondalıklı olmalı",
@@ -130,9 +145,10 @@ class EntriesTest {
         }
     }
 
-    private ConfigurableApplicationContext start() {
+    private static ConfigurableApplicationContext start(Path folder) {
         return new SpringApplicationBuilder(Application.class).run("--server.port=0",
-                "--separate-doses.file=" + folder.resolve("onay.json"), "--diary.database=" + folder.resolve("alt/gunluk.db"));
+                "--separate-doses.file=" + folder.resolve("onay.json"), "--diary.database=" + folder.resolve("alt/gunluk.db"),
+                "--diary.key-file=" + folder.resolve("anahtar/gunluk.key"));
     }
 
     private static Event find(DayView view, String id) {

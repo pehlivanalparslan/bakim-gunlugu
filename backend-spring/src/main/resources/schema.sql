@@ -1,14 +1,3 @@
-CREATE TABLE IF NOT EXISTS entry (
-    id TEXT PRIMARY KEY,
-    type TEXT NOT NULL CHECK (type IN ('fingerstick', 'meal', 'insulin')),
-    effective_at TEXT NOT NULL,
-    received_at TEXT NOT NULL,
-    glucose_mg_dl INTEGER,
-    meal_name TEXT,
-    carbs_g REAL,
-    units REAL,
-    CHECK ((type = 'fingerstick') = (glucose_mg_dl IS NOT NULL)),
-    CHECK ((type = 'meal') = (meal_name IS NOT NULL)),
-    CHECK (type = 'meal' OR carbs_g IS NULL),
-    CHECK ((type = 'insulin') = (units IS NOT NULL))
-);
+-- payload şifrelidir: kaydın türü, zamanı ve değerleri dosyadan okunamaz.
+CREATE TABLE IF NOT EXISTS sealed_entry (id TEXT PRIMARY KEY, payload BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS account (id INTEGER PRIMARY KEY CHECK (id = 1), password_hash TEXT NOT NULL);

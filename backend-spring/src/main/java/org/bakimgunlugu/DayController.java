@@ -1,8 +1,10 @@
 package org.bakimgunlugu;
 
 import java.io.IOException;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.bakimgunlugu.Model.DayView;
 import org.springframework.http.HttpStatus;
@@ -18,18 +20,18 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 public class DayController {
-    /** Örnek verinin "şimdi" saati; sunucu saati kullanılmaz. */
-    static final String NOW = "2026-12-23T14:00:00+03:00";
-
     private final Diary diary;
+    private final Clock clock;
 
-    DayController(Diary diary) {
+    DayController(Diary diary, Clock clock) {
         this.diary = diary;
+        this.clock = clock;
     }
 
     @GetMapping("/api/v1/days/{day}")
     DayView day(@PathVariable("day") String day) {
-        var today = CareRules.day(NOW);
+        var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+        var today = now.atOffset(CareRules.TURKEY).toLocalDate();
         LocalDate date;
         try {
             date = day.equals("today") ? today : LocalDate.parse(day);
@@ -37,16 +39,16 @@ public class DayController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Gün YYYY-MM-DD biçiminde olmalı");
         }
         var ofDay = CareRules.eventsOf(diary.events(), date);
-        var summary = CareRules.summarize(ofDay, date, CareRules.instant(NOW));
-        return new DayView(date.toString(), today.toString(), NOW, summary,
-                ofDay.stream().map(e -> CareRules.inDay(e, date, CareRules.instant(NOW))).toList());
+        var summary = CareRules.summarize(ofDay, date, now);
+        return new DayView(date.toString(), today.toString(), CareRules.iso(now), summary,
+                ofDay.stream().map(e -> CareRules.inDay(e, date, now)).toList());
     }
 
     /** Kimliği istemci üretir: yanıtı kaybolan istek yinelenince ikinci bir kayıt oluşmaz. */
     @PutMapping(path = "/api/v1/entries/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void saveEntry(@PathVariable("id") UUID id, @RequestBody EntryInput entry) {
-        var now = CareRules.instant(NOW);
+        var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
         entry.check(now);
         diary.saveEntry(id, entry, now);
     }
