@@ -110,6 +110,12 @@ private struct LiveChart: View {
         }
         .chartXScale(domain: now.addingTimeInterval(-86_400)...now)
         .chartYScale(domain: 0...420)
+        .chartXAxis {
+            AxisMarks(values: .stride(by: .hour, count: 6)) { _ in
+                AxisGridLine()
+                AxisValueLabel(format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute().locale(Locale(identifier: "tr_TR")))
+            }
+        }
         .frame(height: 200)
     }
 }
