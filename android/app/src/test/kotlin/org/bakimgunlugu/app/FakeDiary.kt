@@ -4,7 +4,10 @@ import java.io.File
 import org.bakimgunlugu.core.DayView
 import org.bakimgunlugu.core.Diary
 import org.bakimgunlugu.core.Entry
+import org.bakimgunlugu.core.GlucoseUpload
 import org.bakimgunlugu.core.PumpEvents
+import org.bakimgunlugu.core.Report
+import org.bakimgunlugu.core.Target
 import org.bakimgunlugu.core.parseDay
 
 /** Testin kullanmadığı çağrı gelirse test düşer. */
@@ -15,6 +18,9 @@ open class FakeDiary : Diary {
     override fun saveEntry(id: String, entry: Entry): Unit = error("beklenmeyen çağrı")
     override fun deleteEntry(id: String): Unit = error("beklenmeyen çağrı")
     override fun setSeparate(id: String, otherId: String, separate: Boolean): Unit = error("beklenmeyen çağrı")
+    override fun report(days: Int): Report = error("beklenmeyen çağrı")
+    override fun saveTarget(target: Target): Unit = error("beklenmeyen çağrı")
+    override fun saveGlucose(upload: GlucoseUpload): Unit = error("beklenmeyen çağrı")
     override fun savePumpEvents(events: PumpEvents): Unit = error("beklenmeyen çağrı")
 }
 

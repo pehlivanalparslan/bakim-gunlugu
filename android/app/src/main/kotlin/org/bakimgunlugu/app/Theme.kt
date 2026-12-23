@@ -34,6 +34,10 @@ internal object Tint {
     val mealSoft @Composable get() = color(R.color.meal_soft)
     val noticeBackground @Composable get() = color(R.color.notice_background)
     val noticeText @Composable get() = color(R.color.notice_text)
+    val rangeVeryLow @Composable get() = color(R.color.range_very_low)
+    val rangeLow @Composable get() = color(R.color.range_low)
+    val rangeHigh @Composable get() = color(R.color.range_high)
+    val rangeVeryHigh @Composable get() = color(R.color.range_very_high)
     val segmentTrack @Composable get() = color(R.color.segment_track)
     val segmentSelected @Composable get() = color(R.color.segment_selected)
 

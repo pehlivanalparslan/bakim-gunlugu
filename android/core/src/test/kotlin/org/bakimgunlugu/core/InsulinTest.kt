@@ -1,6 +1,5 @@
 package org.bakimgunlugu.core
 
-import java.time.Duration
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -88,14 +87,15 @@ class InsulinTest {
     @Test fun `insülin isteği ve yetki`() {
         val fake = Fake("[]" to 200, "" to 401)
         val source = NightscoutClient(NightscoutLogin.parse("ornek.example", "okuma-1")!!, fake)
-        val empty = source.insulin(1440)
+        val to = now.plusSeconds(1)
+        val empty = source.insulin(now, to)
         assertEquals(InsulinLog(emptyList(), emptyList(), incomplete = false, empty.from, empty.to), empty)
-        assertEquals(1440, Duration.between(empty.from, empty.to).toMinutes())
+        assertEquals(now to to, empty.from to empty.to)
         val url = fake.requests[0].url
-        assertTrue(url.startsWith("https://ornek.example/api/v1/treatments.json?find%5Bcreated_at%5D%5B%24gte%5D="))
+        assertTrue(url.startsWith("https://ornek.example/api/v1/treatments.json?find%5Bcreated_at%5D%5B%24gte%5D=2026-12-23T00%3A00%3A00Z&find%5Bcreated_at%5D%5B%24lte%5D=2026-12-24T00%3A00%3A01Z&count="))
         assertTrue(url.endsWith("&count=2000&token=okuma-1"))
         assertEquals(null, fake.requests[0].body)
-        assertSourceError(SourceError.BAD_LOGIN) { source.insulin(1440) }
+        assertSourceError(SourceError.BAD_LOGIN) { source.insulin(now, to) }
     }
 
     @Test fun `günlüğe eksik liste ve kesin olmayan miktar gönderilmez`() {

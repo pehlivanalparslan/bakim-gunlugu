@@ -48,13 +48,12 @@ internal class NightscoutClient(private val login: NightscoutLogin, private val 
         return parseNightscout(get("entries/sgv.json?find%5Bdate%5D%5B%24gte%5D=$since&count=$minutes"))
     }
 
-    override fun insulin(minutes: Int): InsulinLog {
-        val now = Instant.now()
-        val since = now.minusSeconds(minutes * 60L)
-        // Aralıktan önce başlayıp süren bazal da gelsin diye 12 saat geriden istenir.
-        val from = since.minusSeconds(12 * 3600).truncatedTo(ChronoUnit.SECONDS)
-        val body = get("treatments.json?find%5Bcreated_at%5D%5B%24gte%5D=${URLEncoder.encode(from.toString(), "UTF-8")}&count=$TREATMENT_LIMIT")
-        return parseTreatments(body, since, now, TREATMENT_LIMIT)
+    override fun insulin(from: Instant, to: Instant): InsulinLog {
+        fun limit(name: String, time: Instant) =
+            "find%5Bcreated_at%5D%5B%24$name%5D=${URLEncoder.encode(time.truncatedTo(ChronoUnit.SECONDS).toString(), "UTF-8")}"
+        // Aralıktan önce başlayıp süren bazal ve onu bitiren sonraki kayıt da gelsin diye iki yandan 12 saat fazla istenir.
+        val body = get("treatments.json?${limit("gte", from.minusSeconds(MARGIN))}&${limit("lte", to.plusSeconds(MARGIN))}&count=$TREATMENT_LIMIT")
+        return parseTreatments(body, from, Instant.now(), TREATMENT_LIMIT).copy(to = to)
     }
 
     private fun get(path: String): String {
@@ -68,6 +67,7 @@ internal class NightscoutClient(private val login: NightscoutLogin, private val 
     }
 
     private companion object {
+        const val MARGIN = 12 * 3600L
         /** Tek yanıtta istenen en çok tedavi kaydı. 5 dakikada bir mikrobolus ve bazal günde yaklaşık 600 kayıttır. */
         const val TREATMENT_LIMIT = 2000
     }

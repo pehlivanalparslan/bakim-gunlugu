@@ -49,6 +49,13 @@ class LiveViewModel(
     var refreshing by mutableStateOf(false)
         private set
     private var failures = 0
+    /** Ölçümler kişisel günlüğe de kaydedilir. Yalnız bu hesap içindir; hesap değişince kapanır. */
+    var toDiary by mutableStateOf(false)
+        private set
+    var historySent = false
+        private set
+    var insulinSentTo: Instant? = null
+        private set
 
     val readsInsulin get() = source is InsulinSource
     /** Son okunan insülin kayıtları; telefona yazılmaz. */
@@ -75,6 +82,9 @@ class LiveViewModel(
         store.load()?.let {
             use(it.login, makeSource(it.login))
             error = it.rejected
+            toDiary = it.toDiary
+            historySent = it.historySent
+            insulinSentTo = it.insulinSentTo?.let(Instant::ofEpochSecond)
         }
     }
 
@@ -89,6 +99,25 @@ class LiveViewModel(
         insulinReadAt = null
         insulinError = null
         showInsulin = false
+        toDiary = false
+        historySent = false
+        insulinSentTo = null
+    }
+
+    /** Saklanamazsa seçim değişmez. */
+    fun saveToDiary(on: Boolean) {
+        val login = login ?: return
+        if (runCatching { store.save(SavedSource(login, error?.takeIf { it.needsSignIn }, on, historySent, insulinSentTo?.epochSecond)) }.isSuccess) toDiary = on
+    }
+
+    fun markHistorySent() {
+        historySent = true
+        saveToDiary(toDiary)
+    }
+
+    fun markInsulinSent(until: Instant) {
+        insulinSentTo = until
+        saveToDiary(toDiary)
     }
 
     fun openSignIn() {
@@ -142,8 +171,15 @@ class LiveViewModel(
     private suspend fun signIn(newLogin: SourceLogin) {
         val candidate = makeSource(newLogin)
         val first = withContext(io) { candidate.readings(DAY_MINUTES) }
-        store.save(SavedSource(newLogin))
+        // Aynı hesaba yeniden girişte seçim korunur; başka kişinin verisi günlüğe kendiliğinden karışmaz.
+        val same = login?.let { it.vendor == newLogin.vendor && it.account == newLogin.account && it.person == newLogin.person } == true
+        val saved = SavedSource(newLogin, toDiary = same && toDiary, historySent = same && historySent,
+            insulinSentTo = insulinSentTo?.epochSecond?.takeIf { same })
+        store.save(saved)
         use(newLogin, candidate)
+        toDiary = saved.toDiary
+        historySent = saved.historySent
+        insulinSentTo = saved.insulinSentTo?.let(Instant::ofEpochSecond)
         readings = first
         loaded = true
         signingIn = false
@@ -168,7 +204,7 @@ class LiveViewModel(
         val current = source as? InsulinSource ?: return
         if (error?.needsSignIn == true) return
         try {
-            val latest = withContext(io) { current.insulin(DAY_MINUTES) }
+            val latest = withContext(io) { Instant.now().let { current.insulin(it.minusSeconds(DAY_MINUTES * 60L), it) } }
             if (current !== source) return
             insulin = latest
             insulinReadAt = Instant.now()
@@ -209,7 +245,7 @@ class LiveViewModel(
     private fun saveRejected(rejected: SourceError?) {
         val login = login ?: return
         // Kaydedilemezse yalnız uygulama yeniden açıldığında bir kez daha denenir.
-        runCatching { store.save(SavedSource(login, rejected)) }
+        runCatching { store.save(SavedSource(login, rejected, toDiary, historySent, insulinSentTo?.epochSecond)) }
     }
 
     /** Ekran açıkken çalışır; ekran kapanınca iptal edilir. */

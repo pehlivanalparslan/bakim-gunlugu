@@ -26,6 +26,10 @@ interface Diary {
     fun saveEntry(id: String, entry: Entry)
     fun deleteEntry(id: String)
     fun setSeparate(id: String, otherId: String, separate: Boolean)
+    fun report(days: Int): Report
+    fun saveTarget(target: Target)
+    /** Aynı ölçüm yeniden gönderilebilir; ikinci kayıt oluşmaz. */
+    fun saveGlucose(upload: GlucoseUpload)
     /** Yinelenebilir; aynı liste ikinci kez gönderilince bir şey değişmez. */
     fun savePumpEvents(events: PumpEvents)
 }
@@ -126,6 +130,22 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null)
     override fun savePumpEvents(events: PumpEvents) {
         val reply = send("PUT", "pump-events", json.encodeToString(PumpEvents.serializer(), events), OFFLINE)
         if (reply.status != 204) fail(reply, UNEXPECTED, "İnsülin kayıtları günlüğe aktarılamadı: ")
+    }
+
+    override fun report(days: Int): Report {
+        val reply = send("GET", "reports/$days", null, OFFLINE)
+        if (reply.status != 200) fail(reply, UNEXPECTED)
+        return decode(reply.body)
+    }
+
+    override fun saveTarget(target: Target) {
+        val reply = send("PUT", "target", json.encodeToString(Target.serializer(), target), OFFLINE)
+        if (reply.status != 204) fail(reply, UNEXPECTED, "Kaydedilmedi: ")
+    }
+
+    override fun saveGlucose(upload: GlucoseUpload) {
+        val reply = send("PUT", "glucose", json.encodeToString(GlucoseUpload.serializer(), upload), OFFLINE)
+        if (reply.status != 204) fail(reply, UNEXPECTED, "Ölçümler kaydedilmedi: ")
     }
 
     private fun fail(reply: Reply, message: String, prefix: String = ""): Nothing {

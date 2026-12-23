@@ -193,7 +193,7 @@ class LiveScreenTest {
         var insulin: () -> InsulinLog = { log }
         val source = object : InsulinSource {
             override fun readings(minutes: Int) = history(123)
-            override fun insulin(minutes: Int) = insulin()
+            override fun insulin(from: Instant, to: Instant) = insulin()
         }
         val live = LiveViewModel(store, makeSource = { source }, io = Dispatchers.Unconfined)
         compose.setContent { AppTheme { MainScreen(live, diary) } }

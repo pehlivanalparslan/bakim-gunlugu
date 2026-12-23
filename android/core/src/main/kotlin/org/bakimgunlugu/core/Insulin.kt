@@ -8,10 +8,10 @@ import java.time.Instant
 /** İnsülin kaydı da verebilen kaynaklar bunu ayrıca uygular; uygulamayan kaynakta ekranda insülin bölümü olmaz. */
 interface InsulinSource : GlucoseSource {
     /**
-     * Son [minutes] dakikanın kayıtları. Her seferinde bütün aralık yeniden okunur; böylece kaynakta
+     * [from] ile [to] arasının kayıtları. Son 24 saat her seferinde baştan okunur; böylece kaynakta
      * sonradan düzeltilen veya silinen kayıt burada da düzelir. Engelleyen çağrıdır.
      */
-    fun insulin(minutes: Int): InsulinLog
+    fun insulin(from: Instant, to: Instant): InsulinLog
 }
 
 data class InsulinLog(
@@ -21,7 +21,7 @@ data class InsulinLog(
     val basals: List<Basal>,
     /** Kaynak bütün kayıtları göndermedi veya bazıları okunamadı. */
     val incomplete: Boolean,
-    /** Okunan aralık; [to] okuma anıdır. */
+    /** İstenen aralık. Sınırdaki bazal için aralığın biraz dışından kayıt da bulunabilir. */
     val from: Instant,
     val to: Instant,
 ) {
