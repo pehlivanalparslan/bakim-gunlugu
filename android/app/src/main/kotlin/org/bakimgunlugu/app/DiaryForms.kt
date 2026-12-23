@@ -162,7 +162,7 @@ internal fun Disconnect(model: DayViewModel) {
 
 /** Miktarın büyük yazıldığı kart; alt çizginin rengi kaydın türünü gösterir. */
 @Composable
-private fun BigField(label: String, value: String, unit: String, color: Color, enabled: Boolean, keyboard: KeyboardType, note: String, onChange: (String) -> Unit) =
+internal fun BigField(label: String, value: String, unit: String, color: Color, enabled: Boolean, keyboard: KeyboardType, note: String, onChange: (String) -> Unit) =
     Panel(padding = PaddingValues(20.dp)) {
         Text(label, Modifier.semantics { hideFromAccessibility() }, style = Type.label)
         Row(Modifier.padding(top = 6.dp).heightIn(min = 76.dp), Arrangement.spacedBy(10.dp)) {

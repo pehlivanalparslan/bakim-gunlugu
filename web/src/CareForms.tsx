@@ -45,7 +45,7 @@ export function CareForm({ request, ...props }: FormProps & { request: FormReque
 function useRun() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const run = (action: Promise<void>, done: () => void) => {
+  const run = (action: Promise<unknown>, done: () => void) => {
     setBusy(true);
     setError(undefined);
     action.then(done, (e: Error) => { setBusy(false); setError(e.message); });

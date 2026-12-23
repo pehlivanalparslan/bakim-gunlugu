@@ -94,6 +94,41 @@ export async function fetchReport(days: number, signal?: AbortSignal): Promise<R
   return response.json();
 }
 
+/** Kişinin kendi girdiği doz hesabı değerleri; varsayılan yoktur. */
+export interface DoseSettings {
+  periods: { from: string; gramsPerUnit: number; mgDlPerUnit: number }[];
+  targetMgDl: number;
+  actionHours: number;
+  stepUnits: number;
+  maxUnits: number;
+  automatic: boolean;
+}
+export interface NowQuestion { carbsG?: number; dosesComplete?: boolean; ketones?: 'none' | 'present' | 'unknown' }
+export interface NowAdvice {
+  now: string;
+  glucose?: { mgDl: number; at: string; source: string; changePerMinute?: number };
+  level: 'UNKNOWN' | 'VERY_LOW' | 'LOW' | 'FALLING' | 'IN_RANGE' | 'HIGH' | 'VERY_HIGH';
+  title: string;
+  action: string;
+  activeUnits?: number;
+  activeDoses: { at: string; units: number; remainingUnits: number }[];
+  dose?: { units: number; mealUnits: number; correctionUnits: number; activeSubtracted: number; steps: string[]; validUntil: string };
+  noDose: string[];
+  notes: string[];
+}
+
+export async function fetchDoseSettings(): Promise<DoseSettings | undefined> {
+  const response = await send('dose-settings', 'GET', undefined, 'Doz ayarları alınamadı. Yeniden deneyin.');
+  return response.status === 204 ? undefined : response.json();
+}
+
+export const saveDoseSettings = (settings: DoseSettings) =>
+  send('dose-settings', 'PUT', settings, 'Kaydedildiği doğrulanamadı. Yeniden deneyin.', 'Kaydedilmedi: ');
+
+/** Şu anki duruma göre öneri; sunucuda kayıt oluşturmaz. */
+export const askNow = async (question: NowQuestion): Promise<NowAdvice> =>
+  (await send('now', 'POST', question, 'Öneri alınamadı. Yeniden deneyin.')).json();
+
 /** Kullanıcının "ayrı doz" onayını kaydeder veya geri alır. */
 export async function setSeparate(id: string, otherId: string, separate: boolean): Promise<void> {
   const response = await fetch(`/api/v1/insulin/${encodeURIComponent(id)}/separate-from/${encodeURIComponent(otherId)}`,
@@ -124,13 +159,13 @@ export const createAccount = (setupCode: string, password: string) => send('acco
 export const signOut = () => send('session', 'DELETE', undefined, 'Çıkış yapılamadı. Yeniden deneyin.');
 
 /** Hata iletisi kullanıcıya gösterilir: sunucu isteği geri çevirdiyse nedeni, yoksa genel ileti. */
-export async function send(path: string, method: string, body: unknown, failure: string, prefix = ''): Promise<void> {
+export async function send(path: string, method: string, body: unknown, failure: string, prefix = ''): Promise<Response> {
   const response = await fetch(`/api/v1/${path}`, {
     method,
     headers: { ...csrf(), ...(body !== undefined && { 'Content-Type': 'application/json' }) },
     body: body === undefined ? undefined : JSON.stringify(body),
   }).catch(() => undefined);
-  if (response?.ok) return;
+  if (response?.ok) return response;
   if (response?.status === 401) throw new SignedOut('Oturum kapandı. Bu pencereyi kapatıp yeniden giriş yapın; yazdıklarınız kaydedilmedi.');
   const problem = response && response.status < 500 ? await response.json().catch(() => undefined) : undefined;
   throw new Error(problem?.detail ? `${prefix}${problem.detail}.` : failure);

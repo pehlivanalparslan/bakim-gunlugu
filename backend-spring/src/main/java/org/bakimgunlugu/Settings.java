@@ -1,5 +1,6 @@
 package org.bakimgunlugu;
 
+import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.json.JsonMapper;
@@ -8,6 +9,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Repository
 class Settings {
     private static final String TARGET = "target";
+    private static final String DOSE = "dose";
 
     private final JdbcClient db;
     private final Seal seal;
@@ -20,12 +22,29 @@ class Settings {
     }
 
     Target target() {
-        return db.sql("SELECT payload FROM sealed_setting WHERE id = :id").param("id", TARGET)
-                .query((row, n) -> json.readValue(seal.open(TARGET, row.getBytes("payload")), Target.class)).optional().orElse(Target.GENERAL);
+        return read(TARGET, Target.class).orElse(Target.GENERAL);
     }
 
     void saveTarget(Target target) {
+        save(TARGET, target);
+    }
+
+    /** Girilmediyse boştur; varsayılan değer yoktur. */
+    Optional<DoseSettings> dose() {
+        return read(DOSE, DoseSettings.class);
+    }
+
+    void saveDose(DoseSettings dose) {
+        save(DOSE, dose);
+    }
+
+    private <T> Optional<T> read(String id, Class<T> type) {
+        return db.sql("SELECT payload FROM sealed_setting WHERE id = :id").param("id", id)
+                .query((row, n) -> json.readValue(seal.open(id, row.getBytes("payload")), type)).optional();
+    }
+
+    private void save(String id, Object value) {
         db.sql("INSERT INTO sealed_setting (id, payload) VALUES (:id, :payload) ON CONFLICT (id) DO UPDATE SET payload = excluded.payload")
-                .param("id", TARGET).param("payload", seal.close(TARGET, json.writeValueAsBytes(target))).update();
+                .param("id", id).param("payload", seal.close(id, json.writeValueAsBytes(value))).update();
     }
 }

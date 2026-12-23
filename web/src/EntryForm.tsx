@@ -34,7 +34,7 @@ export function EntryForm({ personal, event, day, today: viewToday, now: viewNow
     else dialog.setAttribute('open', '');
   }, []);
 
-  const run = (action: Promise<void>, done: () => void) => {
+  const run = (action: Promise<unknown>, done: () => void) => {
     setBusy(true);
     setError(undefined);
     action.then(done, (e: Error) => { setBusy(false); setError(e.message); });

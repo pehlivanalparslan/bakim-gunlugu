@@ -5,6 +5,7 @@ import { Care } from './Care';
 import { EntryForm } from './EntryForm';
 import { GlucoseChart } from './GlucoseChart';
 import { Icon, type IconName } from './Icon';
+import { NowDialog } from './Now';
 import { ReportView } from './Report';
 import { SignIn } from './SignIn';
 import { useAutoRefresh } from './useAutoRefresh';
@@ -63,6 +64,7 @@ export function Diary({ tab = 'diary', personal = false, onSignedOut = () => {} 
   const [filter, setFilter] = useState<Filter>('all');
   const [open, setOpen] = useState<Item>();
   const [form, setForm] = useState<{ event?: CareEvent }>();
+  const [asking, setAsking] = useState(false);
   const [notice, setNotice] = useState<{ savedId?: string }>();
 
   const [leaveFailed, setLeaveFailed] = useState(false);
@@ -86,7 +88,7 @@ export function Diary({ tab = 'diary', personal = false, onSignedOut = () => {} 
     return () => abort.abort();
   }, [requested, attempt]);
 
-  useAutoRefresh(personal, !!open || !!form, () => load.current(), onSignedOut);
+  useAutoRefresh(personal, !!open || !!form || asking, () => load.current(), onSignedOut);
 
   // Yalnız istenen güne ait yanıt gösterilir; başka günün verisi yeni tarih altında görünmez.
   const current = result?.requested === requested ? result : undefined;
@@ -113,7 +115,7 @@ export function Diary({ tab = 'diary', personal = false, onSignedOut = () => {} 
       {current?.view && notice && <Notice saved={current.view.events.find((e) => e.id === notice.savedId)} deleted={!notice.savedId} />}
       {current?.view && (
         <Day personal={personal} view={current.view} filter={filter} setFilter={setFilter} go={go} open={setOpen}
-          add={() => { setNotice(undefined); setForm({}); }} />
+          add={() => { setNotice(undefined); setForm({}); }} ask={() => setAsking(true)} />
       )}
       </>}
       {open && current?.view && (
@@ -121,6 +123,7 @@ export function Diary({ tab = 'diary', personal = false, onSignedOut = () => {} 
           onChanged={() => { setOpen(undefined); setNotice(undefined); reload(); }}
           onEdit={(event) => { setOpen(undefined); setNotice(undefined); setForm({ event }); }} />
       )}
+      {asking && <NowDialog personal={personal} onClose={() => { setAsking(false); reload(); }} />}
       {form && current?.view && (
         <EntryForm personal={personal} event={form.event} day={current.view.day} today={current.view.today} now={current.view.now}
           onClose={() => setForm(undefined)}
@@ -147,8 +150,8 @@ function Notice({ saved, deleted }: { saved?: CareEvent; deleted: boolean }) {
   );
 }
 
-function Day({ personal, view, filter, setFilter, go, open, add }: {
-  personal: boolean; view: DayView; filter: Filter; setFilter: (f: Filter) => void; go: (day: string) => void; open: (item: Item) => void; add: () => void;
+function Day({ personal, view, filter, setFilter, go, open, add, ask }: {
+  personal: boolean; view: DayView; filter: Filter; setFilter: (f: Filter) => void; go: (day: string) => void; open: (item: Item) => void; add: () => void; ask: () => void;
 }) {
   const { day, today, now, summary, events } = view;
   const isToday = day === today;
@@ -169,10 +172,13 @@ function Day({ personal, view, filter, setFilter, go, open, add }: {
         <button className="square" aria-label="Sonraki gün" disabled={isToday} onClick={() => go(addDays(day, 1) === today ? 'today' : addDays(day, 1))}><Icon name="next" /></button>
       </nav>
       <p className="meta context">
-        {personal ? `Kişisel günlük. Saat: ${formatDateTime(now)} (Türkiye). Tedavi önerisi vermez.`
-          : `Sentetik örnek veri. Örnek saat: ${formatDateTime(now)} (Türkiye). Tedavi önerisi vermez. Gerçek sağlık verisi girmeyin.`}
+        {personal ? `Kişisel günlük. Saat: ${formatDateTime(now)} (Türkiye).`
+          : `Sentetik örnek veri. Örnek saat: ${formatDateTime(now)} (Türkiye). Gerçek sağlık verisi girmeyin.`}
       </p>
-      <p className="add"><button className="primary" onClick={add}><Icon name="plus" />Kayıt ekle</button></p>
+      <div className="add">
+        {isToday && <button className="primary now" onClick={ask}>Şimdi ne yapmalı?</button>}
+        <button className="primary" onClick={add}><Icon name="plus" />Kayıt ekle</button>
+      </div>
 
       <div className="columns">
         <section className="panel" aria-label="Şeker özeti">

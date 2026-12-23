@@ -7,9 +7,12 @@ import org.bakimgunlugu.core.CareRecord
 import org.bakimgunlugu.core.CareView
 import org.bakimgunlugu.core.DayView
 import org.bakimgunlugu.core.Diary
+import org.bakimgunlugu.core.DoseSettings
 import org.bakimgunlugu.core.Entry
 import org.bakimgunlugu.core.ExerciseCheck
 import org.bakimgunlugu.core.GlucoseUpload
+import org.bakimgunlugu.core.NowAdvice
+import org.bakimgunlugu.core.NowQuestion
 import org.bakimgunlugu.core.Report
 import org.bakimgunlugu.core.Target
 import org.bakimgunlugu.core.parseDay
@@ -25,6 +28,9 @@ open class FakeDiary : Diary {
     override fun report(days: Int): Report = error("beklenmeyen çağrı")
     override fun saveTarget(target: Target): Unit = error("beklenmeyen çağrı")
     override fun saveGlucose(upload: GlucoseUpload): Unit = error("beklenmeyen çağrı")
+    override fun doseSettings(): DoseSettings? = error("beklenmeyen çağrı")
+    override fun saveDoseSettings(settings: DoseSettings): Unit = error("beklenmeyen çağrı")
+    override fun now(question: NowQuestion): NowAdvice = error("beklenmeyen çağrı")
     override fun care(): CareView = error("beklenmeyen çağrı")
     override fun saveCare(id: String, record: CareRecord): Unit = error("beklenmeyen çağrı")
     override fun deleteCare(id: String): Unit = error("beklenmeyen çağrı")
