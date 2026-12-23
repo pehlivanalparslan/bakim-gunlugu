@@ -220,6 +220,11 @@ public struct Item: Identifiable, Sendable {
     public let id: String
     public let events: [CareEvent]
 
+    public init(id: String, events: [CareEvent]) {
+        self.id = id
+        self.events = events
+    }
+
     public var row: Row {
         let first = events[0]
         guard first.type == "sensor" else { return describe(first) }
