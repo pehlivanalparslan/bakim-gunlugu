@@ -1,0 +1,214 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
+package org.bakimgunlugu.app
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+internal val gap = Arrangement.spacedBy(12.dp)
+
+@Composable
+internal fun Heading(text: String, modifier: Modifier = Modifier, style: TextStyle = Type.title) =
+    Text(text, modifier.semantics { heading() }, style = style)
+
+@Composable
+internal fun Small(text: String, modifier: Modifier = Modifier) =
+    Text(text, modifier, color = Tint.muted, style = Type.secondary)
+
+/** Beyaz (koyu temada koyu gri) kart. */
+@Composable
+internal fun Panel(modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(16.dp), content: @Composable ColumnScope.() -> Unit) =
+    Column(modifier.fillMaxWidth().clip(CardShape).background(Tint.surface).padding(padding), content = content)
+
+/** Eksik, eski veya olası kopya veri ile hata uyarısı. Ekran okuyucu görününce okur. */
+@Composable
+internal fun Notice(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) = Row(
+    modifier.fillMaxWidth().clip(ControlShape).background(Tint.noticeBackground)
+        .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        .padding(horizontal = 16.dp, vertical = 14.dp),
+    horizontalArrangement = gap, verticalAlignment = if (onClick != null) Alignment.CenterVertically else Alignment.Top,
+) {
+    if (onClick == null) Icon(Icons.warning, null, Modifier.size(22.dp), Tint.noticeText)
+    Column(Modifier.weight(1f), content = content)
+    if (onClick != null) Icon(Icons.forward, null, Modifier.size(18.dp), Tint.noticeText)
+}
+
+@Composable
+internal fun NoticeText(text: String, strong: Boolean = false) =
+    Text(text, color = Tint.noticeText, style = if (strong) Type.label else Type.label.copy(fontWeight = null))
+
+@Composable
+internal fun Problem(message: String?, modifier: Modifier = Modifier) {
+    message?.let { Notice(modifier) { NoticeText(it) } }
+}
+
+@Composable
+internal fun SquareButton(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) = IconButton(
+    onClick, Modifier.size(48.dp).padding(2.dp).then(
+        if (enabled) Modifier.clip(ControlShape).background(Tint.surface).border(1.dp, Tint.line, ControlShape) else Modifier,
+    ), enabled,
+) { Icon(icon, label, Modifier.size(20.dp), if (enabled) Tint.text else Tint.line) }
+
+@Composable
+internal fun MainButton(label: String, enabled: Boolean = true, onClick: () -> Unit) = Button(
+    onClick, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled, ButtonShape,
+    ButtonDefaults.buttonColors(disabledContainerColor = Tint.line, disabledContentColor = Tint.muted),
+) { Text(label, style = Type.section, textAlign = TextAlign.Center) }
+
+@Composable
+internal fun SecondButton(label: String, enabled: Boolean = true, onClick: () -> Unit) = OutlinedButton(
+    onClick, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled, ButtonShape,
+    ButtonDefaults.outlinedButtonColors(contentColor = Tint.text, disabledContentColor = Tint.muted),
+    border = BorderStroke(1.dp, if (enabled) Tint.muted else Tint.line),
+) { Text(label, style = Type.bodyStrong, textAlign = TextAlign.Center) }
+
+/** Seçeneklerden biri seçilir. [track] varsa bölmeli seçim, yoksa ayrı düğmeler. Büyük yazıda alt satıra kayar. */
+@Composable
+internal fun <T> Choice(
+    options: List<T>, selected: T, title: (T) -> String, track: Boolean = true, enabled: Boolean = true, onSelect: (T) -> Unit,
+) = FlowRow(
+    Modifier.fillMaxWidth().then(if (track) Modifier.clip(ButtonShape).background(Tint.segmentTrack).padding(4.dp) else Modifier).selectableGroup(),
+    horizontalArrangement = Arrangement.spacedBy(if (track) 4.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(if (track) 4.dp else 8.dp),
+) {
+    options.forEach {
+        val on = it == selected
+        val (back, front) = when {
+            track -> (if (on) Tint.segmentSelected else Color.Transparent) to Tint.text
+            on -> Tint.text to Tint.background
+            else -> Tint.surface to Tint.text
+        }
+        Box(
+            Modifier.weight(1f).fillMaxRowHeight().clip(ControlShape).background(back)
+                .selectable(on, enabled, Role.RadioButton) { onSelect(it) }.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            Alignment.Center,
+        ) { Text(title(it), color = front, style = Type.label.copy(lineHeight = 19.sp), textAlign = TextAlign.Center) }
+    }
+}
+
+@Composable
+internal fun Field(
+    label: String, value: String, enabled: Boolean, keyboard: KeyboardType,
+    capitals: KeyboardCapitalization = KeyboardCapitalization.None, hint: String? = null, onChange: (String) -> Unit,
+) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    // Etiketi giriş alanının kendisi okur; iki kez okunmasın.
+    Text(label, Modifier.semantics { hideFromAccessibility() }, style = Type.label)
+    OutlinedTextField(
+        value, onChange, Modifier.fillMaxWidth().semantics { contentDescription = label }, enabled,
+        textStyle = Type.section.copy(fontWeight = null), singleLine = true, shape = ControlShape,
+        placeholder = hint?.let { { Text(it, color = Tint.muted, style = Type.section.copy(fontWeight = null)) } },
+        colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Tint.surface, unfocusedContainerColor = Tint.surface, disabledContainerColor = Tint.surface),
+        keyboardOptions = KeyboardOptions(capitals, autoCorrectEnabled = keyboard == KeyboardType.Text && capitals == KeyboardCapitalization.Sentences, keyboardType = keyboard),
+        visualTransformation = if (keyboard == KeyboardType.Password) PasswordVisualTransformation() else VisualTransformation.None,
+    )
+}
+
+@Composable
+internal fun IconBox(icon: ImageVector, color: Color, background: Color) =
+    Box(Modifier.size(36.dp).clip(IconShape).background(background), Alignment.Center) { Icon(icon, null, Modifier.size(19.dp), color) }
+
+/** Ayrı satırlardan oluşan listeyi tek kart gibi gösterir. */
+internal fun rowShape(index: Int, count: Int): Shape = when {
+    count == 1 -> CardShape
+    index == 0 -> CardShape.copy(bottomStart = Square, bottomEnd = Square)
+    index == count - 1 -> CardShape.copy(topStart = Square, topEnd = Square)
+    else -> RectangleShape
+}
+private val Square = CornerSize(0.dp)
+
+/** Bağlı kaynak veya günlük; dokununca ayarına gider. */
+@Composable
+internal fun LinkCard(title: String, note: String, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().clip(ButtonShape).background(Tint.surface).clickable(role = Role.Button, onClick = onClick)
+        .heightIn(min = 68.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+    Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+) {
+    Icon(Icons.link, null, Modifier.size(22.dp), Tint.accent)
+    Column(Modifier.weight(1f)) {
+        Text(title, style = Type.bodyStrong)
+        Small(note)
+    }
+    Icon(Icons.forward, null, Modifier.size(18.dp), Tint.muted)
+}
+
+/** Üstte kapatma düğmesi ve başlık. [onClose] yoksa yalnız başlık görünür. */
+@Composable
+internal fun TopBar(title: String, icon: ImageVector = Icons.back, label: String = "Geri", enabled: Boolean = true, onClose: (() -> Unit)? = null) = Row(
+    Modifier.fillMaxWidth().padding(start = 18.dp, end = 20.dp, top = 12.dp, bottom = 8.dp).heightIn(min = 48.dp),
+    gap, Alignment.CenterVertically,
+) {
+    onClose?.let { SquareButton(icon, label, enabled, it) }
+    Heading(title)
+}
+
+/** Tam ekran form; ana düğme klavyenin üstünde kalır. */
+@Composable
+internal fun FormPage(
+    modifier: Modifier, title: String, enabled: Boolean, onClose: (() -> Unit)?,
+    actions: @Composable ColumnScope.() -> Unit, content: @Composable ColumnScope.() -> Unit,
+) = Column(modifier.fillMaxSize().imePadding()) {
+    TopBar(title, Icons.close, "Vazgeç", enabled, onClose)
+    Column(
+        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 10.dp),
+        Arrangement.spacedBy(18.dp), content = content,
+    )
+    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp), gap, content = actions)
+}
+
+/** Yan yana sığmazsa ikinci metin alt satıra geçer. */
+@Composable
+internal fun TitleRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) = FlowRow(
+    modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically,
+) { content() }

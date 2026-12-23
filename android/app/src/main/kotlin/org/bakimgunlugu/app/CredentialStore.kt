@@ -10,34 +10,34 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
-import org.bakimgunlugu.core.SavedSource
 
 private const val IV_BYTES = 12
 
 /**
- * Seçilen kaynağın girişini şifreleyip tek dosyada tutar. Şifreleme anahtarı Android Keystore'dadır ve telefondan
+ * Bir girişi (canlı şeker kaynağı veya kişisel günlük) şifreleyip tek dosyada tutar. Şifreleme anahtarı Android Keystore'dadır ve telefondan
  * çıkmaz. Dosya `noBackupFilesDir` içinde olmalı; yedeklere ve başka cihazlara taşınmaz.
  */
-class CredentialStore(file: File, private val key: () -> SecretKey = ::keystoreKey) {
+class CredentialStore<T>(file: File, private val type: KSerializer<T>, private val key: () -> SecretKey = ::keystoreKey) {
     private val file = AtomicFile(file)
 
     /** Kayıt yoksa veya artık çözülemiyorsa null döner; kişi yeniden giriş yapar. */
-    fun load(): SavedSource? = try {
+    fun load(): T? = try {
         val bytes = file.readFully()
         val cipher = cipher()
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, IV_BYTES))
         val text = cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES).decodeToString()
-        Json.decodeFromString(SavedSource.serializer(), text)
+        Json.decodeFromString(type, text)
     } catch (e: Exception) {
         null
     }
 
     /** Kaydedilemezse istisna fırlatır; önceki kayıt bozulmaz. */
-    fun save(saved: SavedSource) {
+    fun save(saved: T) {
         val cipher = cipher()
         cipher.init(Cipher.ENCRYPT_MODE, key())
-        val text = Json.encodeToString(SavedSource.serializer(), saved)
+        val text = Json.encodeToString(type, saved)
         val bytes = cipher.iv + cipher.doFinal(text.toByteArray())
         val out = file.startWrite()
         try {

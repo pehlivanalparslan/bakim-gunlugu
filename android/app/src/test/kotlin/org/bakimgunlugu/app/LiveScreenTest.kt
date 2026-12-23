@@ -1,9 +1,6 @@
 package org.bakimgunlugu.app
 
 import android.graphics.Bitmap
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -52,13 +49,15 @@ class LiveScreenTest {
     @get:Rule val folder = TemporaryFolder()
 
     private val file by lazy { File(folder.root, "source") }
-    private val store by lazy { CredentialStore(file) { SecretKeySpec(ByteArray(32) { 7 }, "AES") } }
+    private val store by lazy { CredentialStore(file, SavedSource.serializer()) { SecretKeySpec(ByteArray(32) { 7 }, "AES") } }
     private val asked = mutableListOf<SourceLogin>()
     private var reply: (SourceLogin) -> List<GlucoseReading> = { login ->
         if ((login as? DexcomLogin)?.password == "yanlis") throw SourceException(SourceError.BAD_LOGIN)
         history(if (login.person == "Deniz Örnek") 187 else 123)
     }
     private var model by mutableStateOf<LiveViewModel?>(null)
+
+    private val diary by lazy { sampleModel(object : FakeDiary() { override fun day(day: String) = expected("2026-12-23") }) }
 
     private fun newModel() = LiveViewModel(
         store,
@@ -74,8 +73,8 @@ class LiveScreenTest {
     private fun start() {
         model = newModel()
         compose.setContent {
-            MaterialTheme(colorScheme = lightColorScheme()) {
-                model?.let { key(it) { MainScreen(it) { Text("Günlük ekranı") } } }
+            AppTheme {
+                model?.let { key(it) { MainScreen(it, diary) } }
             }
         }
     }
@@ -88,14 +87,14 @@ class LiveScreenTest {
     private fun shows(text: String) = compose.onAllNodesWithText(text, substring = true).onFirst().assertExists()
     private fun hides(text: String) = compose.onAllNodesWithText(text, substring = true).assertCountEquals(0)
     private fun click(text: String) {
-        val node = hasText(text) and hasClickAction()
+        val node = hasText(text, substring = text.length > 12) and hasClickAction()
         val scrolled = node and hasAnyAncestor(hasScrollAction())
         // Sekmeler ve iletişim kutusu kaydırılan alanın dışındadır.
         if (compose.onAllNodes(scrolled).fetchSemanticsNodes().isNotEmpty()) compose.onNode(scrolled).performScrollTo()
         compose.onNode(node).performClick()
         compose.waitForIdle()
     }
-    private fun type(label: String, text: String) = compose.onNodeWithText(label).performTextReplacement(text)
+    private fun type(label: String, text: String) = compose.onNodeWithContentDescription(label).performTextReplacement(text)
 
     private fun capture(name: String) {
         val image = compose.onRoot().captureToImage().asAndroidBitmap()
@@ -105,7 +104,7 @@ class LiveScreenTest {
 
     @Test fun `giriş, ölçüm, yeniden açma ve çıkış`() {
         start()
-        shows("Günlük ekranı")
+        shows("Teyitli insülin")
         click("Canlı")
         click("Kaynak seç")
         compose.onNodeWithText("Bağlan").assertIsNotEnabled()
@@ -119,8 +118,8 @@ class LiveScreenTest {
         type("Dexcom şifresi", "dogru")
         hides("Dexcom girişi kabul etmedi")
         click("Bağlan")
-        shows("123 mg/dL")
-        compose.onNodeWithContentDescription("yükseliyor").assertExists()
+        shows("123")
+        shows("mg/dL, yükseliyor")
         shows("Son 24 saat")
         // En yeni ölçümde açılır; önceki saatler kaydırılınca görünür.
         val chart = compose.onNode(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange))
@@ -133,7 +132,9 @@ class LiveScreenTest {
 
         // Yeniden açılınca canlı sekmeyle başlar.
         restart()
-        shows("123 mg/dL")
+        shows("123")
+        click("Kaynağı değiştir")
+        shows("Hesap: ornek")
         click("Bağlantıyı kes")
         click("Kes ve girişi sil")
         shows("Sensör bağlı değil")
@@ -152,8 +153,8 @@ class LiveScreenTest {
         assertEquals(emptyList<SourceLogin>(), asked)
         capture("canli-libre-kisi.png")
         click("Deniz Örnek")
-        shows("187 mg/dL")
-        shows("Kaynak: FreeStyle Libre · Deniz Örnek")
+        shows("187")
+        shows("FreeStyle Libre · Deniz Örnek")
         shows("Son 12 saat")
         capture("canli-libre.png")
     }
@@ -167,7 +168,7 @@ class LiveScreenTest {
         click("FreeStyle Libre")
         compose.onNodeWithText("Bağlan").assertIsNotEnabled()
         click("Nightscout")
-        type("Site adresi (https://…)", "http://ornek.example")
+        type("Site adresi", "http://ornek.example")
         click("Bağlan")
         shows("Site adresi geçerli değil")
         assertEquals(emptyList<SourceLogin>(), asked)
@@ -177,8 +178,10 @@ class LiveScreenTest {
         store.save(SavedSource(dexcom))
         reply = { history(150, minutesAgo = 20) }
         start()
-        shows("20 dakika önce · Güncel değil")
-        compose.onNodeWithContentDescription("yükseliyor").assertDoesNotExist()
+        shows("Güncel değil")
+        shows("20 dakika önce")
+        hides("yükseliyor")
+        shows("20 dakikadır yeni ölçüm gelmedi")
         capture("canli-eski.png")
     }
 
@@ -194,7 +197,7 @@ class LiveScreenTest {
         shows("Dexcom sunucusuna ulaşılamıyor")
         // Hata, sorgu aralığını beklemeden yeni bir istek başlatmaz.
         assertEquals(2, asked.size)
-        shows("150 mg/dL")
+        shows("150")
     }
 
     @Test fun `reddedilen giriş kendiliğinden yeniden denenmez`() {
@@ -208,8 +211,8 @@ class LiveScreenTest {
         shows("Veri yok")
         assertEquals(1, asked.size)
         reply = { history(123) }
-        click("Yenile")
-        shows("123 mg/dL")
+        compose.onNodeWithContentDescription("Yenile").performClick()
+        shows("123")
         assertNull(store.load()?.rejected)
     }
 
@@ -227,16 +230,36 @@ class LiveScreenTest {
 
     @Test fun `kayıt bozuksa veya anahtar değiştiyse giriş istenir`() {
         store.save(SavedSource(dexcom))
-        assertNull(CredentialStore(file) { SecretKeySpec(ByteArray(32) { 8 }, "AES") }.load())
+        assertNull(CredentialStore(file, SavedSource.serializer()) { SecretKeySpec(ByteArray(32) { 8 }, "AES") }.load())
         file.writeBytes(byteArrayOf(1, 2, 3))
         assertNull(store.load())
+    }
+
+    @Test fun `artı düğmesi canlı sekmesinden bugüne kayıt formu açar`() {
+        store.save(SavedSource(dexcom))
+        start()
+        diary.load("2026-12-22")
+        compose.onNodeWithContentDescription("Kayıt ekle").performClick()
+        compose.waitForIdle()
+        shows("Ne yendi?")
+        assertEquals("2026-12-23" to "14:00", diary.draft!!.date to diary.draft!!.time)
+        // Form açıkken sekmeler görünmez.
+        compose.onNodeWithContentDescription("Kayıt ekle").assertDoesNotExist()
+    }
+
+    @Test @Config(sdk = [36], qualifiers = "w400dp-h900dp-night-xhdpi")
+    fun `koyu tema görüntüsü`() {
+        store.save(SavedSource(dexcom))
+        start()
+        shows("123")
+        capture("canli-koyu.png")
     }
 
     @Test @Config(sdk = [36], qualifiers = "w400dp-h900dp-xhdpi", fontScale = 2.0f)
     fun `büyük yazı görüntüsü`() {
         store.save(SavedSource(dexcom))
         start()
-        shows("123 mg/dL")
+        shows("123")
         capture("canli-buyuk-yazi.png")
     }
 }

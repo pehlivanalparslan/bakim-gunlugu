@@ -1,0 +1,22 @@
+<resources>
+    <!-- design/tokens.json ile aynı adlar ve değerler; koyu tema values-night klasöründe. -->
+    <color name="background">#EBF0F3</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="text">#0E212C</color>
+    <color name="text_muted">#4E616D</color>
+    <color name="line">#D3DCE2</color>
+    <color name="accent">#00647A</color>
+    <color name="on_accent">#FFFFFF</color>
+    <color name="accent_soft">#E1EDF0</color>
+    <color name="glucose">#007A94</color>
+    <color name="glucose_band">#DDECEF</color>
+    <color name="insulin">#6A4BC4</color>
+    <color name="insulin_basal">#A08CE0</color>
+    <color name="insulin_soft">#ECE7FA</color>
+    <color name="meal">#C26A00</color>
+    <color name="meal_soft">#FBEBD8</color>
+    <color name="notice_background">#FFF0CC</color>
+    <color name="notice_text">#664200</color>
+    <color name="segment_track">#D3DCE2</color>
+    <color name="segment_selected">#FFFFFF</color>
+</resources>

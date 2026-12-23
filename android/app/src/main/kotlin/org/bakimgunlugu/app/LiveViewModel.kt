@@ -27,7 +27,7 @@ private const val DAY_MINUTES = 1440
 
 /** Bağlı kaynağın verisi ve giriş formunun durumu. Kayıt yalnız ana iş parçacığında değişir; işlemler yarışmaz. */
 class LiveViewModel(
-    private val store: CredentialStore,
+    private val store: CredentialStore<SavedSource>,
     private val makeSource: (SourceLogin) -> GlucoseSource = { it.makeSource() },
     private val librePeople: (email: String, password: String) -> List<LibreLogin> = { email, password -> LibreLogin.signIn(email, password) },
     private val io: CoroutineDispatcher = Dispatchers.IO,

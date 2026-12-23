@@ -1,0 +1,20 @@
+package org.bakimgunlugu.app
+
+import java.io.File
+import org.bakimgunlugu.core.DayView
+import org.bakimgunlugu.core.Diary
+import org.bakimgunlugu.core.Entry
+import org.bakimgunlugu.core.parseDay
+
+/** Testin kullanmadığı çağrı gelirse test düşer. */
+open class FakeDiary : Diary {
+    override fun signIn(password: String): Unit = error("beklenmeyen çağrı")
+    override fun signOut(): Unit = error("beklenmeyen çağrı")
+    override fun day(day: String): DayView = error("beklenmeyen çağrı")
+    override fun saveEntry(id: String, entry: Entry): Unit = error("beklenmeyen çağrı")
+    override fun deleteEntry(id: String): Unit = error("beklenmeyen çağrı")
+    override fun setSeparate(id: String, otherId: String, separate: Boolean): Unit = error("beklenmeyen çağrı")
+}
+
+/** Sözleşmenin beklenen çıktısı. */
+fun expected(date: String) = parseDay(File("../../contract/expected/day-$date.json").readText())

@@ -1,0 +1,58 @@
+package org.bakimgunlugu.core
+
+import java.time.Instant
+import java.util.UUID
+import kotlinx.serialization.Serializable
+
+enum class EntryType(val wireName: String, val label: String) {
+    MEAL("meal", "Öğün"), FINGERSTICK("fingerstick", "Şeker"), INSULIN("insulin", "İnsülin")
+}
+
+/** Sunucuya gönderilen kayıt. Boş alan gönderilmez; bilinmeyen miktar sıfır olmaz. */
+@Serializable
+data class Entry(
+    val type: String, val effectiveAt: String, val glucoseMgDl: Double? = null,
+    val mealName: String? = null, val carbsG: Double? = null, val units: Double? = null,
+)
+
+/** [message] kullanıcıya gösterilir. */
+class InvalidEntry(override val message: String) : Exception(message)
+
+/** Formda yazılanlar. [id] form açılınca bir kez üretilir: yanıt kaybolup yeniden kaydedilirse ikinci kayıt oluşmaz. */
+data class EntryDraft(
+    val id: String, val editing: Boolean, val type: EntryType, val date: String,
+    /** SS:DD; geçmiş gün için tahmin edilmez, kullanıcı seçer. */
+    val time: String?,
+    val mealName: String = "", val carbs: String = "", val glucose: String = "", val units: String = "",
+) {
+    /** Eksik veya hatalıysa [InvalidEntry] fırlatır. Değer sınırlarını sunucu denetler. */
+    fun toEntry(now: Instant): Entry {
+        val effectiveAt = "${date}T${time ?: throw InvalidEntry("Saati seçin.")}:00+03:00"
+        val entry = when (type) {
+            EntryType.MEAL -> {
+                if (mealName.isBlank()) throw InvalidEntry("Ne yendiğini yazın.")
+                Entry(type.wireName, effectiveAt, mealName = mealName.trim(), carbsG = if (carbs.isBlank()) null else
+                    number(carbs, "Karbonhidratı sayı olarak yazın, örneğin 45 veya 12,5. Bilmiyorsanız boş bırakın."))
+            }
+            EntryType.FINGERSTICK -> Entry(type.wireName, effectiveAt, glucoseMgDl = number(glucose, "Şekeri sayı olarak yazın, örneğin 112."))
+            EntryType.INSULIN -> Entry(type.wireName, effectiveAt, units = number(units, "Dozu sayı olarak yazın, örneğin 2,5."))
+        }
+        if (instantOf(effectiveAt) > now) throw InvalidEntry("Kayıt zamanı ${formatTime(now.toString())} saatinden sonra olamaz.")
+        return entry
+    }
+
+    private fun number(text: String, message: String): Double {
+        if (!Regex("[0-9]+([.,][0-9]+)?").matches(text.trim())) throw InvalidEntry(message)
+        return text.trim().replace(',', '.').toDouble()
+    }
+
+    companion object {
+        fun new(day: String, now: Instant) = EntryDraft(UUID.randomUUID().toString(), false, EntryType.MEAL, day,
+            formatTime(now.toString()).takeIf { day == turkeyDay(now) })
+
+        fun of(event: CareEvent) = EntryDraft(event.id, true, EntryType.entries.first { it.wireName == event.type },
+            turkeyDay(instantOf(event.effectiveAt)), formatTime(event.effectiveAt), event.name.orEmpty(),
+            event.consumedCarbsG?.let(::formatNumber).orEmpty(), event.value?.toString().orEmpty(),
+            event.deliveredUnits?.let(::formatNumber).orEmpty())
+    }
+}

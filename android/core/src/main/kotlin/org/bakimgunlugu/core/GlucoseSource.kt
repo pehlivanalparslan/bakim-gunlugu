@@ -16,6 +16,8 @@ import kotlinx.serialization.json.Json
 
 enum class Vendor(
     val title: String,
+    /** Seçim listesinde adın altındaki açıklama. */
+    val via: String,
     val loginNote: String,
     val emptyNote: String,
     /** Kaynağın verdiği ve ekranda gösterilen geçmiş. */
@@ -23,18 +25,21 @@ enum class Vendor(
 ) {
     DEXCOM(
         "Dexcom",
+        "G7 dahil, Dexcom hesabıyla",
         "Follow hesabıyla değil, sensörü takan kişinin hesabıyla girin. Telefon numarasıyla açılan hesapta numarayı ülke koduyla yazın (+90…). Bu, Dexcom'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.",
         "Dexcom uygulamasında Paylaşım'ın açık ve en az bir takipçi ekli olduğunu kontrol edin.",
         24,
     ),
     LIBRE(
         "FreeStyle Libre",
+        "LibreLinkUp hesabıyla",
         "Takip uygulaması LibreLinkUp'ın hesabıyla girin. Sensörü takan kişi, Libre uygulamasından bu hesaba davet göndermiş ve davet kabul edilmiş olmalı. Şifreniz saklanmaz. Bu, Abbott'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.",
         "Sensörü takan kişinin telefonunun internete bağlı olduğunu ve LibreLinkUp uygulamasında değerin göründüğünü kontrol edin.",
         12,
     ),
     NIGHTSCOUT(
         "Nightscout",
+        "Kendi sitenizden",
         "Kendi Nightscout sitenizin adresini yazın. Site herkese açık değilse okuma yetkili (readable) bir erişim anahtarı gerekir.",
         "Nightscout sitenize veri gelip gelmediğini kontrol edin.",
         24,
@@ -94,14 +99,14 @@ enum class SourceError(val needsSignIn: Boolean) {
 }
 
 /** [wireName]: Dexcom ve Nightscout aynı yön adlarını kullanır. Hesaplanamayan yön null olur. */
-enum class Trend(val wireName: String, val arrow: String, val spoken: String) {
-    DOUBLE_UP("DoubleUp", "↑↑", "çok hızlı yükseliyor"),
-    UP("SingleUp", "↑", "hızlı yükseliyor"),
-    SLIGHT_UP("FortyFiveUp", "↗", "yükseliyor"),
-    FLAT("Flat", "→", "sabit"),
-    SLIGHT_DOWN("FortyFiveDown", "↘", "düşüyor"),
-    DOWN("SingleDown", "↓", "hızlı düşüyor"),
-    DOUBLE_DOWN("DoubleDown", "↓↓", "çok hızlı düşüyor");
+enum class Trend(val wireName: String, val spoken: String) {
+    DOUBLE_UP("DoubleUp", "çok hızlı yükseliyor"),
+    UP("SingleUp", "hızlı yükseliyor"),
+    SLIGHT_UP("FortyFiveUp", "yükseliyor"),
+    FLAT("Flat", "sabit"),
+    SLIGHT_DOWN("FortyFiveDown", "düşüyor"),
+    DOWN("SingleDown", "hızlı düşüyor"),
+    DOUBLE_DOWN("DoubleDown", "çok hızlı düşüyor");
 
     companion object {
         fun named(name: String?) = entries.firstOrNull { it.wireName == name }
@@ -110,11 +115,12 @@ enum class Trend(val wireName: String, val arrow: String, val spoken: String) {
 
 data class GlucoseReading(val time: Instant, val mgdl: Int, val trend: Trend?) {
     /** Sensör 40–400 dışında sayı vermez; kaynaklar bu durumda 39 ve 401 gönderir. */
-    val valueText get() = when {
-        mgdl < 40 -> "DÜŞÜK (40 altı)"
-        mgdl > 400 -> "YÜKSEK (400 üstü)"
-        else -> "$mgdl mg/dL"
-    }
+    val valueText get() = if (inRange) "$mgdl mg/dL" else "$shortText ($rangeText)"
+    /** Büyük yazılan kısım; sensörün ölçebildiği aralığın dışında sayı yerine sözcüktür. */
+    val shortText get() = if (mgdl < 40) "DÜŞÜK" else if (mgdl > 400) "YÜKSEK" else "$mgdl"
+    /** Büyük değerin yanındaki birim veya ölçüm sınırı. */
+    val rangeText get() = if (mgdl < 40) "40 altı" else if (mgdl > 400) "400 üstü" else "mg/dL"
+    private val inRange get() = mgdl in 40..400
 
     fun ageMinutes(now: Instant) = max(0, Duration.between(time, now).toMinutes())
 
