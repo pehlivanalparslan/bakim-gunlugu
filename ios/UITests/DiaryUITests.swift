@@ -53,8 +53,11 @@ final class DiaryUITests: XCTestCase {
     /// iOS girişten sonra şifreyi kendi parolalarına kaydetmeyi önerebilir; pencere ekranı örter.
     private func dismissPasswordOffer() {
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        for host in [app, system] where host.buttons["Not Now"].waitForExistence(timeout: 4) {
-            host.buttons["Not Now"].tap()
+        // Düğmenin dili simülatörün diline bağlıdır.
+        let notNow = NSPredicate(format: "label IN %@", ["Not Now", "Şimdi Değil"])
+        for host in [app, system] {
+            let button = host.buttons.matching(notNow).firstMatch
+            if button.waitForExistence(timeout: 4) { button.tap() }
         }
     }
 

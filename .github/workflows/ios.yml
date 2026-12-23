@@ -114,7 +114,7 @@ jobs:
           shot ipad large
           # Canlı ekran ve kilit ekranı görüntüleri testlerden gelir (sahte veri).
           xcrun xcresulttool export attachments --path uitest.xcresult --output-path attachments
-          for name in canli libre insulin-ozet insulin-liste kilit kaynak guncel-degil gunluk-insulin gunluk-kayitlar olasi-kopya gunluk-baglan kayit-formu kisisel-gunluk; do
+          for name in canli libre insulin-ozet insulin-liste kilit kaynak guncel-degil gunluk-bugun gunluk-dun gunluk-insulin gunluk-kayitlar olasi-kopya gunluk-baglan kayit-formu kisisel-gunluk; do
             cp "attachments/$(jq -r --arg n "$name" '[.[].attachments[] | select(.suggestedHumanReadableName | startswith($n))][0].exportedFileName' attachments/manifest.json)" "shots/$name.png"
           done
       - uses: actions/upload-artifact@v7
