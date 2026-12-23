@@ -37,6 +37,8 @@ public struct CareEvent: Decodable, Identifiable, Sendable {
     public let mergedFrom: [MergedRecord]?
     public let carriedOver: Bool?
     public let splitEstimate: Bool?
+    public let separateConfirmable: Bool?
+    public let separateFrom: String?
 
     public var isGlucose: Bool { type == "sensor" || type == "fingerstick" }
 }
@@ -71,4 +73,14 @@ public func fetchDay(baseURL: URL, day: String) async throws -> DayView {
     let (data, response) = try await URLSession(configuration: .ephemeral).data(for: request)
     guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
     return try parseDay(data)
+}
+
+/// Kullanıcının "ayrı doz" onayını kaydeder veya geri alır.
+public func sendSeparate(baseURL: URL, id: String, otherId: String, separate: Bool) async throws {
+    let url = baseURL.appending(components: "api", "v1", "insulin", id, "separate-from", otherId)
+    var request = URLRequest(url: url)
+    request.httpMethod = separate ? "PUT" : "DELETE"
+    request.timeoutInterval = 10
+    let (_, response) = try await URLSession(configuration: .ephemeral).data(for: request)
+    guard (response as? HTTPURLResponse)?.statusCode == 204 else { throw URLError(.badServerResponse) }
 }

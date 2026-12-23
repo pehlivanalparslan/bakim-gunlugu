@@ -80,4 +80,23 @@ final class DailyScreenUITests: XCTestCase {
         XCTAssertTrue(pending.label.contains("3 ünite istendi"))
         XCTAssertTrue(pending.label.contains("Toplama katılmadı"))
     }
+
+    func testOlasiKopyayiAyriDozOlarakOnaylama() {
+        app.buttons["‹ Önceki gün"].tap()
+        XCTAssertTrue(element(containing: "22 Aralık 2026, Salı").waitForExistence(timeout: 15))
+        reveal(element(containing: "30,3 ünite"))
+        reveal(app.buttons["İnsülin"]).tap()
+        reveal(row("19:06, Elle girilen bolus")).tap()
+        reveal(app.buttons["Ayrı doz olarak onayla"]).tap()
+        XCTAssertTrue(element(containing: "22 Aralık 2026, Salı").waitForExistence(timeout: 15))
+        reveal(element(containing: "32,3 ünite"))
+
+        // Diğer testler ve yeniden çalıştırma için onay geri alınır.
+        let confirmed = reveal(row("19:06, Elle girilen bolus"))
+        XCTAssertTrue(confirmed.label.contains("Ayrı doz olarak onaylandı"))
+        confirmed.tap()
+        reveal(app.buttons["Onayı geri al"]).tap()
+        XCTAssertTrue(element(containing: "22 Aralık 2026, Salı").waitForExistence(timeout: 15))
+        reveal(element(containing: "30,3 ünite"))
+    }
 }
