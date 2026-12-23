@@ -81,7 +81,7 @@ jobs:
         if: failure()
         run: |
           xcrun xcresulttool export attachments --path uitest.xcresult --output-path hata || exit 0
-          find hata -name '*.png' -o -name '*.jpeg' -o -name '*.heic' | head -12 | while read -r f; do
+          find hata -name '*.png' -o -name '*.jpeg' -o -name '*.heic' | head -24 | while read -r f; do
             sips -Z 900 -s format jpeg -s formatOptions 60 "$f" --out small.jpg > /dev/null || continue
             echo "SHOT-BEGIN hata-$(basename "$f")"
             base64 -i small.jpg | fold -w 200

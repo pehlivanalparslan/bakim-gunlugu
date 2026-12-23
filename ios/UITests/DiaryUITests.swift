@@ -27,18 +27,23 @@ final class DiaryUITests: XCTestCase {
     }
 
     /// Küçük ekranda klavyenin üstündeki gönderme düğmesi alttaki öğeyi örter; öğe düğmenin üstüne kaydırılır.
-    private func raiseAboveSubmit(_ element: XCUIElement) {
+    /// Kenar boşluğundan sürüklenir; yazı alanının üstünden sürüklenirse imleç kayabilir.
+    private func raiseAboveSubmit(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         let submit = app.buttons.matching(NSPredicate(format: "label IN %@", ["Bağlan", "Giriş yap", "Kaydet"])).firstMatch
         for _ in 0..<12 where element.frame.maxY > submit.frame.minY - 16 {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.36))
-                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)))
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.36))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.2)))
+        }
+        if element.frame.maxY > submit.frame.minY {
+            screenshot("ortulu")
+            XCTFail("Gönderme düğmesinin altında kaldı: \(element.frame), düğme \(submit.frame)", file: file, line: line)
         }
     }
 
     private func keepPassword(file: StaticString = #filePath, line: UInt = #line) {
         let toggle = app.switches["Şifreyi bu telefonda sakla"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 15), file: file, line: line)
-        raiseAboveSubmit(toggle)
+        raiseAboveSubmit(toggle, file: file, line: line)
         // Yazıya dokunmak anahtarı çevirmez; sağdaki anahtara dokunulur.
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         XCTAssertEqual(toggle.value as? String, "1", file: file, line: line)
@@ -47,7 +52,7 @@ final class DiaryUITests: XCTestCase {
     /// Alana yazar; içindeki eski yazıyı siler. Sağ kenarına dokunulur ki imleç yazının sonuna gelsin.
     private func write(_ text: String, in field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(field.waitForExistence(timeout: 15), file: file, line: line)
-        raiseAboveSubmit(field)
+        raiseAboveSubmit(field, file: file, line: line)
         let focused = NSPredicate { element, _ in (element as? XCUIElement)?.value(forKey: "hasKeyboardFocus") as? Bool == true }
         for _ in 0..<3 {
             field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
@@ -81,10 +86,44 @@ final class DiaryUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
-    func testKisiselGunlugeKayitEklemeDuzeltmeVeSilme() throws {
+    private func server() throws -> (address: String, code: String, password: String) {
         let environment = ProcessInfo.processInfo.environment
         guard let address = environment["DIARY_ADDRESS"], let code = environment["DIARY_CODE"],
               let password = environment["DIARY_PASSWORD"] else { throw XCTSkip("Kişisel günlük sunucusu yok") }
+        return (address, code, password)
+    }
+
+    /// Şifreyi saklayarak bağlanır. Önceki test yarıda kaldıysa bağlantı zaten vardır.
+    private func connect() throws {
+        let server = try self.server()
+        if app.buttons["Kişisel günlüğe bağlan"].waitForExistence(timeout: 15) {
+            tap(app.buttons["Kişisel günlüğe bağlan"])
+            write(server.address, in: app.textFields["Adres"])
+            write(server.code, in: app.textFields["Güvenlik kodu"])
+            write(server.password, in: app.secureTextFields["Günlüğün şifresi"])
+            keepPassword()
+            app.buttons["Bağlan"].tap()
+            waitFor("Kişisel günlük, saat")
+            reopen()
+        }
+        waitFor("Kişisel günlük, saat")
+    }
+
+    private func disconnect() {
+        tap(app.buttons["Çıkış yap"])
+        removeConnection()
+    }
+
+    private func removeConnection() {
+        XCTAssertTrue(app.secureTextFields["Günlüğün şifresi"].waitForExistence(timeout: 15))
+        tap(app.buttons["Bağlantıyı kaldır"])
+        XCTAssertTrue(app.buttons["Kaldır"].firstMatch.waitForExistence(timeout: 15))
+        app.buttons["Kaldır"].firstMatch.tap()
+        waitFor("Örnek veri")
+    }
+
+    func testBaglantiGuvenlikKoduVeSifreSaklama() throws {
+        let (address, code, password) = try server()
 
         // Kod uyuşmazsa bağlanılmaz.
         tap(app.buttons["Kişisel günlüğe bağlan"])
@@ -103,15 +142,21 @@ final class DiaryUITests: XCTestCase {
         reopen()
         waitFor("Kişisel günlük, saat")
 
-        // Canlı sekmesinden de eklenir.
-        app.buttons["Canlı"].tap()
-        app.buttons["Kayıt ekle"].tap()
-        write("22,5", in: app.textFields["Karbonhidrat (gram)"])
-        write("Mercimek çorbası", in: app.textFields["Ne yendi?"])
-        screenshot("kayit-formu")
-        app.buttons["Kaydet"].tap()
-        waitFor("Öğün: Mercimek çorbası, 22,5 g karbonhidrat.")
+        // Çıkış saklanan şifreyi siler; yeniden açılınca sorulur.
+        tap(app.buttons["Çıkış yap"])
+        XCTAssertTrue(app.secureTextFields["Günlüğün şifresi"].waitForExistence(timeout: 15))
+        reopen()
+        write(password, in: app.secureTextFields["Günlüğün şifresi"])
+        app.buttons["Giriş yap"].tap()
+        waitFor("Kişisel günlük, saat")
 
+        // Saklama seçilmediyse yine sorulur.
+        reopen()
+        removeConnection()
+    }
+
+    func testInsulinEklemeDuzeltmeVeSilme() throws {
+        try connect()
         app.buttons["Kayıt ekle"].tap()
         tapInForm("İnsülin")
         app.buttons["Kaydet"].tap()
@@ -119,7 +164,6 @@ final class DiaryUITests: XCTestCase {
         write("2,5", in: app.textFields["Verilen doz (ünite)"])
         app.buttons["Kaydet"].tap()
         waitFor("Elle girilen bolus, 2,5 ünite verildi.")
-        screenshot("kisisel-gunluk")
 
         tap(row(containing: "Elle girilen bolus, 2,5 ünite"))
         tap(app.buttons["Düzelt veya sil"])
@@ -134,21 +178,19 @@ final class DiaryUITests: XCTestCase {
         app.buttons["Evet, sil"].firstMatch.tap()
         waitFor("Kayıt silindi.")
         XCTAssertFalse(row(containing: "Elle girilen bolus").exists)
+        disconnect()
+    }
 
-        // Çıkış saklanan şifreyi siler; yeniden açılınca sorulur.
-        tap(app.buttons["Çıkış yap"])
-        XCTAssertTrue(app.secureTextFields["Günlüğün şifresi"].waitForExistence(timeout: 15))
-        reopen()
-        write(password, in: app.secureTextFields["Günlüğün şifresi"])
-        app.buttons["Giriş yap"].tap()
-        waitFor("Kişisel günlük, saat")
-
-        // Saklama seçilmediyse yine sorulur.
-        reopen()
-        XCTAssertTrue(app.secureTextFields["Günlüğün şifresi"].waitForExistence(timeout: 15))
-        tap(app.buttons["Bağlantıyı kaldır"])
-        XCTAssertTrue(app.buttons["Kaldır"].firstMatch.waitForExistence(timeout: 15))
-        app.buttons["Kaldır"].firstMatch.tap()
-        waitFor("Örnek veri")
+    func testOgunCanliSekmesindenEklenir() throws {
+        try connect()
+        app.buttons["Canlı"].tap()
+        app.buttons["Kayıt ekle"].tap()
+        write("22,5", in: app.textFields["Karbonhidrat (gram)"])
+        write("Mercimek çorbası", in: app.textFields["Ne yendi?"])
+        screenshot("kayit-formu")
+        app.buttons["Kaydet"].tap()
+        waitFor("Öğün: Mercimek çorbası, 22,5 g karbonhidrat.")
+        screenshot("kisisel-gunluk")
+        disconnect()
     }
 }
