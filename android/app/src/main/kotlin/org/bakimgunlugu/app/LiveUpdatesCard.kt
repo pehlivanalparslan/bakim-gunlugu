@@ -1,0 +1,89 @@
+package org.bakimgunlugu.app
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
+
+private data class Access(val on: Boolean, val notifications: Boolean, val battery: Boolean) {
+    constructor(context: Context) : this(
+        LiveUpdates.isOn(context), NotificationManagerCompat.from(context).areNotificationsEnabled(),
+        context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName),
+    )
+}
+
+/** Bu izin olmadan uyuyan telefonda ölçüm gecikir; uygulamanın asıl işi 5 dakikada bir yenilenmektir. */
+@SuppressLint("BatteryLife")
+private fun askBattery(context: Context) {
+    try {
+        context.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${context.packageName}".toUri()))
+    } catch (e: ActivityNotFoundException) {
+        runCatching { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+    }
+}
+
+private fun openNotificationSettings(context: Context) {
+    runCatching { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }
+}
+
+/** Kilit ekranı, bildirim ve bileşen için kendiliğinden yenilemeyi açar; eksik izni açıkça gösterir. */
+@Composable
+internal fun LiveUpdatesCard() {
+    val context = LocalContext.current
+    var access by remember { mutableStateOf(Access(context)) }
+    // İzin ekranından dönünce durum yeniden okunur.
+    LifecycleResumeEffect(Unit) {
+        access = Access(context)
+        onPauseOrDispose {}
+    }
+    fun turn(on: Boolean) {
+        LiveUpdates.setOn(context, on)
+        access = Access(context)
+        if (on && !access.battery) askBattery(context)
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { turn(true) }
+
+    Panel {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Heading("Kilit ekranında göster", style = Type.section)
+            if (!access.on) {
+                Small("Son ölçüm kilit ekranında, bildirimde ve ana ekran bileşeninde görünür; uygulama kapalıyken de her ölçümde kendiliğinden yenilenir. Telefona bakan herkes değeri görebilir.")
+                SecondButton("Aç") {
+                    if (Build.VERSION.SDK_INT >= 33 && !access.notifications) permission.launch(Manifest.permission.POST_NOTIFICATIONS) else turn(true)
+                }
+            } else {
+                Small("Açık. Uygulama kapalıyken de her ölçümde yenilenir.")
+                if (!access.notifications) Notice {
+                    NoticeText("Bildirim izni kapalı; değer kilit ekranında görünmez.")
+                    TextButton({ openNotificationSettings(context) }, contentPadding = PaddingValues()) { Text("İzin ver", color = Tint.noticeText) }
+                }
+                if (!access.battery) Notice {
+                    NoticeText("Pil kısıtlaması açık; telefon uyurken ölçüm 9 dakika veya daha çok gecikebilir.")
+                    TextButton({ askBattery(context) }, contentPadding = PaddingValues()) { Text("Kısıtlamayı kaldır", color = Tint.noticeText) }
+                }
+                SecondButton("Kapat") { turn(false) }
+            }
+        }
+    }
+}

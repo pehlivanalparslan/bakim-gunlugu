@@ -20,12 +20,14 @@ class NowController {
     private final Diary diary;
     private final Glucose glucose;
     private final Settings settings;
+    private final Care care;
     private final Clock clock;
 
-    NowController(Diary diary, Glucose glucose, Settings settings, Clock clock) {
+    NowController(Diary diary, Glucose glucose, Settings settings, Care care, Clock clock) {
         this.diary = diary;
         this.glucose = glucose;
         this.settings = settings;
+        this.care = care;
         this.clock = clock;
     }
 
@@ -40,7 +42,7 @@ class NowController {
         for (var e : events) {
             if ("sensor".equals(e.type())) readings.add(new Reading(CareRules.instant(e.effectiveAt()), e.value(), e.source().name()));
         }
-        return NowAdvice.of(now, readings, events, settings.dose().orElse(null), question);
+        return NowAdvice.of(now, readings, events, settings.dose().orElse(null), care.view(now).ketone(), question);
     }
 
     /** Ayar girilmediyse 204. */

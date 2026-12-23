@@ -7,6 +7,7 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.roundToLong
 
@@ -18,6 +19,8 @@ private val clock = DateTimeFormatter.ofPattern("HH:mm")
 private fun local(iso: String) = OffsetDateTime.parse(iso).withOffsetSameInstant(turkey)
 
 fun instantOf(iso: String): Instant = OffsetDateTime.parse(iso).toInstant()
+/** Sunucuya gönderilen biçim: saniyeye kadar, Türkiye saati. */
+fun formatIso(time: Instant): String = time.truncatedTo(ChronoUnit.SECONDS).atOffset(turkey).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
 fun turkeyDay(time: Instant): String = time.atOffset(turkey).toLocalDate().toString()
 fun formatTime(iso: String): String = local(iso).format(clock)
 fun formatDateTime(iso: String) = local(iso).let { "${it.dayOfMonth} ${months[it.monthValue - 1]} ${formatTime(iso)}" }

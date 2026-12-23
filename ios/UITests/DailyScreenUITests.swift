@@ -50,8 +50,10 @@ final class DailyScreenUITests: XCTestCase {
     }
 
     func testOncekiGuneGidipGeriDonme() {
+        screenshot("gunluk-bugun")
         app.buttons["Önceki gün"].tap()
         XCTAssertTrue(element(containing: "22 Aralık 2026, Salı").waitForExistence(timeout: 15))
+        screenshot("gunluk-dun")
         app.buttons["Sonraki gün"].tap()
         XCTAssertTrue(element(containing: "Bugün, 23 Aralık 2026").waitForExistence(timeout: 15))
         XCTAssertFalse(app.buttons["Sonraki gün"].isEnabled)
@@ -116,6 +118,8 @@ final class DailyScreenUITests: XCTestCase {
         XCTAssertTrue(confirm.waitForExistence(timeout: 10))
         screenshot("olasi-kopya")
         reveal(confirm).tap()
+        // Kapanmakta olan pencerede de aynı toplam yazar; günlük ekranına dönülmesi beklenir.
+        XCTAssertTrue(app.buttons["Kapat"].waitForNonExistence(timeout: 15))
         XCTAssertTrue(element(containing: "22 Aralık 2026, Salı").waitForExistence(timeout: 15))
         reveal(element(containing: "32,3 ünite"))
 
@@ -124,6 +128,7 @@ final class DailyScreenUITests: XCTestCase {
         XCTAssertTrue(confirmed.label.contains("Ayrı doz olarak onaylandı"))
         confirmed.tap()
         reveal(app.buttons["Onayı geri al"]).tap()
+        XCTAssertTrue(app.buttons["Kapat"].waitForNonExistence(timeout: 15))
         XCTAssertTrue(element(containing: "22 Aralık 2026, Salı").waitForExistence(timeout: 15))
         reveal(element(containing: "30,3 ünite"))
     }
