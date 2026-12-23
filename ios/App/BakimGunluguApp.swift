@@ -10,6 +10,7 @@ struct BakimGunluguApp: App {
     init() {
         // iOS uygulamayı sensör için arka planda ekransız açtığında da çalışır.
         SensorWake.shared.start()
+        RemoteUpdate.shared.start()
     }
 
     var body: some Scene {
@@ -50,6 +51,9 @@ private struct RootView: View {
     @State private var live: LiveModel
     @State private var day: DayModel
     @State private var tab: Tab
+    @Environment(\.scenePhase) private var scenePhase
+
+    private struct RemoteKey: Equatable { let source: Int; let token: String?; let active: Bool }
 
     init() {
         let model = LiveModel.shared
@@ -64,7 +68,7 @@ private struct RootView: View {
         VStack(spacing: 0) {
             // Sistemin sekme çubuğu ortada "+" düğmesine izin vermez; yerini TabBar alır.
             TabView(selection: $tab) {
-                LiveScreen(model: live).toolbar(.hidden, for: .tabBar).tag(Tab.live)
+                LiveScreen(model: live, day: day).toolbar(.hidden, for: .tabBar).tag(Tab.live)
                 DailyScreen(model: day).toolbar(.hidden, for: .tabBar).tag(Tab.daily)
             }
             TabBar(tab: $tab, add: add)
@@ -73,6 +77,10 @@ private struct RootView: View {
         .background(Palette.background)
         .tint(Palette.accent)
         .task { day.load("today") }
+        // Kaynak değişince, telefonun bildirim anahtarı yenilenince ve uygulama öne gelince sunucu da güncellenir.
+        .task(id: RemoteKey(source: live.connection, token: RemoteUpdate.shared.startToken, active: scenePhase == .active)) {
+            if scenePhase == .active { await RemoteUpdate.shared.sync(live, day) }
+        }
         .sheet(isPresented: Binding { day.connecting } set: { if !$0 { day.closeConnect() } }) {
             DiarySignIn(model: day, connecting: true)
         }

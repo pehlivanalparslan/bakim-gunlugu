@@ -15,6 +15,8 @@ targets:
       properties:
         # Uygulama ve kilit ekranı bileşeni girişi bu grupla paylaşır.
         keychain-access-groups: ["$(AppIdentifierPrefix)org.bakimgunlugu.shared"]
+        # Uzaktan güncelleme ücretli Apple Developer üyeliği ister; üyelik alınınca açılır. Ücretsiz hesapla imzalanamaz.
+        # aps-environment: development
     info:
       path: App/Info.plist
       properties:
@@ -23,6 +25,7 @@ targets:
         # Yerel ağdaki geliştirme sunucusuna şifresiz, kişisel günlüğe sertifikası kodla tanınan bağlantıya izin verir.
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
         NSSupportsLiveActivities: true
+        NSSupportsLiveActivitiesFrequentUpdates: true
         # Sensörün Bluetooth bağlantısı uygulamayı uyandırır; "fetch" sensör yakında değilken iOS'un uygun gördüğü yenilemedir.
         UIBackgroundModes: [bluetooth-central, fetch]
         BGTaskSchedulerPermittedIdentifiers: [org.bakimgunlugu.app.yenile]

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct LiveScreen: View {
     @Bindable var model: LiveModel
+    let day: DayModel
     @State private var showSignIn = false
     @State private var showDisplay = false
     @State private var refreshing = false
@@ -22,7 +23,7 @@ struct LiveScreen: View {
             if scenePhase == .active { await model.poll() }
         }
         .sheet(isPresented: $showSignIn) { SourceSignIn(model: model) }
-        .sheet(isPresented: $showDisplay) { LiveDisplay(model: model) }
+        .sheet(isPresented: $showDisplay) { LiveDisplay(model: model, day: day) }
     }
 
     private var title: some View { Text("Canlı şeker").type(.title).accessibilityAddTraits(.isHeader) }

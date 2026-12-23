@@ -126,20 +126,20 @@ public final class DiaryClient: Diary {
     private static let offline = "Sunucuya ulaşılamadı. Bilgisayarda sunucunun çalıştığını, telefonun aynı ağa bağlı olduğunu ve telefonun Ayarlar bölümünde Bakım Günlüğü için Yerel Ağ izninin açık olduğunu kontrol edin."
     private static let wrongServer = "Güvenlik kodu bu adresteki sunucuyla uyuşmuyor. Şifreniz gönderilmedi. Adresi ve kodu bilgisayarda yazan ile karşılaştırın."
 
-    private func failure(_ reply: (status: Int, body: Data), _ message: String = unexpected, prefix: String = "") -> DiaryError {
+    func failure(_ reply: (status: Int, body: Data), _ message: String = unexpected, prefix: String = "") -> DiaryError {
         if reply.status == 401 { return DiaryError("Oturum kapandı. Yeniden giriş yapın.", .signedOut) }
         let detail = reply.status < 500 ? (try? JSONDecoder().decode(Problem.self, from: reply.body))?.detail : nil
         return DiaryError(detail.map { "\(prefix)\($0)." } ?? message)
     }
 
-    private func decode<Value: Decodable>(_ body: Data) throws -> Value {
+    func decode<Value: Decodable>(_ body: Data) throws -> Value {
         do { return try JSONDecoder().decode(Value.self, from: body) } catch { throw DiaryError(Self.unexpected) }
     }
 
     private var cookies: [HTTPCookie] { session.configuration.httpCookieStorage?.cookies(for: baseURL) ?? [] }
 
-    private func send(_ method: String, _ path: [String], body: Data? = nil,
-                      offline: String = offline) async throws -> (status: Int, body: Data) {
+    func send(_ method: String, _ path: [String], body: Data? = nil,
+              offline: String = offline) async throws -> (status: Int, body: Data) {
         let url = path.reduce(baseURL.appending(path: "api/v1")) { $0.appending(component: $1) }
         var request = URLRequest(url: url)
         request.httpMethod = method

@@ -19,11 +19,12 @@ actor LiveActivity {
     static var isAllowed: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
 
     /// `canStart`: uygulama önde veya kullanıcının kestirmesi çalışıyor. iOS başka durumda başlatmaya izin vermez.
-    func show(_ state: LiveState?, person: String?, canStart: Bool) async {
+    /// `channel`: uzaktan güncelleme açıksa Apple yayın kanalı. `restart`: kanal değişti, çalışan etkinlik yenilenmeli.
+    func show(_ state: LiveState?, person: String?, canStart: Bool, channel: String? = nil, restart: Bool = false) async {
         let running = Activity<GlucoseActivityAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
         let current = running.first { $0.attributes.person == person }
         let action = LiveAction.next(shown: Self.isOn && Self.isAllowed, state: state, current: current?.content.state,
-                                     startedAt: current?.attributes.startedAt, canStart: canStart, now: .now)
+                                     startedAt: restart ? current.map { _ in .distantPast } : current?.attributes.startedAt, canStart: canStart, now: .now)
         var keep = current?.id
         switch action {
         case .none: break
@@ -32,10 +33,7 @@ actor LiveActivity {
             if let state, let current { await current.update(Self.content(state)) }
         case .start, .restart:
             // Yenisi açılamazsa eskisi kalır.
-            if let state, let new = try? Activity.request(attributes: GlucoseActivityAttributes(person: person, startedAt: .now),
-                                                          content: Self.content(state)) {
-                keep = new.id
-            }
+            if let state, let new = Self.request(state, person, channel) { keep = new }
         }
         // Süresi dolup ekranda kalanlar ve başka kişinin değeri de kaldırılır.
         for activity in Activity<GlucoseActivityAttributes>.activities where activity.id != keep {
@@ -43,6 +41,16 @@ actor LiveActivity {
                 await activity.end(nil, dismissalPolicy: .immediate)
             }
         }
+    }
+
+    private static func request(_ state: LiveState, _ person: String?, _ channel: String?) -> String? {
+        let attributes = GlucoseActivityAttributes(person: person, startedAt: .now)
+        if #available(iOS 18, *), let channel,
+           let activity = try? Activity.request(attributes: attributes, content: content(state), pushType: .channel(channel)) {
+            return activity.id
+        }
+        // Kanal kabul edilmezse de gösterge açılır; yalnız uzaktan güncellenmez.
+        return try? Activity.request(attributes: attributes, content: content(state)).id
     }
 
     private static func content(_ state: LiveState) -> ActivityContent<LiveState> {

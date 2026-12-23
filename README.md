@@ -87,7 +87,7 @@ Simülatör `localhost:8080` adresini kullanır.
 ## Canlı şeker
 
 "Canlı" sekmesinde kullanıcı verinin geleceği kaynağı seçer. Telefon kaynağa doğrudan bağlanır; giriş
-bilgisi ve ölçümler bizim arka uca gitmez. Giriş bilgisi iOS'ta
+bilgisi ve ölçümler arka uca gitmez (tek istisna, iPhone'da kullanıcının açtığı ["Uzaktan güncelle"](#iphoneda-uygulama-kapalıyken)). Giriş bilgisi iOS'ta
 anahtar zincirinde, Android'de anahtarı Android Keystore'da duran şifreli bir dosyada saklanır.
 
 Uygulama açıkken yeni ölçüm yaklaşık 5 dakikada bir gelir. Bütün göstergeler ölçüm saatini yazar, 15 dakikadan eski değeri
@@ -104,10 +104,25 @@ Güncellemeyi başlatan yollar:
 
 1. **Sensör telefonun yanındaysa:** Sensörün Bluetooth bağlantısı uygulamayı uyandırır, değer seçilen kaynaktan alınır. Sensör bir kez
    listeden seçilir, sensör değişince yeniden seçilir. Sensörden değer okunmaz, komut yazılmaz.
-2. **Sensör uzaktaysa:** Sunucudan anlık bildirim gerekir; henüz yoktur. O zamana kadar iOS uygulamayı kendi uygun gördüğü anda uyandırır.
+2. **Sensör uzaktaysa (ebeveynin telefonu):** Kişisel günlüğün sunucusu kaynağı okur ve her yeni ölçümü Apple'ın bildirim hizmetiyle
+   yollar. iOS 18 ister. "Uzaktan güncelle" açılınca kaynağın girişi o bilgisayara gider ve veritabanında şifreli durur; kapatınca silinir.
+3. **İkisi de yoksa:** iOS uygulamayı kendi uygun gördüğü anda uyandırır; değer gecikir.
 
-iOS'un izin vermedikleri: canlı etkinlik 8 saat sonra biter ve yenisi ancak uygulama açılınca ya da Kestirmeler'deki "Canlı şekeri yenile"
-ile başlar; uygulama değiştiriciden kapatılan uygulama uyandırılmaz; güncellemenin tam zamanı güvence altında değildir.
+iOS'un izin vermedikleri: canlı etkinlik 8 saat sonra biter ve yenisi uygulama açılınca, Kestirmeler'deki "Canlı şekeri yenile"
+ile ya da uzaktan güncelleme açıksa sunucudan başlar; uygulama değiştiriciden kapatılan uygulama uyandırılmaz; güncellemenin tam zamanı güvence altında değildir.
+
+#### Uzaktan güncellemeyi açmak
+
+Ücretli Apple Developer üyeliği gerekir. Üyelik alınınca:
+
+1. developer.apple.com'da `org.bakimgunlugu.app` için Push Notifications'ı ve yayın (broadcast) özelliğini açın, bir APNs anahtarı (`.p8`) üretin.
+2. `ios/project.yml` içindeki `aps-environment` satırını açın ve uygulamayı üyelik hesabıyla yükleyin.
+3. Sunucuyu `kisisel,telefon` profilleriyle ve `push.apple-key-file`, `push.apple-key-id`, `push.apple-team-id` ayarlarıyla başlatın. Xcode'dan
+   yüklenen derleme için `application.properties` içindeki sandbox adreslerini kullanın.
+4. Telefonda kişisel günlüğe bağlanın, "Uygulama dışında göster" ekranından "Uzaktan güncelle"yi açın. Bu adım ev ağında yapılır; sonrasında telefon
+   her yerde güncellenir. Bilgisayar kapanırsa güncelleme durur.
+
+`.p8` dosyasını depoya koymayın.
 
 | Kaynak | Bağlantı |
 |---|---|
@@ -158,7 +173,7 @@ GitHub Actions'taki `iOS` işinde çalışır.
 
 | Parça | Denenen | Denenmeyen |
 |---|---|---|
-| Spring | Sözleşme testleri; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; telefonun HTTPS kapısı | Yük, bağımsız güvenlik denetimi |
+| Spring | Sözleşme testleri; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; telefonun HTTPS kapısı; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme | Gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
 | Web | Birim testleri; Chromium'da arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
 | Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker ve kişisel günlük sahte kaynakla); günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
-| iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 12 arayüz testi (gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme ve yanlış güvenlik kodu; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm); arka planda uyanınca kilit ekranındaki canlı etkinliğin uygulama açılmadan güncellenmesi; bütün göstergelerin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, sensörün Bluetooth ile uyandırması, bileşenlerin yenilenme sıklığı, 8 saat sonrası, Apple Watch, gerçek cihaz, yerel ağ izni, VoiceOver, grafiğe dokunma |
+| iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 12 arayüz testi (gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme ve yanlış güvenlik kodu; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm); arka planda uyanınca kilit ekranındaki canlı etkinliğin uygulama açılmadan güncellenmesi; bütün göstergelerin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, sensörün Bluetooth ile uyandırması, bileşenlerin yenilenme sıklığı, 8 saat sonrası, sunucudan gelen gerçek bildirim, Apple Watch, gerçek cihaz, yerel ağ izni, VoiceOver, grafiğe dokunma |

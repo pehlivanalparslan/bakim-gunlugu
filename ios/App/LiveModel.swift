@@ -144,12 +144,13 @@ final class LiveModel {
     }
 
     /// Kilit ekranı ve Dynamic Island'ı ekrandaki değerle eşitler. Çıkış yapıldıysa kaldırır.
-    func present(canStart: Bool = false) async {
+    func present(canStart: Bool = false, restart: Bool = false) async {
         let state = LiveState(readings)
         // Uygulama arka planda yeni açıldıysa henüz ölçüm okunmamıştır; görünen değere dokunulmaz.
         guard state != nil || !signedIn else { return }
         await LiveActivity.shared.show(state, person: login?.person,
-                                       canStart: canStart || UIApplication.shared.applicationState == .active)
+                                       canStart: canStart || UIApplication.shared.applicationState == .active,
+                                       channel: RemoteUpdate.shared.channel, restart: restart)
     }
 
     /// Kestirmeyle çağrılır; uygulama açılmadan canlı gösterimi yeniden başlatır.
