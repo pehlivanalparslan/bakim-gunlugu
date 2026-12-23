@@ -21,41 +21,41 @@ public final class Model {
             String status, Double requestedUnits, Double deliveredUnits, Double countedUnits,
             Double rateUnitsPerHour, String endsAt, PumpEvent pumpEvent, List<MergedRecord> mergedFrom,
             Boolean carriedOver, Boolean splitEstimate, String possibleDuplicateOf,
-            Boolean separateConfirmable, String separateFrom) {
+            Boolean separateConfirmable, String separateFrom, Boolean editable) {
 
         Event merged(String newVerification, Double delivered, List<MergedRecord> others) {
             return new Event(type, id, sourceEventId, source, effectiveAt, receivedAt, newVerification, unit, value,
                     name, consumedCarbsG, delivery, status, requestedUnits, delivered, countedUnits,
                     rateUnitsPerHour, endsAt, pumpEvent, others, carriedOver, splitEstimate, possibleDuplicateOf,
-                    separateConfirmable, separateFrom);
+                    separateConfirmable, separateFrom, editable);
         }
 
         Event inDay(Double units, Boolean carried, Boolean estimate) {
             return new Event(type, id, sourceEventId, source, effectiveAt, receivedAt, verification, unit, value,
                     name, consumedCarbsG, delivery, status, requestedUnits, deliveredUnits, units,
                     rateUnitsPerHour, endsAt, pumpEvent, mergedFrom, carried, estimate, possibleDuplicateOf,
-                    separateConfirmable, separateFrom);
+                    separateConfirmable, separateFrom, editable);
         }
 
         Event withStatus(String newStatus) {
             return new Event(type, id, sourceEventId, source, effectiveAt, receivedAt, verification, unit, value,
                     name, consumedCarbsG, delivery, newStatus, requestedUnits, deliveredUnits, countedUnits,
                     rateUnitsPerHour, endsAt, pumpEvent, mergedFrom, carriedOver, splitEstimate, possibleDuplicateOf,
-                    separateConfirmable, separateFrom);
+                    separateConfirmable, separateFrom, editable);
         }
 
         Event duplicateOf(String otherId, Boolean confirmable) {
             return new Event(type, id, sourceEventId, source, effectiveAt, receivedAt, verification, unit, value,
                     name, consumedCarbsG, delivery, status, requestedUnits, deliveredUnits, countedUnits,
                     rateUnitsPerHour, endsAt, pumpEvent, mergedFrom, carriedOver, splitEstimate, otherId,
-                    confirmable, separateFrom);
+                    confirmable, separateFrom, editable);
         }
 
         Event separateFrom(String otherId) {
             return new Event(type, id, sourceEventId, source, effectiveAt, receivedAt, verification, unit, value,
                     name, consumedCarbsG, delivery, status, requestedUnits, deliveredUnits, countedUnits,
                     rateUnitsPerHour, endsAt, pumpEvent, mergedFrom, carriedOver, splitEstimate, possibleDuplicateOf,
-                    separateConfirmable, otherId);
+                    separateConfirmable, otherId, editable);
         }
     }
 

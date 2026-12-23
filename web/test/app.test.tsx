@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
-import { App } from '../src/App';
+import { Diary as App } from '../src/App';
 
 // Arka ucun yerine sözleşmenin beklenen çıktıları kullanılır.
 const fixture = (day: string) => readFileSync(resolve(__dirname, `../../contract/expected/day-${day}.json`), 'utf8');
