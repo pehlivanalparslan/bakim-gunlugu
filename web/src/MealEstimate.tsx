@@ -110,7 +110,7 @@ export function MealEstimate({ onUse, onClose }: { onUse: (total: Total, names: 
       {sum && (
         <>
           <p className="big" role="status">≈ {sum.carbs} <small>g, {sum.low}–{sum.high} g arası olabilir</small></p>
-          <p className="meta">Yağ, sos ve tarif farkı fotoğrafta görünmez. Mutfak terazisiyle tartmak aralığı en çok daraltan adımdır. İnsülin dozu önerilmez.</p>
+          <p className="meta">Yağ, sos ve tarif farkı fotoğrafta görünmez. Mutfak terazisiyle tartmak aralığı en çok daraltan adımdır. Buradan insülin dozu hesaplanmaz.</p>
           <button type="button" className="primary" onClick={() => onUse(sum, picks.map((p) => p.name).join(', '), test)}>Tahmini forma yaz</button>
         </>
       )}

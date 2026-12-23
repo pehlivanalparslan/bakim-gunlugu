@@ -26,8 +26,10 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -40,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.io.File
 import org.bakimgunlugu.core.DiaryLogin
-import org.bakimgunlugu.core.SavedSource
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,36 +51,59 @@ class MainActivity : ComponentActivity() {
             AppTheme {
                 val folder = applicationContext.noBackupFilesDir
                 MainScreen(
-                    viewModel { LiveViewModel(CredentialStore(File(folder, "source"), SavedSource.serializer())) },
+                    viewModel { LiveViewModel(LiveUpdates.openStore(applicationContext), onChange = { LiveUpdates.sync(applicationContext) }) },
                     viewModel { DayViewModel(CredentialStore(File(folder, "diary"), DiaryLogin.serializer())) },
                 )
             }
         }
+    }
+
+    /** Telefon güncelleme veya zorla durdurma sonrasında arka plan işini durdurmuş olabilir. */
+    override fun onStart() {
+        super.onStart()
+        LiveUpdates.sync(applicationContext)
     }
 }
 
 private enum class Tab(val label: String, val icon: ImageVector) {
     LIVE("Canlı", Icons.live),
     DAILY("Günlük", Icons.list),
+    REPORT("Rapor", Icons.report),
+    CARE("Bakım", Icons.care),
 }
 
 /** Canlı sensör verisi ile günlük ayrı sekmelerdedir; birbirine karışmaz. */
 @Composable
 fun MainScreen(live: LiveViewModel, diary: DayViewModel) {
     var tab by rememberSaveable { mutableStateOf(if (live.login != null) Tab.LIVE else Tab.DAILY) }
+    val care = viewModel(key = "care") { CareViewModel(diary) }
     val states = rememberSaveableStateHolder()
+    val export = remember(live, diary) { GlucoseExport(live, diary) }
+    LaunchedEffect(live.readings, live.toDiary, diary.login, diary.state is DayState.SignedOut) { export.run() }
     // Form açıkken sekmeler gizlenir; klavyeye yer kalır.
-    val showTabs = if (tab == Tab.LIVE) !live.signingIn else !diary.formOpen
+    val showTabs = when (tab) {
+        Tab.LIVE -> !live.signingIn
+        Tab.DAILY -> !diary.formOpen
+        Tab.REPORT -> true
+        Tab.CARE -> !care.formOpen && diary.state !is DayState.SignedOut
+    }
     Column {
         Box(Modifier.weight(1f).then(if (showTabs) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
-            states.SaveableStateProvider(tab) { if (tab == Tab.LIVE) LiveScreen(live) else DailyScreen(diary) }
+            states.SaveableStateProvider(tab) {
+                when (tab) {
+                    Tab.LIVE -> LiveScreen(live, export)
+                    Tab.DAILY -> DailyScreen(diary)
+                    Tab.REPORT -> ReportScreen(diary)
+                    Tab.CARE -> CareScreen(care)
+                }
+            }
         }
         if (showTabs) TabBar(
             tab, { tab = it },
-            // Günlük açılamadıysa canlı sekmedeki düğme, nedenini gösteren günlük sekmesine götürür.
-            canAdd = if (tab == Tab.LIVE) diary.state !is DayState.Loading else diary.state is DayState.Loaded,
+            // Günlük açılamadıysa diğer sekmelerdeki düğme, nedenini gösteren günlük sekmesine götürür.
+            canAdd = if (tab == Tab.DAILY) diary.state is DayState.Loaded else diary.state !is DayState.Loading,
         ) {
-            diary.add(today = tab == Tab.LIVE)
+            diary.add(today = tab != Tab.DAILY)
             tab = Tab.DAILY
         }
     }
@@ -102,11 +126,13 @@ private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, canAdd: Boolean, onAd
         HorizontalDivider(color = Tint.line)
         Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Item(Tab.LIVE)
+            Item(Tab.DAILY)
             FilledIconButton(
                 onAdd, Modifier.size(58.dp), canAdd, RoundedCornerShape(20.dp),
                 IconButtonDefaults.filledIconButtonColors(Tint.accent, Tint.onAccent, Tint.line, Tint.muted),
             ) { Icon(Icons.plus, "Kayıt ekle", Modifier.size(26.dp)) }
-            Item(Tab.DAILY)
+            Item(Tab.REPORT)
+            Item(Tab.CARE)
         }
     }
 }

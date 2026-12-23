@@ -50,7 +50,7 @@ data class EntryDraft(
         mealName = mealName.ifBlank { picks.joinToString(", ") { it.name }.take(100) },
     )
 
-    private fun number(text: String, message: String) = parseAmount(text) ?: throw InvalidEntry(message)
+    private fun number(text: String, message: String) = parseNumber(text) ?: throw InvalidEntry(message)
 
     companion object {
         fun new(day: String, now: Instant) = EntryDraft(UUID.randomUUID().toString(), false, EntryType.MEAL, day,

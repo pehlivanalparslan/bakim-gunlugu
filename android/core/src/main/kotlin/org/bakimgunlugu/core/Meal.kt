@@ -50,7 +50,7 @@ data class FoodPick(
 ) {
     /** Miktar okunamazsa null. */
     fun estimate(table: FoodTable): CarbEstimate? {
-        val number = parseAmount(amount) ?: return null
+        val number = parseNumber(amount) ?: return null
         val (grams, spread) = when (unit) {
             is AmountUnit.Of -> number * unit.portion.grams to margin
             AmountUnit.Weighed -> number to table.weighedMargin
@@ -90,7 +90,3 @@ fun FoodTable.search(text: String): List<Food> {
     if (wanted.isEmpty()) return emptyList()
     return foods.filter { wanted in plain(it.name) }.sortedByDescending { plain(it.name).startsWith(wanted) }.take(8)
 }
-
-private val amountPattern = Regex("[0-9]+([.,][0-9]+)?")
-/** Virgül de nokta da ondalık ayırıcıdır; sayı değilse null. */
-fun parseAmount(text: String): Double? = text.trim().takeIf(amountPattern::matches)?.replace(',', '.')?.toDouble()

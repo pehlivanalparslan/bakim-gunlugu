@@ -7,6 +7,7 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.roundToLong
 
@@ -18,6 +19,8 @@ private val clock = DateTimeFormatter.ofPattern("HH:mm")
 private fun local(iso: String) = OffsetDateTime.parse(iso).withOffsetSameInstant(turkey)
 
 fun instantOf(iso: String): Instant = OffsetDateTime.parse(iso).toInstant()
+/** Sunucuya gönderilen biçim: saniyeye kadar, Türkiye saati. */
+fun formatIso(time: Instant): String = time.truncatedTo(ChronoUnit.SECONDS).atOffset(turkey).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
 fun turkeyDay(time: Instant): String = time.atOffset(turkey).toLocalDate().toString()
 fun formatTime(iso: String): String = local(iso).format(clock)
 fun formatDateTime(iso: String) = local(iso).let { "${it.dayOfMonth} ${months[it.monthValue - 1]} ${formatTime(iso)}" }
@@ -28,6 +31,8 @@ fun formatDay(day: String) = LocalDate.parse(day).let {
 }
 /** Yılsız kısa tarih; ekran başlığında kullanılır. */
 fun formatShortDay(day: String) = LocalDate.parse(day).let { "${it.dayOfMonth} ${months[it.monthValue - 1]} ${weekdays[it.dayOfWeek.value - 1]}" }
+/** "23 Aralık" */
+fun formatDayMonth(day: String) = LocalDate.parse(day).let { "${it.dayOfMonth} ${months[it.monthValue - 1]}" }
 /** Form alanındaki tarih: 23.12.2026. */
 fun formatFieldDate(day: String): String = LocalDate.parse(day).format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
 fun addDays(day: String, delta: Long): String = LocalDate.parse(day).plusDays(delta).toString()
@@ -83,6 +88,12 @@ data class Row(val time: String, val title: String, val value: String, val statu
     val spoken get() = listOfNotNull(time, title, value, status, source).joinToString(", ")
 }
 
+/** Sensör 40–400 dışında sayı vermez; kaynaklar bu durumda 39 ve 401 gönderir. */
+fun glucoseText(e: CareEvent): String {
+    val value = e.value ?: return "bilinmiyor"
+    return if (e.type == "sensor" && value < 40) "40 mg/dL altı" else if (e.type == "sensor" && value > 400) "400 mg/dL üstü" else "$value mg/dL"
+}
+
 private fun insulinTitle(e: CareEvent) = when {
     e.status == "recommended" -> "Bolus önerisi"
     e.delivery == "bolus" && e.source.kind == "manual" -> "Elle girilen bolus"
@@ -101,8 +112,8 @@ private fun describe(e: CareEvent): Row {
             Line(e.name.orEmpty(), e.consumedCarbsG?.let { "${formatNumber(it)} g" } ?: "? g", "Öğün",
                 if (e.consumedCarbsG == null) "Karbonhidrat bilinmiyor" else null))
         "sensor", "fingerstick" -> Row(time, if (e.type == "sensor") "Sensör ölçümü" else "Parmak ucu ölçümü",
-            "${e.value} mg/dL", null, e.source.name,
-            Line(if (e.type == "sensor") "Sensör" else "Parmak ucu", "${e.value}", "mg/dL"))
+            glucoseText(e), null, e.source.name,
+            Line(if (e.type == "sensor") "Sensör" else "Parmak ucu", glucoseText(e).removeSuffix(" mg/dL"), if (glucoseText(e).endsWith("dL")) "mg/dL" else "Ölçüm sınırı dışında"))
         else -> {
             val status = when {
                 e.verification == "conflict" -> "Çelişkili kayıt"

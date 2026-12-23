@@ -90,7 +90,7 @@ internal fun MealScreen(model: DayViewModel, meal: MealEstimate, modifier: Modif
             }
         }
         if (meal.picks.isNotEmpty()) {
-            Small("Yağ, sos ve tarif farkı fotoğrafta görünmez. Mutfak terazisiyle tartmak aralığı en çok daraltan adımdır. İnsülin dozu önerilmez.")
+            Small("Yağ, sos ve tarif farkı fotoğrafta görünmez. Mutfak terazisiyle tartmak aralığı en çok daraltan adımdır. Buradan insülin dozu hesaplanmaz.")
         }
     }
 }

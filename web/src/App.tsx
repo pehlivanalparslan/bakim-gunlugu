@@ -1,10 +1,14 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { fetchDay, fetchSession, setSeparate, SignedOut, signOut, type CareEvent, type DayView, type Session } from './api';
-import { addDays, describe, detailFields, formatAge, formatDateTime, formatDay, formatNumber, formatTime, formatUnits, gapText, isGlucose, itemRow, separateChoice, toItems, turkeyDay, type Filter, type Item } from './format';
+import { addDays, describe, detailFields, formatAge, formatDateTime, formatDay, formatNumber, formatTime, formatUnits, gapText, glucoseText, isGlucose, itemRow, separateChoice, toItems, turkeyDay, type Filter, type Item } from './format';
+import { Care } from './Care';
 import { EntryForm } from './EntryForm';
 import { GlucoseChart } from './GlucoseChart';
 import { Icon, type IconName } from './Icon';
+import { NowDialog } from './Now';
+import { ReportView } from './Report';
 import { SignIn } from './SignIn';
+import { useAutoRefresh } from './useAutoRefresh';
 
 const FILTERS: [Filter, string][] = [['all', 'Tümü'], ['glucose', 'Şeker'], ['meal', 'Öğün'], ['insulin', 'İnsülin']];
 
@@ -20,7 +24,7 @@ export function App() {
     return () => abort.abort();
   }, [attempt]);
 
-  if (session && session !== 'error' && session.signedIn) return <Diary personal={session.personal} onSignedOut={check} />;
+  if (session && session !== 'error' && session.signedIn) return <Sections personal={session.personal} onSignedOut={check} />;
   return (
     <main className="signin">
       <h1>Bakım Günlüğü</h1>
@@ -35,29 +39,43 @@ export function App() {
   );
 }
 
-const REFRESH_MS = 60_000;
-const IDLE_MS = 30 * 60_000;
+const SECTIONS = [['diary', 'Günlük'], ['report', 'Rapor'], ['care', 'Bakım']] as const;
 
-export function Diary({ personal = false, onSignedOut = () => {} }: { personal?: boolean; onSignedOut?: () => void }) {
+function Sections({ personal, onSignedOut }: { personal: boolean; onSignedOut: () => void }) {
+  const [section, setSection] = useState<(typeof SECTIONS)[number][0]>('diary');
+  return (
+    <>
+      <nav className="sections" aria-label="Bölümler">
+        <div className="segments">
+          {SECTIONS.map(([key, label]) => (
+            <button key={key} aria-current={section === key ? 'page' : undefined} onClick={() => setSection(key)}>{label}</button>
+          ))}
+        </div>
+      </nav>
+      {section === 'care' ? <Care personal={personal} onSignedOut={onSignedOut} /> : <Diary tab={section} personal={personal} onSignedOut={onSignedOut} />}
+    </>
+  );
+}
+
+export function Diary({ tab = 'diary', personal = false, onSignedOut = () => {} }: { tab?: 'diary' | 'report'; personal?: boolean; onSignedOut?: () => void }) {
   const [requested, setRequested] = useState('today');
   const [result, setResult] = useState<{ requested: string; view?: DayView; error?: boolean }>();
   const [attempt, setAttempt] = useState(0);
   const [filter, setFilter] = useState<Filter>('all');
   const [open, setOpen] = useState<Item>();
   const [form, setForm] = useState<{ event?: CareEvent }>();
+  const [asking, setAsking] = useState(false);
   const [notice, setNotice] = useState<{ savedId?: string }>();
 
   const [leaveFailed, setLeaveFailed] = useState(false);
-  const lastActivity = useRef(Date.now());
-  // Geri çağrı her çizimde değişse de gün yeniden yüklenmesin; açık pencere varken yenileme yapılmaz.
+  // Geri çağrı her çizimde değişse de gün yeniden yüklenmesin.
   const signedOut = useRef(onSignedOut);
   signedOut.current = onSignedOut;
-  const busy = useRef(false);
-  busy.current = !!open || !!form;
+  const load = useRef(() => {});
 
   useEffect(() => {
     const abort = new AbortController();
-    const load = () => fetchDay(requested, abort.signal).then(
+    load.current = () => fetchDay(requested, abort.signal).then(
       (view) => { if (!abort.signal.aborted) setResult({ requested, view }); },
       (e) => {
         if (abort.signal.aborted) return;
@@ -66,29 +84,11 @@ export function Diary({ personal = false, onSignedOut = () => {} }: { personal?:
       },
     );
     setResult(undefined);
-    load();
-    if (!personal) return () => abort.abort();
+    load.current();
+    return () => abort.abort();
+  }, [requested, attempt]);
 
-    // Gerçek saatte açık kalan ekran eski değeri yeni gibi göstermemelidir; yenilenemezse hata yazılır.
-    // Yenileme oturumu açık tuttuğu için uzun süre dokunulmayan ekranda çıkış yapılır.
-    const active = () => { lastActivity.current = Date.now(); };
-    const refresh = () => {
-      if (document.visibilityState === 'hidden') return;
-      if (Date.now() - lastActivity.current > IDLE_MS) signOut().catch(() => {}).then(() => signedOut.current());
-      else if (!busy.current) load();
-    };
-    const timer = setInterval(refresh, REFRESH_MS);
-    document.addEventListener('visibilitychange', refresh);
-    document.addEventListener('pointerdown', active);
-    document.addEventListener('keydown', active);
-    return () => {
-      abort.abort();
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', refresh);
-      document.removeEventListener('pointerdown', active);
-      document.removeEventListener('keydown', active);
-    };
-  }, [requested, attempt, personal]);
+  useAutoRefresh(personal, !!open || !!form || asking, () => load.current(), onSignedOut);
 
   // Yalnız istenen güne ait yanıt gösterilir; başka günün verisi yeni tarih altında görünmez.
   const current = result?.requested === requested ? result : undefined;
@@ -103,6 +103,7 @@ export function Diary({ personal = false, onSignedOut = () => {} }: { personal?:
         {personal && <button onClick={() => signOut().then(onSignedOut, () => setLeaveFailed(true))}>Çıkış yap</button>}
       </div>
       {leaveFailed && <p role="alert" className="banner">Çıkış yapılamadı, oturum hâlâ açık. Yeniden deneyin.</p>}
+      {tab === 'report' ? <ReportView personal={personal} onSignedOut={onSignedOut} /> : <>
       {!current && <p role="status">Yükleniyor…</p>}
       {current?.error && (
         <div role="alert" className="banner">
@@ -114,13 +115,15 @@ export function Diary({ personal = false, onSignedOut = () => {} }: { personal?:
       {current?.view && notice && <Notice saved={current.view.events.find((e) => e.id === notice.savedId)} deleted={!notice.savedId} />}
       {current?.view && (
         <Day personal={personal} view={current.view} filter={filter} setFilter={setFilter} go={go} open={setOpen}
-          add={() => { setNotice(undefined); setForm({}); }} />
+          add={() => { setNotice(undefined); setForm({}); }} ask={() => setAsking(true)} />
       )}
+      </>}
       {open && current?.view && (
         <Details item={open} events={current.view.events} onClose={() => setOpen(undefined)}
           onChanged={() => { setOpen(undefined); setNotice(undefined); reload(); }}
           onEdit={(event) => { setOpen(undefined); setNotice(undefined); setForm({ event }); }} />
       )}
+      {asking && <NowDialog personal={personal} onClose={() => { setAsking(false); reload(); }} />}
       {form && current?.view && (
         <EntryForm personal={personal} event={form.event} day={current.view.day} today={current.view.today} now={current.view.now}
           onClose={() => setForm(undefined)}
@@ -147,8 +150,8 @@ function Notice({ saved, deleted }: { saved?: CareEvent; deleted: boolean }) {
   );
 }
 
-function Day({ personal, view, filter, setFilter, go, open, add }: {
-  personal: boolean; view: DayView; filter: Filter; setFilter: (f: Filter) => void; go: (day: string) => void; open: (item: Item) => void; add: () => void;
+function Day({ personal, view, filter, setFilter, go, open, add, ask }: {
+  personal: boolean; view: DayView; filter: Filter; setFilter: (f: Filter) => void; go: (day: string) => void; open: (item: Item) => void; add: () => void; ask: () => void;
 }) {
   const { day, today, now, summary, events } = view;
   const isToday = day === today;
@@ -169,17 +172,20 @@ function Day({ personal, view, filter, setFilter, go, open, add }: {
         <button className="square" aria-label="Sonraki gün" disabled={isToday} onClick={() => go(addDays(day, 1) === today ? 'today' : addDays(day, 1))}><Icon name="next" /></button>
       </nav>
       <p className="meta context">
-        {personal ? `Kişisel günlük. Saat: ${formatDateTime(now)} (Türkiye). Tedavi önerisi vermez.`
-          : `Sentetik örnek veri. Örnek saat: ${formatDateTime(now)} (Türkiye). Tedavi önerisi vermez. Gerçek sağlık verisi girmeyin.`}
+        {personal ? `Kişisel günlük. Saat: ${formatDateTime(now)} (Türkiye).`
+          : `Sentetik örnek veri. Örnek saat: ${formatDateTime(now)} (Türkiye). Gerçek sağlık verisi girmeyin.`}
       </p>
-      <p className="add"><button className="primary" onClick={add}><Icon name="plus" />Kayıt ekle</button></p>
+      <div className="add">
+        {isToday && <button className="primary now" onClick={ask}>Şimdi ne yapmalı?</button>}
+        <button className="primary" onClick={add}><Icon name="plus" />Kayıt ekle</button>
+      </div>
 
       <div className="columns">
         <section className="panel" aria-label="Şeker özeti">
           <h2>{isToday ? 'Son şeker' : 'Günün son şekeri'}</h2>
           {last ? (
             <div className="reading">
-              <p className={age15 ? 'big stale' : 'big'}>{last.value} <small>mg/dL</small></p>
+              <p className={age15 ? 'big stale' : 'big'}>{glucoseText(last).replace(' mg/dL', '')} <small>mg/dL</small></p>
               <p className="meta">
                 {last.type === 'sensor' ? 'Sensör' : 'Parmak ucu'} · {formatTime(last.effectiveAt)} · {isToday ? formatAge(age) : 'Geçmiş ölçüm'}
                 {age15 && <strong> · Güncel değil</strong>}<br />{last.source.name}

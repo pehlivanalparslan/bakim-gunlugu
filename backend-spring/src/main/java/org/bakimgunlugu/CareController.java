@@ -1,0 +1,70 @@
+package org.bakimgunlugu;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.UUID;
+import org.bakimgunlugu.CareInput.ExerciseCheck;
+import org.bakimgunlugu.CareModel.Advice;
+import org.bakimgunlugu.CareModel.Card;
+import org.bakimgunlugu.CareModel.CareView;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/care")
+class CareController {
+    private final Care care;
+    private final Clock clock;
+
+    CareController(Care care, Clock clock) {
+        this.care = care;
+        this.clock = clock;
+    }
+
+    @GetMapping
+    CareView view() {
+        return care.view(now());
+    }
+
+    /** Kimliği istemci üretir: yanıtı kaybolan istek yinelenince ikinci bir kayıt oluşmaz. */
+    @PutMapping(path = "/records/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void save(@PathVariable("id") UUID id, @RequestBody CareInput input) {
+        input.check(now());
+        care.save(id, input);
+    }
+
+    @DeleteMapping("/records/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(@PathVariable("id") UUID id) {
+        care.delete(id);
+    }
+
+    @PutMapping(path = "/card", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void saveCard(@RequestBody Card card) {
+        CareInput.check(card);
+        care.saveCard(card);
+    }
+
+    /** Hiçbir şey saklamaz. Değerler adreste görünmesin diye POST'tur. */
+    @PostMapping(path = "/exercise-check", consumes = MediaType.APPLICATION_JSON_VALUE)
+    Advice exercise(@RequestBody ExerciseCheck check) {
+        check.check();
+        return CareAdvice.exercise(check);
+    }
+
+    private Instant now() {
+        return clock.instant().truncatedTo(ChronoUnit.SECONDS);
+    }
+}

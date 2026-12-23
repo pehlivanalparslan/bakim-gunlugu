@@ -49,7 +49,7 @@ export async function fetchSession(signal?: AbortSignal): Promise<Session> {
 }
 
 /** Sunucunun verdiği CSRF belirteci; örnek kipte yoktur. */
-function csrf(): Record<string, string> {
+export function csrf(): Record<string, string> {
   const token = /(?:^|; )XSRF-TOKEN=([^;]*)/.exec(document.cookie)?.[1];
   return token ? { 'X-XSRF-TOKEN': decodeURIComponent(token) } : {};
 }
@@ -60,6 +60,74 @@ export async function fetchDay(day: string, signal?: AbortSignal): Promise<DayVi
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
 }
+
+export interface Target { lowMgDl: number; highMgDl: number; goalPercent: number }
+export interface Band { code: 'VERY_LOW' | 'LOW' | 'IN_RANGE' | 'HIGH' | 'VERY_HIGH'; fromMgDl?: number; toMgDl?: number; minutes: number; percent: number }
+export interface HourBand { hour: number; p10: number; p25: number; median: number; p75: number; p90: number; days: number }
+export interface ReportDay { day: string; measuredMinutes: number; belowPercent?: number; inRangePercent?: number; abovePercent?: number }
+export interface Advice { kind: 'LOW' | 'HIGH' | 'VARIATION' | 'GOAL' | 'DATA'; title: string; finding: string; action: string }
+export interface Report {
+  days: number;
+  from: string;
+  to: string;
+  now: string;
+  target: Target;
+  measuredMinutes: number;
+  coveragePercent: number;
+  daysWithData: number;
+  bands: Band[];
+  averageMgDl?: number;
+  variationPercent?: number;
+  estimatedA1cPercent?: number;
+  previous?: { inRangePercent: number; coveragePercent: number };
+  hours: HourBand[];
+  daily: ReportDay[];
+  sources: { name: string; readings: number }[];
+  adviceDays: number;
+  advice: Advice[];
+}
+
+export async function fetchReport(days: number, signal?: AbortSignal): Promise<Report> {
+  const response = await fetch(`/api/v1/reports/${days}`, { signal });
+  if (response.status === 401) throw new SignedOut();
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+}
+
+/** Kişinin kendi girdiği doz hesabı değerleri; varsayılan yoktur. */
+export interface DoseSettings {
+  periods: { from: string; gramsPerUnit: number; mgDlPerUnit: number }[];
+  targetMgDl: number;
+  actionHours: number;
+  stepUnits: number;
+  maxUnits: number;
+  automatic: boolean;
+}
+export interface NowQuestion { carbsG?: number; dosesComplete?: boolean; ketones?: 'none' | 'present' | 'unknown' }
+export interface NowAdvice {
+  now: string;
+  glucose?: { mgDl: number; at: string; source: string; changePerMinute?: number };
+  level: 'UNKNOWN' | 'VERY_LOW' | 'LOW' | 'FALLING' | 'IN_RANGE' | 'HIGH' | 'VERY_HIGH';
+  title: string;
+  action: string;
+  activeUnits?: number;
+  activeDoses: { at: string; units: number; remainingUnits: number }[];
+  dose?: { units: number; mealUnits: number; correctionUnits: number; activeSubtracted: number; steps: string[]; validUntil: string };
+  noDose: string[];
+  notes: string[];
+}
+
+export async function fetchDoseSettings(): Promise<DoseSettings | undefined> {
+  const response = await send('dose-settings', 'GET', undefined, 'Doz ayarları alınamadı. Yeniden deneyin.');
+  return response.status === 204 ? undefined : response.json();
+}
+
+export const saveDoseSettings = (settings: DoseSettings) =>
+  send('dose-settings', 'PUT', settings, 'Kaydedildiği doğrulanamadı. Yeniden deneyin.', 'Kaydedilmedi: ');
+
+/** Şu anki duruma göre öneri; sunucuda kayıt oluşturmaz. */
+export const askNow = async (question: NowQuestion): Promise<NowAdvice> =>
+  (await send('now', 'POST', question, 'Öneri alınamadı. Yeniden deneyin.')).json();
 
 /** Kullanıcının "ayrı doz" onayını kaydeder veya geri alır. */
 export async function setSeparate(id: string, otherId: string, separate: boolean): Promise<void> {
@@ -78,19 +146,26 @@ export const saveEntry = (id: string, entry: Entry) =>
 export const deleteEntry = (id: string) =>
   send(`entries/${id}`, 'DELETE', undefined, 'Silindiği doğrulanamadı. Yeniden deneyin.', 'Silinmedi: ');
 
+export const saveTarget = (target: Target) =>
+  send('target', 'PUT', target, 'Kaydedildiği doğrulanamadı. Yeniden deneyin.', 'Kaydedilmedi: ');
+
+/** Kaynaktan aktarılmış bütün ölçümleri siler. */
+export const deleteGlucoseSource = (name: string) =>
+  send(`glucose?source=${encodeURIComponent(name)}`, 'DELETE', undefined, 'Silindiği doğrulanamadı. Yeniden deneyin.', 'Silinmedi: ');
+
 const OFFLINE = 'Sunucuya ulaşılamadı. Çalıştığını kontrol edip yeniden deneyin.';
 export const signIn = (password: string) => send('session', 'POST', { password }, OFFLINE);
 export const createAccount = (setupCode: string, password: string) => send('account', 'POST', { setupCode, password }, OFFLINE);
 export const signOut = () => send('session', 'DELETE', undefined, 'Çıkış yapılamadı. Yeniden deneyin.');
 
 /** Hata iletisi kullanıcıya gösterilir: sunucu isteği geri çevirdiyse nedeni, yoksa genel ileti. */
-async function send(path: string, method: string, body: unknown, failure: string, prefix = ''): Promise<void> {
+export async function send(path: string, method: string, body: unknown, failure: string, prefix = ''): Promise<Response> {
   const response = await fetch(`/api/v1/${path}`, {
     method,
     headers: { ...csrf(), ...(body !== undefined && { 'Content-Type': 'application/json' }) },
     body: body === undefined ? undefined : JSON.stringify(body),
   }).catch(() => undefined);
-  if (response?.ok) return;
+  if (response?.ok) return response;
   if (response?.status === 401) throw new SignedOut('Oturum kapandı. Bu pencereyi kapatıp yeniden giriş yapın; yazdıklarınız kaydedilmedi.');
   const problem = response && response.status < 500 ? await response.json().catch(() => undefined) : undefined;
   throw new Error(problem?.detail ? `${prefix}${problem.detail}.` : failure);

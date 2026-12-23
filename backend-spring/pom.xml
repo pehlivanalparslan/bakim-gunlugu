@@ -22,7 +22,7 @@
   <build>
     <resources>
       <resource><directory>src/main/resources</directory></resource>
-      <resource><directory>../contract</directory><includes><include>sample-events.json</include><include>foods.json</include></includes></resource>
+      <resource><directory>../contract</directory><includes><include>sample-events.json</include><include>sample-care.json</include><include>foods.json</include></includes></resource>
     </resources>
     <plugins>
       <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>

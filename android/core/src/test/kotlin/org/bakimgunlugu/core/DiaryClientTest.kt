@@ -96,6 +96,29 @@ class DiaryClientTest {
         assertTrue("listeden seçin" in assertFailsWith<DiaryException> { diary.readPhoto(ByteArray(3)) }.message)
     }
 
+    @Test fun `bakım bölümünü okur ve gönderir`() {
+        signedInServer()
+        val session = reply
+        reply = { exchange, path ->
+            when (path) {
+                "care" -> 200 to File("../../contract/expected/care.json").readText()
+                "care/exercise-check" -> 200 to """{"level":"stop","title":"Başlamayın","steps":["Bekleyin"]}"""
+                else -> session(exchange, path)
+            }
+        }
+        val diary = DiaryLogin.parse(address, code, null).makeDiary()
+        diary.signIn("gizli")
+        assertEquals("2026-12-23T14:00:00+03:00", diary.care().now)
+        diary.saveCare("kimlik", CareRecord("ketone", "2026-12-23T08:00:00+03:00", ketoneMmolL = 0.8))
+        assertEquals("""PUT care/records/kimlik {"kind":"ketone","at":"2026-12-23T08:00:00+03:00","ketoneMmolL":0.8}""", requests.last())
+        diary.saveCard(CareCard(name = "Örnek"))
+        assertEquals("""PUT care/card {"name":"Örnek"}""", requests.last())
+        diary.deleteCare("kimlik")
+        assertEquals("DELETE care/records/kimlik", requests.last())
+        assertEquals("stop", diary.checkExercise(ExerciseCheck(80, null, falling = true, severeLow = false, loop = false)).level)
+        assertEquals("""POST care/exercise-check {"glucoseMgDl":80,"falling":true,"severeLow":false,"loop":false}""", requests.last())
+    }
+
     @Test fun `kod uyuşmazsa sunucuya hiçbir şey gönderilmez`() {
         signedInServer()
         val wrong = (if (code[0] == 'A') "B" else "A") + code.drop(1)
