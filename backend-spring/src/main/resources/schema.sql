@@ -5,3 +5,5 @@ CREATE TABLE IF NOT EXISTS account (id INTEGER PRIMARY KEY CHECK (id = 1), passw
 CREATE TABLE IF NOT EXISTS sealed_glucose_day (id TEXT PRIMARY KEY, payload BLOB NOT NULL);
 -- Kullanıcının ayarları (hedef aralık).
 CREATE TABLE IF NOT EXISTS sealed_setting (id TEXT PRIMARY KEY, payload BLOB NOT NULL);
+-- Bakım bölümü (cihaz değişimi, malzeme, keton, egzersiz, kontrol, acil durum kartı); payload aynı biçimde şifrelidir.
+CREATE TABLE IF NOT EXISTS sealed_care (id TEXT PRIMARY KEY, payload BLOB NOT NULL);

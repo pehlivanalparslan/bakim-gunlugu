@@ -118,10 +118,11 @@ internal fun SecondButton(label: String, enabled: Boolean = true, onClick: () ->
 /** Seçeneklerden biri seçilir. [track] varsa bölmeli seçim, yoksa ayrı düğmeler. Büyük yazıda alt satıra kayar. */
 @Composable
 internal fun <T> Choice(
-    options: List<T>, selected: T, title: (T) -> String, track: Boolean = true, enabled: Boolean = true, onSelect: (T) -> Unit,
+    options: List<T>, selected: T, title: (T) -> String, track: Boolean = true, enabled: Boolean = true, perRow: Int = Int.MAX_VALUE, onSelect: (T) -> Unit,
 ) = FlowRow(
     Modifier.fillMaxWidth().then(if (track) Modifier.clip(ButtonShape).background(Tint.segmentTrack).padding(4.dp) else Modifier).selectableGroup(),
     horizontalArrangement = Arrangement.spacedBy(if (track) 4.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(if (track) 4.dp else 8.dp),
+    maxItemsInEachRow = perRow,
 ) {
     options.forEach {
         val on = it == selected

@@ -30,6 +30,20 @@ Kullanıcı kaydı açıp ayrı doz olarak onaylarsa sayılır; onay geri alına
 Web'den öğün, parmak ucu şekeri ve hızlı etkili doz (bolus) elle girilebilir. Bu komut **örnek kipi** açar:
 sentetik veri, sabit saat (23 Aralık 2026 14:00) ve giriş yoktur. Gerçek sağlık verisi girmeyin.
 
+### Bakım bölümü
+
+Web'deki ve Android'deki "Bakım" sekmesi günlükten ayrıdır ve iki kipte de çalışır. Kayıtlar aynı anahtarla şifrelenip saklanır.
+
+- **Sensör ve pompa:** sensör, set, rezervuar ve pil değişimi; süresi dolunca uyarı satırı; en uzun süredir dinlenen vücut bölgesi.
+- **Malzeme:** kalan adet ve son kullanma tarihi. Kaydedilen her değişim, bağlı stoktan bir adet düşer.
+- **Hastalık ve keton, egzersiz öncesi kontrol:** ISPAD ve Sağlık Bakanlığı rehberlerindeki eşiklerle yapılacaklar. İnsülin dozu
+  yazmaz. Eşikler ve kaynakları `CareAdvice.java` dosyasındadır; uygulamaya özgü bir klinik onay yoktur.
+- **Düzenli kontroller:** HbA1c, tiroit, çölyak, göz ve diğerlerinin sonraki tarihi.
+- **Acil durum ve okul kartı:** kiloya göre şeker miktarı, adımlar ve telefonlar; web'de yazdırılabilir, Android'de
+  numaraya dokununca arama ekranı açılır.
+
+Uyarılar yalnız ekran açıkken görünür; telefona bildirim gitmez.
+
 ### Kişisel günlük
 
 ```bash

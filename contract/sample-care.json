@@ -1,0 +1,30 @@
+{
+  "card": {
+    "name": "Örnek Çocuk",
+    "weightKg": 30,
+    "devices": "Sensör sol kolda, pompa belde",
+    "glucagon": "Okul revirindeki buzdolabında, turuncu kutu",
+    "notes": "Beden eğitiminden önce şekerine bakılır.",
+    "contacts": [
+      { "name": "Örnek Anne", "phone": "0500 000 00 01" },
+      { "name": "Örnek Baba", "phone": "0500 000 00 02" }
+    ]
+  },
+  "records": [
+    { "id": "care-sensor-1", "kind": "change", "at": "2026-12-04T19:10:00+03:00", "item": "sensor", "lastsDays": 10, "site": "armRight" },
+    { "id": "care-sensor-2", "kind": "change", "at": "2026-12-14T19:30:00+03:00", "item": "sensor", "lastsDays": 10, "site": "armLeft" },
+    { "id": "care-set-1", "kind": "change", "at": "2026-12-11T20:00:00+03:00", "item": "set", "lastsDays": 3, "site": "thighRight" },
+    { "id": "care-set-2", "kind": "change", "at": "2026-12-14T20:05:00+03:00", "item": "set", "lastsDays": 3, "site": "abdomenRight" },
+    { "id": "care-set-3", "kind": "change", "at": "2026-12-17T19:50:00+03:00", "item": "set", "lastsDays": 3, "site": "buttockLeft" },
+    { "id": "care-set-4", "kind": "change", "at": "2026-12-20T08:15:00+03:00", "item": "set", "lastsDays": 3, "site": "abdomenLeft" },
+    { "id": "care-reservoir-1", "kind": "change", "at": "2026-12-22T08:15:00+03:00", "item": "reservoir", "lastsDays": 3 },
+    { "id": "care-supply-sensor", "kind": "supply", "at": "2026-12-01T10:00:00+03:00", "name": "Sensör", "item": "sensor", "count": 3, "expires": "2027-08-31" },
+    { "id": "care-supply-set", "kind": "supply", "at": "2026-12-15T10:00:00+03:00", "name": "İnfüzyon seti", "item": "set", "count": 12, "expires": "2028-02-29" },
+    { "id": "care-supply-glucagon", "kind": "supply", "at": "2026-01-10T10:00:00+03:00", "name": "Glukagon", "count": 1, "expires": "2027-01-15" },
+    { "id": "care-ketone-1", "kind": "ketone", "at": "2026-12-23T11:20:00+03:00", "ketoneMmolL": 0.8 },
+    { "id": "care-exercise-1", "kind": "exercise", "at": "2026-12-22T17:00:00+03:00", "name": "Yüzme", "minutes": 45 },
+    { "id": "care-hba1c-1", "kind": "checkup", "at": "2026-06-10T10:00:00+03:00", "test": "hba1c", "everyMonths": 3, "valuePercent": 7.6 },
+    { "id": "care-hba1c-2", "kind": "checkup", "at": "2026-09-14T10:00:00+03:00", "test": "hba1c", "everyMonths": 3, "valuePercent": 7.2 },
+    { "id": "care-thyroid-1", "kind": "checkup", "at": "2026-03-02T10:00:00+03:00", "test": "thyroid", "everyMonths": 24 }
+  ]
+}

@@ -1,0 +1,369 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
+package org.bakimgunlugu.app
+
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import org.bakimgunlugu.core.CardDraft
+import org.bakimgunlugu.core.CareAdvice
+import org.bakimgunlugu.core.CareDraft
+import org.bakimgunlugu.core.CareKind
+import org.bakimgunlugu.core.CareView
+import org.bakimgunlugu.core.CheckDraft
+import org.bakimgunlugu.core.Contact
+import org.bakimgunlugu.core.careItems
+import org.bakimgunlugu.core.careSites
+import org.bakimgunlugu.core.careTests
+import org.bakimgunlugu.core.checkupStatus
+import org.bakimgunlugu.core.deviceStatus
+import org.bakimgunlugu.core.formatDateTime
+import org.bakimgunlugu.core.formatFieldDate
+import org.bakimgunlugu.core.formatNumber
+import org.bakimgunlugu.core.supplyStatus
+
+/** Cihaz değişimi, malzeme, hastalık günü, egzersiz, kontroller ve acil durum kartı. */
+@Composable
+fun CareScreen(model: CareViewModel) {
+    val signedOut = model.day.state is DayState.SignedOut
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // Süreler zamanla değişir; ekran görünürken dakikada bir yenilenir. Oturum kapalıyken istek gönderilmez.
+    LaunchedEffect(lifecycle, model.day.diary, signedOut, model.formOpen) {
+        if (!signedOut && !model.formOpen) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                model.load()
+                delay(60_000)
+            }
+        }
+    }
+    Scaffold { insets ->
+        val body = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
+        val view = model.view
+        val draft = model.draft
+        val card = model.card
+        val check = model.check
+        when {
+            signedOut -> DiarySignIn(model.day, body)
+            view != null && draft != null -> RecordForm(model, view, draft, body)
+            card != null -> CardForm(model, card, body)
+            check != null -> CheckForm(model, check, body)
+            else -> Column(body.verticalScroll(rememberScrollState())) {
+                TopBar("Bakım")
+                Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 24.dp), gap) {
+                    model.failure?.let {
+                        Notice {
+                            NoticeText("Veri alınamadı.${view?.let { v -> " Aşağıdakiler ${formatDateTime(v.now)} durumudur." }.orEmpty()}", strong = true)
+                            NoticeText(it)
+                        }
+                        SecondButton("Yeniden dene", onClick = model::load)
+                    }
+                    model.notice?.let { Notice { NoticeText(it) } }
+                    if (view != null) Sections(model, view) else if (model.failure == null) Text("Yükleniyor…", Modifier.padding(8.dp), color = Tint.muted)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Section(title: String, action: String, onAction: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Panel {
+    TitleRow {
+        Text(title, style = Type.section)
+        TextButton(onAction) { Text(action, style = Type.label) }
+    }
+    Column(verticalArrangement = gap, content = content)
+}
+
+private class Line(val title: String, val about: String?, val value: String?, val status: String? = null, val urgent: Boolean = false, val onClick: (() -> Unit)? = null)
+
+@Composable
+private fun Lines(lines: List<Line>) = Column {
+    lines.forEachIndexed { index, line ->
+        if (index > 0) HorizontalDivider(color = Tint.line)
+        Row(
+            Modifier.fillMaxWidth().then(line.onClick?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier).heightIn(min = 56.dp).padding(vertical = 8.dp),
+            gap, Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1.2f)) {
+                Text(line.title, style = Type.bodyStrong)
+                line.about?.let { Small(it) }
+            }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                line.value?.let { Text(it, style = Type.bodyStrong, textAlign = TextAlign.End) }
+                line.status?.let {
+                    if (line.urgent) Text(it, Modifier.clip(IconShape).background(Tint.noticeBackground).padding(horizontal = 8.dp, vertical = 2.dp), Tint.noticeText, style = Type.label, textAlign = TextAlign.End)
+                    else Small(it)
+                }
+            }
+        }
+    }
+}
+
+private fun day(date: String) = formatFieldDate(date)
+
+@Composable
+private fun Sections(model: CareViewModel, view: CareView) {
+    if (!model.day.personal) Small("Örnek veri. Gerçek sağlık verisi girmeyin.", Modifier.padding(horizontal = 8.dp))
+    Panel {
+        Text("Yapılacaklar", style = Type.section)
+        Column(Modifier.padding(top = 10.dp), Arrangement.spacedBy(8.dp)) {
+            if (view.todos.isEmpty()) Small("Kayıtlarınıza göre bekleyen iş yok.")
+            view.todos.forEach {
+                Text(it.text, Modifier.fillMaxWidth().clip(ControlShape).background(Tint.noticeBackground).padding(14.dp), Tint.noticeText,
+                    style = if (it.level == "caution") Type.label.copy(fontWeight = null) else Type.label)
+            }
+        }
+    }
+
+    Section("Sensör ve pompa", "Değişim kaydet", { model.add(CareKind.CHANGE) }) {
+        Lines(view.devices.map { d ->
+            Line(careItems.getValue(d.item), d.changedAt?.let { "${formatDateTime(it)} takıldı${d.site?.let { s -> ", ${careSites[s]}" }.orEmpty()}" } ?: "Değişimi kaydedince süresi izlenir",
+                d.dueAt?.let(::formatDateTime), deviceStatus[d.status], d.status == "due" || d.status == "soon") { model.edit(d.recordId) { model.add(CareKind.CHANGE, d.item) } }
+        })
+        Text("Vücut bölgeleri", style = Type.bodyStrong)
+        Small(view.nextSite?.let { "En uzun süredir dinlenen: ${careSites[it]}" } ?: "Takılan yeri yazınca en uzun süredir dinlenen bölge burada görünür.")
+        FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp), maxItemsInEachRow = 2) {
+            view.sites.forEach {
+                val next = it.site == view.nextSite
+                Column(Modifier.weight(1f).clip(ControlShape).border(if (next) 2.dp else 1.dp, if (next) Tint.accent else Tint.line, ControlShape).padding(12.dp)) {
+                    Text(careSites.getValue(it.site), style = Type.bodyStrong)
+                    Small(it.lastUsedAt?.let { at -> day(at.take(10)) } ?: "Kullanılmadı")
+                }
+            }
+        }
+    }
+
+    Section("Malzeme", "Malzeme ekle", { model.add(CareKind.SUPPLY) }) {
+        if (view.supplies.isEmpty()) Small("Sensör, set, glukagon ve diğer malzemeleri ekleyin; azalınca burada uyarı çıkar.")
+        Lines(view.supplies.map { s ->
+            val record = view.records.firstOrNull { it.id == s.recordId && it.editable == true }
+            Line(s.name, listOfNotNull(s.daysLeft?.let { "Yaklaşık $it gün yeter" }, s.expires?.let { "Son kullanma ${day(it)}" }).joinToString("\n").ifEmpty { null },
+                "${s.remaining} adet", supplyStatus[s.status], true, record?.let { { model.edit(it) } })
+        })
+    }
+
+    Section("Hastalık ve keton", "Keton ekle", { model.add(CareKind.KETONE) }) {
+        val ketone = view.ketone
+        if (ketone == null) Small("Son 24 saatte ölçüm yok. Hastalıkta, kusmada veya şeker iki ölçümde 250 mg/dL'nin üstündeyse keton ölçün.")
+        else {
+            Text("${formatNumber(ketone.ketoneMmolL)} mmol/L", style = Type.section)
+            Small(formatDateTime(ketone.at) + if (ketone.remeasureDue) ". Yeniden ölçme zamanı geldi" else "")
+            AdviceBox(ketone.advice)
+            view.records.firstOrNull { it.id == ketone.recordId && it.editable == true }?.let { SecondButton("Ölçümü düzelt veya sil") { model.edit(it) } }
+        }
+    }
+
+    Section("Egzersiz", "Egzersiz kaydet", { model.add(CareKind.EXERCISE) }) {
+        MainButton("Başlamadan önce kontrol et", onClick = model::openCheck)
+        view.lowWatchUntil?.let { Notice { NoticeText("Şeker ${formatDateTime(it)} saatine kadar geç düşebilir. Yatmadan önce ve gece kontrol edin.") } }
+        Lines(view.records.filter { it.kind == "exercise" }.take(3).map { r ->
+            Line(r.name.orEmpty(), formatDateTime(r.at), "${r.minutes} dakika", onClick = if (r.editable == true) ({ model.edit(r) }) else null)
+        })
+    }
+
+    Section("Düzenli kontroller", "Kontrol kaydet", { model.add(CareKind.CHECKUP) }) {
+        val results = view.records.filter { it.valuePercent != null }.take(4).reversed()
+        if (results.isNotEmpty()) Small("HbA1c: " + results.joinToString { "%${formatNumber(it.valuePercent!!)} (${day(it.at.take(10))})" })
+        Lines(view.checkups.map { c ->
+            Line(careTests.getValue(c.test), c.last?.let { "Son: ${day(it)}" } ?: "Genelde ${c.everyMonths} ayda bir", c.next?.let(::day), checkupStatus[c.status],
+                c.status == "due" || c.status == "soon") { model.edit(c.recordId) { model.add(CareKind.CHECKUP, test = c.test) } }
+        })
+        Small("Böbrek, göz, sinir ve kan yağı kontrollerinin ne zaman başlayacağı yaşa ve tanı süresine göre değişir. Aralığı kayıtta değiştirebilirsiniz.")
+    }
+    EmergencyCard(model, view)
+}
+
+@Composable
+private fun EmergencyCard(model: CareViewModel, view: CareView) = Section("Acil durum kartı", "Düzenle", model::editCard) {
+    val card = view.card.card
+    Text("${card?.name ?: "Adı yazılmadı"}, Tip 1 diyabetli.", style = Type.bodyStrong)
+    listOf("Kilo" to card?.weightKg?.let { "${formatNumber(it)} kg" }, "Cihazlar" to card?.devices, "Glukagon" to card?.glucagon, "Not" to card?.notes)
+        .forEach { (label, value) -> value?.let { Text("$label: $it") } }
+    view.card.sections.forEach { section ->
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(section.title, style = Type.bodyStrong)
+            section.steps.forEachIndexed { index, step -> Text("${index + 1}. $step") }
+        }
+    }
+    card?.contacts?.forEach { Call(it.name, it.phone) }
+    Call("Acil çağrı", "112")
+}
+
+/** Numarayı telefonun arama ekranında açar; kendiliğinden aramaz. */
+@Composable
+private fun Call(name: String, phone: String) {
+    val context = LocalContext.current
+    Row(
+        Modifier.fillMaxWidth().clip(ControlShape).clickable(role = Role.Button) {
+            runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", phone.filter { it.isDigit() || it == '+' }, null))) }
+        }.heightIn(min = 48.dp),
+        gap, Alignment.CenterVertically,
+    ) {
+        Icon(Icons.phone, null, Modifier.size(20.dp), Tint.accent)
+        Text("$name: $phone", color = Tint.accent, style = Type.bodyStrong)
+    }
+}
+
+@Composable
+private fun AdviceBox(advice: CareAdvice) = Column(
+    Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.clip(ControlShape)
+        .background(if (advice.level == "ok") Tint.accentSoft else Tint.noticeBackground).padding(14.dp),
+    Arrangement.spacedBy(8.dp),
+) {
+    val color = if (advice.level == "ok") Tint.text else Tint.noticeText
+    Text(advice.title, color = color, style = if (advice.level == "emergency") Type.section else Type.bodyStrong)
+    advice.steps.forEach { Text("• $it", color = color) }
+}
+
+@Composable
+private fun RecordForm(model: CareViewModel, view: CareView, draft: CareDraft, modifier: Modifier) {
+    var asking by remember { mutableStateOf(false) }
+    val enabled = !model.busy
+    val context = LocalContext.current
+    fun set(next: CareDraft) = model.change(next)
+    BackHandler(onBack = model::close)
+    FormPage(modifier, if (draft.editing) "Kaydı düzelt" else draft.kind.title, enabled, model::close, actions = {
+        Problem(model.message)
+        MainButton(if (model.busy) "Gönderiliyor…" else "Kaydet", enabled, model::save)
+    }) {
+        if (!model.day.personal) Small("Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.")
+        when (draft.kind) {
+            CareKind.CHANGE -> {
+                Text("Değişen parça", style = Type.label)
+                Choice(careItems.keys.toList(), draft.item, { careItems.getValue(it!!) }, track = false, enabled = enabled, perRow = 2) { set(draft.withItem(it, view)) }
+                if (draft.onBody) {
+                    Text("Takıldığı yer", style = Type.label)
+                    view.nextSite?.let { Small("En uzun süredir dinlenen: ${careSites[it]}") }
+                    Choice(careSites.keys.toList(), draft.site, { careSites.getValue(it!!) }, track = false, enabled = enabled, perRow = 2) {
+                        set(draft.copy(site = it.takeIf { site -> site != draft.site }))
+                    }
+                }
+                Field("Kaç gün kullanılacak?", draft.days, enabled, KeyboardType.Number) { set(draft.copy(days = it)) }
+                Small("Cihazın kılavuzundaki süreyi yazın; model değişirse süre de değişir.")
+            }
+            CareKind.KETONE -> {
+                Field("Kandaki keton (mmol/L)", draft.ketone, enabled, KeyboardType.Decimal) { set(draft.copy(ketone = it)) }
+                Tick("Kusma var", draft.vomiting, enabled) { set(draft.copy(vomiting = it)) }
+            }
+            CareKind.EXERCISE -> {
+                Field("Ne yapıldı?", draft.name, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { set(draft.copy(name = it.take(100))) }
+                Field("Süre (dakika)", draft.minutes, enabled, KeyboardType.Number) { set(draft.copy(minutes = it)) }
+            }
+            CareKind.CHECKUP -> {
+                Text("Kontrol", style = Type.label)
+                Choice(careTests.keys.toList(), draft.test, { careTests.getValue(it) }, track = false, enabled = enabled, perRow = 2) { set(draft.withTest(it, view)) }
+                if (draft.test == "hba1c") Field("Sonuç (%)", draft.value, enabled, KeyboardType.Decimal) { set(draft.copy(value = it)) }
+                Field("Kaç ayda bir?", draft.months, enabled, KeyboardType.Number) { set(draft.copy(months = it)) }
+            }
+            CareKind.SUPPLY -> {
+                Field("Malzemenin adı", draft.name, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { set(draft.copy(name = it.take(100))) }
+                Text("Hangi parçanın stoğu?", style = Type.label)
+                Choice(careItems.keys.toList() + null, draft.item, { careItems[it] ?: "Diğer" }, track = false, enabled = enabled, perRow = 2) { set(draft.withItem(it, view)) }
+                Small(if (draft.item == null) "Diğer malzemeler elle sayılır." else "Bundan sonra kaydettiğiniz her değişim stoktan bir adet düşer.")
+                Field("Şu an kaç adet var?", draft.count, enabled, KeyboardType.Number) { set(draft.copy(count = it)) }
+                PickField("Son kullanma tarihi", draft.expires?.let(::day) ?: "Yazılmadı", enabled, Modifier.fillMaxWidth()) {
+                    pickDate(context, draft.expires ?: draft.date) { set(draft.copy(expires = it)) }
+                }
+            }
+        }
+        if (draft.kind != CareKind.SUPPLY) WhenFields(draft.date, draft.time, enabled, { set(draft.copy(date = it)) }) { set(draft.copy(time = it)) }
+        if (draft.editing) SecondButton("Kaydı sil", enabled) { asking = true }
+    }
+    if (asking) AlertDialog(
+        onDismissRequest = { asking = false },
+        title = { Text("Kayıt silinsin mi?") },
+        text = { Text("Bu kayıt kalıcı olarak silinir ve geri alınamaz.") },
+        confirmButton = { TextButton(onClick = { asking = false; model.delete() }) { Text("Evet, sil") } },
+        dismissButton = { TextButton(onClick = { asking = false }) { Text("Hayır, kalsın") } },
+    )
+}
+
+@Composable
+private fun CardForm(model: CareViewModel, card: CardDraft, modifier: Modifier) {
+    val enabled = !model.busy
+    @Composable
+    fun text(label: String, value: String, onChange: (String) -> Unit) = Field(label, value, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { onChange(it.take(500)) }
+    BackHandler(onBack = model::close)
+    FormPage(modifier, "Acil durum kartı", enabled, model::close, actions = {
+        Problem(model.message)
+        MainButton(if (model.busy) "Gönderiliyor…" else "Kaydet", enabled, model::save)
+    }) {
+        if (!model.day.personal) Small("Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.")
+        text("Çocuğun adı", card.name) { model.change(card.copy(name = it.take(100))) }
+        Field("Kilo (kg)", card.weight, enabled, KeyboardType.Decimal) { model.change(card.copy(weight = it)) }
+        Small("Düşük şekerde verilecek şeker miktarı buna göre yazılır. Kilo değişince güncelleyin.")
+        text("Üzerindeki cihazlar", card.devices) { model.change(card.copy(devices = it)) }
+        text("Glukagon nerede, ne kadar?", card.glucagon) { model.change(card.copy(glucagon = it)) }
+        card.contacts.forEachIndexed { index, contact ->
+            fun put(next: Contact) = model.change(card.copy(contacts = card.contacts.toMutableList().also { it[index] = next }))
+            text("${index + 1}. aranacak kişi", contact.name) { put(contact.copy(name = it.take(100))) }
+            Field("${index + 1}. kişinin telefonu", contact.phone, enabled, KeyboardType.Phone) { put(contact.copy(phone = it.take(25))) }
+        }
+        text("Not", card.notes) { model.change(card.copy(notes = it)) }
+    }
+}
+
+@Composable
+private fun CheckForm(model: CareViewModel, check: CheckDraft, modifier: Modifier) {
+    val enabled = !model.busy
+    BackHandler(onBack = model::close)
+    FormPage(modifier, "Egzersiz öncesi kontrol", enabled, model::close, actions = {
+        Problem(model.message)
+        MainButton(if (model.busy) "Kontrol ediliyor…" else "Kontrol et", enabled, model::save)
+    }) {
+        // Yanıt en üstte durur ki klavye ve form onu gizlemesin.
+        model.advice?.let { AdviceBox(it) }
+        Field("Şu anki şeker (mg/dL)", check.glucose, enabled, KeyboardType.Number) { model.change(check.copy(glucose = it)) }
+        Field("Keton (mmol/L), ölçüldüyse", check.ketone, enabled, KeyboardType.Decimal) { model.change(check.copy(ketone = it)) }
+        Column {
+            Tick("Şeker düşüyor (ok aşağı)", check.falling, enabled) { model.change(check.copy(falling = it)) }
+            Tick("Pompa otomatik modda", check.loop, enabled) { model.change(check.copy(loop = it)) }
+            Tick("Son 24 saatte ağır düşük şeker oldu", check.severeLow, enabled) { model.change(check.copy(severeLow = it)) }
+        }
+    }
+}
