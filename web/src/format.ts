@@ -118,21 +118,19 @@ export function detailFields(e: CareEvent): [string, string][] {
   return fields;
 }
 
-export interface SeparateChoice { otherId: string; separate: boolean; text: string; button: string }
+export interface SeparateChoice { otherId: string; other?: CareEvent; separate: boolean; text: string; button: string }
 
 /** Kayıt için sunulacak "ayrı doz" seçimi: onaylama ya da onayı geri alma. */
 export function separateChoice(e: CareEvent, events: CareEvent[]): SeparateChoice | undefined {
   const otherId = e.possibleDuplicateOf ? (e.separateConfirmable ? e.possibleDuplicateOf : undefined) : e.separateFrom;
   if (!otherId) return undefined;
   const other = events.find((o) => o.id === otherId);
-  const name = other
-    ? `${formatDateTime(other.effectiveAt)}, ${describe(other).title}, ${formatUnits(other.deliveredUnits)}, ${other.source.name}`
-    : `${otherId} (bu günün listesinde değil)`;
+  const units = formatUnits(e.deliveredUnits);
   return e.possibleDuplicateOf
-    ? { otherId, separate: true, button: 'Ayrı doz olarak onayla',
-        text: `Şu kaydın kopyası olabilir: ${name}. Yalnız iki doz da gerçekten verildiyse onaylayın. Onaylarsanız ${formatUnits(e.deliveredUnits)} toplama eklenir.` }
-    : { otherId, separate: false, button: 'Onayı geri al',
-        text: `Şu kayıttan ayrı doz olarak onaylandı: ${name}. Onayı geri alırsanız ${formatUnits(e.deliveredUnits)} toplamdan çıkar.` };
+    ? { otherId, other, separate: true, button: 'Ayrı doz olarak onayla',
+        text: `Yalnız iki doz da gerçekten verildiyse onaylayın. Onaylarsanız ${units} toplama eklenir.` }
+    : { otherId, other, separate: false, button: 'Onayı geri al',
+        text: `Ayrı doz olarak onaylandı, iki doz da toplama katılıyor. Onayı geri alırsanız ${units} toplamdan çıkar.` };
 }
 
 export type Filter = 'all' | 'glucose' | 'meal' | 'insulin';
