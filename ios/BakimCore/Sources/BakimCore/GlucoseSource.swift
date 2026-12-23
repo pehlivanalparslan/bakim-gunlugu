@@ -7,11 +7,12 @@ import FoundationNetworking
 // GlucoseSource'u uygulayan bir istemci ve giriş formunda alanları eklenir.
 
 public enum Vendor: String, CaseIterable, Codable, Sendable {
-    case dexcom, nightscout
+    case dexcom, libre, nightscout
 
     public var title: String {
         switch self {
         case .dexcom: "Dexcom"
+        case .libre: "FreeStyle Libre"
         case .nightscout: "Nightscout"
         }
     }
@@ -19,6 +20,7 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
     public var loginNote: String {
         switch self {
         case .dexcom: "Follow hesabıyla değil, sensörü takan kişinin hesabıyla girin. Telefon numarasıyla açılan hesapta numarayı ülke koduyla yazın (+90…). Bu, Dexcom'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir."
+        case .libre: "Takip uygulaması LibreLinkUp'ın hesabıyla girin. Sensörü takan kişi, Libre uygulamasından bu hesaba davet göndermiş ve davet kabul edilmiş olmalı. Şifreniz saklanmaz. Bu, Abbott'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir."
         case .nightscout: "Kendi Nightscout sitenizin adresini yazın. Site herkese açık değilse okuma yetkili (readable) bir erişim anahtarı gerekir."
         }
     }
@@ -26,19 +28,25 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
     public var emptyNote: String {
         switch self {
         case .dexcom: "Dexcom uygulamasında Paylaşım'ın açık ve en az bir takipçi ekli olduğunu kontrol edin."
+        case .libre: "Sensörü takan kişinin telefonunun internete bağlı olduğunu ve LibreLinkUp uygulamasında değerin göründüğünü kontrol edin."
         case .nightscout: "Nightscout sitenize veri gelip gelmediğini kontrol edin."
         }
     }
+
+    /// Kaynağın verdiği ve ekranda gösterilen geçmiş.
+    public var historyHours: Int { self == .libre ? 12 : 24 }
 }
 
 /// Kullanıcının seçtiği kaynak ve giriş bilgisi. Yalnız telefonun anahtar zincirinde saklanır.
 public enum SourceLogin: Codable, Equatable, Sendable {
     case dexcom(DexcomCredentials)
+    case libre(LibreLogin)
     case nightscout(NightscoutLogin)
 
     public var vendor: Vendor {
         switch self {
         case .dexcom: .dexcom
+        case .libre: .libre
         case .nightscout: .nightscout
         }
     }
@@ -47,14 +55,21 @@ public enum SourceLogin: Codable, Equatable, Sendable {
     public var account: String {
         switch self {
         case .dexcom(let login): login.username
+        case .libre(let login): login.email
         case .nightscout(let login): login.site.host() ?? ""
         }
+    }
+
+    /// Bir hesap birden çok kişiyi takip edebiliyorsa değerin kime ait olduğu; ekranda değerin yanında yazılır.
+    public var person: String? {
+        if case .libre(let login) = self { login.person } else { nil }
     }
 
     /// `dexcomURL` yalnız arayüz testleri içindir.
     public func makeSource(dexcomURL: URL? = nil) -> any GlucoseSource {
         switch self {
         case .dexcom(let login): DexcomShareClient(credentials: login, baseURL: dexcomURL)
+        case .libre(let login): LibreLinkUpClient(login: login)
         case .nightscout(let login): NightscoutClient(login: login)
         }
     }
@@ -69,17 +84,31 @@ public enum SourceError: String, Error, Codable, Sendable {
     /// Hesap kilitlenmesin diye kendiliğinden yeniden denenmez.
     case badLogin
     case locked
+    /// Saklanan oturum artık geçerli değil.
+    case sessionEnded
+    /// Kişinin sağlayıcının kendi uygulamasında onay vermesi gerekiyor.
+    case actionNeeded
+    /// Hesap kimseyi takip etmiyor.
+    case noPerson
     case offline
     /// Beklenmeyen yanıt: hizmet değişmiş veya geçici olarak bozuk olabilir.
     case serviceChanged
 
     /// Doğruysa sorgulama durur; kişinin yeniden giriş yapması gerekir.
-    public var needsSignIn: Bool { self == .badLogin || self == .locked }
+    public var needsSignIn: Bool {
+        switch self {
+        case .badLogin, .locked, .sessionEnded, .actionNeeded, .noPerson: true
+        case .offline, .serviceChanged: false
+        }
+    }
 
     public func text(_ vendor: Vendor) -> String {
         switch self {
         case .badLogin: "\(vendor.title) girişi kabul etmedi. Bilgileri kontrol edin."
         case .locked: "Çok fazla hatalı deneme yapıldı. \(vendor.title) girişi bir süre kapattı; daha sonra yeniden deneyin."
+        case .sessionEnded: "\(vendor.title) oturumu sona erdi. Yeniden giriş yapın."
+        case .actionNeeded: "Hesabınızda bekleyen bir onay var. LibreLinkUp uygulamasını açıp onaylayın, sonra yeniden giriş yapın."
+        case .noPerson: "Bu hesap henüz kimseyi takip etmiyor. Sensörü takan kişi LibreLinkUp daveti göndermeli, siz de daveti kabul etmelisiniz."
         case .offline: "\(vendor.title) sunucusuna ulaşılamıyor. İnternet bağlantısını kontrol edin."
         case .serviceChanged: "\(vendor.title) beklenmeyen bir yanıt verdi. Güncel değer için sensörün kendi uygulamasına bakın."
         }

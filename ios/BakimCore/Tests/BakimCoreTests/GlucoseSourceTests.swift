@@ -9,7 +9,7 @@ private let account = "11111111-1111-1111-1111-111111111111"
 private let credentials = DexcomCredentials(username: "ornek", password: "gizli+&\"ş", region: .outsideUS)
 
 /// Yanıtları sırayla veren ve istekleri saklayan sahte sunucu.
-private actor Fake {
+actor Fake {
     private(set) var requests: [URLRequest] = []
     private var replies: [(String, Int)]
     init(_ replies: [(String, Int)]) { self.replies = replies }

@@ -33,6 +33,16 @@ final class LiveModel {
         return login.makeSource()
     }
 
+    /// Hesabın takip ettiği kişiler. Hiçbir şey saklanmaz; seçilen kişiyle `signIn` çağrılır.
+    static func librePeople(email: String, password: String) async throws -> [LibreLogin] {
+        #if DEBUG
+        if let url = ProcessInfo.processInfo.environment["LIBRE_URL"].flatMap(URL.init(string:)) {
+            return try await LibreLogin.signIn(email: email, password: password, server: url)
+        }
+        #endif
+        return try await LibreLogin.signIn(email: email, password: password)
+    }
+
     private func use(_ newLogin: SourceLogin, _ newClient: any GlucoseSource) {
         client = newClient
         connection += 1

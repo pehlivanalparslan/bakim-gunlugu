@@ -1,6 +1,6 @@
 import XCTest
 
-/// Sahte Dexcom sunucusu (dexcom-stub.py) localhost:8090 üzerinde çalışıyor olmalı.
+/// Sahte kaynak sunucusu (source-stub.py) localhost:8090 üzerinde çalışıyor olmalı.
 @MainActor
 final class LiveScreenUITests: XCTestCase {
     private var app = XCUIApplication()
@@ -9,6 +9,7 @@ final class LiveScreenUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchEnvironment["DEXCOM_URL"] = "http://localhost:8090"
+        app.launchEnvironment["LIBRE_URL"] = "http://localhost:8090"
         app.launch()
     }
 
@@ -21,6 +22,46 @@ final class LiveScreenUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    private func disconnect() {
+        let signOut = app.buttons["Bağlantıyı kes"]
+        for _ in 0..<10 where !signOut.isHittable { app.swipeUp(velocity: .slow) }
+        signOut.tap()
+        app.buttons["Kes ve girişi sil"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Kaynak seç"].waitForExistence(timeout: 15))
+    }
+
+    func testLibreKisiSecimiVeOlcum() {
+        app.tabBars.buttons["Canlı"].tap()
+        app.buttons["Kaynak seç"].tap()
+        let picker = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dexcom'")).firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 15))
+        picker.tap()
+        app.buttons["FreeStyle Libre"].firstMatch.tap()
+
+        let email = app.textFields["LibreLinkUp e-postası"]
+        XCTAssertTrue(email.waitForExistence(timeout: 15))
+        email.tap()
+        email.typeText("ornek@example.com")
+        let password = app.secureTextFields["LibreLinkUp şifresi"]
+        password.tap()
+        password.typeText("dogru")
+        app.buttons["Bağlan"].tap()
+
+        // Hesap iki kişiyi takip ediyor; seçim yapılmadan değer gösterilmez.
+        let person = app.buttons["Deniz Örnek"]
+        XCTAssertTrue(person.waitForExistence(timeout: 15))
+        person.tap()
+        XCTAssertTrue(element(containing: "187 mg/dL").waitForExistence(timeout: 15))
+        XCTAssertTrue(element(containing: "FreeStyle Libre · Deniz Örnek").exists)
+        XCTAssertTrue(app.staticTexts["Son 12 saat"].exists)
+        screenshot("libre")
+
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(element(containing: "187 mg/dL").waitForExistence(timeout: 15))
+        disconnect()
     }
 
     func testGirisOlcumYenidenAcmaVeCikis() {
@@ -49,11 +90,7 @@ final class LiveScreenUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(element(containing: "123 mg/dL").waitForExistence(timeout: 15))
 
-        let signOut = app.buttons["Bağlantıyı kes"]
-        for _ in 0..<10 where !signOut.isHittable { app.swipeUp(velocity: .slow) }
-        signOut.tap()
-        app.buttons["Kes ve girişi sil"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Kaynak seç"].waitForExistence(timeout: 15))
+        disconnect()
         app.terminate()
         app.launch()
         app.tabBars.buttons["Canlı"].tap()

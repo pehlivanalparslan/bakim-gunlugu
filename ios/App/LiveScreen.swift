@@ -45,10 +45,10 @@ struct LiveScreen: View {
                         if error.needsSignIn { Button("Yeniden giriş yap") { showSignIn = true } }
                     }
                 }
-                Section { latest(login.vendor, now: context.date) } header: { Text("Son ölçüm").textCase(nil) }
+                Section { latest(login, now: context.date) } header: { Text("Son ölçüm").textCase(nil) }
                 if !model.readings.isEmpty {
-                    Section { LiveChart(readings: model.readings, now: context.date) } header: {
-                        Text("Son 24 saat").textCase(nil)
+                    Section { LiveChart(readings: model.readings, now: context.date, hours: login.vendor.historyHours) } header: {
+                        Text("Son \(login.vendor.historyHours) saat").textCase(nil)
                     }
                 }
                 Section {
@@ -71,7 +71,7 @@ struct LiveScreen: View {
     }
 
     @ViewBuilder
-    private func latest(_ vendor: Vendor, now: Date) -> some View {
+    private func latest(_ login: SourceLogin, now: Date) -> some View {
         if let last = model.readings.last {
             let stale = last.isStale(now: now)
             VStack(alignment: .leading) {
@@ -83,11 +83,12 @@ struct LiveScreen: View {
                 .font(.largeTitle.bold())
                 .foregroundStyle(stale ? .secondary : .primary)
                 Text(formatAge(last.ageMinutes(now: now)) + (stale ? " · Güncel değil" : ""))
-                Text("Kaynak: \(vendor.title)").font(.footnote).foregroundStyle(.secondary)
+                Text((["Kaynak: \(login.vendor.title)"] + [login.person].compactMap { $0 }).joined(separator: " · "))
+                    .font(.footnote).foregroundStyle(.secondary)
             }
             .accessibilityElement(children: .combine)
         } else if model.loaded {
-            Text("Son 24 saatte ölçüm yok. \(vendor.emptyNote)")
+            Text("Son \(login.vendor.historyHours) saatte ölçüm yok. \(login.vendor.emptyNote)")
         } else if model.error == nil {
             ProgressView("Yükleniyor…")
         } else {
@@ -99,6 +100,7 @@ struct LiveScreen: View {
 private struct LiveChart: View {
     let readings: [GlucoseReading]
     let now: Date
+    let hours: Int
 
     var body: some View {
         Chart(readings, id: \.time) { reading in
@@ -109,10 +111,10 @@ private struct LiveChart: View {
                 .accessibilityValue(reading.valueText)
         }
         // Kenardaki saat etiketi kesilmesin diye iki yanda pay bırakılır.
-        .chartXScale(domain: now.addingTimeInterval(-86_400)...now, range: .plotDimension(padding: 18))
+        .chartXScale(domain: now.addingTimeInterval(-Double(hours) * 3600)...now, range: .plotDimension(padding: 18))
         .chartYScale(domain: 0...420)
         .chartXAxis {
-            AxisMarks(values: .stride(by: .hour, count: 6)) { mark in
+            AxisMarks(values: .stride(by: .hour, count: hours / 4)) { mark in
                 AxisGridLine()
                 AxisValueLabel(anchor: .top) { if let time = mark.as(Date.self) { Text(formatClock(time)) } }
             }
@@ -129,6 +131,8 @@ private struct SourceSignIn: View {
     @State private var region = DexcomRegion.outsideUS
     @State private var site = ""
     @State private var secret = ""
+    /// Libre hesabı birden çok kişiyi takip ediyorsa seçim için gösterilir.
+    @State private var people: [LibreLogin] = []
     @State private var busy = false
     @State private var message: String?
 
@@ -143,6 +147,11 @@ private struct SourceSignIn: View {
                 Section { fields } footer: { Text(vendor.loginNote) }
                 if let message {
                     Section { Label(message, systemImage: "exclamationmark.triangle") }
+                }
+                if !people.isEmpty {
+                    Section("Kimin değeri gösterilsin?") {
+                        ForEach(people) { person in Button(person.person) { connect { .libre(person) } } }
+                    }
                 }
                 Section {
                     Button(busy ? "Bağlanılıyor…" : "Bağlan") { signIn() }.disabled(busy || !complete)
@@ -161,6 +170,8 @@ private struct SourceSignIn: View {
                 secret = ""
                 message = nil
             }
+            // Liste, girilen hesaba aittir; bilgi değişince geçersizdir.
+            .onChange(of: [vendor.rawValue, username, secret]) { people = [] }
         }
         .onAppear { if let current = model.login { vendor = current.vendor } }
     }
@@ -176,6 +187,11 @@ private struct SourceSignIn: View {
             Picker("Bölge", selection: $region) {
                 ForEach(DexcomRegion.allCases, id: \.self) { Text($0.title) }
             }
+        case .libre:
+            TextField("LibreLinkUp e-postası", text: $username)
+                .textContentType(.username).keyboardType(.emailAddress)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+            SecureField("LibreLinkUp şifresi", text: $secret).textContentType(.password)
         case .nightscout:
             TextField("Site adresi (https://…)", text: $site)
                 .textContentType(.URL).keyboardType(.URL)
@@ -186,34 +202,44 @@ private struct SourceSignIn: View {
 
     private var complete: Bool {
         switch vendor {
-        case .dexcom: !username.isEmpty && !secret.isEmpty
+        case .dexcom, .libre: !username.isEmpty && !secret.isEmpty
         case .nightscout: !site.isEmpty
         }
     }
 
-    private var login: SourceLogin? {
+    private func signIn() {
+        let account = username.trimmingCharacters(in: .whitespacesAndNewlines)
         switch vendor {
         case .dexcom:
-            .dexcom(DexcomCredentials(username: username.trimmingCharacters(in: .whitespacesAndNewlines), password: secret, region: region))
+            connect { .dexcom(DexcomCredentials(username: account, password: secret, region: region)) }
+        case .libre:
+            connect {
+                let found = try await LiveModel.librePeople(email: account, password: secret)
+                if found.count == 1 { return .libre(found[0]) }
+                people = found
+                return nil
+            }
         case .nightscout:
-            NightscoutLogin(site: site, token: secret).map(SourceLogin.nightscout)
+            guard let login = NightscoutLogin(site: site, token: secret) else {
+                message = "Site adresi geçerli değil. Adres https:// ile başlamalı."
+                return
+            }
+            connect { .nightscout(login) }
         }
     }
 
-    private func signIn() {
-        guard let login else {
-            message = "Site adresi geçerli değil. Adres https:// ile başlamalı."
-            return
-        }
+    /// `login` nil dönerse kişinin önce bir seçim yapması gerekir.
+    private func connect(_ login: @escaping @MainActor () async throws -> SourceLogin?) {
         busy = true
         message = nil
         Task {
             defer { busy = false }
             do {
+                guard let login = try await login() else { return }
                 try await model.signIn(login)
                 dismiss()
             } catch let error as SourceError {
-                message = error.text(login.vendor)
+                message = error.text(vendor)
             } catch {
                 message = "Giriş bu telefona kaydedilemedi. Yeniden deneyin."
             }
