@@ -37,11 +37,24 @@ jobs:
         working-directory: ios
         run: |
           UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))] | last | .udid')
+          # Soğuk simülatörde ilk açılış testin süresini aşabilir; önce tam açılması beklenir.
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
           set -o pipefail
           xcodebuild -project BakimGunlugu.xcodeproj -scheme BakimGunlugu \
             -destination "id=$UDID" -derivedDataPath build-test -resultBundlePath ../uitest.xcresult test 2>&1 | tee ../uitest.log \
             | grep -E "Test Case|error:|Executed|\*\* TEST" || { grep -E "error|failed" ../uitest.log | tail -40; exit 1; }
           xcrun simctl shutdown "$UDID" || true
+      - name: Başarısız testlerin ekranlarını günlüğe yaz
+        if: failure()
+        run: |
+          xcrun xcresulttool export attachments --path uitest.xcresult --output-path hata || exit 0
+          find hata -name '*.png' -o -name '*.jpeg' -o -name '*.heic' | head -12 | while read -r f; do
+            sips -Z 900 -s format jpeg -s formatOptions 60 "$f" --out small.jpg > /dev/null || continue
+            echo "SHOT-BEGIN hata-$(basename "$f")"
+            base64 -i small.jpg | fold -w 200
+            echo "SHOT-END"
+          done
       - name: Simülatörde çalıştır ve ekran görüntüsü al
         run: |
           UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))] | last | .udid')

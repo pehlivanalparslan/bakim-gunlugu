@@ -9,7 +9,7 @@ final class DailyScreenUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launch()
-        XCTAssertTrue(element(containing: "Bugün · 23 Aralık 2026").waitForExistence(timeout: 60))
+        XCTAssertTrue(element(containing: "Bugün · 23 Aralık 2026").waitForExistence(timeout: 120))
     }
 
     private func element(containing text: String) -> XCUIElement {
