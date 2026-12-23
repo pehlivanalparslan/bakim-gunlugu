@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { checkExercise, DEFAULT_DAYS, deleteCare, ITEMS, saveCard, saveCare, SITES, TESTS, type Advice, type Card, type CareInput, type CareRecord, type CareView, type Item, type Kind } from './care';
+import { checkExercise, DEFAULT_DAYS, deleteCare, ITEMS, saveCard, saveCare, SITES, TESTS, type Advice, type Card, type CareInput, type CareRecord, type CareView, type Item, type Kind } from './careApi';
 import { newId } from './EntryForm';
 import { formatNumber, formatTime, parseNumber, turkeyDay } from './format';
 import { Icon } from './Icon';

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { signOut, SignedOut } from './api';
 import { AdviceBox, CareForm, type FormRequest } from './CareForms';
-import { fetchCare, ITEMS, SITES, TESTS, type CareRecord, type CareView, type Status, type Supply } from './care';
+import { fetchCare, ITEMS, SITES, TESTS, type CareRecord, type CareView, type Status, type Supply } from './careApi';
 import { formatDateTime, formatDay, formatNumber } from './format';
 import { Icon } from './Icon';
 import { useAutoRefresh } from './useAutoRefresh';
