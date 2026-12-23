@@ -122,6 +122,10 @@ class LiveScreenTest {
         shows("123 mg/dL")
         compose.onNodeWithContentDescription("yükseliyor").assertExists()
         shows("Son 24 saat")
+        // En yeni ölçümde açılır; önceki saatler kaydırılınca görünür.
+        val chart = compose.onNode(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange))
+        val axis = chart.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange]
+        assert(axis.maxValue() > 0 && axis.value() == axis.maxValue())
         assertEquals(SavedSource(dexcom), store.load())
         // Dosyada hesap ve şifre okunur halde durmaz.
         assertFalse(file.readBytes().decodeToString().let { "ornek" in it || "dogru" in it })
@@ -207,6 +211,18 @@ class LiveScreenTest {
         click("Yenile")
         shows("123 mg/dL")
         assertNull(store.load()?.rejected)
+    }
+
+    @Test fun `grafik çizgisi veri boşluğunda kesilir`() {
+        fun sizes(vararg minutes: Int) = segments(minutes.map { PlotPoint(it / 60f, 100) }).map { it.size }
+        assertEquals(listOf(3, 2, 1), sizes(0, 5, 10, 25, 30, 60))
+        // Tek eksik ölçüm (10 dakika) ve 11 dakika çizgiyi kesmez, iki eksik keser.
+        assertEquals(listOf(4, 1), sizes(0, 5, 15, 20, 35))
+        assertEquals(listOf(4, 2), sizes(1200, 1205, 1210, 1221, 1233, 1238))
+        // Seyrek ölçen sensörün noktaları da birleşir.
+        assertEquals(listOf(4, 2), sizes(0, 15, 30, 45, 90, 105))
+        assertEquals(listOf(1), sizes(3))
+        assertEquals(emptyList<Int>(), sizes())
     }
 
     @Test fun `kayıt bozuksa veya anahtar değiştiyse giriş istenir`() {
