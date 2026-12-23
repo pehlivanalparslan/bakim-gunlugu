@@ -16,7 +16,7 @@ public struct LivePushRequest: Codable, Equatable, Sendable {
     let login: Login
     let person: String?
     /// iOS bununla uygulama açılmadan yeni canlı etkinlik başlatır.
-    let startToken: String?
+    public let startToken: String?
 
     public init(_ source: SourceLogin, startToken: String?) {
         var login = Login(vendor: source.vendor.rawValue)
