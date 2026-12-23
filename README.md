@@ -1,7 +1,8 @@
 # Bakım Günlüğü
 
-Tip 1 diyabet için günlük ekranı. **Yalnız sentetik veri**; kimlik doğrulama yoktur, cihaza komut
-göndermez, doz veya oran önermez. Gerçek sağlık verisiyle kullanmayın.
+Tip 1 diyabet için günlük ekranı ve iOS'ta canlı şeker değeri. Cihaza komut göndermez, alarm vermez,
+doz veya oran önermez. Günlük ve arka uç **yalnız sentetik veri** içindir; kimlik doğrulama yoktur,
+gerçek sağlık verisi yüklemeyin.
 
 | Klasör | İçerik |
 |---|---|
@@ -39,6 +40,19 @@ cd ios && xcodegen generate && open BakimGunlugu.xcodeproj
 
 Simülatör `localhost:8080` adresini kullanır.
 
+### Canlı şeker
+
+"Canlı" sekmesinde kullanıcı verinin geleceği kaynağı seçer. Telefon kaynağa doğrudan bağlanır; giriş
+bilgisi ve ölçümler bizim arka uca gitmez. Giriş bilgisi yalnız iOS anahtar zincirinde durur, ölçümler
+saklanmaz. Uygulama açıkken yenilenir.
+
+| Kaynak | Bağlantı |
+|---|---|
+| Dexcom (G7 dahil) | Dexcom Share. Resmi ve belgelenmiş bir API değildir, haber verilmeden kapanabilir |
+| Nightscout | Kullanıcının kendi sitesi, belgelenmiş API |
+
+Yeni kaynak eklemek için `BakimCore/Sources/BakimCore/GlucoseSource.swift` dosyasına bakın.
+
 ## Gerçek telefon
 
 Arka uç yalnız `127.0.0.1` dinler. Telefondan denemek için sunucuyu ağa açmanız ve istemcide adresi
@@ -63,7 +77,7 @@ cd android && ./gradlew test
 cd ios/BakimCore && swift test
 ```
 
-iOS arayüz testleri (`ios/UITests`) çalışan bir arka uç ister; Xcode'da `Cmd+U` ile ya da
+iOS arayüz testleri (`ios/UITests`) çalışan bir arka uç ve `python3 ios/UITests/dexcom-stub.py` ister; Xcode'da `Cmd+U` ile ya da
 GitHub Actions'taki `iOS` işinde çalışır.
 
 ## Neler denendi
@@ -73,4 +87,4 @@ GitHub Actions'taki `iOS` işinde çalışır.
 | Spring | Sözleşme testleri | Yük, güvenlik |
 | Web | Birim testleri; Chromium'da arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
 | Android | APK derlemesi, lint, Robolectric ekran testleri | Emülatör ve gerçek cihaz, TalkBack |
-| iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 4 arayüz testi (gün değiştirme, filtreler, kayıt açma, bekleyen bolus); iPhone ve iPad görüntüleri | Gerçek cihaz, VoiceOver, grafiğe dokunma |
+| iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 5 arayüz testi (gün değiştirme, filtreler, kayıt açma, bekleyen bolus, sahte Dexcom sunucusuyla canlı şeker); iPhone ve iPad görüntüleri | Gerçek Dexcom ve Nightscout hesabı, gerçek cihaz, VoiceOver, grafiğe dokunma |
