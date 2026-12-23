@@ -42,8 +42,7 @@ data class EntryDraft(
     }
 
     private fun number(text: String, message: String): Double {
-        if (!Regex("[0-9]+([.,][0-9]+)?").matches(text.trim())) throw InvalidEntry(message)
-        return text.trim().replace(',', '.').toDouble()
+        return parseNumber(text) ?: throw InvalidEntry(message)
     }
 
     companion object {
