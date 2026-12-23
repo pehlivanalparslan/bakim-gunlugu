@@ -16,7 +16,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "separate-doses.file=target/contract-test/none.json")
+        properties = {"separate-doses.file=target/contract-test/none.json", "diary.database=target/contract-test/none.db",
+        "diary.key-file=target/contract-test/none.key"})
 class ContractTest {
     @LocalServerPort
     int port;
