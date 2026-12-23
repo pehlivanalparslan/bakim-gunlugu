@@ -22,3 +22,33 @@ public func chartValueRange(_ values: [Int]) -> ClosedRange<Int> {
     let low = values.min() ?? 50, high = values.max() ?? 250
     return (low < 50 ? 0 : 50)...max(250, (high + 49) / 50 * 50)
 }
+
+/// Grafikte işaretin yanında yazan miktar. Kenarda kesilen "10,8", "0,8" diye okunabilir;
+/// bu yüzden yazı ancak bütünüyle görünüyorsa gösterilir.
+public struct ChartLabel: Equatable, Identifiable, Sendable {
+    public let id: String
+    public let time: Date
+    public let text: String
+    /// true: işaretin sağında; false: solunda.
+    public let trailing: Bool
+
+    /// Grafiğin başında soldaki, sonunda sağdaki yazı hiçbir kaydırmada sığmaz; orada öteki yana geçer.
+    /// `fixed` ise (eşinin yanındaki olası kopya) yer değiştirmez.
+    public init(id: String, time: Date, text: String, trailing: Bool, fixed: Bool = false, domain: ClosedRange<Date>) {
+        self.id = id
+        self.time = time
+        self.text = text
+        let room = Self.room(text)
+        self.trailing = fixed ? trailing
+            : trailing ? domain.upperBound.timeIntervalSince(time) >= room : time.timeIntervalSince(domain.lowerBound) < room
+    }
+
+    /// Yazının grafikte kapladığı süre: 4 saatin en dar telefona sığdığı ölçekte, işaret payıyla.
+    private static func room(_ text: String) -> TimeInterval { Double(12 + 7 * text.count) * 60 }
+
+    public func fits(from start: Date, to end: Date) -> Bool {
+        let room = Self.room(text)
+        return trailing ? time >= start && time.addingTimeInterval(room) <= end
+            : time.addingTimeInterval(-room) >= start && time <= end
+    }
+}
