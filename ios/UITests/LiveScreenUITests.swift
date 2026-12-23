@@ -149,6 +149,9 @@ final class LiveScreenUITests: XCTestCase {
         XCTAssertTrue(element(containing: "yeni ölçüm gelmedi").exists)
         XCTAssertFalse(element(containing: "yükseliyor").exists)
         screenshot("guncel-degil")
+        // iOS'un "Şifre kaydedilsin mi?" penceresi ekranı örter; yeniden açılınca kalkar.
+        app.terminate()
+        app.launch()
         disconnect()
     }
 }
