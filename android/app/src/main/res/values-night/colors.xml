@@ -18,4 +18,8 @@
     <color name="notice_text">#F6D78D</color>
     <color name="segment_track">#14222A</color>
     <color name="segment_selected">#33505E</color>
+    <color name="range_very_low">#FFA79E</color>
+    <color name="range_low">#D9534F</color>
+    <color name="range_high">#BE8A10</color>
+    <color name="range_very_high">#F2CC60</color>
 </resources>

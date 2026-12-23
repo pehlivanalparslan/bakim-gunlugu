@@ -3,3 +3,7 @@ CREATE TABLE IF NOT EXISTS sealed_entry (id TEXT PRIMARY KEY, payload BLOB NOT N
 CREATE TABLE IF NOT EXISTS account (id INTEGER PRIMARY KEY CHECK (id = 1), password_hash TEXT NOT NULL);
 -- Uzaktaki iPhone'un kilit ekranı güncellemesi: kaynağın girişi ve telefonun bildirim anahtarı, şifreli.
 CREATE TABLE IF NOT EXISTS live_push (id INTEGER PRIMARY KEY CHECK (id = 1), payload BLOB NOT NULL);
+-- Bir günün sensör ölçümleri. Kimlik de anahtarla üretilir: hangi günlerin verisi olduğu dosyadan okunamaz.
+CREATE TABLE IF NOT EXISTS sealed_glucose_day (id TEXT PRIMARY KEY, payload BLOB NOT NULL);
+-- Kullanıcının ayarları (hedef aralık).
+CREATE TABLE IF NOT EXISTS sealed_setting (id TEXT PRIMARY KEY, payload BLOB NOT NULL);

@@ -17,7 +17,7 @@ final class RemoteUpdate {
     private static let key = "uzaktanGuncelle"
     private static let item = KeychainItem<Sent>(service: "org.bakimgunlugu.live-push", accessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
 
-    private(set) var isOn = UserDefaults.standard.bool(forKey: key)
+    private(set) var isOn = UserDefaults.standard.bool(forKey: RemoteUpdate.key)
     private(set) var busy = false
     private(set) var problem: String?
     /// iOS'un uygulama açılmadan etkinlik başlatmak için verdiği anahtar; değişebilir.

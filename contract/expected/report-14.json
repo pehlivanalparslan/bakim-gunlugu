@@ -1,0 +1,398 @@
+{
+ "days": 14,
+ "from": "2026-12-10",
+ "to": "2026-12-23",
+ "now": "2026-12-23T14:00:00+03:00",
+ "target": {
+  "lowMgDl": 70,
+  "highMgDl": 180,
+  "goalPercent": 70
+ },
+ "measuredMinutes": 17735,
+ "coveragePercent": 90.7,
+ "daysWithData": 13,
+ "bands": [
+  {
+   "code": "VERY_LOW",
+   "toMgDl": 53,
+   "minutes": 120,
+   "percent": 0.7
+  },
+  {
+   "code": "LOW",
+   "fromMgDl": 54,
+   "toMgDl": 69,
+   "minutes": 170,
+   "percent": 1.0
+  },
+  {
+   "code": "IN_RANGE",
+   "fromMgDl": 70,
+   "toMgDl": 180,
+   "minutes": 15600,
+   "percent": 88.0
+  },
+  {
+   "code": "HIGH",
+   "fromMgDl": 181,
+   "toMgDl": 250,
+   "minutes": 1705,
+   "percent": 9.6
+  },
+  {
+   "code": "VERY_HIGH",
+   "fromMgDl": 251,
+   "minutes": 140,
+   "percent": 0.8
+  }
+ ],
+ "averageMgDl": 139.6,
+ "variationPercent": 23.8,
+ "estimatedA1cPercent": 6.6,
+ "previous": {
+  "inRangePercent": 85.4,
+  "coveragePercent": 98.2
+ },
+ "hours": [
+  {
+   "hour": 0,
+   "p10": 118,
+   "p25": 119,
+   "median": 121,
+   "p75": 124,
+   "p90": 161,
+   "days": 13
+  },
+  {
+   "hour": 1,
+   "p10": 112,
+   "p25": 120,
+   "median": 122,
+   "p75": 124,
+   "p90": 153,
+   "days": 13
+  },
+  {
+   "hour": 2,
+   "p10": 78,
+   "p25": 97,
+   "median": 118,
+   "p75": 120,
+   "p90": 154,
+   "days": 13
+  },
+  {
+   "hour": 3,
+   "p10": 49,
+   "p25": 91,
+   "median": 112,
+   "p75": 115,
+   "p90": 117,
+   "days": 13
+  },
+  {
+   "hour": 4,
+   "p10": 72,
+   "p25": 110,
+   "median": 114,
+   "p75": 117,
+   "p90": 148,
+   "days": 13
+  },
+  {
+   "hour": 5,
+   "p10": 106,
+   "p25": 114,
+   "median": 119,
+   "p75": 122,
+   "p90": 125,
+   "days": 13
+  },
+  {
+   "hour": 6,
+   "p10": 108,
+   "p25": 122,
+   "median": 124,
+   "p75": 126,
+   "p90": 128,
+   "days": 13
+  },
+  {
+   "hour": 7,
+   "p10": 104,
+   "p25": 128,
+   "median": 134,
+   "p75": 142,
+   "p90": 149,
+   "days": 13
+  },
+  {
+   "hour": 8,
+   "p10": 115,
+   "p25": 153,
+   "median": 164,
+   "p75": 174,
+   "p90": 185,
+   "days": 13
+  },
+  {
+   "hour": 9,
+   "p10": 112,
+   "p25": 159,
+   "median": 167,
+   "p75": 178,
+   "p90": 190,
+   "days": 12
+  },
+  {
+   "hour": 10,
+   "p10": 115,
+   "p25": 134,
+   "median": 142,
+   "p75": 151,
+   "p90": 158,
+   "days": 12
+  },
+  {
+   "hour": 11,
+   "p10": 125,
+   "p25": 127,
+   "median": 129,
+   "p75": 132,
+   "p90": 144,
+   "days": 12
+  },
+  {
+   "hour": 12,
+   "p10": 128,
+   "p25": 131,
+   "median": 137,
+   "p75": 146,
+   "p90": 156,
+   "days": 13
+  },
+  {
+   "hour": 13,
+   "p10": 146,
+   "p25": 154,
+   "median": 165,
+   "p75": 174,
+   "p90": 184,
+   "days": 13
+  },
+  {
+   "hour": 14,
+   "p10": 151,
+   "p25": 159,
+   "median": 170,
+   "p75": 181,
+   "p90": 191,
+   "days": 11
+  },
+  {
+   "hour": 15,
+   "p10": 134,
+   "p25": 137,
+   "median": 144,
+   "p75": 151,
+   "p90": 157,
+   "days": 11
+  },
+  {
+   "hour": 16,
+   "p10": 120,
+   "p25": 123,
+   "median": 125,
+   "p75": 130,
+   "p90": 134,
+   "days": 12
+  },
+  {
+   "hour": 17,
+   "p10": 116,
+   "p25": 117,
+   "median": 119,
+   "p75": 120,
+   "p90": 122,
+   "days": 12
+  },
+  {
+   "hour": 18,
+   "p10": 116,
+   "p25": 120,
+   "median": 124,
+   "p75": 132,
+   "p90": 141,
+   "days": 12
+  },
+  {
+   "hour": 19,
+   "p10": 122,
+   "p25": 149,
+   "median": 171,
+   "p75": 192,
+   "p90": 214,
+   "days": 12
+  },
+  {
+   "hour": 20,
+   "p10": 138,
+   "p25": 202,
+   "median": 219,
+   "p75": 243,
+   "p90": 267,
+   "days": 12
+  },
+  {
+   "hour": 21,
+   "p10": 149,
+   "p25": 167,
+   "median": 182,
+   "p75": 202,
+   "p90": 225,
+   "days": 12
+  },
+  {
+   "hour": 22,
+   "p10": 120,
+   "p25": 123,
+   "median": 131,
+   "p75": 144,
+   "p90": 161,
+   "days": 12
+  },
+  {
+   "hour": 23,
+   "p10": 112,
+   "p25": 114,
+   "median": 116,
+   "p75": 118,
+   "p90": 137,
+   "days": 12
+  }
+ ],
+ "daily": [
+  {
+   "day": "2026-12-10",
+   "measuredMinutes": 1440,
+   "belowPercent": 0.0,
+   "inRangePercent": 78.8,
+   "abovePercent": 21.2
+  },
+  {
+   "day": "2026-12-11",
+   "measuredMinutes": 1440,
+   "belowPercent": 7.3,
+   "inRangePercent": 85.8,
+   "abovePercent": 6.9
+  },
+  {
+   "day": "2026-12-12",
+   "measuredMinutes": 1440,
+   "belowPercent": 0.0,
+   "inRangePercent": 81.6,
+   "abovePercent": 18.4
+  },
+  {
+   "day": "2026-12-13",
+   "measuredMinutes": 1260,
+   "belowPercent": 8.3,
+   "inRangePercent": 79.0,
+   "abovePercent": 12.7
+  },
+  {
+   "day": "2026-12-14",
+   "measuredMinutes": 1440,
+   "belowPercent": 0.0,
+   "inRangePercent": 93.8,
+   "abovePercent": 6.3
+  },
+  {
+   "day": "2026-12-15",
+   "measuredMinutes": 1440,
+   "belowPercent": 0.0,
+   "inRangePercent": 90.3,
+   "abovePercent": 9.7
+  },
+  {
+   "day": "2026-12-16",
+   "measuredMinutes": 1440,
+   "belowPercent": 0.0,
+   "inRangePercent": 83.7,
+   "abovePercent": 16.3
+  },
+  {
+   "day": "2026-12-17",
+   "measuredMinutes": 1440,
+   "belowPercent": 5.6,
+   "inRangePercent": 86.1,
+   "abovePercent": 8.3
+  },
+  {
+   "day": "2026-12-18",
+   "measuredMinutes": 1440,
+   "belowPercent": 0.0,
+   "inRangePercent": 86.8,
+   "abovePercent": 13.2
+  },
+  {
+   "day": "2026-12-19",
+   "measuredMinutes": 1440,
+   "belowPercent": 0.0,
+   "inRangePercent": 85.4,
+   "abovePercent": 14.6
+  },
+  {
+   "day": "2026-12-20",
+   "measuredMinutes": 0
+  },
+  {
+   "day": "2026-12-21",
+   "measuredMinutes": 1290,
+   "belowPercent": 0.0,
+   "inRangePercent": 97.7,
+   "abovePercent": 2.3
+  },
+  {
+   "day": "2026-12-22",
+   "measuredMinutes": 1440,
+   "belowPercent": 0.0,
+   "inRangePercent": 100.0,
+   "abovePercent": 0.0
+  },
+  {
+   "day": "2026-12-23",
+   "measuredMinutes": 785,
+   "belowPercent": 0.0,
+   "inRangePercent": 100.0,
+   "abovePercent": 0.0
+  }
+ ],
+ "sources": [
+  {
+   "name": "Örnek sensör",
+   "readings": 3547
+  }
+ ],
+ "adviceDays": 14,
+ "advice": [
+  {
+   "kind": "LOW",
+   "title": "Gece düşükleri: önce bunu çözün",
+   "finding": "00.00–06.00 arası, ölçülen 13 günden 3 tanesinde en az 15 dakika 70 mg/dL altında geçti; bunlardan 2 günde 54 altı görüldü.",
+   "action": "Bazal bu saatlere fazla geliyor olabilir: düşüşün başladığı saatten birkaç saat öncesini de kapsayacak şekilde bazalı azaltma yönünde gözden geçirin. Bu gecelerden önce geç bir düzeltme dozu veya akşam egzersizi varsa önce onu değiştirin. Otomatik sistem bazalı kendisi değiştirdiği için önce sistemin hedefine ve bazal profiline bakın."
+  },
+  {
+   "kind": "HIGH",
+   "title": "Akşam yüksekleri",
+   "finding": "18.00–24.00 arasında 180 mg/dL üstünde geçen süre %29,7; ölçülen 12 günden 10 tanesinde en az bir saat sürdü.",
+   "action": "Önce yukarıdaki düşükleri çözün. Sırayla deneyin: (1) bu öğünlerin karbonhidratını tartarak sayın, (2) şeker düşük veya düşmekte değilken öğün dozunu yemekten yaklaşık 15 dakika önce verin, (3) sürüyorsa bu saatin karbonhidrat oranını daha çok insülin verecek yönde gözden geçirin (1 üniteye düşen gram azalır). Bu saatlerdeki öğünleri günlüğe girerseniz rapor hangi öğünün yükselttiğini de sayar. Otomatik sistem de insülin verdiği için oranı değiştirmeden önce o saatlerde ne verdiğini günlükten görün."
+  },
+  {
+   "kind": "GOAL",
+   "title": "Aralık hedefi tamam, düşükler sürüyor",
+   "finding": "Aralıkta geçen süre %88 (70–180 mg/dL); hedef en az %70.",
+   "action": "Hedefi korurken düşükleri azaltmaya odaklanın."
+  }
+ ]
+}

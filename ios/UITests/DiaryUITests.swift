@@ -26,10 +26,16 @@ final class DiaryUITests: XCTestCase {
         element.tap()
     }
 
+    /// Alana yazar; içindeki eski yazıyı siler. Tek dokunuş sağ kenaradır ki imleç yazının sonuna gelsin.
     private func write(_ text: String, in field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        tap(field, file: file, line: line)
-        // İmleç yazının sonuna gelsin.
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 15), file: file, line: line)
+        for _ in 0..<20 where !field.isHittable { app.swipeUp(velocity: .slow) }
+        let focused = NSPredicate { element, _ in (element as? XCUIElement)?.value(forKey: "hasKeyboardFocus") as? Bool == true }
+        for _ in 0..<3 {
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+            // Klavye açılırken alan yer değiştirebilir; odak gelmediyse yeniden dokunulur.
+            if XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: focused, object: field)], timeout: 4) == .completed { break }
+        }
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20) + text)
     }
 

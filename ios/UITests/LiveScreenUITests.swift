@@ -18,6 +18,18 @@ final class LiveScreenUITests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
+    /// Satır yüklenip görünene kadar yavaşça kaydırır. Bulunamazsa ekrandaki metinleri hataya yazar.
+    @discardableResult
+    private func reveal(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        for _ in 0..<10 {
+            if element.waitForExistence(timeout: 3) && element.isHittable { return element }
+            app.swipeUp(velocity: .slow)
+        }
+        let texts = app.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " | ")
+        XCTFail("Öğe bulunamadı. Ekrandakiler: \(texts)", file: file, line: line)
+        return element
+    }
+
     private func screenshot(_ name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name
@@ -84,10 +96,10 @@ final class LiveScreenUITests: XCTestCase {
         tap(app.buttons["Bağlan"])
         XCTAssertTrue(element(containing: "141 mg/dL").waitForExistence(timeout: 15))
 
-        let history = app.buttons["Son 24 saatin insülin kayıtları"]
-        for _ in 0..<10 where !(history.exists && history.isHittable) { app.swipeUp(velocity: .slow) }
-        XCTAssertTrue(element(containing: "0,15 ünite").exists)
-        XCTAssertTrue(element(containing: "1,25 ünite/saat").exists)
+        // İnsülin şekerden sonra yüklenir; satırlar yukarıdan aşağıya sırayla aranır.
+        reveal(element(containing: "0,15 ünite"))
+        reveal(element(containing: "1,25 ünite/saat"))
+        let history = reveal(app.buttons["Son 24 saatin insülin kayıtları"])
         screenshot("insulin-ozet")
         history.tap()
         XCTAssertTrue(element(containing: "1,8 ünite (5 ünite istenmişti)").waitForExistence(timeout: 15))
