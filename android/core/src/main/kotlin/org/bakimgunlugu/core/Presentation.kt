@@ -1,8 +1,10 @@
 package org.bakimgunlugu.core
 
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -17,6 +19,8 @@ private fun local(iso: String) = OffsetDateTime.parse(iso).withOffsetSameInstant
 
 fun formatTime(iso: String): String = local(iso).format(clock)
 fun formatDateTime(iso: String) = local(iso).let { "${it.dayOfMonth} ${months[it.monthValue - 1]} ${formatTime(iso)}" }
+/** Canlı ölçümün saati, telefonun saat diliminde. */
+fun formatClock(time: Instant, zone: ZoneId = ZoneId.systemDefault()): String = time.atZone(zone).format(clock)
 fun formatDay(day: String) = LocalDate.parse(day).let {
     "${it.dayOfMonth} ${months[it.monthValue - 1]} ${it.year}, ${weekdays[it.dayOfWeek.value - 1]}"
 }

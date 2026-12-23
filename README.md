@@ -1,6 +1,6 @@
 # Bakım Günlüğü
 
-Tip 1 diyabet için günlük ekranı ve iOS'ta canlı şeker değeri. Cihaza komut göndermez, alarm vermez,
+Tip 1 diyabet için günlük ekranı, iOS ve Android'de canlı şeker değeri. Cihaza komut göndermez, alarm vermez,
 doz veya oran önermez. Arka uç varsayılan olarak **yalnız sentetik veri** içindir ve
 giriş istemez; gerçek kayıtlar için şifreli [kişisel günlük](#kişisel-günlük) kipi vardır.
 
@@ -64,12 +64,13 @@ cd ios && xcodegen generate && open BakimGunlugu.xcodeproj
 
 Simülatör `localhost:8080` adresini kullanır.
 
-### Canlı şeker
+## Canlı şeker
 
 "Canlı" sekmesinde kullanıcı verinin geleceği kaynağı seçer. Telefon kaynağa doğrudan bağlanır; giriş
-bilgisi ve ölçümler bizim arka uca gitmez. Giriş bilgisi ve son ölçüm yalnız iOS anahtar zincirinde durur.
+bilgisi ve ölçümler bizim arka uca gitmez. Giriş bilgisi iOS'ta
+anahtar zincirinde, Android'de anahtarı Android Keystore'da duran şifreli bir dosyada saklanır.
 
-Uygulama açıkken yeni ölçüm yaklaşık 5 dakikada bir gelir. Kilit ekranı bileşeni kendisi yenilenir, ama
+Uygulama açıkken yeni ölçüm yaklaşık 5 dakikada bir gelir. Kilit ekranı bileşeni yalnız iOS'ta vardır; kendisi yenilenir, ama
 sıklığına iOS karar verir ve değer gecikebilir; bu yüzden ölçüm saatini yazar, 15 dakikadan eski değeri
 "Güncel değil" olarak gösterir.
 
@@ -79,7 +80,8 @@ sıklığına iOS karar verir ve değer gecikebilir; bu yüzden ölçüm saatini
 | FreeStyle Libre | LibreLinkUp (takip uygulaması) hesabı. Şifre saklanmaz, yalnız oturum anahtarı saklanır. Son 12 saat görünür. Resmi ve belgelenmiş bir API değildir, haber verilmeden kapanabilir |
 | Nightscout | Kullanıcının kendi sitesi, belgelenmiş API |
 
-Yeni kaynak eklemek için `BakimCore/Sources/BakimCore/GlucoseSource.swift` dosyasına bakın.
+Yeni kaynak eklemek için iOS'ta `ios/BakimCore/Sources/BakimCore/GlucoseSource.swift`, Android'de
+`android/core/src/main/kotlin/org/bakimgunlugu/core/GlucoseSource.kt` dosyasına bakın.
 
 ## Gerçek telefon
 
@@ -117,5 +119,5 @@ GitHub Actions'ta elle başlatılan `iOS` işinde çalışır.
 |---|---|---|
 | Spring | Sözleşme testleri; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama | Yük, bağımsız güvenlik denetimi |
 | Web | Birim testleri; Chromium'da arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
-| Android | APK derlemesi, lint, Robolectric ekran testleri | Emülatör ve gerçek cihaz, TalkBack |
+| Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker sahte kaynakla) | Emülatör ve gerçek cihaz, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
 | iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 6 arayüz testi (gün değiştirme, filtreler, kayıt açma, bekleyen bolus, sahte Dexcom ve LibreLinkUp sunucusuyla canlı şeker); kilit ekranı görünümlerinin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, kilit ekranında çalışma ve yenilenme sıklığı, gerçek cihaz, VoiceOver, grafiğe dokunma |
