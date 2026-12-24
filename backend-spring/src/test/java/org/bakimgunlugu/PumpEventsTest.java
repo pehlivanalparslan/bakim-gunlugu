@@ -162,7 +162,8 @@ class PumpEventsTest {
                         "completed", null, 0.1, null, null, null, null, null, null, null, null, null, null, null));
             }
         }
-        var result = assertTimeout(Duration.ofSeconds(10), () -> CareRules.reconcile(events));
+        // Olağan süre 1 saniye; GitHub'ın Mac'leri bazen 20 kat yavaş. Her dozu her dozla karşılaştırmak dakikalar sürerdi.
+        var result = assertTimeout(Duration.ofSeconds(30), () -> CareRules.reconcile(events));
         assertEquals(90 * 288, result.stream().filter(e -> e.possibleDuplicateOf() != null).count());
     }
 }
