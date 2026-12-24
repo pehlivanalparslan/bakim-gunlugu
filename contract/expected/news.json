@@ -1,0 +1,316 @@
+{
+  "service": "test",
+  "youtube": false,
+  "items": [
+    {
+      "kind": "world",
+      "title": "Örnek haber: Okullarda tip 1 diyabet eğitimi yaygınlaşıyor",
+      "url": "https://example.org/ornek-haber-1",
+      "source": "Örnek Gazete",
+      "lang": "tr",
+      "at": "2026-12-23T08:00:00Z",
+      "video": false
+    },
+    {
+      "kind": "world",
+      "title": "Sample story: New type 1 diabetes screening programme starts",
+      "url": "https://example.org/ornek-haber-2",
+      "source": "Sample News",
+      "lang": "en",
+      "at": "2026-12-23T02:00:00Z",
+      "video": false
+    },
+    {
+      "kind": "research",
+      "title": "Sample study: Automated insulin delivery in adults with type 1 diabetes",
+      "url": "https://example.org/ornek-yayin-1",
+      "source": "Sample Journal",
+      "lang": "en",
+      "at": "2026-12-22T15:00:00Z",
+      "video": false
+    },
+    {
+      "kind": "post",
+      "title": "Örnek video: Sensörü nasıl takıyorum?",
+      "url": "https://example.org/ornek-video",
+      "source": "Örnek hesap",
+      "lang": "tr",
+      "at": "2026-12-22T09:00:00Z",
+      "video": true
+    },
+    {
+      "kind": "world",
+      "title": "Örnek haber: Tip 1 diyabetli sporcular maratonda buluştu",
+      "url": "https://example.org/ornek-haber-3",
+      "source": "Örnek Haber Ajansı",
+      "lang": "tr",
+      "at": "2026-12-22T05:00:00Z",
+      "video": false
+    },
+    {
+      "kind": "world",
+      "title": "Beispiel: Neue Beratungsstelle für Typ-1-Diabetes eröffnet",
+      "url": "https://example.org/ornek-haber-4",
+      "source": "Beispielzeitung",
+      "lang": "de",
+      "at": "2026-12-21T07:00:00Z",
+      "video": false
+    },
+    {
+      "kind": "research",
+      "title": "Sample review: Exercise and glucose in type 1 diabetes",
+      "url": "https://example.org/ornek-yayin-2",
+      "source": "Sample Reviews",
+      "lang": "en",
+      "at": "2026-12-20T13:00:00Z",
+      "video": false
+    },
+    {
+      "kind": "post",
+      "title": "Örnek yazı: Tip 1 diyabetle tatil hazırlığım",
+      "url": "https://example.org/ornek-yazi",
+      "source": "Örnek hesap",
+      "lang": "tr",
+      "at": "2026-12-20T08:00:00Z",
+      "video": false
+    }
+  ],
+  "failed": [],
+  "creators": [
+    {
+      "id": "esra-avci",
+      "name": "Esra Avcı (Diyabetimben)",
+      "lang": "tr",
+      "topics": [
+        "daily",
+        "technology"
+      ],
+      "links": [
+        {
+          "kind": "blog",
+          "url": "https://www.diyabetimben.com/"
+        },
+        {
+          "kind": "instagram",
+          "url": "https://www.instagram.com/diyabetimben/"
+        },
+        {
+          "kind": "youtube",
+          "url": "https://www.youtube.com/channel/UCj0UHMhQOcOr737w6EjnQ-w"
+        }
+      ]
+    },
+    {
+      "id": "janset-kubat-kirmizigul",
+      "name": "Janset Burcu Kubat Kırmızıgül (Ok But First Insulin)",
+      "lang": "tr",
+      "topics": [
+        "daily",
+        "technology"
+      ],
+      "links": [
+        {
+          "kind": "youtube",
+          "url": "https://www.youtube.com/@okbutfirstinsulin"
+        }
+      ]
+    },
+    {
+      "id": "selahattin-uz",
+      "name": "Selahattin Uz (Tip 1 Sohbetleri)",
+      "lang": "tr",
+      "topics": [
+        "daily",
+        "technology"
+      ],
+      "links": [
+        {
+          "kind": "youtube",
+          "url": "https://www.youtube.com/@Tip1Sohbetleri"
+        }
+      ]
+    },
+    {
+      "id": "renza-scibilia",
+      "name": "Renza Scibilia (Diabetogenic)",
+      "lang": "en",
+      "topics": [
+        "daily",
+        "advocacy"
+      ],
+      "links": [
+        {
+          "kind": "blog",
+          "url": "https://diabetogenic.blog/"
+        },
+        {
+          "kind": "facebook",
+          "url": "https://www.facebook.com/diabetogenic"
+        }
+      ]
+    },
+    {
+      "id": "diabettech",
+      "name": "Tim (Diabettech)",
+      "lang": "en",
+      "topics": [
+        "technology"
+      ],
+      "links": [
+        {
+          "kind": "blog",
+          "url": "https://www.diabettech.com/"
+        }
+      ]
+    },
+    {
+      "id": "justin-eastzer",
+      "name": "Justin Eastzer (Diabetech)",
+      "lang": "en",
+      "topics": [
+        "technology"
+      ],
+      "links": [
+        {
+          "kind": "youtube",
+          "url": "https://www.youtube.com/channel/UCXi0dQQOfKJl6s2o0KtWQdg"
+        },
+        {
+          "kind": "instagram",
+          "url": "https://www.instagram.com/diabe_tech/"
+        },
+        {
+          "kind": "tiktok",
+          "url": "https://www.tiktok.com/@diabe_tech"
+        }
+      ]
+    },
+    {
+      "id": "kamil-armacki",
+      "name": "Kamil Armacki (Nerdabetic)",
+      "lang": "en",
+      "topics": [
+        "technology"
+      ],
+      "links": [
+        {
+          "kind": "youtube",
+          "url": "https://www.youtube.com/@Nerdabetic"
+        },
+        {
+          "kind": "instagram",
+          "url": "https://www.instagram.com/nerdabetic/"
+        }
+      ]
+    },
+    {
+      "id": "jen-grieves",
+      "name": "Jen Grieves",
+      "lang": "en",
+      "topics": [
+        "daily",
+        "podcast"
+      ],
+      "links": [
+        {
+          "kind": "instagram",
+          "url": "https://www.instagram.com/missjengrieves/"
+        },
+        {
+          "kind": "youtube",
+          "url": "https://www.youtube.com/@JenGrieves"
+        }
+      ]
+    },
+    {
+      "id": "rob-howe",
+      "name": "Rob Howe (Diabetics Doing Things)",
+      "lang": "en",
+      "topics": [
+        "podcast",
+        "sport"
+      ],
+      "links": [
+        {
+          "kind": "instagram",
+          "url": "https://www.instagram.com/diabeticsdoingthings"
+        },
+        {
+          "kind": "youtube",
+          "url": "https://www.youtube.com/diabeticsdoingthings"
+        },
+        {
+          "kind": "tiktok",
+          "url": "https://www.tiktok.com/@diabeticsdoingthings"
+        }
+      ]
+    },
+    {
+      "id": "drew-harrisberg",
+      "name": "Drew Harrisberg (Drew's Daily Dose)",
+      "lang": "en",
+      "topics": [
+        "sport",
+        "food"
+      ],
+      "links": [
+        {
+          "kind": "instagram",
+          "url": "https://www.instagram.com/drews.daily.dose/"
+        },
+        {
+          "kind": "youtube",
+          "url": "https://www.youtube.com/channel/UChRf7w_9KI-gvBUBjPWsPoA"
+        }
+      ]
+    },
+    {
+      "id": "lea-raak",
+      "name": "Lea Raak (Insulea)",
+      "lang": "de",
+      "topics": [
+        "daily"
+      ],
+      "links": [
+        {
+          "kind": "instagram",
+          "url": "https://www.instagram.com/insulea.de/"
+        },
+        {
+          "kind": "facebook",
+          "url": "https://www.facebook.com/insulea"
+        }
+      ]
+    },
+    {
+      "id": "lyn-kunstner",
+      "name": "Lyn Künstner",
+      "lang": "de",
+      "topics": [
+        "daily",
+        "advocacy"
+      ],
+      "links": [
+        {
+          "kind": "instagram",
+          "url": "https://www.instagram.com/lyn_k44/"
+        }
+      ]
+    },
+    {
+      "id": "mama-con-diabetes",
+      "name": "Verónica (Mamá con diabetes)",
+      "lang": "es",
+      "topics": [
+        "daily",
+        "technology"
+      ],
+      "links": [
+        {
+          "kind": "youtube",
+          "url": "https://www.youtube.com/channel/UCoVW7DnzpgAaIbZUGCAv8tg"
+        }
+      ]
+    }
+  ]
+}

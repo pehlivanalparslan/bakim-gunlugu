@@ -8,6 +8,7 @@ import { EntryForm } from './EntryForm';
 import { GlucoseChart } from './GlucoseChart';
 import { Icon, type IconName } from './Icon';
 import { may, MeContext, useMay, type Me } from './me';
+import { News } from './News';
 import { NowDialog } from './Now';
 import { ReportView } from './Report';
 import { Settings } from './Settings';
@@ -66,7 +67,7 @@ function SettingsButton() {
   );
 }
 
-const SECTIONS = () => ([['diary', tr('Günlük')], ['report', tr('Rapor')], ['care', tr('Bakım')], ['tasks', tr('Görevler')], ['sharing', tr('Paylaşım')]] as const);
+const SECTIONS = () => ([['diary', tr('Günlük')], ['report', tr('Rapor')], ['care', tr('Bakım')], ['tasks', tr('Görevler')], ['news', tr('Haberler')], ['sharing', tr('Paylaşım')]] as const);
 type Section = ReturnType<typeof SECTIONS>[number][0];
 
 function visible(section: Section, personal: boolean, me?: Me): boolean {
@@ -75,6 +76,8 @@ function visible(section: Section, personal: boolean, me?: Me): boolean {
     case 'report': return may(me, 'glucose', 'insulin', 'meals', 'history');
     case 'care': return may(me, 'care') || may(me, 'card') || may(me, 'health');
     case 'tasks': return may(me, 'tasks');
+    // Hiçbir şey paylaşılmayan kişiye yalnız haberler değil, bunun nedeni gösterilir.
+    case 'news': return !me || me.permissions.length > 0;
     case 'sharing': return personal && !!me && may(me, 'sharing');
   }
 }
@@ -127,6 +130,7 @@ function Sections({ personal, me, communityUrl, onSignedOut }: { personal: boole
       {me && !me.owner && <p className="meta context">{tr('{0} olarak girdiniz. Erişiminiz {1} zamanına kadar.', me.name, formatDateTime(me.until!))}</p>}
       {!section ? <main><p>{tr('Sizinle henüz bir bölüm paylaşılmadı.')}</p><button onClick={() => signOut().then(onSignedOut, () => {})}>{tr('Çıkış yap')}</button></main>
         : section === 'tasks' ? <Tasks personal={personal} onSignedOut={onSignedOut} />
+        : section === 'news' ? <News personal={personal} onSignedOut={onSignedOut} />
         : section === 'sharing' ? <Sharing me={me} onSignedOut={onSignedOut} />
         : section === 'care' ? <Care personal={personal} onSignedOut={onSignedOut} /> : <Diary tab={section} personal={personal} onSignedOut={onSignedOut} spoken={spoken} onSpokenTaken={() => setSpoken(undefined)} />}
     </>

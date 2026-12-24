@@ -152,6 +152,7 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
         }
     }
     val tasks = viewModel(key = "tasks") { TaskViewModel(diary) }
+    val news = viewModel(key = "news") { NewsViewModel(diary) }
     val sharing = viewModel(key = "sharing") { SharingViewModel(diary) }
     // Davetli kişinin izinleri sunucuya ulaşılınca öğrenilir; telefondaki kart o zamana kadar da açılabilsin.
     val seesCare = diary.seesCare || diary.me == null && OfflineCards.isOn(context)
@@ -258,7 +259,7 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
                     Tab.LIVE -> LiveScreen(live, export)
                     Tab.DAILY -> DailyScreen(diary, sharing)
                     Tab.REPORT -> ReportScreen(diary)
-                    Tab.CARE -> CareScreen(care, tasks, health)
+                    Tab.CARE -> CareScreen(care, tasks, health, news)
                 }
             }
         }
