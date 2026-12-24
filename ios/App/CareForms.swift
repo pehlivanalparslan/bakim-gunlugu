@@ -27,6 +27,7 @@ struct CareFormSheet: View {
                     case .record(let draft): sample; record(draft)
                     case .card(let draft): sample; card(draft)
                     case .check(let draft): check(draft)
+                    case .move(let draft): move(draft)
                     }
                 }
                 .padding(.horizontal, 20)
@@ -52,19 +53,24 @@ struct CareFormSheet: View {
         case .record(let draft): draft.editing ? "Kaydı düzelt" : draft.kind.title
         case .card: "Acil durum kartı"
         case .check: "Egzersiz öncesi kontrol"
+        case .move: "Başka yere taşı"
         }
     }
 
     private func submitTitle(_ form: CareForm) -> String {
         if case .check = form { return model.busy ? "Kontrol ediliyor…" : "Kontrol et" }
-        return model.busy ? "Gönderiliyor…" : "Kaydet"
+        if model.busy { return "Gönderiliyor…" }
+        if case .move = form { return "Taşı" }
+        return "Kaydet"
     }
 
     // MARK: Alanlar
 
-    private func field(_ label: String, _ text: Binding<String>, _ keyboard: UIKeyboardType = .default, limit: Int = 500) -> some View {
+    private func field(_ label: String, _ text: Binding<String>, _ keyboard: UIKeyboardType = .default, limit: Int = 500, tall: Bool = false) -> some View {
         InputField(label: label, focused: focus == label) {
-            TextField(label, text: Binding { text.wrappedValue } set: { text.wrappedValue = String($0.prefix(limit)) }, prompt: Text(verbatim: ""))
+            TextField(label, text: Binding { text.wrappedValue } set: { text.wrappedValue = String($0.prefix(limit)) }, prompt: Text(verbatim: ""), axis: tall ? .vertical : .horizontal)
+                .lineLimit(tall ? 6 : 1)
+                .padding(.vertical, tall ? 14 : 0)
                 .accessibilityLabel(label)
                 .keyboardType(keyboard)
                 .submitLabel(.done)
@@ -102,6 +108,10 @@ struct CareFormSheet: View {
             }
             field("Kaç gün kullanılacak?", bind(draft, \.days), .numberPad)
             hint("Cihazın kılavuzundaki süreyi yazın; model değişirse süre de değişir.")
+            if let supplies = model.view?.supplies, supplies.contains(where: { $0.item == draft.item }) {
+                choice("Nereden alındı?", carePlaces, none: "Yazılmadı", bind(draft, \.place))
+                hint("Seçmezseniz önce evdekinden düşer.")
+            }
         case .ketone:
             field("Kandaki keton (mmol/L)", bind(draft, \.ketone), .decimalPad)
             Toggle("Kusma var", isOn: bind(draft, \.vomiting)).type(.body)
@@ -115,11 +125,30 @@ struct CareFormSheet: View {
         case .supply:
             field("Malzemenin adı", bind(draft, \.name), limit: 100)
             choice("Hangi parçanın stoğu?", careItems, none: "Diğer", Binding { draft.item } set: { item in choose { $0.choose(item: item, $1) } })
-            hint(draft.item == nil ? "Diğer malzemeler elle sayılır." : "Bundan sonra kaydettiğiniz her değişim stoktan bir adet düşer.")
+            hint(draft.item == nil ? "Diğer malzemeler elle sayılır." : "Bundan sonra kaydettiğiniz her değişim tek bir kutudan bir adet düşer. Ev, okul ve çantadakini ayrı ayrı ekleyin; aynı kutuyu iki yere yazmayın.")
+            choice("Nerede duruyor?", carePlaces, bind(draft, \.place))
             field("Şu an kaç adet var?", bind(draft, \.count), .numberPad)
-            expiry(draft)
+            optionalDay("Son kullanma tarihi", bind(draft, \.expires))
+            if draft.editing { Button("Başka yere taşı") { model.openMove() }.buttonStyle(SecondaryButtonStyle()) }
+        case .sleep:
+            hint("Uyuduğunuz günü ve saati, sonra uyandığınız saati yazın. Uyanma saati küçükse ertesi gün sayılır.")
+        case .note:
+            field("Bugün beni zorlayan neydi?", bind(draft, \.text), tall: true)
+            Toggle("Randevu özetine ekle", isOn: bind(draft, \.share)).type(.body)
+            hint("Seçmezseniz not özete girmez. Uygulama hiçbir yere göndermez.")
+        case .question:
+            field("Ne sormak istiyorsunuz?", bind(draft, \.text), tall: true)
+            Toggle("Randevu özetine ekle", isOn: bind(draft, \.share)).type(.body)
+            hint("Özete en çok 3 soru girer. Uygulama hiçbir yere göndermez.")
+        case .trip:
+            field("Seyahatin adı", bind(draft, \.name), limit: 100)
+            VStack(spacing: 0) {
+                dayPicker("Gidiş", bind(draft, \.startsOn))
+                dayPicker("Dönüş", bind(draft, \.endsOn))
+            }
+            .turkishPicker()
         }
-        if draft.kind != .supply { moment(draft) }
+        if draft.kind != .supply, draft.kind != .trip { moment(draft) }
         if draft.editing { deleteButton }
     }
 
@@ -141,21 +170,29 @@ struct CareFormSheet: View {
             DatePicker("Saat", selection: Binding { date("\(draft.date)T\(draft.time):00+03:00") } set: { bind(draft, \.time).wrappedValue = turkeyTime($0) },
                        displayedComponents: .hourAndMinute)
                 .pickerRow()
-        }
-        .turkishPicker()
-    }
-
-    private func expiry(_ draft: CareDraft) -> some View {
-        VStack(spacing: 0) {
-            Toggle("Son kullanma tarihi", isOn: Binding { draft.expires != nil } set: { bind(draft, \.expires).wrappedValue = $0 ? turkeyDay(model.now) : nil })
-                .pickerRow()
-            if let expires = draft.expires {
-                DatePicker("Tarih", selection: Binding { date("\(expires)T12:00:00+03:00") } set: { bind(draft, \.expires).wrappedValue = turkeyDay($0) },
-                           displayedComponents: .date)
+            if let until = draft.until {
+                DatePicker("Uyanma saati", selection: Binding { date("\(draft.date)T\(until):00+03:00") } set: { bind(draft, \.until).wrappedValue = turkeyTime($0) },
+                           displayedComponents: .hourAndMinute)
                     .pickerRow()
             }
         }
         .turkishPicker()
+    }
+
+    /// Yazılması isteğe bağlı gün.
+    private func optionalDay(_ label: String, _ day: Binding<String?>) -> some View {
+        VStack(spacing: 0) {
+            Toggle(label, isOn: Binding { day.wrappedValue != nil } set: { day.wrappedValue = $0 ? turkeyDay(model.now) : nil })
+                .pickerRow()
+            if day.wrappedValue != nil { dayPicker(label, day) }
+        }
+        .turkishPicker()
+    }
+
+    private func dayPicker(_ label: String, _ day: Binding<String?>) -> some View {
+        DatePicker(label, selection: Binding { date("\(day.wrappedValue ?? turkeyDay(model.now))T12:00:00+03:00") } set: { day.wrappedValue = turkeyDay($0) },
+                   displayedComponents: .date)
+            .pickerRow()
     }
 
     private var deleteButton: some View {
@@ -178,18 +215,26 @@ struct CareFormSheet: View {
         hint("Düşük şekerde verilecek şeker miktarı buna göre yazılır. Kilo değişince güncelleyin.")
         field("Üzerindeki cihazlar", bind(draft, \.devices))
         field("Glukagon nerede, ne kadar?", bind(draft, \.glucagon))
+        field("Malzeme nerede?", bind(draft, \.supplies))
         ForEach(draft.contacts.indices, id: \.self) { index in
             field("\(index + 1). aranacak kişi", contact(draft, index, \.name), limit: 100)
             field("\(index + 1). kişinin telefonu", contact(draft, index, \.phone), .phonePad, limit: 25)
+            if !draft.contacts[index].name.isEmpty {
+                choice("\(index + 1). kişinin görevi", contactRoles, none: "Yazılmadı", contact(draft, index, \.role))
+            }
         }
         field("Not", bind(draft, \.notes))
+        hint("Kartı okul da görür. Engellilik raporu, sigorta ve aile notları karta kendiliğinden eklenmez; buraya da yazmayın.")
+        field("Klinik planını kim onayladı?", bind(draft, \.approvedBy), limit: 100)
+        optionalDay("Planın onay tarihi", bind(draft, \.approvedOn))
+        optionalDay("Planın geçerlilik sonu", bind(draft, \.validUntil))
     }
 
-    private func bind(_ draft: CardDraft, _ path: WritableKeyPath<CardDraft, String> & Sendable) -> Binding<String> {
+    private func bind<Value>(_ draft: CardDraft, _ path: WritableKeyPath<CardDraft, Value> & Sendable) -> Binding<Value> {
         Binding { draft[keyPath: path] } set: { value in edit { $0[keyPath: path] = value } }
     }
 
-    private func contact(_ draft: CardDraft, _ index: Int, _ path: WritableKeyPath<CareCard.Contact, String> & Sendable) -> Binding<String> {
+    private func contact<Value>(_ draft: CardDraft, _ index: Int, _ path: WritableKeyPath<CareCard.Contact, Value> & Sendable) -> Binding<Value> {
         Binding { draft.contacts[index][keyPath: path] } set: { value in edit { $0.contacts[index][keyPath: path] = value } }
     }
 
@@ -197,6 +242,21 @@ struct CareFormSheet: View {
         guard case .card(var next) = model.form else { return }
         change(&next)
         model.change(.card(next))
+    }
+
+    // MARK: Taşıma
+
+    @ViewBuilder
+    private func move(_ draft: MoveDraft) -> some View {
+        Text("\(carePlaces[draft.place]): \(draft.left) adet").type(.body)
+        field("Kaç adet?", Binding { draft.count } set: { value in editMove { $0.count = value } }, .numberPad)
+        choice("Nereye?", carePlaces.filter { $0.code != draft.place }, Binding { draft.to } set: { value in if let value { editMove { $0.to = value } } })
+    }
+
+    private func editMove(_ change: (inout MoveDraft) -> Void) {
+        guard case .move(var next) = model.form else { return }
+        change(&next)
+        model.change(.move(next))
     }
 
     // MARK: Egzersiz öncesi kontrol

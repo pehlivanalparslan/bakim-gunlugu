@@ -178,6 +178,56 @@ final class DiaryUITests: XCTestCase {
         removeConnection()
     }
 
+    /// Set değişimi kaydedilince üç gün sonrası için bir bildirim kurulur; kapatınca kalkar.
+    func testHatirlatmalarKurulur() throws {
+        try connect()
+        app.buttons["Bakım"].tap()
+        tap(app.buttons["Hatırlatmaları aç"])
+        // İzin penceresi iOS'undur; telefonun dilinde yazar.
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = system.alerts.buttons.matching(NSPredicate(format: "label IN %@", ["Allow", "İzin Ver"])).firstMatch
+        if allow.waitForExistence(timeout: 30) { allow.tap() }
+        waitFor("kurulu hatırlatma: 0")
+        tap(app.buttons["Değişim kaydet"])
+        waitFor("Kaç gün kullanılacak?")
+        write("3", in: app.textFields["Kaç gün kullanılacak?"])
+        app.buttons["Kaydet"].tap()
+        waitFor("kurulu hatırlatma: 1")
+        waitFor("İnfüzyon seti değişim zamanı")
+        for _ in 0..<20 where !app.buttons["Hatırlatmaları kapat"].isHittable { app.swipeDown() }
+        screenshot("hatirlatmalar")
+        app.buttons["Hatırlatmaları kapat"].tap()
+        waitFor("Hatırlatmaları aç")
+        app.buttons["Günlük"].tap()
+        disconnect()
+    }
+
+    /// Kartın kopyası giriş yapılmadan açılır; bağlantı kaldırılınca silinir.
+    func testKartGirisYapmadanAcilir() throws {
+        try connect()
+        app.buttons["Bakım"].tap()
+        let keep = app.buttons["İnternetsiz de açılsın"]
+        XCTAssertTrue(keep.waitForExistence(timeout: 60))
+        for _ in 0..<30 where !keep.isHittable || underBar(keep) { app.swipeUp() }
+        keep.tap()
+        waitFor("İnternetsiz kopyayı sil")
+        app.buttons["Günlük"].tap()
+        tap(app.buttons["Çıkış yap"])
+        XCTAssertTrue(app.secureTextFields["Günlüğün şifresi"].waitForExistence(timeout: 15))
+        reopen()
+        app.buttons["Bakım"].tap()
+        tap(app.buttons["Acil durum kartını aç"])
+        waitFor("Son eşitleme")
+        waitFor("Acil çağrı: 112")
+        screenshot("internetsiz-kart")
+        app.buttons["Kapat"].tap()
+        app.buttons["Günlük"].tap()
+        removeConnection()
+        app.buttons["Bakım"].tap()
+        waitFor("Yapılacaklar")
+        XCTAssertFalse(app.buttons["Acil durum kartını aç"].exists)
+    }
+
     func testInsulinEklemeDuzeltmeVeSilme() throws {
         try connect()
         app.buttons["Kayıt ekle"].tap()

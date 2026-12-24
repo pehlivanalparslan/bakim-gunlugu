@@ -36,15 +36,32 @@ sentetik veri, sabit saat (23 Aralık 2026 14:00) ve giriş yoktur. Gerçek sağ
 Web'deki, Android'deki ve iPhone'daki "Bakım" sekmesi günlükten ayrıdır ve iki kipte de çalışır. Kayıtlar aynı anahtarla şifrelenip saklanır.
 
 - **Sensör ve pompa:** sensör, set, rezervuar ve pil değişimi; süresi dolunca uyarı satırı; en uzun süredir dinlenen vücut bölgesi.
-- **Malzeme:** kalan adet ve son kullanma tarihi. Kaydedilen her değişim, bağlı stoktan bir adet düşer.
+- **Malzeme:** ev, okul ve çantadaki kutular ayrı sayılır, aralarında taşınır. Kaydedilen her değişim, bağlı stoktan bir adet düşer. Ne zaman
+  biteceği değişim kayıtlarından hesaplanır; kayıt yoksa "tahmin yapılamıyor" yazar.
+- **Seyahat:** gün sayısına göre iki kat malzeme ve hazırlık listesi ([CDC](https://www.cdc.gov/diabetes/about/tips-for-traveling-with-diabetes.html));
+  çantadaki kutular listede görünür. İnsülin miktarı hesaplanmaz.
+- **Günün notu ve randevu soruları:** isteğe bağlıdır, puanlanmaz, yalnız günlük sahibi görür. Not, ayrıca seçilmedikçe randevu özetine girmez.
 - **Hastalık ve keton, egzersiz öncesi kontrol:** ISPAD ve Sağlık Bakanlığı rehberlerindeki eşiklerle yapılacaklar. İnsülin dozu
   yazmaz. Eşikler ve kaynakları `CareAdvice.java` dosyasındadır; uygulamaya özgü bir klinik onay yoktur.
 - **Düzenli kontroller:** HbA1c, tiroit, çölyak, göz ve diğerlerinin sonraki tarihi.
 - **[Tıbbi belgeler ve sağlık verileri](#tıbbi-belgeler-ve-sağlık-verileri):** ÇÖZGER, ilaç ve sensör raporu, tahliller, boy, kilo, tansiyon, adım, uyku.
 - **Acil durum ve okul kartı:** kiloya göre şeker miktarı, adımlar ve telefonlar; web'de yazdırılabilir, telefonda
-  numaraya dokununca arama ekranı açılır.
+  numaraya dokununca arama ekranı açılır. Onaylayan kişi, geçerlilik tarihi, malzemenin yeri ve eğitim almış kişiler yazılabilir; süresi dolan
+  plan açıkça işaretlenir. Karta belge, rapor, not veya doz kendiliğinden eklenmez.
 
-Uyarılar yalnız ekran açıkken görünür; telefona bildirim gitmez.
+**İnternetsiz kart (Android ve iPhone):** Bakım sekmesinden açılınca kartın şifreli bir kopyası telefonda kalır; giriş ekranından ve uygulama
+simgesine basılı tutunca çıkan kısayoldan internetsiz açılır. Son eşitleme zamanını gösterir, 14 gün yenilenmezse açılmaz. Kopyayı telefonu eline alan
+herkes görebilir; istenmezse kapatılır. Günlükten çıkmak kopyayı siler.
+
+**Uyarı denemesi (Android ve iPhone):** Deneme başlatılır, telefon kilitlenir, gelen örnek uyarının duyulup duyulmadığı uygulamada yazılır.
+Uygulama sesi kendisi duyamaz; yalnız kişinin "sesini duydum" yanıtı başarılı sayılır. Yazılım veya ses çıkışı değişince ve 30 gün sonra yeniden
+denenmesini ister ([FDA uyarısı](https://www.fda.gov/medical-devices/safety-communications/fda-alerts-patients-regularly-check-diabetes-related-smartphone-device-alert-settings-especially)).
+Göremediği ayara "kontrol edilmedi" yazar. Sensörün kendi alarmının yerine geçmez, onu kapatmayın.
+
+**Telefon hatırlatmaları (Android ve iPhone):** Bakım sekmesindeki kartla açılır, yalnız kişisel günlükte çalışır. Set ve sensör değişimi (gece
+22:00–08:00 arasına düşerse önceki akşam 20:00'de), yüksek ketondan 2 saat sonra yeniden ölçüm, malzemenin 14 günden azının kalması, son kullanmaya
+30 ve 7 gün, kontrole 7 gün kala bildirim gelir. Zamanları sunucu hesaplar (`Care.java`), telefon kurar. Başka cihazda yapılan değişiklik telefona
+uygulama açılınca ulaşır. İstenirse bildirimde ayrıntı yerine yalnız "Bakım zamanı" yazar. Android'de pil kısıtlaması açıksa bildirim gecikebilir. Web bildirim göndermez.
 
 ### Tıbbi belgeler ve sağlık verileri
 
@@ -125,6 +142,26 @@ dağılım, önceki dönemle karşılaştırma ve öneriler. Hedef aralık deği
   "Verileri kişisel günlüğe kaydet" açıkken, uygulama açık ve bilgisayar aynı ağdayken gönderir. Kaynaklar yalnız son 12–24 saati
   verdiği için uygulama günde en az iki kez açılmalıdır; Nightscout'tan son 90 gün bir kez alınır.
 - Örnek kipte yaklaşık altı aylık sentetik geçmiş vardır.
+
+### Öğün sonuçları
+
+"Rapor" sekmesindeki "Öğünler", her öğünden sonra şekerin ne kadar yükseldiğini ve bolusun yemekten kaç dakika önce yapıldığını gösterir
+(`MealOutcomes.java`, `GET /api/v1/meals/{gün}`). Doz veya ayar önermez.
+
+- Tepe ilk 3 saatte, düşük (70 mg/dL altı) ilk 4 saatte aranır; sonraki öğünden sonrası katılmaz. 90 dakika içinde başka öğün varsa, 3 saat
+  dolmadıysa veya ölçümde yarım saatten uzun boşluk varsa yükseliş hesaplanmaz, nedeni yazılır.
+- Bolus, bir saatten yakınsa en yakın öğüne yazılır. Miktarı bilinmeyen, teyit bekleyen veya olası kopya bolus toplanmaz, bildirilir.
+- Bolusu en az 10 dakika önce ve daha geç yapılan öğünler, iki grupta da en az 5 uygun öğün varsa ortanca yükselişle karşılaştırılır.
+  Öğünler farklı olabileceği için bu, nedeni kanıtlamaz. Süre ve sayılar varsayımdır, klinik olarak doğrulanmamıştır.
+- Aynı adla kaydedilen öğünler yan yana gösterilir: en düşük, ortanca ve en yüksek yükseliş. Egzersiz ve hastalıkla çakışanlar ayrıca sayılır.
+
+### Uyku ve randevu özeti
+
+"Rapor" sekmesindeki bu iki bölümü yalnız günlük sahibi görür.
+
+- **Uyku** (`SleepReport.java`): şekeri takvim gününe göre değil kişinin kendi uykusuna göre ayırır: uykuda, uyandıktan sonraki 3 saat, günün kalanı.
+  Vardiyalı çalışanlar uykularını tek tek veya alışılmış saatlerini yazar. Uykusu bilinmeyen gün hiçbir gruba katılmaz, sayısı yazılır.
+- **Randevu** (`VisitSummary.java`): en çok 3 soru, veri boşlukları ve dönemin özeti; tek sayfa yazdırılır, iPhone ve Android'de paylaşılır. Yorum veya doz önerisi içermez.
 
 ### Şimdi ne yapmalı?
 
@@ -326,7 +363,7 @@ GitHub Actions'taki `iOS` işinde çalışır.
 
 | Parça | Denenen | Denenmeyen |
 |---|---|---|
-| Spring | Sözleşme testleri; PostgreSQL'i paylaşan iki sunucu kopyası (`CloudTest`, Docker ister); fotoğraf servisi isteği sahte sunucuyla; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; kişiye göre izinler ve erişimin kesilmesi; görevi aynı anda üstlenme, yinelenen istek, iptal ve kısmi doz; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; doz hesabı ve rakam verilmeyen durumlar; belge yükleme, süre uyarıları ve sağlık verisi aktarma; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme | Gerçek fotoğraf servisi ve tahminin isabeti, gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
+| Spring | Sözleşme testleri; PostgreSQL'i paylaşan iki sunucu kopyası (`CloudTest`, Docker ister); fotoğraf servisi isteği sahte sunucuyla; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; kişiye göre izinler ve erişimin kesilmesi; görevi aynı anda üstlenme, yinelenen istek, iptal ve kısmi doz; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; öğün sonuçları ve hatırlatma zamanları; uyku raporu, randevu özeti, seyahat listesi ve yere göre stok; özel notların başkasına açılmaması; doz hesabı ve rakam verilmeyen durumlar; belge yükleme, süre uyarıları ve sağlık verisi aktarma; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme | Gerçek fotoğraf servisi ve tahminin isabeti, gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
 | Web | Birim testleri; Chromium'da arka uçla uçtan uca, üç ayrı kişiyle paylaşım ve bakım devri | Safari, Firefox, ekran okuyucu |
-| Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker, kişisel günlük, izinler, paylaşım, bakım devri, belge formu ve başka uygulamadan gelen belge sahte kaynakla); arka planda yenileme, bildirim, düşük şeker uyarıları ve bileşen sahte kaynakla; günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, kamera ve galeri, gerçek Health Connect verisi, PDF görüntüleme, uyuyan telefonda yenileme ve uyarı, uyarı sesinin sessizde duyulması, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
-| iOS | `BakimCore` testleri (karbonhidrat tahmini hesabı dahil); GitHub Actions üzerinde iPhone simülatöründe 23 arayüz testi (bakım devri, kişi davet etme ve kısıtlı kişinin ekranı; gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme, verileri günlüğe aktarma, doz hesabı ve yanlış güvenlik kodu; rapor; bakım bölümü, belge ve ölçü formları, egzersiz öncesi kontrol; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm; listeden ve örnek fotoğraftan karbonhidrat tahmini); arka planda uyanınca kilit ekranındaki canlı etkinliğin uygulama açılmadan güncellenmesi; bütün göstergelerin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, sensörün Bluetooth ile uyandırması, bileşenlerin yenilenme sıklığı, 8 saat sonrası, kamera ve belge tarayıcı, gerçek Apple Sağlık verisi, paylaşılan belge, ücretsiz hesapla HealthKit imzası, sunucudan gelen gerçek bildirim, Apple Watch, gerçek cihaz, yerel ağ izni, VoiceOver, grafiğe dokunma |
+| Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker, kişisel günlük, izinler, paylaşım ve bakım devri sahte kaynakla; belge formu ve paylaşılan belge); arka planda yenileme, bildirim, düşük şeker uyarıları ve bileşen sahte kaynakla; bakım hatırlatmaları; internetsiz kart ve uyarı denemesi; günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, kamera ve galeri, gerçek Health Connect verisi, PDF görüntüleme, uyuyan telefonda yenileme, uyarı ve hatırlatma, uyarı sesinin sessizde duyulması, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
+| iOS | `BakimCore` testleri (karbonhidrat tahmini hesabı dahil); GitHub Actions üzerinde iPhone simülatöründe 29 arayüz testi (bakım devri, kişi davet etme ve kısıtlı kişinin ekranı; gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme, verileri günlüğe aktarma, doz hesabı ve yanlış güvenlik kodu; rapor ve öğün sonuçları; hatırlatmaların kurulması ve kalkması; internetsiz kartın girişsiz açılması, uyarı denemesinin başlatılması, seyahat, not, uyku ve randevu özeti; bakım bölümü, belge ve ölçü formları, egzersiz öncesi kontrol; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm; listeden ve örnek fotoğraftan karbonhidrat tahmini); arka planda uyanınca kilit ekranındaki canlı etkinliğin uygulama açılmadan güncellenmesi; bütün göstergelerin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, sensörün Bluetooth ile uyandırması, bileşenlerin yenilenme sıklığı, 8 saat sonrası, kamera ve belge tarayıcı, gerçek Apple Sağlık verisi, paylaşılan belge, ücretsiz hesapla HealthKit imzası, sunucudan gelen gerçek bildirim, hatırlatmanın zamanında görünmesi, Apple Watch, gerçek cihaz, yerel ağ izni, VoiceOver, grafiğe dokunma |

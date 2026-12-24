@@ -176,8 +176,8 @@ class LiveViewModel(
         val first = withContext(io) { candidate.readings(DAY_MINUTES) }
         // Aynı hesaba yeniden girişte seçim korunur; başka kişinin verisi günlüğe kendiliğinden karışmaz.
         val same = login?.let { it.vendor == newLogin.vendor && it.account == newLogin.account && it.person == newLogin.person } == true
-        val saved = SavedSource(newLogin, last = first.lastOrNull(), toDiary = same && toDiary, historySent = same && historySent,
-            insulinSentTo = insulinSentTo?.epochSecond?.takeIf { same })
+        val saved = SavedSource(newLogin, toDiary = same && toDiary, historySent = same && historySent,
+            insulinSentTo = insulinSentTo?.epochSecond?.takeIf { same }).received(first.lastOrNull(), Instant.now())
         store.save(saved)
         use(newLogin, candidate)
         toDiary = saved.toDiary
@@ -233,7 +233,7 @@ class LiveViewModel(
             if (current !== source) return
             // Elle yenileme başarılı olduysa giriş yeniden geçerlidir.
             if (error?.needsSignIn == true || latest.lastOrNull() != readings.lastOrNull()) {
-                save { it.copy(rejected = null, last = latest.lastOrNull() ?: it.last) }
+                save { it.copy(rejected = null).received(latest.lastOrNull(), Instant.now()) }
             }
             readings = latest
             error = null

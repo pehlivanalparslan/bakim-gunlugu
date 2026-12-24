@@ -116,6 +116,52 @@ class SharingTest {
         listOf("Yapılacaklar", "Düzenle", "Değişim kaydet").forEach(::hides)
     }
 
+    @Test fun `özel bölümler yalnız sahibine görünür, yazma izni olmayan düzenleyemez`() {
+        me = member("glucose", "insulin", "meals", "history", "care", "card")
+        start(server = object : Server() { override fun report(days: Int) = throw DiaryException(DiaryProblem.OTHER, "Yok.") })
+        click("Bakım")
+        shows("Yapılacaklar")
+        shows("Hepsi ne zaman biter?")
+        listOf("Seyahat ekle", "Notlar ve sorular", "Soru ekle", "Uyku kaydet", "Tıbbi belgeler", "Malzeme ekle", "Düzenle").forEach(::hides)
+        click("Rapor")
+        shows("Öğünler")
+        listOf("Uyku", "Randevu").forEach(::hides)
+    }
+
+    @Test fun `kart paylaşımı bitince internetsiz kopya silinir`() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val open = OfflineCards.openStore
+        OfflineCards.openStore = { CredentialStore(File(folder.root, "card"), org.bakimgunlugu.core.OfflineCard.serializer()) { SecretKeySpec(ByteArray(32) { 7 }, "AES") } }
+        try {
+            val view = Server().care()
+            OfflineCards.turnOn(context, "a", view)
+            assertTrue(OfflineCards.isOn(context))
+            OfflineCards.update(context, "a", view.copy(hidden = listOf("card")))
+            assertTrue(!OfflineCards.isOn(context))
+            assertNull(OfflineCards.openStore(context).load())
+        } finally {
+            OfflineCards.openStore = open
+        }
+    }
+
+    @Test fun `davetli kişi sunucuya ulaşamazken telefondaki kartı açar`() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val open = OfflineCards.openStore
+        val cards = CredentialStore(File(folder.root, "card"), org.bakimgunlugu.core.OfflineCard.serializer()) { SecretKeySpec(ByteArray(32) { 7 }, "AES") }
+        OfflineCards.openStore = { cards }
+        try {
+            OfflineCards.turnOn(context, "192.168.1.20:8443 Teyze", Server().care())
+            start(server = object : Server() { override fun me(): Me? = throw DiaryException(DiaryProblem.OTHER, "Ulaşılamadı.") })
+            click("Bakım")
+            shows("İzinleriniz sunucuya ulaşılınca görünecek.")
+            click("Acil durum kartını aç")
+            shows("Son eşitleme")
+        } finally {
+            OfflineCards.turnOff(context)
+            OfflineCards.openStore = open
+        }
+    }
+
     @Test fun `hiç günlük izni olmayan kişiye kayıt yok denmez`() {
         me = member("card", "tasks")
         start(server = object : Server() { override fun day(day: String) = error("istenmemeli") })

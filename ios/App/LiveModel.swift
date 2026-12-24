@@ -11,6 +11,8 @@ final class LiveModel {
 
     private(set) var login: SourceLogin?
     private(set) var readings: [GlucoseReading] = []
+    /// Son ölçümün bu uygulamaya ulaştığı an; uygulama yeniden açılınca bilinmez.
+    private(set) var arrivedAt: Date?
     private(set) var error: SourceError?
     private(set) var loaded = false
     /// Son okunan insülin kayıtları; telefona yazılmaz.
@@ -63,6 +65,7 @@ final class LiveModel {
         connection += 1
         login = newLogin
         readings = []
+        arrivedAt = nil
         error = nil
         loaded = false
         failures = 0
@@ -132,6 +135,7 @@ final class LiveModel {
             }
             // Elle yenileme başarılı olduysa giriş yeniden geçerlidir.
             if error?.needsSignIn == true { CredentialStore.update(login) { $0.rejected = nil } }
+            if latest.last != nil, latest.last != readings.last { arrivedAt = .now }
             readings = latest
             error = nil
             loaded = true

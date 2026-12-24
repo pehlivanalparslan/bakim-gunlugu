@@ -90,3 +90,66 @@ test('sunucuya ulaşılamazsa "bekleyen iş yok" denmez', async () => {
   expect((await screen.findByRole('alert')).textContent).toContain('Veri alınamadı');
   expect(screen.queryByRole('region', { name: 'Yapılacaklar' })).toBeNull();
 });
+
+test('malzeme yeriyle, bitiş tahmini aralıkla görünür; geçmiş yetmezse nedeni yazılır', async () => {
+  serve();
+  render(<Care />);
+  await screen.findByRole('region', { name: 'Malzeme' });
+  expect(section('Malzeme').getByText(/^Okul · Yaklaşık 6 gün/)).toBeTruthy();
+  expect(section('Malzeme').getByText(/28 Ocak.*31 Ocak/)).toBeTruthy();
+  expect(section('Malzeme').getByText(/Tahmin yapılamıyor/)).toBeTruthy();
+});
+
+test('taşıma aynı kimlikle yinelenir, kalandan çoğu gönderilmez', async () => {
+  const view = sample();
+  view.records.find((r: { id: string }) => r.id === 'care-supply-set').editable = true;
+  let tries = 0;
+  serve(view, () => new Response(null, { status: tries++ ? 204 : 503 }));
+  render(<Care />);
+  fireEvent.click(await screen.findByRole('button', { name: /İnfüzyon seti.*10 adet/ }));
+  fill(/Kaç adet\?/, '11');
+  click('Taşı');
+  expect(screen.getByRole('alert').textContent).toContain('1 ile 10');
+  fill(/Kaç adet\?/, '3');
+  click('Taşı');
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('iki kez taşınmaz'));
+  click('Taşı');
+  expect(await screen.findByText('3 adet taşındı: Ev → Okul.')).toBeTruthy();
+  expect(sent).toHaveLength(2);
+  expect(sent[0].url).toBe('/api/v1/care/supplies/care-supply-set/move');
+  expect(sent[1].body).toEqual(sent[0].body);
+});
+
+test('süresi geçen plan açıkça yazılır, kişilerin görevi görünür', async () => {
+  const view = sample();
+  view.card.status = 'expired';
+  serve(view);
+  render(<Care />);
+  await screen.findByRole('region', { name: 'Acil durum ve okul kartı' });
+  const card = section('Acil durum ve okul kartı');
+  expect(card.getByText(/Süresi geçti; yeni planı isteyin/)).toBeTruthy();
+  expect(card.getByText(/Örnek Baba \(Yedek\)/)).toBeTruthy();
+  expect(card.queryByText(/ÇÖZGER/)).toBeNull();
+});
+
+test('seyahat maddesi kaydedilir, kaydedilemezse işaret geri alınır', async () => {
+  const view = sample();
+  view.records.find((r: { id: string }) => r.id === 'care-trip-1').editable = true;
+  serve(view, () => new Response('', { status: 503 }));
+  render(<Care />);
+  const box = (await screen.findByRole('checkbox', { name: /İnfüzyon seti: 4 adet.*çantada 1/ })) as HTMLInputElement;
+  fireEvent.click(box);
+  expect((await screen.findByRole('alert')).textContent).toContain('doğrulanamadı');
+  expect(box.checked).toBe(false);
+  expect(sent[0].body).toMatchObject({ kind: 'trip', startsOn: '2027-01-23', done: ['letter', 'set'] });
+});
+
+test('not, seçilmedikçe özete eklenmez', async () => {
+  serve();
+  render(<Care />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Not ekle' }));
+  fill(/Bugün beni zorlayan/, 'Uykusuz kaldık');
+  click('Kaydet');
+  await screen.findByText('Not kaydedildi.');
+  expect(sent[0].body).toEqual({ kind: 'note', at: '2026-12-23T14:00:00+03:00', text: 'Uykusuz kaldık' });
+});

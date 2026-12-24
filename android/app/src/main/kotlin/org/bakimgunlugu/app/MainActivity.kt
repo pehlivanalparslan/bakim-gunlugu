@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.io.File
 import org.bakimgunlugu.core.DiaryLogin
@@ -50,19 +51,24 @@ import org.bakimgunlugu.core.DiaryLogin
 class MainActivity : ComponentActivity() {
     /** Başka uygulamadan paylaşılan belgeler; form açılınca boşalır. */
     private var shared by mutableStateOf<List<Uri>>(emptyList())
+    /** Uygulama simgesindeki "Acil durum kartı" kısayolu; kart açılınca kapanır. */
+    private var card by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Ekran dönünce aynı paylaşım yeniden açılmasın.
-        if (savedInstanceState == null) shared = sharedDocuments(intent, packageName)
+        if (savedInstanceState == null) {
+            shared = sharedDocuments(intent, packageName)
+            card = intent.action == OPEN_CARD
+        }
         setContent {
             AppTheme {
                 val folder = applicationContext.noBackupFilesDir
                 MainScreen(
                     viewModel { LiveViewModel(LiveUpdates.openStore(applicationContext), onChange = { LiveUpdates.sync(applicationContext) }) },
                     viewModel { DayViewModel(CredentialStore(File(folder, "diary"), DiaryLogin.serializer())) },
-                    shared, { shared = emptyList() },
+                    shared, { shared = emptyList() }, card, { card = false },
                 )
             }
         }
@@ -71,6 +77,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         sharedDocuments(intent, packageName).let { if (it.isNotEmpty()) shared = it }
+        if (intent.action == OPEN_CARD) card = true
     }
 
     /** Telefon güncelleme veya zorla durdurma sonrasında arka plan işini durdurmuş olabilir. */
@@ -79,6 +86,8 @@ class MainActivity : ComponentActivity() {
         LiveUpdates.sync(applicationContext)
     }
 }
+
+private const val OPEN_CARD = "org.bakimgunlugu.app.CARD"
 
 private enum class Tab(val label: String, val icon: ImageVector) {
     LIVE("Canlı", Icons.live),
@@ -89,15 +98,34 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 
 /** Canlı sensör verisi ile günlük ayrı sekmelerdedir; birbirine karışmaz. */
 @Composable
-fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emptyList(), onSharedTaken: () -> Unit = {}, health: HealthViewModel = viewModel(key = "health") { HealthViewModel(diary) }) {
+fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emptyList(), onSharedTaken: () -> Unit = {}, card: Boolean = false, onCardOpened: () -> Unit = {}, health: HealthViewModel = viewModel(key = "health") { HealthViewModel(diary) }) {
     var tab by rememberSaveable { mutableStateOf(if (live.login != null) Tab.LIVE else Tab.DAILY) }
     val care = viewModel(key = "care") { CareViewModel(diary) }
+    val context = LocalContext.current.applicationContext
+    val signedOut = diary.state is DayState.SignedOut
+    // Başka cihazda yapılan değişiklik de hatırlatmalara yansısın diye uygulama her açıldığında Bakım bölümü okunur.
+    LifecycleStartEffect(diary.who, diary.me, signedOut) {
+        if (diary.personal && !signedOut && Reminders.isOn(context)) care.load()
+        onStopOrDispose {}
+    }
+    // İzin geri alındıysa hatırlatmalar silinir; izinler henüz bilinmiyorken (çevrimdışı açılış) kurulu olanlar kalır.
+    val remindersFor = diary.who.takeIf { diary.me?.may("care") != false }
+    LaunchedEffect(remindersFor, care.view) { Reminders.update(context, remindersFor, care.view) }
+    LaunchedEffect(diary.who, care.view) { OfflineCards.update(context, diary.who, care.view) }
+    LaunchedEffect(card) {
+        if (card) {
+            tab = Tab.CARE
+            care.openOffline(context)
+            onCardOpened()
+        }
+    }
     val tasks = viewModel(key = "tasks") { TaskViewModel(diary) }
     val sharing = viewModel(key = "sharing") { SharingViewModel(diary) }
-    val shown = Tab.entries.filter { it == Tab.LIVE || it == Tab.DAILY || (if (it == Tab.REPORT) diary.seesReport else diary.seesCare) }
+    // Davetli kişinin izinleri sunucuya ulaşılınca öğrenilir; telefondaki kart o zamana kadar da açılabilsin.
+    val seesCare = diary.seesCare || diary.me == null && OfflineCards.isOn(context)
+    val shown = Tab.entries.filter { it == Tab.LIVE || it == Tab.DAILY || (if (it == Tab.REPORT) diary.seesReport else seesCare) }
     // İzin daraldıysa kişi göremediği sekmede kalmaz.
     if (tab !in shown) tab = Tab.DAILY
-    val context = LocalContext.current.applicationContext
     // Davetli kişinin izinleri ilk yanıtla öğrenilir; paylaşılan belge o zamana kadar bekler.
     LaunchedEffect(shared, diary.me) {
         if (shared.isEmpty()) return@LaunchedEffect

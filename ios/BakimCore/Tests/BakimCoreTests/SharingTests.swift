@@ -157,7 +157,7 @@ private func openDay(_ home: Home, name: String? = "Teyze", password: String? = 
     let (model, _) = try await openDay(Home(person("glucose", "tasks")))
     #expect(model.view?.hiddenText == "insülin kayıtları, öğünler")
     #expect(Filter.allCases.filter { $0.shown(in: model.view!) } == [.all, .glucose])
-    #expect(!model.canAdd && !model.seesReport && model.seesCare)
+    #expect(!model.canAdd && !model.seesReport && model.seesCare && !model.owner)
     #expect(!DiaryExport(diary: model).possible)
 }
 

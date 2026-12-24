@@ -13,7 +13,13 @@ struct CareScreen: View {
     var body: some View {
         ZStack {
             // Form açıksa giriş orada istenir.
-            if model.day.signedOut { DiarySignIn(model: model.day) } else { page }
+            if model.day.signedOut {
+                VStack(spacing: 0) {
+                    openCard.padding(.horizontal, 20).padding(.top, 12)
+                    DiarySignIn(model: model.day)
+                }
+                .background(Palette.background)
+            } else { page }
         }
         // Süreler zamanla değişir; ekran görünürken dakikada bir yenilenir. Oturum kapalıyken istek gönderilmez.
         .task(id: Watch(address: model.address, me: model.day.me, on: reads)) {
@@ -38,6 +44,14 @@ struct CareScreen: View {
         .sheet(isPresented: Binding { health.form != nil } set: { if !$0 { health.close() } }) { HealthFormSheet(model: health) }
     }
 
+    /// Günlüğe ulaşılamazken kartın telefondaki kopyası sunulur.
+    @ViewBuilder
+    private var openCard: some View {
+        if OfflineCards.shared.load() != nil {
+            Button("Acil durum kartını aç") { OfflineCards.shared.open() }.buttonStyle(PrimaryButtonStyle())
+        }
+    }
+
     /// Form açıkken yazılanın altındaki veri değişmesin.
     private var reads: Bool { scenePhase == .active && !model.day.signedOut && model.form == nil && tasks.form == nil && health.form == nil }
 
@@ -46,13 +60,17 @@ struct CareScreen: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Bakım").type(.title).accessibilityAddTraits(.isHeader).padding(.horizontal, 8).padding(.top, 12)
                 if let failure = model.failure {
+                    openCard
                     Notice { WarningText("Veri alınamadı.\(model.view.map { " Aşağıdakiler \(formatDateTime($0.now)) durumudur." } ?? "") \(failure)") }
                     Button("Yeniden dene") { Task { await model.load() } }.buttonStyle(SecondaryButtonStyle())
                 }
                 if let notice = health.notice ?? model.notice { Notice { Text(notice) } }
                 if model.day.may("tasks") { TasksCard(model: tasks) }
                 if !model.day.may("care"), !model.day.may("card") {
-                    muted("Bakım kayıtları sizinle paylaşılmıyor.").padding(.horizontal, 8)
+                    if model.day.me == nil {
+                        openCard
+                        muted("İzinleriniz sunucuya ulaşılınca görünecek.").padding(.horizontal, 8)
+                    } else { muted("Bakım kayıtları sizinle paylaşılmıyor.").padding(.horizontal, 8) }
                     if model.day.may("health") { HealthSections(model: health) }
                 } else if let view = model.view {
                     CareSections(model: model, health: health, view: view)
@@ -79,11 +97,18 @@ private struct CareSections: View {
         }
         if view.shares("care") {
             todos
+            RemindersCard(personal: model.day.personal, view: view)
+            AlertCheckCard()
             devices
             supplies
             ketone
             exercise
             checkups
+            if model.day.owner {
+                TripsSection(model: model, view: view)
+                NotesSection(model: model, view: view)
+                SleepSection(model: model, view: view)
+            }
         }
         if model.day.may("health") { HealthSections(model: health) }
         if view.shares("card") { EmergencyCard(model: model, view: view) }
@@ -139,11 +164,20 @@ private struct CareSections: View {
             if view.supplies.isEmpty { muted("Sensör, set, glukagon ve diğer malzemeleri ekleyin; azalınca burada uyarı çıkar.") }
             ForEach(view.supplies, id: \.recordId) { supply in
                 CareRow(title: supply.name,
-                        about: [supply.daysLeft.map { "Yaklaşık \($0) gün yeter" }, supply.expires.map { "Son kullanma \(formatDate($0))" }]
+                        about: [carePlaces[supply.place ?? "home"], supply.daysLeft.map { "Yaklaşık \($0) gün yeter" }, supply.expires.map { "Son kullanma \(formatDate($0))" }]
                             .compactMap { $0 }.joined(separator: "\n"),
                         value: "\(supply.remaining) adet", status: supplyStatuses[supply.status], urgent: true, action: edit(supply.recordId, .supply))
             }
+            if let stocks = view.stocks, !stocks.isEmpty {
+                Text("Hepsi ne zaman biter?").type(.bodyStrong).padding(.top, 8)
+                ForEach(stocks, id: \.item) { CareRow(title: $0.name, about: finish($0), value: "Toplam \($0.remaining)") }
+            }
         }
+    }
+
+    private func finish(_ stock: CareView.Stock) -> String {
+        guard let from = stock.finishFrom, let to = stock.finishTo else { return stock.note ?? "" }
+        return "Son 90 gündeki değişimlerinize göre \(formatDate(from)) – \(formatDate(to)) arası"
     }
 
     /// Örnek kayıt düzeltilemez, izni olmayan düzeltemez; satırı düğme olmaz.
@@ -196,40 +230,32 @@ private struct CareSections: View {
 private struct EmergencyCard: View {
     let model: CareModel
     let view: CareView
+    private let copies = OfflineCards.shared
+
+    init(model: CareModel, view: CareView) {
+        self.model = model
+        self.view = view
+    }
 
     var body: some View {
-        let card = view.card.card
         CareSection(title: "Acil durum kartı", action: model.write ? "Düzenle" : nil, perform: { model.editCard() }) {
-            Text("\(card?.name ?? "Adı yazılmadı"), Tip 1 diyabetli.").type(.bodyStrong)
-            line("Kilo", card?.weightKg.map { "\(formatNumber($0)) kg" })
-            line("Cihazlar", card?.devices)
-            line("Glukagon", card?.glucagon)
-            line("Not", card?.notes)
-            ForEach(view.card.sections, id: \.title) { section in
-                Text(section.title).type(.bodyStrong).padding(.top, 4)
-                ForEach(Array(section.steps.enumerated()), id: \.offset) { index, step in Text("\(index + 1). \(step)").type(.body) }
+            CardContent(view: view.card, status: view.card.status ?? "undated")
+            if let address = model.address { copy(address) } else {
+                muted("Örnek kart telefonda saklanmaz. Kişisel günlükte kartı internetsiz de açabilirsiniz.")
             }
-            ForEach(Array((card?.contacts ?? []).enumerated()), id: \.offset) { _, contact in call(contact.name, contact.phone) }
-            call("Acil çağrı", "112")
         }
     }
 
     @ViewBuilder
-    private func line(_ label: String, _ value: String?) -> some View {
-        if let value { Text("\(label): \(value)").type(.body) }
-    }
-
-    /// iPhone aramadan önce onay ister.
-    @ViewBuilder
-    private func call(_ name: String, _ phone: String) -> some View {
-        if let url = URL(string: "tel:\(phone.filter { $0.isASCII && $0.isNumber || $0 == "+" })") {
-            Link(destination: url) {
-                Label("\(name): \(phone)", systemImage: "phone")
-                    .type(.bodyStrong)
-                    .foregroundStyle(Palette.accent)
-                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
+    private func copy(_ address: String) -> some View {
+        if copies.on {
+            muted("Bu telefonda internetsiz de açılır. Uygulama simgesine basılı tutup Acil durum kartı'nı da seçebilirsiniz."
+                + (view.card.offlineUntil.map { " Yenilenmezse kopya \(formatDateTime($0)) saatinde silinir." } ?? ""))
+            Button("İnternetsiz kopyayı sil") { copies.turnOff() }.buttonStyle(SecondaryButtonStyle())
+        } else {
+            muted("Kartı internet olmadan ve giriş yapmadan açabilmek için telefonda şifreli bir kopya saklayabilirsiniz. Kilidi açık telefonu eline alan herkes kartı görebilir. Belge ve notlar kopyaya girmez.")
+            Button("İnternetsiz de açılsın") { copies.turnOn(address, view) }.buttonStyle(SecondaryButtonStyle())
+            if copies.failed { Notice { WarningText("Kopya bu telefona kaydedilemedi. Yeniden deneyin.") } }
         }
     }
 }

@@ -72,6 +72,9 @@ public final class DayModel {
         return needed.allSatisfy(me.permissions.contains)
     }
 
+    /// Not, soru, uyku, seyahat ve randevu özeti yalnız günlük sahibine açıktır.
+    public var owner: Bool { me?.owner ?? (login?.name == nil) }
+
     public var seesReport: Bool { may("glucose", "insulin", "meals", "history") }
     public var seesCare: Bool { may("care") || may("card") || may("health") || may("tasks") }
 

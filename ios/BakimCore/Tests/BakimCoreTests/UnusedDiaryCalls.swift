@@ -8,6 +8,7 @@ extension Diary {
     func saveGlucose(_ glucose: GlucoseUpload) async throws { throw unexpected }
     func savePumpEvents(_ events: PumpEvents) async throws { throw unexpected }
     func report(days: Int) async throws -> Report { throw unexpected }
+    func meals(days: Int) async throws -> MealOutcomes { throw unexpected }
     func saveTarget(_ target: Target) async throws { throw unexpected }
     func doseSettings() async throws -> DoseSettings? { throw unexpected }
     func saveDoseSettings(_ settings: DoseSettings) async throws { throw unexpected }
@@ -17,6 +18,10 @@ extension Diary {
     func deleteCare(id: String) async throws { throw unexpected }
     func saveCard(_ card: CareCard) async throws { throw unexpected }
     func checkExercise(_ check: ExerciseCheck) async throws -> CareAdvice { throw unexpected }
+    func moveSupply(id: String, _ move: SupplyMove) async throws { throw unexpected }
+    func sleep(days: Int) async throws -> SleepReport { throw unexpected }
+    func saveSleepHours(_ hours: SleepHours) async throws { throw unexpected }
+    func visit(days: Int) async throws -> VisitSummary { throw unexpected }
     func foods() async throws -> FoodTable { throw unexpected }
     func health() async throws -> HealthView { throw unexpected }
     func saveDocument(id: String, _ document: DocumentInput) async throws { throw unexpected }

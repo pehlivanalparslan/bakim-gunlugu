@@ -44,6 +44,8 @@ final class CareUITests: XCTestCase {
     func testBakimBolumuVeDegisimFormu() {
         waitFor("İnfüzyon seti değişim zamanı geçti")
         waitFor("En uzun süredir dinlenen: Kol sağ")
+        waitFor("Örnek veriler için bildirim kurulmaz")
+        XCTAssertFalse(app.buttons["Hatırlatmaları aç"].exists)
         screenshot("bakim")
         tap(app.buttons["Değişim kaydet"])
         waitFor("Kaç gün kullanılacak?")
@@ -68,6 +70,45 @@ final class CareUITests: XCTestCase {
         app.buttons["Kaydet"].tap()
         waitFor("Sayıları rakamla yazın")
         app.buttons["Vazgeç"].tap()
+    }
+
+    func testSeyahatNotVeKart() {
+        let bag = app.buttons.matching(NSPredicate(format: "label CONTAINS 'İnfüzyon seti: 4 adet (çantada 1)'")).firstMatch
+        XCTAssertTrue(bag.waitForExistence(timeout: 20))
+        // Örnek seyahat işaretlenemez.
+        XCTAssertFalse(bag.isEnabled)
+        for _ in 0..<20 where !bag.isHittable { app.swipeUp(velocity: .slow) }
+        screenshot("bakim-seyahat")
+        tap(app.buttons["Not ekle"])
+        waitFor("Seçmezseniz not özete girmez")
+        app.buttons["Kaydet"].tap()
+        waitFor("Bir şey yazın.")
+        screenshot("bakim-not")
+        app.buttons["Vazgeç"].tap()
+        waitFor("Plan: Geçerli")
+        waitFor("Örnek Öğretmen (Eğitimli destek kişisi)")
+        XCTAssertFalse(app.buttons["İnternetsiz de açılsın"].exists)
+    }
+
+    /// Bildirim, uygulama arkadayken gelir; sonucu yalnız kişinin yanıtı belirler.
+    func testUyariDenemesi() {
+        waitFor("Henüz denenmedi")
+        tap(app.buttons["Denemeyi başlat"])
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = system.alerts.buttons.matching(NSPredicate(format: "label IN %@", ["Allow", "İzin Ver"])).firstMatch
+        if allow.waitForExistence(timeout: 30) { allow.tap() }
+        waitFor("Telefonu şimdi kilitleyin")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(system.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Deneme bildirimi'")).firstMatch
+            .waitForExistence(timeout: 60), "Bildirim gelmedi")
+        // Bildirimin süresi dolsun; ona dokunmadan uygulamaya dönülür.
+        Thread.sleep(forTimeInterval: 8)
+        app.activate()
+        waitFor("Nasıl fark ettiniz?")
+        screenshot("uyari-denemesi")
+        tap(app.buttons["Gelmedi"])
+        waitFor("Son denemede bildirim fark edilmedi")
+        waitFor("Kontrol edilmedi")
     }
 
     func testEgzersizOncesiKontrol() {

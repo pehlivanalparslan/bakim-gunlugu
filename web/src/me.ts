@@ -7,6 +7,9 @@ export const MeContext = createContext<Me | undefined>(undefined);
 
 export const may = (me: Me | undefined, ...needed: Permission[]) => !me || needed.every((p) => me.permissions.includes(p));
 
+/** Not, soru, uyku, seyahat ve randevu özeti yalnız günlük sahibinindir. */
+export const useOwner = () => useContext(MeContext)?.owner ?? true;
+
 /** Yalnız görünüm içindir: yapılamayacak işin düğmesi gösterilmez. Yetkiyi sunucu denetler. */
 export function useMay() {
   const me = useContext(MeContext);

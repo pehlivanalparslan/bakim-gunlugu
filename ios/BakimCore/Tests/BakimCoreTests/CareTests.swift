@@ -68,7 +68,7 @@ private func message(_ draft: CareDraft) -> String? {
     #expect(try draft.record(now: now).at == "2026-12-23T14:00:00+03:00")
 }
 
-@Test func kartEkrandaOlmayanKisileriKorur() throws {
+@Test func kartKisileriKorur() throws {
     let people = (0..<4).map { CareCard.Contact(name: "Kişi \($0)", phone: "0500 000 00 0\($0)") }
     var draft = CardDraft(CareCard(name: "Örnek", weightKg: 27.5, contacts: people))
     #expect(draft.weight == "27,5")

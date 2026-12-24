@@ -43,7 +43,7 @@ private fun askBattery(context: Context) {
     }
 }
 
-private fun openNotificationSettings(context: Context) {
+internal fun openNotificationSettings(context: Context) {
     runCatching { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }
 }
 
@@ -97,4 +97,5 @@ internal fun LiveUpdatesCards() {
         }
     }
     AlertsCard(access.alerts, access.notifications, { openNotificationSettings(context) }) { on -> if (on) askThen(::turnAlerts) else turnAlerts(false) }
+    if (access.alerts) AlertCheckCard()
 }

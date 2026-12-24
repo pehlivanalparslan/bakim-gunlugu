@@ -73,6 +73,34 @@ final class DailyScreenUITests: XCTestCase {
         XCTAssertTrue(element(containing: "Son 7 güne göre").waitForExistence(timeout: 20))
     }
 
+    func testOgunSonuclari() {
+        app.buttons["Rapor"].tap()
+        XCTAssertTrue(app.buttons["Öğünler"].waitForExistence(timeout: 20))
+        app.buttons["Öğünler"].tap()
+        XCTAssertTrue(element(containing: "Bolusu ne zaman yaptınız?").waitForExistence(timeout: 20))
+        reveal(element(containing: "Menemen"))
+        screenshot("ogun-sonuclari")
+        for _ in 0..<20 where !app.buttons["En çok yükselten"].isHittable { app.swipeDown() }
+        app.buttons["En çok yükselten"].tap()
+        // Son 14 günün en yüksek yükselişi başa gelir; süresi dolmayan öğün sıralamaya girmez.
+        XCTAssertTrue(element(containing: "+114 mg/dL").waitForExistence(timeout: 20))
+        XCTAssertFalse(element(containing: "Başlangıç 174 mg/dL").exists)
+    }
+
+    func testUykuVeRandevuOzeti() {
+        app.buttons["Rapor"].tap()
+        XCTAssertTrue(app.buttons["Uyku"].waitForExistence(timeout: 20))
+        app.buttons["Uyku"].tap()
+        XCTAssertTrue(element(containing: "Uykuda ve uyanıkken").waitForExistence(timeout: 20))
+        screenshot("rapor-uyku")
+        app.buttons["Randevu"].tap()
+        XCTAssertTrue(element(containing: "Yüzme günlerinde bazalı azaltalım mı?").waitForExistence(timeout: 20))
+        // Rapor ve sigorta belgeleri özete kendiliğinden girmez.
+        XCTAssertFalse(element(containing: "ÇÖZGER").exists)
+        screenshot("rapor-randevu")
+        reveal(app.buttons["Metni paylaş"])
+    }
+
     func testDortFiltre() {
         // Filtreler ekranın üst kısmına alınır; altlarında satırlar görünsün.
         let picker = reveal(app.buttons["İnsülin"])

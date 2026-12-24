@@ -16,6 +16,7 @@ import org.bakimgunlugu.core.Entry
 import org.bakimgunlugu.core.ExerciseCheck
 import org.bakimgunlugu.core.FoodTable
 import org.bakimgunlugu.core.GlucoseUpload
+import org.bakimgunlugu.core.MealOutcomes
 import org.bakimgunlugu.core.NowAdvice
 import org.bakimgunlugu.core.NowQuestion
 import org.bakimgunlugu.core.PhotoResult
@@ -44,6 +45,7 @@ open class FakeDiary : Diary {
     override fun foods(): FoodTable = error("beklenmeyen çağrı")
     override fun readPhoto(jpeg: ByteArray): PhotoResult = error("beklenmeyen çağrı")
     override fun report(days: Int): Report = error("beklenmeyen çağrı")
+    override fun meals(days: Int): MealOutcomes = error("beklenmeyen çağrı")
     override fun saveTarget(target: Target): Unit = error("beklenmeyen çağrı")
     override fun saveGlucose(upload: GlucoseUpload): Unit = error("beklenmeyen çağrı")
     override fun doseSettings(): DoseSettings? = error("beklenmeyen çağrı")
@@ -54,6 +56,10 @@ open class FakeDiary : Diary {
     override fun deleteCare(id: String): Unit = error("beklenmeyen çağrı")
     override fun saveCard(card: CareCard): Unit = error("beklenmeyen çağrı")
     override fun checkExercise(check: ExerciseCheck): CareAdvice = error("beklenmeyen çağrı")
+    override fun moveSupply(id: String, move: org.bakimgunlugu.core.SupplyMove): Unit = error("beklenmeyen çağrı")
+    override fun sleep(days: Int): org.bakimgunlugu.core.SleepReport = error("beklenmeyen çağrı")
+    override fun saveSleepHours(hours: org.bakimgunlugu.core.SleepHours): Unit = error("beklenmeyen çağrı")
+    override fun visit(days: Int): org.bakimgunlugu.core.VisitSummary = error("beklenmeyen çağrı")
     override fun health(): HealthView = error("beklenmeyen çağrı")
     override fun saveDocument(id: String, document: DocumentInput): Unit = error("beklenmeyen çağrı")
     override fun deleteDocument(id: String): Unit = error("beklenmeyen çağrı")

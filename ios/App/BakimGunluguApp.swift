@@ -7,12 +7,14 @@ private let refreshTask = "org.bakimgunlugu.app.yenile"
 
 @main
 struct BakimGunluguApp: App {
+    @UIApplicationDelegateAdaptor private var shortcuts: ShortcutDelegate
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
         // iOS uygulamayı sensör için arka planda ekransız açtığında da çalışır.
         SensorWake.shared.start()
         RemoteUpdate.shared.start()
+        Reminders.shared.start()
     }
 
     var body: some Scene {
@@ -60,6 +62,7 @@ private struct RootView: View {
     @State private var tab: Tab
     @Environment(\.scenePhase) private var scenePhase
 
+    private struct CareKey: Equatable { let who: String?; let me: Me?; let active: Bool }
     private struct RemoteKey: Equatable { let source: Int; let token: String?; let active: Bool }
 
     init() {
@@ -111,6 +114,32 @@ private struct RootView: View {
             .task(id: RemoteKey(source: live.connection, token: RemoteUpdate.shared.startToken, active: scenePhase == .active)) {
                 if scenePhase == .active { await RemoteUpdate.shared.sync(live, day) }
             }
+            // Başka cihazda yapılan değişiklik de hatırlatmalara yansısın diye uygulama her açıldığında Bakım bölümü okunur.
+            .task(id: CareKey(who: day.signedOut ? nil : day.who, me: day.me, active: scenePhase == .active)) {
+                if Reminders.shared.on || OfflineCards.shared.on, scenePhase == .active, day.personal, !day.signedOut { await care.load() }
+            }
+            .task(id: care.view?.now) {
+                guard let who = day.who, let view = care.view else { return }
+                OfflineCards.shared.update(who, view)
+                if day.may("care") { await Reminders.shared.update(view) }
+            }
+            .onChange(of: day.who) {
+                Reminders.shared.clear()
+                OfflineCards.shared.turnOff()
+            }
+            // Geri alınan iznin hatırlatması ve kartı telefonda kalmaz. İzinler henüz bilinmiyorsa (internetsiz açılış) dokunulmaz.
+            .onChange(of: day.me) {
+                guard day.me != nil else { return }
+                if !day.may("care") { Reminders.shared.clear() }
+                if !day.may("card") { OfflineCards.shared.turnOff() }
+            }
+            .onChange(of: OfflineCards.shared.asked, initial: true) {
+                if OfflineCards.shared.asked, shown.contains(.care) { tab = .care }
+                OfflineCards.shared.asked = false
+            }
+            .sheet(isPresented: Binding { OfflineCards.shared.opened != nil } set: { if !$0 { OfflineCards.shared.opened = nil } }) {
+                OfflineCardSheet()
+            }
             .sheet(isPresented: Binding { day.connecting } set: { if !$0 { day.closeConnect() } }) {
                 DiarySignIn(model: day, connecting: true)
             }
@@ -133,7 +162,11 @@ private struct RootView: View {
     }
 
     /// Kişiyle paylaşılan sekmeler.
-    private var shown: [Tab] { [.live, .daily] + (day.seesReport ? [.report] : []) + (day.seesCare ? [.care] : []) }
+    private var shown: [Tab] {
+        // Davetli kişinin izinleri sunucuya ulaşılınca öğrenilir; telefondaki kart o zamana kadar da açılabilsin.
+        let care = day.seesCare || day.me == nil && OfflineCards.shared.on
+        return [.live, .daily] + (day.seesReport ? [.report] : []) + (care ? [.care] : [])
+    }
 
     private var sheetOpen: Bool { day.connecting || day.draft != nil || care.form != nil || tasks.opened || sharing.opened }
 

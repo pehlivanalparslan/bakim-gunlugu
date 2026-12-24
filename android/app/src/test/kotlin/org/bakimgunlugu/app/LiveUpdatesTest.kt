@@ -232,8 +232,32 @@ class LiveUpdatesTest {
         val service = run()
         assertEquals("Uyarılar çalışmıyor", notification(DATA_ALERT_ID)!!.title)
         Alerts.test(app)
-        assertEquals("Deneme uyarısı", glucoseAlert!!.title)
-        assertNull(glucoseAlert!!.actions)
+        assertNull(glucoseAlert)
+        assertEquals("Deneme uyarısı", notification(TEST_ALERT_ID)!!.title)
+        assertNull(notification(TEST_ALERT_ID)!!.actions)
+        service.destroy()
+    }
+
+    @Test fun `yeniden inen eski ölçüm kesintiyi bitirmez, sonraki kesinti susturmayı beklemez`() {
+        val old = reading(40)
+        reply = { listOf(old) }
+        turnOn(old)
+        Alerts.setOn(app, true)
+        val service = run()
+        val first = notification(DATA_ALERT_ID)!!
+        AlarmReceiver().onReceive(app, Intent())
+        assertTrue(first === notification(DATA_ALERT_ID))
+        // Kesinti sürerken geç gelen 20 dakikalık ölçüm de yeni sayılmaz.
+        reply = { listOf(reading(20)) }
+        AlarmReceiver().onReceive(app, Intent())
+        assertNotNull(notification(DATA_ALERT_ID))
+        reply = { listOf(reading(0)) }
+        AlarmReceiver().onReceive(app, Intent())
+        assertNull(notification(DATA_ALERT_ID))
+        store.save(SavedSource(login, last = old))
+        reply = { throw SourceException(SourceError.OFFLINE) }
+        AlarmReceiver().onReceive(app, Intent())
+        assertNotNull(notification(DATA_ALERT_ID))
         service.destroy()
     }
 

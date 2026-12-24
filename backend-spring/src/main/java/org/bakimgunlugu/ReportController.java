@@ -1,10 +1,12 @@
 package org.bakimgunlugu;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import org.bakimgunlugu.Glucose.Reading;
+import org.bakimgunlugu.Model.Event;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -17,7 +19,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Sensör ölçümlerinin alınması, hedef aralık ve dönem raporu. */
+/** Sensör ölçümlerinin alınması, hedef aralık, dönem raporu ve öğün sonuçları. */
 @RestController
 class ReportController {
     private static final List<Integer> PERIODS = List.of(7, 14, 30, 90);
@@ -25,29 +27,70 @@ class ReportController {
     private final Diary diary;
     private final Glucose glucose;
     private final Settings settings;
+    private final Care care;
     private final Mode mode;
     private final Clock clock;
 
-    ReportController(Diary diary, Glucose glucose, Settings settings, Mode mode, Clock clock) {
+    ReportController(Diary diary, Glucose glucose, Settings settings, Care care, Mode mode, Clock clock) {
         this.diary = diary;
         this.glucose = glucose;
         this.settings = settings;
+        this.care = care;
         this.mode = mode;
         this.clock = clock;
     }
 
     @GetMapping("/api/v1/reports/{days}")
     Report report(@PathVariable("days") int days) {
-        if (!PERIODS.contains(days)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rapor 7, 14, 30 veya 90 günlük olabilir");
+        checkPeriod(days);
         var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
-        var today = now.atOffset(CareRules.TURKEY).toLocalDate();
         var events = diary.events();
         // Karşılaştırma için bir önceki dönem de okunur.
-        var readings = new ArrayList<>(glucose.between(today.minusDays(2L * days), today));
+        return Report.of(days, now, settings.target(), readings(2 * days, now, events), events);
+    }
+
+    @GetMapping("/api/v1/meals/{days}")
+    MealOutcomes meals(@PathVariable("days") int days, Person person) {
+        checkPeriod(days);
+        var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+        var events = diary.events();
+        // Egzersiz ve hastalık notu bakım kaydıdır; izni olmayana öğün raporundan da sızmaz.
+        return MealOutcomes.of(days, now, settings.target(), readings(days, now, events), events, person.may(Permission.CARE) ? care.records() : List.of());
+    }
+
+    /** Takvim günü yerine kişinin uykusuna göre dağılım. */
+    @GetMapping("/api/v1/sleep-report/{days}")
+    SleepReport sleep(@PathVariable("days") int days) {
+        checkPeriod(days);
+        var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+        return SleepReport.of(days, now, settings.target(), settings.sleepHours().orElse(null), care.records(), readings(days, now, diary.events()));
+    }
+
+    @PutMapping(path = "/api/v1/sleep-hours", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void saveSleepHours(@RequestBody SleepHours hours) {
+        hours.check();
+        settings.saveSleepHours(hours);
+    }
+
+    /** Randevu özeti; hiçbir yere gönderilmez, kişi kendisi yazdırır veya paylaşır. */
+    @GetMapping("/api/v1/visit-summary/{days}")
+    VisitSummary visit(@PathVariable("days") int days, Person person) {
+        var report = report(days);
+        return VisitSummary.of(report, meals(days, person), care.view(CareRules.instant(report.now())));
+    }
+
+    private static void checkPeriod(int days) {
+        if (!PERIODS.contains(days)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rapor 7, 14, 30 veya 90 günlük olabilir");
+    }
+
+    private List<Reading> readings(int days, Instant now, List<Event> events) {
+        var today = now.atOffset(CareRules.TURKEY).toLocalDate();
+        var readings = new ArrayList<>(glucose.between(today.minusDays(days), today));
         for (var e : events) {
             if ("sensor".equals(e.type())) readings.add(new Reading(CareRules.instant(e.effectiveAt()), e.value(), e.source().name()));
         }
-        return Report.of(days, now, settings.target(), readings, events);
+        return readings;
     }
 
     @PutMapping(path = "/api/v1/target", consumes = MediaType.APPLICATION_JSON_VALUE)

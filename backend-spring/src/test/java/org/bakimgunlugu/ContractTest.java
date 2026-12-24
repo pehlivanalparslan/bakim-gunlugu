@@ -67,6 +67,14 @@ class ContractTest {
         }
     }
 
+    @Test
+    void sampleMeals() throws Exception {
+        var expected = json.readTree(Files.readString(Path.of("../contract/expected/meals-7.json")));
+        var actual = json.readTree(getPath("meals/7").body());
+        assertEquals(true, same(expected, actual), () -> "Fark: " + actual);
+        assertEquals(400, getPath("meals/8").statusCode());
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"dun", "2026-13-01"})
     void rejectsBadDay(String day) throws Exception {
