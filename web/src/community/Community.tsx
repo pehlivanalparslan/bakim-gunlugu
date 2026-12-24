@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { formatDateTime } from '../format';
 import { Icon } from '../Icon';
 import { tr } from '../i18n';
+import { LanguageSetting } from '../LanguageSetting';
 import { Account } from './Account';
 import { fetchState, type Space, type State } from './api';
 import { Chat } from './Chat';
@@ -58,6 +59,7 @@ export function Community() {
             {tab === 'account' && <Account me={me} contact={state.contact} sample={state.samples.some((s) => s.id === me.id)} onSignedOut={signedOut} />}
           </>
         )}
+        {(!me || tab === 'account') && <LanguageSetting />}
       </main>
     </>
   );

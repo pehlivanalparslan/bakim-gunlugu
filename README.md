@@ -280,7 +280,7 @@ cd community-spring && mvn spring-boot:run -Dspring-boot.run.arguments="--meetin
 ## Diller
 
 Uygulamanın dili varsayılan olarak Türkçedir; ikinci dil İngilizcedir. Dil uygulamada seçilir, cihazın dilinden alınmaz.
-Seçim Ayarlar penceresindedir. İngilizce çeviriyi bir sağlık uzmanı kontrol etmedi; ekranda da yazar.
+Seçim Ayarlar penceresindedir; Topluluk sayfasında giriş ekranında ve Hesabım bölümündedir. İngilizce çeviriyi bir sağlık uzmanı kontrol etmedi; ekranda da yazar.
 
 - **Metin yazmak:** Dört parçada da `tr("Kaydet")`, değişkenle `tr("{0} dakika önce", n)`. Türkçe metin anahtardır; çevirisi
   `contract/i18n/en.json` içindedir (alfabetik sıralı). Tekil ve çoğul: `"{0} {0|reading|readings}"`. Cümleyi parçalardan birleştirmeyin.
