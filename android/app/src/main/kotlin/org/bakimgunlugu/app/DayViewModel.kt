@@ -67,6 +67,8 @@ class DayViewModel(
 
     /** Yalnız görünüm içindir: yapılamayacak işin düğmesi gösterilmez. Yetkiyi sunucu denetler. */
     fun may(vararg needed: String): Boolean = me?.may(*needed) ?: login?.name.isNullOrBlank()
+    /** Not, soru, uyku, seyahat ve randevu özeti yalnız günlük sahibine açıktır. */
+    val owner get() = me?.owner ?: login?.name.isNullOrBlank()
     fun mayAny(vararg codes: String) = codes.any { may(it) }
     val seesReport get() = may("glucose", "insulin", "meals", "history")
     val seesCare get() = mayAny("care", "card", "health", "tasks")

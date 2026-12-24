@@ -104,6 +104,44 @@ class MembersTest {
         }
     }
 
+    /** Not, soru, uyku ve seyahat kişiseldir: bakım izni olan kişi göremez, üstüne yazamaz, silemez. */
+    @Test
+    void privateNotesStayWithTheOwner() {
+        try (var server = new PersonalServer(folder)) {
+            var owner = server.owner();
+            var start = Instant.now().minus(Duration.ofHours(9));
+            var at = CareRules.iso(start);
+            var today = CareRules.day(CareRules.iso(Instant.now()));
+            var note = UUID.randomUUID();
+            var box = UUID.randomUUID();
+            owner.ok("PUT", "care/records/" + note, "{\"kind\":\"note\",\"at\":\"" + at + "\",\"text\":\"gizli yük\",\"share\":true}");
+            owner.ok("PUT", "care/records/" + UUID.randomUUID(), "{\"kind\":\"question\",\"at\":\"" + at + "\",\"text\":\"gizli soru\"}");
+            owner.ok("PUT", "care/records/" + UUID.randomUUID(), "{\"kind\":\"sleep\",\"at\":\"" + at + "\",\"minutes\":400}");
+            owner.ok("PUT", "care/records/" + UUID.randomUUID(), "{\"kind\":\"trip\",\"at\":\"" + at + "\",\"name\":\"gizli gezi\",\"startsOn\":\"" + today + "\",\"endsOn\":\"" + today + "\"}");
+            owner.ok("PUT", "care/records/" + UUID.randomUUID(), "{\"kind\":\"exercise\",\"at\":\"" + at + "\",\"name\":\"Yüzme\",\"minutes\":30}");
+            owner.ok("PUT", "care/records/" + box, "{\"kind\":\"supply\",\"at\":\"" + at + "\",\"name\":\"Set\",\"item\":\"set\",\"count\":5,\"place\":\"home\"}");
+            owner.ok("PUT", "care/card", "{\"contacts\":[],\"validUntil\":\"" + today.plusDays(5) + "\"}");
+
+            var parent = add(server, owner, UUID.randomUUID(), member("Baba", "parent", Duration.ofDays(300), "glucose", "insulin", "meals", "history", "care", "write"));
+            var care = parent.get("care");
+            assertFalse(care.toString().contains("gizli"), care.toString());
+            assertTrue(care.get("records").valueStream().noneMatch(r -> r.get("kind").asString().equals("sleep")));
+            assertEquals(0, care.get("trips").size());
+            assertFalse(care.get("todos").toString().contains("kart") || care.get("reminders").toString().contains("kart"), "Kart paylaşılmadı");
+            assertEquals(3, owner.get("care").get("trips").size() + owner.get("care").get("stocks").size() + parent.get("care").get("stocks").size());
+
+            assertEquals(403, parent.send("PUT", "care/records/" + note, "{\"kind\":\"exercise\",\"at\":\"" + at + "\",\"name\":\"x\",\"minutes\":5}").status());
+            assertEquals(403, parent.send("PUT", "care/records/" + UUID.randomUUID(), "{\"kind\":\"note\",\"at\":\"" + at + "\",\"text\":\"x\"}").status());
+            assertEquals(403, parent.status("DELETE", "care/records/" + note));
+            for (var path : List.of("GET sleep-report/7", "GET visit-summary/14", "PUT sleep-hours")) {
+                var parts = path.split(" ");
+                assertEquals(403, parent.status(parts[0], parts[1]), path);
+            }
+            assertEquals(204, parent.send("POST", "care/supplies/" + box + "/move", "{\"newId\":\"" + UUID.randomUUID() + "\",\"to\":\"school\",\"count\":2}").status());
+            assertTrue(owner.get("visit-summary/14").toString().contains("gizli yük"));
+        }
+    }
+
     @Test
     void documentsNeedTheirOwnPermission() {
         try (var server = new PersonalServer(folder)) {

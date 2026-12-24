@@ -1,0 +1,61 @@
+{
+  "days": 7,
+  "from": "2026-12-17",
+  "to": "2026-12-23",
+  "now": "2026-12-23T14:00:00+03:00",
+  "target": {
+    "lowMgDl": 70,
+    "highMgDl": 180,
+    "goalPercent": 70
+  },
+  "groups": [
+    {
+      "code": "asleep",
+      "title": "Uykuda",
+      "measuredMinutes": 545,
+      "averageMgDl": 119,
+      "belowPercent": 0.0,
+      "inRangePercent": 100.0,
+      "abovePercent": 0.0
+    },
+    {
+      "code": "wake",
+      "title": "Uyandıktan sonraki 3 saat",
+      "measuredMinutes": 180,
+      "averageMgDl": 150,
+      "belowPercent": 0.0,
+      "inRangePercent": 100.0,
+      "abovePercent": 0.0
+    },
+    {
+      "code": "awake",
+      "title": "Günün kalanı",
+      "measuredMinutes": 1435,
+      "averageMgDl": 157,
+      "belowPercent": 0.0,
+      "inRangePercent": 74.6,
+      "abovePercent": 25.4
+    }
+  ],
+  "sleeps": [
+    {
+      "recordId": "care-sleep-2",
+      "start": "2026-12-19T23:40:00+03:00",
+      "end": "2026-12-20T09:00:00+03:00",
+      "measuredMinutes": 20,
+      "lowestMgDl": 112,
+      "lowMinutes": 0
+    },
+    {
+      "recordId": "care-sleep-1",
+      "start": "2026-12-18T22:15:00+03:00",
+      "end": "2026-12-19T07:00:00+03:00",
+      "measuredMinutes": 525,
+      "lowestMgDl": 111,
+      "lowMinutes": 0
+    }
+  ],
+  "notes": [
+    "Uykusu bilinmeyen 6 gün katılmadı. Alışılmış uyku saatinizi yazarsanız onlar da katılır."
+  ]
+}

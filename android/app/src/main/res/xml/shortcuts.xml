@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Uygulama simgesine basılı tutunca: telefonda saklanan acil durum kartı internetsiz de açılır. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="card"
+        android:icon="@drawable/ic_drop"
+        android:shortcutShortLabel="@string/emergency_card">
+        <intent
+            android:action="org.bakimgunlugu.app.CARD"
+            android:targetPackage="org.bakimgunlugu.app"
+            android:targetClass="org.bakimgunlugu.app.MainActivity" />
+    </shortcut>
+</shortcuts>

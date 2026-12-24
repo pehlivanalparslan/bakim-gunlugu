@@ -1,23 +1,26 @@
 import { useState, type FormEvent } from 'react';
-import { checkExercise, DEFAULT_DAYS, deleteCare, ITEMS, saveCard, saveCare, SITES, TESTS, type Advice, type Card, type CareInput, type CareRecord, type CareView, type Item, type Kind } from './careApi';
+import { checkExercise, DEFAULT_DAYS, deleteCare, ITEMS, moveSupply, PLACES, ROLES, saveCard, saveCare, SITES, TESTS, type Advice, type Card, type CareInput, type CareRecord, type CareView, type Item, type Kind, type Place, type Role } from './careApi';
 import { Remove, Sheet, useRun } from './careParts';
+import { TextForm, TripForm } from './DailyForms';
 import { newId } from './EntryForm';
 import { formatNumber, formatTime, parseNumber, turkeyDay } from './format';
 
 export type FormRequest = { kind: Kind; record?: CareRecord; item?: Item; test?: string } | { kind: 'card' } | { kind: 'check' };
 
 const TITLES: Record<FormRequest['kind'], string> = {
-  change: 'Değişim kaydet', ketone: 'Keton ölçümü', exercise: 'Egzersiz kaydet', checkup: 'Kontrol kaydet', supply: 'Malzeme', card: 'Acil durum kartı', check: 'Egzersiz öncesi kontrol',
+  change: 'Değişim kaydet', ketone: 'Keton ölçümü', exercise: 'Egzersiz kaydet', checkup: 'Kontrol kaydet', supply: 'Malzeme', card: 'Acil durum kartı', sleep: 'Uyku kaydet', note: 'Beni zorlayan', question: 'Doktora sorum', trip: 'Seyahat', check: 'Egzersiz öncesi kontrol',
 };
 
-interface FormProps { view: CareView; personal: boolean; onClose: () => void; onDone: (notice: string) => void }
+export interface FormProps { view: CareView; personal: boolean; onClose: () => void; onDone: (notice: string) => void }
 
 export function CareForm({ request, ...props }: FormProps & { request: FormRequest }) {
   const title = 'record' in request && request.record && request.kind !== 'supply' ? 'Kaydı düzelt' : TITLES[request.kind];
   return (
     <Sheet title={title} onClose={props.onClose}>
       {!props.personal && request.kind !== 'check' && <p className="banner">Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.</p>}
-      {request.kind === 'card' ? <CardForm {...props} /> : request.kind === 'check' ? <Check /> : <RecordForm {...props} request={request} />}
+      {request.kind === 'card' ? <CardForm {...props} /> : request.kind === 'check' ? <Check />
+        : request.kind === 'note' || request.kind === 'question' ? <TextForm {...props} kind={request.kind} record={request.record} />
+        : request.kind === 'trip' ? <TripForm {...props} record={request.record} /> : <RecordForm {...props} request={request} />}
     </Sheet>
   );
 }
@@ -43,6 +46,7 @@ function RecordForm({ request, view, personal, onDone }: FormProps & { request: 
   // Stok düzenlenince sayım bugünden başlar; bu yüzden eski sayı değil kalan adet gösterilir.
   const [count, setCount] = useState(String(view.supplies.find((s) => s.recordId === record?.id)?.remaining ?? ''));
   const [expires, setExpires] = useState(record?.expires ?? '');
+  const [place, setPlace] = useState<Place | ''>(record?.place ?? (kind === 'supply' ? 'home' : ''));
   const at = kind === 'supply' ? now : record?.at ?? now;
   const [date, setDate] = useState(turkeyDay(at));
   const [time, setTime] = useState(formatTime(at));
@@ -56,7 +60,7 @@ function RecordForm({ request, view, personal, onDone }: FormProps & { request: 
     let input: CareInput;
     let notice: string;
     if (kind === 'change') {
-      input = { ...base, item: item as Item, lastsDays: parseNumber(days), site: onBody && site ? site : undefined };
+      input = { ...base, item: item as Item, lastsDays: parseNumber(days), site: onBody && site ? site : undefined, place: place || undefined };
       notice = `${ITEMS[item as Item]} değişimi kaydedildi.`;
     } else if (kind === 'ketone') {
       input = { ...base, ketoneMmolL: parseNumber(ketone), vomiting: vomiting || undefined };
@@ -68,7 +72,7 @@ function RecordForm({ request, view, personal, onDone }: FormProps & { request: 
       input = { ...base, test, everyMonths: parseNumber(months), valuePercent: test === 'hba1c' && value.trim() ? parseNumber(value) : undefined };
       notice = `${TESTS[test]} kontrolü kaydedildi.`;
     } else {
-      input = { ...base, name, item: item || undefined, count: parseNumber(count), expires: expires || undefined };
+      input = { ...base, name, item: item || undefined, count: parseNumber(count), expires: expires || undefined, place: place || undefined };
       notice = 'Malzeme kaydedildi.';
     }
     if (Object.values(input).some((v) => Number.isNaN(v))) return setError('Sayıları rakamla yazın, örneğin 3 veya 0,8.');
@@ -98,6 +102,14 @@ function RecordForm({ request, view, personal, onDone }: FormProps & { request: 
             )}
             <label>Kaç gün kullanılacak?<input value={days} inputMode="numeric" required aria-describedby="days-hint" onChange={(e) => setDays(e.target.value)} /></label>
             <p id="days-hint" className="meta">Cihazın kılavuzundaki süreyi yazın; model değişirse süre de değişir.</p>
+            {view.supplies.some((s) => s.item === item) && (
+              <label>Parça nereden alındı?
+                <select value={place} onChange={(e) => setPlace(e.target.value as Place | '')}>
+                  <option value="">Yazılmadı (önce evdekinden düşer)</option>
+                  {Object.entries(PLACES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                </select>
+              </label>
+            )}
           </>
         )}
         {kind === 'ketone' && (
@@ -122,12 +134,19 @@ function RecordForm({ request, view, personal, onDone }: FormProps & { request: 
           </>
         )}
         {kind === 'supply' && (
+          <label>Nerede duruyor?
+            <select value={place} onChange={(e) => setPlace(e.target.value as Place)}>
+              {Object.entries(PLACES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+          </label>
+        )}
+        {kind === 'supply' && (
           <div className="when">
             <label>Şu an kaç adet var?<input value={count} inputMode="numeric" required onChange={(e) => setCount(e.target.value)} /></label>
             <label>Son kullanma tarihi<input type="date" value={expires} onChange={(e) => setExpires(e.target.value)} /></label>
           </div>
         )}
-        {kind === 'supply' && item && <p className="meta">Bundan sonra kaydettiğiniz her {ITEMS[item].toLocaleLowerCase('tr')} değişimi stoktan bir adet düşer.</p>}
+        {kind === 'supply' && item && <p className="meta">Bundan sonra kaydettiğiniz her {ITEMS[item].toLocaleLowerCase('tr')} değişimi tek bir kutudan bir adet düşer. Ev, okul ve çantadakini ayrı ayrı ekleyin; aynı kutuyu iki yere yazmayın.</p>}
         {kind !== 'supply' && (
           <div className="when">
             <label>Tarih<input type="date" value={date} max={turkeyDay(now)} required onChange={(e) => setDate(e.target.value)} /></label>
@@ -137,12 +156,41 @@ function RecordForm({ request, view, personal, onDone }: FormProps & { request: 
         {error && <p role="alert" className="banner">{error}</p>}
         <button type="submit" className="primary" disabled={busy}>Kaydet</button>
       </form>
+      {record && kind === 'supply' && <MoveForm record={record} left={view.supplies.find((s) => s.recordId === record.id)?.remaining ?? 0} onDone={onDone} />}
       {record && <Remove busy={busy} remove={() => run(deleteCare(id), () => onDone('Kayıt silindi.'))} />}
     </>
   );
 }
 
-const CONTACTS = [0, 1, 2];
+/** Kutunun bir bölümünü başka yere geçirir; toplam değişmez. */
+function MoveForm({ record, left, onDone }: { record: CareRecord; left: number; onDone: (notice: string) => void }) {
+  const from = record.place ?? 'home';
+  const places = (Object.keys(PLACES) as Place[]).filter((p) => p !== from);
+  const [id] = useState(newId);
+  const [to, setTo] = useState(places[0]);
+  const [count, setCount] = useState('1');
+  const { busy, error, setError, run } = useRun();
+  if (left < 1) return null;
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const amount = parseNumber(count);
+    if (!Number.isInteger(amount) || amount < 1 || amount > left) return setError(`1 ile ${left} arasında bir adet yazın.`);
+    run(moveSupply(record.id, id, to, amount), () => onDone(`${amount} adet taşındı: ${PLACES[from]} → ${PLACES[to]}.`));
+  };
+  return (
+    <form onSubmit={submit} aria-label="Başka yere taşı">
+      <h3>Başka yere taşı</h3>
+      <div className="when">
+        <label>Kaç adet?<input value={count} inputMode="numeric" required onChange={(e) => setCount(e.target.value)} /></label>
+        <label>Nereye?<select value={to} onChange={(e) => setTo(e.target.value as Place)}>{places.map((p) => <option key={p} value={p}>{PLACES[p]}</option>)}</select></label>
+      </div>
+      {error && <p role="alert" className="banner">{error}</p>}
+      <button type="submit" disabled={busy}>Taşı</button>
+    </form>
+  );
+}
+
+const CONTACTS = [0, 1, 2, 3, 4];
 
 function CardForm({ view, onDone }: FormProps) {
   const card = view.card.card ?? {};
@@ -154,13 +202,11 @@ function CardForm({ view, onDone }: FormProps) {
     const weight = text('weight');
     const weightKg = weight === undefined ? undefined : parseNumber(weight);
     if (Number.isNaN(weightKg)) return setError('Kiloyu sayı olarak yazın, örneğin 27,5.');
-    const contacts = CONTACTS.map((i) => ({ name: text(`contact${i}`), phone: text(`phone${i}`) })).filter((c) => c.name || c.phone);
+    const contacts = CONTACTS.map((i) => ({ name: text(`contact${i}`), phone: text(`phone${i}`), role: text(`role${i}`) as Role | undefined })).filter((c) => c.name || c.phone);
     if (contacts.some((c) => !c.name || !c.phone)) return setError('Aranacak her kişi için hem ad hem telefon yazın.');
-    // Bu ekranın göstermediği dördüncü ve beşinci kişi silinmez.
-    const others = card.contacts?.slice(CONTACTS.length) ?? [];
     const next: Card = {
       name: text('name'), weightKg, devices: text('devices'), glucagon: text('glucagon'), notes: text('notes'),
-      contacts: [...(contacts as { name: string; phone: string }[]), ...others],
+      contacts: contacts as Card['contacts'], supplies: text('supplies'), approvedOn: text('approvedOn'), approvedBy: text('approvedBy'), validUntil: text('validUntil'),
     };
     run(saveCard(next), () => onDone('Acil durum kartı kaydedildi.'));
   };
@@ -171,13 +217,26 @@ function CardForm({ view, onDone }: FormProps) {
       <p id="weight-hint" className="meta">Düşük şekerde verilecek şeker miktarı buna göre yazılır. Kilo değişince güncelleyin.</p>
       <label>Üzerindeki cihazlar<input name="devices" defaultValue={card.devices} maxLength={500} /></label>
       <label>Glukagon nerede, ne kadar?<input name="glucagon" defaultValue={card.glucagon} maxLength={500} /></label>
+      <label>Malzeme nerede?<input name="supplies" defaultValue={card.supplies} maxLength={500} /></label>
       {CONTACTS.map((i) => (
         <div key={i} className="when">
           <label>{i + 1}. aranacak kişi<input name={`contact${i}`} defaultValue={card.contacts?.[i]?.name} maxLength={100} /></label>
           <label>Telefonu<input name={`phone${i}`} type="tel" defaultValue={card.contacts?.[i]?.phone} maxLength={25} /></label>
+          <label>Görevi
+            <select name={`role${i}`} defaultValue={card.contacts?.[i]?.role ?? ''}>
+              <option value="">Yazılmadı</option>
+              {Object.entries(ROLES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+          </label>
         </div>
       ))}
-      <label>Not<input name="notes" defaultValue={card.notes} maxLength={500} /></label>
+      <label>Not<input name="notes" defaultValue={card.notes} maxLength={500} aria-describedby="notes-hint" /></label>
+      <p id="notes-hint" className="meta">Kartı okul da görür. Engellilik raporu, sigorta ve aile notları karta kendiliğinden eklenmez; buraya da yazmayın.</p>
+      <label>Klinik planını kim onayladı?<input name="approvedBy" defaultValue={card.approvedBy} maxLength={100} /></label>
+      <div className="when">
+        <label>Onay tarihi<input name="approvedOn" type="date" defaultValue={card.approvedOn} max={view.now.slice(0, 10)} /></label>
+        <label>Geçerlilik sonu<input name="validUntil" type="date" defaultValue={card.validUntil} /></label>
+      </div>
       {error && <p role="alert" className="banner">{error}</p>}
       <button type="submit" className="primary" disabled={busy}>Kaydet</button>
     </form>

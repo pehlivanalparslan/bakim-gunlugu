@@ -1,0 +1,145 @@
+import BakimCore
+import Security
+import SwiftUI
+
+/// Acil durum kartının internetsiz kopyası. Kişi açarsa anahtar zincirinde şifreli saklanır; süresi dolunca veya bağlantı kalkınca silinir.
+@MainActor @Observable
+final class OfflineCards {
+    static let shared = OfflineCards()
+
+    private(set) var on = UserDefaults.standard.bool(forKey: "offline-card")
+    private(set) var failed = false
+    var opened: OfflineCard?
+    /// Ana ekrandaki kısayolla kart istendi ama telefonda kopya yok; Bakım sekmesi açılır.
+    var asked = false
+
+    private let item = KeychainItem<OfflineCard>(service: "org.bakimgunlugu.card", accessible: kSecAttrAccessibleWhenUnlockedThisDeviceOnly)
+
+    private init() {
+        // Anahtar zinciri uygulama silinince de kalır; izin yoksa eski kopya kaldırılır.
+        if !on { try? item.delete() }
+    }
+
+    func turnOn(_ address: String, _ view: CareView) {
+        failed = (try? item.save(OfflineCard(address: address, syncedAt: view.now, card: view.card))) == nil
+        set(!failed)
+    }
+
+    func turnOff() {
+        try? item.delete()
+        opened = nil
+        failed = false
+        set(false)
+    }
+
+    private func set(_ value: Bool) {
+        on = value
+        UserDefaults.standard.set(value, forKey: "offline-card")
+    }
+
+    /// Kart her okunduğunda kopya yenilenir. Başka günlüğün kopyası üstüne yazılmaz, silinir.
+    func update(_ address: String, _ view: CareView) {
+        guard on else { return }
+        if let saved = item.load(), saved.address != address { return turnOff() }
+        turnOn(address, view)
+    }
+
+    /// Süresi dolan kopya açılmaz ve silinir.
+    func load() -> OfflineCard? {
+        guard on, let saved = item.load() else { return nil }
+        if saved.canOpen(.now) { return saved }
+        try? item.delete()
+        return nil
+    }
+
+    func open() {
+        opened = load()
+        asked = opened == nil
+    }
+}
+
+struct OfflineCardSheet: View {
+    /// Ekran kapanırken modeldeki kopya silinmiştir; son hali görünür kalsın.
+    @State private var card = OfflineCards.shared.opened
+
+    var body: some View {
+        Page {
+            VStack(alignment: .leading, spacing: 12) {
+                SheetHeader(title: "Acil durum kartı", closeLabel: "Kapat") { OfflineCards.shared.opened = nil }
+                if let card {
+                    VStack(alignment: .leading, spacing: 12) {
+                        muted("İnternetsiz kopya. Son eşitleme \(formatDateTime(card.syncedAt)). Sonraki değişiklikler burada görünmez.").padding(.horizontal, 8)
+                        if card.clockWrong(.now) { Notice { WarningText("Telefonun saati yanlış olabilir; planın geçerliliğini kontrol edin.") } }
+                        VStack(alignment: .leading, spacing: 10) { CardContent(view: card.card, status: card.status(.now)) }.card()
+                    }
+                    .padding(.horizontal, 12)
+                }
+            }
+        }
+    }
+}
+
+/// Kartın kendisi; internetli ve internetsiz ekranda aynıdır.
+struct CardContent: View {
+    let view: CareView.Card
+    let status: String
+
+    var body: some View {
+        let card = view.card
+        Text("\(card?.name ?? "Adı yazılmadı"), Tip 1 diyabetli.").type(.bodyStrong)
+        let plan = "Plan: \(planStatuses[status] ?? "Durumu bilinmiyor")"
+        if status == "ok" { muted(plan) } else { Notice { WarningText(plan) } }
+        ForEach(lines(card), id: \.self) { Text($0).type(.body) }
+        ForEach(view.sections, id: \.title) { section in
+            Text(section.title).type(.bodyStrong).padding(.top, 4).accessibilityAddTraits(.isHeader)
+            ForEach(Array(section.steps.enumerated()), id: \.offset) { index, step in Text("\(index + 1). \(step)").type(.body) }
+        }
+        ForEach(Array((card?.contacts ?? []).enumerated()), id: \.offset) { _, contact in
+            call(contact.name + (contact.role.map { " (\(contactRoles[$0]))" } ?? ""), contact.phone)
+        }
+        call("Acil çağrı", "112")
+    }
+
+    private func lines(_ card: CareCard?) -> [String] {
+        let fields: [(String, String?)] = [
+            ("Kilo", card?.weightKg.map { "\(formatNumber($0)) kg" }), ("Cihazlar", card?.devices), ("Glukagon", card?.glucagon),
+            ("Malzeme", card?.supplies), ("Not", card?.notes), ("Planı onaylayan", card?.approvedBy),
+            ("Onay tarihi", card?.approvedOn.map(formatDate)), ("Geçerlilik sonu", card?.validUntil.map(formatDate)),
+            ("Son güncelleme", card?.updatedAt.map(formatDateTime)),
+        ]
+        return fields.compactMap { label, value in value.map { "\(label): \($0)" } }
+    }
+
+    /// iPhone aramadan önce onay ister.
+    @ViewBuilder
+    private func call(_ name: String, _ phone: String) -> some View {
+        if let url = URL(string: "tel:\(phone.filter { $0.isASCII && $0.isNumber || $0 == "+" })") {
+            Link(destination: url) {
+                Label("\(name): \(phone)", systemImage: "phone")
+                    .type(.bodyStrong)
+                    .foregroundStyle(Palette.accent)
+                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+        }
+    }
+}
+
+/// Uygulama simgesine basılı tutunca çıkan "Acil durum kartı" kısayolu.
+final class ShortcutDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
+                     options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        if options.shortcutItem != nil { OfflineCards.shared.open() }
+        let configuration = UISceneConfiguration(name: nil, sessionRole: session.role)
+        configuration.delegateClass = ShortcutScene.self
+        return configuration
+    }
+}
+
+final class ShortcutScene: NSObject, UIWindowSceneDelegate {
+    func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem,
+                     completionHandler: @escaping (Bool) -> Void) {
+        OfflineCards.shared.open()
+        completionHandler(true)
+    }
+}

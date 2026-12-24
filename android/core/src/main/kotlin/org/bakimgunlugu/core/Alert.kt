@@ -32,6 +32,8 @@ data class AlertSettings(val low: Int = 70, val noDataMinutes: Int = 30) {
 /** Her türün son çaldığı ve susturulduğu an; telefon yeniden başlasa da saklanır. */
 data class AlertHistory(val quietUntil: Map<AlertKind, Instant> = emptyMap()) {
     fun allows(kind: AlertKind, now: Instant) = quietUntil.none { (other, until) -> other.covers(kind) && now < until }
+    /** Yeni ölçüm geldi, kesinti bitti: sonraki kesinti ayrı bir olaydır ve beklemeden uyarır. */
+    fun dataBack() = AlertHistory(quietUntil - AlertKind.NO_DATA)
     fun raised(kind: AlertKind, now: Instant) = AlertHistory(quietUntil + (kind to now + kind.repeat))
     fun snoozed(kind: AlertKind, now: Instant) = AlertHistory(quietUntil + (kind to now + kind.snooze))
 }
@@ -52,10 +54,19 @@ fun slope(readings: List<GlucoseReading>): Double? {
     return if (minutes < 9) null else (recent.last().mgdl - recent.first().mgdl) / minutes
 }
 
-/** Şu an uyarı gerektiren durum; yoksa null. [readings] eskiden yeniye sıralıdır. */
+/** "Düşüyor" uyarısı bundan eski ölçümle verilmez: şeker o arada dönmüş olabilir. */
+private val trendAge = Duration.ofMinutes(10)
+/** Telefon ve sensör saatleri birkaç saniye ayrı olabilir; bundan ileri ölçümden yön çıkarılmaz. */
+private val clockDrift = Duration.ofMinutes(1)
+
+/** Kesinti ancak yeni ölçümle biter; eski ölçümün yeniden indirilmesi yetmez. */
+fun dataIsBack(readings: List<GlucoseReading>, rejected: Boolean, now: Instant) = !rejected && inOrder(readings).lastOrNull()?.isStale(now) == false
+
+/** Şu an uyarı gerektiren durum; yoksa null. Ölçümler sırasız veya yinelenmiş gelebilir. */
 fun currentAlert(readings: List<GlucoseReading>, rejected: Boolean, now: Instant, settings: AlertSettings): Alert? {
     if (rejected) return Alert(AlertKind.NO_DATA, "Uyarılar çalışmıyor", "Kaynağın girişi reddedildi. Bakım Günlüğü'nü açıp yeniden bağlanın; o zamana kadar sensörün kendi uygulamasına bakın.")
-    val last = readings.lastOrNull() ?: return null
+    val ordered = inOrder(readings)
+    val last = ordered.lastOrNull() ?: return null
     val at = "Ölçüm ${formatClock(last.time)}"
     if (last.isStale(now)) {
         // Düşükken kesilen veri daha uzun beklenmez.
@@ -70,7 +81,9 @@ fun currentAlert(readings: List<GlucoseReading>, rejected: Boolean, now: Instant
     }
     if (last.mgdl < VERY_LOW) return Alert(AlertKind.VERY_LOW, "Çok düşük: ${last.valueText}", "$at. Hemen hızlı şeker verin, 15 dakika sonra yeniden ölçün.")
     if (last.mgdl < settings.low) return Alert(AlertKind.LOW, "Şeker düşük: ${last.valueText}", "$at. Düşük şeker adımlarını uygulayın, 15 dakika sonra yeniden ölçün.")
-    val slope = slope(readings) ?: return null
+    val age = Duration.between(last.time, now)
+    if (age > trendAge || age < clockDrift.negated()) return null
+    val slope = slope(ordered) ?: return null
     if (slope > SLOWEST_FALL || last.mgdl + slope * LOOK_AHEAD_MINUTES >= settings.low) return null
     return Alert(AlertKind.FALLING, "Şeker düşüyor: ${last.valueText}", "$at. 20 dakika içinde ${settings.low} altına inebilir; hızlı şekeri hazırlayın.")
 }

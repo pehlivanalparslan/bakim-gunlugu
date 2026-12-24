@@ -32,9 +32,12 @@ import org.bakimgunlugu.core.AlertSettings
 import org.bakimgunlugu.core.GlucoseReading
 import org.bakimgunlugu.core.SavedSource
 import org.bakimgunlugu.core.currentAlert
+import org.bakimgunlugu.core.dataIsBack
 
 internal const val GLUCOSE_ALERT_ID = 3
 internal const val DATA_ALERT_ID = 4
+/** Gerçek uyarının yerine geçmesin ve ölçüm gelince kalkmasın diye ayrı bildirimdir. */
+internal const val TEST_ALERT_ID = 6
 private const val GLUCOSE_CHANNEL = "alert-glucose"
 private const val DATA_CHANNEL = "alert-data"
 private const val KIND = "kind"
@@ -81,10 +84,13 @@ object Alerts {
         // Yeniden başlayan hizmet geçmişi henüz okumadıysa son bilinen ölçüm yeter; yön hesaplanmaz.
         val readings = recent.takeIf { source.last == null || sameTime(it.lastOrNull(), source.last) } ?: listOfNotNull(source.last)
         val alert = currentAlert(readings, source.rejected != null, now, settings(context))
-        // Geçen durumun bildirimi ekranda kalmaz.
+        // Geçen durumun bildirimi ekranda kalmaz. Eski ölçümün yeniden gelmesi veri kesintisini bitirmez.
+        val back = dataIsBack(readings, source.rejected != null, now)
         NotificationManagerCompat.from(context).run {
-            listOf(GLUCOSE_ALERT_ID, DATA_ALERT_ID).filter { it != alert?.kind?.notificationId }.forEach(::cancel)
+            if (alert?.kind?.notificationId != GLUCOSE_ALERT_ID) cancel(GLUCOSE_ALERT_ID)
+            if (back) cancel(DATA_ALERT_ID)
         }
+        if (back) saved(context).edit { remove(AlertKind.NO_DATA.name) }
         if (alert == null || !history(context).allows(alert.kind, now)) return
         save(context, history(context).raised(alert.kind, now))
         post(context, alert.kind.notificationId, notification(context, alert, source.login.person))
@@ -96,7 +102,13 @@ object Alerts {
     }
 
     /** Sesin ve izinlerin gerçekten çalıştığını kişinin kendisi duyabilsin. */
-    fun test(context: Context) = post(context, GLUCOSE_ALERT_ID, notification(context, Alert(AlertKind.LOW, "Deneme uyarısı", "Gerçek ölçüm değil. Düşük şeker uyarısı böyle duyulur."), null, canSnooze = false))
+    fun test(context: Context) = post(context, TEST_ALERT_ID, notification(context, Alert(AlertKind.LOW, "Deneme uyarısı", "Gerçek ölçüm değil. Nasıl fark ettiğinizi uygulamaya yazın."), null, canSnooze = false))
+
+    /** Düşük şeker uyarısının kanalı; kişi telefon ayarlarından değiştirmiş olabilir. */
+    internal fun channel(context: Context): NotificationChannelCompat? {
+        createChannels(context)
+        return NotificationManagerCompat.from(context).getNotificationChannelCompat(GLUCOSE_CHANNEL)
+    }
 
     private fun createChannels(context: Context) {
         fun channel(id: String, name: String, description: String, usage: Int, sound: Uri) =
@@ -160,7 +172,6 @@ internal fun AlertsCard(on: Boolean, notifications: Boolean, openSettings: () ->
             Text("Veri kaç dakika gelmezse uyarsın?", style = Type.label)
             Choice(AlertSettings.waits, settings.noDataMinutes, { "$it dk" }) { change(settings.copy(noDataMinutes = it)) }
             Small("54 altı her 5 dakikada, düşük her 15 dakikada yeniden çalar. Bildirimdeki düğmeyle bir süre susturabilirsiniz.")
-            SecondButton("Deneme uyarısı çal") { Alerts.test(context) }
             SecondButton("Uyarıları kapat") { onTurn(false) }
         }
     }

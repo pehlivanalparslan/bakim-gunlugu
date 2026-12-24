@@ -94,7 +94,8 @@ class HealthScreenTest {
     private fun photo(): ByteArray = ByteArrayOutputStream().also { Bitmap.createBitmap(300, 400, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
     private fun shows(text: String) = compose.onAllNodesWithText(text, substring = true).onFirst().assertExists()
     private fun click(text: String) {
-        compose.onNode((hasText(text) or hasContentDescription(text)) and hasClickAction() and hasSetTextAction().not()).performClick()
+        // Uzun bölüm ekrana sığmaz; dokunmadan önce kaydırılır.
+        compose.onNode((hasText(text) or hasContentDescription(text)) and hasClickAction() and hasSetTextAction().not()).also { runCatching { it.performScrollTo() } }.performClick()
         compose.waitForIdle()
     }
     private fun type(label: String, text: String) {

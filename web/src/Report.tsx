@@ -1,7 +1,10 @@
-import { useMay } from './me';
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
-import { deleteGlucoseSource, fetchReport, saveTarget, SignedOut, type Advice, type Band, type HourBand, type Report, type ReportDay, type Target } from './api';
+import { useMay, useOwner } from './me';
+import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
+import { deleteGlucoseSource, fetchMeals, fetchReport, fetchSleep, fetchVisit, saveTarget, SignedOut, type Advice, type Band, type HourBand, type MealOutcomes, type Report, type ReportDay, type SleepReport, type Target, type VisitSummary } from './api';
 import { formatDuration, formatNumber, formatPercent, formatShortDay } from './format';
+import { MealList } from './Meals';
+import { SleepView, VisitView } from './SleepAndVisit';
+import { useWidth } from './useWidth';
 
 const PERIODS: [number, string][] = [[7, '7 gün'], [14, '14 gün'], [30, '30 gün'], [90, '3 ay']];
 /** Bundan az ölçülen dönemin özeti yanıltabilir. */
@@ -15,39 +18,57 @@ const limits = ({ fromMgDl: from, toMgDl: to }: Band) =>
   from === undefined ? `${to! + 1} mg/dL altı` : to === undefined ? `${from - 1} mg/dL üstü` : `${from}–${to} mg/dL`;
 const perDay = (percent: number) => formatDuration((percent / 100) * 1440);
 
+interface Loaded { report?: Report; meals?: MealOutcomes; sleep?: SleepReport; visit?: VisitSummary }
+const SECTIONS = {
+  glucose: ['Şeker', (days, signal) => fetchReport(days, signal).then((report) => ({ report }))],
+  meals: ['Öğünler', (days, signal) => fetchMeals(days, signal).then((meals) => ({ meals }))],
+  sleep: ['Uyku', (days, signal) => fetchSleep(days, signal).then((sleep) => ({ sleep }))],
+  visit: ['Randevu', (days, signal) => fetchVisit(days, signal).then((visit) => ({ visit }))],
+} satisfies Record<string, [string, (days: number, signal: AbortSignal) => Promise<Loaded>]>;
+type Section = keyof typeof SECTIONS;
+interface Result extends Loaded { section: Section; days: number; failed?: boolean }
+
 export function ReportView({ personal, onSignedOut }: { personal: boolean; onSignedOut: () => void }) {
+  const [section, setSection] = useState<Section>('glucose');
   const [days, setDays] = useState(14);
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{ days: number; report?: Report }>();
+  const [result, setResult] = useState<Result>();
   const signedOut = useRef(onSignedOut);
   signedOut.current = onSignedOut;
 
+  const owner = useOwner();
   useEffect(() => {
     const abort = new AbortController();
-    fetchReport(days, abort.signal).then(
-      (report) => { if (!abort.signal.aborted) setResult({ days, report }); },
+    SECTIONS[section][1](days, abort.signal).then(
+      (loaded) => { if (!abort.signal.aborted) setResult({ section, days, ...loaded }); },
       (e) => {
         if (abort.signal.aborted) return;
         if (e instanceof SignedOut) signedOut.current();
-        else setResult({ days });
+        else setResult({ section, days, failed: true });
       },
     );
     return () => abort.abort();
-  }, [days, attempt]);
+  }, [section, days, attempt]);
 
   // Başka dönemin sonucu yeni başlık altında görünmez.
-  const current = result?.days === days ? result : undefined;
+  const current = result?.days === days && result.section === section ? result : undefined;
   const reload = () => setAttempt((n) => n + 1);
   return (
     <div className="report">
+      <div className="segments full" role="group" aria-label="Rapor türü">
+        {(Object.keys(SECTIONS) as Section[]).filter((key) => owner || key === 'glucose' || key === 'meals').map((key) => <button key={key} aria-pressed={section === key} onClick={() => setSection(key)}>{SECTIONS[key][0]}</button>)}
+      </div>
       <div className="segments full" role="group" aria-label="Dönem">
         {PERIODS.map(([n, label]) => <button key={n} aria-pressed={days === n} onClick={() => setDays(n)}>{label}</button>)}
       </div>
       {!current && <p role="status">Yükleniyor…</p>}
-      {current && !current.report && (
+      {current?.failed && (
         <div role="alert" className="banner full">Rapor alınamadı. Arka ucun çalıştığını kontrol edin. <button onClick={() => { setResult(undefined); reload(); }}>Yeniden dene</button></div>
       )}
       {current?.report && <Content report={current.report} personal={personal} reload={reload} />}
+      {current?.meals && <MealList key={days} outcomes={current.meals} personal={personal} />}
+      {current?.sleep && <SleepView key={`${days} ${result?.sleep?.usual?.sleepAt}`} report={current.sleep} personal={personal} reload={reload} />}
+      {current?.visit && <VisitView summary={current.visit} personal={personal} />}
     </div>
   );
 }
@@ -116,12 +137,15 @@ function Content({ report, personal, reload }: { report: Report; personal: boole
         <section className="panel full" aria-label="Günün saatlerine göre">
           <h2>Günün saatlerine göre</h2>
           <HoursPlot hours={report.hours} target={target} />
+          <DataTable head={['Saat', 'Tipik', 'Yarısı', "%80'i", 'Gün']} rows={report.hours.map((h) => [`${String(h.hour).padStart(2, '0')}:00`, `${h.median}`, `${h.p25}–${h.p75}`, `${h.p10}–${h.p90}`, `${h.days}`])} />
         </section>
       )}
       {!!bands.length && (
         <section className="panel full" aria-label="Gün gün">
           <h2>Gün gün hedef aralıkta geçen süre</h2>
           <DaysPlot daily={report.daily} goal={target.goalPercent} />
+          <DataTable head={['Gün', 'Altında', 'Hedefte', 'Üstünde', 'Ölçülen']} rows={report.daily.map((d) => [formatShortDay(d.day),
+            ...[d.belowPercent, d.inRangePercent, d.abovePercent].map((p) => (p === undefined ? 'veri yok' : formatPercent(p))), formatDuration(d.measuredMinutes)])} />
         </section>
       )}
 
@@ -139,6 +163,17 @@ function Content({ report, personal, reload }: { report: Report; personal: boole
     </>
   );
 }
+
+/** Grafiği göremeyen veya ekran okuyucu kullanan için aynı değerler. */
+const DataTable = ({ head, rows }: { head: string[]; rows: string[][] }) => (
+  <details className="data">
+    <summary>Tablo olarak göster</summary>
+    <table className="plain">
+      <thead><tr className="meta">{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+      <tbody>{rows.map(([first, ...rest]) => <tr key={first}><th scope="row">{first}</th>{rest.map((v, i) => <td key={i}>{v}</td>)}</tr>)}</tbody>
+    </table>
+  </details>
+);
 
 function TargetForm({ target, onSaved }: { target: Target; onSaved: () => void }) {
   const may = useMay();
@@ -205,20 +240,6 @@ function Sources({ report, personal, reload }: { report: Report; personal: boole
       <p className="meta last">Rapor yalnız sensör ölçümlerini kullanır; parmak ucu ölçümleri katılmaz. İki ölçüm arası 16 dakikayı geçerse aradaki süre ölçülmemiş sayılır.</p>
     </section>
   );
-}
-
-/** Çizim genişliği kabın genişliğidir; yazılar küçülmez. */
-function useWidth() {
-  const ref = useRef<SVGSVGElement>(null);
-  const [width, setWidth] = useState(640);
-  useLayoutEffect(() => {
-    const node = ref.current;
-    if (!node || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => setWidth(node.clientWidth || 640));
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, width] as const;
 }
 
 const pointerX = (e: PointerEvent<SVGSVGElement>) => e.clientX - e.currentTarget.getBoundingClientRect().left;

@@ -6,7 +6,7 @@ export function Panel({ title, action, onAction, children }: { title: string; ac
   const write = useMay()('write');
   return (
     <section className="panel care-panel" aria-label={title}>
-      <div className="panel-top"><h2>{title}</h2>{write && action && <button onClick={onAction}>{action}</button>}</div>
+      <div className="panel-top"><h2>{title}</h2>{action && write && <button onClick={onAction}>{action}</button>}</div>
       {children}
     </section>
   );

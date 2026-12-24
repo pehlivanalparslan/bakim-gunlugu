@@ -7,12 +7,14 @@ private let refreshTask = "org.bakimgunlugu.app.yenile"
 
 @main
 struct BakimGunluguApp: App {
+    @UIApplicationDelegateAdaptor private var shortcuts: ShortcutDelegate
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
         // iOS uygulamayı sensör için arka planda ekransız açtığında da çalışır.
         SensorWake.shared.start()
         RemoteUpdate.shared.start()
+        Reminders.shared.start()
     }
 
     var body: some Scene {
@@ -58,6 +60,7 @@ private struct RootView: View {
     @State private var tab: Tab
     @Environment(\.scenePhase) private var scenePhase
 
+    private struct CareKey: Equatable { let address: String?; let active: Bool }
     private struct RemoteKey: Equatable { let source: Int; let token: String?; let active: Bool }
 
     init() {
@@ -112,6 +115,26 @@ private struct RootView: View {
         // Kaynak değişince, telefonun bildirim anahtarı yenilenince ve uygulama öne gelince sunucu da güncellenir.
         .task(id: RemoteKey(source: live.connection, token: RemoteUpdate.shared.startToken, active: scenePhase == .active)) {
             if scenePhase == .active { await RemoteUpdate.shared.sync(live, day) }
+        }
+        // Başka cihazda yapılan değişiklik de hatırlatmalara yansısın diye uygulama her açıldığında Bakım bölümü okunur.
+        .task(id: CareKey(address: day.personal && !day.signedOut ? day.login?.address : nil, active: scenePhase == .active)) {
+            if Reminders.shared.on || OfflineCards.shared.on, scenePhase == .active, day.personal, !day.signedOut { await care.load() }
+        }
+        .task(id: care.view?.now) {
+            guard day.personal, let view = care.view else { return }
+            if let address = care.address { OfflineCards.shared.update(address, view) }
+            await Reminders.shared.update(view)
+        }
+        .onChange(of: day.login?.address) {
+            Reminders.shared.clear()
+            OfflineCards.shared.turnOff()
+        }
+        .onChange(of: OfflineCards.shared.asked, initial: true) {
+            if OfflineCards.shared.asked { tab = .care }
+            OfflineCards.shared.asked = false
+        }
+        .sheet(isPresented: Binding { OfflineCards.shared.opened != nil } set: { if !$0 { OfflineCards.shared.opened = nil } }) {
+            OfflineCardSheet()
         }
         .sheet(isPresented: Binding { day.connecting } set: { if !$0 { day.closeConnect() } }) {
             DiarySignIn(model: day, connecting: true)

@@ -48,7 +48,9 @@ class Diary {
 
     private List<Event> readSamples() throws IOException {
         try (var in = new ClassPathResource("sample-events.json").getInputStream()) {
-            return Arrays.asList(json.readValue(in, Event[].class));
+            var events = new ArrayList<>(Arrays.asList(json.readValue(in, Event[].class)));
+            events.addAll(SampleGlucose.meals());
+            return events;
         }
     }
 

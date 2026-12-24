@@ -10,11 +10,13 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.bakimgunlugu.CareModel.Card;
 import org.bakimgunlugu.CareModel.CardView;
 import org.bakimgunlugu.CareModel.CareRecord;
@@ -22,12 +24,17 @@ import org.bakimgunlugu.CareModel.CareView;
 import org.bakimgunlugu.CareModel.Checkup;
 import org.bakimgunlugu.CareModel.Device;
 import org.bakimgunlugu.CareModel.Ketone;
+import org.bakimgunlugu.CareModel.Reminder;
 import org.bakimgunlugu.CareModel.Site;
 import org.bakimgunlugu.CareModel.Supply;
 import org.bakimgunlugu.CareModel.Todo;
+import org.bakimgunlugu.CareSupplies.Move;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Bakım bölümü: cihaz değişimleri, malzeme, keton, egzersiz, kontroller ve acil durum kartı. */
@@ -47,10 +54,15 @@ class Care {
     private static final String CARD_ID = "card";
     private static final Duration SOON = Duration.ofHours(24);
     private static final Duration WATCH = Duration.ofHours(24);
+    /** Telefondaki kart kopyasının süresi. Uzaktan silinemeyen kopya sonsuza kadar açılmasın; iki haftalık geziye yetsin. */
+    private static final Duration OFFLINE = Duration.ofDays(14);
+    private static final Locale TURKISH = Locale.of("tr");
     private static final Duration KETONE_REPEAT = Duration.ofHours(2);
-    private static final int LOW_STOCK_DAYS = 14;
-    private static final int LOW_STOCK_COUNT = 2;
-    private static final int NOTICE_DAYS = 30;
+    private static final int LOW_STOCK_DAYS = CareSupplies.LOW_STOCK_DAYS;
+    private static final int NOTICE_DAYS = CareSupplies.NOTICE_DAYS;
+    private static final int LAST_NOTICE_DAYS = 7;
+
+    private static final Set<String> OWNER_KINDS = Set.of("note", "question", "sleep", "trip");
 
     private record Sample(Card card, List<CareRecord> records) {}
 
@@ -59,11 +71,13 @@ class Care {
     private final JsonMapper json;
     private final HealthFile health;
     private final Sample sample;
+    private final TransactionTemplate transaction;
 
-    Care(JdbcClient db, Seal seal, JsonMapper json, HealthFile health, Mode mode) throws IOException {
+    Care(JdbcClient db, Seal seal, JsonMapper json, HealthFile health, TransactionTemplate transaction, Mode mode) throws IOException {
         this.db = db;
         this.seal = seal;
         this.json = json;
+        this.transaction = transaction;
         this.health = health;
         sample = mode.personal() ? new Sample(null, List.of()) : readSample();
     }
@@ -75,15 +89,54 @@ class Care {
     }
 
     void save(UUID id, CareInput input) {
-        store(id.toString(), input.record(id.toString()));
+        var record = input.record(id.toString());
+        if (record.kind().equals("question") && Boolean.TRUE.equals(record.share())) {
+            var selected = records().stream().filter(VisitSummary::isSelectedQuestion).filter(r -> !r.id().equals(record.id())).count();
+            CareInput.require(selected < VisitSummary.QUESTIONS, "Randevu özetine en çok 3 soru seçilebilir; önce birinin seçimini kaldırın");
+        }
+        store(id.toString(), record);
     }
 
     void delete(UUID id) {
         db.sql("DELETE FROM sealed_care WHERE id = :id").param("id", id.toString()).update();
     }
 
-    void saveCard(Card card) {
-        store(CARD_ID, card);
+    void saveCard(Card card, Instant now) {
+        store(CARD_ID, card.savedAt(CareRules.iso(now)));
+    }
+
+    void move(UUID id, Move move, Instant now) {
+        move.check();
+        transaction.executeWithoutResult(status -> {
+            // Yanıtı kaybolan istek yinelendi: taşıma zaten yapılmıştır.
+            if (payload(move.newId().toString()).isPresent()) return;
+            var stored = payload(id.toString()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Malzeme kaydı yok"));
+            var record = open(id.toString(), stored, CareRecord.class);
+            CareInput.require(record.kind().equals("supply"), "Yalnız malzeme taşınabilir");
+            var remaining = CareSupplies.remaining(records()).get(record.id());
+            if (move.count() > remaining) throw new ResponseStatusException(HttpStatus.CONFLICT, "Bu yerde " + remaining + " adet kaldı");
+            var next = seal.close("care/" + id, json.writeValueAsBytes(CareSupplies.counted(record, record.count() - move.count())));
+            // İki kişi aynı kutuyu aynı anda taşırsa ikincisi eski sayıya göre yazamaz.
+            var changed = db.sql("UPDATE sealed_care SET payload = :next WHERE id = :id AND payload = :stored")
+                    .param("next", next).param("id", id.toString()).param("stored", stored).update();
+            if (changed != 1) throw new ResponseStatusException(HttpStatus.CONFLICT, "Stok bu sırada değişti");
+            var moved = move.newId().toString();
+            store(moved, CareSupplies.moved(record, moved, move, now));
+        });
+    }
+
+    private Optional<byte[]> payload(String id) {
+        return db.sql("SELECT payload FROM sealed_care WHERE id = :id").param("id", id).query((row, n) -> row.getBytes("payload")).optional();
+    }
+
+    private <T> T open(String id, byte[] payload, Class<T> type) {
+        return json.readValue(seal.open("care/" + id, payload), type);
+    }
+
+    List<CareRecord> records() {
+        var records = new ArrayList<>(sample.records());
+        records.addAll(read("id <> :card", CareRecord.class));
+        return records;
     }
 
     // Ek veri "care/" ile başlar: içerik günlük kayıtlarının tablosuna taşınamaz.
@@ -94,24 +147,39 @@ class Care {
 
     private <T> List<T> read(String where, Class<T> type) {
         return db.sql("SELECT id, payload FROM sealed_care WHERE " + where).param("card", CARD_ID)
-                .query((row, n) -> json.readValue(seal.open("care/" + row.getString("id"), row.getBytes("payload")), type)).list();
+                .query((row, n) -> open(row.getString("id"), row.getBytes("payload"), type)).list();
     }
 
     CareView view(Instant now) {
-        return view(now, true);
+        return view(records(), card(), health.todos(day(now), weight(card())), now);
     }
 
-    /** Yalnız kişiyle paylaşılanlar; belgelerden ve ölçümlerden gelen işler ayrı bir izne bağlıdır. */
+    /** Yapılacaklar ve hatırlatmalar da yalnız kişinin görebildiği kayıtlardan çıkar. */
     CareView view(Instant now, Person person) {
-        return view(now, person.may(Permission.HEALTH)).forPerson(person);
+        if (person.isOwner()) return view(now);
+        var card = card();
+        var records = records().stream().filter(r -> !OWNER_KINDS.contains(r.kind())).toList();
+        return view(records, person.may(Permission.CARD) ? card : null,
+                person.may(Permission.HEALTH) ? health.todos(day(now), weight(card)) : List.of(), now).forPerson(person);
     }
 
-    private CareView view(Instant now, boolean withHealth) {
-        var records = new ArrayList<>(sample.records());
-        records.addAll(read("id <> :card", CareRecord.class));
-        var card = read("id = :card", Card.class).stream().findFirst().orElse(sample.card());
-        var today = now.atOffset(CareRules.TURKEY).toLocalDate();
-        return view(records, card, withHealth ? health.todos(today, card == null ? null : card.weightKg()) : List.of(), now);
+    /** Not, soru, uyku ve seyahat kişiseldir; bakım izni olan kişi de göremez ve değiştiremez. */
+    void requireAccess(Person person, UUID id, String kind) {
+        if (person.isOwner()) return;
+        var stored = payload(id.toString()).map(p -> open(id.toString(), p, CareRecord.class).kind()).orElse(kind);
+        if (OWNER_KINDS.contains(kind) || OWNER_KINDS.contains(stored)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bu kaydı yalnız günlüğün sahibi değiştirebilir");
+    }
+
+    private Card card() {
+        return read("id = :card", Card.class).stream().findFirst().orElse(sample.card());
+    }
+
+    private static LocalDate day(Instant now) {
+        return now.atOffset(CareRules.TURKEY).toLocalDate();
+    }
+
+    private static BigDecimal weight(Card card) {
+        return card == null ? null : card.weightKg();
     }
 
     /** healthTodos: belgelerden ve sağlık verilerinden gelen işler. */
@@ -119,7 +187,8 @@ class Care {
         var records = all.stream().sorted(Comparator.comparing((CareRecord r) -> instant(r)).reversed().thenComparing(CareRecord::id)).toList();
         var today = now.atOffset(CareRules.TURKEY).toLocalDate();
         var devices = ITEMS.keySet().stream().map(item -> device(records, item, now)).toList();
-        var supplies = records.stream().filter(r -> r.kind().equals("supply")).map(r -> supply(records, r, today)).toList();
+        var supplies = CareSupplies.supplies(records, today);
+        var stocks = CareSupplies.stocks(records, supplies);
         var checkups = TESTS.keySet().stream().map(test -> checkup(records, test, today)).toList();
         var sites = SITES.stream().map(site -> new Site(site, records.stream().filter(r -> site.equals(r.site()))
                 .findFirst().map(CareRecord::at).orElse(null))).toList();
@@ -128,8 +197,15 @@ class Care {
         var watch = records.stream().filter(r -> r.kind().equals("exercise"))
                 .map(r -> instant(r).plus(Duration.ofMinutes(r.minutes())).plus(WATCH)).max(Comparator.naturalOrder())
                 .filter(until -> until.isAfter(now)).map(CareRules::iso).orElse(null);
-        return new CareView(CareRules.iso(now), todos(devices, supplies, checkups, ketone, watch, healthTodos), devices, sites, nextSite(sites, devices), supplies,
-                checkups, ketone, watch, new CardView(card, CareAdvice.card(card == null ? null : card.weightKg())), records, null);
+        var status = cardStatus(card, today);
+        return new CareView(CareRules.iso(now), todos(devices, supplies, checkups, ketone, watch, status, healthTodos), devices, sites, nextSite(sites, devices), supplies,
+                checkups, ketone, watch, new CardView(card, CareAdvice.card(card == null ? null : card.weightKg()), status, CareRules.iso(now.plus(OFFLINE))), records,
+                reminders(records, devices, supplies, checkups, ketone, card, now), stocks, Trips.view(records, supplies, today), null);
+    }
+
+    private static String cardStatus(Card card, LocalDate today) {
+        if (card == null || card.validUntil() == null) return "undated";
+        return card.validUntil().isBefore(today) ? "expired" : !card.validUntil().isAfter(today.plusDays(NOTICE_DAYS)) ? "soon" : "ok";
     }
 
     private static Device device(List<CareRecord> records, String item, Instant now) {
@@ -140,7 +216,7 @@ class Care {
         }).orElse(new Device(item, null, null, null, null, "unrecorded"));
     }
 
-    private static Optional<CareRecord> lastChange(List<CareRecord> records, String item) {
+    static Optional<CareRecord> lastChange(List<CareRecord> records, String item) {
         return records.stream().filter(r -> r.kind().equals("change") && item.equals(r.item())).findFirst();
     }
 
@@ -149,23 +225,6 @@ class Care {
         var inUse = devices.stream().map(Device::site).filter(Objects::nonNull).toList();
         return sites.stream().filter(s -> s.lastUsedAt() != null && !inUse.contains(s.site()))
                 .min(Comparator.comparing(s -> CareRules.instant(s.lastUsedAt()))).map(Site::site).orElse(null);
-    }
-
-    /** Sayımdan sonra kaydedilen her değişim stoktan bir adet düşer. */
-    private static Supply supply(List<CareRecord> records, CareRecord r, LocalDate today) {
-        var used = r.item() == null ? 0 : records.stream()
-                .filter(c -> c.kind().equals("change") && r.item().equals(c.item()) && instant(c).isAfter(instant(r))).count();
-        var remaining = (int) Math.max(0, r.count() - used);
-        var daysLeft = r.item() == null ? null : lastChange(records, r.item()).map(c -> remaining * c.lastsDays()).orElse(null);
-        var status = r.expires() != null && r.expires().isBefore(today) ? "expired"
-                : remaining == 0 ? "out"
-                : daysLeft != null ? daysLeft < LOW_STOCK_DAYS ? "low" : expiry(r, today)
-                : r.item() != null && remaining <= LOW_STOCK_COUNT ? "low" : expiry(r, today);
-        return new Supply(r.id(), r.name(), r.item(), remaining, daysLeft, r.expires(), status);
-    }
-
-    private static String expiry(CareRecord r, LocalDate today) {
-        return r.expires() != null && !r.expires().isAfter(today.plusDays(NOTICE_DAYS)) ? "expiring" : "ok";
     }
 
     private static Checkup checkup(List<CareRecord> records, String test, LocalDate today) {
@@ -184,7 +243,7 @@ class Care {
     }
 
     /** Önemliden önemsize, kısa ve kendi başına anlaşılır satırlar. */
-    private static List<Todo> todos(List<Device> devices, List<Supply> supplies, List<Checkup> checkups, Ketone ketone, String watch, List<Todo> health) {
+    private static List<Todo> todos(List<Device> devices, List<Supply> supplies, List<Checkup> checkups, Ketone ketone, String watch, String card, List<Todo> health) {
         var todos = new ArrayList<Todo>();
         if (ketone != null && !ketone.advice().level().equals("ok")) {
             todos.add(new Todo(ketone.advice().level(), "Keton " + number(ketone.ketoneMmolL()) + " mmol/L: " + ketone.advice().title()
@@ -198,8 +257,14 @@ class Care {
         for (var s : supplies) {
             switch (s.status()) {
                 case "expired" -> todos.add(new Todo("stop", s.name() + ": son kullanma tarihi geçti"));
-                case "out" -> todos.add(new Todo("stop", s.name() + ": bitti"));
-                case "low" -> todos.add(new Todo("caution", s.name() + ": " + s.remaining() + " adet kaldı"));
+                case "out" -> {
+                    var elsewhere = supplies.stream().filter(o -> s.item() != null && s.item().equals(o.item()) && o.remaining() > 0).toList();
+                    if (elsewhere.isEmpty()) todos.add(new Todo("stop", s.name() + ": bitti"));
+                    else if (s.place() != null && elsewhere.stream().noneMatch(o -> s.place().equals(o.place()))) {
+                        todos.add(new Todo("caution", s.name() + ": " + CareSupplies.PLACES.get(s.place()).toLowerCase(TURKISH) + " stoğu bitti"));
+                    }
+                }
+                case "low" -> todos.add(new Todo("caution", s.name() + ": " + CareSupplies.total(supplies, s) + " adet kaldı"));
                 case "expiring" -> todos.add(new Todo("caution", s.name() + ": son kullanma tarihi yaklaşıyor"));
                 default -> { }
             }
@@ -207,9 +272,68 @@ class Care {
         for (var c : checkups) {
             if (c.status().equals("due")) todos.add(new Todo("caution", TESTS.get(c.test()) + " kontrolünün zamanı geldi"));
         }
+        if (card.equals("expired")) todos.add(new Todo("stop", "Acil durum kartındaki planın süresi geçti; yeni planı alıp kartı güncelleyin"));
+        if (card.equals("soon")) todos.add(new Todo("caution", "Acil durum kartındaki planın süresi yaklaşıyor"));
         todos.addAll(health);
-        todos.sort(Comparator.comparing(t -> LEVELS.indexOf(t.level())));
-        return todos;
+        // Aynı malzemenin iki kutusu aynı satırı iki kez yazmasın.
+        return todos.stream().distinct().sorted(Comparator.comparing(t -> LEVELS.indexOf(t.level()))).toList();
+    }
+
+    /** Yalnız gelecektekiler, zaman sırasında. Zamanı geçen iş todos listesindedir. */
+    private static List<Reminder> reminders(List<CareRecord> records, List<Device> devices, List<Supply> supplies, List<Checkup> checkups, Ketone ketone,
+            Card card, Instant now) {
+        var result = new ArrayList<Reminder>();
+        // Keton gece de ölçülür; öbürleri gündüze alınır.
+        if (ketone != null && !ketone.advice().level().equals("ok")) {
+            result.add(new Reminder("ketone", CareRules.iso(CareRules.instant(ketone.at()).plus(KETONE_REPEAT)), "Ketonu yeniden ölçün",
+                    "Son ölçüm " + number(ketone.ketoneMmolL()) + " mmol/L idi, üzerinden 2 saat geçti. Şekere de bakın."));
+        }
+        for (var d : devices) {
+            if (d.dueAt() == null) continue;
+            result.add(new Reminder("device-" + d.item(), CareRules.iso(daytime(CareRules.instant(d.dueAt()))), ITEMS.get(d.item()) + " değişim zamanı",
+                    "Değiştirince Bakım bölümüne kaydedin."));
+        }
+        for (var s : supplies) {
+            // Aynı parçanın kutuları tek stoktur; bir kez hatırlatılır.
+            var first = supplies.stream().filter(o -> s.item() != null && s.item().equals(o.item())).findFirst();
+            if (first.isPresent() && first.get() == s) lowStockDay(records, s, CareSupplies.total(supplies, s)).ifPresent(day -> result.add(new Reminder("stock-" + s.recordId(), morning(day), s.name() + " azalıyor",
+                    "Kalan yaklaşık " + LOW_STOCK_DAYS + " günden az yetecek. Yenisini alın.")));
+            if (s.expires() == null || s.remaining() == 0) continue;
+            Stream.of(NOTICE_DAYS, LAST_NOTICE_DAYS).filter(days -> CareRules.instant(morning(s.expires().minusDays(days))).isAfter(now)).findFirst()
+                    .ifPresent(days -> result.add(new Reminder("expiry-" + s.recordId(), morning(s.expires().minusDays(days)), s.name() + " son kullanma tarihi",
+                            days + " gün sonra doluyor. Yenisini alın.")));
+        }
+        for (var c : checkups) {
+            if (c.next() == null) continue;
+            result.add(new Reminder("checkup-" + c.test(), morning(c.next().minusDays(LAST_NOTICE_DAYS)), TESTS.get(c.test()) + " kontrolü yaklaşıyor",
+                    LAST_NOTICE_DAYS + " gün sonra zamanı geliyor. Randevu alın."));
+        }
+        if (card != null && card.validUntil() != null) {
+            Stream.of(NOTICE_DAYS, LAST_NOTICE_DAYS).filter(days -> CareRules.instant(morning(card.validUntil().minusDays(days))).isAfter(now)).findFirst()
+                    .ifPresent(days -> result.add(new Reminder("card", morning(card.validUntil().minusDays(days)), "Acil durum kartını yenileyin",
+                            "Karttaki planın süresi " + days + " gün sonra doluyor.")));
+        }
+        return result.stream().filter(r -> CareRules.instant(r.at()).isAfter(now)).sorted(Comparator.comparing((Reminder r) -> CareRules.instant(r.at())).thenComparing(Reminder::id)).toList();
+    }
+
+    /** Değişimler zamanında yapılırsa kalan malzemenin iki haftadan azına ineceği gün. */
+    private static Optional<LocalDate> lowStockDay(List<CareRecord> records, Supply s, int total) {
+        return lastChange(records, s.item()).filter(c -> total * c.lastsDays() >= LOW_STOCK_DAYS).map(c -> {
+            var changes = total - (LOW_STOCK_DAYS - 1) / c.lastsDays();
+            return CareRules.day(c.at()).plusDays((long) changes * c.lastsDays());
+        });
+    }
+
+    /** 22:00 ile 08:00 arasına düşen iş, uykuya kalmadan önceki akşam 20:00'de hatırlatılır. */
+    private static Instant daytime(Instant due) {
+        var local = due.atOffset(CareRules.TURKEY);
+        if (local.getHour() >= 8 && local.getHour() < 22) return due;
+        var day = local.getHour() < 8 ? local.toLocalDate().minusDays(1) : local.toLocalDate();
+        return day.atTime(20, 0).toInstant(CareRules.TURKEY);
+    }
+
+    private static String morning(LocalDate day) {
+        return CareRules.iso(day.atTime(10, 0).toInstant(CareRules.TURKEY));
     }
 
     private static String number(BigDecimal value) {

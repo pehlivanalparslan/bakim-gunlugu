@@ -66,4 +66,35 @@ class AlertTest {
         assertFalse(AlertHistory().snoozed(AlertKind.VERY_LOW, now).after(AlertKind.LOW, 14))
         assertTrue(AlertHistory().snoozed(AlertKind.NO_DATA, now).after(AlertKind.LOW, 1))
     }
+
+    @Test fun `geç, gelecekteki, sırasız ve yinelenen ölçüm düşüyor uyarısı üretmez`() {
+        val falling = readings(120, 110, 100)
+        assertEquals(AlertKind.FALLING, kind(falling.shuffled(java.util.Random(1)) + falling))
+        assertEquals(AlertKind.FALLING, kind(readings(120, 110, 100, age = 10)))
+        assertNull(kind(readings(120, 110, 100, age = 11)))
+        assertNull(kind(readings(120, 110, 100, age = -3)))
+        // Geç gelen eski düşük değer, yeni ölçümün önüne geçmez.
+        assertNull(kind(readings(120, 121, 122) + readings(60, age = 20)))
+    }
+
+    @Test fun `kesinti yalnız yeni ölçümle biter, sonraki kesinti hemen uyarır`() {
+        assertFalse(dataIsBack(readings(120, age = 40), false, now))
+        assertFalse(dataIsBack(readings(120, age = 20), false, now))
+        assertFalse(dataIsBack(readings(120, age = -30), false, now))
+        assertFalse(dataIsBack(readings(120), true, now))
+        assertTrue(dataIsBack(readings(120), false, now))
+        val muted = AlertHistory().snoozed(AlertKind.NO_DATA, now).raised(AlertKind.LOW, now)
+        assertFalse(muted.allows(AlertKind.NO_DATA, now + Duration.ofMinutes(50)))
+        assertTrue(muted.dataBack().allows(AlertKind.NO_DATA, now + Duration.ofMinutes(50)))
+        assertFalse(muted.dataBack().allows(AlertKind.LOW, now + Duration.ofMinutes(5)))
+    }
+
+    @Test fun `aynı eski ölçüm yeniden gelince ulaşma anı değişmez`() {
+        val saved = SavedSource(NightscoutLogin("https://ornek.example", null)).received(readings(120).last(), now)
+        assertEquals(now.toEpochMilli(), saved.arrivedAt)
+        assertEquals(saved, saved.received(readings(120).last(), now.plusSeconds(600)))
+        assertEquals(saved, saved.received(readings(90, age = 9).last(), now.plusSeconds(600)))
+        val ahead = saved.received(readings(300, age = -60).last(), now)
+        assertEquals(110, ahead.received(readings(110).last(), now).last!!.mgdl)
+    }
 }

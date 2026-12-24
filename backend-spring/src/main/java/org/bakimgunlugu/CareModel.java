@@ -16,7 +16,8 @@ final class CareModel {
     record CareRecord(
             String id, String kind, String at, String item, Integer lastsDays, String site, BigDecimal ketoneMmolL,
             Boolean vomiting, String name, Integer minutes, String test, Integer everyMonths, BigDecimal valuePercent,
-            Integer count, LocalDate expires, Boolean editable) {}
+            Integer count, LocalDate expires, Boolean editable, String place, String text, Boolean share, LocalDate startsOn, LocalDate endsOn,
+            List<String> done) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Device(String item, String recordId, String changedAt, String dueAt, String site, String status) {}
@@ -25,7 +26,17 @@ final class CareModel {
     record Site(String site, String lastUsedAt) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Supply(String recordId, String name, String item, int remaining, Integer daysLeft, LocalDate expires, String status) {}
+    record Supply(String recordId, String name, String item, int remaining, Integer daysLeft, LocalDate expires, String status, String place) {}
+
+    /** Bir parçanın bütün yerlerdeki toplamı. finishFrom ve finishTo, yeterli değişim kaydı yoksa boştur; nedeni note içindedir. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Stock(String item, String name, int remaining, LocalDate finishFrom, LocalDate finishTo, String note) {}
+
+    /** need: gereken adet; bilinmiyorsa yoktur. inBag: çantadaki adet; yalnız stoğu izlenen parçada vardır. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record TripItem(String code, String text, Integer need, Integer inBag, boolean done) {}
+
+    record Trip(String recordId, String name, LocalDate startsOn, LocalDate endsOn, int days, List<TripItem> items) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Checkup(String test, int everyMonths, String recordId, LocalDate last, LocalDate next, BigDecimal valuePercent, String status) {}
@@ -35,22 +46,34 @@ final class CareModel {
 
     record Ketone(String recordId, String at, BigDecimal ketoneMmolL, boolean remeasureDue, Advice advice) {}
 
-    record Contact(String name, String phone) {}
+    /** role: responsible (sorumlu), backup (yedek) veya trained (eğitimli destek kişisi). */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Contact(String name, String phone, String role) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Card(String name, BigDecimal weightKg, String devices, String glucagon, String notes, List<Contact> contacts) {}
+    record Card(String name, BigDecimal weightKg, String devices, String glucagon, String notes, List<Contact> contacts,
+            String supplies, LocalDate approvedOn, String approvedBy, LocalDate validUntil, String updatedAt) {
+        Card savedAt(String time) {
+            return new Card(name, weightKg, devices, glucagon, notes, contacts, supplies, approvedOn, approvedBy, validUntil, time);
+        }
+    }
 
     record CardSection(String title, List<String> steps) {}
 
+    /** status: ok, soon, expired veya undated (geçerlilik tarihi yazılmadı). offlineUntil: telefondaki kopyanın açılabileceği son an. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record CardView(Card card, List<CardSection> sections) {}
+    record CardView(Card card, List<CardSection> sections, String status, String offlineUntil) {}
 
     record Todo(String level, String text) {}
+
+    /** Telefonun kuracağı bildirim. id aynı iş için değişmez; kayıt değişince yeni zamanı eskisinin yerine geçer. */
+    record Reminder(String id, String at, String title, String text) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record CareView(
             String now, List<Todo> todos, List<Device> devices, List<Site> sites, String nextSite, List<Supply> supplies,
-            List<Checkup> checkups, Ketone ketone, String lowWatchUntil, CardView card, List<CareRecord> records, List<String> hidden) {
+            List<Checkup> checkups, Ketone ketone, String lowWatchUntil, CardView card, List<CareRecord> records, List<Reminder> reminders,
+            List<Stock> stocks, List<Trip> trips, List<String> hidden) {
 
         /** Yalnız paylaşılan bölümler. hidden: care, card; hepsi paylaşılıyorsa yoktur. */
         CareView forPerson(Person person) {
@@ -58,9 +81,9 @@ final class CareModel {
             var showCard = person.may(Permission.CARD);
             if (care && showCard) return this;
             var hidden = Stream.of(care ? null : "care", showCard ? null : "card").filter(Objects::nonNull).toList();
-            var shownCard = showCard ? card : new CardView(null, List.of());
-            return care ? new CareView(now, todos, devices, sites, nextSite, supplies, checkups, ketone, lowWatchUntil, shownCard, records, hidden)
-                    : new CareView(now, List.of(), List.of(), List.of(), null, List.of(), List.of(), null, null, shownCard, List.of(), hidden);
+            var shownCard = showCard ? card : new CardView(null, List.of(), "undated", null);
+            return care ? new CareView(now, todos, devices, sites, nextSite, supplies, checkups, ketone, lowWatchUntil, shownCard, records, reminders, stocks, trips, hidden)
+                    : new CareView(now, List.of(), List.of(), List.of(), null, List.of(), List.of(), null, null, shownCard, List.of(), List.of(), List.of(), List.of(), hidden);
         }
     }
 }

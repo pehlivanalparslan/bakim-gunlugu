@@ -64,7 +64,7 @@ class CareTest {
     void changesAfterTheCountReduceStock() {
         var before = change("a", "set", "2026-12-01T10:00:00+03:00", 3, null);
         var after = change("b", "set", "2026-12-22T10:00:00+03:00", 3, null);
-        assertEquals(new Supply("s", "Set", "set", 9, 27, null, "ok"), view(before, after, supply(10, "set", null)).supplies().getFirst());
+        assertEquals(new Supply("s", "Set", "set", 9, 27, null, "ok", null), view(before, after, supply(10, "set", null)).supplies().getFirst());
         assertEquals("low", view(before, after, supply(5, "set", null)).supplies().getFirst().status());
         assertEquals("out", view(before, after, supply(1, "set", null)).supplies().getFirst().status());
         // Hiç değişim yazılmadıysa kaç gün yeteceği tahmin edilmez.
@@ -105,6 +105,42 @@ class CareTest {
         assertEquals(level.equals("stop"), !advice.title().equals("Başlanabilir"));
     }
 
+    private static String reminder(CareView view, String id) {
+        return view.reminders().stream().filter(r -> r.id().equals(id)).map(CareModel.Reminder::at).findFirst().orElse(null);
+    }
+
+    @Test
+    void remindersAreOnlyInTheFuture() {
+        assertEquals("2026-12-23T15:00:00+03:00", reminder(view(ketone("2026-12-23T13:00:00+03:00", "0.8")), "ketone"));
+        assertNull(reminder(view(ketone("2026-12-23T12:00:00+03:00", "0.8")), "ketone"));
+        assertNull(reminder(view(ketone("2026-12-23T13:00:00+03:00", "0.2")), "ketone"));
+        assertEquals("2026-12-25T10:00:00+03:00", reminder(view(change("a", "set", "2026-12-22T10:00:00+03:00", 3, null)), "device-set"));
+        assertNull(reminder(view(change("a", "set", "2026-12-19T10:00:00+03:00", 3, null)), "device-set"));
+    }
+
+    /** Gece değişmesi gereken set için uykudan uyandırılmaz; süre dolmadan akşam hatırlatılır. */
+    @ParameterizedTest
+    @CsvSource({"02:00,2026-12-24T20:00", "07:59,2026-12-24T20:00", "08:00,2026-12-25T08:00", "21:59,2026-12-25T21:59"})
+    void nightChangeIsRemindedInTheEvening(String time, String expected) {
+        assertEquals(expected + ":00+03:00", reminder(view(change("a", "set", "2026-12-22T" + time + ":00+03:00", 3, null)), "device-set"));
+    }
+
+    @Test
+    void stockReminderIsTheDayStatusBecomesLow() {
+        var change = change("b", "set", "2026-12-22T10:00:00+03:00", 3, null);
+        var at = reminder(view(change, supply(10, "set", null)), "stock-s");
+        // 9 set kaldı, 27 gün yeter; 13 güne indiği ilk gün.
+        assertEquals("2027-01-06T10:00:00+03:00", at);
+        assertNull(reminder(view(change, supply(3, "set", null)), "stock-s"));
+        assertNull(reminder(view(supply(10, "set", null)), "stock-s"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(nullValues = "-", value = {"2027-03-01,2027-01-30", "2027-01-10,2027-01-03", "2026-12-25,-"})
+    void expiryIsRemindedTwice(String expires, String day) {
+        assertEquals(day == null ? null : day + "T10:00:00+03:00", reminder(view(supply(1, null, expires)), "expiry-s"));
+    }
+
     @Test
     void cardUsesWeightOnlyWhenKnown() {
         assertTrue(CareAdvice.card(new BigDecimal("30")).getFirst().steps().getFirst().startsWith("9 gram hızlı şeker verin"));
@@ -113,7 +149,7 @@ class CareTest {
 
     @Test
     void lateLowWatchLastsOneDayAfterExercise() {
-        var exercise = new CareRecord("e", "exercise", "2026-12-22T13:30:00+03:00", null, null, null, null, null, "Koşu", 31, null, null, null, null, null, null);
+        var exercise = new CareRecord("e", "exercise", "2026-12-22T13:30:00+03:00", null, null, null, null, null, "Koşu", 31, null, null, null, null, null, null, null, null, null, null, null, null);
         assertEquals("2026-12-23T14:01:00+03:00", view(exercise).lowWatchUntil());
     }
 
@@ -172,16 +208,16 @@ class CareTest {
     }
 
     private static CareRecord change(String id, String item, String at, int days, String site) {
-        return new CareRecord(id, "change", at, item, days, site, null, null, null, null, null, null, null, null, null, null);
+        return new CareRecord(id, "change", at, item, days, site, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     private static CareRecord supply(int count, String item, String expires) {
         return new CareRecord("s", "supply", "2026-12-15T10:00:00+03:00", item, null, null, null, null, "Set", null, null, null, null, count,
-                expires == null ? null : LocalDate.parse(expires), null);
+                expires == null ? null : LocalDate.parse(expires), null, null, null, null, null, null, null);
     }
 
     private static CareRecord ketone(String at, String value) {
-        return new CareRecord("k", "ketone", at, null, null, null, new BigDecimal(value), null, null, null, null, null, null, null, null, null);
+        return new CareRecord("k", "ketone", at, null, null, null, new BigDecimal(value), null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     private ConfigurableApplicationContext start() {

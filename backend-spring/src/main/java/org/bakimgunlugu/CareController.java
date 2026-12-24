@@ -8,6 +8,7 @@ import org.bakimgunlugu.CareInput.ExerciseCheck;
 import org.bakimgunlugu.CareModel.Advice;
 import org.bakimgunlugu.CareModel.Card;
 import org.bakimgunlugu.CareModel.CareView;
+import org.bakimgunlugu.CareSupplies.Move;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -39,22 +40,32 @@ class CareController {
     /** Kimliği istemci üretir: yanıtı kaybolan istek yinelenince ikinci bir kayıt oluşmaz. */
     @PutMapping(path = "/records/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void save(@PathVariable("id") UUID id, @RequestBody CareInput input) {
+    void save(@PathVariable("id") UUID id, @RequestBody CareInput input, Person person) {
         input.check(now());
+        care.requireAccess(person, id, input.kind());
         care.save(id, input);
     }
 
     @DeleteMapping("/records/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void delete(@PathVariable("id") UUID id) {
+    void delete(@PathVariable("id") UUID id, Person person) {
+        care.requireAccess(person, id, "");
         care.delete(id);
+    }
+
+    /** Bir kutunun bir bölümünü başka yere taşır. Aynı istek yinelenirse ikinci kez taşınmaz. */
+    @PostMapping(path = "/supplies/{id}/move", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void move(@PathVariable("id") UUID id, @RequestBody Move move) {
+        care.move(id, move, now());
     }
 
     @PutMapping(path = "/card", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void saveCard(@RequestBody Card card) {
-        CareInput.check(card);
-        care.saveCard(card);
+        var now = now();
+        CareInput.check(card, now.atOffset(CareRules.TURKEY).toLocalDate());
+        care.saveCard(card, now);
     }
 
     /** Hiçbir şey saklamaz. Değerler adreste görünmesin diye POST'tur. */
