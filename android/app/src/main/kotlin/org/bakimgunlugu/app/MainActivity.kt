@@ -190,6 +190,7 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
             tab = Tab.DAILY
         } else {
             tasks.leave()
+            news.leave()
             if (choice.measure != null) health.startMeasure(choice.measure) else choice.care?.let(care::start)
             tab = Tab.CARE
         }
@@ -222,8 +223,9 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
                 Spot.PREVIOUS -> open(Tab.DAILY, diary.may("history")) { sharing.leave(); diary.step(-1) }
                 Spot.NEXT -> open(Tab.DAILY, diary.may("history")) { sharing.leave(); diary.step(1) }
                 Spot.REPORT -> open(Tab.REPORT)
-                Spot.CARE -> open(Tab.CARE) { tasks.leave() }
+                Spot.CARE -> open(Tab.CARE) { tasks.leave(); news.leave() }
                 Spot.TASKS -> open(Tab.CARE, diary.may("tasks")) { tasks.open() }
+                Spot.NEWS -> open(Tab.CARE) { tasks.leave(); news.open() }
                 Spot.SHARING -> open(Tab.DAILY, diary.may("sharing") && diary.me != null) { sharing.open() }
                 Spot.SETTINGS -> { settings = true; null }
             }

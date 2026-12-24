@@ -19,6 +19,7 @@ struct DiarySignIn: View {
     @State private var invite = ""
     @State private var visible = false
     @State private var keep = false
+    @State private var settings = false
     @FocusState private var focus: Field?
 
     private enum Field { case address, code, name, invite, password }
@@ -41,7 +42,13 @@ struct DiarySignIn: View {
                 } else if let closeForm {
                     SheetHeader(title: tr("Giriş"), closeLabel: tr("Vazgeç"), close: closeForm)
                 } else {
-                    Text(tr("Giriş")).type(.title).accessibilityAddTraits(.isHeader).padding(.horizontal, 20).padding(.top, 20)
+                    // Yazıyı büyütmek için önce giriş gerekmesin.
+                    ViewThatFits(in: .horizontal) {
+                        HStack { title; Spacer(minLength: 8); settingsButton }
+                        VStack(alignment: .leading) { title; settingsButton }
+                    }
+                    .padding(.horizontal, 20).padding(.top, 20)
+                    .sheet(isPresented: $settings) { SettingsSheet { settings = false } }
                 }
                 VStack(alignment: .leading, spacing: 18) {
                     if connecting { connection } else if let login = model.login { saved(login) }
@@ -67,6 +74,9 @@ struct DiarySignIn: View {
         .disabled(model.busy)
         .interactiveDismissDisabled(model.busy || model.draft != nil)
     }
+
+    private var title: some View { Text(tr("Giriş")).type(.title).accessibilityAddTraits(.isHeader) }
+    private var settingsButton: some View { ToolButton(symbol: "slider.horizontal.3", title: tr("Ayarlar")) { settings = true } }
 
     @ViewBuilder
     private func saved(_ login: DiaryLogin) -> some View {

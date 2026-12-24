@@ -17,7 +17,7 @@ public struct SpokenEntry: Equatable, Sendable {
 
 public enum VoiceCommand: Equatable, Sendable {
     public enum Question: String, Sendable { case glucose, insulin, carbs, now }
-    public enum Place: String, Sendable { case live, diary, report, care, tasks, sharing, settings, today, previous, next }
+    public enum Place: String, Sendable { case live, diary, report, care, tasks, news, sharing, settings, today, previous, next }
     public enum Refusal: String, Sendable { case two, notDone, basal, pump }
 
     case entry(SpokenEntry)
@@ -225,7 +225,7 @@ private let addWords: [(Pattern, AddKind)] = [
     (Pattern("^tansiyon"), .pressure), (Pattern("^(hba|hemoglobin|a1c)"), .hba1c),
 ]
 private let goWords: [(Pattern, VoiceCommand.Place)] = [
-    (Pattern("^rapor"), .report), (Pattern("^(bakım|acil|kart)"), .care), (Pattern("^görev"), .tasks), (Pattern("^paylaş"), .sharing),
+    (Pattern("^rapor"), .report), (Pattern("^(bakım|acil|kart)"), .care), (Pattern("^görev"), .tasks), (Pattern("^haber"), .news), (Pattern("^paylaş"), .sharing),
     (Pattern("^(ayar|erişilebilir)"), .settings), (Pattern("^canlı"), .live), (Pattern("^günlü[kğ]"), .diary),
     (Pattern("^(dün|dünü|dünkü|önceki)$"), .previous), (Pattern("^sonraki$"), .next), (Pattern("^bugün"), .today),
 ]

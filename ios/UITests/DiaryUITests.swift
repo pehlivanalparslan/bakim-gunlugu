@@ -50,10 +50,13 @@ final class DiaryUITests: XCTestCase {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: start))
                 .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: end)))
         }
+        // Üstte sabit araç çubuğu varsa alan onun altında kalmamalı.
+        let settings = app.buttons["Ayarlar"].firstMatch
         for _ in 0..<12 {
+            let top = settings.exists && settings.isHittable && settings.frame.maxY < 140 ? settings.frame.maxY : 56
             if element.frame.maxY > submit.frame.minY - 16 {
                 drag(from: 0.36, to: 0.2)
-            } else if element.frame.minY < 56 {
+            } else if element.frame.minY < top {
                 // Fazla kayıp formun üst kenarının dışında kaldı; orada dokunulamaz.
                 drag(from: 0.2, to: 0.3)
             } else {
@@ -442,6 +445,8 @@ final class DiaryUITests: XCTestCase {
 
         tap(app.buttons["Çıkış yap"])
         XCTAssertTrue(app.buttons["Davet kodum var"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Ayarlar"].isHittable, "Girişten önce ayarlara ulaşılamıyor")
+        XCTAssertFalse(app.buttons["Sesli komut"].exists)
         raiseAboveSubmit(app.buttons["Davet kodum var"])
         app.buttons["Davet kodum var"].tap()
         write(invite, in: app.textFields["Davet kodu"])
