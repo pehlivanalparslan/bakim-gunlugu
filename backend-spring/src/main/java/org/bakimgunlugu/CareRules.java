@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import org.bakimgunlugu.Model.Event;
 import org.bakimgunlugu.Model.Gap;
@@ -74,8 +75,14 @@ public final class CareRules {
         }
         for (var g : groups) result.add(g.size() == 1 ? g.getFirst() : merge(g));
         markPossibleDuplicates(result, confirmed);
-        result.sort(comparing((Event e) -> instant(e.effectiveAt())).thenComparing(Event::id));
+        result.sort(byTime(Event::effectiveAt).thenComparing(Event::id));
         return result;
+    }
+
+    /** Sıralama her karşılaştırmada zamanı yeniden okumasın; aylarca kayıtta sürenin çoğu buna gidiyordu. */
+    private static Comparator<Event> byTime(Function<Event, String> field) {
+        var read = new HashMap<String, Instant>();
+        return comparing(e -> read.computeIfAbsent(field.apply(e), CareRules::instant));
     }
 
     private static boolean matches(Event a, Event b) {
@@ -89,7 +96,7 @@ public final class CareRules {
      */
     private static void markPossibleDuplicates(List<Event> events, List<SeparateDoses> confirmed) {
         var delivered = events.stream().filter(CareRules::isDelivered)
-                .sorted(comparing(CareRules::sourceRank).thenComparing((Event e) -> instant(e.receivedAt())).thenComparing(Event::id))
+                .sorted(comparing(CareRules::sourceRank).thenComparing(byTime(Event::receivedAt)).thenComparing(Event::id))
                 .toList();
         var position = new IdentityHashMap<Event, Integer>();
         for (var i = 0; i < events.size(); i++) position.put(events.get(i), i);

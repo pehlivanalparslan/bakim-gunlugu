@@ -18,7 +18,13 @@ struct EntryForm: View {
     private var draft: EntryDraft { model.draft ?? opened }
 
     var body: some View {
-        if model.signedOut { DiarySignIn(model: model) } else { form }
+        if model.signedOut {
+            DiarySignIn(model: model)
+        } else if let meal = model.meal {
+            MealScreen(model: model, meal: meal)
+        } else {
+            form
+        }
     }
 
     private var form: some View {
@@ -59,11 +65,32 @@ struct EntryForm: View {
         }
     }
 
+    private var carbs: Binding<String> {
+        Binding { draft.carbs } set: {
+            var next = draft
+            next.write(carbs: $0)
+            model.change(next)
+        }
+    }
+
     @ViewBuilder
     private var fields: some View {
         switch draft.type {
         case .meal:
-            amount("Karbonhidrat", "gram", binding(\.carbs), Palette.meal, "Bilmiyorsanız boş bırakın. Sıfır değil, \"bilinmiyor\" yazılır.")
+            amount("Karbonhidrat", "gram", carbs, Palette.meal, "Bilmiyorsanız boş bırakın. Sıfır değil, \"bilinmiyor\" yazılır.")
+            if let estimate = draft.estimate {
+                Notice {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if draft.testEstimate { Text("Test verisi, gerçek öğün değil.").fontWeight(.semibold) }
+                        Text("Tahmin yazıldı: \(estimate.range) g arası olabilir. Kaydetmeden önce kontrol edip düzeltin.")
+                    }
+                }
+            }
+            Button("Karbonhidratı tahmin et") {
+                focus = nil
+                Task { await model.openMeal() }
+            }
+            .buttonStyle(SecondaryButtonStyle())
             InputField(label: "Ne yendi?", focused: focus == .name) {
                 TextField("Ne yendi?", text: Binding { draft.mealName } set: { binding(\.mealName).wrappedValue = String($0.prefix(100)) },
                           prompt: Text(verbatim: ""))

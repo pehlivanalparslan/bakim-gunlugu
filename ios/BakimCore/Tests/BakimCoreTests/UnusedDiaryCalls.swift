@@ -1,3 +1,4 @@
+import Foundation
 @testable import BakimCore
 
 private let unexpected = DiaryError("Beklenmeyen çağrı")
@@ -16,4 +17,6 @@ extension Diary {
     func deleteCare(id: String) async throws { throw unexpected }
     func saveCard(_ card: CareCard) async throws { throw unexpected }
     func checkExercise(_ check: ExerciseCheck) async throws -> CareAdvice { throw unexpected }
+    func foods() async throws -> FoodTable { throw unexpected }
+    func readPhoto(_ jpeg: Data) async throws -> PhotoResult { throw unexpected }
 }

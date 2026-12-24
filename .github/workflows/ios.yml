@@ -19,7 +19,7 @@ jobs:
   build:
     # Apple işlemcili ücretsiz Mac'ler sırada bekleyip iptal oluyor; Intel olanlar hemen açılıyor.
     runs-on: macos-15-intel
-    timeout-minutes: 80
+    timeout-minutes: 120
     # Testlerin hepsi tek Mac'te süreyi aşıyordu; kişisel günlük testleri ayrı Mac'te çalışır.
     strategy:
       fail-fast: false
@@ -27,7 +27,7 @@ jobs:
         include:
           - part: gunluk
             tests: -only-testing:BakimGunluguUITests/DiaryUITests
-            shots: gunluk-baglan kayit-formu kisisel-gunluk gunluge-kaydet aktarilan-insulin doz ayarlar
+            shots: gunluk-baglan kayit-formu kisisel-gunluk gunluge-kaydet aktarilan-insulin doz ayarlar tahmin tahmin-form
           - part: diger
             tests: -skip-testing:BakimGunluguUITests/DiaryUITests
             shots: canli libre insulin-ozet insulin-liste kilit kilit-sonra disarida disarida-cizim disarida-koyu kaynak guncel-degil gunluk-bugun gunluk-dun gunluk-insulin gunluk-kayitlar olasi-kopya rapor rapor-grafik bakim bakim-degisim bakim-egzersiz
@@ -84,9 +84,11 @@ jobs:
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           set -o pipefail
+          # Takılan test işin süresini bitirmesin, hangisinin takıldığı görünsün.
           xcodebuild -project BakimGunlugu.xcodeproj -scheme BakimGunlugu \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 1200 \
             -destination "id=$UDID" -derivedDataPath build-test ${{ matrix.tests }} -resultBundlePath ../uitest.xcresult test 2>&1 | tee ../uitest.log \
-            | grep -E "Test Case|error:|Executed|\*\* TEST" || { grep -E "error|failed" ../uitest.log | tail -40; exit 1; }
+            | grep --line-buffered -E "Test Case|error:|Executed|\*\* TEST" || { grep -E "error|failed" ../uitest.log | tail -40; exit 1; }
           xcrun simctl shutdown "$UDID" || true
       - name: Başarısız testlerin ekranlarını günlüğe yaz
         if: failure()

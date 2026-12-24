@@ -26,6 +26,9 @@ public protocol Diary: Sendable {
     func saveDoseSettings(_ settings: DoseSettings) async throws
     /// Sunucuda kayıt oluşturmaz.
     func now(_ question: NowQuestion) async throws -> NowAdvice
+    func foods() async throws -> FoodTable
+    /// Sunucu fotoğrafı ve sonucu saklamaz.
+    func readPhoto(_ jpeg: Data) async throws -> PhotoResult
     func care() async throws -> CareView
     func saveCare(id: String, _ record: CareRecord) async throws
     func deleteCare(id: String) async throws
@@ -89,7 +92,6 @@ public final class DiaryClient: Diary {
         // Oturum çerezi ve kayıtlar yalnız bellektedir.
         let configuration = URLSessionConfiguration.ephemeral
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        configuration.timeoutIntervalForRequest = 10
         // Adres yerel ağdadır; telefonun vekil sunucusu kullanılmaz.
         configuration.connectionProxyDictionary = [:]
         session = URLSession(configuration: configuration, delegate: OnlyThisServer(code: code), delegateQueue: nil)
@@ -196,6 +198,22 @@ public final class DiaryClient: Diary {
         return try decode(reply.body)
     }
 
+    public func foods() async throws -> FoodTable {
+        let reply = try await send("GET", ["foods"])
+        // Yeni sürüm telefonun eski sunucuya bağlanması.
+        if reply.status == 404 { throw DiaryError("Bilgisayardaki sunucu eski sürüm; karbonhidrat tahmini için güncelleyin.") }
+        guard reply.status == 200 else { throw failure(reply) }
+        return try decode(reply.body)
+    }
+
+    public func readPhoto(_ jpeg: Data) async throws -> PhotoResult {
+        let failed = "Fotoğraf incelenemedi. Yeniden deneyin veya yiyecekleri listeden seçin."
+        // Gerçek servis bir dakikadan uzun sürebilir.
+        let reply = try await send("POST", ["meal-photo"], body: jpeg, type: "image/jpeg", offline: failed, timeout: 130)
+        guard reply.status == 200 else { throw failure(reply, failed) }
+        return try decode(reply.body)
+    }
+
     private static let unexpected = "Sunucu beklenmeyen bir yanıt verdi."
     private static let offline = "Sunucuya ulaşılamadı. Bilgisayarda sunucunun çalıştığını, telefonun aynı ağa bağlı olduğunu ve telefonun Ayarlar bölümünde Bakım Günlüğü için Yerel Ağ izninin açık olduğunu kontrol edin."
     private static let wrongServer = "Güvenlik kodu bu adresteki sunucuyla uyuşmuyor. Şifreniz gönderilmedi. Adresi ve kodu bilgisayarda yazan ile karşılaştırın."
@@ -212,16 +230,16 @@ public final class DiaryClient: Diary {
 
     private var cookies: [HTTPCookie] { session.configuration.httpCookieStorage?.cookies(for: baseURL) ?? [] }
 
-    func send(_ method: String, _ path: [String], body: Data? = nil,
-              offline: String = offline) async throws -> (status: Int, body: Data) {
+    func send(_ method: String, _ path: [String], body: Data? = nil, type: String = "application/json",
+              offline: String = offline, timeout: TimeInterval = 10) async throws -> (status: Int, body: Data) {
         let url = path.reduce(baseURL.appending(path: "api/v1")) { $0.appending(component: $1) }
-        var request = URLRequest(url: url)
+        var request = URLRequest(url: url, timeoutInterval: timeout)
         request.httpMethod = method
         if let token = cookies.first(where: { $0.name == "XSRF-TOKEN" })?.value.removingPercentEncoding {
             request.setValue(token, forHTTPHeaderField: "X-XSRF-TOKEN")
         }
         if let body {
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue(type, forHTTPHeaderField: "Content-Type")
             request.httpBody = body
         }
         do {

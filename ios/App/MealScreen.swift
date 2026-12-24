@@ -1,0 +1,253 @@
+import BakimCore
+import ImageIO
+import PhotosUI
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Fotoğraftan veya listeden karbonhidrat tahmini. Kayıt eklemez; sonucu forma yazar.
+struct MealScreen: View {
+    let model: DayModel
+    let meal: MealEstimate
+    @State private var query = ""
+    @State private var gallery: PhotosPickerItem?
+    @State private var camera = false
+    @FocusState private var focus: Field?
+
+    private enum Field: Hashable { case amount(Int), search }
+
+    var body: some View {
+        Page {
+            VStack(alignment: .leading, spacing: 20) {
+                SheetHeader(title: "Karbonhidrat tahmini", closeLabel: "Forma dön") { model.closeMeal() }
+                VStack(alignment: .leading, spacing: 16) {
+                    if meal.table.photo != .none { photo }
+                    if meal.test {
+                        Notice {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Test verisi.").fontWeight(.semibold)
+                                Text("Fotoğraf sonucu uydurmadır, fotoğrafınıza bakılmadı. Bu sayıyla insülin yapmayın.")
+                            }
+                        }
+                    }
+                    ForEach(Array(meal.picks.enumerated()), id: \.offset) { index, pick in card(pick, index) }
+                    search
+                    if !meal.picks.isEmpty {
+                        note("Yağ, sos ve tarif farkı fotoğrafta görünmez. Mutfak terazisiyle tartmak aralığı en çok daraltan adımdır. Buradan insülin dozu hesaplanmaz.")
+                    }
+                }
+                .padding(.horizontal, 20)
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                if let total = meal.total {
+                    Text("≈ \(total.amount) g, \(total.range) g arası olabilir")
+                        .type(.section)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 20)
+                        .padding(.top, 12)
+                        .frame(maxWidth: .infinity)
+                        .background(Palette.background)
+                }
+                SubmitBar(title: "Tahmini forma yaz", message: model.message, enabled: meal.total != nil) {
+                    focus = nil
+                    model.useMeal()
+                }
+            }
+        }
+        .disabled(model.busy)
+        .interactiveDismissDisabled()
+        .fullScreenCover(isPresented: $camera) {
+            CameraView { image in
+                camera = false
+                guard let image else { return }
+                read { image.jpegData(compressionQuality: 0.95) }
+            }
+            .ignoresSafeArea()
+        }
+        .onChange(of: gallery) { _, item in
+            guard let item else { return }
+            // Aynı fotoğraf yeniden seçilebilsin.
+            gallery = nil
+            read { try? await item.loadTransferable(type: Data.self) }
+        }
+    }
+
+    private func read(_ load: @escaping @MainActor () async -> Data?) {
+        Task {
+            await model.readPhoto {
+                guard let data = await load() else { return nil }
+                return await Task.detached { smallJpeg(data) }.value
+            }
+        }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).type(.secondary).foregroundStyle(Palette.textMuted)
+    }
+
+    // MARK: Fotoğraf
+
+    @ViewBuilder
+    private var photo: some View {
+        // Simülatörde ve bazı iPad'lerde kamera yoktur.
+        if UIImagePickerController.isSourceTypeAvailable(.camera) {
+            Button(model.busy ? "Fotoğraf inceleniyor…" : "Fotoğraf çek") {
+                focus = nil
+                camera = true
+            }
+            .buttonStyle(PrimaryButtonStyle())
+        }
+        PhotosPicker(selection: $gallery, matching: .images) { Text("Galeriden seç") }
+            .buttonStyle(SecondaryButtonStyle())
+        note((meal.table.photo == .test
+              ? "Fotoğraf tanıma servisi henüz bağlı değil; fotoğrafa bakılmaz, uydurma test sonucu gelir."
+              : "Fotoğraf incelenmek için Anthropic'in Claude servisine gönderilir; günlükte saklanmaz.")
+             + " Tabağın tamamını, yanında çatal veya kaşıkla çekin.")
+        if let image = meal.photo.flatMap(UIImage.init(data:)) {
+            Color.clear
+                .frame(height: 220)
+                .overlay { Image(uiImage: image).resizable().scaledToFill() }
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay { if model.busy { ProgressView().controlSize(.large) } }
+                .accessibilityElement()
+                .accessibilityLabel("Seçilen öğün fotoğrafı")
+        }
+    }
+
+    // MARK: Yiyecekler
+
+    private func card(_ pick: FoodPick, _ index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                Text(pick.name).sectionTitle()
+                Spacer(minLength: 0)
+                SquareButton(symbol: "xmark", label: "\(pick.name): çıkar") {
+                    focus = nil
+                    var next = meal.picks
+                    next.remove(at: index)
+                    model.change(picks: next)
+                }
+            }
+            InputField(label: "Miktar", focused: focus == .amount(index)) {
+                TextField("Miktar", text: Binding { pick.amount } set: { text in change(index) { $0.amount = text } }, prompt: Text(verbatim: ""))
+                    .keyboardType(.decimalPad)
+                    .focused($focus, equals: .amount(index))
+                    .accessibilityLabel("\(pick.name): miktar")
+            }
+            Menu {
+                ForEach(pick.units, id: \.self) { unit in
+                    Button(unit.label) { change(index) { $0.change(to: unit) } }
+                }
+            } label: {
+                HStack {
+                    Text(pick.unit.label).multilineTextAlignment(.leading)
+                    Spacer()
+                    Image(systemName: "chevron.up.chevron.down").foregroundStyle(Palette.textMuted).accessibilityHidden(true)
+                }
+                .type(.bodyStrong)
+                .foregroundStyle(Palette.text)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 52)
+                .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.textMuted) }
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel("\(pick.name): birim, \(pick.unit.label)")
+            note(pick.estimate(meal.table).map { "\($0.amount) g karbonhidrat (\($0.range) g)" } ?? "Miktarı sayı olarak yazın.")
+        }
+        .card()
+    }
+
+    /// Kart ekrandan kalkarken klavye alana son kez yazabilir.
+    private func change(_ index: Int, _ edit: (inout FoodPick) -> Void) {
+        var next = model.meal?.picks ?? []
+        guard next.indices.contains(index) else { return }
+        edit(&next[index])
+        model.change(picks: next)
+    }
+
+    @ViewBuilder
+    private var search: some View {
+        InputField(label: "Listeden yiyecek ekle", focused: focus == .search) {
+            TextField("Listeden yiyecek ekle", text: $query, prompt: Text("Örneğin pilav"))
+                .accessibilityLabel("Listeden yiyecek ekle")
+                .autocorrectionDisabled()
+                .submitLabel(.done)
+                .focused($focus, equals: .search)
+        }
+        if !query.trimmingCharacters(in: .whitespaces).isEmpty {
+            let found = meal.table.search(query)
+            if found.isEmpty {
+                note("Listede yok. Karbonhidratı paketinden veya bir besin tablosundan forma yazabilirsiniz.")
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(found, id: \.id) { food in
+                        Button {
+                            model.change(picks: meal.picks + [FoodPick(food)])
+                            query = ""
+                            focus = nil
+                        } label: {
+                            HStack {
+                                Text(food.name).multilineTextAlignment(.leading)
+                                Spacer()
+                                Image(systemName: "plus").foregroundStyle(Palette.accent).accessibilityHidden(true)
+                            }
+                            .type(.bodyStrong)
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 52)
+                            .contentShape(Rectangle())
+                            .rowLine()
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(food.name): ekle")
+                    }
+                }
+                .rowCard()
+            }
+        }
+    }
+}
+
+/// Sistemin kamera ekranı; vazgeçilirse nil verir.
+private struct CameraView: UIViewControllerRepresentable {
+    let done: (UIImage?) -> Void
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ picker: UIImagePickerController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(done: done) }
+
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let done: (UIImage?) -> Void
+
+        init(done: @escaping (UIImage?) -> Void) { self.done = done }
+
+        func imagePickerController(_ picker: UIImagePickerController,
+                                   didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            done(info[.originalImage] as? UIImage)
+        }
+
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { done(nil) }
+    }
+}
+
+/// Uzun kenarı 1280 piksele küçültür ve yeniden JPEG yapar; konum gibi fotoğraf bilgileri böylece sunucuya gitmez. Açılamazsa nil.
+private func smallJpeg(_ data: Data) -> Data? {
+    let options: [CFString: Any] = [
+        kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+        kCGImageSourceThumbnailMaxPixelSize: 1280,
+    ]
+    let out = NSMutableData()
+    guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+          let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
+          let target = CGImageDestinationCreateWithData(out, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+    CGImageDestinationAddImage(target, image, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+    return CGImageDestinationFinalize(target) ? out as Data : nil
+}
