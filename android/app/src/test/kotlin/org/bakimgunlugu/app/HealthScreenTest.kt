@@ -1,5 +1,7 @@
 package org.bakimgunlugu.app
 
+import org.bakimgunlugu.core.Me
+import androidx.compose.ui.test.assertCountEquals
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
@@ -55,10 +57,12 @@ class HealthScreenTest {
     private val imports = mutableListOf<HealthImport>()
     private var fileProblem: DiaryException? = null
     private var view = sampleHealth
+    private var me: Me? = null
     private lateinit var health: HealthViewModel
 
     private inner class Fake : FakeDiary() {
         var signedOut = false
+        override fun me() = this@HealthScreenTest.me
         override fun signIn(password: String) { signedOut = false }
         override fun day(day: String) = expected("2026-12-23").also { check() }
         override fun care() = parseCare(File("../../contract/expected/care.json").readText()).also { check() }
@@ -191,6 +195,34 @@ class HealthScreenTest {
         assertTrue(documents.isEmpty())
         click("Kaydet")
         assertEquals(PDF, requests.single().substringAfter(' '))
+    }
+
+    private fun member(vararg permissions: String) {
+        me = Me("x", "Amca", "Ebeveyn", false, permissions.toList())
+        store.save(DiaryLogin("192.168.1.20:8443", "ABCDEFGHJKLMNP23", name = "Amca"))
+    }
+
+    @Test fun `yazma izni olmayan kişi belgeyi okur, değiştiremez`() {
+        member("health")
+        view = view.copy(documents = view.documents.map { it.copy(files = listOf(StoredFile("d1", JPEG))) })
+        start()
+        shows("Bakım kayıtları sizinle paylaşılmıyor.")
+        listOf("Belge ekle", "Değer ekle").forEach { compose.onAllNodesWithText(it).assertCountEquals(0) }
+        compose.onAllNodesWithText("50 gün kaldı", substring = true).onFirst().performClick()
+        compose.waitForIdle()
+        shows("1. dosyayı aç")
+        listOf("Kaydet", "Belgeyi sil").forEach { compose.onAllNodesWithText(it).assertCountEquals(0) }
+        click("1. dosyayı aç (fotoğraf)")
+        shows("Başka uygulamada aç")
+    }
+
+    @Test fun `belge izni olmayan kişide bölüm görünmez, paylaşılan belge açılmaz`() {
+        member("care", "write")
+        start(shared = listOf(Uri.parse("content://baska.uygulama/1")))
+        click("Bakım")
+        shows("Yapılacaklar")
+        compose.onAllNodesWithText("Tıbbi belgeler").assertCountEquals(0)
+        assertEquals(false, health.formOpen)
     }
 
     @Test fun `yalnız başka uygulamanın content adresi kabul edilir`() {

@@ -75,7 +75,7 @@ internal fun HealthSections(model: HealthViewModel) {
     val context = LocalContext.current
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { clearOpenedDocuments(context) } }
 
-    Section("Tıbbi belgeler", "Belge ekle", model::addDocument) {
+    Section("Tıbbi belgeler", "Belge ekle".takeIf { model.write }, model::addDocument) {
         model.failure?.let {
             Problem(it)
             SecondButton("Yeniden dene", onClick = model::load)
@@ -84,12 +84,12 @@ internal fun HealthSections(model: HealthViewModel) {
         if (view.documents.isEmpty()) Small("ÇÖZGER raporu, ilaç ve sensör raporu, tahlil sonucu gibi belgelerin fotoğrafını veya PDF'ini ekleyin. Süresi dolmadan önce uyarı çıkar.")
         Lines(view.documents.map { d ->
             val about = listOfNotNull(d.institution, d.issued?.let(::formatFieldDate), if (d.files.isEmpty()) "Dosya yok" else "${d.files.size} dosya").joinToString("\n")
-            Line(d.title, about, d.validUntil?.let(::formatFieldDate), validityText(d), d.status == "expired" || d.status == "soon", if (d.editable == true) ({ model.edit(d) }) else null)
+            Line(d.title, about, d.validUntil?.let(::formatFieldDate), validityText(d), d.status == "expired" || d.status == "soon", if (d.editable == true || !model.write) ({ model.edit(d) }) else null)
         })
-        Small("Başka uygulamadaki belgeyi “Paylaş” ile Bakım Günlüğü'ne göndererek de ekleyebilirsiniz.")
+        if (model.write) Small("Başka uygulamadaki belgeyi “Paylaş” ile Bakım Günlüğü'ne göndererek de ekleyebilirsiniz.")
     }
 
-    Section("Sağlık verileri", "Değer ekle", { model.addMeasure() }) {
+    Section("Sağlık verileri", "Değer ekle".takeIf { model.write }, { model.addMeasure() }) {
         if (view == null) return@Section
         if (view.series.isEmpty()) Small("Boy, kilo, tansiyon ve tahlil değerlerini ekleyin.")
         measureGroups.forEach { (group, title) ->
@@ -102,7 +102,7 @@ internal fun HealthSections(model: HealthViewModel) {
             }
         }
         if (view.series.any { it.range != null }) Small("Aralık, sizin tahlil raporundan yazdığınız aralıktır; değerin ne anlama geldiğini söylemez.")
-        if (model.day.personal) PhoneData(model, view)
+        if (model.day.personal && model.write) PhoneData(model, view)
     }
 }
 
@@ -137,11 +137,28 @@ internal fun HealthPage(model: HealthViewModel, modifier: Modifier) {
     val series = model.series
     when {
         file != null -> FileViewer(file, modifier, model::closeFile)
+        document != null && !model.write -> DocumentDetails(model, view, document, modifier)
         document != null -> DocumentForm(model, view, document, modifier)
         measure != null -> MeasureForm(model, view, measure, modifier)
         series != null -> History(model, view, series, modifier)
     }
 }
+
+/** Kayıt ekleme izni olmayan kişi belgeyi yalnız okur. */
+@Composable
+private fun DocumentDetails(model: HealthViewModel, view: HealthView, draft: DocumentDraft, modifier: Modifier) {
+    BackHandler(onBack = model::close)
+    FormPage(modifier, "Belge", !model.busy, model::close, actions = { Problem(model.message) }) {
+        Text(draft.title.ifEmpty { view.documentTypes.firstOrNull { it.code == draft.type }?.name.orEmpty() }, style = Type.section)
+        draft.stored.forEachIndexed { index, file -> OpenButton(model, index, file) }
+        listOf("Belge tarihi" to draft.issued?.let(::formatFieldDate), "Geçerlilik bitişi" to draft.validUntil?.let(::formatFieldDate), "Kurum" to draft.institution, "Not" to draft.notes)
+            .forEach { (label, value) -> if (!value.isNullOrEmpty()) Text("$label: $value") }
+    }
+}
+
+@Composable
+private fun OpenButton(model: HealthViewModel, index: Int, file: StoredFile) =
+    SecondButton("${index + 1}. dosyayı aç (${if (file.type == PDF) "PDF" else "fotoğraf"})", !model.busy) { model.open(file) }
 
 @Composable
 private fun DocumentForm(model: HealthViewModel, view: HealthView, draft: DocumentDraft, modifier: Modifier) {
@@ -160,7 +177,7 @@ private fun DocumentForm(model: HealthViewModel, view: HealthView, draft: Docume
         kind.hint?.let { Small(it) }
         draft.stored.forEachIndexed { index, file ->
             Row(Modifier.fillMaxWidth(), gap, Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { SecondButton("${index + 1}. dosyayı aç (${if (file.type == PDF) "PDF" else "fotoğraf"})", enabled) { model.open(file) } }
+                Box(Modifier.weight(1f)) { OpenButton(model, index, file) }
                 SquareButton(Icons.close, "${index + 1}. dosyayı sil", enabled) { removing = file }
             }
         }
@@ -256,10 +273,10 @@ private fun MeasureForm(model: HealthViewModel, view: HealthView, draft: Measure
 private fun History(model: HealthViewModel, view: HealthView, series: Series, modifier: Modifier) {
     BackHandler(onBack = model::close)
     FormPage(modifier, series.name, true, model::close, actions = {
-        if (view.measureTypes.any { it.code == series.type }) MainButton("Yeni değer ekle") { model.addMeasure(series.type) }
+        if (model.write && view.measureTypes.any { it.code == series.type }) MainButton("Yeni değer ekle") { model.addMeasure(series.type) }
     }) {
         Lines(series.values.map { m ->
-            Line(formatFieldDate(m.day), listOfNotNull(m.source, limitsText(m)).joinToString("\n").ifEmpty { null }, amountText(m, series.unit), onClick = if (m.editable == true) ({ model.edit(m) }) else null)
+            Line(formatFieldDate(m.day), listOfNotNull(m.source, limitsText(m)).joinToString("\n").ifEmpty { null }, amountText(m, series.unit), onClick = if (model.write && m.editable == true) ({ model.edit(m) }) else null)
         })
     }
 }

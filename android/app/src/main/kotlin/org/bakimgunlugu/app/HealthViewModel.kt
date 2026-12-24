@@ -30,7 +30,8 @@ class OpenedFile(val type: String, val bytes: ByteArray)
 
 /** Tıbbi belgeler ve sağlık verileri. Günlükle aynı bağlantıyı ve oturumu kullanır ([day]). */
 class HealthViewModel(val day: DayViewModel, private val io: CoroutineDispatcher = Dispatchers.IO) : ViewModel() {
-    private val address get() = day.login?.address
+    private val address get() = day.who
+    val write get() = day.may("write")
     private var loaded by mutableStateOf<Pair<String?, HealthView>?>(null)
     /** Başka bağlantıdan (örnek veya kişisel) okunan veri gösterilmez. */
     val view get() = loaded?.takeIf { it.first == address }?.second
@@ -61,6 +62,7 @@ class HealthViewModel(val day: DayViewModel, private val io: CoroutineDispatcher
     private var waiting: (() -> List<NewFile>)? = null
 
     fun load() {
+        if (!day.may("health")) return
         job?.cancel()
         val source = address
         job = viewModelScope.launch {

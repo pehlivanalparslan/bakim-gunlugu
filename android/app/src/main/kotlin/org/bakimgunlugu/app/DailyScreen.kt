@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlin.math.max
 import kotlinx.coroutines.launch
 import org.bakimgunlugu.core.CareEvent
@@ -81,7 +82,7 @@ import org.bakimgunlugu.core.separateChoice
 import org.bakimgunlugu.core.toItems
 
 @Composable
-fun DailyScreen(model: DayViewModel) {
+fun DailyScreen(model: DayViewModel, sharing: SharingViewModel = viewModel(key = "sharing") { SharingViewModel(model) }) {
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
     var fold by remember { mutableStateOf<Boolean?>(null) }
     var open by remember { mutableStateOf<Item?>(null) }
@@ -97,22 +98,24 @@ fun DailyScreen(model: DayViewModel) {
         val item = open
         val state = model.state
         val body = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
-        if (model.personal && state is DayState.Loaded && item == null && !model.formOpen) KeepFresh(model)
+        if (model.personal && (state is DayState.Loaded || state is DayState.NotShared) && item == null && !model.formOpen) KeepFresh(model)
         when {
             model.connecting || state is DayState.SignedOut -> DiarySignIn(model, body)
+            sharing.opened -> SharingScreen(sharing, body)
             model.advising -> NowScreen(model, body)
             model.draft != null -> EntryForm(model, model.draft!!, body)
             item != null -> {
                 BackHandler { open = null }
-                Details(item, (state as? DayState.Loaded)?.view, body, model::setSeparate, model::edit) { open = null }
+                Details(item, (state as? DayState.Loaded)?.view, body, model.may("write"), model::setSeparate, model::edit) { open = null }
             }
             state is DayState.Loaded -> {
                 val opened = folds(state.view, Filter.ALL).firstOrNull { it.sensor == fold }
                 if (opened != null) {
                     BackHandler { fold = null }
                     FoldPage(opened, body, { open = it }) { fold = null }
-                } else Day(model, state.view, filter, body, { filter = it }, { fold = it.sensor }) { open = it }
+                } else Day(model, sharing, state.view, filter, body, { filter = it }, { fold = it.sensor }) { open = it }
             }
+            state is DayState.NotShared -> NotShared(model, sharing, body)
             state is DayState.Failed -> Failed(model, state.message, body)
             else -> Text("Yükleniyor…", body.padding(20.dp), color = Tint.muted)
         }
@@ -134,11 +137,35 @@ private fun Failed(model: DayViewModel, message: String, modifier: Modifier) = C
 }
 
 @Composable
+private fun NotShared(model: DayViewModel, sharing: SharingViewModel, modifier: Modifier) = Column(modifier.verticalScroll(rememberScrollState())) {
+    TopBar("Günlük")
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), gap) {
+        Text("Şeker, insülin ve öğün kayıtları sizinle paylaşılmıyor.")
+        if (model.seesCare) Small("Size açılan bölümler Bakım sekmesindedir.")
+        AccountSection(model, sharing)
+        Disconnect(model)
+    }
+}
+
+/** Kimin girdiği, erişiminin ne zaman biteceği ve paylaşım. */
+@Composable
+private fun AccountSection(model: DayViewModel, sharing: SharingViewModel) {
+    val me = model.me
+    Column(Modifier.padding(horizontal = 8.dp).semantics(mergeDescendants = true) {}) {
+        Text("Kişisel günlük", style = Type.bodyStrong)
+        if (me != null) Small(me.name + (me.until?.let { " olarak girdiniz. Erişiminiz ${formatDateTime(it)} zamanına kadar." } ?: " (günlük sahibi) olarak girdiniz."))
+        Small("Sunucu: ${model.login?.address}")
+    }
+    if (me != null && model.may("sharing")) LinkCard("Paylaşım", "Kişiler, izinler ve erişim geçmişi", sharing::open)
+    SecondButton("Çıkış yap", onClick = model::signOut)
+}
+
+@Composable
 private fun DayHeader(model: DayViewModel, view: DayView) {
     val isToday = view.day == view.today
     Column(Modifier.padding(horizontal = 6.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            SquareButton(Icons.back, "Önceki gün") { model.load(addDays(view.day, -1)) }
+            if (model.may("history")) SquareButton(Icons.back, "Önceki gün") { model.load(addDays(view.day, -1)) }
             Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
                 val year = view.day.take(4).takeIf { it != view.today.take(4) }
                 val date = listOfNotNull(formatShortDay(view.day), year).joinToString(" ")
@@ -146,7 +173,7 @@ private fun DayHeader(model: DayViewModel, view: DayView) {
                 Heading(name ?: date)
                 if (name != null) Small(date)
             }
-            SquareButton(Icons.forward, "Sonraki gün", enabled = !isToday) {
+            if (model.may("history")) SquareButton(Icons.forward, "Sonraki gün", enabled = !isToday) {
                 val next = addDays(view.day, 1)
                 model.load(if (next == view.today) "today" else next)
             }
@@ -208,9 +235,18 @@ private fun InsulinCard(view: DayView, onDuplicate: (CareEvent) -> Unit) = Panel
     if (total != null && summary.gaps.isEmpty()) Small("Kaynaklarda bilinen eksik yok.", Modifier.padding(top = 10.dp))
 }
 
+private val hiddenNames = mapOf("glucose" to "şeker değerleri", "insulin" to "insülin kayıtları", "meals" to "öğünler")
+
+private fun Filter.shownIn(view: DayView) = when (this) {
+    Filter.ALL -> true
+    Filter.GLUCOSE -> "glucose" !in view.hidden
+    Filter.MEAL -> "meals" !in view.hidden
+    Filter.INSULIN -> "insulin" !in view.hidden
+}
+
 @Composable
 private fun Day(
-    model: DayViewModel, view: DayView, filter: Filter, modifier: Modifier,
+    model: DayViewModel, sharing: SharingViewModel, view: DayView, filter: Filter, modifier: Modifier,
     onFilter: (Filter) -> Unit, onFold: (Fold) -> Unit, onOpen: (Item) -> Unit,
 ) {
     val rows = toItems(view.events, filter)
@@ -224,13 +260,15 @@ private fun Day(
                     Text(it, Modifier.fillMaxWidth().clip(ControlShape).background(Tint.accentSoft).padding(horizontal = 16.dp, vertical = 14.dp)
                         .semantics { liveRegion = LiveRegionMode.Polite }, style = Type.label.copy(fontWeight = null))
                 }
-                Panel(padding = PaddingValues(top = 16.dp, bottom = 16.dp)) { GlucoseChart(view) }
-                if (view.day == view.today) SecondButton("Şimdi ne yapmalı?", onClick = model::advise)
-                InsulinCard(view) { onOpen(Item(it.id, listOf(it))) }
+                if (view.hidden.isNotEmpty()) Small("Sizinle paylaşılmayanlar: ${view.hidden.joinToString { hiddenNames[it] ?: it }}.", Modifier.padding(horizontal = 8.dp))
+                if ("glucose" !in view.hidden) Panel(padding = PaddingValues(top = 16.dp, bottom = 16.dp)) { GlucoseChart(view) }
+                if (view.day == view.today && model.may("dose")) SecondButton("Şimdi ne yapmalı?", onClick = model::advise)
+                if ("insulin" !in view.hidden) InsulinCard(view) { onOpen(Item(it.id, listOf(it))) }
                 Heading("Kayıtlar", Modifier.padding(start = 8.dp, top = 16.dp))
-                Choice(Filter.entries, filter, { it.label }, track = false, onSelect = onFilter)
+                Choice(Filter.entries.filter { it.shownIn(view) }, filter, { it.label }, track = false, onSelect = onFilter)
                 if (count == 0) {
-                    Small("Bu gün ve süzgeç için kayıt yok. Kayıt olmaması, insülin verilmediği veya öğün yenmediği anlamına gelmez.",
+                    Small("Bu gün ve süzgeç için kayıt yok. " + if ("insulin" in view.hidden || "meals" in view.hidden) "Paylaşılmayan kayıtlar burada görünmez."
+                        else "Kayıt olmaması, insülin verilmediği veya öğün yenmediği anlamına gelmez.",
                         Modifier.padding(horizontal = 8.dp))
                 }
             }
@@ -244,13 +282,7 @@ private fun Day(
         }
         item {
             Column(Modifier.padding(top = 28.dp), gap) {
-                if (model.personal) {
-                    Column(Modifier.padding(horizontal = 8.dp).semantics(mergeDescendants = true) {}) {
-                        Text("Kişisel günlük", style = Type.bodyStrong)
-                        Small("Sunucu: ${model.login?.address}")
-                    }
-                    SecondButton("Çıkış yap", onClick = model::signOut)
-                } else LinkCard("Kişisel günlüğe bağlan", "Kendi bilgisayarınızda duran günlük", model::openConnect)
+                if (model.personal) AccountSection(model, sharing) else LinkCard("Kişisel günlüğe bağlan", "Kendi bilgisayarınızda duran günlük", model::openConnect)
             }
         }
     }
@@ -303,11 +335,11 @@ private fun FoldPage(fold: Fold, modifier: Modifier, onOpen: (Item) -> Unit, onC
 
 @Composable
 private fun Details(
-    item: Item, view: DayView?, modifier: Modifier,
+    item: Item, view: DayView?, modifier: Modifier, write: Boolean,
     onSeparate: suspend (String, SeparateChoice) -> Boolean, onEdit: (CareEvent) -> Unit, onClose: () -> Unit,
 ) = Column(modifier) {
     val event = item.events.first()
-    val choice = separateChoice(event, view?.events.orEmpty())
+    val choice = separateChoice(event, view?.events.orEmpty()).takeIf { write }
     TopBar(if (choice?.separate == true) "Olası kopya" else item.row.line.title, onClose = onClose)
     LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp), verticalArrangement = gap) {
         if (choice != null) item {
@@ -324,7 +356,7 @@ private fun Details(
                 }
             }
         }
-        if (event.editable == true) item { SecondButton("Düzelt veya sil") { onEdit(event) } }
+        if (event.editable == true && write) item { SecondButton("Düzelt veya sil") { onEdit(event) } }
     }
 }
 

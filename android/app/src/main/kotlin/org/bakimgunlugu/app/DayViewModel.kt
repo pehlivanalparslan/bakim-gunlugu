@@ -22,8 +22,10 @@ import org.bakimgunlugu.core.DiaryLogin
 import org.bakimgunlugu.core.DiaryProblem
 import org.bakimgunlugu.core.EntryDraft
 import org.bakimgunlugu.core.FoodPick
+import org.bakimgunlugu.core.EntryType
 import org.bakimgunlugu.core.FoodTable
 import org.bakimgunlugu.core.InvalidEntry
+import org.bakimgunlugu.core.Me
 import org.bakimgunlugu.core.SeparateChoice
 import org.bakimgunlugu.core.instantOf
 import org.bakimgunlugu.core.savedText
@@ -34,6 +36,8 @@ sealed interface DayState {
     data object Loading : DayState
     data class Failed(val message: String) : DayState
     data class Loaded(val view: DayView) : DayState
+    /** Şeker, insülin ve öğün bu kişiyle paylaşılmıyor. "Kayıt yok" anlamına gelmez. */
+    data object NotShared : DayState
     /** Kişisel günlüğün oturumu yok; şifre istenir. */
     data object SignedOut : DayState
 }
@@ -55,6 +59,21 @@ class DayViewModel(
     var login by mutableStateOf(store.load())
         private set
     val personal get() = login != null
+    /** Bağlanılan günlük ve giren kişi; örnek kipte null. Birinin ekranı veya formu diğerine taşınmasın diye karşılaştırılır. */
+    val who get() = login?.let { "${it.address} ${it.name}" }
+    /** Giren kişi ve izinleri; sunucu her gün yanıtından önce yeniden söyler. */
+    var me by mutableStateOf<Me?>(null)
+        private set
+
+    /** Yalnız görünüm içindir: yapılamayacak işin düğmesi gösterilmez. Yetkiyi sunucu denetler. */
+    fun may(vararg needed: String): Boolean = me?.may(*needed) ?: login?.name.isNullOrBlank()
+    fun mayAny(vararg codes: String) = codes.any { may(it) }
+    val seesReport get() = may("glucose", "insulin", "meals", "history")
+    val seesCare get() = mayAny("care", "card", "health", "tasks")
+    /** Eklenebilecek kayıt türleri. */
+    val entryTypes get() = if (!may("write")) emptyList() else EntryType.entries.filter {
+        may(when (it) { EntryType.MEAL -> "meals"; EntryType.FINGERSTICK -> "glucose"; EntryType.INSULIN -> "insulin" })
+    }
     private var diary = login?.let(makeDiary) ?: sample
 
     var state by mutableStateOf<DayState>(DayState.Loading)
@@ -108,7 +127,7 @@ class DayViewModel(
     /** Bir dakikadan eskiyse ekrandaki günü yerinde yeniler; yenilenemezse eski değer güncel gibi kalmasın diye hata gösterilir. */
     fun refresh() {
         val stale = Duration.between(fetchedAt, clock()).abs() >= Duration.ofMinutes(1)
-        if (stale && state is DayState.Loaded && job?.isActive != true) fetch()
+        if (stale && (state is DayState.Loaded || state is DayState.NotShared) && job?.isActive != true) fetch()
     }
 
     private fun fetch() {
@@ -116,7 +135,12 @@ class DayViewModel(
         fetchedAt = clock()
         job = viewModelScope.launch {
             try {
-                state = DayState.Loaded(ask { it.day(day) })
+                val (person, view) = ask { diary ->
+                    val me = diary.me()
+                    me to if (me == null || listOf("glucose", "insulin", "meals").any { me.may(it) }) diary.day(day) else null
+                }
+                me = person
+                state = if (view == null) DayState.NotShared else DayState.Loaded(view)
             } catch (e: DiaryException) {
                 if (!signedOut(e)) state = DayState.Failed(e.message)
             }
@@ -175,29 +199,46 @@ class DayViewModel(
         if (!busy) connecting = false
     }
 
-    fun connect(address: String, code: String, password: String, keep: Boolean) = submit {
-        signIn(DiaryLogin.parse(address, code, password.takeIf { keep }), password)
+    /** [name] boşsa günlük sahibi girer. [invite] varsa kişi davet koduyla katılır ve [password] yeni şifresi olur. */
+    fun connect(address: String, code: String, password: String, keep: Boolean, name: String = "", invite: String? = null) = submit {
+        signIn(DiaryLogin.parse(address, code, password.takeIf { keep }).copy(name = name.trim()), password, invite)
     }
 
-    fun signIn(password: String, keep: Boolean) {
+    fun signIn(password: String, keep: Boolean, name: String = login?.name.orEmpty(), invite: String? = null) {
         val login = login ?: return
-        submit { signIn(login.copy(password = password.takeIf { keep }), password) }
+        submit { signIn(login.copy(password = password.takeIf { keep }, name = name.trim()), password, invite) }
     }
 
     /** Giriş önce sunucuda denenir; yalnız kabul edilirse saklanır. */
-    private suspend fun signIn(newLogin: DiaryLogin, password: String) {
-        val candidate = makeDiary(newLogin)
-        withContext(io) { candidate.signIn(password) }
+    private suspend fun signIn(login: DiaryLogin, password: String, invite: String?) {
+        val candidate = makeDiary(login)
+        val name = withContext(io) { if (invite != null) candidate.join(invite, password) else { candidate.signIn(password); login.name } }
+        val newLogin = login.copy(name = name)
+        // Başka kişi girdiyse öncekinin yarım formu ve izinleri kalmaz.
+        if (newLogin.address != this.login?.address || name != this.login?.name) forgetPerson()
         try {
             store.save(newLogin)
         } catch (e: Exception) {
             message = "Bağlantı bu telefona kaydedilemedi. Yeniden deneyin."
             return
         }
-        login = newLogin
+        this.login = newLogin
         diary = candidate
         connecting = false
         retry()
+    }
+
+    private fun forgetPerson() {
+        me = null
+        draft = null
+        meal = null
+        advising = false
+    }
+
+    /** Günlük sahibi adını değiştirdi; telefon eski adla giriş denemesin. */
+    fun ownerRenamed() {
+        val next = login?.copy(name = "") ?: return
+        if (runCatching { store.save(next) }.isSuccess) login = next
     }
 
     fun signOut() {
@@ -219,9 +260,7 @@ class DayViewModel(
         viewModelScope.launch { try { withContext(io) { current.signOut() } } catch (_: DiaryException) {} }
         login = null
         diary = sample
-        draft = null
-        meal = null
-        advising = false
+        forgetPerson()
         message = null
         load("today")
         return true
@@ -238,7 +277,8 @@ class DayViewModel(
         val view = (state as? DayState.Loaded)?.view ?: return
         clearNotice()
         message = null
-        draft = make(view)
+        val next = make(view)
+        draft = if (next.editing || next.type in entryTypes) next else next.copy(type = entryTypes.firstOrNull() ?: return)
     }
 
     fun advise() {

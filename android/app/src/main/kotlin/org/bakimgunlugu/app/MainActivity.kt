@@ -3,6 +3,7 @@ package org.bakimgunlugu.app
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -91,41 +92,52 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emptyList(), onSharedTaken: () -> Unit = {}, health: HealthViewModel = viewModel(key = "health") { HealthViewModel(diary) }) {
     var tab by rememberSaveable { mutableStateOf(if (live.login != null) Tab.LIVE else Tab.DAILY) }
     val care = viewModel(key = "care") { CareViewModel(diary) }
+    val tasks = viewModel(key = "tasks") { TaskViewModel(diary) }
+    val sharing = viewModel(key = "sharing") { SharingViewModel(diary) }
+    val shown = Tab.entries.filter { it == Tab.LIVE || it == Tab.DAILY || (if (it == Tab.REPORT) diary.seesReport else diary.seesCare) }
+    // İzin daraldıysa kişi göremediği sekmede kalmaz.
+    if (tab !in shown) tab = Tab.DAILY
     val context = LocalContext.current.applicationContext
-    LaunchedEffect(shared) {
-        if (shared.isNotEmpty()) {
+    // Davetli kişinin izinleri ilk yanıtla öğrenilir; paylaşılan belge o zamana kadar bekler.
+    LaunchedEffect(shared, diary.me) {
+        if (shared.isEmpty()) return@LaunchedEffect
+        if (diary.may("health", "write")) {
             tab = Tab.CARE
             care.close()
             health.receive { shared.map { readDocument(context, it) } }
+            onSharedTaken()
+        } else if (diary.me != null) {
+            Toast.makeText(context, "Bu günlüğe belge ekleme izniniz yok.", Toast.LENGTH_LONG).show()
             onSharedTaken()
         }
     }
     val states = rememberSaveableStateHolder()
     val export = remember(live, diary) { GlucoseExport(live, diary) }
-    LaunchedEffect(live.readings, live.toDiary, diary.login, diary.state is DayState.SignedOut) { export.run() }
-    LaunchedEffect(live.insulin, live.toDiary, diary.login, diary.state is DayState.SignedOut) { export.runInsulin() }
+    LaunchedEffect(live.readings, live.toDiary, diary.login, diary.me, diary.state is DayState.SignedOut) { export.run() }
+    LaunchedEffect(live.insulin, live.toDiary, diary.login, diary.me, diary.state is DayState.SignedOut) { export.runInsulin() }
     // Form açıkken sekmeler gizlenir; klavyeye yer kalır.
     val showTabs = when (tab) {
         Tab.LIVE -> !live.signingIn && !live.showInsulin
-        Tab.DAILY -> !diary.formOpen
+        Tab.DAILY -> !diary.formOpen && !sharing.formOpen
         Tab.REPORT -> true
-        Tab.CARE -> !care.formOpen && !health.formOpen && diary.state !is DayState.SignedOut
+        Tab.CARE -> !care.formOpen && !health.formOpen && !(tasks.opened && tasks.formOpen) && diary.state !is DayState.SignedOut
     }
     Column {
         Box(Modifier.weight(1f).then(if (showTabs) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
             states.SaveableStateProvider(tab) {
                 when (tab) {
                     Tab.LIVE -> LiveScreen(live, export)
-                    Tab.DAILY -> DailyScreen(diary)
+                    Tab.DAILY -> DailyScreen(diary, sharing)
                     Tab.REPORT -> ReportScreen(diary)
-                    Tab.CARE -> CareScreen(care, health)
+                    Tab.CARE -> CareScreen(care, tasks, health)
                 }
             }
         }
         if (showTabs) TabBar(
-            tab, { tab = it },
+            shown, tab, { tab = it },
             // Günlük açılamadıysa diğer sekmelerdeki düğme, nedenini gösteren günlük sekmesine götürür.
-            canAdd = if (tab == Tab.DAILY) diary.state is DayState.Loaded else diary.state !is DayState.Loading,
+            // Kayıt ekleyemeyen kişide düğme hiç görünmez.
+            canAdd = if (diary.entryTypes.isEmpty()) null else if (tab == Tab.DAILY) diary.state is DayState.Loaded else diary.state !is DayState.Loading,
         ) {
             diary.add(today = tab != Tab.DAILY)
             tab = Tab.DAILY
@@ -134,9 +146,10 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
 }
 
 @Composable
-private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, canAdd: Boolean, onAdd: () -> Unit) {
+private fun TabBar(shown: List<Tab>, selected: Tab, onSelect: (Tab) -> Unit, canAdd: Boolean?, onAdd: () -> Unit) {
     @Composable
     fun RowScope.Item(tab: Tab) {
+        if (tab !in shown) return
         val color = if (tab == selected) Tint.accent else Tint.muted
         Column(
             Modifier.weight(1f).clip(ControlShape).selectable(tab == selected, role = Role.Tab) { onSelect(tab) }.heightIn(min = 52.dp),
@@ -151,7 +164,7 @@ private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, canAdd: Boolean, onAd
         Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Item(Tab.LIVE)
             Item(Tab.DAILY)
-            FilledIconButton(
+            if (canAdd != null) FilledIconButton(
                 onAdd, Modifier.size(58.dp), canAdd, RoundedCornerShape(20.dp),
                 IconButtonDefaults.filledIconButtonColors(Tint.accent, Tint.onAccent, Tint.line, Tint.muted),
             ) { Icon(Icons.plus, "Kayıt ekle", Modifier.size(26.dp)) }

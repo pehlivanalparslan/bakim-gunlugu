@@ -346,6 +346,7 @@ internal fun GlucoseChart(view: DayView) {
     fun points(type: String) = readings.filter { it.type == type }.map(::point)
     val meals = mealMarks(view.events)
     val doses = doseMarks(view.events)
+    val lanes = "meals" !in view.hidden && "insulin" !in view.hidden
     val isToday = view.day == view.today
     val last = (readings.map(::dayHour) + meals.map { it.hour } + doses.map { it.hour }).maxOrNull() ?: 0f
 
@@ -355,7 +356,9 @@ internal fun GlucoseChart(view: DayView) {
         })
         if (readings.isEmpty()) Small("Bu gün için şeker verisi yok.", Modifier.padding(horizontal = 16.dp))
         GlucosePlot(
-            sensor = points("sensor"), sticks = points("fingerstick"), meals = meals, doses = doses,
+            sensor = points("sensor"), sticks = points("fingerstick"),
+            // Paylaşılmayan türün boş şeridi "kayıt yok" gibi okunmasın.
+            meals = meals.takeIf { lanes }, doses = doses.takeIf { lanes },
             hours = if (isToday) max(dayFraction(view.now) * 24, last) else 24f, description = summary(readings),
             firstTick = 0f, tickLabel = { "%02d:00".format(it % 24) },
             selected = picked?.let(::point), markLatest = isToday, ground = Tint.surface,

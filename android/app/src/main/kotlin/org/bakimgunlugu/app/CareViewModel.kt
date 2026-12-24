@@ -22,8 +22,9 @@ import org.bakimgunlugu.core.instantOf
 
 /** Bakım bölümü. Günlükle aynı bağlantıyı ve oturumu kullanır ([day]). */
 class CareViewModel(val day: DayViewModel, private val clock: () -> Instant = Instant::now) : ViewModel() {
-    /** Bağlanılan günlüğün adresi; örnek kipte null. Yeniden girişte aynı kalır. */
-    val address get() = day.login?.address
+    /** Bağlanılan günlük ve kişi; örnek kipte null. Yeniden girişte aynı kalır. */
+    val address get() = day.who
+    val write get() = day.may("write")
     private var loaded by mutableStateOf<Pair<String?, CareView>?>(null)
     /** Başka bağlantıdan (örnek veya kişisel) okunan veri gösterilmez. */
     val view get() = loaded?.takeIf { it.first == address }?.second
@@ -52,6 +53,7 @@ class CareViewModel(val day: DayViewModel, private val clock: () -> Instant = In
     val formOpen get() = draft != null || card != null || check != null
 
     fun load() {
+        if (!day.mayAny("care", "card")) return
         job?.cancel()
         val source = address
         job = viewModelScope.launch {
