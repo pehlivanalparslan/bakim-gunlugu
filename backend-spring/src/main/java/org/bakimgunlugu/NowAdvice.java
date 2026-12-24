@@ -81,7 +81,7 @@ record NowAdvice(String now, Current glucose, String level, String title, String
         var unknown = 0;
         var duplicates = 0;
         for (var e : events) {
-            if (!"insulin".equals(e.type()) || "basal".equals(e.delivery()) || "recommended".equals(e.status())) continue;
+            if (!"insulin".equals(e.type()) || "basal".equals(e.delivery()) || CareRules.LONG_ACTING.equals(e.delivery()) || "recommended".equals(e.status())) continue;
             var at = CareRules.instant(e.effectiveAt());
             if (at.isAfter(now) || !at.isAfter(now.minus(action))) continue;
             if ("cancelled".equals(e.status()) && e.deliveredUnits() != null && e.deliveredUnits() == 0) continue;

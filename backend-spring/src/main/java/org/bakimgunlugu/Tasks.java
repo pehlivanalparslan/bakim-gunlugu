@@ -179,11 +179,11 @@ class Tasks {
             throw conflict("Yakın saatte verilmiş bir doz kaydı var. Aynı dozsa eşleştirin; ayrı dozsa bunu onaylayın");
         }
         // Pompanın yeni dozu, miktarı kesinleşene kadar aday değildir; o sırada elle eklemek çift doz yazabilir.
-        if (pendingNear(report) && !Boolean.TRUE.equals(input.separate())) {
+        if (task.kind().equals("insulin") && pendingNear(report) && !Boolean.TRUE.equals(input.separate())) {
             throw conflict("Yakın saatte sonucu henüz kesinleşmemiş bir pompa dozu var. Birkaç dakika sonra yeniden bakın; ayrı dozsa bunu onaylayın");
         }
         // Kimlik istekten gelir: yinelenen istek ikinci doz oluşturmaz.
-        diary.saveEntry(request, new EntryInput("insulin", CareRules.instant(report.givenAt()).atOffset(CareRules.TURKEY), null, null, null, report.units()), now);
+        diary.saveEntry(request, new EntryInput("insulin", CareRules.instant(report.givenAt()).atOffset(CareRules.TURKEY), null, null, null, report.units(), TaskModel.delivery(task.kind())), now);
         return request.toString();
     }
 
@@ -226,7 +226,7 @@ class Tasks {
         if (!task.insulinGiven()) return List.of();
         var at = CareRules.instant(task.report().givenAt());
         var used = all().stream().filter(t -> !t.id().equals(task.id())).map(Task::linked).filter(Objects::nonNull).collect(Collectors.toSet());
-        return diary.events().stream().filter(Tasks::delivered).filter(e -> !used.contains(e.id()))
+        return diary.events().stream().filter(e -> delivered(e, TaskModel.delivery(task.kind()))).filter(e -> !used.contains(e.id()))
                 .filter(e -> Duration.between(at, CareRules.instant(e.effectiveAt())).abs().compareTo(NEAR) <= 0)
                 .map(Tasks::candidate).sorted(Comparator.comparing(c -> Duration.between(at, CareRules.instant(c.at())).abs())).toList();
     }
@@ -237,8 +237,8 @@ class Tasks {
                 && Duration.between(at, CareRules.instant(e.effectiveAt())).abs().compareTo(NEAR) <= 0);
     }
 
-    private static boolean delivered(Event e) {
-        return "insulin".equals(e.type()) && "bolus".equals(e.delivery()) && List.of("completed", "partial").contains(e.status()) && e.deliveredUnits() != null
+    private static boolean delivered(Event e, String delivery) {
+        return "insulin".equals(e.type()) && delivery.equals(e.delivery()) && List.of("completed", "partial").contains(e.status()) && e.deliveredUnits() != null
                 && !"conflict".equals(e.verification());
     }
 
@@ -249,7 +249,7 @@ class Tasks {
     /** Eşleşen kayıt sonradan silindiyse veya değiştiyse görev yeniden incelemeye döner. */
     private Optional<Candidate> linkedEvent(Task task) {
         var id = task.linked();
-        return id == null ? Optional.empty() : diary.events().stream().filter(e -> e.id().equals(id) && delivered(e)).findFirst().map(Tasks::candidate);
+        return id == null ? Optional.empty() : diary.events().stream().filter(e -> e.id().equals(id) && delivered(e, TaskModel.delivery(task.kind()))).findFirst().map(Tasks::candidate);
     }
 
     /**
@@ -325,7 +325,7 @@ class Tasks {
         stages.add(new Stage("read", "Okundu", readers.isEmpty() ? "waiting" : "done", readers.isEmpty() ? "Henüz kimse açmadı" : readers));
         stages.add(new Stage("taken", "Üstlenildi", holder == null ? "waiting" : "done", holder == null ? "Kimse üstlenmedi" : holder.by().name() + " " + time(holder.at())));
         stages.add(new Stage("reported", "Uygulandığı bildirildi", report == null ? "waiting" : "done", report == null ? "Bildirim yok" : report.by().name() + ": " + reported(report)));
-        if (!task.kind().equals("insulin")) return stages;
+        if (!TaskModel.isInsulin(task.kind())) return stages;
         if (report != null && !task.insulinGiven()) {
             stages.add(new Stage("confirmed", "Cihaz teyidi", "off", "Gerekmiyor"));
         } else if (link.isPresent()) {

@@ -9,11 +9,16 @@ enum class EntryType(val wireName: String, val label: String) {
     MEAL("meal", "Öğün"), FINGERSTICK("fingerstick", "Şeker"), INSULIN("insulin", "İnsülin")
 }
 
+/** Uzun etkili doz etkisi süren insüline ve oran tahminine girmez; hızlı etkiliyle karışmamalıdır. */
+const val LONG_ACTING = "longActing"
+
 /** Sunucuya gönderilen kayıt. Boş alan gönderilmez; bilinmeyen miktar sıfır olmaz. */
 @Serializable
 data class Entry(
     val type: String, val effectiveAt: String, val glucoseMgDl: Double? = null,
     val mealName: String? = null, val carbsG: Double? = null, val units: Double? = null,
+    /** Boşsa hızlı etkili (bolus). */
+    val delivery: String? = null,
 )
 
 /** [message] kullanıcıya gösterilir. */
@@ -25,6 +30,7 @@ data class EntryDraft(
     /** SS:DD; geçmiş gün için tahmin edilmez, kullanıcı seçer. */
     val time: String?,
     val mealName: String = "", val carbs: String = "", val glucose: String = "", val units: String = "",
+    val longActing: Boolean = false,
     /** Karbonhidrat tahminle doldurulduysa aralığı; [testEstimate] ise yiyecekler uydurmadır. */
     val estimate: CarbEstimate? = null, val testEstimate: Boolean = false,
 ) {
@@ -38,7 +44,7 @@ data class EntryDraft(
                     number(carbs, "Karbonhidratı sayı olarak yazın, örneğin 45 veya 12,5. Bilmiyorsanız boş bırakın."))
             }
             EntryType.FINGERSTICK -> Entry(type.wireName, effectiveAt, glucoseMgDl = number(glucose, "Şekeri sayı olarak yazın, örneğin 112."))
-            EntryType.INSULIN -> Entry(type.wireName, effectiveAt, units = number(units, "Dozu sayı olarak yazın, örneğin 2,5."))
+            EntryType.INSULIN -> Entry(type.wireName, effectiveAt, units = number(units, "Dozu sayı olarak yazın, örneğin 2,5."), delivery = LONG_ACTING.takeIf { longActing })
         }
         if (instantOf(effectiveAt) > now) throw InvalidEntry("Kayıt zamanı ${formatTime(now.toString())} saatinden sonra olamaz.")
         return entry
@@ -62,6 +68,6 @@ data class EntryDraft(
         fun of(event: CareEvent) = EntryDraft(event.id, true, EntryType.entries.first { it.wireName == event.type },
             turkeyDay(instantOf(event.effectiveAt)), formatTime(event.effectiveAt), event.name.orEmpty(),
             event.consumedCarbsG?.let(::formatNumber).orEmpty(), event.value?.toString().orEmpty(),
-            event.deliveredUnits?.let(::formatNumber).orEmpty())
+            event.deliveredUnits?.let(::formatNumber).orEmpty(), event.delivery == LONG_ACTING)
     }
 }

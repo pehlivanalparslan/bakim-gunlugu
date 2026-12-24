@@ -27,12 +27,13 @@ export function chartSummary(readings: CareEvent[]) {
 
 interface Mark { id: string; x: number; label?: string; solid: boolean; small: boolean }
 
-/** Öğün veya doz şeridindeki işaretler. Miktarı bilinmeyen ya da toplama katılmayan kayıt boş çizilir ve "?" alır. */
+/** Öğün veya doz şeridindeki işaretler. Miktarı bilinmeyen ya da toplama katılmayan kayıt boş çizilir ve "?" alır.
+    Bazal ve uzun etkili insülin çizilmez: şekerdeki ani değişimi açıklamaz. */
 export function laneMarks(events: CareEvent[], type: 'meal' | 'insulin', x: (iso: string) => number): Mark[] {
   const marks: Mark[] = [];
   let lastLabel = -Infinity;
   for (const e of events) {
-    if (e.type !== type || e.carriedOver || e.delivery === 'basal' || e.status === 'recommended' || e.status === 'cancelled') continue;
+    if (e.type !== type || e.carriedOver || e.delivery === 'basal' || e.delivery === 'longActing' || e.status === 'recommended' || e.status === 'cancelled') continue;
     const at = Math.max(x(e.effectiveAt), (marks.at(-1)?.x ?? -Infinity) + MARK_PX);
     const small = e.delivery === 'microbolus';
     const known = type === 'meal' ? e.consumedCarbsG : e.countedUnits;

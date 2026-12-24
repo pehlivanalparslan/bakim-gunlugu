@@ -34,6 +34,8 @@ data class Gap(val code: String, val count: Int? = null)
 @Serializable
 data class Summary(
     val total: Double? = null, val bolus: Double? = null, val microbolus: Double? = null, val basal: Double? = null,
+    /** Kalemle verilen uzun etkili insülin; kaydı yoksa null. */
+    val longActing: Double? = null,
     val lastBolusId: String? = null, val estimated: Boolean? = null, val gaps: List<Gap> = emptyList(),
 )
 

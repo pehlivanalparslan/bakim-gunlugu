@@ -49,6 +49,8 @@ public struct Summary: Decodable, Sendable {
     public let bolus: Double?
     public let microbolus: Double?
     public let basal: Double?
+    /// Kalemle verilen uzun etkili insülin; kaydı yoksa nil.
+    public let longActing: Double?
     public let lastBolusId: String?
     public let estimated: Bool?
     public let gaps: [Gap]

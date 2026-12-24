@@ -85,6 +85,9 @@ public enum AddKind: CaseIterable, Sendable {
     var ownerOnly: Bool { self == .sleep || self == .note }
 }
 
+/// Uzun etkili doz etkisi süren insüline ve oran tahminine girmez; hızlı etkiliyle karışmamalıdır.
+let longActing = "longActing"
+
 /// Sunucuya gönderilen kayıt. Boş alan gönderilmez; bilinmeyen miktar sıfır olmaz.
 public struct Entry: Encodable, Equatable, Sendable {
     public let type: String
@@ -93,6 +96,8 @@ public struct Entry: Encodable, Equatable, Sendable {
     public var mealName: String?
     public var carbsG: Decimal?
     public var units: Decimal?
+    /// Boşsa hızlı etkili (bolus).
+    public var delivery: String?
 }
 
 public struct InvalidEntry: Error, Equatable {
@@ -112,6 +117,7 @@ public struct EntryDraft: Equatable, Identifiable, Sendable {
     public var carbs = ""
     public var glucose = ""
     public var units = ""
+    public var isLongActing = false
     /// Karbonhidrat tahminle doldurulduysa aralığı; `testEstimate` ise yiyecekler uydurmadır.
     public private(set) var estimate: CarbEstimate?
     public private(set) var testEstimate = false
@@ -135,6 +141,7 @@ public struct EntryDraft: Equatable, Identifiable, Sendable {
         carbs = event.consumedCarbsG.map(formatNumber) ?? ""
         glucose = event.value.map(String.init) ?? ""
         units = event.deliveredUnits.map(formatNumber) ?? ""
+        isLongActing = event.delivery == longActing
     }
 
     /// Karbonhidratı ve boşsa öğün adını doldurur; kaydetmez.
@@ -179,6 +186,7 @@ public struct EntryDraft: Equatable, Identifiable, Sendable {
             entry.glucoseMgDl = try number(glucose, "Şekeri sayı olarak yazın, örneğin 112.")
         case .insulin:
             entry.units = try number(units, "Dozu sayı olarak yazın, örneğin 2,5.")
+            entry.delivery = isLongActing ? longActing : nil
         }
         if BakimCore.date(effectiveAt) > now {
             throw InvalidEntry(message: "Kayıt zamanı \(turkeyTime(now)) saatinden sonra olamaz.")

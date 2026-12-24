@@ -65,11 +65,17 @@ public struct TaskAction: Encodable, Equatable, Sendable {
 }
 
 public enum TaskKind: String, CaseIterable, Sendable {
-    case insulin, glucose, meal, other
+    case insulin, longInsulin, glucose, meal, other
+
+    /// Formun ilk seçimi; uzun etkili, insülin seçilince ayrıca sorulur.
+    public static let main = allCases.filter { $0 != .longInsulin }
+
+    public var isInsulin: Bool { self == .insulin || self == .longInsulin }
 
     public var title: String {
         switch self {
         case .insulin: "İnsülin"
+        case .longInsulin: "Uzun etkili insülin"
         case .glucose: "Şeker"
         case .meal: "Öğün"
         case .other: "Diğer"
@@ -122,7 +128,7 @@ public struct TaskDraft: Equatable, Sendable {
     func input() throws -> TaskInput {
         guard let title = filled(title) else { throw InvalidEntry(message: "Ne yapılacağını yazın.") }
         return TaskInput(kind: kind.rawValue, title: title, audience: audience, note: filled(note), dueAt: time.map { "\(date)T\($0):00+03:00" },
-                         plannedUnits: kind == .insulin ? try BakimCore.units(units) : nil)
+                         plannedUnits: kind.isInsulin ? try BakimCore.units(units) : nil)
     }
 }
 
@@ -147,7 +153,7 @@ public struct ReportDraft: Equatable, Sendable {
         var action = TaskAction("report", task)
         action.outcome = outcome.rawValue
         if outcome != .notDone {
-            if task.kind == TaskKind.insulin.rawValue { action.units = try BakimCore.units(units) }
+            if TaskKind(rawValue: task.kind)?.isInsulin == true { action.units = try BakimCore.units(units) }
             action.givenAt = "\(date)T\(time):00+03:00"
         }
         action.note = filled(note)

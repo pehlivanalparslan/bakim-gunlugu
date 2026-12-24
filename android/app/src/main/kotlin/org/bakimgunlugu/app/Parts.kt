@@ -120,6 +120,11 @@ internal fun SecondButton(label: String, enabled: Boolean = true, onClick: () ->
     border = BorderStroke(1.dp, if (enabled) Tint.muted else Tint.line),
 ) { Text(label, style = Type.bodyStrong, textAlign = TextAlign.Center) }
 
+/** Hızlı ve uzun etkili insülin hesaplarda ayrı sayılır; kişi her dozda hangisi olduğunu görür. */
+@Composable
+internal fun InsulinChoice(longActing: Boolean, enabled: Boolean, onSelect: (Boolean) -> Unit) =
+    Choice(listOf(false, true), longActing, { if (it) "Uzun etkili" else "Hızlı etkili" }, enabled = enabled, onSelect = onSelect)
+
 /** Seçeneklerden biri seçilir. [track] varsa bölmeli seçim, yoksa ayrı düğmeler. Büyük yazıda alt satıra kayar. */
 @Composable
 internal fun <T> Choice(

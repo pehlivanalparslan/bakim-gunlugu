@@ -189,9 +189,13 @@ struct TaskSheet: View {
     @ViewBuilder
     private func new(_ draft: TaskDraft) -> some View {
         if !model.day.personal { Notice { WarningText("Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.") } }
-        Segments(label: "Görevin türü", options: TaskKind.allCases.map { ($0, $0.title) }, selection: bind(draft, \.kind))
+        Segments(label: "Görevin türü", options: TaskKind.main.map { ($0, $0.title) },
+                 selection: Binding { draft.kind.isInsulin ? .insulin : draft.kind } set: { bind(draft, \.kind).wrappedValue = $0 })
+        if draft.kind.isInsulin {
+            InsulinSegments(longActing: Binding { draft.kind == .longInsulin } set: { bind(draft, \.kind).wrappedValue = $0 ? .longInsulin : .insulin })
+        }
         field("Ne yapılacak?", bind(draft, \.title), limit: 80)
-        if draft.kind == .insulin {
+        if draft.kind.isInsulin {
             field("Miktar (ünite)", bind(draft, \.units), .decimalPad)
             hint("Yazdığınız miktar aynen gösterilir; uygulama hesaplamaz. Bilmiyorsanız boş bırakın.")
         }
@@ -231,7 +235,7 @@ struct TaskSheet: View {
 
     @ViewBuilder
     private func report(_ draft: ReportDraft) -> some View {
-        let task = draft.task, insulin = task.kind == TaskKind.insulin.rawValue
+        let task = draft.task, insulin = TaskKind(rawValue: task.kind)?.isInsulin == true
         Text(task.title + (task.plannedUnits.map { " · yazılan miktar \(formatUnits($0))" } ?? "")).type(.bodyStrong)
         Segments(label: "Sonuç", options: Outcome.allCases.map { (Optional($0), $0.title) }, selection: bind(draft, \.outcome))
         if let outcome = draft.outcome, outcome != .notDone {

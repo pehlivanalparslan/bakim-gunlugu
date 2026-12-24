@@ -290,6 +290,15 @@ struct RecordRow: View {
     }
 }
 
+/// Hızlı ve uzun etkili insülin hesaplarda ayrı sayılır; kişi her dozda hangisi olduğunu görür.
+struct InsulinSegments: View {
+    @Binding var longActing: Bool
+
+    var body: some View {
+        Segments(label: "İnsülin türü", options: [(false, "Hızlı etkili"), (true, "Uzun etkili")], selection: $longActing)
+    }
+}
+
 /// Bölmeli seçim.
 struct Segments<Value: Hashable>: View {
     let label: String

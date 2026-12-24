@@ -87,7 +87,7 @@ private let statuses = [
     "recommended": "Önerildi, uygulanmadı", "started": "Başlatıldı, teyit bekliyor", "completed": "Tamamlandı",
     "partial": "Kısmen uygulandı", "cancelled": "İptal edildi",
 ]
-private let deliveries = ["bolus": "Pompa bolusu", "microbolus": "Otomatik mikrobolus", "basal": "Bazal"]
+private let deliveries = ["bolus": "Pompa bolusu", "microbolus": "Otomatik mikrobolus", "basal": "Bazal", longActing: "Uzun etkili insülin"]
 private let verifications = [
     "verified": "Doğrulandı", "unverified": "Doğrulanmadı", "conflict": "Çelişkili: kaynaklar farklı bilgi veriyor",
 ]
@@ -346,7 +346,7 @@ public func shortRow(_ e: CareEvent) -> ShortRow {
 
 /// Grafiğin altındaki doz şeridinde gösterilecek kayıt mı? Öneri ve iptal gösterilmez.
 public func inDoseLane(_ e: CareEvent) -> Bool {
-    e.type == "insulin" && e.delivery != "basal" && e.status != "recommended" && e.status != "cancelled"
+    e.type == "insulin" && e.delivery != "basal" && e.delivery != longActing && e.status != "recommended" && e.status != "cancelled"
 }
 
 /// Olası kopya ekranı: iki kayıt, aralarındaki süre ve onayın toplama etkisi.

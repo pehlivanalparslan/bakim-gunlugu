@@ -30,7 +30,16 @@ data class TaskAction(
     val reason: String? = null, val eventId: String? = null, val replace: Boolean? = null, val separate: Boolean? = null,
 )
 
-enum class TaskKind(val wireName: String, val title: String) { INSULIN("insulin", "İnsülin"), GLUCOSE("glucose", "Şeker"), MEAL("meal", "Öğün"), OTHER("other", "Diğer") }
+enum class TaskKind(val wireName: String, val title: String) {
+    INSULIN("insulin", "İnsülin"), LONG_INSULIN("longInsulin", "Uzun etkili insülin"), GLUCOSE("glucose", "Şeker"), MEAL("meal", "Öğün"), OTHER("other", "Diğer");
+
+    val isInsulin get() = this == INSULIN || this == LONG_INSULIN
+
+    companion object {
+        /** Formun ilk seçimi; uzun etkili, insülin seçilince ayrıca sorulur. */
+        val main = entries - LONG_INSULIN
+    }
+}
 enum class Outcome(val wireName: String, val title: String) { DONE("done", "Yapıldı"), PARTIAL("partial", "Kısmen"), NOT_DONE("notDone", "Yapılmadı") }
 fun taskKind(wireName: String) = TaskKind.entries.firstOrNull { it.wireName == wireName } ?: TaskKind.OTHER
 
@@ -44,7 +53,7 @@ data class TaskDraft(
     val time: String? = null, val note: String = "",
 ) {
     fun toInput() = TaskInput(kind.wireName, text(title) ?: throw InvalidEntry("Ne yapılacağını yazın."), audience, text(note),
-        time?.let { "${date}T$it:00+03:00" }, if (kind == TaskKind.INSULIN) units(units) else null)
+        time?.let { "${date}T$it:00+03:00" }, if (kind.isInsulin) units(units) else null)
 
     companion object {
         fun new(view: TasksView, now: Instant) = TaskDraft(UUID.randomUUID().toString(), view.people.map { it.id }, turkeyDay(now))
@@ -59,7 +68,7 @@ data class ReportDraft(
         val outcome = outcome ?: throw InvalidEntry("Sonucu seçin.")
         if (task.correcting && reason.isBlank()) throw InvalidEntry("Neden düzelttiğinizi yazın.")
         val given = outcome != Outcome.NOT_DONE
-        return TaskAction("report", task.version, outcome.wireName, if (given && task.kind == TaskKind.INSULIN.wireName) units(units) else null,
+        return TaskAction("report", task.version, outcome.wireName, if (given && taskKind(task.kind).isInsulin) units(units) else null,
             if (given) "${date}T$time:00+03:00" else null, text(note), if (task.correcting) text(reason) else null)
     }
 

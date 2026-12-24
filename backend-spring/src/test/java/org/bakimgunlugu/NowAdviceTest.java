@@ -61,6 +61,16 @@ class NowAdviceTest {
         return NowAdvice.of(NOW, readings, List.of(events), SETTINGS, null, new Question(carbs == null ? null : new BigDecimal(carbs), true, null));
     }
 
+    /** 20 ünitelik uzun etkili doz, hızlı etkili sayılsaydı düzeltmeyi bütünüyle silerdi. */
+    @Test
+    void longActingInsulinIsNotActiveInsulin() {
+        var glucose = List.of(new Reading(NOW.minus(Duration.ofMinutes(2)), 200, "Sensör"));
+        var advice = ask(glucose, null, insulin(60, "completed", 20.0, "longActing", "manual", null));
+        assertEquals(0, advice.activeUnits());
+        assertTrue(advice.activeDoses().isEmpty());
+        assertEquals(ask(glucose, null).dose().units(), advice.dose().units());
+    }
+
     private static void refused(NowAdvice advice, String reason) {
         assertNull(advice.dose(), "Rakam verilmemeliydi");
         assertTrue(advice.noDose().stream().anyMatch(r -> r.contains(reason)), advice.noDose().toString());

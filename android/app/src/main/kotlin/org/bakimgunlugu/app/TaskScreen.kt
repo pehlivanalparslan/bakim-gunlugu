@@ -205,9 +205,10 @@ private fun NewTask(model: TaskViewModel, view: TasksView, draft: TaskDraft, mod
         MainButton(if (model.busy) "Gönderiliyor…" else "Kaydet", enabled, model::save)
     }) {
         if (!model.day.personal) Small("Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.")
-        Choice(TaskKind.entries, draft.kind, { it.title }, enabled = enabled) { model.change(draft.copy(kind = it)) }
+        Choice(TaskKind.main, if (draft.kind.isInsulin) TaskKind.INSULIN else draft.kind, { it.title }, enabled = enabled) { model.change(draft.copy(kind = it)) }
+        if (draft.kind.isInsulin) InsulinChoice(draft.kind == TaskKind.LONG_INSULIN, enabled) { model.change(draft.copy(kind = if (it) TaskKind.LONG_INSULIN else TaskKind.INSULIN)) }
         Field("Ne yapılacak?", draft.title, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences, "Öğle dozu") { model.change(draft.copy(title = it.take(80))) }
-        if (draft.kind == TaskKind.INSULIN) Column {
+        if (draft.kind.isInsulin) Column {
             Field("Miktar (ünite)", draft.units, enabled, KeyboardType.Decimal) { model.change(draft.copy(units = it)) }
             Small("Yazdığınız miktar aynen gösterilir; uygulama hesaplamaz. Bilmiyorsanız boş bırakın.")
         }
@@ -232,7 +233,7 @@ private fun NewTask(model: TaskViewModel, view: TasksView, draft: TaskDraft, mod
 private fun ReportForm(model: TaskViewModel, form: ReportDraft, modifier: Modifier) {
     val enabled = !model.busy
     val task = form.task
-    val insulin = task.kind == TaskKind.INSULIN.wireName
+    val insulin = taskKind(task.kind).isInsulin
     BackHandler(onBack = model::close)
     FormPage(modifier, if (task.correcting) "Bildirimi düzelt" else "Sonucu bildir", enabled, model::close, actions = {
         Problem(model.message)

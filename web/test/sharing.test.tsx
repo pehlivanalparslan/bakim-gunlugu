@@ -88,6 +88,18 @@ test('bildirimde bilinmeyen miktar sıfır gönderilmez', async () => {
   expect('units' in body).toBe(false);
 });
 
+test('uzun etkili insülin görevi ayrı türle kaydedilir', async () => {
+  const calls = serve(['tasks']);
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Görev ekle' }));
+  click('Uzun etkili');
+  expect(screen.getByRole('button', { name: 'İnsülin' }).getAttribute('aria-pressed')).toBe('true');
+  fireEvent.change(screen.getByLabelText('Ne yapılacak?'), { target: { value: 'Gece insülini' } });
+  fireEvent.change(screen.getByLabelText(/^Miktar/), { target: { value: '14' } });
+  click('Kaydet');
+  await vi.waitFor(() => expect(calls.find((c) => c.call.startsWith('PUT tasks/'))?.body).toMatchObject({ kind: 'longInsulin', plannedUnits: 14 }));
+});
+
 test('kişi eklerken önce önizleme gösterilir, sonra kaydedilip kod alınır', async () => {
   const roles = [{ code: 'school', name: 'Okul', days: 120, maxDays: 366, permissions: ['card', 'tasks'] }];
   const calls = serve(['glucose', 'sharing', 'tasks', 'card'], (call) => {

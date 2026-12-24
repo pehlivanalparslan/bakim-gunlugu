@@ -58,7 +58,7 @@ private val statuses = mapOf(
     "recommended" to "Önerildi, uygulanmadı", "started" to "Başlatıldı, teyit bekliyor", "completed" to "Tamamlandı",
     "partial" to "Kısmen uygulandı", "cancelled" to "İptal edildi",
 )
-private val deliveries = mapOf("bolus" to "Pompa bolusu", "microbolus" to "Otomatik mikrobolus", "basal" to "Bazal")
+private val deliveries = mapOf("bolus" to "Pompa bolusu", "microbolus" to "Otomatik mikrobolus", "basal" to "Bazal", LONG_ACTING to "Uzun etkili insülin")
 private val verifications = mapOf(
     "verified" to "Doğrulandı", "unverified" to "Doğrulanmadı", "conflict" to "Çelişkili: kaynaklar farklı bilgi veriyor",
 )

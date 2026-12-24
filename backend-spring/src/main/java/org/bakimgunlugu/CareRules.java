@@ -30,6 +30,8 @@ public final class CareRules {
 
     /** Gün sınırları Türkiye saatine (sabit UTC+3) göredir. */
     public static final ZoneOffset TURKEY = ZoneOffset.ofHours(3);
+    /** Kalemle verilen uzun etkili (bazal) insülin. Pompa bazalından ayrıdır; öğün veya düzeltme dozu sayılmaz. */
+    static final String LONG_ACTING = "longActing";
     private static final Duration MATCH_WINDOW = Duration.ofMinutes(2);
 
     static Instant instant(String iso) {
@@ -270,6 +272,17 @@ public final class CareRules {
     }
 
     public static Summary summarize(List<Event> dayEvents, LocalDate day, Instant now) {
+        return summarize(dayEvents, day, now, false);
+    }
+
+    /** O gün veya bir önceki gün uzun etkili doz var mı? Etkisi yaklaşık bir gün, kimi insülinde daha uzun sürer. */
+    static boolean hasLongActing(List<Event> events, LocalDate day) {
+        return events.stream().filter(e -> LONG_ACTING.equals(e.delivery())).map(e -> day(e.effectiveAt()))
+                .anyMatch(d -> d.equals(day) || d.equals(day.minusDays(1)));
+    }
+
+    /** longActing: bazalı kalemle alan kişide pompa dilimi olmaması eksik kayıt değildir. */
+    static Summary summarize(List<Event> dayEvents, LocalDate day, Instant now, boolean longActing) {
         var dayStart = day.atStartOfDay().toInstant(TURKEY);
         var dayEnd = dayStart.plus(Duration.ofDays(1));
         var milli = new LinkedHashMap<String, Long>();
@@ -317,10 +330,10 @@ public final class CareRules {
         if (cancelled > 0) gaps.add(new Gap("CANCELLED_AMOUNT", cancelled));
         if (unfinished > 0) gaps.add(new Gap("BASAL_UNFINISHED", unfinished));
         if (unsplit > 0) gaps.add(new Gap("BASAL_UNSPLIT", unsplit));
-        if (hole && insulin > 0) gaps.add(new Gap("BASAL_HOLE", null));
+        if (hole && insulin > 0 && (!longActing || dayEvents.stream().anyMatch(e -> "basal".equals(e.delivery())))) gaps.add(new Gap("BASAL_HOLE", null));
 
         Double total = milli.isEmpty() ? null : milli.values().stream().mapToLong(Long::longValue).sum() / 1000.0;
-        return new Summary(total, units(milli.get("bolus")), units(milli.get("microbolus")), units(milli.get("basal")),
+        return new Summary(total, units(milli.get("bolus")), units(milli.get("microbolus")), units(milli.get("basal")), units(milli.get(LONG_ACTING)),
                 lastBolusId, estimated ? true : null, gaps);
     }
 

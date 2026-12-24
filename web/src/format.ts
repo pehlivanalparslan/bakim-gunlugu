@@ -42,7 +42,7 @@ const STATUS: Record<Status, string> = {
   partial: 'Kısmen uygulandı',
   cancelled: 'İptal edildi',
 };
-const DELIVERY = { bolus: 'Pompa bolusu', microbolus: 'Otomatik mikrobolus', basal: 'Bazal' };
+const DELIVERY = { bolus: 'Pompa bolusu', microbolus: 'Otomatik mikrobolus', basal: 'Bazal', longActing: 'Uzun etkili insülin' };
 const VERIFICATION = { verified: 'Doğrulandı', unverified: 'Doğrulanmadı', conflict: 'Çelişkili: kaynaklar farklı bilgi veriyor' };
 
 export const gapText = ({ code, count }: Gap) =>

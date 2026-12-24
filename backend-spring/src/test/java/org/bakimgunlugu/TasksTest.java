@@ -87,6 +87,25 @@ class TasksTest {
                 .formatted(CareRules.iso(at.minusSeconds(3600)), CareRules.iso(at.plusSeconds(1)), CareRules.iso(at), units));
     }
 
+    /** Uzun etkili insülin görevi yakındaki bolusla eşleşmez, günlüğe uzun etkili yazılır ve doz hesabını durdurmaz. */
+    @Test
+    void longActingTaskStaysApartFromBolus() {
+        var id = UUID.randomUUID();
+        parent.ok("PUT", "tasks/" + id, insulinTask(auntId).replace("\"insulin\"", "\"longInsulin\""));
+        parent.ok("PUT", "entries/" + UUID.randomUUID(), "{\"type\":\"insulin\",\"effectiveAt\":\"%s\",\"units\":3}".formatted(CareRules.iso(Instant.now().minusSeconds(300))));
+        var report = aunt.send("PUT", "tasks/" + id + "/actions/" + UUID.randomUUID(), action("report", 1, "\"outcome\":\"done\"", "\"units\":14"));
+        assertEquals(200, report.status(), report.text());
+        assertEquals(0, report.json().get("candidates").size());
+        var request = UUID.randomUUID();
+        var added = parent.send("PUT", "tasks/" + id + "/actions/" + request, action("record", 2));
+        assertEquals(200, added.status(), added.text());
+        assertEquals("recorded", added.json().get("status").asString());
+        var today = parent.get("days/today");
+        assertEquals(14, today.at("/summary/longActing").asDouble());
+        assertEquals(17, total());
+        assertEquals("longActing", today.get("events").valueStream().filter(e -> e.get("id").asString().equals(request.toString())).findFirst().orElseThrow().get("delivery").asString());
+    }
+
     @Test
     void readingAndTakingAreSeparateAndAddNothing() {
         teacher.ok("PUT", "tasks/" + task + "/read", null);

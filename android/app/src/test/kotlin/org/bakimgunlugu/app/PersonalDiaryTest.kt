@@ -67,7 +67,7 @@ private class Server {
             val bolus = entries.values.mapNotNull { it.units }.takeIf { it.isNotEmpty() }?.sum()
             return DayView(date, "2026-12-23", "2026-12-23T18:30:00+03:00", Summary(total = bolus, bolus = bolus, gaps = listOf(Gap("BASAL_HOLE"))), entries.filter { it.value.effectiveAt.startsWith(date) }.map { (id, e) ->
                 CareEvent(e.type, id, id, Source("manual", "Elle giriş"), e.effectiveAt, e.effectiveAt, "verified", value = e.glucoseMgDl?.toInt(),
-                    name = e.mealName, consumedCarbsG = e.carbsG, delivery = if (e.type == "insulin") "bolus" else null,
+                    name = e.mealName, consumedCarbsG = e.carbsG, delivery = if (e.type == "insulin") e.delivery ?: "bolus" else null,
                     status = if (e.type == "insulin") "completed" else null, deliveredUnits = e.units, countedUnits = e.units, editable = true)
             })
         }
@@ -240,6 +240,22 @@ class PersonalDiaryTest {
         assertEquals(0, server.entries.size)
         click("Kaydet")
         assertEquals(Entry("meal", "2026-12-23T18:30:00+03:00", mealName = "Pirinç pilavı, Beyaz ekmek", carbsG = 60.0), server.entries.values.single())
+    }
+
+    @Test fun `uzun etkili insülin ayrı kaydedilir, düzeltirken türü korunur`() {
+        start()
+        connect()
+        compose.add("İnsülin")
+        click("Uzun etkili")
+        type("Verilen doz", "14")
+        capture("uzun-etkili.png")
+        click("Kaydet")
+        shows("Kaydedildi: 23 Aralık 18:30, Uzun etkili insülin, 14 ünite verildi.")
+        open("18:30, Uzun etkili insülin")
+        click("Düzelt veya sil")
+        type("Verilen doz", "15")
+        click("Kaydet")
+        assertEquals(Entry("insulin", "2026-12-23T18:30:00+03:00", units = 15.0, delivery = "longActing"), server.entries.values.single())
     }
 
     @Test fun `kaydı düzeltir ve siler`() {
