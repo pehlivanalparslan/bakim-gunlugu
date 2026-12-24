@@ -32,6 +32,8 @@ class Security {
         return http.csrf(CsrfConfigurer::spa)
                 .authorizeHttpRequests(a -> a
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        // İmajda sunucuyla birlikte gelen web uygulaması; kayıt içermez, giriş ekranını gösterir.
+                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/session").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/session", "/api/v1/account").permitAll()
                         .anyRequest().authenticated())
