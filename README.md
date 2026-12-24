@@ -23,8 +23,8 @@ cd backend-spring && mvn spring-boot:run
 ```
 
 Pompa bolusuyla aynı 2 dakika içinde başka kaynaktan gelen doz "olası kopya" sayılır ve toplama girmez.
-Kullanıcı kaydı açıp ayrı doz olarak onaylarsa sayılır; onay geri alınabilir. Onaylar sunucuda
-`data/separate-doses.json` dosyasında durur (`separate-doses.file` ile değişir), yeniden başlatınca kaybolmaz.
+Kullanıcı kaydı açıp ayrı doz olarak onaylarsa sayılır; onay geri alınabilir. Onaylar veritabanında durur,
+yeniden başlatınca kaybolmaz.
 Örnek veride 22 Aralık 19:06 kaydıyla denenebilir.
 
 Web'den öğün, parmak ucu şekeri ve hızlı etkili doz (bolus) elle girilebilir. Bu komut **örnek kipi** açar:
@@ -258,7 +258,7 @@ GitHub Actions'taki `iOS` işinde çalışır.
 
 | Parça | Denenen | Denenmeyen |
 |---|---|---|
-| Spring | Sözleşme testleri; fotoğraf servisi isteği sahte sunucuyla; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; doz hesabı ve rakam verilmeyen durumlar; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme | Gerçek fotoğraf servisi ve tahminin isabeti, gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
+| Spring | Sözleşme testleri; PostgreSQL'i paylaşan iki sunucu kopyası (`CloudTest`, Docker ister); fotoğraf servisi isteği sahte sunucuyla; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; doz hesabı ve rakam verilmeyen durumlar; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme | Gerçek fotoğraf servisi ve tahminin isabeti, gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
 | Web | Birim testleri; Chromium'da arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
 | Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker ve kişisel günlük sahte kaynakla); arka planda yenileme, bildirim ve bileşen sahte kaynakla; günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, kamera ve galeri, uyuyan telefonda yenileme, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
 | iOS | `BakimCore` testleri (karbonhidrat tahmini hesabı dahil); GitHub Actions üzerinde iPhone simülatöründe 21 arayüz testi (gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme, verileri günlüğe aktarma, doz hesabı ve yanlış güvenlik kodu; rapor; bakım bölümü ve egzersiz öncesi kontrol; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm; listeden ve örnek fotoğraftan karbonhidrat tahmini); arka planda uyanınca kilit ekranındaki canlı etkinliğin uygulama açılmadan güncellenmesi; bütün göstergelerin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, sensörün Bluetooth ile uyandırması, bileşenlerin yenilenme sıklığı, 8 saat sonrası, kamera, sunucudan gelen gerçek bildirim, Apple Watch, gerçek cihaz, yerel ağ izni, VoiceOver, grafiğe dokunma |

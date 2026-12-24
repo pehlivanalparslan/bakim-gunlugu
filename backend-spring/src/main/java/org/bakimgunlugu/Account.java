@@ -6,6 +6,7 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -15,7 +16,7 @@ import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Günlüğün tek hesabı. Hesap yokken yalnız sunucu günlüğündeki kurulum kodunu gören hesap açabilir. */
+/** Günlüğün tek hesabı. Hesap yokken yalnız kurulum kodunu bilen hesap açabilir: evde kodu sunucu yazar, bulutta kuran kişi belirler. */
 @Component
 class Account {
     private static final int MIN_PASSWORD = 12;
@@ -24,55 +25,87 @@ class Account {
     private static final Duration WAIT = Duration.ofSeconds(30);
     private static final String CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-    private final JdbcClient db;
-    private final Pbkdf2PasswordEncoder encoder = Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8();
-    private String hash;
-    private String setupCode;
-    private int failures;
-    private Instant blockedUntil = Instant.MIN;
+    private static final int MIN_SETUP_CODE = 16;
+    private static final String SHARED = "account";
 
-    Account(JdbcClient db, Mode mode, @Value("${diary.reset-password}") boolean reset) {
+    private record Attempts(int failures, long blockedUntil) {}
+
+    private final JdbcClient db;
+    private final SharedState shared;
+    private final Pbkdf2PasswordEncoder encoder = Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8();
+    private final String setupCode;
+
+    Account(JdbcClient db, SharedState shared, Mode mode, @Value("${diary.setup-code}") String givenCode, @Value("${diary.reset-password}") boolean reset) {
         this.db = db;
-        if (!mode.personal()) return;
-        if (reset) db.sql("DELETE FROM account").update();
-        hash = db.sql("SELECT password_hash FROM account").query(String.class).optional().orElse(null);
-        if (hash == null) {
-            setupCode = newCode();
+        this.shared = shared;
+        if (!mode.personal()) {
+            setupCode = "";
+            return;
+        }
+        if (reset) {
+            db.sql("DELETE FROM account").update();
+            db.sql("DELETE FROM spring_session").update();
+        }
+        // Kopyalar aynı kodu bilmeli ve kod merkezi günlüğe yazılmamalı.
+        if (mode.behindProxy() && givenCode.strip().length() < MIN_SETUP_CODE) {
+            throw new IllegalStateException("diary.setup-code en az " + MIN_SETUP_CODE + " karakter olmalı");
+        }
+        setupCode = givenCode.isBlank() ? newCode() : givenCode.strip().toUpperCase(Locale.ROOT);
+        if (givenCode.isBlank() && !exists()) {
             LoggerFactory.getLogger(Account.class).warn("Henüz şifre yok. Kurulum kodu: {}", setupCode);
         }
     }
 
-    synchronized boolean exists() {
-        return hash != null;
+    boolean exists() {
+        return hash().isPresent();
     }
 
-    synchronized void create(String code, String password) {
-        if (hash != null) throw new ResponseStatusException(HttpStatus.CONFLICT, "Şifre zaten belirlenmiş");
+    private Optional<String> hash() {
+        return db.sql("SELECT password_hash FROM account").query(String.class).optional();
+    }
+
+    void create(String code, String password) {
+        if (exists()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Şifre zaten belirlenmiş");
         check(() -> code != null && MessageDigest.isEqual(bytes(setupCode), bytes(code.strip().toUpperCase(Locale.ROOT))), "Kurulum kodu yanlış");
         if (password == null || password.length() < MIN_PASSWORD || password.length() > MAX_PASSWORD) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Şifre en az 12 karakter olmalı");
         }
-        var next = encoder.encode(password);
-        db.sql("INSERT INTO account (id, password_hash) VALUES (1, :hash)").param("hash", next).update();
-        hash = next;
-        setupCode = null;
+        var added = db.sql("INSERT INTO account (id, password_hash) VALUES (1, :hash) ON CONFLICT (id) DO NOTHING")
+                .param("hash", encoder.encode(password)).update();
+        if (added == 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "Şifre zaten belirlenmiş");
     }
 
-    synchronized void verify(String password) {
-        check(() -> hash != null && password != null && password.length() <= MAX_PASSWORD && encoder.matches(password, hash), "Şifre yanlış");
+    void verify(String password) {
+        check(() -> password != null && password.length() <= MAX_PASSWORD && hash().filter(h -> encoder.matches(password, h)).isPresent(), "Şifre yanlış");
     }
 
-    /** Deneme yanılmayı yavaşlatır: beş yanlıştan sonra her yanlış 30 saniye bekletir. */
+    /**
+     * Deneme yanılmayı yavaşlatır: beş yanlıştan sonra her yanlış 30 saniye bekletir. Sayaç veritabanındadır ve denemeler sırayla
+     * yapılır; sunucu kopyalarını dolaşmak veya aynı anda denemek ek hak kazandırmaz.
+     */
     private void check(BooleanSupplier test, String message) {
-        if (Instant.now().isBefore(blockedUntil)) {
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Çok fazla yanlış deneme. 30 saniye sonra yeniden deneyin");
-        }
-        if (test.getAsBoolean()) {
-            failures = 0;
-            return;
-        }
-        if (++failures >= FREE_FAILURES) blockedUntil = Instant.now().plus(WAIT);
-        throw new ResponseStatusException(HttpStatus.FORBIDDEN, message);
+        // Yanlış deneme de kaydedilsin diye hata, değişiklik bittikten sonra fırlatılır.
+        var problem = shared.change(SHARED, previous -> {
+            var attempts = db.sql("SELECT failures, blocked_until FROM account_attempts")
+                    .query((row, n) -> new Attempts(row.getInt("failures"), row.getLong("blocked_until"))).single();
+            var now = Instant.now();
+            if (now.toEpochMilli() < attempts.blockedUntil()) {
+                return Optional.of(new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Çok fazla yanlış deneme. 30 saniye sonra yeniden deneyin"));
+            }
+            if (test.getAsBoolean()) {
+                save(new Attempts(0, 0));
+                return Optional.<ResponseStatusException>empty();
+            }
+            var failures = attempts.failures() + 1;
+            save(new Attempts(failures, failures >= FREE_FAILURES ? now.plus(WAIT).toEpochMilli() : 0));
+            return Optional.of(new ResponseStatusException(HttpStatus.FORBIDDEN, message));
+        });
+        if (problem.isPresent()) throw problem.get();
+    }
+
+    private void save(Attempts next) {
+        db.sql("UPDATE account_attempts SET failures = :failures, blocked_until = :until")
+                .param("failures", next.failures()).param("until", next.blockedUntil()).update();
     }
 
     private static byte[] bytes(String text) {
