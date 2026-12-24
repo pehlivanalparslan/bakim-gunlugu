@@ -115,8 +115,11 @@ verin. Bilgisayarın güvenlik duvarı sorarsa yalnız özel (ev) ağ için izin
 Öğün formundaki "Karbonhidratı tahmin et", yiyecekleri fotoğraftan veya listeden alır, gramdan karbonhidratı ve olabileceği
 aralığı hesaplar, sonucu forma yazar. Kaydı kullanıcı kontrol edip kendisi ekler. Tahmin doz hesabına kendiliğinden aktarılmaz.
 
-- **Yiyecek tablosu:** `contract/foods.json`. Karbonhidrat ve porsiyon değerleri yaklaşıktır, henüz resmi bir besin tablosuyla
-  karşılaştırılmadı. Aralık payları (tartılan ±%15, porsiyon yiyeceğe göre, fotoğraf en az ±%35) varsayımdır, ölçülmedi.
+- **Yiyecek tablosu:** `contract/foods.json`. Karbonhidrat değerleri lif hariçtir ve ABD Tarım Bakanlığı'nın besin veritabanıyla
+  (FoodData Central: SR Legacy 2018, FNDDS 2024) karşılaştırıldı, belirgin farklar düzeltildi. Börek, gözleme, mantı, lahmacun, pide,
+  çiğ köfte, kısır, tarhana, künefe ve revani gibi yemeklerin orada karşılığı yok: değerleri tahmindir, payları en az ±%35 tutuldu.
+  Türk besin tablosu (TürKomp) ile karşılaştırılmadı. Porsiyon gramları ve aralık payları (tartılan ±%15, porsiyon yiyeceğe göre,
+  fotoğraf en az ±%35) varsayımdır, ölçülmedi.
 - **Fotoğraf servisi (`photo.service`):** Örnek kipte `test`: fotoğrafa bakılmaz, ekranda "Test verisi" yazan uydurma sonuç gelir.
   Kişisel kipte `none`: fotoğraf düğmesi görünmez, liste çalışır. Uydurma sonuç kişisel kipte açılamaz.
 - **Gerçek servisi açmak (ücretli):** [platform.claude.com](https://platform.claude.com) hesabında kredi alıp API anahtarı oluşturun,
