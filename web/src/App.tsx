@@ -6,6 +6,7 @@ import { Care } from './Care';
 import { DayOverview } from './DayOverview';
 import { EntryForm } from './EntryForm';
 import { GlucoseChart } from './GlucoseChart';
+import { tr } from './i18n';
 import { Icon, type IconName } from './Icon';
 import { may, MeContext, useMay, type Me } from './me';
 import { NowDialog } from './Now';
@@ -52,7 +53,7 @@ function SettingsButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className="with-icon" onClick={() => setOpen(true)}><Icon name="settings" />Ayarlar</button>
+      <button className="with-icon" onClick={() => setOpen(true)}><Icon name="settings" />{tr('Ayarlar')}</button>
       {open && <Settings onClose={() => setOpen(false)} />}
     </>
   );
@@ -86,11 +87,11 @@ function Sections({ personal, me, onSignedOut }: { personal: boolean; me?: Me; o
   const obey = (next: Spoken): string | undefined => {
     const { command } = next;
     const place = placeOf(command);
-    if (command.kind === 'add' && !addable(command.what)) return 'Bu kayıt türünü ekleme izniniz yok.';
-    if (command.kind === 'entry' && !allowed('write', NEEDS[command.type])) return 'Bu kayıt türünü ekleme izniniz yok.';
-    if (command.kind === 'ask' && !allowed('dose')) return '"Şimdi ne yapmalı?" sizinle paylaşılmadı.';
+    if (command.kind === 'add' && !addable(command.what)) return tr('Bu kayıt türünü ekleme izniniz yok.');
+    if (command.kind === 'entry' && !allowed('write', NEEDS[command.type])) return tr('Bu kayıt türünü ekleme izniniz yok.');
+    if (command.kind === 'ask' && !allowed('dose')) return tr('"Şimdi ne yapmalı?" sizinle paylaşılmadı.');
     if (place === 'settings') setSettings(true);
-    else if (!shown.some(([key]) => key === place)) return 'Bu bölüm sizinle paylaşılmadı.';
+    else if (!shown.some(([key]) => key === place)) return tr('Bu bölüm sizinle paylaşılmadı.');
     else {
       setSection(place);
       setSpoken(place === 'diary' ? next : undefined);
@@ -99,10 +100,10 @@ function Sections({ personal, me, onSignedOut }: { personal: boolean; me?: Me; o
   };
   return (
     <>
-      <a className="skip" href="#icerik">İçeriğe geç</a>
+      <a className="skip" href="#icerik">{tr('İçeriğe geç')}</a>
       <div className="tools">
-        <button className="with-icon" onClick={() => setListening(true)}><Icon name="mic" />Sesli komut</button>
-        <button className="with-icon" onClick={() => setSettings(true)}><Icon name="settings" />Ayarlar</button>
+        <button className="with-icon" onClick={() => setListening(true)}><Icon name="mic" />{tr('Sesli komut')}</button>
+        <button className="with-icon" onClick={() => setSettings(true)}><Icon name="settings" />{tr('Ayarlar')}</button>
       </div>
       {listening && <VoiceSheet onCommand={obey} onClose={() => setListening(false)} />}
       {settings && <Settings onClose={() => setSettings(false)} />}

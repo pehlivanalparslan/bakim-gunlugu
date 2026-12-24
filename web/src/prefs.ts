@@ -29,6 +29,8 @@ export function applyPrefs() {
   const root = document.documentElement;
   // Yüzde, tarayıcının kendi yazı boyutu ayarının üstüne eklenir.
   root.style.fontSize = current.text === 100 ? '' : `${current.text}%`;
+  // Çok büyük yazıda yan yana duranlar alt satıra geçer.
+  root.toggleAttribute('data-large', current.text >= 150);
   root.toggleAttribute('data-contrast', current.contrast || !!moreContrast()?.matches);
   root.toggleAttribute('data-big', current.big);
 }

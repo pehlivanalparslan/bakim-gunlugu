@@ -8,6 +8,7 @@ info:
     /account dışındaki istekler oturum çerezi ister (yoksa 401). Yazma istekleri XSRF-TOKEN çerezindeki değeri
     X-XSRF-TOKEN başlığında taşımalıdır (yoksa 403). Günlük sahibi dışındaki kişi yalnız kendisiyle paylaşılan
     bölümlere erişir; öbür istekler 403 ve nedenini (detail) alır, erişimi biten kişi ilk isteğinde 401 alır. Arka uç (`backend-spring`) bu sözleşmeyi aynen uygular.
+    Sunucunun yazdığı metinlerin ve hata nedenlerinin dili isteğe bağlı App-Language başlığıyla seçilir (tr veya en; yoksa tr).
 servers:
   - url: http://localhost:8080
   - { url: "https://{adres}:8443", description: "Telefon bağlantısı (telefon profili); kendi ürettiği sertifika güvenlik koduyla tanınır", variables: { adres: { default: 192.168.1.20 } } }

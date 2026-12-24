@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { tr } from './i18n';
 import { prefs } from './prefs';
 
 // TypeScript'in DOM tiplerinde cihazda tanıma henüz yok.
@@ -27,11 +28,14 @@ function localRecognition(): RecognitionType | undefined {
 }
 
 export type SpeechState = 'checking' | 'off' | 'download' | 'downloading' | 'ready' | 'listening';
-const ERRORS: Record<string, string> = {
-  'not-allowed': 'Mikrofon izni verilmedi. Tarayıcının site ayarlarından izin verin veya yazın.',
-  'audio-capture': 'Mikrofon bulunamadı. Mikrofonu bağlayın veya yazın.',
-  'no-speech': 'Ses duyulmadı. Yeniden deneyin.',
-};
+function problem(code: string): string {
+  switch (code) {
+    case 'not-allowed': return tr('Mikrofon izni verilmedi. Tarayıcının site ayarlarından izin verin veya yazın.');
+    case 'audio-capture': return tr('Mikrofon bulunamadı. Mikrofonu bağlayın veya yazın.');
+    case 'no-speech': return tr('Ses duyulmadı. Yeniden deneyin.');
+    default: return tr('Ses tanınamadı. Yeniden deneyin veya yazın.');
+  }
+}
 
 /** Cihazda konuşma tanıma. Ses kaydedilmez ve cihazdan çıkmaz. */
 export function useSpeech(onText: (text: string) => void) {
@@ -58,7 +62,7 @@ export function useSpeech(onText: (text: string) => void) {
     setState('downloading');
     localRecognition()!.install!(LOCAL).catch(() => false).then((done) => {
       setState(done ? 'ready' : 'download');
-      if (!done) setError('Türkçe ses paketi indirilemedi. Yeniden deneyin veya yazın.');
+      if (!done) setError(tr('Ses paketi indirilemedi. Yeniden deneyin veya yazın.'));
     });
   };
 
@@ -75,7 +79,7 @@ export function useSpeech(onText: (text: string) => void) {
       setHeard(all.map((x) => x[0].transcript).join(' '));
       final = all.filter((x) => x.isFinal).map((x) => x[0].transcript).join(' ').trim();
     };
-    r.onerror = ({ error }) => { if (error !== 'aborted') setError(ERRORS[error] ?? 'Ses tanınamadı. Yeniden deneyin veya yazın.'); };
+    r.onerror = ({ error }) => { if (error !== 'aborted') setError(problem(error)); };
     r.onend = () => {
       if (recognition.current !== r) return;
       recognition.current = undefined;

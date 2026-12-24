@@ -1,6 +1,7 @@
 // contract/openapi.yaml ile aynı tipler; belge ve sağlık verisi istekleri. Tür adları ve birimler sunucudan gelir.
 import { send, SignedOut } from './api';
 import { formatNumber } from './format';
+import { languageHeader } from './i18n';
 
 export interface DocumentInput { type: string; title?: string; issued?: string; validUntil?: string; institution?: string; notes?: string }
 export interface StoredFile { id: string; type: 'image/jpeg' | 'application/pdf'; bytes: number }
@@ -25,7 +26,7 @@ export const MAX_FILES = 10;
 export const MAX_FILE_BYTES = 15_000_000;
 
 export async function fetchHealth(signal?: AbortSignal): Promise<HealthView> {
-  const response = await fetch('/api/v1/health', { signal });
+  const response = await fetch('/api/v1/health', { signal, headers: languageHeader() });
   if (response.status === 401) throw new SignedOut();
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();

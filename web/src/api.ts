@@ -1,4 +1,5 @@
 // contract/openapi.yaml ile aynı tipler.
+import { languageHeader } from './i18n';
 import type { Me } from './me';
 
 export interface Source { kind: 'sensor' | 'meter' | 'pump' | 'loop' | 'manual'; name: string }
@@ -52,7 +53,7 @@ export class SignedOut extends Error {}
 export interface Session { personal: boolean; accountExists: boolean; signedIn: boolean; me?: Me }
 
 export async function fetchSession(signal?: AbortSignal): Promise<Session> {
-  const response = await fetch('/api/v1/session', { signal });
+  const response = await fetch('/api/v1/session', { signal, headers: languageHeader() });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
 }
@@ -64,7 +65,7 @@ export function csrf(): Record<string, string> {
 }
 
 export async function fetchDay(day: string, signal?: AbortSignal): Promise<DayView> {
-  const response = await fetch(`/api/v1/days/${day}`, { signal });
+  const response = await fetch(`/api/v1/days/${day}`, { signal, headers: languageHeader() });
   if (response.status === 401) throw new SignedOut();
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
@@ -148,7 +149,7 @@ export interface SleepReport {
 export interface VisitSummary { days: number; from: string; to: string; now: string; name?: string; questions: string[]; sections: { title: string; lines: string[] }[] }
 
 async function read<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`/api/v1/${path}`, { signal });
+  const response = await fetch(`/api/v1/${path}`, { signal, headers: languageHeader() });
   if (response.status === 401) throw new SignedOut();
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
@@ -236,7 +237,7 @@ export const askNow = async (question: NowQuestion): Promise<NowAdvice> =>
 /** Kullanıcının "ayrı doz" onayını kaydeder veya geri alır. */
 export async function setSeparate(id: string, otherId: string, separate: boolean): Promise<void> {
   const response = await fetch(`/api/v1/insulin/${encodeURIComponent(id)}/separate-from/${encodeURIComponent(otherId)}`,
-    { method: separate ? 'PUT' : 'DELETE', headers: csrf() });
+    { method: separate ? 'PUT' : 'DELETE', headers: { ...csrf(), ...languageHeader() } });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
 }
 
@@ -269,7 +270,7 @@ export async function send(path: string, method: string, body: unknown, failure:
   const file = body instanceof Blob;
   const response = await fetch(`/api/v1/${path}`, {
     method,
-    headers: { ...csrf(), ...(body !== undefined && { 'Content-Type': file ? body.type : 'application/json' }) },
+    headers: { ...csrf(), ...languageHeader(), ...(body !== undefined && { 'Content-Type': file ? body.type : 'application/json' }) },
     body: body === undefined ? undefined : file ? body : JSON.stringify(body),
   }).catch(() => undefined);
   if (response?.ok) return response;
@@ -285,7 +286,7 @@ export interface PhotoItem { food?: string; name: string; grams: number; carbsPe
 const SIGNED_OUT = 'Oturum kapandı. Bu pencereyi kapatıp yeniden giriş yapın.';
 
 export async function fetchFoods(): Promise<FoodTable> {
-  const response = await fetch('/api/v1/foods').catch(() => undefined);
+  const response = await fetch('/api/v1/foods', { headers: languageHeader() }).catch(() => undefined);
   if (response?.status === 401) throw new SignedOut(SIGNED_OUT);
   if (!response?.ok) throw new Error('Yiyecek listesi alınamadı. Pencereyi kapatıp yeniden deneyin.');
   return response.json();
@@ -293,7 +294,7 @@ export async function fetchFoods(): Promise<FoodTable> {
 
 /** Fotoğraf saklanmaz; `test` doğruysa sonuç uydurmadır. */
 export async function readPhoto(jpeg: Blob): Promise<{ test: boolean; items: PhotoItem[] }> {
-  const response = await fetch('/api/v1/meal-photo', { method: 'POST', headers: { ...csrf(), 'Content-Type': 'image/jpeg' }, body: jpeg })
+  const response = await fetch('/api/v1/meal-photo', { method: 'POST', headers: { ...csrf(), ...languageHeader(), 'Content-Type': 'image/jpeg' }, body: jpeg })
     .catch(() => undefined);
   if (response?.status === 401) throw new SignedOut(SIGNED_OUT);
   if (!response?.ok) throw new Error('Fotoğraf incelenemedi. Yeniden deneyin veya yiyecekleri listeden seçin.');

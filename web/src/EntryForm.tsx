@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { deleteEntry, fetchFrequentMeals, saveEntry, type CareEvent, type Entry, type EntryType, type FrequentMeal } from './api';
+import { tr } from './i18n';
 import { Icon } from './Icon';
 import { useMay } from './me';
 import { MealEstimate } from './MealEstimate';
@@ -61,7 +62,7 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
 
   /** Söylenenle formu doldurur. Emin olunmayan alan boş kalır; kaydı kişi ekranda onaylar. */
   const fill = (entry: SpokenEntry, text: string) => {
-    if (!types.some(([key]) => key === entry.type)) return setError('Bu kayıt türünü ekleme izniniz yok.');
+    if (!types.some(([key]) => key === entry.type)) return setError(tr('Bu kayıt türünü ekleme izniniz yok.'));
     const at = spokenTime(entry, now);
     const amount = entry.amount === undefined ? '' : formatNumber(entry.amount);
     const read = readBack(entry, now);
@@ -83,7 +84,7 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
     const command = understand(text);
     if (command.kind === 'entry') return fill(command, text);
     setHeard(undefined);
-    setError(command.kind === 'refused' ? refusal(command) : `"${text}" kayıt olarak anlaşılamadı. Örneğin "4 ünite insülin yaptım" deyin.`);
+    setError(command.kind === 'refused' ? refusal(command) : tr('"{0}" kayıt olarak anlaşılamadı.', text));
   };
 
   const run = (action: Promise<unknown>, done: () => void) => {
@@ -124,11 +125,11 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
       {!personal && <p className="banner">Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.</p>}
       {heard && (
         <div role="status" className="banner heard-note">
-          <p>Söylenen: "{heard.text}"</p>
+          <p>{tr('Söylenen: "{0}"', heard.text)}</p>
           <p><strong>{heard.read}</strong></p>
         </div>
       )}
-      {!event && <Dictate label="Sesle doldur" onText={dictated} />}
+      {!event && <Dictate label={tr('Sesle doldur')} onText={dictated} />}
       <form onSubmit={submit} onChange={() => setHeard(undefined)}>
         {!event && (
           <div className="segments" role="group" aria-label="Eklenecek kayıt">
