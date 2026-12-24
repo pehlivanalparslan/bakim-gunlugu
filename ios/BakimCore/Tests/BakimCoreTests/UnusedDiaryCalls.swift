@@ -18,5 +18,15 @@ extension Diary {
     func saveCard(_ card: CareCard) async throws { throw unexpected }
     func checkExercise(_ check: ExerciseCheck) async throws -> CareAdvice { throw unexpected }
     func foods() async throws -> FoodTable { throw unexpected }
+    func health() async throws -> HealthView { throw unexpected }
+    func saveDocument(id: String, _ document: DocumentInput) async throws { throw unexpected }
+    func deleteDocument(id: String) async throws { throw unexpected }
+    func saveFile(document: String, _ file: NewFile) async throws { throw unexpected }
+    func file(document: String, id: String) async throws -> Data { throw unexpected }
+    func deleteFile(document: String, id: String) async throws { throw unexpected }
+    func saveMeasure(id: String, _ measure: MeasureInput) async throws { throw unexpected }
+    func deleteMeasure(id: String) async throws { throw unexpected }
+    func importHealth(_ data: HealthImport) async throws { throw unexpected }
+    func deleteImported(source: String) async throws { throw unexpected }
     func readPhoto(_ jpeg: Data) async throws -> PhotoResult { throw unexpected }
 }

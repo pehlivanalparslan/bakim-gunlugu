@@ -53,6 +53,7 @@ private struct RootView: View {
     @State private var live: LiveModel
     @State private var day: DayModel
     @State private var care: CareModel
+    @State private var health: HealthModel
     @State private var export: DiaryExport
     @State private var tab: Tab
     @Environment(\.scenePhase) private var scenePhase
@@ -68,6 +69,7 @@ private struct RootView: View {
         _day = State(initialValue: diary)
         _export = State(initialValue: DiaryExport(diary: diary))
         _care = State(initialValue: CareModel(day: diary))
+        _health = State(initialValue: HealthModel(day: diary) { smallJpeg($0, pixels: documentPixels) })
         _tab = State(initialValue: model.signedIn ? .live : .daily)
     }
 
@@ -78,7 +80,7 @@ private struct RootView: View {
                 LiveScreen(model: live, day: day, export: export).toolbar(.hidden, for: .tabBar).tag(Tab.live)
                 DailyScreen(model: day).toolbar(.hidden, for: .tabBar).tag(Tab.daily)
                 ReportScreen(model: day, visible: tab == .report).toolbar(.hidden, for: .tabBar).tag(Tab.report)
-                CareScreen(model: care).toolbar(.hidden, for: .tabBar).tag(Tab.care)
+                CareScreen(model: care, health: health).toolbar(.hidden, for: .tabBar).tag(Tab.care)
             }
             TabBar(tab: $tab, add: add)
         }
@@ -86,6 +88,18 @@ private struct RootView: View {
         .background(Palette.background)
         .tint(Palette.accent)
         .task { day.load("today") }
+        // Başka uygulamadan paylaşılan belge. Açık bir form varsa kapanınca açılır.
+        .onOpenURL { url in
+            guard let file = sharedFile(url) else { return }
+            health.receive([file])
+            tab = .care
+        }
+        .task(id: "\(tab == .care) \(sheetOpen) \(health.waitingCount)") {
+            guard tab == .care, !sheetOpen, health.waitingCount > 0 else { return }
+            // Kapanan formun üstüne yeni form açılamaz.
+            try? await Task.sleep(for: .seconds(0.7))
+            if !Task.isCancelled { await health.openWaiting() }
+        }
         .task(id: exportKey(live.readings.last?.time)) {
             guard scenePhase == .active, let source = live.client, let login = live.login else { return }
             await export.sendGlucose(live.readings, from: source, login, live.export) { live.updateExport(login, $0) }
@@ -106,6 +120,8 @@ private struct RootView: View {
             EntryForm(model: day, opened: draft) { tab = .daily }
         }
     }
+
+    private var sheetOpen: Bool { day.connecting || day.draft != nil || care.form != nil }
 
     /// Yeni veri gelince, kaydetme açılınca, günlüğe girilince veya uygulama öne gelince aktarım yeniden başlar.
     private struct ExportKey: Equatable {
