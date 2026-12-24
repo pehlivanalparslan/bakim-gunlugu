@@ -71,5 +71,16 @@ final class CareModel {
     record CareView(
             String now, List<Todo> todos, List<Device> devices, List<Site> sites, String nextSite, List<Supply> supplies,
             List<Checkup> checkups, Ketone ketone, String lowWatchUntil, CardView card, List<CareRecord> records, List<Reminder> reminders,
-            List<Stock> stocks, List<Trip> trips) {}
+            List<Stock> stocks, List<Trip> trips, List<String> hidden) {
+
+        /** Yalnız paylaşılan bölümler. hidden: card veya care; hepsi paylaşılıyorsa yoktur. */
+        CareView forPerson(Person person) {
+            var care = person.may(Permission.CARE);
+            var showCard = person.may(Permission.CARD);
+            if (care && showCard) return this;
+            var shownCard = showCard ? card : new CardView(null, List.of(), "undated", null);
+            return care ? new CareView(now, todos, devices, sites, nextSite, supplies, checkups, ketone, lowWatchUntil, shownCard, records, reminders, stocks, trips, List.of("card"))
+                    : new CareView(now, List.of(), List.of(), List.of(), null, List.of(), List.of(), null, null, shownCard, List.of(), List.of(), List.of(), List.of(), List.of("care"));
+        }
+    }
 }

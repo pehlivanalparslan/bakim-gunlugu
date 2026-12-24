@@ -7,6 +7,7 @@ import { NotesPanel, TripsPanel } from './DailyPanels';
 import { formatDateTime, formatDay, formatNumber } from './format';
 import { HealthPanels } from './Health';
 import { Icon } from './Icon';
+import { useMay } from './me';
 import { useAutoRefresh } from './useAutoRefresh';
 
 const DEVICE_STATUS: Record<Status, string> = { ok: 'Süresi var', soon: '24 saat içinde değişmeli', due: 'Değişim zamanı geçti', unrecorded: 'Kayıt yok' };
@@ -73,25 +74,29 @@ export function Care({ personal = false, onSignedOut = () => {} }: { personal?: 
 }
 
 function Sections({ view, personal, ask, reload, children }: { view: CareView; personal: boolean; ask: (request: FormRequest) => void; reload: () => void; children: ReactNode }) {
+  const write = useMay()('write');
+  const owner = useOwner();
   const record = (id?: string) => view.records.find((r) => r.id === id);
   // Örnek kayıtlar düzeltilemez; onların yerine yeni kayıt açılır.
-  const edit = (r: CareRecord | undefined, otherwise: FormRequest) => ask(r?.editable ? { kind: r.kind, record: r } : otherwise);
+  const edit = (r: CareRecord | undefined, otherwise: FormRequest) => write && ask(r?.editable ? { kind: r.kind, record: r } : otherwise);
   const { ketone } = view;
   const exercises = view.records.filter((r) => r.kind === 'exercise').slice(0, 3);
   const results = view.records.filter((r) => r.valuePercent !== undefined).slice(0, 4).reverse();
   return (
     <>
       {!personal && <p className="meta context">Sentetik örnek veri. Gerçek sağlık verisi girmeyin.</p>}
-      <section className="panel" aria-label="Yapılacaklar">
+      {!view.hidden?.includes('care') && <section className="panel" aria-label="Yapılacaklar">
         <h2>Yapılacaklar</h2>
         {view.todos.length ? <ul className="todos">{view.todos.map((t) => <li key={t.text} className={t.level}>{t.text}</li>)}</ul>
           : <p className="meta">Kayıtlarınıza göre bekleyen iş yok.</p>}
-      </section>
+      </section>}
+      {view.hidden && <p className="meta">{view.hidden.includes('care') ? 'Bakım kayıtları' : 'Okul ve acil durum kartı'} sizinle paylaşılmıyor.</p>}
       <div className="care-grid">
+        {!view.hidden?.includes('care') && <>
         <Panel title="Sensör ve pompa" action="Değişim kaydet" onAction={() => ask({ kind: 'change' })}>
           <Rows>
             {view.devices.map((d) => (
-              <Row key={d.item} onClick={() => edit(record(d.recordId), { kind: 'change', item: d.item })} title={ITEMS[d.item]}
+              <Row key={d.item} onClick={write ? () => edit(record(d.recordId), { kind: 'change', item: d.item }) : undefined} title={ITEMS[d.item]}
                 about={d.changedAt ? `${formatDateTime(d.changedAt)} takıldı${d.site ? ` · ${SITES[d.site]}` : ''}` : 'Değişimi kaydedince süresi izlenir'}
                 value={d.dueAt && formatDateTime(d.dueAt)} status={DEVICE_STATUS[d.status]} urgent={d.status === 'due' || d.status === 'soon'} />
             ))}
@@ -107,7 +112,7 @@ function Sections({ view, personal, ask, reload, children }: { view: CareView; p
           {view.supplies.length ? (
             <Rows>
               {view.supplies.map((s) => (
-                <Row key={s.recordId} onClick={record(s.recordId)?.editable ? () => edit(record(s.recordId), { kind: 'supply' }) : undefined} title={s.name}
+                <Row key={s.recordId} onClick={write && record(s.recordId)?.editable ? () => edit(record(s.recordId), { kind: 'supply' }) : undefined} title={s.name}
                   about={[PLACES[s.place ?? 'home'], s.daysLeft !== undefined && `Yaklaşık ${s.daysLeft} gün yeter`, s.expires && `Son kullanma ${shortDay(s.expires)}`].filter(Boolean).join(' · ')}
                   value={`${s.remaining} adet`} status={SUPPLY_STATUS[s.status]} urgent={s.status !== 'ok'} />
               ))}
@@ -127,7 +132,7 @@ function Sections({ view, personal, ask, reload, children }: { view: CareView; p
               <p className="big">{formatNumber(ketone.ketoneMmolL)} <small>mmol/L</small></p>
               <p className="meta">{formatDateTime(ketone.at)}{ketone.remeasureDue && <strong> · Yeniden ölçme zamanı geldi</strong>}</p>
               <AdviceBox advice={ketone.advice} />
-              {record(ketone.recordId)?.editable && <button onClick={() => edit(record(ketone.recordId), { kind: 'ketone' })}>Ölçümü düzelt veya sil</button>}
+              {write && record(ketone.recordId)?.editable && <button onClick={() => edit(record(ketone.recordId), { kind: 'ketone' })}>Ölçümü düzelt veya sil</button>}
             </>
           ) : <p className="meta">Son 24 saatte ölçüm yok. Hastalıkta, kusmada veya şeker iki ölçümde 250 mg/dL'nin üstündeyse keton ölçün.</p>}
         </Panel>
@@ -136,7 +141,7 @@ function Sections({ view, personal, ask, reload, children }: { view: CareView; p
           <button className="primary" onClick={() => ask({ kind: 'check' })}>Başlamadan önce kontrol et</button>
           {view.lowWatchUntil && <p className="banner">Şeker {formatDateTime(view.lowWatchUntil)} saatine kadar geç düşebilir. Yatmadan önce ve gece kontrol edin.</p>}
           <Rows>
-            {exercises.map((r) => <Row key={r.id} onClick={r.editable ? () => edit(r, { kind: 'exercise' }) : undefined} title={r.name!} about={formatDateTime(r.at)} value={`${r.minutes} dakika`} />)}
+            {exercises.map((r) => <Row key={r.id} onClick={write && r.editable ? () => edit(r, { kind: 'exercise' }) : undefined} title={r.name!} about={formatDateTime(r.at)} value={`${r.minutes} dakika`} />)}
           </Rows>
         </Panel>
 
@@ -144,7 +149,7 @@ function Sections({ view, personal, ask, reload, children }: { view: CareView; p
           {results.length > 0 && <p className="meta">HbA1c: {results.map((r) => `%${formatNumber(r.valuePercent!)} (${shortDay(r.at.slice(0, 10))})`).join(', ')}</p>}
           <Rows>
             {view.checkups.map((c) => (
-              <Row key={c.test} onClick={() => edit(record(c.recordId), { kind: 'checkup', test: c.test })} title={TESTS[c.test]}
+              <Row key={c.test} onClick={write ? () => edit(record(c.recordId), { kind: 'checkup', test: c.test }) : undefined} title={TESTS[c.test]}
                 about={c.last ? `Son: ${shortDay(c.last)}` : `Genelde ${c.everyMonths} ayda bir`}
                 value={c.next && shortDay(c.next)} status={CHECKUP_STATUS[c.status]} urgent={c.status === 'due' || c.status === 'soon'} />
             ))}
@@ -152,12 +157,13 @@ function Sections({ view, personal, ask, reload, children }: { view: CareView; p
           <p className="meta">Böbrek, göz, sinir ve kan yağı kontrollerinin ne zaman başlayacağı yaşa ve tanı süresine göre değişir. Aralığı kayıtta değiştirebilirsiniz.</p>
         </Panel>
 
-        <TripsPanel view={view} ask={ask} reload={reload} />
-        <NotesPanel view={view} ask={ask} />
+        {owner && <TripsPanel view={view} ask={ask} reload={reload} />}
+        {owner && <NotesPanel view={view} ask={ask} />}
+        </>}
 
         {children}
 
-        <EmergencyCard view={view} edit={() => ask({ kind: 'card' })} />
+        {!view.hidden?.includes('card') && <EmergencyCard view={view} edit={write ? () => ask({ kind: 'card' }) : undefined} />}
       </div>
     </>
   );
@@ -165,7 +171,7 @@ function Sections({ view, personal, ask, reload, children }: { view: CareView; p
 
 const PLAN_STATUS = { ok: 'Geçerli', soon: 'Süresi yaklaşıyor', expired: 'Süresi geçti; yeni planı isteyin', undated: 'Geçerlilik tarihi yazılmadı' };
 
-function EmergencyCard({ view, edit }: { view: CareView; edit: () => void }) {
+function EmergencyCard({ view, edit }: { view: CareView; edit?: () => void }) {
   const { card, sections, status } = view.card;
   const fields = [['Kilo', card?.weightKg && `${formatNumber(card.weightKg)} kg`], ['Cihazlar', card?.devices], ['Glukagon', card?.glucagon], ['Malzeme', card?.supplies], ['Not', card?.notes],
     ['Planı onaylayan', card?.approvedBy], ['Onay tarihi', card?.approvedOn && formatDay(card.approvedOn).split(',')[0]], ['Geçerlilik sonu', card?.validUntil && formatDay(card.validUntil).split(',')[0]]] as const;
@@ -173,7 +179,7 @@ function EmergencyCard({ view, edit }: { view: CareView; edit: () => void }) {
     <section className="panel care-panel emergency-card" aria-label="Acil durum ve okul kartı">
       <div className="panel-top">
         <h2>Acil durum ve okul kartı</h2>
-        <span className="no-print"><button onClick={() => window.print()}>Yazdır</button> <button onClick={edit}>Düzenle</button></span>
+        <span className="no-print"><button onClick={() => window.print()}>Yazdır</button> {edit && <button onClick={edit}>Düzenle</button>}</span>
       </div>
       <p><strong>{card?.name ?? 'Adı yazılmadı'}</strong>, Tip 1 diyabetli.</p>
       <p className={status === 'ok' ? 'meta' : 'banner'}>Plan: {PLAN_STATUS[status]}</p>

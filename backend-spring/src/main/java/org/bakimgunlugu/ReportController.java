@@ -50,11 +50,12 @@ class ReportController {
     }
 
     @GetMapping("/api/v1/meals/{days}")
-    MealOutcomes meals(@PathVariable("days") int days) {
+    MealOutcomes meals(@PathVariable("days") int days, Person person) {
         checkPeriod(days);
         var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
         var events = diary.events();
-        return MealOutcomes.of(days, now, settings.target(), readings(days, now, events), events, care.records());
+        // Egzersiz ve hastalık notu bakım kaydıdır; izni olmayana öğün raporundan da sızmaz.
+        return MealOutcomes.of(days, now, settings.target(), readings(days, now, events), events, person.may(Permission.CARE) ? care.records() : List.of());
     }
 
     /** Takvim günü yerine kişinin uykusuna göre dağılım. */
@@ -74,9 +75,9 @@ class ReportController {
 
     /** Randevu özeti; hiçbir yere gönderilmez, kişi kendisi yazdırır veya paylaşır. */
     @GetMapping("/api/v1/visit-summary/{days}")
-    VisitSummary visit(@PathVariable("days") int days) {
+    VisitSummary visit(@PathVariable("days") int days, Person person) {
         var report = report(days);
-        return VisitSummary.of(report, meals(days), care.view(CareRules.instant(report.now())));
+        return VisitSummary.of(report, meals(days, person), care.view(CareRules.instant(report.now())));
     }
 
     private static void checkPeriod(int days) {

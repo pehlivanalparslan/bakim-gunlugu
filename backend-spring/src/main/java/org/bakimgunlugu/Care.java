@@ -62,6 +62,8 @@ class Care {
     private static final int NOTICE_DAYS = CareSupplies.NOTICE_DAYS;
     private static final int LAST_NOTICE_DAYS = 7;
 
+    private static final Set<String> OWNER_KINDS = Set.of("note", "question", "sleep", "trip");
+
     private record Sample(Card card, List<CareRecord> records) {}
 
     private final JdbcClient db;
@@ -149,10 +151,35 @@ class Care {
     }
 
     CareView view(Instant now) {
-        var records = records();
-        var card = read("id = :card", Card.class).stream().findFirst().orElse(sample.card());
-        var today = now.atOffset(CareRules.TURKEY).toLocalDate();
-        return view(records, card, health.todos(today, card == null ? null : card.weightKg()), now);
+        return view(records(), card(), health.todos(day(now), weight(card())), now);
+    }
+
+    /** Yapılacaklar ve hatırlatmalar da yalnız kişinin görebildiği kayıtlardan çıkar. */
+    CareView view(Instant now, Person person) {
+        if (person.isOwner()) return view(now);
+        var card = card();
+        var records = records().stream().filter(r -> !OWNER_KINDS.contains(r.kind())).toList();
+        return view(records, person.may(Permission.CARD) ? card : null,
+                person.may(Permission.HEALTH) ? health.todos(day(now), weight(card)) : List.of(), now).forPerson(person);
+    }
+
+    /** Not, soru, uyku ve seyahat kişiseldir; bakım izni olan kişi de göremez ve değiştiremez. */
+    void requireAccess(Person person, UUID id, String kind) {
+        if (person.isOwner()) return;
+        var stored = payload(id.toString()).map(p -> open(id.toString(), p, CareRecord.class).kind()).orElse(kind);
+        if (OWNER_KINDS.contains(kind) || OWNER_KINDS.contains(stored)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bu kaydı yalnız günlüğün sahibi değiştirebilir");
+    }
+
+    private Card card() {
+        return read("id = :card", Card.class).stream().findFirst().orElse(sample.card());
+    }
+
+    private static LocalDate day(Instant now) {
+        return now.atOffset(CareRules.TURKEY).toLocalDate();
+    }
+
+    private static BigDecimal weight(Card card) {
+        return card == null ? null : card.weightKg();
     }
 
     /** healthTodos: belgelerden ve sağlık verilerinden gelen işler. */
@@ -173,7 +200,7 @@ class Care {
         var status = cardStatus(card, today);
         return new CareView(CareRules.iso(now), todos(devices, supplies, checkups, ketone, watch, status, healthTodos), devices, sites, nextSite(sites, devices), supplies,
                 checkups, ketone, watch, new CardView(card, CareAdvice.card(card == null ? null : card.weightKg()), status, CareRules.iso(now.plus(OFFLINE))), records,
-                reminders(records, devices, supplies, checkups, ketone, card, now), stocks, Trips.view(records, supplies, today));
+                reminders(records, devices, supplies, checkups, ketone, card, now), stocks, Trips.view(records, supplies, today), null);
     }
 
     private static String cardStatus(Card card, LocalDate today) {

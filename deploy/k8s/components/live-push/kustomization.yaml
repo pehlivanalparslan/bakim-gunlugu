@@ -1,0 +1,7 @@
+# Uzaktaki iPhone'un kilit ekranını güncelleyen görev. Ücretli Apple Developer anahtarı alınınca overlay'e eklenir.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources: [worker.yaml]
+patches:
+  - path: apple.yaml
+    target: {kind: Deployment, name: api|worker}

@@ -13,6 +13,7 @@ giriş istemez; gerçek kayıtlar için şifreli [kişisel günlük](#kişisel-g
 | `design/` | Üç uygulamanın ortak renk, yazı ve boşluk değerleri, tasarım kuralları |
 | `android/` | Kotlin, Jetpack Compose (`core`: Android'siz mantık, `app`: ekran) |
 | `ios/` | SwiftUI (`BakimCore`: arayüzsüz mantık, `App`: ekran) |
+| `deploy/` | Konteyner, Kubernetes, Google Cloud ve AWS kurulumu, izleme: [rehber](deploy/README.md) |
 
 Tekilleştirme ve teslim toplamı kuralları yalnız arka uçtadır; istemciler sonucu gösterir.
 
@@ -77,10 +78,40 @@ koduyla belirlersiniz. Web'den ve [telefondan](#telefondan-kişisel-günlük) ku
 
 - **Yedek:** `backend-spring/data/kisisel.db` ve `~/.bakim-gunlugu/gunluk.key` dosyalarının ikisi de gerekir. Anahtar
   kaybolursa kayıtlar bir daha açılamaz. İkisini ayrı yerlerde saklayın.
-- **Unutulan şifre:** Sunucuyu bir kez `-Dspring-boot.run.arguments=--diary.reset-password=true` ile başlatın; kayıtlar kalır.
+- **Günlük sahibi şifresini unuttuysa:** Sunucuyu bir kez `-Dspring-boot.run.arguments=--diary.reset-password=true` ile başlatın; kayıtlar kalır.
 - **Korunan:** Şifreyi bilmeyen kişi günlüğü ekrandan açamaz. Yalnız veritabanını ele geçiren kayıtları okuyamaz.
 - **Korunmayan:** Bilgisayardaki kullanıcı hesabınıza giren kişi hem veritabanını hem anahtarı okuyabilir ve şifreyi
   sıfırlayabilir. Bilgisayarda oturum şifresi ve disk şifreleme kullanın.
+
+### Ayrı hesaplar ve paylaşım
+
+Kişisel günlükte her kişi kendi adı ve şifresiyle girer. Günlüğü kuran kişi **günlük sahibidir** ve her şeyi görür; diğerleri yalnız
+kendilerine açılanı görür. Örnek kipte giriş ve paylaşım yoktur.
+
+- **Kişi eklemek:** Paylaşım sekmesinde rol, izinler ve bitiş zamanı seçilir, kişinin ne göreceği önizlenir, sonra tek kullanımlık davet
+  kodu alınır. Kişi kodu "Davet kodum var" ekranına yazıp kendi şifresini belirler. Süresiz erişim yoktur: okul en çok 366, geçici
+  refakatçi en çok 31 gün.
+- **İzinler:** şeker, insülin, öğün, geçmiş günler, okul kartı, bakım kayıtları, belgeler, görevler, kayıt ekleme, doz hesabı, ayarlar ve
+  paylaşımı yönetme ayrı ayrı açılır. Kimse kendisinde olmayan izni veremez. İzinler yaşa göre kendiliğinden genişlemez.
+- **Erişimi bitirmek:** İzinler her istekte sunucudan okunur; erişim, bitirmeden sonraki ilk istekte kesilir. Kişinin daha önce gördüğü, yazdırdığı
+  veya ekran görüntüsünü aldığı bilgi geri alınamaz.
+- **Erişim geçmişi:** kimin hangi bölümü ne zaman açtığı 90 gün saklanır; şeker veya doz değeri içermez. Günlük sahibi ve paylaşımı yöneten kişi görür.
+- **Genç kendi paylaşımını yönetsin istiyorsanız:** paylaşımı yönetme iznini verin veya günlüğü gencin kurmasını sağlayın. Sahip her zaman her şeyi görür.
+- **Unutulan şifre:** sahibi dışındakilere yeni davet kodu verilir, eski şifre geçersiz olur.
+- **Sınır:** Sunucu evdeki bilgisayarda çalıştığı sürece okuldaki veya başka evdeki kişi bağlanamaz. Bunun için sunucunun dışarıdan güvenli
+  biçimde erişilir olması gerekir ([rehber](deploy/README.md)); modemden kapı açmayın. Bilgisayarı yöneten kişi izinlerden bağımsız olarak bütün kayıtları okuyabilir.
+
+### Kim ilgileniyor?
+
+Görevler sekmesinde bir iş (doz, ölçüm, öğün) seçilen kişilerle paylaşılır. **Okundu, üstlenildi, uygulandığı bildirildi ve cihaz teyidi ayrı
+durumlardır**; biri diğerinin yerine geçmez.
+
+- İki kişi aynı anda üstlenirse biri üstlenir, diğerine kimin üstlendiği söylenir. Yanıt kaybolup istek yinelenirse ikinci işlem oluşmaz.
+- Bildirilen miktar **insülin toplamına girmez**; toplama yalnız cihaz kaydı veya günlüğe eklenen doz girer. Bildirim, cihaz kaydıyla
+  kendiliğinden birleştirilmez: uyan kayıtlar gösterilir, kişi seçer.
+- Teyitsiz insülin bildirimi veya sonucu bilinmeyen üstlenilmiş doz varken "Şimdi ne yapmalı?" ekranı doz hesaplamaz.
+- Notu kimlerin göreceği kaydetmeden önce yazılır. Düzeltmede ilk ifade ve düzeltme nedeni geçmişte kalır.
+- Telefona bildirim gitmez; yeni görev ekran açılınca görünür. Acil durumda telefonla arayın.
 
 ### Rapor
 
@@ -307,7 +338,7 @@ GitHub Actions'taki `iOS` işinde çalışır.
 
 | Parça | Denenen | Denenmeyen |
 |---|---|---|
-| Spring | Sözleşme testleri; PostgreSQL'i paylaşan iki sunucu kopyası (`CloudTest`, Docker ister); fotoğraf servisi isteği sahte sunucuyla; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; öğün sonuçları ve hatırlatma zamanları; doz hesabı ve rakam verilmeyen durumlar; belge yükleme, süre uyarıları ve sağlık verisi aktarma; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme | Gerçek fotoğraf servisi ve tahminin isabeti, gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
-| Web | Birim testleri; Chromium'da arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
+| Spring | Sözleşme testleri; PostgreSQL'i paylaşan iki sunucu kopyası (`CloudTest`, Docker ister); fotoğraf servisi isteği sahte sunucuyla; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; kişiye göre izinler ve erişimin kesilmesi; görevi aynı anda üstlenme, yinelenen istek, iptal ve kısmi doz; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; öğün sonuçları ve hatırlatma zamanları; doz hesabı ve rakam verilmeyen durumlar; belge yükleme, süre uyarıları ve sağlık verisi aktarma; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme | Gerçek fotoğraf servisi ve tahminin isabeti, gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
+| Web | Birim testleri; Chromium'da arka uçla uçtan uca, üç ayrı kişiyle paylaşım ve bakım devri | Safari, Firefox, ekran okuyucu |
 | Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker ve kişisel günlük sahte kaynakla; belge formu ve paylaşılan belge); arka planda yenileme, bildirim, düşük şeker uyarıları ve bileşen sahte kaynakla; bakım hatırlatmaları; günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, kamera ve galeri, gerçek Health Connect verisi, PDF görüntüleme, uyuyan telefonda yenileme, uyarı ve hatırlatma, uyarı sesinin sessizde duyulması, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
 | iOS | `BakimCore` testleri (karbonhidrat tahmini hesabı dahil); GitHub Actions üzerinde iPhone simülatöründe 24 arayüz testi (gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme, verileri günlüğe aktarma, doz hesabı ve yanlış güvenlik kodu; rapor ve öğün sonuçları; hatırlatmaların kurulması ve kalkması; bakım bölümü, belge ve ölçü formları, egzersiz öncesi kontrol; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm; listeden ve örnek fotoğraftan karbonhidrat tahmini); arka planda uyanınca kilit ekranındaki canlı etkinliğin uygulama açılmadan güncellenmesi; bütün göstergelerin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, sensörün Bluetooth ile uyandırması, bileşenlerin yenilenme sıklığı, 8 saat sonrası, kamera ve belge tarayıcı, gerçek Apple Sağlık verisi, paylaşılan belge, ücretsiz hesapla HealthKit imzası, sunucudan gelen gerçek bildirim, hatırlatmanın zamanında görünmesi, Apple Watch, gerçek cihaz, yerel ağ izni, VoiceOver, grafiğe dokunma |

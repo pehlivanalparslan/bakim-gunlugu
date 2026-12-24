@@ -12,6 +12,7 @@ class Settings {
     private static final String TARGET = "target";
     private static final String SLEEP_HOURS = "sleep-hours";
     private static final String DOSE = "dose";
+    private static final String OWNER_NAME = "owner-name";
     private static final String SEPARATE_DOSES = "separate-doses";
 
     private final JdbcClient db;
@@ -57,6 +58,15 @@ class Settings {
 
     void saveSeparateDoses(List<SeparateDoses> confirmed) {
         save(SEPARATE_DOSES, confirmed);
+    }
+
+    /** Günlük sahibinin ötekilere görünen adı. */
+    Optional<String> ownerName() {
+        return read(OWNER_NAME, String.class);
+    }
+
+    void saveOwnerName(String name) {
+        save(OWNER_NAME, name);
     }
 
     private <T> Optional<T> read(String id, Class<T> type) {

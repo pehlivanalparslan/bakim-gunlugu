@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from './Icon';
+import { useMay } from './me';
 
 export function Panel({ title, action, onAction, children }: { title: string; action?: string; onAction: () => void; children: ReactNode }) {
+  const write = useMay()('write');
   return (
     <section className="panel care-panel" aria-label={title}>
-      <div className="panel-top"><h2>{title}</h2>{action && <button onClick={onAction}>{action}</button>}</div>
+      <div className="panel-top"><h2>{title}</h2>{action && write && <button onClick={onAction}>{action}</button>}</div>
       {children}
     </section>
   );

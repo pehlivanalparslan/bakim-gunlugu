@@ -33,21 +33,23 @@ class CareController {
     }
 
     @GetMapping
-    CareView view() {
-        return care.view(now());
+    CareView view(Person person) {
+        return care.view(now(), person);
     }
 
     /** Kimliği istemci üretir: yanıtı kaybolan istek yinelenince ikinci bir kayıt oluşmaz. */
     @PutMapping(path = "/records/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void save(@PathVariable("id") UUID id, @RequestBody CareInput input) {
+    void save(@PathVariable("id") UUID id, @RequestBody CareInput input, Person person) {
         input.check(now());
+        care.requireAccess(person, id, input.kind());
         care.save(id, input);
     }
 
     @DeleteMapping("/records/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void delete(@PathVariable("id") UUID id) {
+    void delete(@PathVariable("id") UUID id, Person person) {
+        care.requireAccess(person, id, "");
         care.delete(id);
     }
 

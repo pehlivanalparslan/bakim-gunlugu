@@ -37,6 +37,8 @@ export interface CareView {
   records: CareRecord[];
   stocks: Stock[];
   trips: Trip[];
+  /** Kişiyle paylaşılmayan bölüm. */
+  hidden?: ('card' | 'care')[];
 }
 export interface ExerciseCheck { glucoseMgDl: number; ketoneMmolL?: number; falling: boolean; severeLow: boolean; loop: boolean }
 

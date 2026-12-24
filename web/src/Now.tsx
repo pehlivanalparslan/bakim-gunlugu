@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { askNow, fetchDoseSettings, saveDoseSettings, type DoseSettings, type NowAdvice, type NowQuestion } from './api';
 import { Icon } from './Icon';
+import { useMay } from './me';
 import { formatAge, formatNumber, formatTime, formatUnits, parseNumber } from './format';
 
 const COLOR: Record<NowAdvice['level'], string> = {
@@ -17,6 +18,7 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
   /** null: henüz girilmemiş, undefined: yükleniyor. */
   const [settings, setSettings] = useState<DoseSettings | null>();
   const [editing, setEditing] = useState(false);
+  const may = useMay();
   const [advice, setAdvice] = useState<NowAdvice>();
   const [calculated, setCalculated] = useState(false);
   const [carbs, setCarbs] = useState('');
@@ -110,7 +112,7 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
             <section className="panel" aria-label="Doz hesabı">
               <h3>Doz hesabı</h3>
               <p>Karbonhidrat oranınızı, düzeltme faktörünüzü, hedefinizi ve insülin etki sürenizi bir kez girin. Uygulama bu değerleri tahmin etmez.</p>
-              <button onClick={() => setEditing(true)}>Doz ayarlarımı gir</button>
+              {may('settings') ? <button onClick={() => setEditing(true)}>Doz ayarlarımı gir</button> : <p className="meta">Bu ayarları değiştirme izniniz yok.</p>}
             </section>
           )}
           {advice && !low && settings && (
@@ -150,7 +152,7 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
               </section>
             ))}
           </div>
-          {settings && <button onClick={() => setEditing(true)}>Doz ayarlarımı değiştir</button>}
+          {settings && may('settings') && <button onClick={() => setEditing(true)}>Doz ayarlarımı değiştir</button>}
         </>
       )}
     </dialog>

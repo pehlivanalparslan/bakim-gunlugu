@@ -111,7 +111,7 @@ select { font: inherit; height: 3.25rem; width: 100%; min-width: 0; padding: 0 .
 main { max-width: 74rem; margin: 0 auto; padding: 1.25rem .75rem 7rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 2.75rem; padding: 0 .5rem; }
 .days { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: 0 .5rem; }
-.days h2 { display: grid; text-align: center; font-size: 1.25rem; font-weight: 700; line-height: 1.25; }
+.days h2:only-child { flex: 1; } .days h2 { display: grid; text-align: center; font-size: 1.25rem; font-weight: 700; line-height: 1.25; }
 .days h2 span { font-size: .875rem; font-weight: 400; color: var(--text-muted); }
 .context { text-align: center; padding: 0 .5rem; }
 .columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; align-items: start; }
@@ -228,7 +228,7 @@ dialog > * + * { margin-top: 1.25rem; }
 
 /* Bölümler ve bakım */
 .sections { max-width: 74rem; margin: 0 auto; padding: .75rem .75rem 0; }
-.sections .segments { max-width: 24rem; margin: 0 auto; }
+.sections .segments { max-width: 34rem; margin: 0 auto; } .sections .segments button { padding-inline: 0; font-size: clamp(.8125rem, 3.7vw, 1rem); }
 .segments button[aria-current="page"] { background: var(--segment-selected); }
 main.care { padding-bottom: 2rem; }
 .care-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; align-items: start; }
@@ -238,7 +238,7 @@ main.care { padding-bottom: 2rem; }
 .care-rows li + li { border-top: 1px solid var(--line); }
 .care-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 100%; min-height: 3.5rem; padding: .5rem 0; border: 0; border-radius: 0; background: none; text-align: left; font-weight: 400; }
 .care-row strong { font-weight: 600; }
-.care-row > span { display: grid; min-width: 0; } .care-row .end { flex: none; max-width: 50%; justify-items: end; text-align: right; }
+.care-row > span { display: grid; min-width: 0; } .care-row .end { flex: none; margin-left: auto; max-width: 50%; justify-items: end; text-align: right; }
 .tag { padding: .0625rem .5rem; border-radius: .5rem; background: var(--notice-background); color: var(--notice-text); font-size: .875rem; }
 .todos { display: grid; gap: .5rem; margin-top: .625rem; }
 .todos li, .advice { padding: .75rem .875rem; border-radius: .875rem; background: var(--notice-background); color: var(--notice-text); }
@@ -254,6 +254,20 @@ main.care { padding-bottom: 2rem; }
 .files a { display: flex; align-items: center; gap: .75rem; min-height: 3.5rem; color: var(--accent); font-weight: 600; }
 .files img, .files .pdf { flex: none; width: 3.5rem; height: 3.5rem; border-radius: .75rem; object-fit: cover; background: var(--accent-soft); } .files .pdf { display: grid; place-items: center; font-size: .875rem; }
 .contacts { display: grid; gap: .5rem; } .contacts li { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; } .contacts a { color: var(--accent); font-weight: 600; padding: .5rem 0; }
+
+/* Bakım devri ve paylaşım */
+textarea { font: inherit; font-weight: 400; width: 100%; padding: .75rem .875rem; border: 1px solid var(--text-muted); border-radius: .875rem; background: var(--surface); color: inherit; }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; } legend { padding: 0; font-weight: 600; }
+.tick .meta { font-weight: 400; }
+.task { padding: 0; } .task > summary { border-radius: 1.375rem; } .task > summary > span:first-child { flex: 1; min-width: 0; display: grid; }
+.task-body { display: grid; gap: .875rem; padding: .25rem 1rem 1rem; }
+.stages { display: grid; gap: .625rem; } .stages li { display: flex; gap: .625rem; }
+.mark { flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 1px solid var(--text-muted); font-size: .875rem; font-weight: 700; line-height: 1; }
+.stages .done .mark { background: var(--accent); border-color: var(--accent); color: var(--on-accent); } .stages .review .mark { background: var(--notice-background); color: var(--notice-text); border-color: currentColor; }
+.buttons { display: flex; flex-wrap: wrap; gap: .5rem; } .buttons .primary { flex: 1 1 100%; }
+.history summary { min-height: 2.75rem; padding: 0; gap: .25rem; } .history ul, .log { display: grid; gap: .5rem; font-size: .9375rem; }
+.code { font-size: 1.75rem; letter-spacing: .02em; text-align: center; overflow-wrap: anywhere; user-select: all; }
+.hidden-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (min-width: 60rem) {
   main { padding: 1.5rem 2rem 3rem; gap: 1rem; }
