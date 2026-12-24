@@ -41,6 +41,7 @@ const click = (name: RegExp) => fireEvent.click(screen.getByRole('button', { nam
 const type = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const openForm = async () => {
   fireEvent.click(await screen.findByRole('button', { name: /Kayıt ekle/ }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Öğün' }));
   return within(screen.getByRole('dialog'));
 };
 

@@ -98,11 +98,31 @@ struct EntryForm: View {
                     .submitLabel(.done)
                     .focused($focus, equals: .name)
             }
+            if !draft.editing { suggestions }
         case .fingerstick:
             amount("Parmak ucu şekeri", "mg/dL", binding(\.glucose), Palette.glucose, "Ölçüm cihazında gördüğünüz değeri yazın.", whole: true)
         case .insulin:
             amount("Verilen doz", "ünite", binding(\.units), Palette.insulin,
                    "Yalnız kalem veya enjektörle verilmiş hızlı etkili dozu yazın. Pompanın verdiği dozu yazmayın. Uzun etkili (bazal) insülin bu sürümde girilemez.")
+        }
+    }
+
+    private static let mealTimes = ["Kahvaltı", "Öğle yemeği", "Akşam yemeği", "Ara öğün"]
+
+    @ViewBuilder
+    private var suggestions: some View {
+        Chips(options: Self.mealTimes, chosen: Self.mealTimes.firstIndex(of: draft.mealName)) { binding(\.mealName).wrappedValue = Self.mealTimes[$0] }
+        if !model.frequent.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Sık yenenler").type(.bodyStrong).accessibilityAddTraits(.isHeader)
+                Text("Dokununca adı ve en son yazdığınız karbonhidrat dolar. Bugünkü miktar farklıysa düzeltin.")
+                    .type(.secondary).foregroundStyle(Palette.textMuted)
+                Chips(options: model.frequent.map(\.label), chosen: model.frequent.firstIndex { $0.name == draft.mealName }) {
+                    var next = draft
+                    next.fill(model.frequent[$0])
+                    model.change(next)
+                }
+            }
         }
     }
 
@@ -128,9 +148,16 @@ struct EntryForm: View {
                        in: ...date("\(turkeyDay(model.now))T23:59:59+03:00"), displayedComponents: .date)
                 .pickerRow()
             if let time = draft.time {
-                DatePicker("Saat", selection: Binding { at(time) } set: { binding(\.time).wrappedValue = turkeyTime($0) },
-                           displayedComponents: .hourAndMinute)
-                    .pickerRow()
+                HStack(spacing: 8) {
+                    DatePicker("Saat", selection: Binding { at(time) } set: { binding(\.time).wrappedValue = turkeyTime($0) },
+                               displayedComponents: .hourAndMinute)
+                    MinuteButtons(day: draft.date, time: time, now: model.now) {
+                        var next = draft
+                        (next.date, next.time) = ($0, $1)
+                        model.change(next)
+                    }
+                }
+                .pickerRow()
             } else if let picked = pickedTime {
                 DatePicker("Saat", selection: Binding { picked } set: { pickedTime = $0 }, displayedComponents: .hourAndMinute)
                     .datePickerStyle(.wheel)
@@ -170,6 +197,63 @@ struct EntryForm: View {
             } message: {
                 Text("Bu kayıt kalıcı olarak silinir ve geri alınamaz.")
             }
+    }
+}
+
+/// Saati beşer dakika kaydırır; gelecek seçilemez.
+struct MinuteButtons: View {
+    let day: String
+    let time: String
+    let now: Date
+    let change: (String, String) -> Void
+
+    var body: some View {
+        button("−5", "5 dakika geri", -5)
+        button("+5", "5 dakika ileri", 5)
+    }
+
+    private func button(_ title: String, _ label: String, _ minutes: Int) -> some View {
+        let next = shiftTime(day, time, minutes: minutes, now: now)
+        return Button { if let next { change(next.day, next.time) } } label: {
+            Text(title)
+                .type(TypeStyle(size: 16, weight: .semibold, maxScale: 1.4))
+                .foregroundStyle(next == nil ? Palette.textMuted : Palette.text)
+                .fixedSize()
+                .frame(minWidth: 44, minHeight: 44)
+                .background(Palette.background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(next == nil)
+        .accessibilityLabel(label)
+    }
+}
+
+/// Alanı tek dokunuşla dolduran öneriler.
+struct Chips: View {
+    let options: [String]
+    let chosen: Int?
+    let pick: (Int) -> Void
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 8)], spacing: 8) {
+            ForEach(options.indices, id: \.self) { index in
+                let on = index == chosen
+                Button { pick(index) } label: {
+                    Text(options[index])
+                        .type(TypeStyle(size: 15, weight: .semibold))
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(on ? Palette.background : Palette.text)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(on ? Palette.text : Palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
     }
 }
 

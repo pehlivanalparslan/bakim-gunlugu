@@ -54,6 +54,7 @@ import org.bakimgunlugu.core.CardDraft
 import org.bakimgunlugu.core.CareAdvice
 import org.bakimgunlugu.core.CareDraft
 import org.bakimgunlugu.core.CareKind
+import org.bakimgunlugu.core.CareRecord
 import org.bakimgunlugu.core.CareView
 import org.bakimgunlugu.core.CheckDraft
 import org.bakimgunlugu.core.Contact
@@ -68,6 +69,7 @@ import org.bakimgunlugu.core.deviceStatus
 import org.bakimgunlugu.core.formatDateTime
 import org.bakimgunlugu.core.formatFieldDate
 import org.bakimgunlugu.core.formatNumber
+import org.bakimgunlugu.core.medicineNames
 import org.bakimgunlugu.core.supplyStatus
 
 /** Cihaz değişimi, malzeme, hastalık günü, egzersiz, kontroller ve acil durum kartı. */
@@ -248,6 +250,19 @@ private fun Records(model: CareViewModel, view: CareView, write: Boolean) {
         })
     }
 
+    fun edit(record: CareRecord) = if (write && record.editable == true) ({ model.edit(record) }) else null
+    Section("Düşük şeker belirtileri", "Belirti ekle".takeIf { write }, { model.add(CareKind.HYPO) }) {
+        val hypos = view.records.filter { it.kind == "hypo" }.take(3)
+        if (hypos.isEmpty()) Small("Titreme, terleme gibi belirtileri ve yapılanları kaydedin. Ağır olanlar randevu özetinde ayrıca sayılır.")
+        Lines(hypos.map { Line(it.text ?: "Belirti yazılmadı", formatDateTime(it.at), null, "Ağır".takeIf { _ -> it.severe == true }, true, edit(it)) })
+    }
+
+    Section("İlaçlar", "İlaç kaydet".takeIf { write }, { model.add(CareKind.MEDICINE) }) {
+        val medicines = view.records.filter { it.kind == "medicine" }.take(5)
+        if (medicines.isEmpty()) Small("Verilen ilaç ve vitaminleri saatiyle kaydedin. İnsülin günlüğe yazılır.")
+        Lines(medicines.map { Line(it.name.orEmpty(), listOfNotNull(formatDateTime(it.at), it.text).joinToString(" · "), null, onClick = edit(it)) })
+    }
+
     Section("Düzenli kontroller", "Kontrol kaydet".takeIf { write }, { model.add(CareKind.CHECKUP) }) {
         val results = view.records.filter { it.valuePercent != null }.take(4).reversed()
         if (results.isNotEmpty()) Small("HbA1c: " + results.joinToString { "%${formatNumber(it.valuePercent!!)} (${day(it.at.take(10))})" })
@@ -376,6 +391,18 @@ private fun RecordForm(model: CareViewModel, view: CareView, draft: CareDraft, m
                 Tick("Randevu özetine ekle", draft.share, enabled) { set(draft.copy(share = it)) }
                 Small((if (note) "Seçmezseniz not özete girmez." else "Özete en çok 3 soru girer.") + " Uygulama hiçbir yere göndermez.")
             }
+            CareKind.MEDICINE -> {
+                Field("İlacın adı", draft.name, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { set(draft.copy(name = it.take(100))) }
+                if (view.medicineNames.isNotEmpty()) Chips(view.medicineNames, { it == draft.name }, { it }, enabled) { set(draft.copy(name = it)) }
+                Field("Not (isteğe bağlı)", draft.text, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { set(draft.copy(text = it.take(500))) }
+                Small("İnsülini buraya değil İnsülin kaydına yazın; buradaki kayıt doz hesabına katılmaz.")
+            }
+            CareKind.HYPO -> {
+                Notice { NoticeText("Şeker şu an düşükse kaydı sonraya bırakın, önce düşüğü düzeltin.") }
+                Tick("Bilinç kaybı veya nöbet oldu ya da başkasının yardımı gerekti", draft.severe, enabled) { set(draft.copy(severe = it)) }
+                Field("Belirtiler ve yapılanlar (isteğe bağlı)", draft.text, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { set(draft.copy(text = it.take(500))) }
+                Small("Ölçtüğünüz değeri ayrıca Şeker kaydı olarak ekleyin.")
+            }
             CareKind.TRIP -> {
                 Field("Seyahatin adı", draft.name, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { set(draft.copy(name = it.take(100))) }
                 PickField("Gidiş", draft.startsOn?.let(::day) ?: "Gün seçin", enabled, Modifier.fillMaxWidth()) { pickDate(context, draft.startsOn ?: draft.date) { set(draft.copy(startsOn = it)) } }
@@ -383,7 +410,7 @@ private fun RecordForm(model: CareViewModel, view: CareView, draft: CareDraft, m
             }
         }
         if (draft.kind == CareKind.SLEEP) Small("Aşağıya uyuduğunuz günü ve saati yazın.")
-        if (draft.kind != CareKind.SUPPLY && draft.kind != CareKind.TRIP) WhenFields(draft.date, draft.time, enabled, { set(draft.copy(date = it)) }) { set(draft.copy(time = it)) }
+        if (draft.kind != CareKind.SUPPLY && draft.kind != CareKind.TRIP) WhenFields(draft.date, draft.time, enabled, { set(draft.copy(date = it)) }, model.formNow, { date, time -> set(draft.copy(date = date, time = time)) }) { set(draft.copy(time = it)) }
         if (draft.editing) SecondButton("Kaydı sil", enabled) { asking = true }
     }
     if (asking) AlertDialog(

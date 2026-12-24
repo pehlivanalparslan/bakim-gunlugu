@@ -104,6 +104,8 @@ class PersonalDiaryTest {
     @Test
     void keepsGlucoseSealedAndReportsIt(CapturedOutput output) throws Exception {
         var time = Instant.now().minusSeconds(600);
+        // İki ölçüm aynı günde kalmalı; gece yarısından hemen sonra ilki düne, ikincisi bugüne düşerdi.
+        if (!CareRules.day(CareRules.iso(time)).equals(CareRules.day(CareRules.iso(time.plusSeconds(300))))) time = time.minusSeconds(600);
         var now = CareRules.iso(time);
         var body = "{\"source\":\"Gizli kaynak\",\"readings\":[{\"at\":\"" + now + "\",\"mgDl\":123}]}";
         try (var server = start(); var browser = new Browser(server)) {

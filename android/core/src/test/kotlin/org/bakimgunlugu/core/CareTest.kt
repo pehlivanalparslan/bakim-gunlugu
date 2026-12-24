@@ -61,4 +61,15 @@ class CareTest {
         assertEquals(people.drop(1), draft.copy(contacts = listOf(Contact("", "")) + draft.contacts.drop(1)).toCard().contacts)
         assertFailsWith<InvalidEntry> { draft.copy(contacts = listOf(Contact("Ad", ""))).toCard() }
     }
+
+    @Test fun `ilaç ve düşük şeker belirtisi kayda çevrilir ve geri açılır`() {
+        val view = parseCare(File("../../contract/expected/care.json").readText())
+        val now = instantOf(view.now)
+        assertEquals(listOf("Örnek vitamin"), view.medicineNames)
+        assertFailsWith<InvalidEntry> { CareDraft.new(CareKind.MEDICINE, view, now).toRecord(now) }
+        val hypo = CareDraft.new(CareKind.HYPO, view, now).toRecord(now)
+        assertNull(hypo.severe)
+        assertNull(hypo.text)
+        assertEquals(true, CareDraft.of(hypo.copy(id = "h", severe = true), view).severe)
+    }
 }

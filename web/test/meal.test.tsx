@@ -25,6 +25,7 @@ function open(photo: FoodTable['photo'], answer: () => Response = () => new Resp
   const sent: { url: string; body: unknown }[] = [];
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (url.endsWith('/foods')) return new Response(JSON.stringify(table(photo)));
+    if (url.endsWith('/frequent-meals')) return new Response('[]');
     sent.push({ url, body: init?.body });
     return url.endsWith('/meal-photo') ? answer() : new Response(null, { status: 204 });
   });

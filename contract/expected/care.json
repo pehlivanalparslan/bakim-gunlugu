@@ -272,6 +272,19 @@
       "ketoneMmolL": 0.8
     },
     {
+      "id": "care-medicine-1",
+      "kind": "medicine",
+      "at": "2026-12-22T20:15:00+03:00",
+      "name": "Örnek vitamin",
+      "text": "Yemekle birlikte"
+    },
+    {
+      "id": "care-hypo-1",
+      "kind": "hypo",
+      "at": "2026-12-22T18:20:00+03:00",
+      "text": "Titreme, terleme"
+    },
+    {
       "id": "care-exercise-1",
       "kind": "exercise",
       "at": "2026-12-22T17:00:00+03:00",

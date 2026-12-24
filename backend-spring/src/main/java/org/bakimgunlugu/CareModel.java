@@ -17,7 +17,7 @@ final class CareModel {
             String id, String kind, String at, String item, Integer lastsDays, String site, BigDecimal ketoneMmolL,
             Boolean vomiting, String name, Integer minutes, String test, Integer everyMonths, BigDecimal valuePercent,
             Integer count, LocalDate expires, Boolean editable, String place, String text, Boolean share, LocalDate startsOn, LocalDate endsOn,
-            List<String> done) {}
+            List<String> done, Boolean severe) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Device(String item, String recordId, String changedAt, String dueAt, String site, String status) {}

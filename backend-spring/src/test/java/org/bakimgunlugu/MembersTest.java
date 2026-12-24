@@ -9,6 +9,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -49,7 +51,11 @@ class MembersTest {
     void eachPersonSeesOnlyWhatIsShared() {
         try (var server = new PersonalServer(folder)) {
             var owner = server.owner();
-            var now = CareRules.iso(Instant.now().minusSeconds(60));
+            // Gece yarısından hemen sonra bir dakika öncesi dün olurdu; kayıt bugünde kalmalı.
+            var zone = ZoneId.of("Europe/Istanbul");
+            var midnight = LocalDate.now(zone).atStartOfDay(zone).toInstant();
+            var minuteAgo = Instant.now().minusSeconds(60);
+            var now = CareRules.iso(minuteAgo.isBefore(midnight) ? midnight : minuteAgo);
             var insulin = UUID.randomUUID();
             owner.ok("PUT", "entries/" + insulin, "{\"type\":\"insulin\",\"effectiveAt\":\"" + now + "\",\"units\":4}");
             owner.ok("PUT", "entries/" + UUID.randomUUID(), "{\"type\":\"fingerstick\",\"effectiveAt\":\"" + now + "\",\"glucoseMgDl\":111}");
@@ -80,6 +86,9 @@ class MembersTest {
             assertTrue(day.get("events").valueStream().allMatch(e -> e.get("type").asString().equals("fingerstick")));
             assertFalse(day.get("summary").has("total"));
             assertEquals(2, day.get("hidden").size());
+            assertTrue(day.at("/overview").has("readings"));
+            assertFalse(day.at("/overview").has("meals"), "Paylaşılmayan öğünler sıfır görünmez");
+            assertEquals(403, carer.status("GET", "frequent-meals"));
             assertEquals(403, carer.status("GET", "days/2026-01-01"));
             assertEquals(403, carer.send("DELETE", "entries/" + insulin, null).status(), "Göremediği dozu silemez");
             assertEquals(403, carer.send("PUT", "entries/" + UUID.randomUUID(), "{\"type\":\"insulin\",\"effectiveAt\":\"" + now + "\",\"units\":1}").status());
@@ -90,6 +99,7 @@ class MembersTest {
             assertEquals(4.0, parent.get("days/today").at("/summary/total").asDouble());
             assertFalse(parent.get("days/today").has("hidden"));
             assertEquals(200, parent.status("GET", "reports/7"));
+            assertEquals(200, parent.status("GET", "frequent-meals"));
             assertEquals(200, parent.status("GET", "dose-estimate"));
             assertEquals(403, parent.status("GET", "members"));
             assertEquals(403, parent.status("GET", "live-push"));

@@ -31,6 +31,9 @@ data class SimilarMeals(
     val range get() = if (lowestRiseMgDl != null && highestRiseMgDl != null) "+$lowestRiseMgDl ile +$highestRiseMgDl arası" else null
 }
 
+/** Son 30 günde en az iki kez yenen; karbonhidrat en son yazılan miktardır. */
+@Serializable data class FrequentMeal(val name: String, val carbsG: Double? = null, val times: Int)
+
 /** contract/openapi.yaml, MealOutcomes. Hesap ve metinler sunucudadır. */
 @Serializable
 data class MealOutcomes(

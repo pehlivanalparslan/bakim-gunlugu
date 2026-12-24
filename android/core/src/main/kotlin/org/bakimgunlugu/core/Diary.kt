@@ -32,6 +32,7 @@ interface Diary : HealthDiary {
     fun readPhoto(jpeg: ByteArray): PhotoResult
     fun report(days: Int): Report
     fun meals(days: Int): MealOutcomes
+    fun frequentMeals(): List<FrequentMeal>
     fun saveTarget(target: Target)
     /** Aynı ölçüm yeniden gönderilebilir; ikinci kayıt oluşmaz. */
     fun saveGlucose(upload: GlucoseUpload)
@@ -337,6 +338,12 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
 
     override fun meals(days: Int): MealOutcomes {
         val reply = send("GET", "meals/$days", null, OFFLINE)
+        if (reply.status != 200) fail(reply, UNEXPECTED)
+        return decode(reply.body)
+    }
+
+    override fun frequentMeals(): List<FrequentMeal> {
+        val reply = send("GET", "frequent-meals", null, OFFLINE)
         if (reply.status != 200) fail(reply, UNEXPECTED)
         return decode(reply.body)
     }

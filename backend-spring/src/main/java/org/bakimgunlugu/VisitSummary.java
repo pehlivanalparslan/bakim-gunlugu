@@ -111,6 +111,9 @@ record VisitSummary(int days, String from, String to, String now, String name, L
         });
         var ketones = records.stream().map(CareRecord::ketoneMmolL).filter(Objects::nonNull).toList();
         if (!ketones.isEmpty()) lines.add("%d keton ölçümü, en yükseği %s mmol/L.".formatted(ketones.size(), number(ketones.stream().max(BigDecimal::compareTo).orElseThrow())));
+        var lows = records.stream().filter(r -> r.kind().equals("hypo")).toList();
+        if (!lows.isEmpty()) lines.add("%d düşük şeker belirtisi kaydı, %d tanesi ağır (bilinç kaybı, nöbet veya başkasının yardımı).".formatted(
+                lows.size(), lows.stream().filter(r -> Boolean.TRUE.equals(r.severe())).count()));
         var exercises = records.stream().filter(r -> r.kind().equals("exercise")).toList();
         if (!exercises.isEmpty()) lines.add("%d egzersiz kaydı, toplam %d dakika.".formatted(exercises.size(), exercises.stream().mapToInt(CareRecord::minutes).sum()));
         return lines;

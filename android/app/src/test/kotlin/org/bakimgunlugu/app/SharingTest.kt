@@ -67,7 +67,7 @@ class SharingTest {
         override fun join(invite: String, password: String): String { sent += "katıl $invite $password"; return "Teyze" }
         override fun day(day: String) = expected("2026-12-23").let { view ->
             val hidden = listOf("glucose", "insulin", "meals").filterNot { me?.may(it) ?: true }
-            view.copy(hidden = hidden, events = view.events.filterNot { (it.type == "meal" && "meals" in hidden) || (it.type == "insulin" && "insulin" in hidden) })
+            view.copy(hidden = hidden, overview = view.overview?.copy(meals = view.overview?.meals.takeIf { "meals" !in hidden }), events = view.events.filterNot { (it.type == "meal" && "meals" in hidden) || (it.type == "insulin" && "insulin" in hidden) })
         }
         override fun care() = parseCare(File("../../contract/expected/care.json").readText()).copy(hidden = listOf("care", "card").filterNot { me?.may(it) ?: true })
         override fun tasks() = TasksView(NOW, listOf(TaskPerson("owner", "Anne"), TaskPerson("x", "Teyze"), TaskPerson("y", "Öğretmen")), listOf(task))
@@ -114,6 +114,20 @@ class SharingTest {
         shows("Bakım kayıtları sizinle paylaşılmıyor.")
         shows("Acil çağrı: 112")
         listOf("Yapılacaklar", "Düzenle", "Değişim kaydet").forEach(::hides)
+    }
+
+    @Test fun `ekleme menüsü yalnız izin verilen türleri gösterir`() {
+        me = member("glucose", "care", "write")
+        start()
+        compose.onNodeWithContentDescription("Kayıt ekle").performClick()
+        compose.waitForIdle()
+        shows("Ne eklenecek?")
+        listOf("Keton", "İlaç", "HbA1c").forEach(::shows)
+        listOf("Öğün", "Uyku", "Not", "Kilo", "Tansiyon").forEach { compose.onAllNodes(hasText(it) and hasClickAction()).assertCountEquals(0) }
+        // Günlük bölümü paylaşılmayan kişi de bakım kaydı ekleyebilir.
+        compose.onNode(hasText("Keton") and hasClickAction()).performClick()
+        compose.waitForIdle()
+        shows("Keton ölçümü")
     }
 
     @Test fun `özel bölümler yalnız sahibine görünür, yazma izni olmayan düzenleyemez`() {

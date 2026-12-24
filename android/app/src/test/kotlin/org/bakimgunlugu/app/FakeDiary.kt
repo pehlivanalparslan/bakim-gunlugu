@@ -1,5 +1,7 @@
 package org.bakimgunlugu.app
 
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.ComposeTestRule
 import java.io.File
 import org.bakimgunlugu.core.CareAdvice
 import org.bakimgunlugu.core.CareCard
@@ -46,6 +48,8 @@ open class FakeDiary : Diary {
     override fun readPhoto(jpeg: ByteArray): PhotoResult = error("beklenmeyen çağrı")
     override fun report(days: Int): Report = error("beklenmeyen çağrı")
     override fun meals(days: Int): MealOutcomes = error("beklenmeyen çağrı")
+    /** Öneri isteğe bağlıdır; yokluğu formu etkilemez. */
+    override fun frequentMeals(): List<org.bakimgunlugu.core.FrequentMeal> = emptyList()
     override fun saveTarget(target: Target): Unit = error("beklenmeyen çağrı")
     override fun saveGlucose(upload: GlucoseUpload): Unit = error("beklenmeyen çağrı")
     override fun doseSettings(): DoseSettings? = error("beklenmeyen çağrı")
@@ -92,3 +96,11 @@ open class FakeDiary : Diary {
 
 /** Sözleşmenin beklenen çıktısı. */
 fun expected(date: String) = parseDay(File("../../contract/expected/day-$date.json").readText())
+
+/** "+" düğmesiyle açılan menüden kayıt türü seçer. */
+internal fun ComposeTestRule.add(kind: String) {
+    onNodeWithContentDescription("Kayıt ekle").performClick()
+    waitForIdle()
+    onNode(hasText(kind) and hasClickAction() and hasAnyAncestor(hasAnyDescendant(hasText("Ne eklenecek?")))).performClick()
+    waitForIdle()
+}
