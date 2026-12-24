@@ -39,8 +39,12 @@ struct GlucoseChart: View {
     let zone: TimeZone
     private let gaps: [Date]
     private let domain: ClosedRange<Date>
+    /// Parmak ucu değerleri ve şeritteki miktarlar, işaret kimliğiyle.
+    private let labels: [String: ChartLabel]
     @State private var selectedTime: Date?
     @State private var position: Date
+    /// Görünen aralığa bütünüyle sığan yazılar.
+    @State private var shown: Set<String>
 
     init(title: String, idle: String, points: [Point], lanes: [LaneMark]? = nil, marksLatest: Bool,
          start: Date, end: Date, zone: TimeZone) {
@@ -58,7 +62,21 @@ struct GlucoseChart: View {
         }
         // Kenardaki saat etiketi ve son nokta kesilmesin diye iki yanda pay bırakılır.
         domain = start.addingTimeInterval(-900)...max(end, start.addingTimeInterval(visibleSeconds)).addingTimeInterval(900)
-        _position = State(initialValue: domain.upperBound.addingTimeInterval(-visibleSeconds))
+        let span = domain
+        let sticks = points.filter { !$0.sensor }.map {
+            ChartLabel(id: $0.id, time: $0.time, text: "\($0.value)", trailing: true, domain: span)
+        }
+        let amounts = (lanes ?? []).filter { !$0.label.isEmpty }.map {
+            ChartLabel(id: $0.id, time: $0.time, text: $0.label, trailing: $0.shifted, fixed: $0.shifted, domain: span)
+        }
+        labels = Dictionary((sticks + amounts).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let newest = span.upperBound.addingTimeInterval(-visibleSeconds)
+        _position = State(initialValue: newest)
+        _shown = State(initialValue: Self.fitting(labels, at: newest))
+    }
+
+    fileprivate static func fitting(_ labels: [String: ChartLabel], at position: Date) -> Set<String> {
+        Set(labels.values.filter { $0.fits(from: position, to: position.addingTimeInterval(visibleSeconds)) }.map(\.id))
     }
 
     private var selected: Point? {
@@ -128,6 +146,7 @@ struct GlucoseChart: View {
         .chartXVisibleDomain(length: visibleSeconds)
         .chartScrollPosition(x: $position)
         .chartXSelection(value: $selectedTime)
+        .background { LabelTracker(labels: labels, position: $position, shown: $shown) }
         .frame(height: lanes == nil ? 214 : 296)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .onChange(of: domain.upperBound) { old, new in
@@ -186,9 +205,7 @@ struct GlucoseChart: View {
     private func stickMark(_ point: Point) -> some ChartContent {
         PointMark(x: .value("Saat", point.time), y: .value("mg/dL", Double(point.value)))
             .symbol { Diamond() }
-            .annotation(position: .trailing, spacing: 3) {
-                Text("\(point.value)").type(.chartLabelStrong).foregroundStyle(Palette.text)
-            }
+            .annotation(position: side(point.id), spacing: 3) { amount(point.id) }
             .accessibilityLabel("Parmak ucu \(formatClock(point.time, timeZone: zone))")
             .accessibilityValue(point.text)
     }
@@ -196,18 +213,23 @@ struct GlucoseChart: View {
     private func laneMark(_ mark: LaneMark, _ scale: Scale) -> some ChartContent {
         PointMark(x: .value("Saat", mark.time), y: .value("Şerit", mark.kind == .meal ? scale.meals : scale.doses))
             .symbol { LaneSymbol(kind: mark.kind, filled: mark.filled) }
-            .annotation(position: mark.shifted ? .trailing : .leading, spacing: 3) {
-                Text(mark.label).type(.chartLabelStrong).foregroundStyle(Palette.text)
-            }
+            .annotation(position: side(mark.id), spacing: 3) { amount(mark.id) }
             .offset(x: mark.shifted ? 9 : 0)
             .accessibilityLabel(mark.spoken)
+    }
+
+    private func side(_ id: String) -> AnnotationPosition { labels[id]?.trailing == true ? .trailing : .leading }
+
+    private func amount(_ id: String) -> some View {
+        Text(shown.contains(id) ? labels[id]?.text ?? "" : "").type(.chartLabelStrong).foregroundStyle(Palette.text)
     }
 
     private var hours: some AxisContent {
         AxisMarks(values: .stride(by: .hour)) { mark in
             AxisGridLine().foregroundStyle(Palette.line)
             AxisValueLabel(anchor: .top) {
-                if let time = mark.as(Date.self) {
+                // Kenara sığmayan etiket "…" diye kısalır; yazılmaz.
+                if let time = mark.as(Date.self), domain.upperBound.timeIntervalSince(time) > 720 {
                     Text(formatClock(time, timeZone: zone)).type(.chartLabel).foregroundStyle(Palette.textMuted)
                 }
             }
@@ -258,6 +280,21 @@ struct GlucoseChart: View {
             RoundedRectangle(cornerRadius: 3).fill(Palette.glucoseBand).strokeBorder(Palette.line).frame(width: 16, height: 12)
             Text("70–180 mg/dL").fixedSize()
         }
+    }
+}
+
+/// Kaydırma konumunu grafiğin kendisi yerine bu boş görünüm izler; grafik yalnız yazılar değişince yeniden çizilir.
+private struct LabelTracker: View {
+    let labels: [String: ChartLabel]
+    @Binding var position: Date
+    @Binding var shown: Set<String>
+
+    private var fitting: Set<String> { GlucoseChart.fitting(labels, at: position) }
+
+    var body: some View {
+        Color.clear
+            .onChange(of: fitting, initial: true) { _, new in if new != shown { shown = new } }
+            .accessibilityHidden(true)
     }
 }
 

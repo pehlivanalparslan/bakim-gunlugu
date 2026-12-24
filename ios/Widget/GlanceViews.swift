@@ -66,7 +66,8 @@ struct RectangularGlance: View {
                     // "<40" ve ">400" kısaltılırsa anlamı kaybolur; önce diğer parçalar küçülür.
                     Text(short(r)).font(.system(size: r.mgdl > 400 ? 24 : 30, weight: .bold)).monospacedDigit().layoutPriority(1)
                     if let trend = r.trend { TrendArrow(trend: trend).font(.system(size: 19, weight: .bold)) }
-                    Text("mg/dL").font(.caption)
+                    // ">400" ve çift okla birlikte sığmaz.
+                    if r.mgdl <= 400 { Text("mg/dL").font(.caption) }
                 }
                 Text("Ölçüm \(clock(r))").font(.caption)
             case .stale(let r):

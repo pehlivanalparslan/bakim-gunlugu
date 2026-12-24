@@ -65,3 +65,21 @@ private func day(_ d: String) throws -> DayView {
     #expect(formatDuration(22) == "22 dakikadır")
     #expect(formatDuration(65) == "1 saat 5 dakikadır")
 }
+
+@Test func kenardaKesilenMiktarYazilmaz() {
+    let start = Date(timeIntervalSince1970: 1_798_020_000)
+    func at(_ minutes: Double) -> Date { start.addingTimeInterval(minutes * 60) }
+    func label(_ minutes: Double, trailing: Bool = false, fixed: Bool = false) -> ChartLabel {
+        ChartLabel(id: "a", time: at(minutes), text: "10,8", trailing: trailing, fixed: fixed, domain: at(0)...at(600))
+    }
+    // Soldaki yazı 40 dakikalık yer ister.
+    #expect(!label(300).fits(from: at(280), to: at(520)))
+    #expect(label(300).fits(from: at(260), to: at(500)))
+    #expect(!label(300).fits(from: at(59), to: at(299)))
+    #expect(!label(300, trailing: true).fits(from: at(80), to: at(320)))
+    #expect(!label(300, trailing: true).fits(from: at(301), to: at(541)))
+    // Günün başında ve sonunda da en az bir konumda okunur.
+    #expect(label(10).fits(from: at(0), to: at(240)))
+    #expect(label(590, trailing: true).fits(from: at(360), to: at(600)))
+    #expect(label(590, trailing: true, fixed: true).trailing)
+}

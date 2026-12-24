@@ -55,8 +55,14 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
   useEffect(() => {
     if (!personal || !advice) return;
     const until = !calculated ? 60_000 : advice.dose ? Date.parse(advice.dose.validUntil) - Date.parse(advice.now) : 5 * 60_000;
-    const timer = setTimeout(() => ask({}, false), Math.max(1000, until));
-    return () => clearTimeout(timer);
+    // Cihaz uyuyunca zamanlayıcı da durur; geçen süre saatten ölçülür ki uyanınca eski rakam kalmasın.
+    const shownAt = Date.now();
+    const timer = setInterval(() => {
+      if (Date.now() - shownAt < until) return;
+      clearInterval(timer);
+      ask({}, false);
+    }, 1000);
+    return () => clearInterval(timer);
   }, [advice, calculated, personal]);
 
   /** Girdi değişince eski sonuç ve bekleyen hesap kalkar; durumun kendiliğinden yenilenmesi sürer. */
