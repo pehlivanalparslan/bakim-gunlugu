@@ -46,9 +46,19 @@ final class DiaryUITests: XCTestCase {
     /// Kenar boşluğundan sürüklenir; yazı alanının üstünden sürüklenirse imleç kayabilir.
     private func raiseAboveSubmit(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         let submit = app.buttons.matching(NSPredicate(format: "label IN %@", ["Bağlan", "Giriş yap", "Kaydet", "Katıl", "Önizle", "Bildir", "Hesapla", "Ayarları kaydet", "Tahmini forma yaz"])).firstMatch
-        for _ in 0..<12 where element.frame.maxY > submit.frame.minY - 16 {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.36))
-                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.2)))
+        func drag(from start: CGFloat, to end: CGFloat) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: start))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: end)))
+        }
+        for _ in 0..<12 {
+            if element.frame.maxY > submit.frame.minY - 16 {
+                drag(from: 0.36, to: 0.2)
+            } else if element.frame.minY < 56 {
+                // Fazla kayıp formun üst kenarının dışında kaldı; orada dokunulamaz.
+                drag(from: 0.2, to: 0.3)
+            } else {
+                break
+            }
         }
         if element.frame.maxY > submit.frame.minY {
             screenshot("ortulu")
@@ -72,13 +82,16 @@ final class DiaryUITests: XCTestCase {
     /// Alana yazar; içindeki eski yazıyı siler. Sağ kenarına dokunulur ki imleç yazının sonuna gelsin.
     private func write(_ text: String, in field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(field.waitForExistence(timeout: 15), file: file, line: line)
-        raiseAboveSubmit(field, file: file, line: line)
         let focused = NSPredicate { element, _ in (element as? XCUIElement)?.value(forKey: "hasKeyboardFocus") as? Bool == true }
         // Yavaş Mac'te klavyenin odağı alması saniyeler sürebilir; odak yokken yazmak testi düşürür.
-        for _ in 0..<5 {
+        // Klavye geç açılırsa gönderme düğmesi yükselip alanı örter; bu yüzden her denemede yer yeniden ayarlanır.
+        var ready = false
+        for _ in 0..<5 where !ready {
+            raiseAboveSubmit(field, file: file, line: line)
             field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
-            if XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: focused, object: field)], timeout: 12) == .completed { break }
+            ready = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: focused, object: field)], timeout: 12) == .completed
         }
+        if !ready { screenshot("odaklanmadi") }
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20) + text)
     }
 
