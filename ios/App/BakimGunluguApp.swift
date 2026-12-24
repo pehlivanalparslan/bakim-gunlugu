@@ -180,16 +180,20 @@ private struct RootView: View {
         }
     }
 
-    /// Giriş formunda da görünür: yazıyı büyütmek için önce giriş gerekmesin.
+    /// Giriş formunda yer kaplamaz: klavye açıkken alanlara yer kalır, ayarlar formun başlığındadır.
     private var tools: some View {
-        HStack(spacing: 8) {
-            Spacer(minLength: 0)
-            ToolButton(symbol: "mic", title: tr("Sesli komut")) { listening = true }
-            ToolButton(symbol: "slider.horizontal.3", title: tr("Ayarlar")) { settings = true }
+        VStack(spacing: 0) {
+            if tab == .live || !day.signedOut {
+                HStack(spacing: 8) {
+                    Spacer(minLength: 0)
+                    ToolButton(symbol: "mic", title: tr("Sesli komut")) { listening = true }
+                    ToolButton(symbol: "slider.horizontal.3", title: tr("Ayarlar")) { settings = true }
+                }
+                .frame(maxWidth: 640)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 6)
+            }
         }
-        .frame(maxWidth: 640)
-        .padding(.horizontal, 20)
-        .padding(.vertical, 6)
         .frame(maxWidth: .infinity)
         .background(Palette.background)
         .sheet(isPresented: $settings) { SettingsSheet { settings = false } }
