@@ -3,6 +3,7 @@ import { SignedOut, signOut } from './api';
 import { Sheet, useRun } from './CareForms';
 import { newId } from './EntryForm';
 import { formatDateTime, formatTime, turkeyDay } from './format';
+import { Icon } from './Icon';
 import type { Me, Permission } from './me';
 import { fetchLog, fetchMembers, inviteMember, nameOwner, previewMember, saveMember, withdrawMember, type Invite, type Line, type Member, type MemberInput, type MembersView, type PermissionInfo, type Preview } from './shareApi';
 
@@ -47,6 +48,7 @@ export function Sharing({ me, onSignedOut = () => {} }: { me?: Me; onSignedOut?:
                   <button className="care-row" disabled={!m.editable} onClick={() => setForm({ member: m })}>
                     <span><strong>{m.name}</strong><span className="meta">{m.roleName} · {m.status === 'withdrawn' ? STATUS.withdrawn : `${formatDateTime(m.until)} zamanına kadar`}</span></span>
                     <span className="end">{m.status !== 'withdrawn' && <span className={m.status === 'active' ? 'meta' : 'tag'}>{STATUS[m.status]}</span>}</span>
+                    {m.editable && <Icon name="next" size={18} />}
                   </button>
                 </li>
               ))}
@@ -195,7 +197,7 @@ function PreviewSheet({ input, result, fresh, onBack, onClose, save, onDone }: {
       <ul className="stages">
         {result.lines.map((l) => (
           <li key={l.title} className={l.shared ? 'done' : 'off'}><span aria-hidden="true" className="mark">{l.shared ? '✓' : '–'}</span>
-            <span><strong>{l.title}: {l.shared ? 'görür' : 'görmez'}</strong> {l.shared && <span className="meta">{l.text}</span>}</span></li>
+            <span><strong>{l.title}: {l.answer}</strong> {l.shared && <span className="meta">{l.text}</span>}</span></li>
         ))}
       </ul>
       {error && <p role="alert" className="banner">{error}</p>}

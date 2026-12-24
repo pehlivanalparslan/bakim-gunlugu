@@ -191,7 +191,7 @@ function Day({ personal, view, filter, setFilter, go, open, add, ask }: {
   return (
     <>
       <nav className="days" aria-label="Gün">
- {may('history') && <button className="square" aria-label="Önceki gün" onClick={() => go(addDays(day, -1))}><Icon name="back" /></button>}
+        {may('history') && <button className="square" aria-label="Önceki gün" onClick={() => go(addDays(day, -1))}><Icon name="back" /></button>}
         <h2>{isToday && 'Bugün '}<span>{formatDay(day)}</span></h2>
         {may('history') && <button className="square" aria-label="Sonraki gün" disabled={isToday} onClick={() => go(addDays(day, 1) === today ? 'today' : addDays(day, 1))}><Icon name="next" /></button>}
       </nav>
@@ -217,7 +217,7 @@ function Day({ personal, view, filter, setFilter, go, open, add, ask }: {
               </p>
             </div>
           ) : <p className="meta">Veri yok</p>}
-          <GlucoseChart key={day} readings={readings} events={events} day={day} />
+          <GlucoseChart key={day} readings={readings} events={events} day={day} hidden={hidden} />
         </section>}
 
         {!hidden.includes('insulin') && <section className="panel side" aria-label="İnsülin özeti">
@@ -249,7 +249,7 @@ function Day({ personal, view, filter, setFilter, go, open, add, ask }: {
           )}
         </section>}
 
-        <Records events={events} filter={filter} setFilter={setFilter} open={open} />
+        <Records events={events} hidden={hidden} filter={filter} setFilter={setFilter} open={open} />
       </div>
     </>
   );
@@ -259,8 +259,8 @@ const isBasal = (item: Item) => item.events[0].delivery === 'basal';
 const isSensor = (item: Item) => item.events[0].type === 'sensor';
 
 /** Kayıt listesi. Sık tekrar eden sensör ve bazal satırları sondaki iki grupta toplanır. */
-function Records({ events, filter, setFilter, open }: {
-  events: CareEvent[]; filter: Filter; setFilter: (f: Filter) => void; open: (item: Item) => void;
+function Records({ events, hidden, filter, setFilter, open }: {
+  events: CareEvent[]; hidden: NonNullable<DayView['hidden']>; filter: Filter; setFilter: (f: Filter) => void; open: (item: Item) => void;
 }) {
   const items = toItems(events, filter);
   const sensor = items.filter(isSensor);
@@ -274,9 +274,9 @@ function Records({ events, filter, setFilter, open }: {
     <section className="records" aria-label="Kayıtlar">
       <h2>Kayıtlar</h2>
       <div className="filters" role="group" aria-label="Kayıt türü">
-        {FILTERS.map(([key, label]) => <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}</button>)}
+        {FILTERS.filter(([key]) => !hidden.includes(key === 'meal' ? 'meals' : key as 'glucose')).map(([key, label]) => <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}</button>)}
       </div>
-      {!items.length && <p className="meta">Bu gün ve filtre için kayıt yok. Kayıt olmaması, insülin verilmediği veya öğün yenmediği anlamına gelmez.</p>}
+      {!items.length && <p className="meta">Bu gün ve filtre için kayıt yok. {hidden.includes('insulin') || hidden.includes('meals') ? 'Paylaşılmayan kayıtlar burada görünmez.' : 'Kayıt olmaması, insülin verilmediği veya öğün yenmediği anlamına gelmez.'}</p>}
       <div className="list">
         {!!single.length && rows(single)}
         {!!sensor.length && (

@@ -10,7 +10,7 @@ export interface Member extends MemberInput {
   status: 'new' | 'invited' | 'active' | 'ending' | 'ended' | 'withdrawn';
 }
 export interface MembersView { now: string; ownerName: string; roles: RoleInfo[]; permissions: PermissionInfo[]; members: Member[] }
-export interface Preview { text: string; lines: { shared: boolean; title: string; text: string }[] }
+export interface Preview { text: string; lines: { shared: boolean; title: string; answer: string; text: string }[] }
 export interface Line { at: string; person: string; text: string }
 export interface Invite { code: string; validUntil: string }
 

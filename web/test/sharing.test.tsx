@@ -92,7 +92,7 @@ test('kişi eklerken önce önizleme gösterilir, sonra kaydedilip kod alınır'
   const roles = [{ code: 'school', name: 'Okul', days: 120, maxDays: 366, permissions: ['card', 'tasks'] }];
   const calls = serve(['glucose', 'sharing', 'tasks', 'card'], (call) => {
     if (call === 'GET members') return Response.json({ now: NOW, ownerName: 'Anne', roles, permissions: [INFO('glucose'), INFO('card'), INFO('tasks', [], true)], members: [] });
-    if (call === 'POST members/preview') return Response.json({ text: 'Önizleme metni', lines: [{ shared: false, title: 'Şeker', text: '' }, { shared: true, title: 'Kart', text: 'x' }] });
+    if (call === 'POST members/preview') return Response.json({ text: 'Önizleme metni', lines: [{ shared: false, title: 'Şeker', answer: 'görmez', text: '' }, { shared: true, title: 'Kart', answer: 'görür', text: 'x' }] });
     if (call.endsWith('/invite')) return Response.json({ code: 'ABCD-EFGH', validUntil: NOW });
     return undefined;
   }, true);

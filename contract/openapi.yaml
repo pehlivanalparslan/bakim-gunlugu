@@ -315,7 +315,7 @@ paths:
       responses:
         "200":
           description: Önizleme
-          content: { application/json: { schema: { type: object, required: [text, lines], properties: { text: { type: string }, lines: { type: array, items: { type: object, required: [shared, title, text], properties: { shared: { type: boolean }, title: { type: string }, text: { type: string } } } } } } } }
+          content: { application/json: { schema: { type: object, required: [text, lines], properties: { text: { type: string }, lines: { type: array, items: { type: object, required: [shared, title, answer, text], properties: { shared: { type: boolean }, title: { type: string }, answer: { type: string, description: "görür, görmez, yapabilir veya yapamaz" }, text: { type: string } } } } } } } }
   /api/v1/members/log:
     get:
       summary: Erişim geçmişi, en yeni önce. Değer içermez; aynı saatteki tekrarlar tek satırdır

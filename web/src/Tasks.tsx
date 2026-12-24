@@ -121,7 +121,7 @@ function TaskCard({ task, ask, reload }: { task: Task; ask: (kind: 'report' | 'c
           {has('cancel') && <button disabled={busy} onClick={() => ask('cancel')}>Görevi iptal et</button>}
         </div>
         <p className="meta">Görebilenler: {task.audience.join(', ')}</p>
-        <details className="history"><summary>Geçmiş</summary>
+        <details className="history"><summary><Icon name="next" size={18} />Geçmiş</summary>
           <ul>{task.history.map((h, i) => <li key={i}><span className="meta">{formatDateTime(h.at)}</span> {h.person} {h.text}</li>)}</ul>
         </details>
       </div>

@@ -286,7 +286,7 @@ class Tasks {
             text = report.by().name() + (report.outcome().equals("partial") ? " kısmen yapıldığını bildirdi" : " yapıldığını bildirdi");
         } else if (report != null && link.isEmpty()) {
             status = "review";
-            text = "Uygulandığı bildirildi, kayıtla teyit edilmedi";
+            text = (report.outcome().equals("partial") ? "Kısmen uygulandığı" : "Uygulandığı") + " bildirildi, kayıtla teyit edilmedi";
         } else if (report != null) {
             status = link.get().device() ? "confirmed" : "recorded";
             text = link.get().device() ? "Cihaz kaydıyla teyit edildi" : "Günlükteki elle girilmiş kayıtla eşleşti";

@@ -1,9 +1,11 @@
 package org.bakimgunlugu;
 
 import java.time.Clock;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -26,7 +28,9 @@ import org.springframework.web.server.ResponseStatusException;
 class MembersController {
     record MembersView(String now, String ownerName, List<Role.Info> roles, List<Permission.Info> permissions, List<Members.View> members) {}
 
-    record Line(boolean shared, String title, String text) {}
+    private static final DateTimeFormatter UNTIL = DateTimeFormatter.ofPattern("d MMMM yyyy HH:mm", Locale.of("tr"));
+
+    record Line(boolean shared, String title, String answer, String text) {}
 
     record Preview(String text, List<Line> lines) {}
 
@@ -110,9 +114,9 @@ class MembersController {
                 case MEALS -> ". Şu an " + count(events, "meal") + " öğün";
                 default -> "";
             };
-            lines.add(new Line(shared, p.title, p.description + today));
+            lines.add(new Line(shared, p.title, p.action ? shared ? "yapabilir" : "yapamaz" : shared ? "görür" : "görmez", p.description + today));
         }
-        return new Preview(viewer.name() + ", " + viewer.until().substring(0, 16).replace('T', ' ') + " zamanına kadar aşağıda \"görür\" yazan bölümlere erişir. "
+        return new Preview(viewer.name() + ", " + UNTIL.format(input.until().atZoneSameInstant(CareRules.TURKEY)) + " zamanına kadar yalnız aşağıda işaretli olanlara erişir. "
                 + "Süre dolunca veya siz bitirince ilk isteğinde erişimi kesilir; daha önce gördüğü, yazdırdığı veya ekran görüntüsünü aldığı bilgi geri alınamaz.", lines);
     }
 

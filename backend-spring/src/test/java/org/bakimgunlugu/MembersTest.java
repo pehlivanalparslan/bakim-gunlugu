@@ -177,6 +177,7 @@ class MembersTest {
             var preview = teen.ok("POST", "members/preview", member("Arkadaş", "carer", Duration.ofDays(2), "glucose")).json();
             assertTrue(preview.get("lines").get(0).get("shared").asBoolean());
             assertFalse(preview.get("lines").get(1).get("shared").asBoolean());
+            assertEquals("görmez", preview.get("lines").get(1).get("answer").asString());
             assertEquals(2, teen.get("members").get("members").size());
         }
     }
