@@ -45,8 +45,8 @@ export interface DayView {
 /** Oturum kapanmış; giriş ekranı gösterilir. */
 export class SignedOut extends Error {}
 
-/** me: giriş yapan kişi ve izinleri. */
-export interface Session { personal: boolean; accountExists: boolean; signedIn: boolean; me?: Me }
+/** me: giriş yapan kişi ve izinleri. communityUrl: ayrı topluluk sayfası; kapalıysa yoktur. */
+export interface Session { personal: boolean; accountExists: boolean; signedIn: boolean; me?: Me; communityUrl?: string }
 
 export async function fetchSession(signal?: AbortSignal): Promise<Session> {
   const response = await fetch('/api/v1/session', { signal, headers: languageHeader() });

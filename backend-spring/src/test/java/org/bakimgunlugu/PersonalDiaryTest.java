@@ -287,6 +287,15 @@ class PersonalDiaryTest {
     }
 
     @Test
+    void communityLinkIsShownOnlyWhenItsAddressIsSet() throws Exception {
+        try (var server = start("--community.url=http://127.0.0.1:8090"); var browser = new Browser(server)) {
+            assertEquals("{\"personal\":true,\"accountExists\":false,\"signedIn\":false,\"communityUrl\":\"http://127.0.0.1:8090\"}",
+                    browser.send("GET", "session", null).body());
+        }
+        assertThrows(Exception.class, () -> start("--community.url=javascript:alert(1)"));
+    }
+
+    @Test
     void refusesPlainHttpOnNetwork() {
         assertThrows(Exception.class, () -> start("--server.address=0.0.0.0"));
     }
