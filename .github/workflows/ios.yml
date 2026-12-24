@@ -20,6 +20,17 @@ jobs:
     # Apple işlemcili ücretsiz Mac'ler sırada bekleyip iptal oluyor; Intel olanlar hemen açılıyor.
     runs-on: macos-15-intel
     timeout-minutes: 80
+    # Testlerin hepsi tek Mac'te süreyi aşıyordu; kişisel günlük testleri ayrı Mac'te çalışır.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: gunluk
+            tests: -only-testing:BakimGunluguUITests/DiaryUITests
+            shots: gunluk-baglan kayit-formu kisisel-gunluk gunluge-kaydet aktarilan-insulin doz ayarlar
+          - part: diger
+            tests: -skip-testing:BakimGunluguUITests/DiaryUITests
+            shots: canli libre insulin-ozet insulin-liste kilit kilit-sonra disarida disarida-cizim disarida-koyu kaynak guncel-degil gunluk-bugun gunluk-dun gunluk-insulin gunluk-kayitlar olasi-kopya rapor rapor-grafik bakim bakim-degisim bakim-egzersiz
     steps:
       - uses: actions/checkout@v7
       - name: BakimCore testleri
@@ -74,7 +85,7 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           set -o pipefail
           xcodebuild -project BakimGunlugu.xcodeproj -scheme BakimGunlugu \
-            -destination "id=$UDID" -derivedDataPath build-test -resultBundlePath ../uitest.xcresult test 2>&1 | tee ../uitest.log \
+            -destination "id=$UDID" -derivedDataPath build-test ${{ matrix.tests }} -resultBundlePath ../uitest.xcresult test 2>&1 | tee ../uitest.log \
             | grep -E "Test Case|error:|Executed|\*\* TEST" || { grep -E "error|failed" ../uitest.log | tail -40; exit 1; }
           xcrun simctl shutdown "$UDID" || true
       - name: Başarısız testlerin ekranlarını günlüğe yaz
@@ -88,12 +99,13 @@ jobs:
             echo "SHOT-END"
           done
       - name: Simülatörde çalıştır ve ekran görüntüsü al
+        if: matrix.part == 'diger'
         run: |
           UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))] | last | .udid')
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" ios/build/Build/Products/Debug-iphonesimulator/BakimGunlugu.app
-          mkdir shots
+          mkdir -p shots
           shot() {
             xcrun simctl terminate "$UDID" org.bakimgunlugu.app || true
             xcrun simctl ui "$UDID" content_size "$2"
@@ -112,14 +124,17 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" ios/build/Build/Products/Debug-iphonesimulator/BakimGunlugu.app
           shot ipad large
-          # Canlı ekran ve kilit ekranı görüntüleri testlerden gelir (sahte veri).
+      # Canlı ekran, günlük ve kilit ekranı görüntüleri testlerden gelir (sahte veri).
+      - name: Testlerin ekran görüntülerini topla
+        run: |
+          mkdir -p shots
           xcrun xcresulttool export attachments --path uitest.xcresult --output-path attachments
-          for name in canli libre insulin-ozet insulin-liste kilit kilit-sonra disarida disarida-cizim disarida-koyu kaynak guncel-degil gunluk-bugun gunluk-dun gunluk-insulin gunluk-kayitlar olasi-kopya gunluk-baglan kayit-formu kisisel-gunluk gunluge-kaydet aktarilan-insulin rapor rapor-grafik doz ayarlar bakim bakim-degisim bakim-egzersiz; do
+          for name in ${{ matrix.shots }}; do
             cp "attachments/$(jq -r --arg n "$name" '[.[].attachments[] | select(.suggestedHumanReadableName | startswith($n + "_"))][0].exportedFileName' attachments/manifest.json)" "shots/$name.png"
           done
       - uses: actions/upload-artifact@v7
         with:
-          name: ios-ekran-goruntuleri
+          name: ios-ekran-goruntuleri-${{ matrix.part }}
           path: shots
       # Görüntüleri yalnız günlükten okuyabilen araçlar için küçültülmüş kopya (sentetik veri).
       - name: Küçük kopyaları günlüğe yaz
