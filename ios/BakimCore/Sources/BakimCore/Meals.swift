@@ -34,6 +34,24 @@ public struct MealOutcome: Decodable, Identifiable, Sendable {
     }
 }
 
+/// Aynı adı taşıyan öğünler. Yükselişler, en az iki öğün ölçüldüyse vardır. `withEvents`: egzersiz veya hastalıkla çakışan.
+public struct SimilarMeals: Decodable, Sendable {
+    public let name: String
+    public let meals, measured: Int
+    public var lowestRiseMgDl, medianRiseMgDl, highestRiseMgDl: Int?
+    public let lows, withEvents: Int
+
+    public var text: String {
+        ["\(meals) öğün, \(measured) ölçülen", lows > 0 ? "\(lows) öğünden sonra düşük" : nil,
+         withEvents > 0 ? "\(withEvents) öğün egzersiz veya hastalıkla aynı zamanda" : nil].compactMap { $0 }.joined(separator: ". ")
+    }
+    public var rise: String { medianRiseMgDl.map { "ortanca +\($0) mg/dL" } ?? "veri yetersiz" }
+    public var range: String? {
+        guard let lowestRiseMgDl, let highestRiseMgDl else { return nil }
+        return "+\(lowestRiseMgDl) ile +\(highestRiseMgDl) arası"
+    }
+}
+
 /// contract/openapi.yaml, MealOutcomes. Hesap ve metinler sunucudadır.
 public struct MealOutcomes: Decodable, Sendable {
     public struct Group: Decodable, Sendable { public let meals: Int; public let medianRiseMgDl: Int; public let lows: Int }
@@ -44,6 +62,8 @@ public struct MealOutcomes: Decodable, Sendable {
     public let target: Target
     public let timing: Timing
     public let meals: [MealOutcome]
+    /// Eski sunucu göndermez.
+    public let similar: [SimilarMeals]?
 
     /// Yükselişi hesaplanamayan öğün sıralamaya girmez, sıfır sayılmaz.
     public var highestFirst: [MealOutcome] {

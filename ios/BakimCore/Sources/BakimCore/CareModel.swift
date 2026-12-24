@@ -6,6 +6,7 @@ public enum CareForm: Equatable, Sendable {
     case record(CareDraft)
     case card(CardDraft)
     case check(CheckDraft)
+    case move(MoveDraft)
 }
 
 /// Bakım bölümü. Günlükle aynı bağlantıyı ve oturumu kullanır.
@@ -67,6 +68,14 @@ public final class CareModel {
         if let view { open(.card(CardDraft(view.card.card))) }
     }
 
+    /// Düzeltilen stok kaydının bir bölümünü başka yere taşır.
+    public func openMove() {
+        guard case .record(let draft) = form, draft.kind == .supply, draft.editing,
+              let left = view?.supplies.first(where: { $0.recordId == draft.id })?.remaining else { return }
+        // Formda seçilen yer henüz kaydedilmemiş olabilir; kutunun kayıtlı yeri geçerlidir.
+        open(.move(MoveDraft(from: draft.id, place: view?.editable(draft.id)?.place ?? "home", left: left)))
+    }
+
     public func openCheck() { open(.check(CheckDraft())) }
 
     private func open(_ new: CareForm) {
@@ -103,6 +112,10 @@ public final class CareModel {
                 let card = try draft.card()
                 try await day.request { try await $0.saveCard(card) }
                 done("Acil durum kartı kaydedildi.")
+            case .move(let draft):
+                let move = try draft.move()
+                try await day.request { try await $0.moveSupply(id: draft.from, move) }
+                done("\(move.count) adet taşındı: \(carePlaces[draft.place]) → \(carePlaces[move.to]).")
             case .check(let draft):
                 let check = try draft.check()
                 advice = try await day.request { try await $0.checkExercise(check) }
@@ -116,6 +129,24 @@ public final class CareModel {
             try await day.request { try await $0.deleteCare(id: draft.id) }
             done("Kayıt silindi.")
         }
+    }
+
+    /// Seyahat listesindeki maddeyi işaretler. Örnek kayıt değiştirilemez.
+    public func toggle(trip id: String, _ code: String) async {
+        guard !busy, var record = view?.editable(id) else { return }
+        busy = true
+        notice = nil
+        defer { busy = false }
+        let done = record.done ?? []
+        record.id = nil
+        record.editable = nil
+        record.done = done.contains(code) ? done.filter { $0 != code } : done + [code]
+        do {
+            try await day.request { [record] in try await $0.saveCare(id: id, record) }
+            await load()
+        } catch let error as DiaryError {
+            if error.problem == .other { notice = error.message }
+        } catch {}
     }
 
     private func done(_ text: String) {

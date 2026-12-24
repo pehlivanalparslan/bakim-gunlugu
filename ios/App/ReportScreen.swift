@@ -2,28 +2,31 @@ import BakimCore
 import Charts
 import SwiftUI
 
-/// Son 7, 14, 30 günün veya 3 ayın sensör raporu ve öğün sonuçları. Hesap yalnız arka uçtadır.
+/// Son 7, 14, 30 günün veya 3 ayın sensör raporu, öğün sonuçları, uykuya göre dağılım ve randevu özeti. Hesap yalnız arka uçtadır.
 struct ReportScreen: View {
     let model: DayModel
     /// Sekme açıkken doğrudur; kapalıyken istek gönderilmez.
     let visible: Bool
-    @State private var meals = false
+    @State private var part = Part.glucose
     @State private var days = 14
     @State private var attempt = 0
     @State private var loaded: Loaded?
     @Environment(\.scenePhase) private var scenePhase
 
     private struct Loaded {
-        let meals: Bool
+        enum Content {
+            case glucose(Report), meals(MealOutcomes), sleep(SleepReport), visit(VisitSummary), failed(String)
+        }
+        let part: Part
         let days: Int
-        var report: Report?
-        var outcomes: MealOutcomes?
-        var error: String?
+        let content: Content
     }
+
+    private enum Part { case glucose, meals, sleep, visit }
 
     /// Dönem, bağlantı veya görünürlük değişince rapor yeniden alınır.
     private struct LoadKey: Equatable {
-        let meals: Bool
+        let part: Part
         let days: Int
         let attempt: Int
         let diary: String?
@@ -35,20 +38,22 @@ struct ReportScreen: View {
         ZStack {
             if model.signedOut { DiarySignIn(model: model) } else { page }
         }
-        .task(id: LoadKey(meals: meals, days: days, attempt: attempt, diary: model.login?.address, signedOut: model.signedOut,
+        .task(id: LoadKey(part: part, days: days, attempt: attempt, diary: model.login?.address, signedOut: model.signedOut,
                           visible: visible && scenePhase == .active)) {
             guard visible, scenePhase == .active, !model.signedOut else { return }
-            let period = days, meals = meals
+            let part = part, period = days
+            let content: Loaded.Content
             do {
-                let next = if meals {
-                    Loaded(meals: true, days: period, outcomes: try await model.request { try await $0.meals(days: period) })
-                } else {
-                    Loaded(meals: false, days: period, report: try await model.request { try await $0.report(days: period) })
+                content = switch part {
+                case .glucose: .glucose(try await model.request { try await $0.report(days: period) })
+                case .meals: .meals(try await model.request { try await $0.meals(days: period) })
+                case .sleep: .sleep(try await model.request { try await $0.sleep(days: period) })
+                case .visit: .visit(try await model.request { try await $0.visit(days: period) })
                 }
-                if !Task.isCancelled { loaded = next }
             } catch {
-                if !Task.isCancelled { loaded = Loaded(meals: meals, days: period, error: (error as? DiaryError)?.message ?? "") }
+                content = .failed((error as? DiaryError)?.message ?? "")
             }
+            if !Task.isCancelled { loaded = Loaded(part: part, days: period, content: content) }
         }
         // Bağlantı değişince başka günlüğün raporu görünmez.
         .onChange(of: model.login?.address) { loaded = nil }
@@ -58,16 +63,17 @@ struct ReportScreen: View {
         Page {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Rapor").type(.title).accessibilityAddTraits(.isHeader).frame(minHeight: 44).padding(.horizontal, 8)
-                Segments(label: "Rapor türü", options: [(false, "Şeker"), (true, "Öğünler")], selection: $meals)
+                Segments(label: "Rapor türü", options: [(Part.glucose, "Şeker"), (.meals, "Öğünler"), (.sleep, "Uyku"), (.visit, "Randevu")], selection: $part)
                 Segments(label: "Dönem", options: reportPeriods, selection: $days)
                 // Başka dönemin sonucu yeni başlık altında görünmez.
-                if let loaded, loaded.days == days, loaded.meals == meals {
-                    if let report = loaded.report {
-                        ReportContent(report: report, model: model) { attempt += 1 }
-                    } else if let outcomes = loaded.outcomes {
-                        MealsReport(outcomes: outcomes, personal: model.personal)
-                    } else {
-                        Notice { WarningText("Rapor alınamadı. \(loaded.error ?? "")") }
+                if let loaded, loaded.days == days, loaded.part == part {
+                    switch loaded.content {
+                    case .glucose(let report): ReportContent(report: report, model: model) { attempt += 1 }
+                    case .meals(let outcomes): MealsReport(outcomes: outcomes, personal: model.personal)
+                    case .sleep(let report): SleepContent(report: report, model: model) { attempt += 1 }
+                    case .visit(let summary): VisitContent(summary: summary, personal: model.personal)
+                    case .failed(let error):
+                        Notice { WarningText("Rapor alınamadı. \(error)") }
                         Button("Yeniden dene") {
                             self.loaded = nil
                             attempt += 1

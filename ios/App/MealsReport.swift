@@ -15,6 +15,7 @@ struct MealsReport: View {
         muted("\(formatDayMonth(outcomes.from)) – \(formatDayMonth(outcomes.to)), \(outcomes.meals.count) öğün.\(personal ? "" : " Örnek veri.")")
             .padding(.horizontal, 8)
         timing.card()
+        if let similar = outcomes.similar, !similar.isEmpty { same(similar).card() }
         if outcomes.meals.isEmpty {
             muted("Bu dönemde öğün kaydı yok. Öğünleri + düğmesiyle ekleyebilirsiniz.").padding(.horizontal, 8)
         } else {
@@ -42,6 +43,15 @@ struct MealsReport: View {
             }
             Text(outcomes.timing.text).type(.body)
             muted(outcomes.timing.note)
+        }
+    }
+
+    private func same(_ similar: [SimilarMeals]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Benzer öğünler").sectionTitle()
+            muted("Aynı adla kaydettiğiniz öğünler. Karşılaştırmak istediklerinize aynı adı verin.")
+            ForEach(similar, id: \.name) { CareRow(title: $0.name, about: $0.text, value: $0.rise, status: $0.range) }
+            muted("Fark tek başına öğünden kaynaklanmayabilir; porsiyon, bolus zamanı, egzersiz ve hastalık da değiştirir.")
         }
     }
 

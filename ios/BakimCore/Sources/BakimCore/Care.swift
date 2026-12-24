@@ -16,6 +16,25 @@ public struct CareView: Decodable, Sendable {
         public let daysLeft: Int?
         public let expires: String?
         public let status: String
+        public let place: String?
+    }
+    /// Parçanın bütün yerlerdeki toplamı. Bitiş tahmini yoksa nedeni `note` içindedir.
+    public struct Stock: Decodable, Sendable {
+        public let item, name: String
+        public let remaining: Int
+        public let finishFrom, finishTo, note: String?
+    }
+    public struct Trip: Decodable, Sendable {
+        public struct Item: Decodable, Sendable {
+            public let code, text: String
+            public let need, inBag: Int?
+            public let done: Bool
+
+            public var label: String { text + (need.map { ": \($0) adet" } ?? "") + (inBag.map { " (çantada \($0))" } ?? "") }
+        }
+        public let recordId, name, startsOn, endsOn: String
+        public let days: Int
+        public let items: [Item]
     }
     public struct Checkup: Decodable, Sendable {
         public let test: String
@@ -29,10 +48,12 @@ public struct CareView: Decodable, Sendable {
         public let remeasureDue: Bool
         public let advice: CareAdvice
     }
-    public struct Card: Decodable, Sendable {
-        public struct Section: Decodable, Sendable { public let title: String; public let steps: [String] }
-        public let card: CareCard?
+    public struct Card: Codable, Equatable, Sendable {
+        public struct Section: Codable, Equatable, Sendable { public let title: String; public let steps: [String] }
+        public var card: CareCard?
         public let sections: [Section]
+        /// Eski sunucu göndermez.
+        public var status, offlineUntil: String?
     }
 
     public let now: String
@@ -48,6 +69,8 @@ public struct CareView: Decodable, Sendable {
     public let records: [CareRecord]
     /// Telefonun kuracağı bildirimler; eski sunucu göndermez.
     public let reminders: [Reminder]?
+    public let stocks: [Stock]?
+    public let trips: [Trip]?
 
     /// Kullanıcının düzeltebileceği kayıt; örnek kayıtlar düzeltilemez.
     public func editable(_ id: String?) -> CareRecord? { records.first { $0.id == id && $0.editable == true } }
@@ -62,11 +85,14 @@ public struct CareAdvice: Decodable, Equatable, Sendable {
 }
 
 public struct CareCard: Codable, Equatable, Sendable {
-    public struct Contact: Codable, Equatable, Sendable { public var name = ""; public var phone = "" }
+    public struct Contact: Codable, Equatable, Sendable { public var name = ""; public var phone = ""; public var role: String? }
     public var name: String?
     public var weightKg: Double?
     public var devices, glucagon, notes: String?
     public var contacts: [Contact]
+    public var supplies, approvedOn, approvedBy, validUntil: String?
+    /// Sunucu yazar; gönderilmez.
+    public var updatedAt: String?
 }
 
 /// Saklanan kayıt. Gönderilirken `id` ve `editable` boştur ve yazılmaz.
@@ -87,6 +113,16 @@ public struct CareRecord: Codable, Equatable, Sendable {
     public var valuePercent: Double?
     public var count: Int?
     public var expires: String?
+    public var place: String?
+    public var text: String?
+    public var share: Bool?
+    public var startsOn, endsOn: String?
+    public var done: [String]?
+}
+
+public struct SupplyMove: Codable, Equatable, Sendable {
+    public let newId, to: String
+    public let count: Int
 }
 
 public struct ExerciseCheck: Encodable, Equatable, Sendable {
@@ -113,6 +149,9 @@ public let careTests = names([
     "hba1c": "HbA1c", "kidney": "İdrarda albümin (böbrek)", "nerve": "Ayak ve sinir muayenesi", "thyroid": "Tiroit",
     "celiac": "Çölyak", "eye": "Göz dibi", "lipid": "Kan yağları",
 ])
+public let carePlaces = names(["home": "Ev", "school": "Okul", "bag": "Çanta", "other": "Başka yer"])
+public let contactRoles = names(["responsible": "Sorumlu", "backup": "Yedek", "trained": "Eğitimli destek kişisi"])
+public let planStatuses = ["ok": "Geçerli", "soon": "Süresi yaklaşıyor", "expired": "Süresi geçti; yeni planı isteyin", "undated": "Geçerlilik tarihi yazılmadı"]
 public let deviceStatuses = ["ok": "Süresi var", "soon": "24 saat içinde değişmeli", "due": "Zamanı geçti", "unrecorded": "Kayıt yok"]
 public let supplyStatuses = ["low": "Azaldı", "out": "Bitti", "expiring": "Tarihi yaklaşıyor", "expired": "Tarihi geçti"]
 public let checkupStatuses = ["soon": "30 gün içinde", "due": "Zamanı geldi", "unrecorded": "Kayıt yok"]
@@ -123,7 +162,7 @@ private let defaultDays = ["sensor": 10, "set": 3, "reservoir": 3, "battery": 14
 public func formatDate(_ day: String) -> String { String(formatDay(String(day.prefix(10))).prefix { $0 != "," }) }
 
 public enum CareKind: String, Sendable {
-    case change, ketone, exercise, checkup, supply
+    case change, ketone, exercise, checkup, supply, sleep, note, question, trip
 
     public var title: String {
         switch self {
@@ -132,6 +171,10 @@ public enum CareKind: String, Sendable {
         case .exercise: "Egzersiz kaydet"
         case .checkup: "Kontrol kaydet"
         case .supply: "Malzeme"
+        case .sleep: "Uyku kaydet"
+        case .note: "Beni zorlayan"
+        case .question: "Doktora sorum"
+        case .trip: "Seyahat"
         }
     }
 }
@@ -172,6 +215,14 @@ public struct CareDraft: Equatable, Sendable {
     public var value = ""
     public var count = ""
     public var expires: String?
+    public var place: String?
+    public var text = ""
+    public var share = false
+    public var startsOn, endsOn: String?
+    /// Uykuda uyanma saati; uyku saatinden önceyse ertesi gündür.
+    public var until: String?
+    /// Seyahat listesinde işaretlenenler; düzeltmede korunur.
+    private var done: [String]?
 
     public init(_ kind: CareKind, _ view: CareView, now: Date, item: String? = nil, test: String = "hba1c") {
         id = UUID().uuidString.lowercased()
@@ -179,6 +230,10 @@ public struct CareDraft: Equatable, Sendable {
         self.kind = kind
         date = turkeyDay(now)
         time = turkeyTime(now)
+        place = kind == .supply ? "home" : nil
+        // Tarih ve saat seçicileri boş duramaz; kişinin düzelteceği olağan değerlerle açılır.
+        if kind == .sleep { (date, time, until) = (addDays(date, -1), "23:00", "07:00") }
+        if kind == .trip { (startsOn, endsOn) = (date, date) }
         choose(item: item ?? (kind == .change ? "set" : nil), view)
         choose(test: test, view)
     }
@@ -205,6 +260,13 @@ public struct CareDraft: Equatable, Sendable {
         // Sayım şu andan yeniden başlar; bu yüzden eski sayı değil kalan adet gösterilir.
         count = view.supplies.first { $0.recordId == id }.map { String($0.remaining) } ?? ""
         expires = record.expires
+        place = record.place ?? (kind == .supply ? "home" : nil)
+        text = record.text ?? ""
+        share = record.share == true
+        startsOn = record.startsOn
+        endsOn = record.endsOn
+        done = record.done
+        if kind == .sleep { until = record.minutes.map { turkeyTime(moment.addingTimeInterval(Double($0) * 60)) } }
     }
 
     public var onBody: Bool { item == "sensor" || item == "set" }
@@ -231,6 +293,7 @@ public struct CareDraft: Equatable, Sendable {
             record.item = item
             record.lastsDays = try whole(days, "Kaç gün kullanılacağını sayı olarak yazın, örneğin 3.")
             record.site = onBody ? site : nil
+            record.place = place
         case .ketone:
             record.ketoneMmolL = try number(ketone, "Ketonu sayı olarak yazın, örneğin 0,8.")
             record.vomiting = vomiting ? true : nil
@@ -246,9 +309,34 @@ public struct CareDraft: Equatable, Sendable {
             record.item = item
             record.count = try whole(count, "Kaç adet olduğunu sayı olarak yazın.")
             record.expires = expires
+            record.place = place
+        case .sleep:
+            let minutes = try sleepMinutes()
+            record.minutes = minutes
+            if BakimCore.date(at).addingTimeInterval(Double(minutes) * 60) > now {
+                throw InvalidEntry(message: "Uyku uyanınca kaydedilir; uyanma saati gelecekte olamaz.")
+            }
+        case .note, .question:
+            guard let text = filled(text) else { throw InvalidEntry(message: "Bir şey yazın.") }
+            record.text = text
+            record.share = share ? true : nil
+        case .trip:
+            guard let startsOn, let endsOn else { throw InvalidEntry(message: "Gidiş ve dönüş gününü seçin.") }
+            if endsOn < startsOn { throw InvalidEntry(message: "Dönüş günü gidiş gününden önce olamaz.") }
+            record.name = try named("Seyahatin adını yazın.")
+            record.startsOn = startsOn
+            record.endsOn = endsOn
+            record.done = done
         }
         if BakimCore.date(at) > now { throw InvalidEntry(message: "Kayıt zamanı \(turkeyTime(now)) saatinden sonra olamaz.") }
         return record
+    }
+
+    private func sleepMinutes() throws -> Int {
+        guard let until else { throw InvalidEntry(message: "Uyanma saatini seçin.") }
+        let length = Int(BakimCore.date("\(date)T\(until):00+03:00").timeIntervalSince(BakimCore.date("\(date)T\(time):00+03:00")) / 60)
+        if length == 0 { throw InvalidEntry(message: "Uyku ve uyanma saati aynı olamaz.") }
+        return length < 0 ? length + 1440 : length
     }
 
     private func named(_ message: String) throws -> String {
@@ -257,33 +345,59 @@ public struct CareDraft: Equatable, Sendable {
     }
 }
 
-/// Acil durum kartı formu. Üç kişi gösterilir; web'den eklenen fazlası korunur.
+/// Kutunun bir bölümünü `place` konumundan taşır. `newId` form açılınca bir kez üretilir: yinelenen istek ikinci kez taşımaz.
+public struct MoveDraft: Equatable, Sendable {
+    public let from, place: String
+    public let left: Int
+    public let newId = UUID().uuidString.lowercased()
+    public var to: String
+    public var count = "1"
+
+    init(from: String, place: String, left: Int) {
+        self.from = from
+        self.place = place
+        self.left = left
+        to = carePlaces.first { $0.code != place }!.code
+    }
+
+    public func move() throws -> SupplyMove {
+        let amount = try whole(count, "Kaç adet olduğunu sayı olarak yazın.")
+        guard amount >= 1, amount <= left else { throw InvalidEntry(message: "1 ile \(left) arasında bir adet yazın.") }
+        return SupplyMove(newId: newId, to: to, count: amount)
+    }
+}
+
+/// Acil durum kartı formu. Sunucu en çok beş kişi saklar.
 public struct CardDraft: Equatable, Sendable {
-    public var name, weight, devices, glucagon, notes: String
+    public var name, weight, devices, glucagon, supplies, notes, approvedBy: String
+    public var approvedOn, validUntil: String?
     public var contacts: [CareCard.Contact]
-    private let others: [CareCard.Contact]
 
     public init(_ card: CareCard?) {
         name = card?.name ?? ""
         weight = card?.weightKg.map(formatNumber) ?? ""
         devices = card?.devices ?? ""
         glucagon = card?.glucagon ?? ""
+        supplies = card?.supplies ?? ""
         notes = card?.notes ?? ""
+        approvedBy = card?.approvedBy ?? ""
+        approvedOn = card?.approvedOn
+        validUntil = card?.validUntil
         let saved = card?.contacts ?? []
-        contacts = (0..<3).map { $0 < saved.count ? saved[$0] : CareCard.Contact() }
-        others = Array(saved.dropFirst(3))
+        contacts = (0..<5).map { $0 < saved.count ? saved[$0] : CareCard.Contact() }
     }
 
     public func card() throws -> CareCard {
         let people = try contacts.compactMap { contact -> CareCard.Contact? in
             switch (filled(contact.name), filled(contact.phone)) {
             case (nil, nil): return nil
-            case (let name?, let phone?): return CareCard.Contact(name: name, phone: phone)
+            case (let name?, let phone?): return CareCard.Contact(name: name, phone: phone, role: contact.role)
             default: throw InvalidEntry(message: "Aranacak her kişi için hem ad hem telefon yazın.")
             }
         }
         return CareCard(name: filled(name), weightKg: filled(weight) == nil ? nil : try number(weight, "Kiloyu sayı olarak yazın, örneğin 27,5."),
-                        devices: filled(devices), glucagon: filled(glucagon), notes: filled(notes), contacts: people + others)
+                        devices: filled(devices), glucagon: filled(glucagon), notes: filled(notes), contacts: people,
+                        supplies: filled(supplies), approvedOn: approvedOn, approvedBy: filled(approvedBy), validUntil: validUntil)
     }
 }
 

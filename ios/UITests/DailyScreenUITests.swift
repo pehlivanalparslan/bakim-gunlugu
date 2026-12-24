@@ -87,6 +87,20 @@ final class DailyScreenUITests: XCTestCase {
         XCTAssertFalse(element(containing: "Başlangıç 174 mg/dL").exists)
     }
 
+    func testUykuVeRandevuOzeti() {
+        app.buttons["Rapor"].tap()
+        XCTAssertTrue(app.buttons["Uyku"].waitForExistence(timeout: 20))
+        app.buttons["Uyku"].tap()
+        XCTAssertTrue(element(containing: "Uykuda ve uyanıkken").waitForExistence(timeout: 20))
+        screenshot("rapor-uyku")
+        app.buttons["Randevu"].tap()
+        XCTAssertTrue(element(containing: "Yüzme günlerinde bazalı azaltalım mı?").waitForExistence(timeout: 20))
+        // Rapor ve sigorta belgeleri özete kendiliğinden girmez.
+        XCTAssertFalse(element(containing: "ÇÖZGER").exists)
+        screenshot("rapor-randevu")
+        reveal(app.buttons["Metni paylaş"])
+    }
+
     func testDortFiltre() {
         // Filtreler ekranın üst kısmına alınır; altlarında satırlar görünsün.
         let picker = reveal(app.buttons["İnsülin"])

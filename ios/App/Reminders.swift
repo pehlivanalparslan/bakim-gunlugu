@@ -9,6 +9,8 @@ final class Reminders {
 
     private(set) var on = UserDefaults.standard.bool(forKey: "reminders")
     private(set) var allowed = true
+    /// Bildirimde ne olduğu yazmaz; yalnız bakım zamanı olduğu yazar.
+    private(set) var hidden = UserDefaults.standard.bool(forKey: "reminders-hidden")
     /// iOS'ta kurulu bekleyen hatırlatma sayısı.
     private(set) var waiting = 0
     private var work: Task<Void, Never>?
@@ -33,6 +35,12 @@ final class Reminders {
         UserDefaults.standard.set(value, forKey: "reminders")
     }
 
+    func hide(_ value: Bool, _ view: CareView) async {
+        hidden = value
+        UserDefaults.standard.set(value, forKey: "reminders-hidden")
+        await update(view)
+    }
+
     func refresh() async {
         allowed = await ReminderCenter.allowed()
         waiting = await ReminderCenter.waiting()
@@ -41,7 +49,7 @@ final class Reminders {
     /// Bağlı günlüğün son durumu eskisinin yerine geçer.
     func update(_ view: CareView?) async {
         guard on, let view else { return }
-        await run { await ReminderCenter.replace(view.reminders ?? [], ketoneDue: view.ketone?.remeasureDue == true) }.value
+        await run { [hidden] in await ReminderCenter.replace(view.reminders ?? [], ketoneDue: view.ketone?.remeasureDue == true, hidden: hidden) }.value
         await refresh()
     }
 
@@ -68,7 +76,9 @@ final class Reminders {
 
 private final class Presenter: NSObject, UNUserNotificationCenterDelegate {
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+        let id = notification.request.identifier
+        if id == AlertCheck.id { await AlertCheck.shared.cameInApp() }
+        return [.banner, .list, .sound]
     }
 }
 
@@ -91,7 +101,7 @@ private enum ReminderCenter {
         await UNUserNotificationCenter.current().pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefix) }
     }
 
-    static func replace(_ reminders: [Reminder], ketoneDue: Bool) async {
+    static func replace(_ reminders: [Reminder], ketoneDue: Bool, hidden: Bool) async {
         let center = UNUserNotificationCenter.current()
         let next = reminders.prefix(limit)
         let ids = next.map { prefix + $0.id }
@@ -102,8 +112,8 @@ private enum ReminderCenter {
             let wait = date(reminder.at).timeIntervalSinceNow
             guard wait > 0 else { continue }
             let content = UNMutableNotificationContent()
-            content.title = reminder.title
-            content.body = reminder.text
+            content.title = hidden ? "Bakım zamanı" : reminder.title
+            content.body = hidden ? "Ayrıntı için uygulamayı açın." : reminder.text
             content.sound = .default
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)
             try? await center.add(UNNotificationRequest(identifier: prefix + reminder.id, content: content, trigger: trigger))
@@ -145,6 +155,8 @@ struct RemindersCard: View {
                         .buttonStyle(SecondaryButtonStyle())
                 }
                 muted("Açık, kurulu hatırlatma: \(reminders.waiting). Başka cihazda yapılan değişiklik, bu telefonda uygulama açılınca hatırlatmalara yansır.")
+                Toggle("Bildirimde ayrıntıyı gizle, yalnız “Bakım zamanı” yaz", isOn: Binding { reminders.hidden } set: { value in Task { await reminders.hide(value, view) } })
+                    .type(.body)
                 Button("Hatırlatmaları kapat") { reminders.turnOff() }.buttonStyle(SecondaryButtonStyle())
             } else {
                 Button("Hatırlatmaları aç") { Task { await reminders.turnOn(view) } }.buttonStyle(SecondaryButtonStyle())

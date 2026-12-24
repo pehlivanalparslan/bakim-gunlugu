@@ -35,6 +35,10 @@ public protocol Diary: HealthDiary {
     func deleteCare(id: String) async throws
     func saveCard(_ card: CareCard) async throws
     func checkExercise(_ check: ExerciseCheck) async throws -> CareAdvice
+    func moveSupply(id: String, _ move: SupplyMove) async throws
+    func sleep(days: Int) async throws -> SleepReport
+    func saveSleepHours(_ hours: SleepHours) async throws
+    func visit(days: Int) async throws -> VisitSummary
 }
 
 public struct DiaryError: Error, Equatable {
@@ -139,6 +143,23 @@ public final class DiaryClient: Diary {
 
     public func checkExercise(_ check: ExerciseCheck) async throws -> CareAdvice {
         let reply = try await send("POST", ["care", "exercise-check"], body: JSONEncoder().encode(check))
+        guard reply.status == 200 else { throw failure(reply) }
+        return try decode(reply.body)
+    }
+
+    public func moveSupply(id: String, _ move: SupplyMove) async throws {
+        let unsure = "Taşındığı doğrulanamadı. Yeniden Taşı'ya basın; adet iki kez taşınmaz."
+        let reply = try await send("POST", ["care", "supplies", id, "move"], body: JSONEncoder().encode(move), offline: unsure)
+        guard reply.status == 204 else { throw failure(reply, unsure, prefix: "Taşınmadı: ") }
+    }
+
+    public func sleep(days: Int) async throws -> SleepReport { try await newer(["sleep-report", String(days)]) }
+    public func visit(days: Int) async throws -> VisitSummary { try await newer(["visit-summary", String(days)]) }
+    public func saveSleepHours(_ hours: SleepHours) async throws { try await put(["sleep-hours"], hours) }
+
+    private func newer<Value: Decodable>(_ path: [String]) async throws -> Value {
+        let reply = try await send("GET", path)
+        if reply.status == 404 { throw DiaryError("Bilgisayardaki sunucu eski sürüm; bu rapor için güncelleyin.") }
         guard reply.status == 200 else { throw failure(reply) }
         return try decode(reply.body)
     }
