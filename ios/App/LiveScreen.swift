@@ -4,6 +4,7 @@ import SwiftUI
 struct LiveScreen: View {
     @Bindable var model: LiveModel
     let day: DayModel
+    let export: DiaryExport
     @State private var showSignIn = false
     @State private var showDisplay = false
     @State private var refreshing = false
@@ -71,6 +72,7 @@ struct LiveScreen: View {
                     if model.readsInsulin {
                         InsulinSummary(model: model, vendor: login.vendor, now: context.date)
                     }
+                    saving(login)
                     source(login)
                 }
                 .padding(.horizontal, 20)
@@ -131,6 +133,22 @@ struct LiveScreen: View {
                             start: end.addingTimeInterval(-Double(vendor.historyHours) * 3600), end: end, zone: .current)
             // Kaynak değişince grafik yeniden en yeni ölçümde açılır.
             .id(model.connection)
+    }
+
+    /// Rapor, kişisel günlükte saklanan ölçümlerden çıkar; kaynaklar yalnız son saatleri verir.
+    private func saving(_ login: SourceLogin) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle("Verileri kişisel günlüğe kaydet", isOn: Binding { export.isOn(model.export) } set: { on in
+                model.updateExport(login) { $0.on = on }
+            })
+            .type(.bodyStrong)
+            .disabled(!export.possible)
+            Text(export.status(model.export)).type(.secondary).foregroundStyle(Palette.textMuted)
+            if let problem = export.insulinProblem(model.export) {
+                Text(problem).type(.secondary).foregroundStyle(Palette.textMuted)
+            }
+        }
+        .card()
     }
 
     private func source(_ login: SourceLogin) -> some View {

@@ -62,21 +62,21 @@ koduyla belirlersiniz. Web'den ve [telefondan](#telefondan-kişisel-günlük) ku
 
 ### Rapor
 
-Web'de ve Android'de "Rapor" sekmesi son 7, 14, 30 günü veya 3 ayı gösterir: her aralıkta geçen süre, saatlere ve günlere göre
+Web'de, Android'de ve iPhone'da "Rapor" sekmesi son 7, 14, 30 günü veya 3 ayı gösterir: her aralıkta geçen süre, saatlere ve günlere göre
 dağılım, önceki dönemle karşılaştırma ve öneriler. Hedef aralık değiştirilebilir (başlangıçta 70–180 mg/dL, en az %70).
 
 - Yüzdeler ölçülen süreye göredir. Ölçülmeyen süre hiçbir aralığa yazılmaz, ayrıca bildirilir. 16 dakikadan uzun
   ölçüm aralığı ölçülmemiş sayılır. Parmak ucu ölçümleri rapora katılmaz.
 - Öneriler kurallarla çıkar (`Advice.java`): son 14 günde aynı saatlerde tekrarlayan düşük ve yüksekler. Düşükler önce
   gelir; düşük görülen saatte insülini artırma yönünde öneri verilmez.
-- Ölçümler `PUT /api/v1/glucose` ile gelir ve günlükteki diğer kayıtlar gibi şifreli saklanır. Android bunları "Canlı" sekmesindeki
+- Ölçümler `PUT /api/v1/glucose` ile gelir ve günlükteki diğer kayıtlar gibi şifreli saklanır. Telefon uygulamaları bunları "Canlı" sekmesindeki
   "Verileri kişisel günlüğe kaydet" açıkken, uygulama açık ve bilgisayar aynı ağdayken gönderir. Kaynaklar yalnız son 12–24 saati
-  verdiği için uygulama günde en az iki kez açılmalıdır; Nightscout'tan son 90 gün bir kez alınır. iOS uygulaması henüz göndermiyor.
+  verdiği için uygulama günde en az iki kez açılmalıdır; Nightscout'tan son 90 gün bir kez alınır.
 - Örnek kipte yaklaşık altı aylık sentetik geçmiş vardır.
 
 ### Şimdi ne yapmalı?
 
-Web'de ve Android'de bugünün günlüğündeki düğme, son şekere, yönüne ve etkisi süren insüline göre ne yapılacağını yazar.
+Web'de, Android'de ve iPhone'da bugünün günlüğündeki düğme, son şekere, yönüne ve etkisi süren insüline göre ne yapılacağını yazar.
 Kişi karbonhidrat oranını, düzeltme faktörünü, hedefini, insülin etki süresini, doz adımını ve en yüksek dozu girerse doz da hesaplanır.
 
 - Hesap (`NowAdvice.java`): karbonhidrat ÷ oran + (şeker − hedef) ÷ düzeltme faktörü − etkisi süren insülin; adıma aşağı yuvarlanır ve adımları gösterilir.
@@ -192,14 +192,14 @@ ile ya da uzaktan güncelleme açıksa sunucudan başlar; uygulama değiştirici
 | FreeStyle Libre | LibreLinkUp (takip uygulaması) hesabı. Şifre saklanmaz, yalnız oturum anahtarı saklanır. Son 12 saat görünür. Resmi ve belgelenmiş bir API değildir, haber verilmeden kapanabilir |
 | Nightscout | Kullanıcının kendi sitesi, belgelenmiş API |
 
-Nightscout seçildiyse "Canlı" sekmesi son 24 saatin boluslarını ve geçici bazallarını da gösterir. Kayıtlar yalnız
+Telefonda Nightscout seçildiyse "Canlı" sekmesi son 24 saatin boluslarını ve geçici bazallarını da gösterir. Kayıtlar yalnız
 okunur ve telefona yazılmaz. Toplam hesaplanmaz; eksik miktar "bilinmiyor" görünür, sıfır sayılmaz. Bazal hızı
 verilmiş miktar gibi gösterilmez. Dexcom ve Libre insülin vermez.
 
 Kişisel günlük bu kayıtları `PUT /api/v1/pump-events` ile alıp şifreli saklar ve günün işlem geçmişinde gösterir. Her
 aktarım kaynağın gönderilen aralıktaki eski kayıtlarının yerine geçer; kaynakta düzeltilen veya silinen kayıt günlükte de
-düzelir. Miktarı bilinmeyen doz toplama katılmaz. Android, "Verileri kişisel günlüğe kaydet"
-açıksa ve uygulama öndeyken kayıtları kendiliğinden gönderir; ilk seferde son üç ayı da tamamlar. iPhone henüz göndermez.
+düzelir. Miktarı bilinmeyen doz toplama katılmaz. Telefon uygulamaları, "Verileri kişisel günlüğe kaydet"
+açıksa ve uygulama öndeyken kayıtları kendiliğinden gönderir; ilk seferde son üç ayı da tamamlar.
 
 Yeni kaynak eklemek için iOS'ta `ios/BakimCore/Sources/BakimCore/GlucoseSource.swift`, Android'de
 `android/core/src/main/kotlin/org/bakimgunlugu/core/GlucoseSource.kt` dosyasına bakın.
@@ -243,4 +243,4 @@ GitHub Actions'taki `iOS` işinde çalışır.
 | Spring | Sözleşme testleri; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; doz hesabı ve rakam verilmeyen durumlar; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme | Gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
 | Web | Birim testleri; Chromium'da arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
 | Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker ve kişisel günlük sahte kaynakla); arka planda yenileme, bildirim ve bileşen sahte kaynakla; günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, uyuyan telefonda yenileme, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
-| iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 14 arayüz testi (gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme ve yanlış güvenlik kodu; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm); arka planda uyanınca kilit ekranındaki canlı etkinliğin uygulama açılmadan güncellenmesi; bütün göstergelerin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, sensörün Bluetooth ile uyandırması, bileşenlerin yenilenme sıklığı, 8 saat sonrası, sunucudan gelen gerçek bildirim, Apple Watch, gerçek cihaz, yerel ağ izni, VoiceOver, grafiğe dokunma |
+| iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 19 arayüz testi (gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme, verileri günlüğe aktarma, doz hesabı ve yanlış güvenlik kodu; rapor; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm); arka planda uyanınca kilit ekranındaki canlı etkinliğin uygulama açılmadan güncellenmesi; bütün göstergelerin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, sensörün Bluetooth ile uyandırması, bileşenlerin yenilenme sıklığı, 8 saat sonrası, sunucudan gelen gerçek bildirim, Apple Watch, gerçek cihaz, yerel ağ izni, VoiceOver, grafiğe dokunma |

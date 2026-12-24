@@ -6,12 +6,15 @@ public struct SavedSource: Codable, Equatable, Sendable {
     /// Kaynak girişi reddettiyse uygulama ve bileşen yeniden denemez; hesap kilitlenmesin.
     public var rejected: SourceError?
     public var last: GlucoseReading?
+    /// Eski sürümün kaydında yoktur.
+    public var export: ExportState?
     /// Ana ekran bileşenindeki küçük grafik için son saatler; eski kayıtlarda yoktur.
     public var recent: [GlucoseReading]?
 
-    public init(login: SourceLogin, last: GlucoseReading? = nil) {
+    public init(login: SourceLogin, last: GlucoseReading? = nil, export: ExportState? = nil) {
         self.login = login
         self.last = last
+        self.export = export
     }
 
     /// `readings` eskiden yeniyedir ve boş olamaz.

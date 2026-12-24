@@ -9,7 +9,7 @@ private let now = date("2026-12-23T12:00:00Z")
 private let dayAgo = now.addingTimeInterval(-86_400)
 
 private func log(_ json: String, limit: Int = 2000) throws -> InsulinLog {
-    try parseTreatments(Data("[\(json)]".utf8), since: dayAgo, now: now, limit: limit)
+    try parseTreatments(Data("[\(json)]".utf8), since: dayAgo, to: now, now: now, limit: limit)
 }
 
 @Test func bolusVerilenIstenenVeOtomatik() throws {
@@ -96,13 +96,14 @@ private func log(_ json: String, limit: Int = 2000) throws -> InsulinLog {
     let fake = Fake([("[]", 200), ("", 401)])
     let login = try #require(NightscoutLogin(site: "ornek.example", token: "okuma-1"))
     let source = NightscoutClient(login: login) { try await fake.reply($0) }
-    #expect(try await source.insulin(minutes: 1440) == InsulinLog(boluses: [], basals: [], incomplete: false))
+    let to = now.addingTimeInterval(1)
+    #expect(try await source.insulin(from: now, to: to) == InsulinLog(boluses: [], basals: [], incomplete: false, from: now, to: to))
     let request = await fake.requests[0]
     #expect(request.httpMethod == "GET")
     #expect(request.url!.absoluteString.hasPrefix("https://ornek.example/api/v1/treatments.json?"))
     let query = request.url!.query()!
-    #expect(query.contains("token=okuma-1") && query.contains("created_at") && query.contains("count=2000"))
-    await #expect(throws: SourceError.badLogin) { try await source.insulin(minutes: 1440) }
+    #expect(query.contains("token=okuma-1") && query.contains("2026-12-23T00:00:00Z") && query.contains("2026-12-24T00:00:01Z") && query.contains("count=2000"))
+    await #expect(throws: SourceError.badLogin) { try await source.insulin(from: now, to: to) }
 }
 
 @Test func yalnizNightscoutInsulinVerir() throws {
@@ -110,4 +111,34 @@ private func log(_ json: String, limit: Int = 2000) throws -> InsulinLog {
     #expect(nightscout.makeSource() is any InsulinSource)
     let dexcom = SourceLogin.dexcom(DexcomCredentials(username: "a", password: "b", region: .outsideUS))
     #expect(!(dexcom.makeSource() is any InsulinSource))
+}
+
+@Test func gunlugeKesinOlmayanMiktarGonderilmez() throws {
+    let records = """
+    {"_id":"a","eventType":"Correction Bolus","created_at":"2026-12-23T11:00:00Z","insulin":1.8,"programmed":5},
+    {"_id":"b","eventType":"Correction Bolus","created_at":"2026-12-23T10:30:00Z","insulin":0.15,"automatic":true},
+    {"_id":"c","eventType":"Combo Bolus","created_at":"2026-12-23T10:00:00Z","insulin":2.5},
+    {"_id":"d","eventType":"Bolus","created_at":"2026-12-23T09:00:00Z","programmed":3},
+    {"_id":"e","eventType":"Bolus","created_at":"2026-12-23T12:03:00Z","insulin":1},
+    {"_id":"f","eventType":"Temp Basal","created_at":"2026-12-23T11:30:00Z","absolute":1.25,"duration":20},
+    {"_id":"g","eventType":"Temp Basal","created_at":"2026-12-22T11:50:00Z","absolute":1,"duration":30},
+    {"_id":"h","eventType":"Suspend Pump","created_at":"2026-12-23T11:55:00Z"},
+    {"_id":"i","eventType":"Temp Basal","created_at":"2026-12-23T08:00:00Z","percent":-50,"duration":30}
+    """
+    let sent = try #require(try log(records).forDiary("Nightscout"))
+    #expect(sent.source == PumpEvents.Source(kind: "loop", name: "Nightscout"))
+    #expect(sent.from == "2026-12-22T12:00:00.000Z" && sent.to == "2026-12-23T12:00:00.000Z")
+    #expect(sent.events == [
+        .init(id: "a", delivery: "bolus", at: "2026-12-23T11:00:00.000Z", requestedUnits: 5, deliveredUnits: 1.8),
+        .init(id: "b", delivery: "microbolus", at: "2026-12-23T10:30:00.000Z", deliveredUnits: 0.15),
+        .init(id: "c", delivery: "bolus", at: "2026-12-23T10:00:00.000Z", requestedUnits: 2.5),
+        .init(id: "d", delivery: "bolus", at: "2026-12-23T09:00:00.000Z", requestedUnits: 3),
+        .init(id: "h", delivery: "basal", at: "2026-12-23T11:55:00.000Z", rateUnitsPerHour: 0),
+        .init(id: "f", delivery: "basal", at: "2026-12-23T11:30:00.000Z", endsAt: "2026-12-23T11:50:00.000Z", rateUnitsPerHour: 1.25),
+        .init(id: "i", delivery: "basal", at: "2026-12-23T08:00:00.000Z", endsAt: "2026-12-23T08:30:00.000Z"),
+    ])
+    #expect(try log(records, limit: 9).forDiary("Nightscout") == nil)
+    // Bilinmeyen alan JSON'a yazılmaz; sıfır gibi okunmasın.
+    let json = String(decoding: try JSONEncoder().encode(sent.events[3]), as: UTF8.self)
+    #expect(!json.contains("deliveredUnits") && !json.contains("null"))
 }

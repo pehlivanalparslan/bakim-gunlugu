@@ -24,8 +24,10 @@ final class DailyScreenUITests: XCTestCase {
     /// Liste tembel yüklendiği için öğe görünene kadar yavaşça kaydırılır.
     @discardableResult
     private func reveal(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let bar = app.buttons["Kayıt ekle"]
         for _ in 0..<40 {
-            if element.exists && element.isHittable { return element }
+            // Alt çubuğun altında kalan öğeye dokunmak çubuğa basar.
+            if element.exists && element.isHittable && !(bar.isHittable && element.frame.midY > bar.frame.minY) { return element }
             app.swipeUp(velocity: .slow)
         }
         XCTFail("Öğe bulunamadı: \(element)", file: file, line: line)
@@ -57,6 +59,18 @@ final class DailyScreenUITests: XCTestCase {
         app.buttons["Sonraki gün"].tap()
         XCTAssertTrue(element(containing: "Bugün, 23 Aralık 2026").waitForExistence(timeout: 15))
         XCTAssertFalse(app.buttons["Sonraki gün"].isEnabled)
+    }
+
+    func testRapor() {
+        app.buttons["Rapor"].tap()
+        XCTAssertTrue(element(containing: "Hedef aralıkta geçen süre").waitForExistence(timeout: 20))
+        screenshot("rapor")
+        reveal(element(containing: "Günün saatlerine göre"))
+        app.swipeUp(velocity: .slow)
+        screenshot("rapor-grafik")
+        for _ in 0..<20 where !app.buttons["7 gün"].isHittable { app.swipeDown() }
+        app.buttons["7 gün"].tap()
+        XCTAssertTrue(element(containing: "Son 7 güne göre").waitForExistence(timeout: 20))
     }
 
     func testDortFiltre() {

@@ -20,7 +20,9 @@ final class LiveModel {
     private(set) var insulinError: SourceError?
     /// Her bağlanma ve kesmede artar; aynı bilgilerle yeniden girişte de sorgulama baştan başlar.
     private(set) var connection = 0
-    private var client: (any GlucoseSource)?
+    private(set) var client: (any GlucoseSource)?
+    /// Kişisel günlüğe kaydetme seçimi ve aktarımın nerede kaldığı.
+    private(set) var export = ExportState()
     private var failures = 0
     private var lastWake: Date?
 
@@ -28,6 +30,7 @@ final class LiveModel {
         if let saved = CredentialStore.load() {
             use(saved.login, Self.makeClient(saved.login))
             error = saved.rejected
+            export = saved.export ?? ExportState()
         }
     }
 
@@ -76,10 +79,14 @@ final class LiveModel {
     func signIn(_ login: SourceLogin) async throws {
         let candidate = Self.makeClient(login)
         let first = try await candidate.readings(minutes: 1440)
-        var saved = SavedSource(login: login)
+        // Aynı hesaba yeniden girişte seçim korunur; başka kişinin verisi günlüğe kendiliğinden karışmaz.
+        let same = self.login.map { ($0.vendor, $0.account, $0.person) == (login.vendor, login.account, login.person) } ?? false
+        let kept = same ? export : ExportState()
+        var saved = SavedSource(login: login, export: kept)
         saved.keep(first)
         try CredentialStore.save(saved)
         use(login, candidate)
+        export = kept
         readings = first
         loaded = true
         WidgetCenter.shared.reloadAllTimelines()
@@ -91,11 +98,20 @@ final class LiveModel {
         client = nil
         connection += 1
         login = nil
+        export = ExportState()
         readings = []
         error = nil
         clearInsulin()
         WidgetCenter.shared.reloadAllTimelines()
         Task { await present() }
+    }
+
+    /// Yalnız `login` hâlâ bağlıysa değiştirir. Saklanamazsa seçim değişmez.
+    func updateExport(_ login: SourceLogin, _ change: (inout ExportState) -> Void) {
+        guard login == self.login else { return }
+        var changed = export
+        change(&changed)
+        if CredentialStore.update(login, { $0.export = changed }) { export = changed }
     }
 
     /// Elle yenileme: insülin de beklemeden yeniden okunur.
@@ -132,7 +148,8 @@ final class LiveModel {
     private func refreshInsulin() async {
         guard let client, let source = client as? any InsulinSource, error?.needsSignIn != true else { return }
         do {
-            let latest = try await source.insulin(minutes: 1440)
+            let now = Date.now
+            let latest = try await source.insulin(from: now.addingTimeInterval(-86_400), to: now)
             guard client === self.client, !Task.isCancelled else { return }
             insulin = latest
             insulinReadAt = .now

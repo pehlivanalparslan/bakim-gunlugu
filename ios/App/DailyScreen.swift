@@ -8,6 +8,7 @@ struct DailyScreen: View {
     /// Ayrıntı ekranı kapanınca düzeltme formu açılır; iki ekran üst üste açılamaz.
     @State private var editing: CareEvent?
     @Environment(\.scenePhase) private var scenePhase
+    @State private var advising = false
     @State private var sensorOpen = false
     @State private var basalOpen = false
 
@@ -45,6 +46,7 @@ struct DailyScreen: View {
                 open = nil
             }
         }
+        .sheet(isPresented: $advising, onDismiss: { if !model.signedOut { model.retry() } }) { NowScreen(day: model) }
     }
 
     private func failed(_ message: String) -> some View {
@@ -72,8 +74,8 @@ struct DailyScreen: View {
         Page {
             VStack(alignment: .leading, spacing: 12) {
                 header(view)
-                Text(model.personal ? "Kişisel günlük, saat \(formatDateTime(view.now)) (Türkiye). Tedavi önerisi vermez."
-                    : "Örnek veri, örnek saat \(formatDateTime(view.now)) (Türkiye). Tedavi önerisi vermez.")
+                Text(model.personal ? "Kişisel günlük, saat \(formatDateTime(view.now)) (Türkiye)."
+                    : "Örnek veri, örnek saat \(formatDateTime(view.now)) (Türkiye).")
                     .type(TypeStyle(size: 13)).foregroundStyle(Palette.textMuted)
                     .multilineTextAlignment(.center).frame(maxWidth: .infinity)
                 if !model.personal { connectButton }
@@ -86,6 +88,9 @@ struct DailyScreen: View {
                     .accessibilityElement(children: .combine)
                 }
                 DayChart(view: view).card().id(view.day)
+                if view.day == view.today {
+                    Button("Şimdi ne yapmalı?") { advising = true }.buttonStyle(SecondaryButtonStyle())
+                }
                 InsulinTotal(view: view) { open = $0 }.card()
                 records(view).padding(.top, 16)
                 connection.padding(.top, 16)

@@ -20,6 +20,10 @@ enum Palette {
     static let mealSoft = color(0xFBEBD8, 0x3B2A15)
     static let noticeBackground = color(0xFFF0CC, 0x3A2D0E)
     static let noticeText = color(0x664200, 0xF6D78D)
+    static let rangeVeryLow = color(0x8C1D18, 0xFFA79E)
+    static let rangeLow = color(0xD64545, 0xD9534F)
+    static let rangeHigh = color(0xC99700, 0xBE8A10)
+    static let rangeVeryHigh = color(0x8A5A00, 0xF2CC60)
     static let segmentTrack = color(0xD3DCE2, 0x14222A)
     static let segmentSelected = color(0xFFFFFF, 0x33505E)
 
@@ -337,6 +341,36 @@ struct InputField<Field: View>: View {
                         .allowsHitTesting(false)
                 }
         }
+    }
+}
+
+/// Formun ana sayısı; birimi yanında, açıklaması altında yazar.
+struct AmountField<Field: Hashable>: View {
+    let label: String
+    let unit: String
+    @Binding var text: String
+    let color: Color
+    let hint: String
+    var whole = false
+    let focus: FocusState<Field?>.Binding
+    let field: Field
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).type(TypeStyle(size: 15, weight: .semibold)).accessibilityHidden(true)
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                TextField(label, text: $text, prompt: Text(verbatim: ""))
+                    .type(TypeStyle(size: 64, weight: .semibold, maxScale: 1.2))
+                    .keyboardType(whole ? .numberPad : .decimalPad)
+                    .focused(focus, equals: field)
+                    .accessibilityLabel("\(label) (\(unit))")
+                    .accessibilityHint(hint)
+                Text(unit).type(TypeStyle(size: 18, maxScale: 1.6)).foregroundStyle(Palette.textMuted).accessibilityHidden(true)
+            }
+            .overlay(alignment: .bottom) { Rectangle().fill(color).frame(height: 3) }
+            Text(hint).type(.secondary).foregroundStyle(Palette.textMuted).padding(.top, 6).accessibilityHidden(true)
+        }
+        .card()
     }
 }
 

@@ -86,11 +86,7 @@ public struct EntryDraft: Equatable, Identifiable, Sendable {
     }
 
     private func number(_ text: String, _ message: String) throws -> Decimal {
-        let text = text.trimmingCharacters(in: .whitespaces)
-        guard text.range(of: "^[0-9]{1,9}([.,][0-9]{1,9})?$", options: .regularExpression) != nil,
-              let value = Decimal(string: text.replacingOccurrences(of: ",", with: "."), locale: Locale(identifier: "en_US_POSIX")) else {
-            throw InvalidEntry(message: message)
-        }
+        guard let value = parseDecimal(text) else { throw InvalidEntry(message: message) }
         return value
     }
 }

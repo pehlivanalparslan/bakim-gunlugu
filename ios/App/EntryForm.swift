@@ -81,21 +81,7 @@ struct EntryForm: View {
 
     private func amount(_ label: String, _ unit: String, _ text: Binding<String>, _ color: Color, _ hint: String,
                         whole: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(label).type(TypeStyle(size: 15, weight: .semibold)).accessibilityHidden(true)
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                TextField(label, text: text, prompt: Text(verbatim: ""))
-                    .type(TypeStyle(size: 64, weight: .semibold, maxScale: 1.2))
-                    .keyboardType(whole ? .numberPad : .decimalPad)
-                    .focused($focus, equals: .amount)
-                    .accessibilityLabel("\(label) (\(unit))")
-                    .accessibilityHint(hint)
-                Text(unit).type(TypeStyle(size: 18, maxScale: 1.6)).foregroundStyle(Palette.textMuted).accessibilityHidden(true)
-            }
-            .overlay(alignment: .bottom) { Rectangle().fill(color).frame(height: 3) }
-            Text(hint).type(.secondary).foregroundStyle(Palette.textMuted).padding(.top, 6).accessibilityHidden(true)
-        }
-        .card()
+        AmountField(label: label, unit: unit, text: text, color: color, hint: hint, whole: whole, focus: $focus, field: .amount)
     }
 
     // MARK: Tarih ve saat

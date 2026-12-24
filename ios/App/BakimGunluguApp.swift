@@ -49,9 +49,10 @@ struct BakimGunluguApp: App {
 
 /// Sensörün canlı verisi ile günlük ayrı sekmelerdedir; birbirine karışmaz.
 private struct RootView: View {
-    fileprivate enum Tab { case live, daily }
+    fileprivate enum Tab { case live, daily, report }
     @State private var live: LiveModel
     @State private var day: DayModel
+    @State private var export: DiaryExport
     @State private var tab: Tab
     @Environment(\.scenePhase) private var scenePhase
 
@@ -62,7 +63,9 @@ private struct RootView: View {
         _live = State(initialValue: model)
         // Simülatörden geliştirme bilgisayarındaki örnek arka uç. Şema ortam değişkeni API_URL ile değiştirilir.
         let sample = URL(string: ProcessInfo.processInfo.environment["API_URL"] ?? "http://localhost:8080")!
-        _day = State(initialValue: DayModel(store: DiaryKeychain(), sample: DiaryClient(baseURL: sample)))
+        let diary = DayModel(store: DiaryKeychain(), sample: DiaryClient(baseURL: sample))
+        _day = State(initialValue: diary)
+        _export = State(initialValue: DiaryExport(diary: diary))
         _tab = State(initialValue: model.signedIn ? .live : .daily)
     }
 
@@ -70,8 +73,9 @@ private struct RootView: View {
         VStack(spacing: 0) {
             // Sistemin sekme çubuğu ortada "+" düğmesine izin vermez; yerini TabBar alır.
             TabView(selection: $tab) {
-                LiveScreen(model: live, day: day).toolbar(.hidden, for: .tabBar).tag(Tab.live)
+                LiveScreen(model: live, day: day, export: export).toolbar(.hidden, for: .tabBar).tag(Tab.live)
                 DailyScreen(model: day).toolbar(.hidden, for: .tabBar).tag(Tab.daily)
+                ReportScreen(model: day, visible: tab == .report).toolbar(.hidden, for: .tabBar).tag(Tab.report)
             }
             TabBar(tab: $tab, add: add)
         }
@@ -79,6 +83,15 @@ private struct RootView: View {
         .background(Palette.background)
         .tint(Palette.accent)
         .task { day.load("today") }
+        .task(id: exportKey(live.readings.last?.time)) {
+            guard scenePhase == .active, let source = live.client, let login = live.login else { return }
+            await export.sendGlucose(live.readings, from: source, login, live.export) { live.updateExport(login, $0) }
+        }
+        .task(id: exportKey(live.insulinReadAt)) {
+            guard scenePhase == .active, let source = live.client as? any InsulinSource, let login = live.login,
+                  let insulin = live.insulin else { return }
+            await export.sendInsulin(insulin, from: source, login, live.export) { live.updateExport(login, $0) }
+        }
         // Kaynak değişince, telefonun bildirim anahtarı yenilenince ve uygulama öne gelince sunucu da güncellenir.
         .task(id: RemoteKey(source: live.connection, token: RemoteUpdate.shared.startToken, active: scenePhase == .active)) {
             if scenePhase == .active { await RemoteUpdate.shared.sync(live, day) }
@@ -91,9 +104,24 @@ private struct RootView: View {
         }
     }
 
+    /// Yeni veri gelince, kaydetme açılınca, günlüğe girilince veya uygulama öne gelince aktarım yeniden başlar.
+    private struct ExportKey: Equatable {
+        let data: Date?
+        let connection: Int
+        let on: Bool
+        let diary: DiaryLogin?
+        let signedOut: Bool
+        let active: Bool
+    }
+
+    private func exportKey(_ data: Date?) -> ExportKey {
+        ExportKey(data: data, connection: live.connection, on: live.export.on, diary: day.login, signedOut: day.signedOut,
+                  active: scenePhase == .active)
+    }
+
     /// Kayıt eklenemiyorsa nedeni Günlük sekmesinde yazar: giriş gerekir veya gün alınamamıştır.
     private func add() {
-        if day.canAdd { day.add(today: tab == .live) } else { tab = .daily }
+        if day.canAdd { day.add(today: tab != .daily) } else { tab = .daily }
     }
 }
 
@@ -104,6 +132,7 @@ private struct TabBar: View {
     var body: some View {
         HStack(spacing: 0) {
             item(.live, "Canlı", "waveform.path.ecg")
+            item(.daily, "Günlük", "list.bullet.rectangle.portrait")
             Button(action: add) {
                 Image(systemName: "plus")
                     .font(.system(size: 24, weight: .semibold))
@@ -113,7 +142,7 @@ private struct TabBar: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Kayıt ekle")
-            item(.daily, "Günlük", "list.bullet.rectangle.portrait")
+            item(.report, "Rapor", "chart.bar")
         }
         .frame(maxWidth: 640)
         .padding(.horizontal, 20)

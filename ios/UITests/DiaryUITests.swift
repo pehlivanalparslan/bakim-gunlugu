@@ -9,6 +9,8 @@ final class DiaryUITests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         app = XCUIApplication()
+        // Sahte kaynak sunucusu (source-stub.py).
+        app.launchEnvironment["NIGHTSCOUT_URL"] = "http://localhost:8090"
         app.launch()
     }
 
@@ -20,16 +22,23 @@ final class DiaryUITests: XCTestCase {
         XCTAssertTrue(element(containing: text).waitForExistence(timeout: 20), "Görünmedi: \(text)", file: file, line: line)
     }
 
+    /// Alt çubuğun altında kalan öğeye dokunmak çubuğa basar.
+    private func underBar(_ element: XCUIElement) -> Bool {
+        let bar = app.buttons["Kayıt ekle"]
+        return bar.exists && bar.isHittable && element.frame.midY > bar.frame.minY
+            && !["Canlı", "Günlük", "Rapor", "Kayıt ekle"].contains(element.label)
+    }
+
     private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: 15), file: file, line: line)
-        for _ in 0..<20 where !element.isHittable { app.swipeUp(velocity: .slow) }
+        for _ in 0..<20 where !element.isHittable || underBar(element) { app.swipeUp(velocity: .slow) }
         element.tap()
     }
 
     /// Küçük ekranda klavyenin üstündeki gönderme düğmesi alttaki öğeyi örter; öğe düğmenin üstüne kaydırılır.
     /// Kenar boşluğundan sürüklenir; yazı alanının üstünden sürüklenirse imleç kayabilir.
     private func raiseAboveSubmit(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        let submit = app.buttons.matching(NSPredicate(format: "label IN %@", ["Bağlan", "Giriş yap", "Kaydet"])).firstMatch
+        let submit = app.buttons.matching(NSPredicate(format: "label IN %@", ["Bağlan", "Giriş yap", "Kaydet", "Hesapla", "Ayarları kaydet"])).firstMatch
         for _ in 0..<12 where element.frame.maxY > submit.frame.minY - 16 {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.36))
                 .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.2)))
@@ -191,6 +200,77 @@ final class DiaryUITests: XCTestCase {
         app.buttons["Kaydet"].tap()
         waitFor("Öğün: Mercimek çorbası, 22,5 g karbonhidrat.")
         screenshot("kisisel-gunluk")
+        disconnect()
+    }
+
+    /// Doz, kişinin girdiği değerlerden hesaplanır.
+    func testKisininAyarlariylaDozHesabi() throws {
+        try connect()
+        app.buttons["Kayıt ekle"].tap()
+        tapInForm("Şeker")
+        write("112", in: app.textFields["Parmak ucu şekeri (mg/dL)"])
+        app.buttons["Kaydet"].tap()
+        waitFor("Kaydedildi")
+        tap(app.buttons["Şimdi ne yapmalı?"])
+        waitFor("Şeker aralıkta")
+        tap(app.buttons["Doz ayarlarımı gir"])
+        write("10", in: app.textFields["1 ünite kaç g karbonhidratı karşılar?"])
+        write("50", in: app.textFields["1 ünite şekeri kaç mg/dL düşürür?"])
+        write("100", in: app.textFields["Hedef şeker (mg/dL)"])
+        write("5", in: app.textFields["İnsülinin etki süresi (saat)"])
+        write("10", in: app.textFields["Tek seferde en yüksek doz (ünite)"])
+        for label in ["0,5", "Hayır"] {
+            raiseAboveSubmit(app.buttons[label])
+            app.buttons[label].tap()
+        }
+        screenshot("ayarlar")
+        app.buttons["Ayarları kaydet"].tap()
+        write("60", in: app.textFields["Şimdi yiyeceğim karbonhidrat (gram)"])
+        let complete = app.switches.matching(NSPredicate(format: "label CONTAINS %@", "hızlı etkili dozlar")).firstMatch
+        raiseAboveSubmit(complete)
+        complete.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        XCTAssertEqual(complete.value as? String, "1")
+        app.buttons["Hesapla"].tap()
+        waitFor("Öğün: 60 g ÷ 10 = 6 ünite")
+        screenshot("doz")
+        app.buttons["Kapat"].tap()
+        waitFor("Kişisel günlük, saat")
+        disconnect()
+    }
+
+    /// Canlı kaynaktaki ölçümler ve insülin kayıtları, kişi açınca günlüğe aktarılır. Aktarılan insülin doz hesabını
+    /// değiştireceği için bu test (ada göre) en son çalışır.
+    func testVerilerGunlugeAktarilir() throws {
+        try connect()
+        app.buttons["Canlı"].tap()
+        tap(app.buttons["Kaynak seç"])
+        tap(row(containing: "Nightscout"))
+        write("ornek.example", in: app.textFields["Site adresi (https://…)"])
+        write("dogru", in: app.secureTextFields["Erişim anahtarı (gerekiyorsa)"])
+        tap(app.buttons["Bağlan"])
+        waitFor("141 mg/dL")
+        reopen()
+        app.buttons["Canlı"].tap()
+        waitFor("141 mg/dL")
+        let saving = app.switches["Verileri kişisel günlüğe kaydet"].firstMatch
+        waitFor("Raporlar bu kayıtlardan çıkar")
+        for _ in 0..<20 where !saving.isHittable || underBar(saving) { app.swipeUp(velocity: .slow) }
+        // Dokunma, yazıya değil anahtarın kendisine gelsin.
+        saving.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        waitFor("Son kayıt ")
+        screenshot("gunluge-kaydet")
+
+        reopen()
+        app.buttons["Günlük"].tap()
+        waitFor("Kişisel günlük, saat")
+        waitFor("Otomatik mikrobolus")
+        screenshot("aktarilan-insulin")
+        app.buttons["Canlı"].tap()
+        tap(row(containing: "Kaynağı değiştir"))
+        tap(app.buttons["Bağlantıyı kes"])
+        app.buttons["Kes ve girişi sil"].firstMatch.tap()
+        waitFor("Sensör bağlı değil")
+        app.buttons["Günlük"].tap()
         disconnect()
     }
 }
