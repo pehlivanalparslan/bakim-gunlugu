@@ -187,7 +187,7 @@ class DailyLifeTest {
 
     private static CareRecord record(String id, String kind, String at, String item, Integer lastsDays, String name, Integer minutes, Integer count, LocalDate expires,
             String place, Boolean share, LocalDate startsOn, LocalDate endsOn, List<String> done) {
-        return new CareRecord(id, kind, at, item, lastsDays, null, null, null, name, minutes, null, null, null, count, expires, null, place, null, share, startsOn, endsOn, done);
+        return new CareRecord(id, kind, at, item, lastsDays, null, null, null, name, minutes, null, null, null, count, expires, null, place, null, share, startsOn, endsOn, done, null);
     }
 
     private ConfigurableApplicationContext start() {

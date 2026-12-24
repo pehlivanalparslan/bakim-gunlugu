@@ -16,7 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 record CareInput(
         String kind, OffsetDateTime at, String item, Integer lastsDays, String site, BigDecimal ketoneMmolL, Boolean vomiting,
         String name, Integer minutes, String test, Integer everyMonths, BigDecimal valuePercent, Integer count, LocalDate expires,
-        String place, String text, Boolean share, LocalDate startsOn, LocalDate endsOn, List<String> done) {
+        String place, String text, Boolean share, LocalDate startsOn, LocalDate endsOn, List<String> done, Boolean severe) {
     private static final Instant EARLIEST = CareRules.instant("2000-01-01T00:00:00+03:00");
     private static final int MAX_NAME = 100;
     private static final int MAX_TEXT = 500;
@@ -66,7 +66,17 @@ record CareInput(
             }
             case "note", "question" -> {
                 only(text, share);
-                require(text != null && !text.isBlank() && text.strip().length() <= MAX_TEXT, "Metin 1 ile 500 karakter arasında olmalı");
+                require(text != null, "Metin 1 ile 500 karakter arasında olmalı");
+                texted();
+            }
+            case "medicine" -> {
+                only(name, text);
+                named();
+                texted();
+            }
+            case "hypo" -> {
+                only(severe, text);
+                texted();
             }
             case "trip" -> {
                 only(name, startsOn, endsOn, done);
@@ -75,14 +85,14 @@ record CareInput(
                 require(!endsOn.isAfter(startsOn.plusDays(MAX_TRIP_DAYS)), "Seyahat en çok 90 gün olabilir");
                 require(done == null || Trips.CODES.containsAll(done), "Listedeki madde geçersiz");
             }
-            default -> require(false, "Kayıt türü change, ketone, exercise, checkup, supply, sleep, note, question veya trip olmalı");
+            default -> require(false, "Kayıt türü change, ketone, exercise, checkup, supply, sleep, note, question, trip, medicine veya hypo olmalı");
         }
     }
 
     CareRecord record(String id) {
         return new CareRecord(id, kind, CareRules.iso(at.toInstant()), item, lastsDays, site, ketoneMmolL, vomiting,
                 name == null ? null : name.strip(), minutes, test, everyMonths, valuePercent, count, expires, true, place,
-                text == null ? null : text.strip(), share, startsOn, endsOn, done);
+                text == null ? null : text.strip(), share, startsOn, endsOn, done, severe);
     }
 
     static void check(Card card, LocalDate today) {
@@ -112,10 +122,14 @@ record CareInput(
         require(name != null && !name.isBlank() && name.strip().length() <= MAX_NAME, "Ad 1 ile 100 karakter arasında olmalı");
     }
 
+    private void texted() {
+        require(text == null || !text.isBlank() && text.strip().length() <= MAX_TEXT, "Metin 1 ile 500 karakter arasında olmalı");
+    }
+
     /** Türün kullanmadığı alan sessizce atılmaz. */
     private void only(Object... allowed) {
         var filled = Stream.of(item, lastsDays, site, ketoneMmolL, vomiting, name, minutes, test, everyMonths, valuePercent, count, expires,
-                        place, text, share, startsOn, endsOn, done)
+                        place, text, share, startsOn, endsOn, done, severe)
                 .filter(Objects::nonNull).count();
         require(filled == Stream.of(allowed).filter(Objects::nonNull).count(), "Bu kayıt türünde başka alan olamaz");
     }

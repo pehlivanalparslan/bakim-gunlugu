@@ -197,8 +197,9 @@ class Care {
         var watch = records.stream().filter(r -> r.kind().equals("exercise"))
                 .map(r -> instant(r).plus(Duration.ofMinutes(r.minutes())).plus(WATCH)).max(Comparator.naturalOrder())
                 .filter(until -> until.isAfter(now)).map(CareRules::iso).orElse(null);
+        var severeLow = records.stream().anyMatch(r -> r.kind().equals("hypo") && Boolean.TRUE.equals(r.severe()) && instant(r).isAfter(now.minus(WATCH)));
         var status = cardStatus(card, today);
-        return new CareView(CareRules.iso(now), todos(devices, supplies, checkups, ketone, watch, status, healthTodos), devices, sites, nextSite(sites, devices), supplies,
+        return new CareView(CareRules.iso(now), todos(devices, supplies, checkups, ketone, severeLow, watch, status, healthTodos), devices, sites, nextSite(sites, devices), supplies,
                 checkups, ketone, watch, new CardView(card, CareAdvice.card(card == null ? null : card.weightKg()), status, CareRules.iso(now.plus(OFFLINE))), records,
                 reminders(records, devices, supplies, checkups, ketone, card, now), stocks, Trips.view(records, supplies, today), null);
     }
@@ -243,7 +244,8 @@ class Care {
     }
 
     /** Önemliden önemsize, kısa ve kendi başına anlaşılır satırlar. */
-    private static List<Todo> todos(List<Device> devices, List<Supply> supplies, List<Checkup> checkups, Ketone ketone, String watch, String card, List<Todo> health) {
+    private static List<Todo> todos(List<Device> devices, List<Supply> supplies, List<Checkup> checkups, Ketone ketone, boolean severeLow, String watch, String card,
+            List<Todo> health) {
         var todos = new ArrayList<Todo>();
         if (ketone != null && !ketone.advice().level().equals("ok")) {
             todos.add(new Todo(ketone.advice().level(), "Keton " + number(ketone.ketoneMmolL()) + " mmol/L: " + ketone.advice().title()
@@ -253,6 +255,7 @@ class Care {
             if (d.status().equals("due")) todos.add(new Todo("stop", ITEMS.get(d.item()) + " değişim zamanı geçti"));
             if (d.status().equals("soon")) todos.add(new Todo("caution", ITEMS.get(d.item()) + " 24 saat içinde değişmeli"));
         }
+        if (severeLow) todos.add(new Todo("stop", "Son 24 saatte ağır düşük şeker kaydı var; bugün egzersiz yapılmaz"));
         if (watch != null) todos.add(new Todo("caution", "Egzersiz sonrası şeker geç düşebilir; gece de kontrol edin"));
         for (var s : supplies) {
             switch (s.status()) {

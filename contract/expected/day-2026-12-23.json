@@ -2753,5 +2753,6 @@
    "value": 176,
    "unit": "mg/dL"
   }
- ]
+ ],
+ "overview": {"readings": 157, "averageMgDl": 134, "lowestMgDl": 90, "highestMgDl": 176, "meals": 3, "carbsG": 105, "mealsWithoutCarbs": 1}
 }

@@ -80,6 +80,9 @@ class MembersTest {
             assertTrue(day.get("events").valueStream().allMatch(e -> e.get("type").asString().equals("fingerstick")));
             assertFalse(day.get("summary").has("total"));
             assertEquals(2, day.get("hidden").size());
+            assertTrue(day.at("/overview").has("readings"));
+            assertFalse(day.at("/overview").has("meals"), "Paylaşılmayan öğünler sıfır görünmez");
+            assertEquals(403, carer.status("GET", "frequent-meals"));
             assertEquals(403, carer.status("GET", "days/2026-01-01"));
             assertEquals(403, carer.send("DELETE", "entries/" + insulin, null).status(), "Göremediği dozu silemez");
             assertEquals(403, carer.send("PUT", "entries/" + UUID.randomUUID(), "{\"type\":\"insulin\",\"effectiveAt\":\"" + now + "\",\"units\":1}").status());
@@ -90,6 +93,7 @@ class MembersTest {
             assertEquals(4.0, parent.get("days/today").at("/summary/total").asDouble());
             assertFalse(parent.get("days/today").has("hidden"));
             assertEquals(200, parent.status("GET", "reports/7"));
+            assertEquals(200, parent.status("GET", "frequent-meals"));
             assertEquals(403, parent.status("GET", "members"));
             assertEquals(403, parent.status("GET", "live-push"));
 
