@@ -98,11 +98,20 @@ class Care {
     }
 
     CareView view(Instant now) {
+        return view(now, true);
+    }
+
+    /** Yalnız kişiyle paylaşılanlar; belgelerden ve ölçümlerden gelen işler ayrı bir izne bağlıdır. */
+    CareView view(Instant now, Person person) {
+        return view(now, person.may(Permission.HEALTH)).forPerson(person);
+    }
+
+    private CareView view(Instant now, boolean withHealth) {
         var records = new ArrayList<>(sample.records());
         records.addAll(read("id <> :card", CareRecord.class));
         var card = read("id = :card", Card.class).stream().findFirst().orElse(sample.card());
         var today = now.atOffset(CareRules.TURKEY).toLocalDate();
-        return view(records, card, health.todos(today, card == null ? null : card.weightKg()), now);
+        return view(records, card, withHealth ? health.todos(today, card == null ? null : card.weightKg()) : List.of(), now);
     }
 
     /** healthTodos: belgelerden ve sağlık verilerinden gelen işler. */
@@ -120,7 +129,7 @@ class Care {
                 .map(r -> instant(r).plus(Duration.ofMinutes(r.minutes())).plus(WATCH)).max(Comparator.naturalOrder())
                 .filter(until -> until.isAfter(now)).map(CareRules::iso).orElse(null);
         return new CareView(CareRules.iso(now), todos(devices, supplies, checkups, ketone, watch, healthTodos), devices, sites, nextSite(sites, devices), supplies,
-                checkups, ketone, watch, new CardView(card, CareAdvice.card(card == null ? null : card.weightKg())), records);
+                checkups, ketone, watch, new CardView(card, CareAdvice.card(card == null ? null : card.weightKg())), records, null);
     }
 
     private static Device device(List<CareRecord> records, String item, Instant now) {

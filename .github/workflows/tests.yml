@@ -24,6 +24,22 @@ jobs:
           java-version: '21'
           cache: maven
       - run: mvn -f backend-spring/pom.xml -B -ntp test
+  kurulum:
+    name: Kurulum
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Kubernetes dosyaları derleniyor mu
+        run: for o in local google aws; do kubectl kustomize deploy/k8s/overlays/$o > /dev/null; done
+      - name: İki kopya, PostgreSQL ve izlemeyle başlat
+        run: |
+          sh deploy/compose/hazirla.sh > /dev/null
+          docker compose -f deploy/compose/compose.yaml up --build --detach --quiet-pull
+      - name: Uçtan uca sına
+        run: sh deploy/compose/dene.sh
+      - if: failure()
+        run: docker compose -f deploy/compose/compose.yaml logs --tail 100
   web:
     name: Web
     runs-on: ubuntu-latest

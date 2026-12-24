@@ -1,5 +1,9 @@
 package org.bakimgunlugu;
 
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
 import java.net.http.HttpClient;
@@ -35,6 +39,7 @@ class LivePushWorker {
     private final Mode mode;
     private final JsonMapper json;
     private final ApplePush apple;
+    private final ObservationRegistry observations;
     private final LivePushStore store;
     private final String sourceUrl;
     private final Duration retry;
@@ -48,11 +53,12 @@ class LivePushWorker {
     /** Null ise yapılacak iş yoktur: ayar kapalı ya da kaynak girişi reddetti. */
     private LiveSource source;
     private Instant due = Instant.MIN;
-    private Instant lastSent = Instant.MIN;
+    private volatile Instant lastSent = Instant.MIN;
     private int failures;
 
     LivePushWorker(Mode mode, JsonMapper json, ApplePush apple, LivePushStore store, @Value("${push.source-url}") String sourceUrl,
-            @Value("${push.retry}") Duration retry, @Value("${push.poll}") Duration poll) {
+            @Value("${push.retry}") Duration retry, @Value("${push.poll}") Duration poll,
+            ObservationRegistry observations, MeterRegistry meters) {
         this.mode = mode;
         this.json = json;
         this.apple = apple;
@@ -60,6 +66,14 @@ class LivePushWorker {
         this.sourceUrl = sourceUrl.isEmpty() ? null : sourceUrl;
         this.retry = retry;
         this.poll = poll;
+        this.observations = observations;
+        // Güncelleme sessizce durursa uyarı kurulabilsin; ölçümün değeri yazılmaz, yalnız yaşı.
+        Gauge.builder("live.push.reading.age", this, LivePushWorker::age).baseUnit("seconds").strongReference(true).register(meters);
+    }
+
+    /** Uzaktan güncelleme kapalıyken veya henüz ölçüm yokken değer bildirilmez. */
+    private double age() {
+        return lastSent.equals(Instant.MIN) ? Double.NaN : Duration.between(lastSent, Instant.now()).toSeconds();
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -102,8 +116,14 @@ class LivePushWorker {
         revision = current;
     }
 
-    /** Bir sonraki okumaya kadar beklenecek süreyi verir. */
+    /** Bir sonraki okumaya kadar beklenecek süreyi verir. Her okuma bir iz ve bir süre ölçümüdür. */
     private Duration update() throws InterruptedException {
+        var observation = Observation.createNotStarted("live.push.update", observations);
+        return observation.observeChecked(() -> update(observation));
+    }
+
+    private Duration update(Observation observation) throws InterruptedException {
+        observation.lowCardinalityKeyValue("outcome", "ok");
         try {
             var readings = source.read();
             // Okuma sürerken kullanıcı ayarı değiştirdiyse sonuç kullanılmaz; sonraki turda yeni ayar alınır.
@@ -118,6 +138,7 @@ class LivePushWorker {
             store.problem(null);
             return wait;
         } catch (LiveSource.Failure e) {
+            observation.lowCardinalityKeyValue("outcome", e.needsSignIn ? "sign-in-needed" : "source-failed");
             store.problem(e.getMessage());
             if (e.needsSignIn) {
                 LOG.warn("Kilit ekranı güncellemesi durdu: {}", e.getMessage());
@@ -125,6 +146,7 @@ class LivePushWorker {
             }
         } catch (IOException e) {
             LOG.warn("Kilit ekranı güncellenemedi: {}", e.getMessage());
+            observation.lowCardinalityKeyValue("outcome", "push-failed");
             store.problem("Apple bildirim hizmeti güncellemeyi almadı");
         }
         return backoff();

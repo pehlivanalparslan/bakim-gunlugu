@@ -5,9 +5,12 @@ import { Care } from './Care';
 import { EntryForm } from './EntryForm';
 import { GlucoseChart } from './GlucoseChart';
 import { Icon, type IconName } from './Icon';
+import { may, MeContext, useMay, type Me } from './me';
 import { NowDialog } from './Now';
 import { ReportView } from './Report';
+import { Sharing } from './Sharing';
 import { SignIn } from './SignIn';
+import { Tasks } from './Tasks';
 import { useAutoRefresh } from './useAutoRefresh';
 
 const FILTERS: [Filter, string][] = [['all', 'Tümü'], ['glucose', 'Şeker'], ['meal', 'Öğün'], ['insulin', 'İnsülin']];
@@ -24,7 +27,7 @@ export function App() {
     return () => abort.abort();
   }, [attempt]);
 
-  if (session && session !== 'error' && session.signedIn) return <Sections personal={session.personal} onSignedOut={check} />;
+  if (session && session !== 'error' && session.signedIn) return <MeContext value={session.me}><Sections personal={session.personal} me={session.me} onSignedOut={check} /></MeContext>;
   return (
     <main className="signin">
       <h1>Bakım Günlüğü</h1>
@@ -39,20 +42,38 @@ export function App() {
   );
 }
 
-const SECTIONS = [['diary', 'Günlük'], ['report', 'Rapor'], ['care', 'Bakım']] as const;
+const SECTIONS = [['diary', 'Günlük'], ['report', 'Rapor'], ['care', 'Bakım'], ['tasks', 'Görevler'], ['sharing', 'Paylaşım']] as const;
+type Section = (typeof SECTIONS)[number][0];
 
-function Sections({ personal, onSignedOut }: { personal: boolean; onSignedOut: () => void }) {
-  const [section, setSection] = useState<(typeof SECTIONS)[number][0]>('diary');
+function visible(section: Section, personal: boolean, me?: Me): boolean {
+  switch (section) {
+    case 'diary': return may(me, 'glucose') || may(me, 'insulin') || may(me, 'meals');
+    case 'report': return may(me, 'glucose', 'insulin', 'meals', 'history');
+    case 'care': return may(me, 'care') || may(me, 'card') || may(me, 'health');
+    case 'tasks': return may(me, 'tasks');
+    case 'sharing': return personal && !!me && may(me, 'sharing');
+  }
+}
+
+function Sections({ personal, me, onSignedOut }: { personal: boolean; me?: Me; onSignedOut: () => void }) {
+  const shown = SECTIONS.filter(([key]) => visible(key, personal, me));
+  const [chosen, setSection] = useState<Section>('diary');
+  // İzin daraldıysa kişi göremediği bölümde kalmaz.
+  const section = shown.some(([key]) => key === chosen) ? chosen : shown[0]?.[0];
   return (
     <>
       <nav className="sections" aria-label="Bölümler">
         <div className="segments">
-          {SECTIONS.map(([key, label]) => (
+          {shown.map(([key, label]) => (
             <button key={key} aria-current={section === key ? 'page' : undefined} onClick={() => setSection(key)}>{label}</button>
           ))}
         </div>
       </nav>
-      {section === 'care' ? <Care personal={personal} onSignedOut={onSignedOut} /> : <Diary tab={section} personal={personal} onSignedOut={onSignedOut} />}
+      {me && !me.owner && <p className="meta context">{me.name} olarak girdiniz. Erişiminiz {formatDateTime(me.until!)} zamanına kadar.</p>}
+      {!section ? <main><p>Sizinle henüz bir bölüm paylaşılmadı.</p><button onClick={() => signOut().then(onSignedOut, () => {})}>Çıkış yap</button></main>
+        : section === 'tasks' ? <Tasks personal={personal} onSignedOut={onSignedOut} />
+        : section === 'sharing' ? <Sharing me={me} onSignedOut={onSignedOut} />
+        : section === 'care' ? <Care personal={personal} onSignedOut={onSignedOut} /> : <Diary tab={section} personal={personal} onSignedOut={onSignedOut} />}
     </>
   );
 }
@@ -150,10 +171,13 @@ function Notice({ saved, deleted }: { saved?: CareEvent; deleted: boolean }) {
   );
 }
 
+const HIDDEN = { glucose: 'şeker değerleri', insulin: 'insülin kayıtları', meals: 'öğünler' };
+
 function Day({ personal, view, filter, setFilter, go, open, add, ask }: {
   personal: boolean; view: DayView; filter: Filter; setFilter: (f: Filter) => void; go: (day: string) => void; open: (item: Item) => void; add: () => void; ask: () => void;
 }) {
-  const { day, today, now, summary, events } = view;
+  const { day, today, now, summary, events, hidden = [] } = view;
+  const may = useMay();
   const isToday = day === today;
   const readings = events.filter(isGlucose);
   const last = readings[readings.length - 1];
@@ -167,21 +191,22 @@ function Day({ personal, view, filter, setFilter, go, open, add, ask }: {
   return (
     <>
       <nav className="days" aria-label="Gün">
-        <button className="square" aria-label="Önceki gün" onClick={() => go(addDays(day, -1))}><Icon name="back" /></button>
+        {may('history') && <button className="square" aria-label="Önceki gün" onClick={() => go(addDays(day, -1))}><Icon name="back" /></button>}
         <h2>{isToday && 'Bugün '}<span>{formatDay(day)}</span></h2>
-        <button className="square" aria-label="Sonraki gün" disabled={isToday} onClick={() => go(addDays(day, 1) === today ? 'today' : addDays(day, 1))}><Icon name="next" /></button>
+        {may('history') && <button className="square" aria-label="Sonraki gün" disabled={isToday} onClick={() => go(addDays(day, 1) === today ? 'today' : addDays(day, 1))}><Icon name="next" /></button>}
       </nav>
       <p className="meta context">
         {personal ? `Kişisel günlük. Saat: ${formatDateTime(now)} (Türkiye).`
           : `Sentetik örnek veri. Örnek saat: ${formatDateTime(now)} (Türkiye). Gerçek sağlık verisi girmeyin.`}
       </p>
-      <div className="add">
-        {isToday && <button className="primary now" onClick={ask}>Şimdi ne yapmalı?</button>}
-        <button className="primary" onClick={add}><Icon name="plus" />Kayıt ekle</button>
-      </div>
+      {!!hidden.length && <p className="meta">Sizinle paylaşılmayanlar: {hidden.map((h) => HIDDEN[h]).join(', ')}.</p>}
+      {(isToday && may('dose') || may('write')) && <div className="add">
+        {isToday && may('dose') && <button className="primary now" onClick={ask}>Şimdi ne yapmalı?</button>}
+        {may('write') && <button className="primary" onClick={add}><Icon name="plus" />Kayıt ekle</button>}
+      </div>}
 
       <div className="columns">
-        <section className="panel" aria-label="Şeker özeti">
+        {!hidden.includes('glucose') && <section className="panel" aria-label="Şeker özeti">
           <h2>{isToday ? 'Son şeker' : 'Günün son şekeri'}</h2>
           {last ? (
             <div className="reading">
@@ -192,10 +217,10 @@ function Day({ personal, view, filter, setFilter, go, open, add, ask }: {
               </p>
             </div>
           ) : <p className="meta">Veri yok</p>}
-          <GlucoseChart key={day} readings={readings} events={events} day={day} />
-        </section>
+          <GlucoseChart key={day} readings={readings} events={events} day={day} hidden={hidden} />
+        </section>}
 
-        <section className="panel side" aria-label="İnsülin özeti">
+        {!hidden.includes('insulin') && <section className="panel side" aria-label="İnsülin özeti">
           <h2>Teyitli insülin</h2>
           <p className="big" data-testid="total">
             {summary.total === undefined ? 'Veri yok' : <>{formatNumber(summary.total)} <small>ünite</small></>}
@@ -222,9 +247,9 @@ function Day({ personal, view, filter, setFilter, go, open, add, ask }: {
               {duplicate && <button onClick={() => open({ key: duplicate.id, time: duplicate.effectiveAt, events: [duplicate] })}>Olası kopyayı incele</button>}
             </div>
           )}
-        </section>
+        </section>}
 
-        <Records events={events} filter={filter} setFilter={setFilter} open={open} />
+        <Records events={events} hidden={hidden} filter={filter} setFilter={setFilter} open={open} />
       </div>
     </>
   );
@@ -234,8 +259,8 @@ const isBasal = (item: Item) => item.events[0].delivery === 'basal';
 const isSensor = (item: Item) => item.events[0].type === 'sensor';
 
 /** Kayıt listesi. Sık tekrar eden sensör ve bazal satırları sondaki iki grupta toplanır. */
-function Records({ events, filter, setFilter, open }: {
-  events: CareEvent[]; filter: Filter; setFilter: (f: Filter) => void; open: (item: Item) => void;
+function Records({ events, hidden, filter, setFilter, open }: {
+  events: CareEvent[]; hidden: NonNullable<DayView['hidden']>; filter: Filter; setFilter: (f: Filter) => void; open: (item: Item) => void;
 }) {
   const items = toItems(events, filter);
   const sensor = items.filter(isSensor);
@@ -249,9 +274,9 @@ function Records({ events, filter, setFilter, open }: {
     <section className="records" aria-label="Kayıtlar">
       <h2>Kayıtlar</h2>
       <div className="filters" role="group" aria-label="Kayıt türü">
-        {FILTERS.map(([key, label]) => <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}</button>)}
+        {FILTERS.filter(([key]) => !hidden.includes(key === 'meal' ? 'meals' : key as 'glucose')).map(([key, label]) => <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}</button>)}
       </div>
-      {!items.length && <p className="meta">Bu gün ve filtre için kayıt yok. Kayıt olmaması, insülin verilmediği veya öğün yenmediği anlamına gelmez.</p>}
+      {!items.length && <p className="meta">Bu gün ve filtre için kayıt yok. {hidden.includes('insulin') || hidden.includes('meals') ? 'Paylaşılmayan kayıtlar burada görünmez.' : 'Kayıt olmaması, insülin verilmediği veya öğün yenmediği anlamına gelmez.'}</p>}
       <div className="list">
         {!!single.length && rows(single)}
         {!!sensor.length && (
@@ -301,6 +326,7 @@ function Record({ item, open }: { item: Item; open: (item: Item) => void }) {
 function Details({ item, events, onClose, onChanged, onEdit }: {
   item: Item; events: CareEvent[]; onClose: () => void; onChanged: () => void; onEdit: (event: CareEvent) => void;
 }) {
+  const write = useMay()('write');
   const ref = useRef<HTMLDialogElement>(null);
   // showModal odağı içeride tutar ve Esc ile kapanır; jsdom desteklemediği için yedek var.
   useEffect(() => {
@@ -313,7 +339,7 @@ function Details({ item, events, onClose, onChanged, onEdit }: {
       <div className="sheet-top">
         <button className="square" aria-label="Kapat" onClick={onClose}><Icon name="close" /></button>
         <h2 id="detail-title">{itemRow(item).title}</h2>
-        {item.events[0].editable && <button onClick={() => onEdit(item.events[0])}>Düzelt veya sil</button>}
+        {write && item.events[0].editable && <button onClick={() => onEdit(item.events[0])}>Düzelt veya sil</button>}
       </div>
       {item.events.map((e) => <Separate key={e.id} event={e} events={events} onChanged={onChanged} />)}
       {item.events.map((e) => (
@@ -330,8 +356,9 @@ function Details({ item, events, onClose, onChanged, onEdit }: {
 /** Olası kopyayı ayrı doz olarak onaylama veya onayı geri alma. */
 function Separate({ event, events, onChanged }: { event: CareEvent; events: CareEvent[]; onChanged: () => void }) {
   const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle');
+  const write = useMay()('write');
   const choice = separateChoice(event, events);
-  if (!choice) return null;
+  if (!choice || !write) return null;
   const save = () => {
     setState('saving');
     setSeparate(event.id, choice.otherId, choice.separate).then(onChanged, () => setState('failed'));

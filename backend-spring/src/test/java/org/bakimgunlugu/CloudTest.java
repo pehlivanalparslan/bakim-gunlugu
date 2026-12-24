@@ -149,6 +149,29 @@ class CloudTest {
     }
 
     @Test
+    void onlyOneTakesTheTaskAcrossCopies() throws Exception {
+        var task = "tasks/0b9f7c1e-6d2a-4f0e-9a53-3c1d2e4f5a6c";
+        try (var a = start(); var b = start(); var pool = Executors.newFixedThreadPool(8)) {
+            signUp(a);
+            assertEquals(204, send(a, "PUT", task, "{\"kind\":\"insulin\",\"title\":\"Öğle\",\"audience\":[]}").statusCode());
+            var work = IntStream.range(0, 12).<Callable<Integer>>mapToObj(i -> () -> send(i % 2 == 0 ? a : b, "PUT",
+                    task + "/actions/" + java.util.UUID.randomUUID(), "{\"action\":\"take\",\"version\":1}").statusCode()).toList();
+            var answers = new ArrayList<Integer>();
+            for (var result : pool.invokeAll(work)) answers.add(result.get());
+            assertEquals(1, answers.stream().filter(s -> s == 200).count(), answers.toString());
+            assertEquals(11, answers.stream().filter(s -> s == 409).count(), answers.toString());
+            // Kişi bir kopyada eklenir ve öbüründe katılır.
+            var member = "members/0b9f7c1e-6d2a-4f0e-9a53-3c1d2e4f5a6d";
+            assertEquals(204, send(a, "PUT", member, "{\"name\":\"Teyze\",\"role\":\"carer\",\"permissions\":[\"glucose\"],\"until\":\"" + CareRules.iso(Instant.now().plusSeconds(3600)) + "\"}").statusCode());
+            var code = json.readTree(send(b, "POST", member + "/invite", null).body()).get("code").asString();
+            assertTrue(send(b, "GET", "members/log", null).body().contains("davet edildi"));
+            assertEquals(204, send(b, "POST", "join", "{\"code\":\"" + code + "\",\"password\":\"" + PASSWORD + "\"}").statusCode());
+            assertEquals(403, send(a, "GET", "reports/7", null).statusCode());
+            assertEquals(200, send(a, "GET", "days/today", null).statusCode());
+        }
+    }
+
+    @Test
     void refusesUnsafeSetups() throws Exception {
         try (var server = start()) {
             var plain = HttpRequest.newBuilder(address(server, "session")).build();

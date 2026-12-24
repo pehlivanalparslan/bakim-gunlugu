@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+spec:
+  # Tek kopya: iki görev aynı telefona iki kez yollardı. Yeni sürümde önce eskisi kapanır.
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: gunluk, part: worker}
+  template:
+    metadata:
+      labels: {app: gunluk, part: worker}
+    spec:
+      serviceAccountName: gunluk
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      # Kapanırken süren istekler bitsin (spring.lifecycle.timeout-per-shutdown-phase 20 sn).
+      terminationGracePeriodSeconds: 40
+      containers:
+        - name: gunluk
+          image: bakim-gunlugu
+          ports: [{name: http, containerPort: 8080}]
+          envFrom:
+            - secretRef: {name: gunluk}
+          env:
+            - {name: TELEMETRY, value: "true"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://collector:4318"}
+            - {name: PUSH_WORKER, value: "true"}
+            - {name: OTEL_SERVICE_NAME, value: bakim-gunlugu-worker}
+          startupProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+          livenessProbe:
+            httpGet: {path: /livez, port: http}
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests: {cpu: 250m, memory: 768Mi}
+            limits: {memory: 768Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}]

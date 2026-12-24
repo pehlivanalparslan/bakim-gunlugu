@@ -4,6 +4,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 /** Bakım bölümünün API tipleri (contract/openapi.yaml). Boş alanlar yazılmaz; eksik bilgi sıfır olmaz. */
 final class CareModel {
@@ -48,5 +50,17 @@ final class CareModel {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record CareView(
             String now, List<Todo> todos, List<Device> devices, List<Site> sites, String nextSite, List<Supply> supplies,
-            List<Checkup> checkups, Ketone ketone, String lowWatchUntil, CardView card, List<CareRecord> records) {}
+            List<Checkup> checkups, Ketone ketone, String lowWatchUntil, CardView card, List<CareRecord> records, List<String> hidden) {
+
+        /** Yalnız paylaşılan bölümler. hidden: care, card; hepsi paylaşılıyorsa yoktur. */
+        CareView forPerson(Person person) {
+            var care = person.may(Permission.CARE);
+            var showCard = person.may(Permission.CARD);
+            if (care && showCard) return this;
+            var hidden = Stream.of(care ? null : "care", showCard ? null : "card").filter(Objects::nonNull).toList();
+            var shownCard = showCard ? card : new CardView(null, List.of());
+            return care ? new CareView(now, todos, devices, sites, nextSite, supplies, checkups, ketone, lowWatchUntil, shownCard, records, hidden)
+                    : new CareView(now, List.of(), List.of(), List.of(), null, List.of(), List.of(), null, null, shownCard, List.of(), hidden);
+        }
+    }
 }

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
 import { Care } from '../src/Care';
+import { MeContext } from '../src/me';
 
 const expected = (name: string) => JSON.parse(readFileSync(resolve(__dirname, `../../contract/expected/${name}.json`), 'utf8'));
 const ok = () => new Response(null, { status: 204 });
@@ -99,4 +100,21 @@ test('tansiyon iki değerle, tahlil kendi aralığıyla kaydedilir', async () =>
   click('Kaydet');
   await screen.findByText('TSH kaydedildi.');
   expect(sent[1].body).toEqual({ type: 'tsh', day: '2026-12-23', value: 2.4, low: 0.6 });
+});
+
+test('yazma izni olmayan kişi belgeyi okur ama değiştiremez', async () => {
+  serve();
+  render(<MeContext value={{ id: 'x', name: 'Amca', roleName: 'Ebeveyn', owner: false, permissions: ['care', 'health'] }}><Care /></MeContext>);
+  const documents = await section('Tıbbi belgeler');
+  fireEvent.click((await documents.findByText('50 gün kaldı')).closest('button')!);
+  const sheet = within(screen.getByRole('dialog'));
+  expect(sheet.getByText('Geçerlilik bitişi')).toBeTruthy();
+  for (const name of ['Belge ekle', 'Değer ekle', 'Kaydet', 'Kaydı sil']) expect(screen.queryByRole('button', { name })).toBeNull();
+});
+
+test('belge izni olmayan kişide bu bölüm görünmez', async () => {
+  serve();
+  render(<MeContext value={{ id: 'x', name: 'Teyze', roleName: 'Ebeveyn', owner: false, permissions: ['care'] }}><Care /></MeContext>);
+  await section('Yapılacaklar');
+  expect(screen.queryByRole('region', { name: 'Tıbbi belgeler' })).toBeNull();
 });

@@ -1,11 +1,11 @@
 package org.bakimgunlugu;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
@@ -19,24 +19,31 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 class SessionController {
-    record State(boolean personal, boolean accountExists, boolean signedIn) {}
+    /** me: giriş yapan kişi ve izinleri; istemci paylaşılmayan bölümü göstermez. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record State(boolean personal, boolean accountExists, boolean signedIn, Person.View me) {}
 
-    record Login(String password) {}
+    /** name boşsa günlük sahibi girer. */
+    record Login(String name, String password) {}
 
     record NewAccount(String setupCode, String password) {}
 
+    record Join(String code, String password) {}
+
     private final Mode mode;
     private final Account account;
+    private final Members members;
     private final HttpSessionSecurityContextRepository sessions = new HttpSessionSecurityContextRepository();
 
-    SessionController(Mode mode, Account account) {
+    SessionController(Mode mode, Account account, Members members) {
         this.mode = mode;
         this.account = account;
+        this.members = members;
     }
 
     @GetMapping("/api/v1/session")
-    State state(Authentication user) {
-        return new State(mode.personal(), account.exists(), !mode.personal() || user != null);
+    State state(Person person) {
+        return new State(mode.personal(), account.exists(), person != null, person == null ? null : person.view());
     }
 
     @PostMapping(path = "/api/v1/account", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -44,15 +51,27 @@ class SessionController {
     void create(@RequestBody NewAccount input, HttpServletRequest request, HttpServletResponse response) {
         requirePersonal();
         account.create(input.setupCode(), input.password());
-        signIn(request, response);
+        signIn(Members.ownerLogin(), request, response);
+    }
+
+    /** Davet edilen kişi şifresini kendisi belirler. */
+    @PostMapping(path = "/api/v1/join", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void join(@RequestBody Join input, HttpServletRequest request, HttpServletResponse response) {
+        requirePersonal();
+        signIn(members.join(input.code(), input.password()), request, response);
     }
 
     @PostMapping(path = "/api/v1/session", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void signIn(@RequestBody Login input, HttpServletRequest request, HttpServletResponse response) {
         requirePersonal();
-        account.verify(input.password());
-        signIn(request, response);
+        if (members.isOwnerName(input.name())) {
+            account.verify(input.password());
+            signIn(Members.ownerLogin(), request, response);
+        } else {
+            signIn(members.verify(input.name(), input.password()), request, response);
+        }
     }
 
     @DeleteMapping("/api/v1/session")
@@ -68,10 +87,10 @@ class SessionController {
     }
 
     /** Girişten önceki oturum kimliği geçersiz olur. */
-    private void signIn(HttpServletRequest request, HttpServletResponse response) {
+    private void signIn(String login, HttpServletRequest request, HttpServletResponse response) {
         if (request.getSession(false) != null) request.changeSessionId();
         var context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated("sahip", null, AuthorityUtils.NO_AUTHORITIES));
+        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(login, null, AuthorityUtils.NO_AUTHORITIES));
         SecurityContextHolder.setContext(context);
         sessions.saveContext(context, request, response);
     }

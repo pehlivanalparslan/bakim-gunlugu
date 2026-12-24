@@ -46,8 +46,9 @@ class HealthController {
     }
 
     @GetMapping
-    HealthView view() {
-        return health.view(today(), care.view(clock.instant().truncatedTo(ChronoUnit.SECONDS)).records());
+    HealthView view(Person person) {
+        // HbA1c bakım kayıtlarından gelir; onlar paylaşılmıyorsa burada da görünmez.
+        return health.view(today(), care.view(clock.instant().truncatedTo(ChronoUnit.SECONDS), person).records());
     }
 
     /** Kimliği istemci üretir: yanıtı kaybolan istek yinelenince ikinci bir belge oluşmaz. Dosyalara dokunmaz. */

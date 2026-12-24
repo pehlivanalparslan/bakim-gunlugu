@@ -4,6 +4,7 @@ import { Panel, Remove, Row, Rows, Sheet, useRun } from './careParts';
 import { newId } from './EntryForm';
 import { formatDay, formatNumber, parseNumber } from './format';
 import { amount, deleteDocument, deleteFile, deleteMeasure, deleteSource, fetchHealth, filePath, GROUPS, MAX_FILE_BYTES, MAX_FILES, saveDocument, saveFile, saveMeasure, type Group, type HealthDocument, type HealthView, type Measure, type MeasureInput, type Series, type StoredFile } from './healthApi';
+import { useMay } from './me';
 import { shrink } from './meal';
 
 const day = (value: string) => formatDay(value).split(',')[0];
@@ -15,6 +16,7 @@ interface Props { personal: boolean; loads: number; onOpen: (open: boolean) => v
 
 /** Bakım'daki "Tıbbi belgeler" ve "Sağlık verileri" kartları. `loads` artınca yeniden okunur. */
 export function HealthPanels({ personal, loads, onOpen, onDone, onSignedOut }: Props) {
+  const write = useMay()('write');
   const [view, setView] = useState<HealthView>();
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<Open>();
@@ -49,7 +51,7 @@ export function HealthPanels({ personal, loads, onOpen, onDone, onSignedOut }: P
         {view && (
           <Rows>
             {view.documents.map((d) => (
-              <Row key={d.id} onClick={d.editable ? () => show({ kind: 'document', document: d }) : undefined} title={d.title}
+              <Row key={d.id} onClick={d.editable || !write ? () => show({ kind: 'document', document: d }) : undefined} title={d.title}
                 about={[d.institution, d.issued && day(d.issued), d.files.length ? `${d.files.length} dosya` : 'Dosya yok'].filter(Boolean).join(' · ')}
                 value={d.validUntil && day(d.validUntil)} status={validity(d)} urgent={d.status === 'expired' || d.status === 'soon'} />
             ))}
@@ -74,18 +76,19 @@ export function HealthPanels({ personal, loads, onOpen, onDone, onSignedOut }: P
           );
         })}
         {view?.series.some((s) => s.range) && <p className="meta">Aralık, sizin tahlil raporundan yazdığınız aralıktır; değerin ne anlama geldiğini söylemez.</p>}
-        {personal && view?.sources.map((source) => (
+        {personal && write && view?.sources.map((source) => (
           <p key={source} className="meta">{source} verisi telefondan aktarıldı. <button onClick={() => show({ kind: 'source', source })}>Aktarılanları sil</button></p>
         ))}
       </Panel>
 
       {open && view && (
         <Sheet title={sheetTitle(open)} onClose={close}>
-          {!personal && open.kind !== 'series' && <p className="banner">Örnek kip: giriş koruması yok. Gerçek belge veya sağlık verisi eklemeyin.</p>}
-          {open.kind === 'document' && <DocumentForm view={view} document={open.document} onDone={done} />}
+          {!personal && write && open.kind !== 'series' && <p className="banner">Örnek kip: giriş koruması yok. Gerçek belge veya sağlık verisi eklemeyin.</p>}
+          {open.kind === 'document' && !write && open.document && <DocumentDetails document={open.document} />}
+          {open.kind === 'document' && write && <DocumentForm view={view} document={open.document} onDone={done} />}
           {open.kind === 'measure' && <MeasureForm view={view} measure={open.measure} type={open.type} onDone={done} />}
-          {open.kind === 'series' && <History series={open.series} onEdit={(measure) => show({ kind: 'measure', measure })}
-            onAdd={view.measureTypes.some((t) => t.code === open.series.type) ? () => show({ kind: 'measure', type: open.series.type }) : undefined} />}
+          {open.kind === 'series' && <History series={open.series} onEdit={write ? (measure) => show({ kind: 'measure', measure }) : undefined}
+            onAdd={write && view.measureTypes.some((t) => t.code === open.series.type) ? () => show({ kind: 'measure', type: open.series.type }) : undefined} />}
           {open.kind === 'source' && <SourceRemoval source={open.source} onDone={done} />}
         </Sheet>
       )}
@@ -111,6 +114,27 @@ function about(s: Series) {
   if (s.average7 !== undefined) return `${day(s.values[0].day)} · 7 günlük ortalama ${formatNumber(s.average7)} ${s.unit}`;
   const previous = s.values[1];
   return `${day(s.values[0].day)}${previous ? ` · önceki ${amount(previous, s.unit)} (${day(previous.day)})` : ''}`;
+}
+
+function FileLink({ document, file, number }: { document: string; file: StoredFile; number: number }) {
+  const url = `/api/v1/${filePath(document, file.id)}`;
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer">
+      {file.type === 'image/jpeg' ? <img src={url} alt="" loading="lazy" /> : <span className="pdf" aria-hidden="true">PDF</span>}
+      {number}. dosyayı aç
+    </a>
+  );
+}
+
+/** Kayıt ekleme izni olmayan kişi belgeyi yalnız okur. */
+function DocumentDetails({ document: d }: { document: HealthDocument }) {
+  const fields = [['Belge tarihi', d.issued && day(d.issued)], ['Geçerlilik bitişi', d.validUntil && day(d.validUntil)], ['Kurum', d.institution], ['Not', d.notes]] as const;
+  return (
+    <>
+      <ul className="files">{d.files.map((f, i) => <li key={f.id}><FileLink document={d.id} file={f} number={i + 1} /></li>)}</ul>
+      <dl className="fields">{fields.map(([label, value]) => value && <div key={label}><dt className="meta">{label}</dt><dd>{value}</dd></div>)}</dl>
+    </>
+  );
 }
 
 function DocumentForm({ view, document, onDone }: { view: HealthView; document?: HealthDocument; onDone: (notice: string) => void }) {
@@ -158,10 +182,7 @@ function DocumentForm({ view, document, onDone }: { view: HealthView; document?:
         <ul className="files">
           {stored.map((f, i) => (
             <li key={f.id}>
-              <a href={`/api/v1/${filePath(id, f.id)}`} target="_blank" rel="noopener noreferrer">
-                {f.type === 'image/jpeg' ? <img src={`/api/v1/${filePath(id, f.id)}`} alt="" loading="lazy" /> : <span className="pdf" aria-hidden="true">PDF</span>}
-                {i + 1}. dosyayı aç
-              </a>
+              <FileLink document={id} file={f} number={i + 1} />
               <FileRemoval busy={busy} label={`${i + 1}. dosyayı sil`} remove={() => run(deleteFile(id, f.id).then(() => setStored((list) => list.filter((x) => x.id !== f.id))), () => onDone('Dosya silindi.'))} />
             </li>
           ))}
@@ -263,12 +284,12 @@ function MeasureForm({ view, measure, type: first = 'weight', onDone }: { view: 
   );
 }
 
-function History({ series, onEdit, onAdd }: { series: Series; onEdit: (measure: Measure) => void; onAdd?: () => void }) {
+function History({ series, onEdit, onAdd }: { series: Series; onEdit?: (measure: Measure) => void; onAdd?: () => void }) {
   return (
     <>
       <Rows>
         {series.values.map((m) => (
-          <Row key={m.id} onClick={m.editable ? () => onEdit(m) : undefined} title={day(m.day)} value={amount(m, series.unit)}
+          <Row key={m.id} onClick={onEdit && m.editable ? () => onEdit(m) : undefined} title={day(m.day)} value={amount(m, series.unit)}
             about={[m.source, (m.low !== undefined || m.high !== undefined) && `Rapordaki aralık ${m.low === undefined ? 'en çok' : formatNumber(m.low)}${m.low !== undefined && m.high !== undefined ? '–' : m.low === undefined ? ' ' : ' ve üstü'}${m.high === undefined ? '' : formatNumber(m.high)}`].filter(Boolean).join(' · ')} />
         ))}
       </Rows>

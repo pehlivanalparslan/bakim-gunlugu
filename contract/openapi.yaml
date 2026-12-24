@@ -6,7 +6,8 @@ info:
     Kullanıcı elle öğün, şeker ve bolus kaydı ekleyebilir, "ayrı doz" onayı verebilir. Örnek kipte sentetik veri ve sabit
     saat vardır, giriş yoktur; gerçek sağlık verisiyle kullanılmaz. Kişisel kipte gerçek saat kullanılır; /session ve
     /account dışındaki istekler oturum çerezi ister (yoksa 401). Yazma istekleri XSRF-TOKEN çerezindeki değeri
-    X-XSRF-TOKEN başlığında taşımalıdır (yoksa 403). Arka uç (`backend-spring`) bu sözleşmeyi aynen uygular.
+    X-XSRF-TOKEN başlığında taşımalıdır (yoksa 403). Günlük sahibi dışındaki kişi yalnız kendisiyle paylaşılan
+    bölümlere erişir; öbür istekler 403 ve nedenini (detail) alır, erişimi biten kişi ilk isteğinde 401 alır. Arka uç (`backend-spring`) bu sözleşmeyi aynen uygular.
 servers:
   - url: http://localhost:8080
   - { url: "https://{adres}:8443", description: "Telefon bağlantısı (telefon profili); kendi ürettiği sertifika güvenlik koduyla tanınır", variables: { adres: { default: 192.168.1.20 } } }
@@ -340,18 +341,123 @@ paths:
                   personal: { type: boolean }
                   accountExists: { type: boolean, description: "false ise önce /account ile şifre belirlenir" }
                   signedIn: { type: boolean, description: Örnek kipte her zaman true }
+                  me: { $ref: "#/components/schemas/Me" }
     post:
       summary: Şifreyle oturum açar (yalnız kişisel kip)
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [password], properties: { password: { type: string } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [password], properties: { name: { type: string, description: Davetle katılan kişinin adı; boşsa günlük sahibi }, password: { type: string } } } } } }
       responses:
         "204": { description: Oturum açıldı }
-        "403": { description: Şifre yanlış veya CSRF belirteci yok }
+        "403": { description: "Ad veya şifre yanlış, erişim bitmiş ya da CSRF belirteci yok" }
         "404": { description: Örnek kipte giriş yoktur }
         "429": { description: Çok fazla yanlış deneme }
     delete:
       summary: Oturumu kapatır
       responses:
         "204": { description: Oturum yok }
+  /api/v1/join:
+    post:
+      summary: Davet koduyla katılır; kişi şifresini kendisi belirler ve oturumu açılır (yalnız kişisel kip)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [code, password], properties: { code: { type: string }, password: { type: string, minLength: 12 } } } } } }
+      responses:
+        "204": { description: Katıldı ve giriş yapıldı }
+        "400": { description: Şifre kısa }
+        "403": { description: "Kod yanlış, kullanılmış veya süresi dolmuş" }
+        "429": { description: Çok fazla yanlış deneme }
+  /api/v1/members:
+    get:
+      summary: Günlüğün paylaşıldığı kişiler, roller ve verilebilecek izinler (sharing izni; yalnız kişisel kip)
+      responses:
+        "200": { description: Kişiler, content: { application/json: { schema: { $ref: "#/components/schemas/MembersView" } } } }
+  /api/v1/members/{id}:
+    parameters:
+      - { name: id, in: path, required: true, description: İstemcinin ürettiği UUID, schema: { type: string, format: uuid } }
+    put:
+      summary: Kişiyi ekler veya rolünü, izinlerini ve süresini değiştirir; değişiklik kişinin ilk isteğinde geçerlidir
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/MemberInput" } } } }
+      responses:
+        "204": { description: Kaydedildi }
+        "400": { description: Geçersiz bilgi }
+        "403": { description: Kişi kendisinde olmayan bir izni veya süreyi veremez }
+        "409": { description: Bu adda biri var }
+    delete:
+      summary: Erişimi bitirir; kişi ilk isteğinde 401 alır, listede ve geçmişte kalır
+      responses:
+        "204": { description: Bitti }
+  /api/v1/members/{id}/invite:
+    post:
+      summary: Tek kullanımlık davet kodu üretir. Kişinin eski şifresi ve oturumları geçersiz olur; unutulan şifre de böyle yenilenir
+      responses:
+        "200": { description: Kod yalnız bu yanıtta görünür, content: { application/json: { schema: { type: object, required: [code, validUntil], properties: { code: { type: string }, validUntil: { type: string, format: date-time } } } } } }
+        "409": { description: Erişim süresi dolmuş }
+  /api/v1/members/owner:
+    put:
+      summary: Günlük sahibinin ötekilere görünen adı (yalnız günlük sahibi)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string, maxLength: 40 } } } } } }
+      responses:
+        "204": { description: Kaydedildi }
+  /api/v1/members/preview:
+    post:
+      summary: Bu izinlerle kişinin şu anda ne göreceği; hiçbir şey saklamaz
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/MemberInput" } } } }
+      responses:
+        "200":
+          description: Önizleme
+          content: { application/json: { schema: { type: object, required: [text, lines], properties: { text: { type: string }, lines: { type: array, items: { type: object, required: [shared, title, answer, text], properties: { shared: { type: boolean }, title: { type: string }, answer: { type: string, description: "görür, görmez, yapabilir veya yapamaz" }, text: { type: string } } } } } } } }
+  /api/v1/members/log:
+    get:
+      summary: Erişim geçmişi, en yeni önce. Değer içermez; aynı saatteki tekrarlar tek satırdır
+      responses:
+        "200":
+          description: Son satırlar
+          content: { application/json: { schema: { type: object, required: [days, lines], properties: { days: { type: integer, description: Satırların saklandığı gün sayısı }, lines: { type: array, items: { $ref: "#/components/schemas/HistoryLine" } } } } } }
+  /api/v1/tasks:
+    get:
+      summary: Kişinin görebildiği bakım görevleri; açık olanlar ve son 7 günde kapananlar (tasks izni)
+      responses:
+        "200":
+          description: Görevler
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [now, people, tasks]
+                properties:
+                  now: { type: string, format: date-time }
+                  people: { type: array, description: Görev paylaşılabilecek kişiler, items: { type: object, required: [id, name], properties: { id: { type: string }, name: { type: string } } } }
+                  tasks: { type: array, items: { $ref: "#/components/schemas/Task" } }
+  /api/v1/tasks/{id}:
+    put:
+      summary: Görev oluşturur; aynı istek yinelenince ikinci görev oluşmaz. Görev sonradan değiştirilmez, iptal edilip yenisi açılır
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/TaskInput" } } } }
+      responses:
+        "204": { description: Kaydedildi }
+        "400": { description: Geçersiz görev }
+        "409": { description: Kimlik başka görevde kullanılmış veya seçilen kişinin erişimi bitmiş }
+  /api/v1/tasks/{id}/read:
+    put:
+      summary: Kişinin görevi okuduğunu kaydeder. Görevi, sürümünü ve başkasının ekranını değiştirmez
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Kaydedildi }
+        "404": { description: Görev yok veya kişiyle paylaşılmıyor }
+  /api/v1/tasks/{id}/actions/{request}:
+    put:
+      summary: Görevde bir işlem yapar. Aynı request ile yinelenen istek ikinci işlem oluşturmaz
+      description: >
+        Üstlenmek ve bildirmek insülin toplamını değiştirmez. Toplama yalnız pompanın kaydı veya record ile günlüğe bilerek
+        eklenen doz girer. Bildirim ile kayıt kendiliğinden eşleştirilmez.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: request, in: path, required: true, description: İstemcinin her yeni işlem için ürettiği UUID; ağ koparsa aynısı yeniden gönderilir, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/TaskAction" } } } }
+      responses:
+        "200": { description: Görevin yeni durumu, content: { application/json: { schema: { $ref: "#/components/schemas/Task" } } } }
+        "400": { description: Geçersiz işlem }
+        "404": { description: Görev yok veya kişiyle paylaşılmıyor }
+        "409": { description: "Bu sırada başkası işlem yapmış, görev başkasında veya yakında başka bir doz kaydı var; nedeni detail alanındadır. Hiçbir şey yazılmaz" }
   /api/v1/account:
     post:
       summary: İlk şifreyi belirler ve oturum açar (yalnız kişisel kip)
@@ -365,6 +471,95 @@ paths:
         "429": { description: Çok fazla yanlış deneme }
 components:
   schemas:
+    Permission: { enum: [glucose, insulin, meals, history, card, care, health, tasks, write, dose, settings, sharing] }
+    Me:
+      type: object
+      required: [id, name, roleName, owner, permissions]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        roleName: { type: string }
+        owner: { type: boolean }
+        permissions: { type: array, items: { $ref: "#/components/schemas/Permission" } }
+        until: { type: string, format: date-time, description: Erişimin bitişi; günlük sahibinde yoktur }
+    MemberInput:
+      type: object
+      required: [name, role, permissions, until]
+      properties:
+        name: { type: string, maxLength: 40, description: Girişte de kullanılır }
+        role: { enum: [parent, self, school, carer], description: Yalnız başlangıç izinlerini ve en uzun süreyi belirler }
+        permissions: { type: array, minItems: 1, items: { $ref: "#/components/schemas/Permission" } }
+        until: { type: string, format: date-time }
+    MembersView:
+      type: object
+      required: [now, ownerName, roles, permissions, members]
+      properties:
+        now: { type: string, format: date-time }
+        ownerName: { type: string }
+        roles: { type: array, items: { type: object, required: [code, name, days, maxDays, permissions], properties: { code: { type: string }, name: { type: string }, days: { type: integer, description: Önerilen süre }, maxDays: { type: integer }, permissions: { type: array, items: { $ref: "#/components/schemas/Permission" } } } } }
+        permissions: { type: array, description: İsteği yapanın verebileceği izinler, items: { type: object, required: [code, name, description, action, needs], properties: { code: { $ref: "#/components/schemas/Permission" }, name: { type: string }, description: { type: string }, action: { type: boolean, description: "true: bir şey yapma izni, false: görme izni" }, needs: { type: array, items: { $ref: "#/components/schemas/Permission" } } } } }
+        members:
+          type: array
+          items:
+            type: object
+            required: [id, name, role, roleName, permissions, until, status, editable]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              role: { type: string }
+              roleName: { type: string }
+              permissions: { type: array, items: { $ref: "#/components/schemas/Permission" } }
+              until: { type: string, format: date-time }
+              status: { enum: [new, invited, active, ending, ended, withdrawn], description: "ending: 14 günden az kaldı" }
+              invitedUntil: { type: string, format: date-time }
+              editable: { type: boolean }
+    HistoryLine: { type: object, required: [at, person, text], properties: { at: { type: string, format: date-time }, person: { type: string }, text: { type: string } } }
+    TaskInput:
+      type: object
+      required: [kind, title, audience]
+      properties:
+        kind: { enum: [insulin, glucose, meal, other] }
+        title: { type: string, maxLength: 80 }
+        note: { type: string, maxLength: 300 }
+        dueAt: { type: string, format: date-time }
+        plannedUnits: { type: number, description: Yalnız insulin; kişinin yazdığı miktardır. Uygulama doz üretmez }
+        audience: { type: array, description: Görevi ve notlarını görecek kişiler. Oluşturan ve günlük sahibi her zaman görür, items: { type: string } }
+    TaskAction:
+      type: object
+      required: [action, version]
+      properties:
+        action: { enum: [take, release, report, cancel, link, unlink, record] }
+        version: { type: integer, description: Ekranda görülen sürüm }
+        note: { type: string, maxLength: 300 }
+        outcome: { enum: [done, partial, notDone], description: report için gerekli }
+        givenAt: { type: string, format: date-time, description: "report: uygulama zamanı; yoksa bildirim anı" }
+        units: { type: number, description: "report: uygulanan ünite; bilinmiyorsa gönderilmez" }
+        reason: { type: string, maxLength: 300, description: Bildirimi düzeltirken gerekli; ilk bildirim geçmişte kalır }
+        eventId: { type: string, description: "link: candidates içindeki kayıt" }
+        replace: { type: boolean, description: "take: görevi başkasından bilerek devralır" }
+        separate: { type: boolean, description: "record: yakındaki kaydın ayrı bir doz olduğunu onaylar" }
+    Task:
+      type: object
+      required: [id, version, kind, title, createdBy, createdAt, audience, status, statusText, late, closed, stages, actions, candidates, history]
+      properties:
+        id: { type: string }
+        version: { type: integer }
+        kind: { type: string }
+        title: { type: string }
+        note: { type: string }
+        dueAt: { type: string, format: date-time }
+        plannedUnits: { type: number }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        audience: { type: array, description: Görevi görebilen kişilerin adları, items: { type: string } }
+        status: { enum: [waiting, taken, reported, review, confirmed, recorded, notDone, cancelled] }
+        statusText: { type: string }
+        late: { type: boolean }
+        closed: { type: boolean }
+        stages: { type: array, description: Birbirinden ayrı durumlar, items: { type: object, required: [code, name, state, text], properties: { code: { enum: [read, taken, reported, confirmed] }, name: { type: string }, state: { enum: [done, waiting, review, "off"] }, text: { type: string } } } }
+        actions: { type: array, description: Kişinin şu anda yapabileceği işlemler, items: { type: string } }
+        candidates: { type: array, description: "Bildirilen zamana 30 dakikadan yakın, verilmiş boluslar. Yalnız insulin izni olana gösterilir", items: { type: object, required: [eventId, at, units, source, device], properties: { eventId: { type: string }, at: { type: string, format: date-time }, units: { type: number }, source: { type: string }, device: { type: boolean, description: Pompa veya Loop kaydı } } } }
+        history: { type: array, items: { $ref: "#/components/schemas/HistoryLine" } }
     FoodTable:
       description: "Karbonhidrat = gram × carbsPer100g / 100. Pay, sonucun iki yana sapabileceği orandır: tartılan yiyecekte weighedMargin, porsiyonla seçilende yiyeceğin margin değeri, fotoğraftan gelen gramda margin ve photoMargin'in büyüğü."
       type: object
@@ -453,6 +648,7 @@ components:
         lowWatchUntil: { type: string, format: date-time, description: Egzersiz sonrası geç düşüklük izleme sonu }
         card: { type: object, properties: { card: { $ref: "#/components/schemas/CareCard" }, sections: { type: array, items: { type: object, properties: { title: { type: string }, steps: { type: array, items: { type: string } } } } } } }
         records: { type: array, description: En yeni önce, items: { allOf: [{ $ref: "#/components/schemas/CareInput" }, { type: object, properties: { id: { type: string }, editable: { type: boolean } } }] } }
+        hidden: { type: array, description: Kişiyle paylaşılmayan bölüm; boş gönderilir. Hepsi paylaşılıyorsa alan bulunmaz, items: { enum: [card, care] } }
     DocumentInput:
       type: object
       required: [type]
@@ -694,6 +890,7 @@ components:
         now: { type: string, format: date-time, description: "Örnek kipte sabit, kişisel kipte gerçek saat" }
         summary: { $ref: "#/components/schemas/Summary" }
         events: { type: array, description: "effectiveAt, sonra id sırasında. Gece yarısını aşan bazal dilim iki günde de bulunur.", items: { $ref: "#/components/schemas/Event" } }
+        hidden: { type: array, description: Kişiyle paylaşılmayan türler; kayıtları ve toplamı yanıtta yoktur. Hepsi paylaşılıyorsa alan bulunmaz, items: { enum: [glucose, insulin, meals] } }
     Summary:
       type: object
       required: [gaps]
