@@ -46,6 +46,23 @@ interface Diary {
     fun deleteCare(id: String)
     fun saveCard(card: CareCard)
     fun checkExercise(check: ExerciseCheck): CareAdvice
+    /** Davet edilen kişi şifresini kendisi belirler. Kişinin girişte kullanacağı adını döndürür. */
+    fun join(invite: String, password: String): String
+    /** Giriş yapan kişi ve izinleri. Örnek kipte ve eski sunucuda null: kısıtlama yoktur. */
+    fun me(): Me?
+    fun tasks(): TasksView
+    fun createTask(id: String, task: TaskInput)
+    fun readTask(id: String)
+    /** [request] aynı işlemin yeniden denenmesinde değişmez. */
+    fun actOnTask(id: String, request: String, action: TaskAction)
+    fun members(): MembersView
+    /** Sunucuda kayıt oluşturmaz. */
+    fun previewMember(input: MemberInput): SharePreview
+    fun saveMember(id: String, input: MemberInput)
+    fun inviteMember(id: String): Invite
+    fun withdrawMember(id: String)
+    fun nameOwner(name: String)
+    fun accessHistory(): AccessHistory
 }
 
 enum class DiaryProblem { SIGNED_OUT, WRONG_PASSWORD, OTHER }
@@ -55,11 +72,11 @@ class DiaryException(val problem: DiaryProblem, override val message: String) : 
 
 /**
  * Kişisel günlüğün bağlantısı. Yalnız telefonda, şifrelenmiş olarak saklanır; [password] yalnız kullanıcı isterse.
- * [code] evdeki sunucuyu tanıtır; buluttaki sunucuda boştur.
+ * [code] evdeki sunucuyu tanıtır; buluttaki sunucuda boştur. [name] boşsa günlük sahibidir.
  */
 @Serializable
-data class DiaryLogin(val address: String, val code: String, val password: String? = null) {
-    fun makeDiary(): Diary = DiaryClient("https://$address", code.ifEmpty { null })
+data class DiaryLogin(val address: String, val code: String, val password: String? = null, val name: String = "") {
+    fun makeDiary(): Diary = DiaryClient("https://$address", code.ifEmpty { null }, name)
 
     companion object {
         private const val HOME_PORT = 8443
@@ -86,32 +103,90 @@ data class DiaryLogin(val address: String, val code: String, val password: Strin
  * [code] varsa bağlantı yalnız sertifikası bu koda uyan sunucuyla kurulur; şifre ve kayıtlar başkasına gitmez.
  * Kod yoksa sertifikayı telefonun güvendiği bir kuruluş vermiş ve adres için yazılmış olmalıdır; örnek kipte HTTP kullanılır.
  */
-class DiaryClient(private val baseUrl: String, private val code: String? = null) : Diary {
+class DiaryClient(private val baseUrl: String, private val code: String? = null, private var name: String = "") : Diary {
     private class Reply(val status: Int, val body: String)
 
     @Serializable
-    private class Session(val personal: Boolean, val accountExists: Boolean)
+    private class Session(val personal: Boolean, val accountExists: Boolean, val signedIn: Boolean = false, val me: Me? = null)
 
     @Serializable
     private class Problem(val detail: String? = null)
 
     @Serializable
-    private class Password(val password: String)
+    private class Login(val password: String, val name: String? = null)
+
+    @Serializable
+    private class Join(val code: String, val password: String)
+
+    @Serializable
+    private class Name(val name: String)
 
     /** Oturum çerezi yalnız bellektedir. */
     private val cookies = mutableMapOf<String, String>()
     private val trust = code?.let(::OnlyThisServer)
     private val sockets = trust?.let { SSLContext.getInstance("TLS").apply { init(null, arrayOf(it), null) }.socketFactory }
 
-    override fun signIn(password: String) {
-        val session = decode<Session>(send("GET", "session", null, OFFLINE).also { if (it.status != 200) fail(it, UNEXPECTED) }.body)
+    private fun session(): Session = get("session")
+
+    /** İstek belirteci de bu ilk yanıtla gelir. */
+    private fun checkServer() {
+        val session = session()
         if (!session.personal) throw DiaryException(DiaryProblem.OTHER, "Bu sunucu kişisel günlük değil, örnek veri gösteriyor.")
         if (!session.accountExists) {
             throw DiaryException(DiaryProblem.OTHER, "Günlüğün şifresi henüz belirlenmemiş. Önce bilgisayardaki web ekranından şifre belirleyin.")
         }
-        val reply = send("POST", "session", json.encodeToString(Password.serializer(), Password(password)), OFFLINE)
-        if (reply.status == 403) throw DiaryException(DiaryProblem.WRONG_PASSWORD, "Şifre yanlış.")
+    }
+
+    override fun signIn(password: String) {
+        checkServer()
+        val reply = send("POST", "session", json.encodeToString(Login.serializer(), Login(password, name.ifBlank { null })), OFFLINE)
+        if (reply.status == 403) throw DiaryException(DiaryProblem.WRONG_PASSWORD, if (name.isBlank()) "Şifre yanlış." else "Ad veya şifre yanlış ya da erişiminiz sona erdi.")
         if (reply.status != 204) fail(reply, UNEXPECTED)
+    }
+
+    override fun join(invite: String, password: String): String {
+        checkServer()
+        val reply = send("POST", "join", json.encodeToString(Join.serializer(), Join(invite, password)), "Yanıt alınamadı. Katılmış olabilirsiniz; adınız ve yeni şifrenizle giriş yapmayı deneyin.")
+        if (reply.status == 404) throw DiaryException(DiaryProblem.OTHER, OLD_SERVER)
+        if (reply.status != 204) fail(reply, UNEXPECTED)
+        return me()?.name.orEmpty().also { name = it }
+    }
+
+    override fun me(): Me? {
+        val session = session()
+        if (session.personal && !session.signedIn) throw DiaryException(DiaryProblem.SIGNED_OUT, "Oturum kapandı. Yeniden giriş yapın.")
+        return session.me
+    }
+
+    override fun tasks(): TasksView = get("tasks")
+    override fun createTask(id: String, task: TaskInput) = put("tasks/${pathPart(id)}", json.encodeToString(TaskInput.serializer(), task))
+    override fun readTask(id: String) = act("PUT", "tasks/${pathPart(id)}/read", null, OFFLINE)
+    override fun actOnTask(id: String, request: String, action: TaskAction) = act("PUT", "tasks/${pathPart(id)}/actions/${pathPart(request)}",
+        json.encodeToString(TaskAction.serializer(), action), "Yanıt alınamadı; işlem kaydedilmiş olabilir. Yeniden basın, ikinci işlem oluşmaz.")
+
+    override fun members(): MembersView = get("members")
+    override fun previewMember(input: MemberInput): SharePreview = decode(ask("POST", "members/preview", json.encodeToString(MemberInput.serializer(), input), OFFLINE))
+    override fun saveMember(id: String, input: MemberInput) = put("members/${pathPart(id)}", json.encodeToString(MemberInput.serializer(), input))
+    override fun inviteMember(id: String): Invite = decode(ask("POST", "members/${pathPart(id)}/invite", null, "Kod alınamadı. Yeniden deneyin."))
+    override fun withdrawMember(id: String) = act("DELETE", "members/${pathPart(id)}", null, "Bitirildiği doğrulanamadı, erişim sürüyor olabilir. Yeniden deneyin.")
+    override fun nameOwner(name: String) {
+        put("members/owner", json.encodeToString(Name.serializer(), Name(name)))
+        // Bu telefon eski adla kayıtlıysa bir sonraki giriş onunla yapılmasın.
+        this.name = ""
+    }
+    override fun accessHistory(): AccessHistory = get("members/log")
+
+    private inline fun <reified T> get(path: String): T = decode(ask("GET", path, null, OFFLINE))
+
+    private fun act(method: String, path: String, body: String?, failure: String) { ask(method, path, body, failure) }
+
+    /** Hesap ve görev istekleri; yanıtın gövdesini döndürür. */
+    private fun ask(method: String, path: String, body: String?, failure: String): String {
+        val reply = send(method, path, body, failure)
+        // Yeni sürüm telefonun eski sunucuya bağlanması.
+        if (reply.status == 404 && method == "GET") throw DiaryException(DiaryProblem.OTHER, OLD_SERVER)
+        if (reply.status !in 200..299) fail(reply, failure.takeIf { it != OFFLINE } ?: UNEXPECTED)
+        return reply.body
     }
 
     override fun signOut() {
@@ -283,6 +358,7 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null)
         const val PHOTO_TIMEOUT = 130_000
         const val OFFLINE = "Sunucuya ulaşılamadı. Bilgisayarda sunucunun çalıştığını ve telefonun aynı ağa bağlı olduğunu kontrol edin."
         const val CLOUD_OFFLINE = "Sunucuya ulaşılamadı. Adresi ve internet bağlantınızı kontrol edin."
+        const val OLD_SERVER = "Bilgisayardaki sunucu eski sürüm; bu bölüm için güncelleyin."
         const val UNEXPECTED = "Sunucu beklenmeyen bir yanıt verdi."
         const val WRONG_SERVER = "Güvenlik kodu bu adresteki sunucuyla uyuşmuyor. Şifreniz gönderilmedi. Adresi ve kodu bilgisayarda yazan ile karşılaştırın."
         const val UNKNOWN_SERVER = "Bu adresteki sunucunun kimliği doğrulanamadı. Şifreniz gönderilmedi. Evdeki bilgisayara bağlanıyorsanız güvenlik kodunu da yazın."

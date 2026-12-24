@@ -89,6 +89,35 @@ class DiaryClientTest {
         assertEquals(DiaryProblem.SIGNED_OUT, assertFailsWith<DiaryException> { diary.day("today") }.problem)
     }
 
+    @Test fun `davetle katılır, sonraki girişi adıyla yapar`() {
+        var signedIn = false
+        reply = { exchange, path ->
+            when {
+                path == "session" && exchange.requestMethod == "GET" -> 200 to """{"personal":true,"accountExists":true,"signedIn":$signedIn""" +
+                    (if (signedIn) ""","me":{"id":"x","name":"Teyze","roleName":"Geçici refakatçi","owner":false,"permissions":["glucose"],"until":"2027-03-05T09:30:00+03:00"}}""" else "}")
+                path == "join" -> 204.also { signedIn = true } to ""
+                path == "session" -> 403 to """{"detail":"Ad veya şifre yanlış"}"""
+                path == "tasks" -> 404 to """{"detail":"Yok"}"""
+                path.endsWith("/invite") -> 200 to """{"code":"ABCD-EFGH","validUntil":"2027-03-07T09:30:00+03:00"}"""
+                path == "members/k" && exchange.requestMethod == "DELETE" -> 403 to """{"detail":"Bu bölüm sizinle paylaşılmıyor"}"""
+                else -> 204 to ""
+            }
+        }
+        val diary = DiaryLogin(address, code).makeDiary()
+        assertEquals("Teyze", diary.join("abcd", "uzun bir şifre 1"))
+        assertTrue("""POST join {"code":"abcd","password":"uzun bir şifre 1"}""" in requests)
+        assertEquals(listOf("glucose"), diary.me()!!.permissions)
+        assertEquals(DiaryProblem.WRONG_PASSWORD, assertFailsWith<DiaryException> { diary.signIn("yanlış") }.problem)
+        assertEquals("""POST session {"password":"yanlış","name":"Teyze"}""", requests.last())
+        diary.actOnTask("g", "i", TaskAction("take", 1))
+        assertEquals("""PUT tasks/g/actions/i {"action":"take","version":1}""", requests.last())
+        assertEquals("ABCD-EFGH", diary.inviteMember("k").code)
+        assertTrue("eski sürüm" in assertFailsWith<DiaryException> { diary.tasks() }.message)
+        assertEquals("Bu bölüm sizinle paylaşılmıyor.", assertFailsWith<DiaryException> { diary.withdrawMember("k") }.message)
+        signedIn = false
+        assertEquals(DiaryProblem.SIGNED_OUT, assertFailsWith<DiaryException> { diary.me() }.problem)
+    }
+
     @Test fun `yiyecek tablosunu okur, fotoğrafı JPEG olarak gönderir`() {
         var type: String? = null
         reply = { exchange, path ->

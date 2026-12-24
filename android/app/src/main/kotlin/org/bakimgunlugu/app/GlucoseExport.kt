@@ -21,8 +21,8 @@ private const val HISTORY_MINUTES = 90 * 1440
  * ölçümde yeniden dener; kaynak son saatleri yeniden verdiği için kısa kopmalarda ölçüm kaybolmaz.
  */
 class GlucoseExport(private val live: LiveViewModel, private val diary: DayViewModel) {
-    /** Kişisel günlük bağlı değilse kaydedilecek yer yoktur. */
-    val possible get() = diary.personal
+    /** Kişisel günlük bağlı değilse veya kişi kayıt ekleyemiyorsa kaydedilecek yer yoktur. */
+    val possible get() = diary.personal && diary.may("glucose", "write")
     val on get() = possible && live.toDiary
     private val insulin = InsulinExport(live, diary)
     private var problem by mutableStateOf<String?>(null)
@@ -32,6 +32,7 @@ class GlucoseExport(private val live: LiveViewModel, private val diary: DayViewM
 
     val status: String
         get() = when {
+            diary.personal && !possible -> "Günlüğe ölçüm ekleme izniniz yok."
             !possible -> "Raporlar için gerekir. Önce Günlük sekmesinden kişisel günlüğe bağlanın."
             !on -> "Raporlar bu kayıtlardan çıkar. Yalnız ölçümler günlüğün sahibine aitse açın."
             problem != null -> problem!!
@@ -43,7 +44,7 @@ class GlucoseExport(private val live: LiveViewModel, private val diary: DayViewM
     val insulinProblem get() = insulin.problem.takeIf { on }
 
     suspend fun runInsulin() {
-        if (on && diary.state !is DayState.SignedOut) insulin.run()
+        if (on && diary.may("insulin") && diary.state !is DayState.SignedOut) insulin.run()
     }
 
     fun turn(on: Boolean) {

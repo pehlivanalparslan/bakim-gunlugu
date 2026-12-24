@@ -38,7 +38,11 @@ data class Summary(
 )
 
 @Serializable
-data class DayView(val day: String, val today: String, val now: String, val summary: Summary, val events: List<CareEvent>)
+data class DayView(
+    val day: String, val today: String, val now: String, val summary: Summary, val events: List<CareEvent>,
+    /** Kişiyle paylaşılmayan türler: glucose, insulin, meals. */
+    val hidden: List<String> = emptyList(),
+)
 
 private val json = Json { ignoreUnknownKeys = true }
 

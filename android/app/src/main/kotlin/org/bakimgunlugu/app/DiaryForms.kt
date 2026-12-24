@@ -85,13 +85,21 @@ internal fun DiarySignIn(model: DayViewModel, modifier: Modifier) {
     var code by rememberSaveable { mutableStateOf("") }
     // Şifre, ekranın kaydedilen durumuna yazılmaz; telefon döndürülürse yeniden girilir.
     var password by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf(saved?.name.orEmpty()) }
+    var joining by rememberSaveable { mutableStateOf(false) }
+    var invite by remember { mutableStateOf("") }
+    var different by remember { mutableStateOf(false) }
     var keep by rememberSaveable { mutableStateOf(false) }
     var refused by remember { mutableStateOf(false) }
     val enabled = !model.busy
 
     fun send() {
         refused = false
-        if (saved == null) model.connect(address, code, password, keep) else model.signIn(password, keep)
+        different = joining && password != again
+        if (different) return
+        val invitation = invite.trim().takeIf { joining }
+        if (saved == null) model.connect(address, code, password, keep, name, invitation) else model.signIn(password, keep, name, invitation)
     }
     // Android 17'den beri ev ağındaki bir cihaza bağlanmak kullanıcının iznini ister.
     val context = LocalContext.current
@@ -105,14 +113,14 @@ internal fun DiarySignIn(model: DayViewModel, modifier: Modifier) {
         if (needed) permission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) else send()
     }
 
-    val complete = password.isNotEmpty() && (saved != null || address.isNotBlank())
+    val complete = password.isNotEmpty() && (!joining || invite.isNotBlank() && again.isNotEmpty()) && (saved != null || address.isNotBlank())
     if (saved == null) BackHandler(onBack = model::closeConnect)
     FormPage(
         modifier, if (saved == null) "Kişisel günlüğe bağlan" else "Günlüğe giriş", enabled,
         if (saved == null) model::closeConnect else null,
         actions = {
-            Problem(if (refused) "Android yerel ağ izni verilmedi; telefon bilgisayara bağlanamaz. İzni telefonun uygulama ayarlarından açabilirsiniz." else model.message)
-            MainButton(if (model.busy) "Bağlanılıyor…" else if (saved == null) "Bağlan" else "Giriş yap", enabled && complete, ::submit)
+            Problem(if (different) "İki şifre aynı değil." else if (refused) "Android yerel ağ izni verilmedi; telefon bilgisayara bağlanamaz. İzni telefonun uygulama ayarlarından açabilirsiniz." else model.message)
+            MainButton(if (model.busy) "Bağlanılıyor…" else if (joining) "Katıl" else if (saved == null) "Bağlan" else "Giriş yap", enabled && complete, ::submit)
         },
     ) {
         if (saved == null) {
@@ -124,7 +132,19 @@ internal fun DiarySignIn(model: DayViewModel, modifier: Modifier) {
             Small("Sunucu: ${saved.address}")
             if (model.draft != null) Text("Yazdığınız kayıt henüz kaydedilmedi. Giriş yapınca form yeniden açılır.")
         }
-        Field("Günlüğün şifresi", password, enabled, KeyboardType.Password) { password = it }
+        if (joining) {
+            Text("Günlük sahibinin size verdiği davet kodunu yazın ve kendi şifrenizi belirleyin. Şifrenizi günlük sahibi göremez.")
+            Field("Davet kodu", invite, enabled, KeyboardType.Ascii, KeyboardCapitalization.Characters) { invite = it }
+            Field("Yeni şifre (en az 12 karakter)", password, enabled, KeyboardType.Password) { password = it }
+            Field("Yeni şifre, tekrar", again, enabled, KeyboardType.Password) { again = it }
+        } else {
+            Column {
+                Field("Adınız", name, enabled, KeyboardType.Text, KeyboardCapitalization.Words) { name = it }
+                Small("Günlük sahibiyseniz boş bırakabilirsiniz.")
+            }
+            Field("Günlüğün şifresi", password, enabled, KeyboardType.Password) { password = it }
+        }
+        SecondButton(if (joining) "Hesabım var" else "Davet kodum var", enabled) { joining = !joining; password = ""; again = "" }
         Column {
             Tick("Şifreyi bu telefonda sakla", keep, enabled) { keep = it }
             Small("Saklarsanız telefonunuzun kilidini açabilen herkes günlüğü görebilir. Saklamazsanız 30 dakika kullanılmayınca yeniden sorulur.")
@@ -224,7 +244,7 @@ internal fun EntryForm(model: DayViewModel, draft: EntryDraft, modifier: Modifie
         MainButton(if (model.busy) "Gönderiliyor…" else "Kaydet", enabled, model::save)
     }) {
         if (!model.personal) Small("Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.")
-        if (!draft.editing) Choice(EntryType.entries, draft.type, { it.label }, enabled = enabled) { model.change(draft.copy(type = it)) }
+        if (!draft.editing) Choice(model.entryTypes, draft.type, { it.label }, enabled = enabled) { model.change(draft.copy(type = it)) }
         when (draft.type) {
             EntryType.MEAL -> {
                 BigField("Karbonhidrat", draft.carbs, "gram", Tint.meal, enabled, KeyboardType.Decimal,
