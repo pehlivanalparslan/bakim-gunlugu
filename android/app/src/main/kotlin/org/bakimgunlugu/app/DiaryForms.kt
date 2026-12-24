@@ -99,12 +99,13 @@ internal fun DiarySignIn(model: DayViewModel, modifier: Modifier) {
         if (granted) send() else refused = true
     }
     fun submit() {
-        val needed = Build.VERSION.SDK_INT >= 37 &&
+        // Kod yoksa sunucu buluttadır.
+        val needed = Build.VERSION.SDK_INT >= 37 && (saved?.code ?: code).isNotBlank() &&
             context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
         if (needed) permission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) else send()
     }
 
-    val complete = password.isNotEmpty() && (saved != null || address.isNotBlank() && code.isNotBlank())
+    val complete = password.isNotEmpty() && (saved != null || address.isNotBlank())
     if (saved == null) BackHandler(onBack = model::closeConnect)
     FormPage(
         modifier, if (saved == null) "Kişisel günlüğe bağlan" else "Günlüğe giriş", enabled,
@@ -115,10 +116,10 @@ internal fun DiarySignIn(model: DayViewModel, modifier: Modifier) {
         },
     ) {
         if (saved == null) {
-            Text("Günlük kendi bilgisayarınızda durur. Sunucuyu telefon bağlantısıyla başlatınca adresi ve güvenlik kodunu yazar. Telefon bilgisayarla aynı ağda olmalı.")
+            Text("Günlük evdeki bilgisayarınızdaysa sunucuyu telefon bağlantısıyla başlatın; adresi ve güvenlik kodunu yazar. Telefon bilgisayarla aynı ağda olmalı.")
             Field("Adres", address, enabled, KeyboardType.Uri, hint = "192.168.1.20:8443") { address = it }
             Field("Güvenlik kodu", code, enabled, KeyboardType.Ascii, KeyboardCapitalization.Characters) { code = it }
-            Small("Kod, telefonun doğru bilgisayara bağlandığını kanıtlar. Uyuşmazsa şifreniz gönderilmez.")
+            Small("Kod, telefonun doğru bilgisayara bağlandığını kanıtlar. Uyuşmazsa şifreniz gönderilmez. Günlük bulut sunucusundaysa kodu boş bırakın.")
         } else {
             Small("Sunucu: ${saved.address}")
             if (model.draft != null) Text("Yazdığınız kayıt henüz kaydedilmedi. Giriş yapınca form yeniden açılır.")

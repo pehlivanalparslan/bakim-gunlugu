@@ -50,6 +50,7 @@ public struct DiaryError: Error, Equatable {
 }
 
 /// Kişisel günlüğün bağlantısı. Yalnız telefonun anahtar zincirinde saklanır; `password` yalnız kullanıcı isterse.
+/// `code` evdeki sunucuyu tanıtır; buluttaki sunucuda boştur.
 public struct DiaryLogin: Codable, Equatable, Sendable {
     public let address: String
     public let code: String
@@ -62,37 +63,39 @@ public struct DiaryLogin: Codable, Equatable, Sendable {
         if text.hasSuffix("/") { text.removeLast() }
         guard let parts = URLComponents(string: "https://" + text, encodingInvalidCharacters: false),
               let host = parts.encodedHost, !host.isEmpty, parts.user == nil, parts.password == nil, parts.path.isEmpty,
-              parts.query == nil, parts.fragment == nil, (1...65535).contains(parts.port ?? 8443) else {
+              parts.query == nil, parts.fragment == nil, (1...65535).contains(parts.port ?? 443) else {
             throw DiaryError("Adresi sunucunun yazdığı gibi yazın, örneğin 192.168.1.20:8443.")
         }
         // Türkçe klavye ve dil ayarında da "i" harfi "I" olur.
         let letters = code.uppercased(with: Locale(identifier: "en_US_POSIX")).filter { $0 != "-" && !$0.isWhitespace }
-        guard letters.count == 16, letters.allSatisfy(codeLetters.contains) else {
+        guard letters.isEmpty || letters.count == 16 && letters.allSatisfy(codeLetters.contains) else {
             throw DiaryError("Güvenlik kodu 16 harf ve rakamdan oluşur, örneğin ABCD-EFGH-JKLM-NP23.")
         }
-        self.address = "\(host):\(parts.port ?? 8443)"
+        self.address = "\(host):\(parts.port ?? (letters.isEmpty ? 443 : 8443))"
         self.code = letters
         self.password = password
     }
 
-    public func makeDiary() -> any Diary { DiaryClient(baseURL: URL(string: "https://\(address)")!, code: code) }
+    public func makeDiary() -> any Diary { DiaryClient(baseURL: URL(string: "https://\(address)")!, code: code.isEmpty ? nil : code) }
 }
 
 /// `code` varsa bağlantı yalnız sertifikası bu koda uyan sunucuyla kurulur; şifre ve kayıtlar başkasına gitmez.
-/// Kod yoksa örnek kiptir.
+/// Kod yoksa sertifikayı telefonun güvendiği bir kuruluş vermiş ve adres için yazılmış olmalıdır; örnek kipte HTTP kullanılır.
 public final class DiaryClient: Diary {
     private struct Session: Decodable { let personal: Bool; let accountExists: Bool }
     private struct Problem: Decodable { let detail: String? }
 
     private let baseURL: URL
+    private let code: String?
     private let session: URLSession
 
     public init(baseURL: URL, code: String? = nil) {
         self.baseURL = baseURL
+        self.code = code
         // Oturum çerezi ve kayıtlar yalnız bellektedir.
         let configuration = URLSessionConfiguration.ephemeral
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        // Adres yerel ağdadır; telefonun vekil sunucusu kullanılmaz.
+        // Evdeki adres yerel ağdadır; telefonun vekil sunucusu kullanılmaz.
         configuration.connectionProxyDictionary = [:]
         session = URLSession(configuration: configuration, delegate: OnlyThisServer(code: code), delegateQueue: nil)
     }
@@ -216,7 +219,20 @@ public final class DiaryClient: Diary {
 
     private static let unexpected = "Sunucu beklenmeyen bir yanıt verdi."
     private static let offline = "Sunucuya ulaşılamadı. Bilgisayarda sunucunun çalıştığını, telefonun aynı ağa bağlı olduğunu ve telefonun Ayarlar bölümünde Bakım Günlüğü için Yerel Ağ izninin açık olduğunu kontrol edin."
+    private static let cloudOffline = "Sunucuya ulaşılamadı. Adresi ve internet bağlantınızı kontrol edin."
     private static let wrongServer = "Güvenlik kodu bu adresteki sunucuyla uyuşmuyor. Şifreniz gönderilmedi. Adresi ve kodu bilgisayarda yazan ile karşılaştırın."
+
+    private static let unknownServer = "Bu adresteki sunucunun kimliği doğrulanamadı. Şifreniz gönderilmedi. Evdeki bilgisayara bağlanıyorsanız güvenlik kodunu da yazın."
+
+    static func unreachable(_ error: URLError.Code?, code: String?, offline: String) -> String {
+        switch error {
+        // İsteği biz iptal etmediysek bağlantıyı OnlyThisServer reddetmiştir.
+        case .cancelled: wrongServer
+        case .serverCertificateUntrusted, .serverCertificateHasUnknownRoot, .serverCertificateHasBadDate, .serverCertificateNotYetValid:
+            unknownServer
+        default: code == nil && offline == Self.offline ? cloudOffline : offline
+        }
+    }
 
     func failure(_ reply: (status: Int, body: Data), _ message: String = unexpected, prefix: String = "") -> DiaryError {
         if reply.status == 401 { return DiaryError("Oturum kapandı. Yeniden giriş yapın.", .signedOut) }
@@ -247,8 +263,7 @@ public final class DiaryClient: Diary {
             return ((response as? HTTPURLResponse)?.statusCode ?? 0, data)
         } catch {
             try Task.checkCancellation()
-            // İsteği biz iptal etmediysek bağlantıyı OnlyThisServer reddetmiştir.
-            throw DiaryError((error as? URLError)?.code == .cancelled ? Self.wrongServer : offline)
+            throw DiaryError(Self.unreachable((error as? URLError)?.code, code: code, offline: offline))
         }
     }
 }

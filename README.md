@@ -99,7 +99,7 @@ Kişi karbonhidrat oranını, düzeltme faktörünü, hedefini, insülin etki s�
 cd backend-spring && mvn spring-boot:run -Dspring-boot.run.profiles=kisisel,telefon
 ```
 
-Sunucu bir adres ve 16 karakterlik güvenlik kodu yazar. Telefon aynı ağdayken uygulamada Günlük sekmesinden
+Sunucu bir adres ve 16 karakterlik güvenlik kodu yazar (sunucu [buluttaysa](deploy/README.md) kod boş bırakılır). Telefon aynı ağdayken uygulamada Günlük sekmesinden
 "Kişisel günlüğe bağlan"ı açıp adresi, kodu ve şifreyi girin. iPhone yerel ağ izni isterse izin
 verin. Bilgisayarın güvenlik duvarı sorarsa yalnız özel (ev) ağ için izin verin. Bilgisayarın adresi değişirse bağlantıyı kaldırıp yeni adresle bağlanın; modemden sabit adres vermek bunu önler.
 

@@ -14,6 +14,7 @@ import java.security.cert.X509Certificate
 import java.util.Locale
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLPeerUnverifiedException
 import javax.net.ssl.X509TrustManager
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -52,13 +53,17 @@ enum class DiaryProblem { SIGNED_OUT, WRONG_PASSWORD, OTHER }
 /** [message] kullanıcıya gösterilir. */
 class DiaryException(val problem: DiaryProblem, override val message: String) : Exception(message)
 
-/** Kişisel günlüğün bağlantısı. Yalnız telefonda, şifrelenmiş olarak saklanır; [password] yalnız kullanıcı isterse. */
+/**
+ * Kişisel günlüğün bağlantısı. Yalnız telefonda, şifrelenmiş olarak saklanır; [password] yalnız kullanıcı isterse.
+ * [code] evdeki sunucuyu tanıtır; buluttaki sunucuda boştur.
+ */
 @Serializable
 data class DiaryLogin(val address: String, val code: String, val password: String? = null) {
-    fun makeDiary(): Diary = DiaryClient("https://$address", code)
+    fun makeDiary(): Diary = DiaryClient("https://$address", code.ifEmpty { null })
 
     companion object {
-        private const val DEFAULT_PORT = 8443
+        private const val HOME_PORT = 8443
+        private const val CLOUD_PORT = 443
         private val codePattern = Regex("[A-Z2-7]{16}")
 
         /** Adres veya kod geçerli değilse [DiaryException] fırlatır. Bağlantı her zaman HTTPS'tir. */
@@ -68,17 +73,18 @@ data class DiaryLogin(val address: String, val code: String, val password: Strin
                 throw DiaryException(DiaryProblem.OTHER, "Adresi sunucunun yazdığı gibi yazın, örneğin 192.168.1.20:8443.")
             }
             val letters = code.uppercase(Locale.ROOT).filterNot { it == '-' || it.isWhitespace() }
-            if (!codePattern.matches(letters)) {
+            if (letters.isNotEmpty() && !codePattern.matches(letters)) {
                 throw DiaryException(DiaryProblem.OTHER, "Güvenlik kodu 16 harf ve rakamdan oluşur, örneğin ABCD-EFGH-JKLM-NP23.")
             }
-            return DiaryLogin("${uri.host}:${if (uri.port == -1) DEFAULT_PORT else uri.port}", letters, password)
+            val port = if (uri.port != -1) uri.port else if (letters.isEmpty()) CLOUD_PORT else HOME_PORT
+            return DiaryLogin("${uri.host}:$port", letters, password)
         }
     }
 }
 
 /**
  * [code] varsa bağlantı yalnız sertifikası bu koda uyan sunucuyla kurulur; şifre ve kayıtlar başkasına gitmez.
- * Kod yoksa örnek kiptir.
+ * Kod yoksa sertifikayı telefonun güvendiği bir kuruluş vermiş ve adres için yazılmış olmalıdır; örnek kipte HTTP kullanılır.
  */
 class DiaryClient(private val baseUrl: String, private val code: String? = null) : Diary {
     private class Reply(val status: Int, val body: String)
@@ -228,11 +234,10 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null)
     /** İstekler sırayla gider; aynı oturum çerezini paylaşırlar. */
     @Synchronized
     private fun send(method: String, path: String, body: ByteArray?, type: String, failure: String, timeout: Int): Reply {
-        // Adres yerel ağdadır; telefonun vekil sunucusu kullanılmaz.
+        // Evdeki adres yerel ağdadır; telefonun vekil sunucusu kullanılmaz.
         val connection = URI("$baseUrl/api/v1/$path").toURL().openConnection(Proxy.NO_PROXY) as HttpURLConnection
         try {
-            if (connection is HttpsURLConnection) {
-                val trust = checkNotNull(trust) { "Güvenlik kodu olmadan HTTPS kullanılmaz" }
+            if (connection is HttpsURLConnection && trust != null) {
                 connection.sslSocketFactory = sockets
                 // Bilgisayarın adresi değişebilir; sunucuyu tanıtan ad değil koddur.
                 connection.setHostnameVerifier { _, session -> trust.accepts(session.peerCertificates.first()) }
@@ -254,8 +259,12 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null)
             val stream = if (status < 400) connection.inputStream else connection.errorStream
             return Reply(status, stream?.use { it.readBytes().decodeToString() }.orEmpty())
         } catch (e: IOException) {
-            val stranger = generateSequence<Throwable>(e) { it.cause }.any { it is CertificateException }
-            throw DiaryException(DiaryProblem.OTHER, if (stranger) WRONG_SERVER else failure)
+            val stranger = generateSequence<Throwable>(e) { it.cause }.any { it is CertificateException || it is SSLPeerUnverifiedException }
+            throw DiaryException(DiaryProblem.OTHER, when {
+                stranger -> if (trust != null) WRONG_SERVER else UNKNOWN_SERVER
+                failure == OFFLINE && trust == null -> CLOUD_OFFLINE
+                else -> failure
+            })
         } finally {
             connection.disconnect()
         }
@@ -273,8 +282,10 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null)
         /** Sunucu servisi en çok iki kez 60 saniye bekler. */
         const val PHOTO_TIMEOUT = 130_000
         const val OFFLINE = "Sunucuya ulaşılamadı. Bilgisayarda sunucunun çalıştığını ve telefonun aynı ağa bağlı olduğunu kontrol edin."
+        const val CLOUD_OFFLINE = "Sunucuya ulaşılamadı. Adresi ve internet bağlantınızı kontrol edin."
         const val UNEXPECTED = "Sunucu beklenmeyen bir yanıt verdi."
         const val WRONG_SERVER = "Güvenlik kodu bu adresteki sunucuyla uyuşmuyor. Şifreniz gönderilmedi. Adresi ve kodu bilgisayarda yazan ile karşılaştırın."
+        const val UNKNOWN_SERVER = "Bu adresteki sunucunun kimliği doğrulanamadı. Şifreniz gönderilmedi. Evdeki bilgisayara bağlanıyorsanız güvenlik kodunu da yazın."
         fun pathPart(id: String): String = URLEncoder.encode(id, "UTF-8").replace("+", "%20")
     }
 }

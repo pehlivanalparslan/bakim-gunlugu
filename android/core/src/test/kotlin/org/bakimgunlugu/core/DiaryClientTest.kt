@@ -9,8 +9,10 @@ import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.KeyStore
+import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
+import javax.net.ssl.TrustManagerFactory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -134,6 +136,30 @@ class DiaryClientTest {
         assertEquals(emptyList(), requests.toList())
     }
 
+    @Test fun `kod boşsa yalnız güvenilen sertifikaya bağlanır`() {
+        signedInServer()
+        fun signIn(host: String) = DiaryLogin.parse("$host:${server.address.port}", "", null).makeDiary().signIn("gizli")
+        val error = assertFailsWith<DiaryException> { signIn("127.0.0.1") }
+        assertTrue("güvenlik kodunu da yazın" in error.message)
+        assertEquals(emptyList(), requests.toList())
+
+        val usual = HttpsURLConnection.getDefaultSSLSocketFactory()
+        val authority = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+            .apply { init(KeyStore.getInstance("PKCS12").apply { load(null); setCertificateEntry("t", store.getCertificate("t")) }) }
+        HttpsURLConnection.setDefaultSSLSocketFactory(SSLContext.getInstance("TLS").apply { init(null, authority.trustManagers, null) }.socketFactory)
+        try {
+            // Sertifika 127.0.0.1 için yazılmıştır; aynı sunucunun başka adı kabul edilmez.
+            assertTrue("doğrulanamadı" in assertFailsWith<DiaryException> { signIn("localhost") }.message)
+            assertEquals(emptyList(), requests.toList())
+            signIn("127.0.0.1")
+            assertEquals("""POST session {"password":"gizli"}""", requests.last())
+        } finally {
+            HttpsURLConnection.setDefaultSSLSocketFactory(usual)
+        }
+        server.stop(0)
+        assertTrue("internet bağlantınızı" in assertFailsWith<DiaryException> { signIn("127.0.0.1") }.message)
+    }
+
     @Test fun `hatalar anlaşılır iletiye çevrilir`() {
         val diary = DiaryClient("https://$address", code)
         fun failure(status: Int, body: String, call: (Diary) -> Unit): DiaryException {
@@ -159,14 +185,15 @@ class DiaryClientTest {
         listOf("", "http://192.168.1.20", "a b", "ad@192.168.1.20", "192.168.1.20/yol").forEach {
             assertFailsWith<DiaryException>(it) { DiaryLogin.parse(it, code, null) }
         }
-        listOf("", "ABCD", code + "A", "1".repeat(16)).forEach { assertFailsWith<DiaryException>(it) { DiaryLogin.parse(address, it, null) } }
+        assertEquals(DiaryLogin("gunluk.example.com:443", ""), DiaryLogin.parse("https://gunluk.example.com", " ", null))
+        listOf("ABCD", code + "A", "1".repeat(16)).forEach { assertFailsWith<DiaryException>(it) { DiaryLogin.parse(address, it, null) } }
     }
 
     private fun certificate(folder: Path): KeyStore {
         val file = folder.resolve("t.p12")
         val keytool = ProcessBuilder(
             Path.of(System.getProperty("java.home"), "bin", "keytool").toString(), "-genkeypair", "-alias", "t", "-keyalg", "EC",
-            "-groupname", "secp256r1", "-dname", "CN=deneme", "-storetype", "PKCS12", "-keystore", "$file", "-storepass", "deneme-sifre",
+            "-groupname", "secp256r1", "-dname", "CN=deneme", "-ext", "SAN=ip:127.0.0.1", "-storetype", "PKCS12", "-keystore", "$file", "-storepass", "deneme-sifre",
         ).redirectErrorStream(true).start()
         val output = keytool.inputStream.readBytes().decodeToString()
         check(keytool.waitFor() == 0) { output }
