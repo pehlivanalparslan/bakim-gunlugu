@@ -43,6 +43,9 @@ internal object Icons {
     val lab = icon("M8 3h8M9.5 3v14.5a2.5 2.5 0 0 0 5 0V3M9.5 12h5")
     val note = icon("M5 4h14v16H5zM8.5 9h7M8.5 13h7M8.5 17h4")
 
+    val mic = icon("M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 0 0-7 0v5A3.5 3.5 0 0 0 12 15zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3")
+    val settings = icon("M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM9 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z")
+
     private fun icon(path: String, width: Float = 1.8f) = ImageVector.Builder(
         defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
     ).addPath(

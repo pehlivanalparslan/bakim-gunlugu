@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { formatDateTime } from '../format';
 import { Icon } from '../Icon';
 import { tr } from '../i18n';
+import { SettingsButton } from '../Settings';
 import { Account } from './Account';
 import { fetchState, type Space, type State } from './api';
 import { Chat } from './Chat';
@@ -30,6 +31,7 @@ export function Community() {
 
   return (
     <>
+      <div className="tools"><SettingsButton /></div>
       {me && (
         <nav className="sections" aria-label={tr('Bölümler')}><div className="segments">
           {tabs.map(([key, label]) => <button key={key} aria-current={tab === key ? 'page' : undefined} onClick={() => setTab(key)}>{label}</button>)}

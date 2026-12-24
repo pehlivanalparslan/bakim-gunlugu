@@ -6,6 +6,7 @@ import { formatDateTime, formatNumber, formatTime, formatUnits, parseNumber, tur
 import { Icon } from './Icon';
 import { actOnTask, createTask, fetchTasks, readTask, type ActionInput, type Task, type TaskInput, type TaskKind, type TasksView } from './shareApi';
 import { useAutoRefresh } from './useAutoRefresh';
+import { append, Dictate } from './VoiceSheet';
 
 const KINDS: [TaskKind, string][] = [['insulin', 'İnsülin'], ['longInsulin', 'Uzun etkili insülin'], ['glucose', 'Şeker'], ['meal', 'Öğün'], ['other', 'Diğer']];
 const OUTCOMES = [['done', 'Yapıldı'], ['partial', 'Kısmen'], ['notDone', 'Yapılmadı']] as const;
@@ -171,6 +172,7 @@ function NewTask({ view, personal, onClose, onDone }: { view: TasksView; persona
           <label>Saat (isteğe bağlı)<input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
         </div>
         <label>Not (isteğe bağlı)<textarea value={note} maxLength={300} rows={3} onChange={(e) => setNote(e.target.value)} /></label>
+        <Dictate onText={(said) => setNote((old) => append(old, said, 300))} />
         <fieldset>
           <legend>Kim görecek?</legend>
           {view.people.map((p) => (
@@ -228,6 +230,7 @@ function Report({ task, now, onClose, onDone }: { task: Task; now: string; onClo
         )}
         {correcting && <label>Neden düzeltiyorsunuz?<input value={reason} required maxLength={300} onChange={(e) => setReason(e.target.value)} /></label>}
         <label>Not (isteğe bağlı)<textarea value={note} maxLength={300} rows={3} onChange={(e) => setNote(e.target.value)} /></label>
+        <Dictate onText={(said) => setNote((old) => append(old, said, 300))} />
         <p className="meta">Görecekler: {task.audience.join(', ')}.{isInsulin(task.kind) && ' Bildirim insülin toplamını değiştirmez; toplama yalnız cihaz kaydı veya günlüğe eklenen doz girer.'}{correcting && ' İlk bildirim geçmişte kalır.'}</p>
         {error && <p role="alert" className="banner">{error}</p>}
         <button type="submit" className="primary" disabled={busy}>Bildir</button>

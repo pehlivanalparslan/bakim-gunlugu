@@ -22,4 +22,28 @@
     <color name="range_low">#D9534F</color>
     <color name="range_high">#BE8A10</color>
     <color name="range_very_high">#F2CC60</color>
+    <!-- Yüksek karşıtlık; design/tokens.json içindeki highContrast. -->
+    <color name="background_high">#000000</color>
+    <color name="surface_high">#0B1418</color>
+    <color name="text_high">#FFFFFF</color>
+    <color name="text_muted_high">#D5E0E5</color>
+    <color name="line_high">#8FA3AE</color>
+    <color name="accent_high">#8FE6F2</color>
+    <color name="on_accent_high">#00161B</color>
+    <color name="accent_soft_high">#17343D</color>
+    <color name="glucose_high">#6FD8E6</color>
+    <color name="glucose_band_high">#10303A</color>
+    <color name="insulin_high">#C4B7FF</color>
+    <color name="insulin_basal_high">#9A86F0</color>
+    <color name="insulin_soft_high">#2A2548</color>
+    <color name="meal_high">#FFB45E</color>
+    <color name="meal_soft_high">#3B2A15</color>
+    <color name="notice_background_high">#2B2000</color>
+    <color name="notice_text_high">#FFE9AE</color>
+    <color name="segment_track_high">#0B1418</color>
+    <color name="segment_selected_high">#33505E</color>
+    <color name="range_very_low_high">#FFC9C2</color>
+    <color name="range_low_high">#FF8A85</color>
+    <color name="range_high_high">#FFCB4D</color>
+    <color name="range_very_high_high">#FFE9A0</color>
 </resources>

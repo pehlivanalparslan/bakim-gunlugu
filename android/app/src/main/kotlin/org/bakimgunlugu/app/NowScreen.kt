@@ -207,7 +207,7 @@ internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
 }
 
 @Composable
-private fun State(advice: NowAdvice) = Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(CardShape).background(Tint.surface)) {
+private fun State(advice: NowAdvice) = Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(CardShape).background(Tint.surface).outlined(CardShape)) {
     val color = when (advice.level) {
         "VERY_LOW" -> Tint.rangeVeryLow
         "LOW", "FALLING" -> Tint.rangeLow

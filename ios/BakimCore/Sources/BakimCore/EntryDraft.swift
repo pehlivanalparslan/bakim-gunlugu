@@ -19,7 +19,7 @@ public func shiftTime(_ day: String, _ time: String, minutes: Int, now: Date) ->
 }
 
 /// "+" menüsündeki kayıt türleri. Öğün, şeker ve insülin günlüğün formunda, ötekiler Bakım bölümünün formlarında açılır.
-public enum AddKind: CaseIterable, Sendable {
+public enum AddKind: String, CaseIterable, Sendable {
     case meal, fingerstick, insulin, exercise, hypo, ketone, medicine, change, sleep, weight, pressure, hba1c, note
 
     public var title: String {
@@ -167,6 +167,11 @@ public struct EntryDraft: Equatable, Identifiable, Sendable {
         guard text != carbs else { return }
         carbs = text
         if !testEstimate { estimate = nil }
+    }
+
+    mutating func clearEstimate() {
+        estimate = nil
+        testEstimate = false
     }
 
     /// Eksik veya hatalıysa InvalidEntry fırlatır. Değer sınırlarını sunucu denetler.

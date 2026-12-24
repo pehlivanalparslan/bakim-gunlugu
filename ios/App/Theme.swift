@@ -3,37 +3,65 @@ import SwiftUI
 // Renk, boyut ve kurallar design/tokens.json ile aynıdır; web ve Android aynı adları kullanır.
 
 enum Palette {
-    static let background = color(0xEBF0F3, 0x0A1419)
-    static let surface = color(0xFFFFFF, 0x14222A)
-    static let text = color(0x0E212C, 0xEAF1F4)
-    static let textMuted = color(0x4E616D, 0x9FB2BC)
-    static let line = color(0xD3DCE2, 0x2A3C46)
-    static let accent = color(0x00647A, 0x5FCBDB)
-    static let onAccent = color(0xFFFFFF, 0x05222A)
-    static let accentSoft = color(0xE1EDF0, 0x17343D)
-    static let glucose = color(0x007A94, 0x35A9BA)
-    static let glucoseBand = color(0xDDECEF, 0x10303A)
-    static let insulin = color(0x6A4BC4, 0x9A86F0)
-    static let insulinBasal = color(0xA08CE0, 0x6A57B8)
-    static let insulinSoft = color(0xECE7FA, 0x2A2548)
-    static let meal = color(0xC26A00, 0xD08327)
-    static let mealSoft = color(0xFBEBD8, 0x3B2A15)
-    static let noticeBackground = color(0xFFF0CC, 0x3A2D0E)
-    static let noticeText = color(0x664200, 0xF6D78D)
-    static let rangeVeryLow = color(0x8C1D18, 0xFFA79E)
-    static let rangeLow = color(0xD64545, 0xD9534F)
-    static let rangeHigh = color(0xC99700, 0xBE8A10)
-    static let rangeVeryHigh = color(0x8A5A00, 0xF2CC60)
-    static let segmentTrack = color(0xD3DCE2, 0x14222A)
-    static let segmentSelected = color(0xFFFFFF, 0x33505E)
+    static let background = color(0xEBF0F3, 0x0A1419, high: 0xFFFFFF, 0x000000)
+    static let surface = color(0xFFFFFF, 0x14222A, high: 0xFFFFFF, 0x0B1418)
+    static let text = color(0x0E212C, 0xEAF1F4, high: 0x000000, 0xFFFFFF)
+    static let textMuted = color(0x4E616D, 0x9FB2BC, high: 0x1F2D35, 0xD5E0E5)
+    static let line = color(0xD3DCE2, 0x2A3C46, high: 0x5C6B75, 0x8FA3AE)
+    static let accent = color(0x00647A, 0x5FCBDB, high: 0x003E4D, 0x8FE6F2)
+    static let onAccent = color(0xFFFFFF, 0x05222A, high: 0xFFFFFF, 0x00161B)
+    static let accentSoft = color(0xE1EDF0, 0x17343D, high: 0xD6E9EE, 0x17343D)
+    static let glucose = color(0x007A94, 0x35A9BA, high: 0x00566A, 0x6FD8E6)
+    static let glucoseBand = color(0xDDECEF, 0x10303A, high: 0xCFE6EB, 0x10303A)
+    static let insulin = color(0x6A4BC4, 0x9A86F0, high: 0x3F2299, 0xC4B7FF)
+    static let insulinBasal = color(0xA08CE0, 0x6A57B8, high: 0x6A4BC4, 0x9A86F0)
+    static let insulinSoft = color(0xECE7FA, 0x2A2548, high: 0xE3DBFA, 0x2A2548)
+    static let meal = color(0xC26A00, 0xD08327, high: 0x7A4000, 0xFFB45E)
+    static let mealSoft = color(0xFBEBD8, 0x3B2A15, high: 0xFBE3C6, 0x3B2A15)
+    static let noticeBackground = color(0xFFF0CC, 0x3A2D0E, high: 0xFFF0CC, 0x2B2000)
+    static let noticeText = color(0x664200, 0xF6D78D, high: 0x3D2700, 0xFFE9AE)
+    static let rangeVeryLow = color(0x8C1D18, 0xFFA79E, high: 0x5E0F0B, 0xFFC9C2)
+    static let rangeLow = color(0xD64545, 0xD9534F, high: 0xA81F1F, 0xFF8A85)
+    static let rangeHigh = color(0xC99700, 0xBE8A10, high: 0x7A5B00, 0xFFCB4D)
+    static let rangeVeryHigh = color(0x8A5A00, 0xF2CC60, high: 0x553700, 0xFFE9A0)
+    static let segmentTrack = color(0xD3DCE2, 0x14222A, high: 0xC3CED5, 0x0B1418)
+    static let segmentSelected = color(0xFFFFFF, 0x33505E, high: 0xFFFFFF, 0x33505E)
 
-    private static func color(_ light: UInt32, _ dark: UInt32) -> Color {
+    /// `high`, telefonun "Kontrastı Artır" ayarında veya uygulamanın "Yüksek karşıtlık" seçiminde kullanılır.
+    private static func color(_ light: UInt32, _ dark: UInt32, high highLight: UInt32, _ highDark: UInt32) -> Color {
         Color(uiColor: UIColor { traits in
-            let hex = traits.userInterfaceStyle == .dark ? dark : light
+            let high = traits.accessibilityContrast == .high
+            let hex = traits.userInterfaceStyle == .dark ? (high ? highDark : dark) : (high ? highLight : light)
             return UIColor(red: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
                            blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
         })
     }
+}
+
+extension EnvironmentValues {
+    @Entry var bigButtons = false
+}
+
+/// Yüksek karşıtlıkta zemin ve kart aynı renktedir; kartı çizgi ayırır.
+private struct Outline: ViewModifier {
+    let radius: CGFloat
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if contrast == .increased {
+                RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Palette.line).allowsHitTesting(false)
+            }
+        }
+    }
+}
+
+/// "Büyük düğmeler" açıkken dokunulan yerin yüksekliği artar.
+private struct Tall: ViewModifier {
+    let usual: CGFloat
+    @Environment(\.bigButtons) private var big
+
+    func body(content: Content) -> some View { content.frame(minHeight: big ? usual + 14 : usual) }
 }
 
 struct TypeStyle {
@@ -66,11 +94,14 @@ private struct TypeModifier: ViewModifier {
 
 extension View {
     func type(_ style: TypeStyle) -> some View { modifier(TypeModifier(style: style)) }
+    func outlined(_ radius: CGFloat) -> some View { modifier(Outline(radius: radius)) }
+    func tall(_ usual: CGFloat) -> some View { modifier(Tall(usual: usual)) }
 
     func card() -> some View {
         padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .outlined(22)
     }
 
     /// Alt alta satırlardan oluşan kart; ilk satırın üst çizgisi kartın dışında kalır.
@@ -79,6 +110,7 @@ extension View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.surface)
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .outlined(22)
     }
 
     func rowLine() -> some View {
@@ -114,13 +146,14 @@ struct SquareButton: View {
     let label: String
     let action: () -> Void
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.bigButtons) private var big
 
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: big ? 23 : 17, weight: .semibold))
                 .foregroundStyle(enabled ? Palette.text : Palette.line)
-                .frame(width: 44, height: 44)
+                .frame(width: big ? 58 : 44, height: big ? 58 : 44)
                 .background(enabled ? Palette.surface : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay {
                     if enabled { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.line) }
@@ -158,7 +191,8 @@ struct PrimaryButtonStyle: ButtonStyle {
             .multilineTextAlignment(.center)
             .foregroundStyle(enabled ? Palette.onAccent : Palette.textMuted)
             .padding(.horizontal, 20)
-            .frame(maxWidth: .infinity, minHeight: 56)
+            .frame(maxWidth: .infinity)
+            .tall(56)
             .background(enabled ? Palette.accent : Palette.line, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .opacity(configuration.isPressed ? 0.8 : 1)
     }
@@ -171,7 +205,8 @@ struct SecondaryButtonStyle: ButtonStyle {
             .multilineTextAlignment(.center)
             .foregroundStyle(Palette.text)
             .padding(.horizontal, 20)
-            .frame(maxWidth: .infinity, minHeight: 52)
+            .frame(maxWidth: .infinity)
+            .tall(52)
             .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Palette.textMuted) }
             .contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.6 : 1)
@@ -315,7 +350,8 @@ struct Segments<Value: Hashable>: View {
                         .multilineTextAlignment(.center)
                         .foregroundStyle(Palette.text)
                         .padding(.horizontal, 4)
-                        .frame(maxWidth: .infinity, minHeight: 46)
+                        .frame(maxWidth: .infinity)
+                        .tall(46)
                         .background(on ? Palette.segmentSelected : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .contentShape(Rectangle())
                 }
@@ -342,7 +378,7 @@ struct InputField<Field: View>: View {
             field
                 .type(TypeStyle(size: 17))
                 .padding(.horizontal, 14)
-                .frame(minHeight: 52)
+                .tall(52)
                 .background(Palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)

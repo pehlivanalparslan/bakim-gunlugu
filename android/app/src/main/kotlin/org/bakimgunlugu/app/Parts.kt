@@ -76,12 +76,16 @@ internal fun largeText() = LocalDensity.current.fontScale >= 1.5f
 /** Beyaz (koyu temada koyu gri) kart. */
 @Composable
 internal fun Panel(modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(16.dp), content: @Composable ColumnScope.() -> Unit) =
-    Column(modifier.fillMaxWidth().clip(CardShape).background(Tint.surface).padding(padding), content = content)
+    Column(modifier.fillMaxWidth().clip(CardShape).background(Tint.surface).outlined(CardShape).padding(padding), content = content)
+
+/** Yüksek karşıtlıkta zemin ve kart aynı renktedir; kartı çizgi ayırır. */
+@Composable
+internal fun Modifier.outlined(shape: Shape) = if (LocalHighContrast.current) border(1.dp, Tint.line, shape) else this
 
 /** Eksik, eski veya olası kopya veri ile hata uyarısı. Ekran okuyucu görününce okur. */
 @Composable
 internal fun Notice(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) = Row(
-    modifier.fillMaxWidth().clip(ControlShape).background(Tint.noticeBackground)
+    modifier.fillMaxWidth().clip(ControlShape).background(Tint.noticeBackground).outlined(ControlShape)
         .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         .padding(horizontal = 16.dp, vertical = 14.dp),
     horizontalArrangement = gap, verticalAlignment = if (onClick != null) Alignment.CenterVertically else Alignment.Top,
@@ -102,20 +106,20 @@ internal fun Problem(message: String?, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun SquareButton(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) = IconButton(
-    onClick, Modifier.size(48.dp).padding(2.dp).then(
+    onClick, Modifier.size(tall(48)).padding(2.dp).then(
         if (enabled) Modifier.clip(ControlShape).background(Tint.surface).border(1.dp, Tint.line, ControlShape) else Modifier,
     ), enabled,
-) { Icon(icon, label, Modifier.size(20.dp), if (enabled) Tint.text else Tint.line) }
+) { Icon(icon, label, Modifier.size(if (Ease.now.big) 26.dp else 20.dp), if (enabled) Tint.text else Tint.line) }
 
 @Composable
 internal fun MainButton(label: String, enabled: Boolean = true, onClick: () -> Unit) = Button(
-    onClick, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled, ButtonShape,
+    onClick, Modifier.fillMaxWidth().heightIn(min = tall(56)), enabled, ButtonShape,
     ButtonDefaults.buttonColors(disabledContainerColor = Tint.line, disabledContentColor = Tint.muted),
 ) { Text(label, style = Type.section, textAlign = TextAlign.Center) }
 
 @Composable
 internal fun SecondButton(label: String, enabled: Boolean = true, onClick: () -> Unit) = OutlinedButton(
-    onClick, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled, ButtonShape,
+    onClick, Modifier.fillMaxWidth().heightIn(min = tall(52)), enabled, ButtonShape,
     ButtonDefaults.outlinedButtonColors(contentColor = Tint.text, disabledContentColor = Tint.muted),
     border = BorderStroke(1.dp, if (enabled) Tint.muted else Tint.line),
 ) { Text(label, style = Type.bodyStrong, textAlign = TextAlign.Center) }
@@ -142,8 +146,8 @@ internal fun <T> Choice(
             else -> Tint.surface to Tint.text
         }
         Box(
-            Modifier.weight(1f).fillMaxRowHeight().clip(ControlShape).background(back)
-                .selectable(on, enabled, Role.RadioButton) { onSelect(it) }.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.weight(1f).fillMaxRowHeight().clip(ControlShape).background(back).then(if (on || !track) Modifier.outlined(ControlShape) else Modifier)
+                .selectable(on, enabled, Role.RadioButton) { onSelect(it) }.heightIn(min = tall(48)).padding(horizontal = 12.dp, vertical = 8.dp),
             Alignment.Center,
         ) { Text(title(it), color = front, style = Type.label.copy(lineHeight = 19.sp), textAlign = TextAlign.Center) }
     }
@@ -156,8 +160,8 @@ internal fun <T> Chips(options: List<T>, chosen: (T) -> Boolean, title: (T) -> S
         options.forEach {
             val on = chosen(it)
             Box(
-                Modifier.clip(ControlShape).background(if (on) Tint.text else Tint.surface).selectable(on, enabled, Role.Button) { onPick(it) }
-                    .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+                Modifier.clip(ControlShape).background(if (on) Tint.text else Tint.surface).outlined(ControlShape).selectable(on, enabled, Role.Button) { onPick(it) }
+                    .heightIn(min = tall(48)).padding(horizontal = 14.dp, vertical = 8.dp),
                 Alignment.Center,
             ) { Text(title(it), color = if (on) Tint.background else Tint.text, style = Type.label) }
         }
@@ -171,7 +175,7 @@ internal fun Field(
     // Etiketi giriş alanının kendisi okur; iki kez okunmasın.
     Text(label, Modifier.semantics { hideFromAccessibility() }, style = Type.label)
     OutlinedTextField(
-        value, onChange, Modifier.fillMaxWidth().semantics { contentDescription = label }, enabled,
+        value, onChange, Modifier.fillMaxWidth().heightIn(min = tall(56)).semantics { contentDescription = label }, enabled,
         textStyle = Type.section.copy(fontWeight = null), singleLine = true, shape = ControlShape,
         placeholder = hint?.let { { Text(it, color = Tint.muted, style = Type.section.copy(fontWeight = null)) } },
         colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Tint.surface, unfocusedContainerColor = Tint.surface, disabledContainerColor = Tint.surface),
@@ -196,7 +200,7 @@ private val Square = CornerSize(0.dp)
 /** Bağlı kaynak veya günlük; dokununca ayarına gider. */
 @Composable
 internal fun LinkCard(title: String, note: String, onClick: () -> Unit) = Row(
-    Modifier.fillMaxWidth().clip(ButtonShape).background(Tint.surface).clickable(role = Role.Button, onClick = onClick)
+    Modifier.fillMaxWidth().clip(ButtonShape).background(Tint.surface).outlined(ButtonShape).clickable(role = Role.Button, onClick = onClick)
         .heightIn(min = 68.dp).padding(horizontal = 16.dp, vertical = 12.dp),
     Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
 ) {

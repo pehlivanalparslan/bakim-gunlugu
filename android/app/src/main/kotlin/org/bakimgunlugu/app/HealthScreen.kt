@@ -196,7 +196,7 @@ private fun DocumentForm(model: HealthViewModel, view: HealthView, draft: Docume
         DateField("Geçerlilik bitişi", draft.validUntil, view.today, enabled, context) { model.change(draft.copy(validUntil = it)) }
         Small("Süresiz belgede bitişi boş bırakın.")
         Field("Kurum", draft.institution, enabled, KeyboardType.Text, KeyboardCapitalization.Words) { model.change(draft.copy(institution = it.take(100))) }
-        Field("Not", draft.notes, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { model.change(draft.copy(notes = it.take(500))) }
+        NoteField("Not", draft.notes, enabled, 500) { model.change(draft.copy(notes = it)) }
         if (draft.editing) SecondButton("Belgeyi sil", enabled) { asking = true }
     }
     if (asking) Confirm("Belge silinsin mi?", "Belge ve bütün dosyaları kalıcı olarak silinir ve geri alınamaz.", { asking = false }, model::delete)

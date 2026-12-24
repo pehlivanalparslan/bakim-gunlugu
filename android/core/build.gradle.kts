@@ -24,4 +24,5 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
     inputs.dir(rootProject.file("../contract/expected"))
+    inputs.file(rootProject.file("../contract/voice-cases.json"))
 }

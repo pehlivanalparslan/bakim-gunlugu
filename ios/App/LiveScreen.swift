@@ -176,6 +176,7 @@ struct LiveScreen: View {
             .padding(.horizontal, 16)
             .frame(minHeight: 68)
             .background(Palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .outlined(18)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

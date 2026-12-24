@@ -177,12 +177,15 @@ struct TaskSheet: View {
     private func hint(_ text: String) -> some View { Text(text).type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 8) }
 
     private func field(_ label: String, _ text: Binding<String>, _ keyboard: UIKeyboardType = .default, limit: Int = 300) -> some View {
-        InputField(label: label, focused: focus == label) {
-            TextField(label, text: Binding { text.wrappedValue } set: { text.wrappedValue = String($0.prefix(limit)) }, prompt: Text(verbatim: ""))
-                .accessibilityLabel(label)
-                .keyboardType(keyboard)
-                .submitLabel(.done)
-                .focused($focus, equals: label)
+        VStack(alignment: .leading, spacing: 8) {
+            InputField(label: label, focused: focus == label) {
+                TextField(label, text: Binding { text.wrappedValue } set: { text.wrappedValue = String($0.prefix(limit)) }, prompt: Text(verbatim: ""))
+                    .accessibilityLabel(label)
+                    .keyboardType(keyboard)
+                    .submitLabel(.done)
+                    .focused($focus, equals: label)
+            }
+            if limit == 300, keyboard == .default { DictateNote(text: text, limit: limit) }
         }
     }
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { tr } from '../i18n';
+import { append, Dictate } from '../VoiceSheet';
 import { fetchChat, say, type Me, type Space } from './api';
 import { Failed, post, PostBody, useLoad, useWriter } from './parts';
 
@@ -29,6 +30,7 @@ export function Chat({ me, space, onSignedOut }: { me: Me; space: Space; onSigne
           {data.open && !me.suspendedUntil && (
             <form className="panel" onSubmit={writer.onSubmit}>
               <label>{tr('İletiniz')}<input value={body} required maxLength={500} autoComplete="off" onChange={(e) => setBody(e.target.value)} /></label>
+        <Dictate onText={(said) => setBody((old) => append(old, said, 500))} />
               {writer.alerts}
               {!writer.urgent && <button type="submit" className="primary" disabled={writer.busy}>{tr('Gönder')}</button>}
             </form>

@@ -111,7 +111,7 @@ private fun List(model: TaskViewModel, view: TasksView) {
 @Composable
 private fun TaskCard(model: TaskViewModel, task: CareTask) {
     val open = model.expanded == task.id
-    Column(Modifier.fillMaxWidth().clip(CardShape).background(Tint.surface)) {
+    Column(Modifier.fillMaxWidth().clip(CardShape).background(Tint.surface).outlined(CardShape)) {
         Row(
             Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Kapat" else "Aç", role = Role.Button) { model.expand(task) }
                 .semantics { stateDescription = if (open) "Ayrıntı açık" else "Ayrıntı kapalı" }
@@ -214,7 +214,7 @@ private fun NewTask(model: TaskViewModel, view: TasksView, draft: TaskDraft, mod
         }
         WhenFields(draft.date, draft.time, enabled, { model.change(draft.copy(date = it)) }) { model.change(draft.copy(time = it)) }
         if (draft.time == null) Small("Saat isteğe bağlıdır.") else SecondButton("Saati kaldır", enabled) { model.change(draft.copy(time = null)) }
-        Field("Not (isteğe bağlı)", draft.note, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { model.change(draft.copy(note = it.take(300))) }
+        NoteField("Not (isteğe bağlı)", draft.note, enabled, 300) { model.change(draft.copy(note = it)) }
         Column {
             Heading("Kim görecek?", style = Type.label)
             view.people.forEach { p ->
@@ -248,8 +248,8 @@ private fun ReportForm(model: TaskViewModel, form: ReportDraft, modifier: Modifi
             }
             WhenFields(form.date, form.time, enabled, { model.change(form.copy(date = it)) }) { model.change(form.copy(time = it)) }
         }
-        if (task.correcting) Field("Neden düzeltiyorsunuz?", form.reason, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { model.change(form.copy(reason = it.take(300))) }
-        Field("Not (isteğe bağlı)", form.note, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { model.change(form.copy(note = it.take(300))) }
+        if (task.correcting) NoteField("Neden düzeltiyorsunuz?", form.reason, enabled, 300) { model.change(form.copy(reason = it)) }
+        NoteField("Not (isteğe bağlı)", form.note, enabled, 300) { model.change(form.copy(note = it)) }
         Small("Görecekler: ${task.audience.joinToString()}." +
             (if (insulin) " Bildirim insülin toplamını değiştirmez; toplama yalnız cihaz kaydı veya günlüğe eklenen doz girer." else "") +
             if (task.correcting) " İlk bildirim geçmişte kalır." else "")
@@ -267,6 +267,6 @@ private fun CancelForm(model: TaskViewModel, form: CancelDraft, modifier: Modifi
         Text(form.task.title, style = Type.bodyStrong)
         if (form.task.taken) Text("${form.task.statusText}; iptal ettiğinizi ayrıca haber verin.")
         Text("Uygulanmış olabilirse sonucu yine de bildirilebilir.")
-        Field("Neden (isteğe bağlı)", form.reason, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { model.change(form.copy(reason = it.take(300))) }
+        NoteField("Neden (isteğe bağlı)", form.reason, enabled, 300) { model.change(form.copy(reason = it)) }
     }
 }

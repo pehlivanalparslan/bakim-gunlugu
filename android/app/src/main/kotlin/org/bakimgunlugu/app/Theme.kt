@@ -3,11 +3,15 @@ package org.bakimgunlugu.app
 import androidx.annotation.ColorRes
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -15,34 +19,34 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
-/** Renkler `res/values/colors.xml` ve `values-night/colors.xml` dosyalarından gelir; telefonun temasını izler. */
+/** Renkler `res/values/colors.xml` ve `values-night/colors.xml` dosyalarından gelir; telefonun temasını izler. Yüksek karşıtlıkta `_high` adlı değerler kullanılır. */
 internal object Tint {
-    val background @Composable get() = color(R.color.background)
-    val surface @Composable get() = color(R.color.surface)
-    val text @Composable get() = color(R.color.text)
-    val muted @Composable get() = color(R.color.text_muted)
-    val line @Composable get() = color(R.color.line)
-    val accent @Composable get() = color(R.color.accent)
-    val onAccent @Composable get() = color(R.color.on_accent)
-    val accentSoft @Composable get() = color(R.color.accent_soft)
-    val glucose @Composable get() = color(R.color.glucose)
-    val glucoseBand @Composable get() = color(R.color.glucose_band)
-    val insulin @Composable get() = color(R.color.insulin)
-    val insulinBasal @Composable get() = color(R.color.insulin_basal)
-    val insulinSoft @Composable get() = color(R.color.insulin_soft)
-    val meal @Composable get() = color(R.color.meal)
-    val mealSoft @Composable get() = color(R.color.meal_soft)
-    val noticeBackground @Composable get() = color(R.color.notice_background)
-    val noticeText @Composable get() = color(R.color.notice_text)
-    val rangeVeryLow @Composable get() = color(R.color.range_very_low)
-    val rangeLow @Composable get() = color(R.color.range_low)
-    val rangeHigh @Composable get() = color(R.color.range_high)
-    val rangeVeryHigh @Composable get() = color(R.color.range_very_high)
-    val segmentTrack @Composable get() = color(R.color.segment_track)
-    val segmentSelected @Composable get() = color(R.color.segment_selected)
+    val background @Composable get() = color(R.color.background, R.color.background_high)
+    val surface @Composable get() = color(R.color.surface, R.color.surface_high)
+    val text @Composable get() = color(R.color.text, R.color.text_high)
+    val muted @Composable get() = color(R.color.text_muted, R.color.text_muted_high)
+    val line @Composable get() = color(R.color.line, R.color.line_high)
+    val accent @Composable get() = color(R.color.accent, R.color.accent_high)
+    val onAccent @Composable get() = color(R.color.on_accent, R.color.on_accent_high)
+    val accentSoft @Composable get() = color(R.color.accent_soft, R.color.accent_soft_high)
+    val glucose @Composable get() = color(R.color.glucose, R.color.glucose_high)
+    val glucoseBand @Composable get() = color(R.color.glucose_band, R.color.glucose_band_high)
+    val insulin @Composable get() = color(R.color.insulin, R.color.insulin_high)
+    val insulinBasal @Composable get() = color(R.color.insulin_basal, R.color.insulin_basal_high)
+    val insulinSoft @Composable get() = color(R.color.insulin_soft, R.color.insulin_soft_high)
+    val meal @Composable get() = color(R.color.meal, R.color.meal_high)
+    val mealSoft @Composable get() = color(R.color.meal_soft, R.color.meal_soft_high)
+    val noticeBackground @Composable get() = color(R.color.notice_background, R.color.notice_background_high)
+    val noticeText @Composable get() = color(R.color.notice_text, R.color.notice_text_high)
+    val rangeVeryLow @Composable get() = color(R.color.range_very_low, R.color.range_very_low_high)
+    val rangeLow @Composable get() = color(R.color.range_low, R.color.range_low_high)
+    val rangeHigh @Composable get() = color(R.color.range_high, R.color.range_high_high)
+    val rangeVeryHigh @Composable get() = color(R.color.range_very_high, R.color.range_very_high_high)
+    val segmentTrack @Composable get() = color(R.color.segment_track, R.color.segment_track_high)
+    val segmentSelected @Composable get() = color(R.color.segment_selected, R.color.segment_selected_high)
 
     @Composable
-    private fun color(@ColorRes id: Int) = colorResource(id)
+    private fun color(@ColorRes id: Int, @ColorRes high: Int) = colorResource(if (LocalHighContrast.current) high else id)
 }
 
 /** Sistemin yazı tipi; rakamlar eşit genişliktedir. */
@@ -78,6 +82,17 @@ internal val IconShape = RoundedCornerShape(11.dp)
 /** Duvar kâğıdından üretilen (Material You) renkler kullanılmaz. */
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    remember { Ease.load(context) }
+    CompositionLocalProvider(
+        LocalHighContrast provides (Ease.now.contrast || systemContrast()),
+        // Küçük görünen denetimlerin dokunma alanı da büyür.
+        LocalMinimumInteractiveComponentSize provides (if (Ease.now.big) 60.dp else 48.dp),
+    ) { Themed(content) }
+}
+
+@Composable
+private fun Themed(content: @Composable () -> Unit) {
     val base = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
     val colors = base.copy(
         primary = Tint.accent, onPrimary = Tint.onAccent, secondary = Tint.accent, onSecondary = Tint.onAccent,

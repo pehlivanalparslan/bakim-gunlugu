@@ -3,6 +3,7 @@ import { Sheet } from '../careParts';
 import { formatDateTime } from '../format';
 import { Icon } from '../Icon';
 import { tr } from '../i18n';
+import { append, Dictate } from '../VoiceSheet';
 import { answer, ask, fetchQuestion, fetchQuestions, type Me, type Post, type Space } from './api';
 import { Failed, post, PostBody, useLoad, useWriter } from './parts';
 
@@ -74,6 +75,7 @@ function Ask({ space, onClose, onDone }: { space: Space; onClose: () => void; on
           </select></label>
         <label>{tr('Başlık')}<input value={title} required maxLength={120} onChange={(e) => setTitle(e.target.value)} /></label>
         <label>{tr('Sorunuz')}<textarea value={body} required rows={5} maxLength={2000} onChange={(e) => setBody(e.target.value)} /></label>
+        <Dictate onText={(said) => setBody((old) => append(old, said, 2000))} />
         {writer.alerts}
         {!writer.urgent && <button type="submit" className="primary" disabled={writer.busy}>{tr('Yayımla')}</button>}
       </form>
@@ -98,6 +100,7 @@ function Question({ id, me, onBack, onSignedOut }: { id: string; me: Me; onBack:
           {data.question.author && !me.suspendedUntil && (
             <form className="panel" onSubmit={writer.onSubmit}>
               <label>{tr('Cevabınız')}<textarea value={body} required rows={3} maxLength={2000} onChange={(e) => setBody(e.target.value)} /></label>
+        <Dictate onText={(said) => setBody((old) => append(old, said, 2000))} />
               {writer.alerts}
               {!writer.urgent && <button type="submit" className="primary" disabled={writer.busy}>{tr('Cevapla')}</button>}
             </form>

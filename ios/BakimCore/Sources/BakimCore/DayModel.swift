@@ -35,8 +35,12 @@ public final class DayModel {
     public private(set) var meal: MealEstimate?
     /// Son 30 günde sık yenenler; öğün formunda önerilir.
     public private(set) var frequent: [FrequentMeal] = []
+    /// Formu dolduran söz ve ondan anlaşılan; elle bir şey değişince kalkar.
+    public private(set) var heard: (text: String, read: String)?
     /// Form gönderiliyor.
     public private(set) var busy = false
+    /// "Şimdi ne yapmalı?" ekranı açık.
+    public var advising = false
     /// Açık formun hatası.
     public private(set) var message: String?
 
@@ -110,6 +114,13 @@ public final class DayModel {
     public func load(_ day: String) {
         clearNotice()
         show(day)
+    }
+
+    /// Ekrandaki günden önceki veya sonraki gün; bugünden sonrası yoktur.
+    public func step(_ days: Int) {
+        guard let view, days < 0 || view.day != view.today else { return }
+        let next = addDays(view.day, days)
+        load(next == view.today ? "today" : next)
     }
 
     public func retry() { show(requested) }
@@ -314,6 +325,38 @@ public final class DayModel {
         if let meals = try? await ask({ try await $0.frequentMeals() }), who == person { frequent = meals }
     }
 
+    /// Söylenen kaydın formu açılamayacaksa nedeni.
+    public func problem(adding said: SpokenEntry) -> String? {
+        if signedOut { return tr("Günlüğe giriş yapılmamış. Önce giriş yapın.") }
+        guard entryTypes.contains(said.type) else { return tr("Bu kayıt türünü ekleme izniniz yok.") }
+        return canAdd && !busy ? nil : tr("Günlük şu an açık değil. Günlük sekmesine bakıp yeniden deneyin.")
+    }
+
+    /// Söylenen kaydın formunu doldurup açar; kaydı kişi ekranda onaylar.
+    public func add(_ said: SpokenEntry, text: String) {
+        guard problem(adding: said) == nil else { return }
+        add(today: true, type: said.type)
+        fill(said, text)
+    }
+
+    /// Açık formu söylenenle doldurur; kayıt oluşturmaz.
+    public func dictate(_ text: String) {
+        guard !busy, draft != nil else { return }
+        heard = nil
+        switch understand(text) {
+        case .entry(let said) where entryTypes.contains(said.type): fill(said, text)
+        case .entry: message = tr("Bu kayıt türünü ekleme izniniz yok.")
+        case .refused(let why): message = why.text
+        default: message = tr("\"{0}\" kayıt olarak anlaşılamadı.", text)
+        }
+    }
+
+    private func fill(_ said: SpokenEntry, _ text: String) {
+        message = nil
+        draft?.fill(said, now: now)
+        heard = (text, said.readBack(now: now))
+    }
+
     public func edit(_ event: CareEvent) {
         guard event.editable == true, may("write"), !busy else { return }
         openDraft(EntryDraft(event))
@@ -322,12 +365,14 @@ public final class DayModel {
     private func openDraft(_ new: EntryDraft) {
         clearNotice()
         message = nil
+        heard = nil
         draft = new
     }
 
     public func change(_ next: EntryDraft) {
         guard !busy, draft?.id == next.id, draft != next else { return }
         message = nil
+        heard = nil
         draft = next
     }
 

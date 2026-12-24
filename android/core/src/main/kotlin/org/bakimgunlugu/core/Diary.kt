@@ -28,6 +28,8 @@ interface Diary : HealthDiary {
     fun deleteEntry(id: String)
     fun setSeparate(id: String, otherId: String, separate: Boolean)
     fun foods(): FoodTable
+    /** Günlükteki kayıtlardan bağımsızdır; sunucu dışarıya kullanıcıyla ilgili bilgi göndermez. */
+    fun news(): NewsView
     /** Fotoğraf sunucuda saklanmaz; gerçek servis bağlıysa oradan servise gider. */
     fun readPhoto(jpeg: ByteArray): PhotoResult
     fun report(days: Int): Report
@@ -246,13 +248,14 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
         if (reply.status != 204) fail(reply, unsure, "Taşınmadı: ")
     }
 
+    override fun news(): NewsView = newer("news")
     override fun sleep(days: Int): SleepReport = newer("sleep-report/$days")
     override fun visit(days: Int): VisitSummary = newer("visit-summary/$days")
     override fun saveSleepHours(hours: SleepHours) = put("sleep-hours", json.encodeToString(SleepHours.serializer(), hours))
 
     private inline fun <reified T> newer(path: String): T {
         val reply = send("GET", path, null, OFFLINE)
-        if (reply.status == 404) throw DiaryException(DiaryProblem.OTHER, "Bilgisayardaki sunucu eski sürüm; bu rapor için güncelleyin.")
+        if (reply.status == 404) throw DiaryException(DiaryProblem.OTHER, "Bilgisayardaki sunucu eski sürüm; bu bölüm için güncelleyin.")
         if (reply.status != 200) fail(reply, UNEXPECTED)
         return decode(reply.body)
     }
