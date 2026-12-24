@@ -172,6 +172,71 @@ class LiveUpdatesTest {
         assertEquals(LiveService::class.java.name, shadowOf(app).nextStartedService.component?.className)
     }
 
+    private fun falling(vararg values: Int) = values.mapIndexed { i, v -> reading((values.size - 1 - i) * 5L, v) }
+    private val glucoseAlert get() = notification(GLUCOSE_ALERT_ID)
+
+    @Test fun `düşerken ve düşükken uyarır, düzelince bildirimi kaldırır`() {
+        reply = { falling(120, 110, 100) }
+        turnOn(reading(6, 110))
+        Alerts.setOn(app, true)
+        val service = run()
+        assertEquals("Şeker düşüyor: 100 mg/dL", glucoseAlert!!.title)
+        val channel = app.getSystemService(NotificationManager::class.java).getNotificationChannel(glucoseAlert!!.channelId)
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
+        assertEquals(android.media.AudioAttributes.USAGE_ALARM, channel.audioAttributes.usage)
+
+        fun next(vararg values: Int) {
+            store.save(SavedSource(login, last = reading(6)))
+            reply = { falling(*values) }
+            AlarmReceiver().onReceive(app, Intent())
+        }
+        next(100, 85, 65)
+        assertEquals("Şeker düşük: 65 mg/dL", glucoseAlert!!.title)
+        val first = glucoseAlert
+        // Aynı durum 15 dakika dolmadan yeniden çalmaz.
+        next(85, 65, 64)
+        assertTrue(first === glucoseAlert)
+
+        // Susturulan düşük sessiz kalır, çok düşük beklemez.
+        glucoseAlert!!.actions.single().actionIntent.send()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertNull(glucoseAlert)
+        next(65, 64, 63)
+        assertNull(glucoseAlert)
+        next(64, 60, 50)
+        assertEquals("Çok düşük: 50 mg/dL", glucoseAlert!!.title)
+        next(80, 100, 115)
+        assertNull(glucoseAlert)
+        service.destroy()
+    }
+
+    @Test fun `veri kesilince uyarır, kapalıyken uyarmaz`() {
+        reply = { throw SourceException(SourceError.OFFLINE) }
+        turnOn(reading(31))
+        val service = run()
+        assertNull(notification(DATA_ALERT_ID))
+        Alerts.setOn(app, true)
+        AlarmReceiver().onReceive(app, Intent())
+        assertEquals("31 dakikadır veri yok", notification(DATA_ALERT_ID)!!.title)
+        store.save(SavedSource(login, last = reading(31, 60)))
+        LiveUpdates.setOn(app, false)
+        assertFalse(Alerts.isOn(app))
+        assertNull(notification(DATA_ALERT_ID))
+        service.destroy()
+    }
+
+    @Test fun `giriş reddedilince uyarıların durduğunu söyler, deneme susturma sunmaz`() {
+        reply = { throw SourceException(SourceError.BAD_LOGIN) }
+        turnOn(reading(8))
+        Alerts.setOn(app, true)
+        val service = run()
+        assertEquals("Uyarılar çalışmıyor", notification(DATA_ALERT_ID)!!.title)
+        Alerts.test(app)
+        assertEquals("Deneme uyarısı", glucoseAlert!!.title)
+        assertNull(glucoseAlert!!.actions)
+        service.destroy()
+    }
+
     private fun widget(saved: SavedSource?, on: Boolean = true) = widgetViews(app, saved, on, Instant.now()).apply(app, FrameLayout(app))
     private fun View.text(id: Int) = findViewById<TextView>(id).let { if (it.visibility == View.VISIBLE) it.text.toString() else null }
 

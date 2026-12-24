@@ -121,10 +121,10 @@ private fun Live(model: LiveViewModel, login: SourceLogin, export: GlucoseExport
         if (model.readings.isNotEmpty()) LiveChart(model.readings, now, login.vendor.historyHours)
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 24.dp), Arrangement.spacedBy(14.dp)) {
             if (model.readsInsulin) InsulinSummary(model, login.vendor, now)
-            LiveUpdatesCard()
+            LiveUpdatesCards()
             ExportCard(export)
             LinkCard(listOfNotNull(login.vendor.title, login.person).joinToString(" · "), "Kaynağı değiştir veya bağlantıyı kes", model::openSignIn)
-            Small("Alarm vermez. Sensörün kendi uygulamasını ve takip uygulamasını açık tutun; tedavi kararı için oradaki değere bakın.",
+            Small("Sensörün kendi alarmının yerine geçmez. Sensörün kendi uygulamasını ve takip uygulamasını açık tutun; tedavi kararı için oradaki değere bakın.",
                 Modifier.padding(horizontal = 4.dp))
         }
     }
