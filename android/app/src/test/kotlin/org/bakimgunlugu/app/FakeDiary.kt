@@ -18,6 +18,15 @@ import org.bakimgunlugu.core.PhotoResult
 import org.bakimgunlugu.core.PumpEvents
 import org.bakimgunlugu.core.Report
 import org.bakimgunlugu.core.Target
+import org.bakimgunlugu.core.AccessHistory
+import org.bakimgunlugu.core.Invite
+import org.bakimgunlugu.core.Me
+import org.bakimgunlugu.core.MemberInput
+import org.bakimgunlugu.core.MembersView
+import org.bakimgunlugu.core.SharePreview
+import org.bakimgunlugu.core.TaskAction
+import org.bakimgunlugu.core.TaskInput
+import org.bakimgunlugu.core.TasksView
 import org.bakimgunlugu.core.parseDay
 
 /** Testin kullanmadığı çağrı gelirse test düşer. */
@@ -42,6 +51,20 @@ open class FakeDiary : Diary {
     override fun saveCard(card: CareCard): Unit = error("beklenmeyen çağrı")
     override fun checkExercise(check: ExerciseCheck): CareAdvice = error("beklenmeyen çağrı")
     override fun savePumpEvents(events: PumpEvents): Unit = error("beklenmeyen çağrı")
+    override fun join(invite: String, password: String): String = error("beklenmeyen çağrı")
+    /** Örnek kip ve eski sunucu gibi: kısıtlama yok. */
+    override fun me(): Me? = null
+    override fun tasks(): TasksView = TasksView("2026-12-23T14:00:00+03:00", emptyList(), emptyList())
+    override fun createTask(id: String, task: TaskInput): Unit = error("beklenmeyen çağrı")
+    override fun readTask(id: String): Unit = error("beklenmeyen çağrı")
+    override fun actOnTask(id: String, request: String, action: TaskAction): Unit = error("beklenmeyen çağrı")
+    override fun members(): MembersView = error("beklenmeyen çağrı")
+    override fun previewMember(input: MemberInput): SharePreview = error("beklenmeyen çağrı")
+    override fun saveMember(id: String, input: MemberInput): Unit = error("beklenmeyen çağrı")
+    override fun inviteMember(id: String): Invite = error("beklenmeyen çağrı")
+    override fun withdrawMember(id: String): Unit = error("beklenmeyen çağrı")
+    override fun nameOwner(name: String): Unit = error("beklenmeyen çağrı")
+    override fun accessHistory(): AccessHistory = error("beklenmeyen çağrı")
 }
 
 /** Sözleşmenin beklenen çıktısı. */
