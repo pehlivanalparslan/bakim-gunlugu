@@ -1,11 +1,13 @@
 package org.bakimgunlugu.app
 
 import android.graphics.Bitmap
+import android.view.inputmethod.EditorInfo
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import java.io.ByteArrayOutputStream
@@ -139,6 +141,27 @@ class PersonalDiaryTest {
         if (keep) click("Şifreyi bu telefonda sakla")
         click("Bağlan")
         shows("Kişisel günlük, 23 Aralık 18:30 itibarıyla")
+    }
+
+    /** Klavye harfleri ekran çizilmeden art arda gönderebilir; form her harfte yeniden çizilse de yazı eksilmemeli. */
+    @Test fun `hızlı yazılan öğün adında harf kaybolmaz`() {
+        start()
+        connect()
+        compose.add("Öğün")
+        val field = compose.onNode(hasContentDescription("Ne yendi?") and hasSetTextAction())
+        field.performClick()
+        compose.waitForIdle()
+        val view = (field.fetchSemanticsNode().root as ViewRootForTest).view
+        compose.mainClock.autoAdvance = false
+        val keyboard = compose.runOnUiThread { view.onCreateInputConnection(EditorInfo())!! }
+        "Mercimek çorbası".forEachIndexed { i, letter ->
+            compose.runOnUiThread { keyboard.commitText(letter.toString(), 1) }
+            if (i % 3 == 2) compose.mainClock.advanceTimeByFrame()
+        }
+        assertEquals("Mercimek çorbası", compose.runOnUiThread { model!!.draft!!.mealName })
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        field.assert(hasText("Mercimek çorbası"))
     }
 
     @Test fun `bağlanır, öğün, şeker ve insülin ekler`() {
