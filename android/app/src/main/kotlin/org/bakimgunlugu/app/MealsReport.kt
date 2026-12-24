@@ -140,7 +140,7 @@ private fun MealPlot(meal: MealOutcome, target: Target) {
             run.zipWithNext { a, b -> drawLine(glucose, Offset(x(a.minute), y(a.mgDl)), Offset(x(b.minute), y(b.mgDl)), 2.dp.toPx(), StrokeCap.Round) }
         }
         meal.bolus?.takeIf { it.minutesBefore <= BEFORE }?.let { drawCircle(ink, 4.dp.toPx(), Offset(x(-it.minutesBefore), bottom)) }
-        val hours = if (scale <= 1.3f) listOf(60 to tr("1 sa"), 120 to tr("2 sa"), 180 to tr("3 sa"), 240 to "4 sa") else listOf(120 to tr("2 sa"), 240 to "4 sa")
+        val hours = if (scale <= 1.3f) listOf(60 to tr("1 sa"), 120 to tr("2 sa"), 180 to tr("3 sa"), 240 to tr("4 sa")) else listOf(120 to tr("2 sa"), 240 to tr("4 sa"))
         (listOf(0 to tr("öğün")) + hours).forEach { (minute, name) ->
             val text = measurer.measure(name, label)
             drawText(text, topLeft = Offset((x(minute) - text.size.width / 2).coerceIn(0f, size.width - text.size.width), bottom + 6.dp.toPx()))

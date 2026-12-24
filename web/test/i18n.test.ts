@@ -43,8 +43,8 @@ const numbers = (text: string) => (text.replace(/\{[^}]*\}/g, ' ').match(/\d+(?:
 
 afterEach(() => setLanguage('tr'));
 
-/** Eksikleri çevirmek için: EKSIK=/tmp/eksik.json npx vitest run test/i18n.test.ts */
-if (process.env.EKSIK) writeFileSync(process.env.EKSIK, JSON.stringify([...used].sort(), null, 1));
+/** Kullanılan bütün metinleri listelemek için: METINLER=/tmp/metinler.json npx vitest run test/i18n.test.ts */
+if (process.env.METINLER) writeFileSync(process.env.METINLER, JSON.stringify([...used].sort(), null, 1));
 
 test('kaynak okuyucu birleştirilen ve kaçışlı metni tanır', () => {
   expect(keysIn('a', `tr("112'yi " + \n "ara") + tr('Taşı\\'ya bas', 1); str("x"); a.tr("y")`)).toEqual(["112'yi ara", "Taşı'ya bas"]);

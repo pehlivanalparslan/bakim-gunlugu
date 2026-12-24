@@ -53,7 +53,7 @@ object AppLanguage {
     }
 }
 
-/** Ayarlar'ın ilk bölümü. Dillerin adı çevrilmez; kişi kendi dilini her durumda tanır. */
+/** Dil seçimi. Dillerin adı çevrilmez; kişi kendi dilini her durumda tanır. */
 @Composable
 internal fun LanguageSetting() {
     val context = LocalContext.current.applicationContext

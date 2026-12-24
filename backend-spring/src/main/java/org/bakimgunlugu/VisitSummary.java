@@ -102,7 +102,7 @@ record VisitSummary(int days, String from, String to, String now, String name, L
             var changes = records.stream().filter(r -> r.kind().equals("change") && item.equals(r.item())).toList();
             if (changes.size() < 2) return;
             var days = Duration.between(CareRules.instant(changes.getLast().at()), CareRules.instant(changes.getFirst().at())).toMinutes() / 1440.0 / (changes.size() - 1);
-            lines.add(tr("{0}: {1} değişim, ortalama {2} günde bir.", name, changes.size(), number(Report.round(days))));
+            lines.add(tr("{0}: {1} değişim, ortalama {2} günde bir.", trOf(name), changes.size(), number(Report.round(days))));
         });
         var ketones = records.stream().map(CareRecord::ketoneMmolL).filter(Objects::nonNull).toList();
         if (!ketones.isEmpty()) lines.add(tr("{0} keton ölçümü, en yükseği {1} mmol/L.", ketones.size(), number(ketones.stream().max(BigDecimal::compareTo).orElseThrow())));

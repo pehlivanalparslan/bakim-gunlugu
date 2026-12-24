@@ -169,7 +169,7 @@ class Members {
         var status = m.withdrawnAt() != null ? "withdrawn" : !now.isBefore(end) ? "ended"
                 : m.joinedAt() == null ? m.invitedUntil() != null && now.isBefore(CareRules.instant(m.invitedUntil())) ? "invited" : "new"
                 : now.isAfter(end.minus(ENDING)) && m.role() != Role.CARER ? "ending" : "active";
-        return new View(m.id(), m.name(), m.role(), m.role().title, m.permissions(), m.until(), status, m.invitedUntil(), mayEdit(viewer, m));
+        return new View(m.id(), m.name(), m.role(), trOf(m.role().title), m.permissions(), m.until(), status, m.invitedUntil(), mayEdit(viewer, m));
     }
 
     /** Aynı kimlik yeniden gelirse kişi düzeltilir. İzin değişikliği kişinin ilk isteğinde geçerli olur. */

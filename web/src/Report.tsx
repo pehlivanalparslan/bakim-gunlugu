@@ -7,7 +7,7 @@ import { SleepView, VisitView } from './SleepAndVisit';
 import { useWidth } from './useWidth';
 import { language, tr } from './i18n';
 
-const PERIODS = (): [number, string][] => [[7, tr('7 gün')], [14, tr('14 gün')], [30, tr('30 gün')], [90, '3 ay']];
+const PERIODS = (): [number, string][] => [[7, tr('7 gün')], [14, tr('14 gün')], [30, tr('30 gün')], [90, tr('3 ay')]];
 /** Bundan az ölçülen dönemin özeti yanıltabilir. */
 const ENOUGH_COVERAGE = 70;
 const BANDS = (): Record<Band['code'], [string, string]> => ({
@@ -107,12 +107,12 @@ function Content({ report, personal, reload }: { report: Report; personal: boole
               {bands.map((b) => b.percent > 0 && <span key={b.code} className={BANDS()[b.code][0]} style={{ flexGrow: b.percent, flexBasis: 0 }} title={`${BANDS()[b.code][1]}: ${formatPercent(b.percent)}`} />)}
             </div>
             <table>
-              <thead><tr className="meta"><th scope="col">{tr('Aralık')}</th><th scope="col">{tr('Günde ortalama')}</th><th scope="col">{tr('Pay')}</th></tr></thead>
+              <thead><tr className="meta"><th scope="col">{tr('Değer aralığı')}</th><th scope="col">{tr('Günde ortalama')}</th><th scope="col">{tr('Pay')}</th></tr></thead>
               <tbody>
                 {[...bands].reverse().map((b) => (
                   <tr key={b.code} className={BANDS()[b.code][0]}>
                     <th scope="row"><span><strong>{BANDS()[b.code][1]}</strong>{' '}<span className="meta">{limits(b)}</span></span></th>
-                    <td>{perDay(b.percent)}{' '}<span className="meta">toplam {formatDuration(b.minutes < 60 ? b.minutes : Math.round(b.minutes / 60) * 60)}</span></td>
+                    <td>{perDay(b.percent)}{' '}<span className="meta">{tr('toplam {0}', formatDuration(b.minutes < 60 ? b.minutes : Math.round(b.minutes / 60) * 60))}</span></td>
                     <td><strong>{formatPercent(b.percent)}</strong></td>
                   </tr>
                 ))}

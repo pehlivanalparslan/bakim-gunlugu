@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { choices, language, setLanguage, tr } from './i18n';
 
-/** Ayarlar penceresindeki dil seçimi. Dil adları çevrilmez; kişi kendi dilini her durumda tanır. */
+/** Dil seçimi. Dil adları çevrilmez; kişi kendi dilini her durumda tanır. */
 export function LanguageSetting() {
   const [failed, setFailed] = useState(false);
   const choose = (code: string) => { setFailed(false); setLanguage(code).catch(() => setFailed(true)); };

@@ -2,7 +2,7 @@ import BakimCore
 import SwiftUI
 import WidgetKit
 
-/// Ayarlar'ın ilk bölümü. Dillerin adı çevrilmez; kişi kendi dilini her durumda tanır.
+/// Dil seçimi. Dillerin adı çevrilmez; kişi kendi dilini her durumda tanır.
 struct LanguageSetting: View {
     @State private var failed = false
 

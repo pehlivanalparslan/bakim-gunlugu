@@ -30,7 +30,7 @@ jobs:
             shots: gunluk-baglan kayit-formu kisisel-gunluk gunluge-kaydet aktarilan-insulin gorev gorev-bildir paylasim-onizleme katil paylasim-kisitli doz oranlar ayarlar tahmin tahmin-form hatirlatmalar internetsiz-kart
           - part: diger
             tests: -skip-testing:BakimGunluguUITests/DiaryUITests
-            shots: canli libre insulin-ozet insulin-liste kilit kilit-sonra disarida disarida-cizim disarida-koyu kaynak guncel-degil gunluk-bugun gunluk-dun gunluk-insulin gunluk-kayitlar olasi-kopya rapor rapor-grafik ogun-sonuclari bakim ekle-menusu bakim-dusuk sik-yenenler bakim-degisim bakim-egzersiz bakim-belge bakim-saglik bakim-seyahat bakim-not uyari-denemesi rapor-uyku rapor-randevu
+            shots: canli ingilizce libre insulin-ozet insulin-liste kilit kilit-sonra disarida disarida-cizim disarida-koyu kaynak guncel-degil gunluk-bugun gunluk-dun gunluk-insulin gunluk-kayitlar olasi-kopya rapor rapor-grafik ogun-sonuclari bakim ekle-menusu bakim-dusuk sik-yenenler bakim-degisim bakim-egzersiz bakim-belge bakim-saglik bakim-seyahat bakim-not uyari-denemesi rapor-uyku rapor-randevu
     steps:
       - uses: actions/checkout@v7
       - name: BakimCore testleri

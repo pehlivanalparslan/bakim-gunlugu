@@ -106,7 +106,7 @@ export function VisitView({ summary, personal }: { summary: VisitSummary; person
   return (
     <section className="panel full visit" aria-label={tr('Randevu özeti')}>
       <div className="panel-top"><h2>{tr('Randevu özeti')}</h2><button className="no-print" onClick={() => window.print()}>{tr('Yazdır veya PDF kaydet')}</button></div>
-      <p className="meta">{summary.name && `${summary.name} · `}{date(summary.from)} – {date(summary.to)} · {formatDateTime(summary.now)} durumudur{!personal && tr(' · Sentetik örnek veri')}</p>
+      <p className="meta">{summary.name && `${summary.name} · `}{date(summary.from)} – {date(summary.to)} · {tr('{0} durumudur', formatDateTime(summary.now))}{!personal && tr(' · Sentetik örnek veri')}</p>
       <h3>{tr('Sorularım')}</h3>
       {summary.questions.length ? <ol>{summary.questions.map((q) => <li key={q}>{q}</li>)}</ol>
         : <p className="meta">{tr('Soru seçilmedi. Bakım bölümündeki Notlar ve sorular kartından en çok 3 soru ekleyebilirsiniz.')}</p>}

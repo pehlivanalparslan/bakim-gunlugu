@@ -309,3 +309,7 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; } legend { padding: 0
   main.care > :not(.care-grid), .care-grid > :not(.emergency-card) { display: none; }
   main.care, .care-grid { display: block; columns: auto; padding: 0; }
 }
+
+/* Dil seçimi sayfanın altındadır; alt boşluk sabit "+" düğmesine yer bırakır. */
+footer.language { max-width: 74rem; margin: -5rem auto 0; padding: 0 .75rem 7rem; }
+footer.language fieldset { border-top: 1px solid var(--line); padding-top: .75rem; }

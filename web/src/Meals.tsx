@@ -106,7 +106,7 @@ function Curve({ meal, target }: { meal: MealOutcome; target: Target }) {
       {bolus && inPlot(bolus) && <circle cx={x(-bolus.minutesBefore)} cy={base} r={4} className="bolus-mark" />}
       <path d={path} className="median" />
       <text x={x(0)} y={base + 18} textAnchor="middle">{tr('öğün')}</text>
-      {[60, 120, 180, 240].map((m) => <text key={m} x={x(m)} y={base + 18} textAnchor={m === 240 ? 'end' : 'middle'}>{m / 60} sa</text>)}
+      {[60, 120, 180, 240].map((m) => <text key={m} x={x(m)} y={base + 18} textAnchor={m === 240 ? 'end' : 'middle'}>{tr('{0} sa', m / 60)}</text>)}
     </svg>
   );
 }

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { App } from '../src/App';
+import { App, LocalizedApp } from '../src/App';
+import { setLanguage } from '../src/i18n';
 
 const NOW = '2027-03-05T09:30:00+03:00';
 
@@ -111,4 +112,21 @@ test('uzun süre dokunulmayan ekranda çıkış yapılır', async () => {
   await act(() => vi.advanceTimersByTimeAsync(32 * 60_000));
   await screen.findByRole('button', { name: 'Giriş yap' });
   expect(server.calls).toContain('DELETE session');
+});
+
+test('dil giriş ekranında da seçilir; seçim ekranı ve sunucuya giden isteği değiştirir', async () => {
+  const server = serve(true);
+  render(<LocalizedApp />);
+  await screen.findByRole('button', { name: 'Giriş yap' });
+  fireEvent.click(screen.getByRole('radio', { name: 'English' }));
+  await screen.findByRole('button', { name: 'Sign in' });
+  expect(document.documentElement.lang).toBe('en');
+  screen.getByText(/has not been checked|not been checked|not checked/);
+  fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'dogru sifre 1234' } });
+  click(/Sign in/);
+  await screen.findByRole('button', { name: 'Care' });
+  expect(server.headers.at(-1)!.get('App-Language')).toBe('en');
+  fireEvent.click(screen.getByRole('radio', { name: 'Türkçe' }));
+  await screen.findByRole('button', { name: 'Bakım' });
+  await act(() => setLanguage('tr'));
 });

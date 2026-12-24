@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { fetchDay, fetchSession, setSeparate, SignedOut, signOut, type CareEvent, type DayView, type EntryType, type Session } from './api';
 import { addDays, describe, detailFields, formatAge, formatDateTime, formatDay, formatNumber, formatTime, formatUnits, gapText, glucoseText, isGlucose, itemRow, separateChoice, toItems, turkeyDay, type Filter, type Item } from './format';
 import { AddMenu } from './AddMenu';
@@ -14,9 +14,17 @@ import { Sharing } from './Sharing';
 import { SignIn } from './SignIn';
 import { Tasks } from './Tasks';
 import { useAutoRefresh } from './useAutoRefresh';
-import { tr } from './i18n';
+import { language, onLanguageChange, tr } from './i18n';
+import { LanguageSetting } from './LanguageSetting';
+
 
 const FILTERS = (): [Filter, string][] => [['all', tr('Tümü')], ['glucose', tr('Şeker')], ['meal', tr('Öğün')], ['insulin', tr('İnsülin')]];
+
+/** Dil değişince ekranlar ve sunucunun yazdığı metinler baştan alınır. */
+export function LocalizedApp() {
+  const code = useSyncExternalStore(onLanguageChange, language);
+  return <App key={code} />;
+}
 
 /** Oturum durumuna göre giriş ekranını veya günlüğü gösterir. */
 export function App() {
@@ -41,6 +49,7 @@ export function App() {
         </div>
       )}
       {session && session !== 'error' && <SignIn accountExists={session.accountExists} onSignedIn={check} />}
+      <LanguageSetting />
     </main>
   );
 }
@@ -77,6 +86,7 @@ function Sections({ personal, me, onSignedOut }: { personal: boolean; me?: Me; o
         : section === 'tasks' ? <Tasks personal={personal} onSignedOut={onSignedOut} />
         : section === 'sharing' ? <Sharing me={me} onSignedOut={onSignedOut} />
         : section === 'care' ? <Care personal={personal} onSignedOut={onSignedOut} /> : <Diary tab={section} personal={personal} onSignedOut={onSignedOut} />}
+      <footer className="language"><LanguageSetting /></footer>
     </>
   );
 }
@@ -303,7 +313,7 @@ function Records({ events, hidden, filter, setFilter, open }: {
           <details key="basal">
             <summary>
               <Kind name="insulin" />
-              <span><strong>{tr('Bazal')}</strong><span className="meta">{basal.length} dilim{missing ? tr(', {0} dilim toplama katılmadı', missing) : ''}</span></span>
+              <span><strong>{tr('Bazal')}</strong><span className="meta">{tr('{0} dilim', basal.length)}{missing ? tr(', {0} dilim toplama katılmadı', missing) : ''}</span></span>
               <span className="value"><strong>{counted.length ? formatUnits(counted.reduce((a, b) => a + b, 0)) : tr('bilinmiyor')}</strong></span>
               <Icon name="next" size={18} />
             </summary>

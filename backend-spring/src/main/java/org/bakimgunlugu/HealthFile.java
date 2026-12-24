@@ -2,6 +2,7 @@ package org.bakimgunlugu;
 
 import static org.bakimgunlugu.Texts.tr;
 import static org.bakimgunlugu.Texts.trKey;
+import static org.bakimgunlugu.Texts.trOf;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -241,7 +242,7 @@ class HealthFile {
 
     static HealthView view(LocalDate today, List<Document> documents, List<Measure> measures) {
         var sources = measures.stream().filter(m -> !m.type().equals(HBA1C)).map(Measure::source).filter(Objects::nonNull).distinct().sorted().toList();
-        return new HealthView(today, List.copyOf(DOCUMENTS.values()), List.copyOf(MEASURES.values()), dated(documents, today), series(measures, today), sources);
+        return new HealthView(today, DOCUMENTS.values().stream().map(DocumentType::translated).toList(), MEASURES.values().stream().map(MeasureType::translated).toList(), dated(documents, today), series(measures, today), sources);
     }
 
     /** Yakında dolanlar önce, sonra yeniden eskiye. */
@@ -260,12 +261,16 @@ class HealthFile {
 
     /** Aynı ad ve türde, daha sonra biten veya daha yeni tarihli süresiz belge eskisinin yerine geçer. */
     private static boolean replaces(Document newer, Document older) {
-        if (newer == older || !newer.type().equals(older.type()) || !fold(title(newer)).equals(fold(title(older)))) return false;
+        if (newer == older || !newer.type().equals(older.type()) || !fold(titleKey(newer)).equals(fold(titleKey(older)))) return false;
         if (newer.validUntil() != null) return newer.validUntil().isAfter(older.validUntil());
         return newer.issued() != null && older.issued() != null && newer.issued().isAfter(older.issued());
     }
 
     private static String title(Document d) {
+        return d.title() == null ? trOf(titleKey(d)) : d.title();
+    }
+
+    private static String titleKey(Document d) {
         return d.title() == null ? DOCUMENTS.get(d.type()).name() : d.title();
     }
 
@@ -279,8 +284,8 @@ class HealthFile {
         return groups.values().stream().map(values -> {
             var last = values.getFirst();
             var type = MEASURES.get(last.type());
-            return new Series(last.type(), type == null ? "HbA1c" : last.name() == null ? type.name() : last.name(),
-                    type == null ? "%" : last.unit() == null ? type.unit() : last.unit(), type == null ? "lab" : type.group(),
+            return new Series(last.type(), type == null ? "HbA1c" : last.name() == null ? trOf(type.name()) : last.name(),
+                    type == null ? "%" : last.unit() == null ? trOf(type.unit()) : last.unit(), type == null ? "lab" : type.group(),
                     type != null && type.group().equals("daily") ? average(values, today, type.decimals()) : null, range(last),
                     values.stream().limit(MAX_VALUES).toList());
         }).toList();

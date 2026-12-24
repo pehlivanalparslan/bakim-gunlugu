@@ -2,6 +2,7 @@ package org.bakimgunlugu;
 
 import static org.bakimgunlugu.CareInput.require;
 import static org.bakimgunlugu.Texts.tr;
+import static org.bakimgunlugu.Texts.trOf;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -81,7 +82,7 @@ final class HealthInput {
 
     private static void checkValues(MeasureType kind, BigDecimal value, BigDecimal value2) {
         require(value != null && CareInput.between(value, kind.min().toPlainString(), kind.max().toPlainString(), kind.decimals()),
-                tr("{0} {1} ile {2} {3} arasında, {4} olmalı", kind.name(), HealthFile.number(kind.min()), HealthFile.number(kind.max()), kind.unit(), kind.decimals() == 0 ? tr("tam sayı") : tr("en çok {0} ondalıklı", kind.decimals())));
+                tr("{0} {1} ile {2} {3} arasında, {4} olmalı", trOf(kind.name()), HealthFile.number(kind.min()), HealthFile.number(kind.max()), trOf(kind.unit()), kind.decimals() == 0 ? tr("tam sayı") : tr("en çok {0} ondalıklı", kind.decimals())));
         if (kind.code().equals(HealthFile.PRESSURE)) {
             require(value2 != null && CareInput.between(value2, "20", "200", 0) && value2.compareTo(value) < 0, tr("Küçük tansiyon büyük tansiyondan küçük bir tam sayı olmalı"));
         } else {
