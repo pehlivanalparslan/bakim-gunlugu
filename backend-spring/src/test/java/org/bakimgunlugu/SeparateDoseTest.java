@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -22,6 +21,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.dao.DataAccessException;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Olası kopyanın ayrı doz olarak onaylanması, geri alınması ve onayın saklanması. */
@@ -110,10 +111,31 @@ class SeparateDoseTest {
 
     @Test
     void failedWriteChangesNothing() throws Exception {
-        var blocked = Files.writeString(folder.resolve("dosya"), "");
-        var diary = new Diary(JsonMapper.builder().build(), EntriesTest.entries(folder), PumpEventsTest.open(folder), new Mode(false), blocked.resolve("onay.json"));
-        assertThrows(IOException.class, () -> diary.confirmSeparate("elle-2001", "pump-2103"));
+        var store = TestStore.open(folder);
+        var diary = store.diary("");
+        store.db().sql("CREATE TRIGGER dolu BEFORE INSERT ON sealed_setting BEGIN SELECT RAISE(ABORT, 'disk dolu'); END").update();
+        assertThrows(DataAccessException.class, () -> diary.confirmSeparate("elle-2001", "pump-2103"));
         assertEquals("pump-2103", find(diary.events(), "elle-2001").possibleDuplicateOf());
+    }
+
+    /** Onaylar önceden dosyadaydı; bir kez alınır, sonra geri alınan onay dosyadan geri gelmez. */
+    @Test
+    void takesOverConfirmationsFromTheOldFile() throws Exception {
+        var pair = new SeparateDoses(ref("elle-2001"), ref("pump-2103"));
+        var file = Files.writeString(folder.resolve("onay.json"), JsonMapper.builder().build().writeValueAsString(List.of(pair))).toString();
+        var diary = TestStore.open(folder).diary(file);
+        assertEquals("pump-2103", find(diary.events(), "elle-2001").separateFrom());
+        diary.withdrawSeparate("elle-2001", "pump-2103");
+        assertEquals("pump-2103", find(TestStore.open(folder).diary(file).events(), "elle-2001").possibleDuplicateOf());
+
+        Files.writeString(folder.resolve("onay.json"), "bozuk");
+        Files.createDirectory(folder.resolve("yeni"));
+        assertThrows(JacksonException.class, () -> TestStore.open(folder.resolve("yeni")).diary(file));
+    }
+
+    private SeparateDoses.Ref ref(String id) throws Exception {
+        Files.createDirectories(folder.resolve("ornek"));
+        return SeparateDoses.Ref.of(find(TestStore.open(folder.resolve("ornek")).diary("").events(), id));
     }
 
     @Test

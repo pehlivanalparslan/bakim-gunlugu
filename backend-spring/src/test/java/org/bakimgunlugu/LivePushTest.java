@@ -31,7 +31,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.bakimgunlugu.LivePush.Request;
-import org.bakimgunlugu.LivePush.Saved;
+import org.bakimgunlugu.LivePushStore.Saved;
 import org.bakimgunlugu.LiveSource.Login;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -154,6 +154,30 @@ class LivePushTest {
         }
     }
 
+    /** Bulutta olduğu gibi: telefonun konuştuğu süreç ile güncelleyen süreç ayrıdır. */
+    @Test
+    void workerRunsInItsOwnProcess() throws Exception {
+        readings = List.of(new LiveReading(Instant.now(), 126, null));
+        try (var api = start("--push.worker=false")) {
+            var push = api.getBean(LivePush.class);
+            push.turnOn(new Request(DEXCOM, null, null));
+            next();
+            assertNull(apple.poll(500, TimeUnit.MILLISECONDS), "API süreci kaynağı okumamalı");
+            try (var worker = start()) {
+                assertEquals("update", next().aps().path("event").asString());
+                push.turnOff();
+                Thread.sleep(400);
+                readings = List.of(new LiveReading(Instant.now(), 131, null));
+                assertNull(apple.poll(500, TimeUnit.MILLISECONDS), "Kapatılınca durmalı");
+                passwordAccepted = false;
+                push.turnOn(new Request(DEXCOM, null, null));
+                next();
+                for (var i = 0; i < 50 && push.status().problem() == null; i++) Thread.sleep(100);
+                assertEquals("Kaynak girişi kabul etmedi", push.status().problem());
+            }
+        }
+    }
+
     @Test
     void stopsWhenTheSourceRejectsTheLogin() throws Exception {
         passwordAccepted = false;
@@ -245,10 +269,12 @@ class LivePushTest {
         return check.verify(Base64.getUrlDecoder().decode(parts[2]));
     }
 
-    private ConfigurableApplicationContext start() {
+    private ConfigurableApplicationContext start(String... extra) {
         var url = "http://127.0.0.1:" + fake.getAddress().getPort();
-        return run("--push.apple-key-file=" + folder.resolve("apple.p8"), "--push.apple-key-id=ANAHTAR123", "--push.apple-team-id=TAKIM12345",
-                "--push.apple-send-url=" + url + "/apple", "--push.apple-channel-url=" + url + "/apple", "--push.source-url=" + url, "--push.retry=100ms");
+        var args = new ArrayList<>(List.of("--push.apple-key-file=" + folder.resolve("apple.p8"), "--push.apple-key-id=ANAHTAR123", "--push.apple-team-id=TAKIM12345",
+                "--push.apple-send-url=" + url + "/apple", "--push.apple-channel-url=" + url + "/apple", "--push.source-url=" + url, "--push.retry=100ms", "--push.poll=100ms"));
+        args.addAll(List.of(extra));
+        return run(args.toArray(String[]::new));
     }
 
     private ConfigurableApplicationContext run(String... extra) {

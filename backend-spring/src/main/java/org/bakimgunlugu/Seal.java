@@ -3,57 +3,64 @@ package org.bakimgunlugu;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.HexFormat;
-import java.util.Set;
 import javax.crypto.Cipher;
 import javax.crypto.Mac;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/** Kayıtların AES-256-GCM ile şifrelenmesi. Anahtar veritabanından ayrı bir dosyadadır. */
+/** Kayıtların AES-256-GCM ile şifrelenmesi. Anahtar veritabanından ayrı durur (KeySource). */
 @Component
 class Seal {
     private static final int KEY_BYTES = 32;
     private static final int NONCE_BYTES = 12;
     private static final int TAG_BITS = 128;
+    private static final String KEY_CHECK = "key-check";
 
     private final SecureRandom random = new SecureRandom();
     private final SecretKeySpec key;
 
-    Seal(JdbcClient db, @Value("${diary.key-file}") Path file) throws IOException {
-        var path = file.toAbsolutePath();
-        if (Files.notExists(path)) {
+    Seal(JdbcClient db, KeySource source) throws IOException {
+        var empty = db.sql("SELECT (SELECT COUNT(*) FROM sealed_entry) + (SELECT COUNT(*) FROM sealed_glucose_day) + (SELECT COUNT(*) FROM sealed_setting) "
+                + "+ (SELECT COUNT(*) FROM sealed_care) + (SELECT COUNT(*) FROM sealed_insulin_day)")
+                .query(Integer.class).single() == 0;
+        var text = source.read().orElse(null);
+        if (text == null) {
             // Yeni anahtar eski kayıtları açamaz; sessizce ikinci bir anahtarla devam edilmez.
-            if (db.sql("SELECT (SELECT COUNT(*) FROM sealed_entry) + (SELECT COUNT(*) FROM sealed_glucose_day) + (SELECT COUNT(*) FROM sealed_setting) "
-                    + "+ (SELECT COUNT(*) FROM sealed_care) + (SELECT COUNT(*) FROM sealed_insulin_day)")
-                    .query(Integer.class).single() > 0) {
-                throw new IllegalStateException("Kayıtların şifre anahtarı bulunamadı: " + path + ". Yedekten geri koyun.");
-            }
-            create(path);
+            if (!empty) throw new IllegalStateException("Kayıtların şifre anahtarı bulunamadı: " + source.place() + ". Yedekten geri koyun.");
+            var bytes = new byte[KEY_BYTES];
+            random.nextBytes(bytes);
+            text = Base64.getEncoder().encodeToString(bytes);
+            source.create(text);
         }
-        var bytes = Base64.getDecoder().decode(Files.readString(path).strip());
-        if (bytes.length != KEY_BYTES) throw new IllegalStateException("Anahtar dosyası bozuk: " + path);
-        key = new SecretKeySpec(bytes, "AES");
+        key = new SecretKeySpec(decode(text, source), "AES");
+        checkKey(db, empty);
     }
 
-    private void create(Path path) throws IOException {
-        var bytes = new byte[KEY_BYTES];
-        random.nextBytes(bytes);
-        Files.createDirectories(path.getParent());
-        var options = Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE, StandardOpenOption.SYNC);
-        try (var out = Files.newByteChannel(path, options, Database.ownerOnly(path))) {
-            out.write(ByteBuffer.wrap(Base64.getEncoder().encode(bytes)));
+    private static byte[] decode(String text, KeySource source) {
+        try {
+            var bytes = Base64.getDecoder().decode(text.strip());
+            if (bytes.length == KEY_BYTES) return bytes;
+        } catch (IllegalArgumentException e) {
+            // Neden eklenmez: ileti anahtarın bir parçasını içerebilir.
         }
+        throw new IllegalStateException("Anahtar bozuk: " + source.place());
+    }
+
+    /** Yanlış anahtarla açılan sunucu hiç kayıt yazmasın diye boş veritabanına, yalnız doğru anahtarla açılan bir satır konur. */
+    private void checkKey(JdbcClient db, boolean empty) {
+        if (empty) {
+            db.sql("INSERT INTO sealed_setting (id, payload) VALUES (:id, :payload) ON CONFLICT (id) DO NOTHING")
+                    .param("id", KEY_CHECK).param("payload", close(KEY_CHECK, new byte[0])).update();
+        }
+        db.sql("SELECT payload FROM sealed_setting WHERE id = :id").param("id", KEY_CHECK)
+                .query((row, n) -> open(KEY_CHECK, row.getBytes("payload"))).optional();
     }
 
     /** Aynı ad için hep aynı, anahtarsız tahmin edilemeyen satır kimliği. */
