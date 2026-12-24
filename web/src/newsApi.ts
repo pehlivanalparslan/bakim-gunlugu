@@ -1,5 +1,6 @@
 // contract/openapi.yaml ile aynı tipler ve haberler bölümünün isteği.
 import { SignedOut } from './api';
+import { languageHeader } from './i18n';
 
 export type NewsKind = 'world' | 'research' | 'post';
 export type Topic = 'daily' | 'technology' | 'sport' | 'food' | 'advocacy' | 'podcast';
@@ -9,7 +10,7 @@ export interface Creator { id: string; name: string; lang: string; topics: Topic
 export interface NewsView { service: 'none' | 'test' | 'live'; youtube: boolean; items: NewsItem[]; failed: NewsKind[]; creators: Creator[] }
 
 export async function fetchNews(signal?: AbortSignal): Promise<NewsView> {
-  const response = await fetch('/api/v1/news', { signal });
+  const response = await fetch('/api/v1/news', { signal, headers: languageHeader() });
   if (response.status === 401) throw new SignedOut();
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();

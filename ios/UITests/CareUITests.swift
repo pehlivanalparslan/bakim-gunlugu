@@ -72,6 +72,20 @@ final class CareUITests: XCTestCase {
         app.buttons["Vazgeç"].tap()
     }
 
+    func testHaberlerVeHesaplar() {
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Haberler ve hesaplar'")).firstMatch)
+        waitFor("tıbbi öneri değildir")
+        waitFor("başlıklar uydurmadır")
+        waitFor("Örnek Gazete")
+        screenshot("haberler")
+        app.buttons["Hesaplar"].tap()
+        waitFor("uygulamayı önermezler")
+        XCTAssertTrue(element(containing: "Esra Avcı (Diyabetimben), Blog").waitForExistence(timeout: 20))
+        screenshot("hesaplar")
+        app.buttons["Kapat"].tap()
+        waitFor("Haberler ve hesaplar")
+    }
+
     func testSeyahatNotVeKart() {
         let bag = app.buttons.matching(NSPredicate(format: "label CONTAINS 'İnfüzyon seti: 4 adet (çantada 1)'")).firstMatch
         XCTAssertTrue(bag.waitForExistence(timeout: 20))

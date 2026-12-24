@@ -13,30 +13,38 @@ data class NewsItem(val kind: String, val title: String, val url: String, val so
         source,
         if (kind == "world") formatDateTime(at) else formatDayMonth(turkeyDay(OffsetDateTime.parse(at).toInstant())),
         lang?.takeIf { kind != "research" }?.let(::languageName),
-        "video".takeIf { video },
+        tr("video").takeIf { video },
     ).joinToString(" · ")
 }
 
 @Serializable data class CreatorLink(val kind: String, val url: String) {
-    val label get() = linkNames[kind] ?: "Bağlantı"
+    val label get() = linkNames[kind] ?: tr("Bağlantı")
 }
 
 @Serializable data class Creator(val id: String, val name: String, val lang: String, val topics: List<String>, val links: List<CreatorLink>) {
-    val about get() = (listOf(languageName(lang)) + topics.mapNotNull(topicNames::get)).joinToString(" · ")
+    val about get() = (listOf(languageName(lang)) + topics.mapNotNull(::topicName)).joinToString(" · ")
 }
 
 /** contract/openapi.yaml, NewsView. [failed]: kaynağı yanıt vermeyen türler. */
 @Serializable
 data class NewsView(val service: String, val youtube: Boolean, val items: List<NewsItem>, val failed: List<String>, val creators: List<Creator>) {
-    /** Başlıkların dilleri; Türkçe başta. */
-    fun languages(kind: String) = items.filter { it.kind == kind }.mapNotNull { it.lang }.distinct().sortedWith(compareBy({ it != "tr" }, ::languageName))
+    /** Başlıkların dilleri; uygulamanın dili başta. */
+    fun languages(kind: String) = items.filter { it.kind == kind }.mapNotNull { it.lang }.distinct().sortedWith(compareBy({ it != Language.code }, ::languageName))
     fun items(kind: String, lang: String?) = items.filter { it.kind == kind && (lang == null || it.lang == lang) }
 }
 
-private val topicNames = mapOf("daily" to "günlük yaşam", "technology" to "teknoloji", "sport" to "spor", "food" to "beslenme", "advocacy" to "hak savunuculuğu", "podcast" to "podcast")
+private fun topicName(topic: String) = when (topic) {
+    "daily" -> tr("günlük yaşam")
+    "technology" -> tr("teknoloji")
+    "sport" -> tr("spor")
+    "food" -> tr("beslenme")
+    "advocacy" -> tr("hak savunuculuğu")
+    "podcast" -> tr("podcast")
+    else -> null
+}
 private val linkNames = mapOf("blog" to "Blog", "youtube" to "YouTube", "instagram" to "Instagram", "tiktok" to "TikTok", "facebook" to "Facebook")
 
-fun languageName(code: String): String = Locale.forLanguageTag(code).getDisplayLanguage(Locale.forLanguageTag("tr"))
+fun languageName(code: String): String = Locale.forLanguageTag(code).getDisplayLanguage(Locale.forLanguageTag(Language.code))
 
 private val newsJson = Json { ignoreUnknownKeys = true }
 fun parseNews(text: String): NewsView = newsJson.decodeFromString(NewsView.serializer(), text)

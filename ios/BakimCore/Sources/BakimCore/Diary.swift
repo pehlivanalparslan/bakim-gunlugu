@@ -33,6 +33,8 @@ public protocol Diary: HealthDiary {
     /// Sunucuda kayıt oluşturmaz.
     func now(_ question: NowQuestion) async throws -> NowAdvice
     func foods() async throws -> FoodTable
+    /// Günlükteki kayıtlardan bağımsızdır; sunucu dışarıya kullanıcıyla ilgili bilgi göndermez.
+    func news() async throws -> NewsView
     /// Sunucu fotoğrafı ve sonucu saklamaz.
     func readPhoto(_ jpeg: Data) async throws -> PhotoResult
     func care() async throws -> CareView
@@ -199,6 +201,7 @@ public final class DiaryClient: Diary {
     }
 
     public func sleep(days: Int) async throws -> SleepReport { try await get(["sleep-report", String(days)]) }
+    public func news() async throws -> NewsView { try await get(["news"]) }
     public func visit(days: Int) async throws -> VisitSummary { try await get(["visit-summary", String(days)]) }
     public func saveSleepHours(_ hours: SleepHours) async throws { try await put(["sleep-hours"], hours) }
 
@@ -392,6 +395,7 @@ public final class DiaryClient: Diary {
         if !query.isEmpty { url.append(queryItems: query) }
         var request = URLRequest(url: url, timeoutInterval: timeout)
         request.httpMethod = method
+        if let language = Language.header { request.setValue(language, forHTTPHeaderField: "App-Language") }
         if let token = cookies.first(where: { $0.name == "XSRF-TOKEN" })?.value.removingPercentEncoding {
             request.setValue(token, forHTTPHeaderField: "X-XSRF-TOKEN")
         }

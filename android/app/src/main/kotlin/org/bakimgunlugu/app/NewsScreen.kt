@@ -43,8 +43,17 @@ import org.bakimgunlugu.core.DiaryProblem
 import org.bakimgunlugu.core.NewsItem
 import org.bakimgunlugu.core.NewsView
 import org.bakimgunlugu.core.languageName
+import org.bakimgunlugu.core.tr
 
-private enum class NewsTab(val label: String, val kind: String) { WORLD("Haberler", "world"), RESEARCH("Araştırmalar", "research"), PEOPLE("Hesaplar", "post") }
+private enum class NewsTab(val kind: String) {
+    WORLD("world"), RESEARCH("research"), PEOPLE("post");
+
+    val label get() = when (this) {
+        WORLD -> tr("Haberler")
+        RESEARCH -> tr("Araştırmalar")
+        PEOPLE -> tr("Hesaplar")
+    }
+}
 
 /** Haberler günlükteki kayıtlardan ayrıdır; dışarıya kayıt gönderilmez. */
 class NewsViewModel(val day: DayViewModel) : ViewModel() {
@@ -76,7 +85,7 @@ class NewsViewModel(val day: DayViewModel) : ViewModel() {
 
 /** Bakım sekmesinin sonundaki giriş kartı. */
 @Composable
-internal fun NewsCard(model: NewsViewModel) = LinkCard("Haberler ve hesaplar", "Tip 1 diyabet haberleri, araştırmalar ve diyabetlilerin hesapları", model::open)
+internal fun NewsCard(model: NewsViewModel) = LinkCard(tr("Haberler ve hesaplar"), tr("Tip 1 diyabet haberleri, araştırmalar ve diyabetlilerin hesapları"), model::open)
 
 @Composable
 internal fun NewsScreen(model: NewsViewModel, modifier: Modifier) {
@@ -84,18 +93,18 @@ internal fun NewsScreen(model: NewsViewModel, modifier: Modifier) {
     LaunchedEffect(model.day.who) { model.load() }
     val view = model.view
     Column(modifier.verticalScroll(rememberScrollState())) {
-        TopBar("Haberler ve hesaplar", onClose = model::leave)
+        TopBar(tr("Haberler ve hesaplar"), onClose = model::leave)
         Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 24.dp), gap) {
-            Notice { NoticeText("Haberler ve paylaşımlar tıbbi öneri değildir. Dozunuzu ve tedavinizi bunlara göre değiştirmeyin.") }
-            if (view?.service == "test") Note("Test verisi: başlıklar uydurmadır. Hesap listesi gerçektir.")
+            Notice { NoticeText(tr("Haberler ve paylaşımlar tıbbi öneri değildir. Dozunuzu ve tedavinizi bunlara göre değiştirmeyin.")) }
+            if (view?.service == "test") Note(tr("Test verisi: başlıklar uydurmadır. Hesap listesi gerçektir."))
             model.failure?.let {
                 Notice {
-                    NoticeText("Haberler alınamadı.", strong = true)
+                    NoticeText(tr("Haberler alınamadı."), strong = true)
                     NoticeText(it)
                 }
-                SecondButton("Yeniden dene", onClick = model::load)
+                SecondButton(tr("Yeniden dene"), onClick = model::load)
             }
-            if (view != null) Lists(view) else if (model.failure == null) Text("Yükleniyor…", Modifier.padding(8.dp), color = Tint.muted)
+            if (view != null) Lists(view) else if (model.failure == null) Text(tr("Yükleniyor…"), Modifier.padding(8.dp), color = Tint.muted)
         }
     }
 }
@@ -106,41 +115,44 @@ private fun Lists(view: NewsView) {
     var lang by rememberSaveable(tab) { mutableStateOf<String?>(null) }
     Choice(NewsTab.entries, tab, { it.label }) { tab = it }
     if (tab == NewsTab.PEOPLE) {
-        Note("Kendi tip 1 diyabetini herkese açık anlatan kişiler. Bu uygulamayla bağları yoktur, uygulamayı önermezler. Yazdıkları kendi deneyimleridir.")
+        Note(tr("Kendi tip 1 diyabetini herkese açık anlatan kişiler. Bu uygulamayla bağları yoktur, uygulamayı önermezler. Yazdıkları kendi deneyimleridir."))
         Failed(view, tab)
-        view.items("post", null).let { if (it.isNotEmpty()) Panel { Heading("Son paylaşımlar", style = Type.section); Headlines(it) } }
+        view.items("post", null).let { if (it.isNotEmpty()) Panel { Heading(tr("Son paylaşımlar"), style = Type.section); Headlines(it) } }
         Panel {
-            Heading("Kişiler", style = Type.section)
+            Heading(tr("Kişiler"), style = Type.section)
             view.creators.forEachIndexed { index, creator ->
                 if (index > 0) HorizontalDivider(color = Tint.line)
                 Person(creator)
             }
         }
-        Note("Bağlantılar o servisin kendi uygulamasında veya tarayıcıda açılır; orada o servisin gizlilik kuralları geçerlidir." + if (view.youtube) " Video başlıkları YouTube API Hizmetleri ile alınır." else
-            " \"Son paylaşımlar\" yalnız blog yazılarını gösterir; videolar ve sosyal medya paylaşımları için hesaba gidin.")
+        Note(tr("Bağlantılar o servisin kendi sitesinde veya uygulamasında açılır; orada o servisin gizlilik kuralları geçerlidir."))
+        Note(
+            if (view.youtube) tr("Video başlıkları YouTube API Hizmetleri ile alınır.")
+            else tr("Son paylaşımlar yalnız blog yazılarını gösterir; videolar ve sosyal medya paylaşımları için hesaba gidin."),
+        )
         if (view.youtube) {
-            Out("YouTube Hizmet Şartları", "https://www.youtube.com/t/terms")
-            Out("Google Gizlilik Politikası", "https://policies.google.com/privacy")
+            Out(tr("YouTube Hizmet Şartları"), "https://www.youtube.com/t/terms")
+            Out(tr("Google Gizlilik Politikası"), "https://policies.google.com/privacy")
         }
         return
     }
     val languages = view.languages(tab.kind)
-    if (languages.size > 1) Choice(listOf(null) + languages, lang, { it?.let(::languageName) ?: "Bütün diller" }, track = false, perRow = 3) { lang = it }
+    if (languages.size > 1) Choice(listOf(null) + languages, lang, { it?.let(::languageName) ?: tr("Bütün diller") }, track = false, perRow = 3) { lang = it }
     Failed(view, tab)
     val shown = view.items(tab.kind, lang)
     Panel {
         if (shown.isNotEmpty()) Headlines(shown) else Small(when {
-            view.service == "none" -> "Haber alma bu sunucuda kapalı."
-            tab.kind in view.failed -> "Gösterilecek başlık yok."
-            tab == NewsTab.WORLD -> "Son iki haftada haber bulunamadı."
-            else -> "Yeni yayın bulunamadı."
+            view.service == "none" -> tr("Haber alma bu sunucuda kapalı.")
+            tab.kind in view.failed -> tr("Gösterilecek başlık yok.")
+            tab == NewsTab.WORLD -> tr("Son iki haftada haber bulunamadı.")
+            else -> tr("Yeni yayın bulunamadı.")
         })
     }
     if (tab == NewsTab.WORLD) {
-        Note("Başlıkları, dünyadaki haber sitelerini tarayan GDELT Project bulur; tarih, haberin ilk görüldüğü zamandır. Haberlerin doğruluğu denetlenmez, siteye bakıp siz değerlendirin.")
+        Note(tr("Başlıkları, dünyadaki haber sitelerini tarayan GDELT Project bulur; tarih, haberin ilk görüldüğü zamandır. Haberlerin doğruluğu denetlenmez, siteye bakıp siz değerlendirin."))
         Out("GDELT Project", "https://www.gdeltproject.org/")
     } else {
-        Note("Kaynak: PubMed, ABD Ulusal Tıp Kütüphanesi. Karşılaştırmalı çalışmalar ve derlemeler; tarih, listeye eklendiği gündür. Tek bir çalışma kesin sonuç sayılmaz.")
+        Note(tr("Kaynak: PubMed, ABD Ulusal Tıp Kütüphanesi. Karşılaştırmalı çalışmalar ve derlemeler; tarih, listeye eklendiği gündür. Tek bir çalışma kesin sonuç sayılmaz."))
         Out("PubMed", "https://pubmed.ncbi.nlm.nih.gov/")
     }
 }
@@ -151,12 +163,13 @@ private fun Note(text: String) = Small(text, Modifier.padding(horizontal = 8.dp)
 @Composable
 private fun Failed(view: NewsView, tab: NewsTab) {
     if (tab.kind !in view.failed) return
-    val name = when (tab) {
-        NewsTab.WORLD -> "Haber siteleri"
-        NewsTab.RESEARCH -> "PubMed"
-        NewsTab.PEOPLE -> "Bazı hesaplar"
+    Notice {
+        NoticeText(when (tab) {
+            NewsTab.WORLD -> tr("Haber siteleri şu anda yanıt vermiyor. Liste eksik veya eski olabilir; 10 dakika sonra yeniden denenir.")
+            NewsTab.RESEARCH -> tr("PubMed şu anda yanıt vermiyor. Liste eksik veya eski olabilir; 10 dakika sonra yeniden denenir.")
+            NewsTab.PEOPLE -> tr("Bazı hesaplar şu anda yanıt vermiyor. Liste eksik veya eski olabilir; 10 dakika sonra yeniden denenir.")
+        })
     }
-    Notice { NoticeText("$name şu anda yanıt vermiyor. Liste eksik veya eski olabilir; 10 dakika sonra yeniden denenir.") }
 }
 
 /** Sayfayı telefonun tarayıcısında veya servisin uygulamasında açar. */
@@ -164,7 +177,7 @@ private fun Failed(view: NewsView, tab: NewsTab) {
 private fun opener(url: String): () -> Unit {
     val browser = LocalUriHandler.current
     val context = LocalContext.current
-    return { runCatching { browser.openUri(url) }.onFailure { Toast.makeText(context, "Bağlantı açılamadı. Telefonda bir tarayıcı olmalı.", Toast.LENGTH_LONG).show() } }
+    return { runCatching { browser.openUri(url) }.onFailure { Toast.makeText(context, tr("Bağlantı açılamadı. Telefonda bir tarayıcı olmalı."), Toast.LENGTH_LONG).show() } }
 }
 
 @Composable
@@ -175,7 +188,7 @@ private fun Headlines(items: List<NewsItem>) = Column {
     items.forEachIndexed { index, item ->
         if (index > 0) HorizontalDivider(color = Tint.line)
         Column(
-            Modifier.fillMaxWidth().clickable(onClickLabel = "Sayfayı aç", role = Role.Button, onClick = opener(item.url)).heightIn(min = 56.dp).padding(vertical = 10.dp),
+            Modifier.fillMaxWidth().clickable(onClickLabel = tr("Sayfayı aç"), role = Role.Button, onClick = opener(item.url)).heightIn(min = 56.dp).padding(vertical = 10.dp),
             Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
         ) {
             Text(item.title, style = Type.bodyStrong)
