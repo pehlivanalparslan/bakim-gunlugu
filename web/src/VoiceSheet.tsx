@@ -65,7 +65,7 @@ export function VoiceSheet({ onCommand, onClose }: { onCommand: (spoken: Spoken)
         <>
           <p role="status" className="hearing"><Icon name="mic" size={28} />{tr('Dinleniyor…')}</p>
           <p className="heard">{speech.heard}</p>
-          <button type="button" className="primary" onClick={speech.stop}>{tr('Bitir')}</button>
+          <button type="button" className="primary" onClick={speech.stop}>{tr('Dinlemeyi bitir')}</button>
         </>
       ) : state === 'ready' ? <button type="button" className="primary with-icon" onClick={() => { setReply(undefined); speech.start(); }}><Icon name="mic" />{tr('Konuş')}</button>
         : state === 'download' || state === 'downloading' ? (
@@ -98,7 +98,7 @@ export function Dictate({ label = tr('Sesle yaz'), onText }: { label?: string; o
   return (
     <div className="dictate">
       <button type="button" className="with-icon" aria-pressed={state === 'listening'} onClick={state === 'listening' ? stop : start}>
-        <Icon name="mic" />{state === 'listening' ? tr('Bitir') : label}
+        <Icon name="mic" />{state === 'listening' ? tr('Dinlemeyi bitir') : label}
       </button>
       {state === 'listening' && <p role="status" className="meta">{heard || tr('Dinleniyor…')}</p>}
       {error && <p role="alert" className="banner">{error}</p>}

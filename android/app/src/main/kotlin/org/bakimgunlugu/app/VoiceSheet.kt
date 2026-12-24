@@ -123,7 +123,7 @@ internal fun VoicePanel(onAsk: suspend (Asked) -> String, onCommand: (Command, S
                 Text(tr("Dinleniyor…"), color = Tint.accent, style = Type.section)
             }
             if (speech.heard.isNotEmpty()) Text(speech.heard, style = Type.question)
-            MainButton(tr("Bitir"), onClick = speech::stop)
+            MainButton(tr("Dinlemeyi bitir"), onClick = speech::stop)
         }
     }
     Problem(speech.problem)
@@ -147,7 +147,7 @@ internal fun Dictate(label: String, enabled: Boolean, onText: (String) -> Unit) 
     val listening = speech.state == SpeechState.LISTENING
     if (!listening && speech.state != SpeechState.READY) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ToolButton(Icons.mic, if (listening) tr("Bitir") else label, enabled, Modifier.fillMaxWidth()) { if (listening) speech.stop() else speech.start() }
+        ToolButton(Icons.mic, if (listening) tr("Dinlemeyi bitir") else label, enabled, Modifier.fillMaxWidth()) { if (listening) speech.stop() else speech.start() }
         if (listening) Small(speech.heard.ifEmpty { tr("Dinleniyor…") }, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         Problem(speech.problem)
     }

@@ -63,7 +63,7 @@ struct VoiceSheet: View {
             .foregroundStyle(Palette.accent)
             .frame(maxWidth: .infinity)
             if !listener.heard.isEmpty { Text(listener.heard).type(.question) }
-            Button(tr("Bitir")) { listener.stop() }.buttonStyle(PrimaryButtonStyle())
+            Button(tr("Dinlemeyi bitir")) { listener.stop() }.buttonStyle(PrimaryButtonStyle())
         } else {
             Button(tr("Konuş")) {
                 reply = nil
@@ -130,7 +130,7 @@ struct Dictate: View {
     var body: some View {
         if listener.available {
             VStack(alignment: .leading, spacing: 8) {
-                ToolButton(symbol: listener.listening ? "stop.fill" : "mic", title: listener.listening ? tr("Bitir") : label, wide: true) {
+                ToolButton(symbol: listener.listening ? "stop.fill" : "mic", title: listener.listening ? tr("Dinlemeyi bitir") : label, wide: true) {
                     if listener.listening { listener.stop() } else { listener.start(onText) }
                 }
                 if listener.listening {
