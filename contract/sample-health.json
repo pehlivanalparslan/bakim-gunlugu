@@ -1,0 +1,21 @@
+{
+  "documents": [
+    { "id": "health-cozger", "type": "cozger", "issued": "2025-02-12", "validUntil": "2027-02-11", "institution": "Örnek Devlet Hastanesi" },
+    { "id": "health-medication", "type": "medicationReport", "issued": "2026-06-03", "validUntil": "2027-06-03", "institution": "Örnek Devlet Hastanesi", "notes": "Hızlı ve uzun etkili insülin" },
+    { "id": "health-device", "type": "deviceReport", "title": "Sensör raporu", "issued": "2026-01-08", "validUntil": "2027-01-08" },
+    { "id": "health-lab", "type": "labResult", "title": "Yıllık kan tahlili", "issued": "2026-09-14" }
+  ],
+  "measures": [
+    { "id": "health-weight-1", "type": "weight", "day": "2026-03-02", "value": 28.1 },
+    { "id": "health-weight-2", "type": "weight", "day": "2026-09-14", "value": 30.2 },
+    { "id": "health-height-1", "type": "height", "day": "2026-03-02", "value": 131.5 },
+    { "id": "health-height-2", "type": "height", "day": "2026-09-14", "value": 134 },
+    { "id": "health-pressure-1", "type": "bloodPressure", "day": "2026-09-14", "value": 102, "value2": 64 },
+    { "id": "health-tsh-1", "type": "tsh", "day": "2026-03-02", "value": 2.41, "low": 0.6, "high": 4.8 },
+    { "id": "health-vitamin-1", "type": "vitaminD", "day": "2026-09-14", "value": 17.5, "low": 20, "high": 50 },
+    { "id": "health-steps-1", "type": "steps", "day": "2026-12-21", "value": 7200, "source": "Örnek telefon" },
+    { "id": "health-steps-2", "type": "steps", "day": "2026-12-22", "value": 11400, "source": "Örnek telefon" },
+    { "id": "health-steps-3", "type": "steps", "day": "2026-12-23", "value": 3100, "source": "Örnek telefon" },
+    { "id": "health-sleep-1", "type": "sleepHours", "day": "2026-12-22", "value": 9.1, "source": "Örnek telefon" }
+  ]
+}

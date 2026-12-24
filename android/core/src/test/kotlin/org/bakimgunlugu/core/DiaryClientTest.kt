@@ -30,7 +30,7 @@ class DiaryClientTest {
         httpsConfigurator = HttpsConfigurator(SSLContext.getInstance("TLS").apply { init(keys.keyManagers, null, null) })
         createContext("/api/v1/") { exchange ->
             val body = exchange.requestBody.readBytes().decodeToString()
-            val path = exchange.requestURI.rawPath.removePrefix("/api/v1/")
+            val path = exchange.requestURI.toString().removePrefix("/api/v1/")
             requests += "${exchange.requestMethod} $path $body".trim()
             val (status, text) = reply(exchange, path)
             val bytes = text.toByteArray()
@@ -87,6 +87,23 @@ class DiaryClientTest {
         )
         diary.signOut()
         assertEquals(DiaryProblem.SIGNED_OUT, assertFailsWith<DiaryException> { diary.day("today") }.problem)
+    }
+
+    @Test fun `belge dosyasını kendi türüyle gönderir ve baytlarını bozmadan okur`() {
+        val diary = DiaryLogin.parse(address, code, null).makeDiary()
+        var type: String? = null
+        reply = { exchange, _ -> type = exchange.requestHeaders.getFirst("Content-Type"); 204 to "" }
+        diary.saveFile("belge", "dosya", PDF, "%PDF-1".toByteArray())
+        assertEquals("PUT health/documents/belge/files/dosya %PDF-1", requests.last())
+        assertEquals(PDF, type)
+        diary.deleteImported("Apple Sağlık")
+        assertEquals("DELETE health/imports?source=Apple%20Sa%C4%9Fl%C4%B1k", requests.last())
+        reply = { _, _ -> 200 to "\u0000ÿ" }
+        assertEquals("\u0000ÿ", diary.file("belge", "dosya").decodeToString())
+        reply = { _, _ -> 413 to """{"detail":"Dosya en çok 15 MB olabilir"}""" }
+        assertEquals("Belge kaydedildi, dosya yüklenemedi: Dosya en çok 15 MB olabilir.", assertFailsWith<DiaryException> { diary.saveFile("b", "d", JPEG, ByteArray(1)) }.message)
+        reply = { _, _ -> 404 to "" }
+        assertTrue("eski sürüm" in assertFailsWith<DiaryException> { diary.health() }.message)
     }
 
     @Test fun `davetle katılır, sonraki girişi adıyla yapar`() {

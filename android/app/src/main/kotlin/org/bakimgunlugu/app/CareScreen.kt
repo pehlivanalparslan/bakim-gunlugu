@@ -69,16 +69,17 @@ import org.bakimgunlugu.core.supplyStatus
 
 /** Cihaz değişimi, malzeme, hastalık günü, egzersiz, kontroller ve acil durum kartı. */
 @Composable
-fun CareScreen(model: CareViewModel, tasks: TaskViewModel) {
+fun CareScreen(model: CareViewModel, tasks: TaskViewModel, health: HealthViewModel) {
     val signedOut = model.day.state is DayState.SignedOut
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Süreler zamanla değişir; ekran görünürken dakikada bir yenilenir. Oturum kapalıyken istek gönderilmez.
-    val formOpen = model.formOpen || tasks.formOpen
+    val formOpen = model.formOpen || tasks.formOpen || health.formOpen
     LaunchedEffect(lifecycle, model.address, signedOut, formOpen) {
         if (!signedOut && !formOpen) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 model.load()
                 tasks.load()
+                health.load()
                 delay(60_000)
             }
         }
@@ -91,6 +92,8 @@ fun CareScreen(model: CareViewModel, tasks: TaskViewModel) {
         val check = model.check
         when {
             signedOut -> DiarySignIn(model.day, body)
+            // Paylaşılan belge, görev ekranı açıkken de gelebilir.
+            health.formOpen -> HealthPage(health, body)
             tasks.opened && model.day.may("tasks") -> TaskScreen(tasks, body)
             view != null && draft != null -> RecordForm(model, view, draft, body)
             card != null -> CardForm(model, card, body)
@@ -105,10 +108,12 @@ fun CareScreen(model: CareViewModel, tasks: TaskViewModel) {
                         }
                         SecondButton("Yeniden dene", onClick = model::load)
                     }
-                    model.notice?.let { Notice { NoticeText(it) } }
+                    (health.notice ?: model.notice)?.let { Notice { NoticeText(it) } }
                     if (model.day.may("tasks")) TasksCard(tasks)
-                    if (!model.day.mayAny("care", "card")) Small("Bakım kayıtları sizinle paylaşılmıyor.", Modifier.padding(horizontal = 8.dp))
-                    else if (view != null) Sections(model, view) else if (model.failure == null) Text("Yükleniyor…", Modifier.padding(8.dp), color = Tint.muted)
+                    if (!model.day.mayAny("care", "card")) {
+                        Small("Bakım kayıtları sizinle paylaşılmıyor.", Modifier.padding(horizontal = 8.dp))
+                        if (model.day.may("health")) HealthSections(health)
+                    } else if (view != null) Sections(model, health, view) else if (model.failure == null) Text("Yükleniyor…", Modifier.padding(8.dp), color = Tint.muted)
                 }
             }
         }
@@ -116,7 +121,7 @@ fun CareScreen(model: CareViewModel, tasks: TaskViewModel) {
 }
 
 @Composable
-private fun Section(title: String, action: String?, onAction: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Panel {
+internal fun Section(title: String, action: String?, onAction: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Panel {
     TitleRow {
         Text(title, style = Type.section)
         action?.let { TextButton(onAction) { Text(it, style = Type.label) } }
@@ -124,10 +129,10 @@ private fun Section(title: String, action: String?, onAction: () -> Unit, conten
     Column(verticalArrangement = gap, content = content)
 }
 
-private class Line(val title: String, val about: String?, val value: String?, val status: String? = null, val urgent: Boolean = false, val onClick: (() -> Unit)? = null)
+internal class Line(val title: String, val about: String?, val value: String?, val status: String? = null, val urgent: Boolean = false, val onClick: (() -> Unit)? = null)
 
 @Composable
-private fun Lines(lines: List<Line>) = Column {
+internal fun Lines(lines: List<Line>) = Column {
     lines.forEachIndexed { index, line ->
         if (index > 0) HorizontalDivider(color = Tint.line)
         Row(
@@ -152,11 +157,12 @@ private fun Lines(lines: List<Line>) = Column {
 private fun day(date: String) = formatFieldDate(date)
 
 @Composable
-private fun Sections(model: CareViewModel, view: CareView) {
+private fun Sections(model: CareViewModel, health: HealthViewModel, view: CareView) {
     val write = model.write
     if (!model.day.personal) Small("Örnek veri. Gerçek sağlık verisi girmeyin.", Modifier.padding(horizontal = 8.dp))
     if (view.hidden.isNotEmpty()) Small((if ("care" in view.hidden) "Bakım kayıtları" else "Acil durum kartı") + " sizinle paylaşılmıyor.", Modifier.padding(horizontal = 8.dp))
     if ("care" !in view.hidden) Records(model, view, write)
+    if (model.day.may("health")) HealthSections(health)
     if ("card" !in view.hidden) EmergencyCard(model, view, write)
 }
 

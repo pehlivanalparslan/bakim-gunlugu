@@ -16,6 +16,8 @@ targets:
       properties:
         # Uygulama ve kilit ekranı bileşeni girişi bu grupla paylaşır.
         keychain-access-groups: ["$(AppIdentifierPrefix)org.bakimgunlugu.shared"]
+        # Bakım bölümündeki "Apple Sağlık'tan aktar". Hesabınız bu yeteneği imzalayamazsa bu satırı silin; yalnız aktarma çalışmaz.
+        com.apple.developer.healthkit: true
         # Uzaktan güncelleme ücretli Apple Developer üyeliği ister; üyelik alınınca açılır. Ücretsiz hesapla imzalanamaz.
         # aps-environment: development
     info:
@@ -34,7 +36,15 @@ targets:
         UIBackgroundModes: [bluetooth-central, fetch]
         BGTaskSchedulerPermittedIdentifiers: [org.bakimgunlugu.app.yenile]
         NSBluetoothAlwaysUsageDescription: Seçtiğiniz sensör yakındayken yeni ölçümde uygulamayı uyandırır; kilit ekranındaki değer kendiliğinden güncellenir. Sensöre komut gönderilmez.
-        NSCameraUsageDescription: Öğünün fotoğrafından karbonhidrat tahmini yapmak için. Fotoğraf telefona ve günlüğe kaydedilmez.
+        NSCameraUsageDescription: Öğünün fotoğrafından karbonhidrat tahmini yapmak için. Bakım bölümünde kamera, tıbbi belgeyi tarayıp günlüğünüze eklemek için de kullanılır; öğün fotoğrafı kaydedilmez.
+        NSHealthShareUsageDescription: Kilo, boy, tansiyon, dinlenme nabzı, adım, hareket ve uyku verilerini yalnız siz aktarmak istediğinizde kendi günlüğünüze ekler. Sağlık uygulamasına hiçbir şey yazılmaz.
+        # Paylaş menüsünden gelen belge; iOS dosyayı uygulamaya kopyalar.
+        LSSupportsOpeningDocumentsInPlace: false
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Tıbbi belge
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.adobe.pdf, public.jpeg, public.png, public.heic]
         NSLocalNetworkUsageDescription: Kişisel günlüğünüz kendi bilgisayarınızda durur. Uygulama, aynı ağdaki bu bilgisayara bağlanır.
     settings:
       base:

@@ -238,11 +238,11 @@ private struct CameraView: UIViewControllerRepresentable {
     }
 }
 
-/// Uzun kenarı 1280 piksele küçültür ve yeniden JPEG yapar; konum gibi fotoğraf bilgileri böylece sunucuya gitmez. Açılamazsa nil.
-private func smallJpeg(_ data: Data) -> Data? {
+/// Uzun kenarı `pixels` piksele küçültür ve yeniden JPEG yapar; konum gibi fotoğraf bilgileri böylece sunucuya gitmez. Açılamazsa nil.
+func smallJpeg(_ data: Data, pixels: Int = 1280) -> Data? {
     let options: [CFString: Any] = [
         kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
-        kCGImageSourceThumbnailMaxPixelSize: 1280,
+        kCGImageSourceThumbnailMaxPixelSize: pixels,
     ]
     let out = NSMutableData()
     guard let source = CGImageSourceCreateWithData(data as CFData, nil),
