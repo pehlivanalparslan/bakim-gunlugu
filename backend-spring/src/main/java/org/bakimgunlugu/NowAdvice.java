@@ -58,14 +58,21 @@ record NowAdvice(String now, Current glucose, String level, String title, String
     /** Hızlı etkili insülinin en etkili olduğu dakika. */
     private static final double PEAK = 75;
 
-    /** ketone: Bakım bölümündeki son 24 saatin son ölçümü, yoksa null. */
     static NowAdvice of(Instant now, List<Reading> readings, List<Event> events, DoseSettings settings, Ketone ketone, Question question) {
+        return of(now, readings, events, settings, ketone, question, List.of());
+    }
+
+    /**
+     * ketone: Bakım bölümündeki son 24 saatin son ölçümü, yoksa null.
+     * openInsulin: bakım görevlerindeki, günlükte kaydı olmayan insülin (Tasks); varsa etkisi süren insülin bilinmiyor sayılır.
+     */
+    static NowAdvice of(Instant now, List<Reading> readings, List<Event> events, DoseSettings settings, Ketone ketone, Question question, List<String> openInsulin) {
         var notes = new ArrayList<String>();
         var reasons = new ArrayList<String>();
         var last = latest(now, readings, events);
         var fresh = last != null && !last.at().isBefore(now.minus(FRESH));
         var trend = last == null || !fresh ? null : trend(last, readings);
-        var action = settings == null ? Duration.ofHours(6) : Duration.ofSeconds(settings.actionHours().multiply(new BigDecimal(3600)).longValue());
+        var action = action(settings);
         var automatic = settings != null && settings.automatic() || automatic(events, now, action);
 
         // Etkisi süren insülin
@@ -88,7 +95,7 @@ record NowAdvice(String now, Current glucose, String level, String title, String
             activeUnits += remaining;
             active.add(new ActiveDose(e.effectiveAt(), units, hundredth(remaining)));
         }
-        var known = unknown == 0 && duplicates == 0;
+        var known = unknown == 0 && duplicates == 0 && openInsulin.isEmpty();
 
         // Durum: rakamdan bağımsız, her zaman gösterilir.
         String level, title, advice;
@@ -145,6 +152,7 @@ record NowAdvice(String now, Current glucose, String level, String title, String
         if (settings == null) reasons.add("Doz ayarlarınız girilmemiş.");
         if (unknown > 0) reasons.add("Son saatlerde miktarı bilinmeyen veya teyit bekleyen %d insülin kaydı var.".formatted(unknown));
         if (duplicates > 0) reasons.add("Son saatlerde %d olası kopya doz var. Önce günlükten aynı doz mu, ayrı doz mu olduğunu inceleyin.".formatted(duplicates));
+        reasons.addAll(openInsulin);
         if (!Boolean.TRUE.equals(question.dosesComplete())) reasons.add("Son saatlerde verdiğiniz bütün dozların günlükte olduğunu onaylamadınız.");
 
         Dose dose = null;
@@ -159,6 +167,10 @@ record NowAdvice(String now, Current glucose, String level, String title, String
         }
         return new NowAdvice(CareRules.iso(now), last == null ? null : new Current(last.mgDl(), CareRules.iso(last.at()), last.source(), trend == null ? null : Report.round(trend)),
                 level, title, advice, known ? hundredth(activeUnits) : null, active, dose, dose == null ? reasons : List.of(), notes);
+    }
+
+    static Duration action(DoseSettings settings) {
+        return settings == null ? Duration.ofHours(6) : Duration.ofSeconds(settings.actionHours().multiply(new BigDecimal(3600)).longValue());
     }
 
     private static Dose dose(Instant now, Reading last, Double trend, List<Event> events, DoseSettings settings, Question question, double activeUnits,

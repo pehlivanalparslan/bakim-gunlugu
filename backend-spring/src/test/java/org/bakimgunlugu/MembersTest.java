@@ -1,0 +1,218 @@
+package org.bakimgunlugu;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Stream;
+import org.bakimgunlugu.PersonalServer.Phone;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** Kişi başına hesap: davet, izin ayrımı, süre, iptal ve erişim geçmişi. */
+class MembersTest {
+    @TempDir
+    Path folder;
+
+    static String member(String name, String role, Duration length, String... permissions) {
+        return "{\"name\":\"%s\",\"role\":\"%s\",\"until\":\"%s\",\"permissions\":[%s]}".formatted(name, role, CareRules.iso(Instant.now().plus(length)),
+                String.join(",", Stream.of(permissions).map(p -> "\"" + p + "\"").toList()));
+    }
+
+    static String invite(Phone owner, UUID id) {
+        return owner.ok("POST", "members/" + id + "/invite", null).json().get("code").asString();
+    }
+
+    static Phone join(PersonalServer server, String code) {
+        var phone = server.phone();
+        phone.ok("POST", "join", "{\"code\":\"" + code + "\",\"password\":\"" + PersonalServer.PASSWORD + "\"}");
+        return phone;
+    }
+
+    static Phone add(PersonalServer server, Phone owner, UUID id, String body) {
+        owner.ok("PUT", "members/" + id, body);
+        return join(server, invite(owner, id));
+    }
+
+    private static String login(String name) {
+        return "{\"name\":\"" + name + "\",\"password\":\"" + PersonalServer.PASSWORD + "\"}";
+    }
+
+    @Test
+    void eachPersonSeesOnlyWhatIsShared() {
+        try (var server = new PersonalServer(folder)) {
+            var owner = server.owner();
+            var now = CareRules.iso(Instant.now().minusSeconds(60));
+            var insulin = UUID.randomUUID();
+            owner.ok("PUT", "entries/" + insulin, "{\"type\":\"insulin\",\"effectiveAt\":\"" + now + "\",\"units\":4}");
+            owner.ok("PUT", "entries/" + UUID.randomUUID(), "{\"type\":\"fingerstick\",\"effectiveAt\":\"" + now + "\",\"glucoseMgDl\":111}");
+            owner.ok("PUT", "care/card", "{\"name\":\"Deneme Çocuk\",\"contacts\":[]}");
+            owner.ok("PUT", "care/records/" + UUID.randomUUID(), "{\"kind\":\"ketone\",\"at\":\"" + now + "\",\"ketoneMmolL\":0.2}");
+
+            var school = add(server, owner, UUID.randomUUID(), member("Öğretmen", "school", Duration.ofDays(30), "card", "tasks"));
+            var carer = add(server, owner, UUID.randomUUID(), member("Teyze", "carer", Duration.ofDays(2), "glucose", "write"));
+            var parent = add(server, owner, UUID.randomUUID(), member("Baba", "parent", Duration.ofDays(300),
+                    "glucose", "insulin", "meals", "history", "card", "care", "health", "tasks", "write", "dose", "settings"));
+
+            // Okul: yalnız kart ve görevler.
+            for (var path : List.of("GET days/today", "GET days/2026-01-01", "GET reports/7", "GET dose-settings", "POST now", "GET health", "GET members", "GET members/log",
+                    "POST members/preview", "PUT target", "PUT dose-settings", "PUT care/card", "PUT glucose", "DELETE glucose?source=x", "PUT pump-events", "PUT entries/" + insulin,
+                    "DELETE entries/" + insulin, "PUT care/records/" + insulin, "DELETE care/records/" + insulin, "PUT insulin/a/separate-from/b", "GET live-push", "PUT live-push",
+                    "DELETE live-push", "PUT members/owner", "PUT members/" + insulin, "DELETE members/" + insulin, "POST members/" + insulin + "/invite", "GET yeni-adres")) {
+                var parts = path.split(" ");
+                assertEquals(403, school.status(parts[0], parts[1]), path);
+            }
+            var care = school.get("care");
+            assertEquals("Deneme Çocuk", care.at("/card/card/name").asString());
+            assertEquals(0, care.get("records").size());
+            assertFalse(care.has("ketone"));
+            assertEquals("care", care.get("hidden").get(0).asString());
+
+            // Refakatçi: bugünün şekeri; insülin ne listede ne toplamda, geçmiş kapalı.
+            var day = carer.get("days/today");
+            assertTrue(day.get("events").valueStream().allMatch(e -> e.get("type").asString().equals("fingerstick")));
+            assertFalse(day.get("summary").has("total"));
+            assertEquals(2, day.get("hidden").size());
+            assertEquals(403, carer.status("GET", "days/2026-01-01"));
+            assertEquals(403, carer.send("DELETE", "entries/" + insulin, null).status(), "Göremediği dozu silemez");
+            assertEquals(403, carer.send("PUT", "entries/" + UUID.randomUUID(), "{\"type\":\"insulin\",\"effectiveAt\":\"" + now + "\",\"units\":1}").status());
+            assertEquals(403, carer.send("PUT", "entries/" + insulin, "{\"type\":\"fingerstick\",\"effectiveAt\":\"" + now + "\",\"glucoseMgDl\":99}").status());
+            assertEquals(204, carer.send("PUT", "entries/" + UUID.randomUUID(), "{\"type\":\"fingerstick\",\"effectiveAt\":\"" + now + "\",\"glucoseMgDl\":120}").status());
+            assertEquals(403, carer.status("GET", "care"));
+
+            assertEquals(4.0, parent.get("days/today").at("/summary/total").asDouble());
+            assertFalse(parent.get("days/today").has("hidden"));
+            assertEquals(200, parent.status("GET", "reports/7"));
+            assertEquals(403, parent.status("GET", "members"));
+            assertEquals(403, parent.status("GET", "live-push"));
+
+            var me = carer.get("session").get("me");
+            assertEquals("Teyze", me.get("name").asString());
+            assertFalse(me.get("owner").asBoolean());
+            assertTrue(owner.get("session").get("me").get("owner").asBoolean());
+
+            var log = owner.get("members/log").toString();
+            assertTrue(log.contains("Teyze") && log.contains("Günlük: görüntüledi") && log.contains("Öğretmen") && log.contains("Daveti kabul"), log);
+            assertFalse(log.contains("111") || log.contains("Deneme Çocuk"), "Geçmişte değer olmamalı");
+        }
+    }
+
+    @Test
+    void accessEndsAtTheFirstRequest() {
+        try (var server = new PersonalServer(folder)) {
+            var owner = server.owner();
+            var id = UUID.randomUUID();
+            var body = member("Teyze", "carer", Duration.ofDays(2), "glucose");
+            var phone = add(server, owner, id, body);
+            assertEquals(200, phone.status("GET", "days/today"));
+            // Daraltma açık oturumda hemen geçerli olur.
+            owner.ok("PUT", "members/" + id, body.replace("glucose", "card"));
+            assertEquals(403, phone.status("GET", "days/today"));
+            owner.ok("PUT", "members/" + id, body);
+
+            owner.ok("DELETE", "members/" + id, null);
+            assertEquals(401, phone.status("GET", "days/today"));
+            assertFalse(phone.get("session").get("signedIn").asBoolean());
+            assertEquals(403, phone.send("POST", "session", login("Teyze")).status());
+            assertEquals("withdrawn", owner.get("members").at("/members/0/status").asString());
+
+            // Yeni davet eski şifreyi geri getirmez; kod bir kez kullanılır.
+            var code = invite(owner, id);
+            assertEquals(403, phone.send("POST", "session", login("Teyze")).status());
+            var again = join(server, code);
+            assertEquals(200, again.status("GET", "days/today"));
+            assertEquals(403, server.phone().send("POST", "join", "{\"code\":\"" + code + "\",\"password\":\"" + PersonalServer.PASSWORD + "\"}").status());
+            assertEquals(204, server.phone().send("POST", "session", login("TEYZE")).status());
+
+            // Yeniden davet, açık oturumu da kapatır.
+            invite(owner, id);
+            assertEquals(401, again.status("GET", "days/today"));
+        }
+    }
+
+    @Test
+    void accessEndsWhenTheTimeIsUp() throws Exception {
+        try (var server = new PersonalServer(folder)) {
+            var owner = server.owner();
+            var id = UUID.randomUUID();
+            // Saklanan zaman saniyeye yuvarlanır.
+            var phone = add(server, owner, id, member("Teyze", "carer", Duration.ofSeconds(4), "glucose"));
+            assertEquals(200, phone.status("GET", "days/today"));
+            Thread.sleep(4500);
+            assertEquals(401, phone.status("GET", "days/today"));
+            assertEquals(403, phone.send("POST", "session", login("Teyze")).status());
+            assertEquals("ended", owner.get("members").at("/members/0/status").asString());
+            assertEquals(409, owner.send("POST", "members/" + id + "/invite", null).status());
+            owner.ok("PUT", "members/" + id, member("Teyze", "carer", Duration.ofDays(1), "glucose"));
+            assertEquals(204, phone.send("POST", "session", login("Teyze")).status());
+        }
+    }
+
+    @Test
+    void sharingManagerCannotGiveMoreThanTheirOwn() {
+        try (var server = new PersonalServer(folder)) {
+            var owner = server.owner();
+            var teenId = UUID.randomUUID();
+            var parentId = UUID.randomUUID();
+            var teen = add(server, owner, teenId, member("Genç", "self", Duration.ofDays(100), "glucose", "card", "sharing"));
+            add(server, owner, parentId, member("Baba", "parent", Duration.ofDays(90), "glucose", "insulin"));
+            assertEquals(403, teen.send("PUT", "members/" + UUID.randomUUID(), member("Arkadaş", "carer", Duration.ofDays(2), "insulin")).status());
+            assertEquals(403, teen.send("PUT", "members/" + UUID.randomUUID(), member("Arkadaş", "carer", Duration.ofDays(2), "glucose", "sharing")).status());
+            assertEquals(403, teen.send("PUT", "members/" + UUID.randomUUID(), member("Okul", "school", Duration.ofDays(200), "card")).status(), "Kendi süresinden uzun");
+            assertEquals(403, teen.send("PUT", "members/" + teenId, member("Genç", "self", Duration.ofDays(90), "glucose", "card")).status(), "Kendi izni");
+            assertEquals(403, teen.send("POST", "members/" + parentId + "/invite", null).status(), "Daha yetkili kişinin yerine girememeli");
+            assertEquals(403, teen.status("PUT", "members/owner"));
+            // Ebeveynin gördüğünü daraltabilir.
+            teen.ok("PUT", "members/" + parentId, member("Baba", "parent", Duration.ofDays(30), "glucose"));
+            assertTrue(teen.get("members/log").toString().contains("Baba için paylaşım değişti"));
+            assertFalse(teen.get("members").get("permissions").toString().contains("insulin\""));
+            // Önizleme hiçbir şey kaydetmez.
+            var preview = teen.ok("POST", "members/preview", member("Arkadaş", "carer", Duration.ofDays(2), "glucose")).json();
+            assertTrue(preview.get("lines").get(0).get("shared").asBoolean());
+            assertFalse(preview.get("lines").get(1).get("shared").asBoolean());
+            assertEquals(2, teen.get("members").get("members").size());
+        }
+    }
+
+    @Test
+    void rejectsBadMembers() {
+        try (var server = new PersonalServer(folder)) {
+            var owner = server.owner();
+            owner.ok("PUT", "members/owner", "{\"name\":\"Anne\"}");
+            for (var bad : List.of(member("", "school", Duration.ofDays(1), "card"), member("A", "school", Duration.ofDays(1)), member("A", "school", Duration.ofDays(-1), "card"),
+                    member("A", "carer", Duration.ofDays(40), "card"), member("A", "parent", Duration.ofDays(1), "dose"), member("A", "patron", Duration.ofDays(1), "card"),
+                    member("A", "school", Duration.ofDays(1), "hersey"), "{}")) {
+                assertEquals(400, owner.send("PUT", "members/" + UUID.randomUUID(), bad).status(), bad);
+            }
+            owner.ok("PUT", "members/" + UUID.randomUUID(), member("Işıl", "parent", Duration.ofDays(1), "card"));
+            assertEquals(409, owner.send("PUT", "members/" + UUID.randomUUID(), member("ışıl", "parent", Duration.ofDays(1), "card")).status());
+            assertEquals(409, owner.send("PUT", "members/" + UUID.randomUUID(), member("ANNE", "parent", Duration.ofDays(1), "card")).status());
+            // Sahip adıyla da, adsız da girebilir.
+            assertEquals(204, server.phone().send("POST", "session", login("anne")).status());
+            assertEquals(204, server.phone().send("POST", "session", "{\"password\":\"" + PersonalServer.PASSWORD + "\"}").status());
+        }
+    }
+
+    @Test
+    void wrongGuessesOfOthersDoNotLockTheOwner() throws Exception {
+        try (var server = new PersonalServer(folder)) {
+            var owner = server.owner();
+            add(server, owner, UUID.randomUUID(), member("Gizli kişi", "school", Duration.ofDays(1), "card"));
+            var phone = server.phone();
+            var known = phone.send("POST", "session", login("Gizli kişi").replace("uzun", "yanlis"));
+            assertEquals(phone.send("POST", "session", login("Olmayan")).detail(), known.detail(), "Yanıt adın kayıtlı olduğunu söylememeli");
+            for (var i = 0; i < 3; i++) assertEquals(403, phone.send("POST", "join", "{\"code\":\"X\",\"password\":\"" + PersonalServer.PASSWORD + "\"}").status());
+            assertEquals(429, phone.send("POST", "session", login("Gizli kişi")).status());
+            assertEquals(204, phone.send("POST", "session", "{\"password\":\"" + PersonalServer.PASSWORD + "\"}").status());
+        }
+        var text = new String(Files.readAllBytes(folder.resolve("kisisel.db")), StandardCharsets.ISO_8859_1);
+        assertFalse(text.contains("Gizli") || text.contains("school") || text.contains("uye:"));
+    }
+}

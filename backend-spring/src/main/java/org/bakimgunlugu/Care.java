@@ -116,7 +116,7 @@ class Care {
                 .map(r -> instant(r).plus(Duration.ofMinutes(r.minutes())).plus(WATCH)).max(Comparator.naturalOrder())
                 .filter(until -> until.isAfter(now)).map(CareRules::iso).orElse(null);
         return new CareView(CareRules.iso(now), todos(devices, supplies, checkups, ketone, watch), devices, sites, nextSite(sites, devices), supplies,
-                checkups, ketone, watch, new CardView(card, CareAdvice.card(card == null ? null : card.weightKg())), records);
+                checkups, ketone, watch, new CardView(card, CareAdvice.card(card == null ? null : card.weightKg())), records, null);
     }
 
     private static Device device(List<CareRecord> records, String item, Instant now) {
