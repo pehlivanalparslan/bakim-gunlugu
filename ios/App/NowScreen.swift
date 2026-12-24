@@ -8,6 +8,9 @@ struct NowScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var model: NowModel
     @State private var editing = false
+    @State private var estimating = false
+    /// Kayıtlardan çıkan, forma taşınan ama henüz kaydedilmemiş değerler.
+    @State private var estimated: [DoseEstimate.Draft]?
     @FocusState private var focus: Field?
 
     private enum Field { case carbs }
@@ -42,7 +45,11 @@ struct NowScreen: View {
         }
         .onChange(of: day.signedOut) { if !day.signedOut { model.refresh() } }
         .onDisappear { model.stop() }
-        .sheet(isPresented: $editing) { DoseSettingsForm(model: model) }
+        .sheet(isPresented: $editing, onDismiss: { estimated = nil }) { DoseSettingsForm(model: model, estimated: estimated) }
+        // Form, hesap ekranı kapandıktan sonra açılır; iki pencere birlikte açılamaz.
+        .sheet(isPresented: $estimating, onDismiss: { if estimated != nil { editing = true } }) {
+            EstimateScreen(now: model) { estimated = $0 }
+        }
     }
 
     private var page: some View {
@@ -137,15 +144,23 @@ struct NowScreen: View {
     private var invitation: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Doz hesabı").sectionTitle()
-            Text("Karbonhidrat oranınızı, düzeltme faktörünüzü, hedefinizi ve insülin etki sürenizi bir kez girin. Uygulama bu değerleri tahmin etmez.")
+            Text("Karbonhidrat oranınızı, düzeltme faktörünüzü, hedefinizi ve insülin etki sürenizi bir kez girin. Uygulama bunları kendiliğinden doldurmaz.")
                 .type(.body)
             if model.day.may("settings") {
                 Button("Doz ayarlarımı gir") { editing = true }.buttonStyle(SecondaryButtonStyle())
             } else {
                 Text("Bu ayarları değiştirme izniniz yok.").type(.secondary).foregroundStyle(Palette.textMuted)
             }
+            estimateButton
         }
         .card()
+    }
+
+    @ViewBuilder
+    private var estimateButton: some View {
+        if model.day.may("history") {
+            Button("K/İ ve İDF'yi kayıtlardan hesapla") { estimating = true }.buttonStyle(SecondaryButtonStyle())
+        }
     }
 
     @ViewBuilder
@@ -162,6 +177,7 @@ struct NowScreen: View {
         Toggle("Son \(formatNumber(model.settings?.actionHours ?? 0)) saatte verilen bütün hızlı etkili dozlar (kalem ve pompa) günlükte",
                isOn: $model.dosesComplete)
             .type(.bodyStrong)
+        estimateButton
         if model.day.may("settings") {
             Button("Doz ayarlarımı değiştir") { editing = true }.buttonStyle(SecondaryButtonStyle())
         }
@@ -170,15 +186,17 @@ struct NowScreen: View {
 
 private struct DoseSettingsForm: View {
     let model: NowModel
+    let estimated: Bool
     @Environment(\.dismiss) private var dismiss
     @State private var draft: DoseSettingsDraft
     @State private var busy = false
     @State private var error: String?
     @FocusState private var focus: String?
 
-    init(model: NowModel) {
+    init(model: NowModel, estimated: [DoseEstimate.Draft]?) {
         self.model = model
-        _draft = State(initialValue: DoseSettingsDraft(model.settings))
+        self.estimated = estimated != nil
+        _draft = State(initialValue: DoseSettingsDraft(model.settings, estimated: estimated))
     }
 
     var body: some View {
@@ -188,6 +206,9 @@ private struct DoseSettingsForm: View {
                 VStack(alignment: .leading, spacing: 18) {
                     Text("Pompanızda, doz hesaplayıcınızda veya tedavi planınızda yazan kendi değerlerinizi girin. Rapordaki örüntüler, oranın hangi saatte gözden geçirileceğini gösterir.")
                         .type(.body)
+                    if estimated {
+                        Notice { Text("Kayıtlarınızdan çıkan değerler dolduruldu; kaydetmeden kullanılmaz. Boş kalanları kendi planınızdan yazın.") }
+                    }
                     ForEach($draft.periods) { period($0) }
                     if draft.periods.count < 12 {
                         Button("Saat dilimi ekle") { draft.periods.append(.init(from: nil)) }.buttonStyle(SecondaryButtonStyle())
