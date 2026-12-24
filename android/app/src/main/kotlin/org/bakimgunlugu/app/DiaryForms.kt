@@ -11,6 +11,7 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,12 +25,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -55,13 +59,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.delay
 import org.bakimgunlugu.core.EntryDraft
 import org.bakimgunlugu.core.EntryType
 import org.bakimgunlugu.core.formatFieldDate
+import org.bakimgunlugu.core.formatNumber
 import org.bakimgunlugu.core.range
+import org.bakimgunlugu.core.shiftTime
 
 /** Gerçek saatte açık kalan ekran eski değeri yeni gibi göstermesin; ekran görünürken dakikada bir yenilenir. */
 @Composable
@@ -222,8 +229,27 @@ internal fun pickTime(context: Context, time: String, onPick: (String) -> Unit) 
 }
 
 @Composable
-internal fun WhenFields(date: String, time: String?, enabled: Boolean, onDate: (String) -> Unit, onTime: (String) -> Unit) {
+internal fun WhenFields(
+    date: String, time: String?, enabled: Boolean, onDate: (String) -> Unit,
+    /** Verilirse saatin yanında beşer dakika kaydıran düğmeler çıkar; [now] sonrası seçilemez. */
+    now: Instant? = null, onShift: ((String, String) -> Unit)? = null, onTime: (String) -> Unit,
+) {
     val context = LocalContext.current
+    if (now != null && onShift != null) {
+        PickField("Tarih", formatFieldDate(date), enabled, Modifier.fillMaxWidth()) { pickDate(context, date, onDate) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+            PickField("Saat", time ?: "Saat seçin", enabled, Modifier.weight(1f)) { pickTime(context, time ?: "12:00", onTime) }
+            listOf(-5L to "5 dakika geri", 5L to "5 dakika ileri").forEach { (minutes, label) ->
+                val next = time?.let { shiftTime(date, it, minutes, now) }
+                OutlinedButton(
+                    { next?.let { onShift(it.first, it.second) } }, Modifier.size(56.dp).semantics { contentDescription = label }, enabled && next != null, ControlShape,
+                    ButtonDefaults.outlinedButtonColors(Tint.surface, Tint.text, Tint.surface, Tint.muted),
+                    border = BorderStroke(1.dp, Tint.line), contentPadding = PaddingValues(0.dp),
+                ) { Text(if (minutes < 0) "−5" else "+5", Modifier.semantics { hideFromAccessibility() }, style = Type.bodyStrong) }
+            }
+        }
+        return
+    }
     FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
         PickField("Tarih", formatFieldDate(date), enabled, Modifier.weight(1f)) { pickDate(context, date, onDate) }
         PickField("Saat", time ?: "Saat seçin", enabled, Modifier.weight(1f)) {
@@ -231,6 +257,8 @@ internal fun WhenFields(date: String, time: String?, enabled: Boolean, onDate: (
         }
     }
 }
+
+private val mealTimes = listOf("Kahvaltı", "Öğle yemeği", "Akşam yemeği", "Ara öğün")
 
 /** Yeni kayıt ekleme veya kullanıcının kendi girdiği kaydı düzeltme ve silme. */
 @Composable
@@ -263,6 +291,14 @@ internal fun EntryForm(model: DayViewModel, draft: EntryDraft, modifier: Modifie
                 }
                 SecondButton("Karbonhidratı tahmin et", enabled, onClick = model::openMeal)
                 Field("Ne yendi?", draft.mealName, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { model.change(draft.copy(mealName = it.take(100))) }
+                if (!draft.editing) {
+                    Chips(mealTimes, { it == draft.mealName }, { it }, enabled) { model.change(draft.copy(mealName = it)) }
+                    if (model.frequent.isNotEmpty()) {
+                        Text("Sık yenenler", style = Type.bodyStrong)
+                        Small("Dokununca adı ve en son yazdığınız karbonhidrat dolar. Bugünkü miktar farklıysa düzeltin.")
+                        Chips(model.frequent, { it.name == draft.mealName }, { "${it.name}, ${it.carbsG?.let { g -> "${formatNumber(g)} g" } ?: "miktar yok"}" }, enabled) { model.change(draft.with(it)) }
+                    }
+                }
             }
             EntryType.FINGERSTICK -> BigField("Parmak ucu şekeri", draft.glucose, "mg/dL", Tint.glucose, enabled, KeyboardType.Number,
                 "Ölçüm cihazında gördüğünüz değeri yazın.") { model.change(draft.copy(glucose = it)) }
@@ -271,7 +307,7 @@ internal fun EntryForm(model: DayViewModel, draft: EntryDraft, modifier: Modifie
                 model.change(draft.copy(units = it))
             }
         }
-        WhenFields(draft.date, draft.time, enabled, { model.change(draft.copy(date = it)) }) { model.change(draft.copy(time = it)) }
+        WhenFields(draft.date, draft.time, enabled, { model.change(draft.copy(date = it)) }, model.now(), { date, time -> model.change(draft.copy(date = date, time = time)) }) { model.change(draft.copy(time = it)) }
         if (draft.editing) SecondButton("Kaydı sil", enabled) { asking = true }
     }
     if (asking) AlertDialog(

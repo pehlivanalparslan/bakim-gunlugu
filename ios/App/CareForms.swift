@@ -140,6 +140,18 @@ struct CareFormSheet: View {
             field("Ne sormak istiyorsunuz?", bind(draft, \.text), tall: true)
             Toggle("Randevu özetine ekle", isOn: bind(draft, \.share)).type(.body)
             hint("Özete en çok 3 soru girer. Uygulama hiçbir yere göndermez.")
+        case .medicine:
+            field("İlacın adı", bind(draft, \.name), limit: 100)
+            if let names = model.view?.medicineNames, !names.isEmpty {
+                Chips(options: names, chosen: names.firstIndex(of: draft.name)) { bind(draft, \.name).wrappedValue = names[$0] }
+            }
+            field("Not (isteğe bağlı)", bind(draft, \.text))
+            hint("İnsülini buraya değil İnsülin kaydına yazın; buradaki kayıt doz hesabına katılmaz.")
+        case .hypo:
+            Notice { WarningText("Şeker şu an düşükse kaydı sonraya bırakın, önce düşüğü düzeltin.") }
+            Toggle("Bilinç kaybı veya nöbet oldu ya da başkasının yardımı gerekti", isOn: bind(draft, \.severe)).type(.body)
+            field("Belirtiler ve yapılanlar (isteğe bağlı)", bind(draft, \.text), tall: true)
+            hint("Ölçtüğünüz değeri ayrıca Şeker kaydı olarak ekleyin.")
         case .trip:
             field("Seyahatin adı", bind(draft, \.name), limit: 100)
             VStack(spacing: 0) {
@@ -167,9 +179,14 @@ struct CareFormSheet: View {
             DatePicker("Tarih", selection: Binding { date("\(draft.date)T12:00:00+03:00") } set: { bind(draft, \.date).wrappedValue = turkeyDay($0) },
                        in: ...date("\(turkeyDay(model.now))T23:59:59+03:00"), displayedComponents: .date)
                 .pickerRow()
-            DatePicker("Saat", selection: Binding { date("\(draft.date)T\(draft.time):00+03:00") } set: { bind(draft, \.time).wrappedValue = turkeyTime($0) },
-                       displayedComponents: .hourAndMinute)
-                .pickerRow()
+            HStack(spacing: 8) {
+                DatePicker("Saat", selection: Binding { date("\(draft.date)T\(draft.time):00+03:00") } set: { bind(draft, \.time).wrappedValue = turkeyTime($0) },
+                           displayedComponents: .hourAndMinute)
+                MinuteButtons(day: draft.date, time: draft.time, now: model.now) { day, time in
+                    choose { next, _ in (next.date, next.time) = (day, time) }
+                }
+            }
+            .pickerRow()
             if let until = draft.until {
                 DatePicker("Uyanma saati", selection: Binding { date("\(draft.date)T\(until):00+03:00") } set: { bind(draft, \.until).wrappedValue = turkeyTime($0) },
                            displayedComponents: .hourAndMinute)

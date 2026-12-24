@@ -101,6 +101,7 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emptyList(), onSharedTaken: () -> Unit = {}, card: Boolean = false, onCardOpened: () -> Unit = {}, health: HealthViewModel = viewModel(key = "health") { HealthViewModel(diary) }) {
     var tab by rememberSaveable { mutableStateOf(if (live.login != null) Tab.LIVE else Tab.DAILY) }
     val care = viewModel(key = "care") { CareViewModel(diary) }
+    var adding by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current.applicationContext
     val signedOut = diary.state is DayState.SignedOut
     // Başka cihazda yapılan değişiklik de hatırlatmalara yansısın diye uygulama her açıldığında Bakım bölümü okunur.
@@ -166,10 +167,19 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
             shown, tab, { tab = it },
             // Günlük açılamadıysa diğer sekmelerdeki düğme, nedenini gösteren günlük sekmesine götürür.
             // Kayıt ekleyemeyen kişide düğme hiç görünmez.
-            canAdd = if (diary.entryTypes.isEmpty()) null else if (tab == Tab.DAILY) diary.state is DayState.Loaded else diary.state !is DayState.Loading,
-        ) {
-            diary.add(today = tab != Tab.DAILY)
+            canAdd = if (addings(diary).isEmpty()) null else if (tab == Tab.DAILY) diary.state is DayState.Loaded || diary.state is DayState.NotShared else diary.state !is DayState.Loading,
+        ) { adding = true }
+    }
+    if (adding && showTabs) AddMenu(addings(diary), { adding = false }) { choice ->
+        adding = false
+        if (choice.entry != null) {
+            sharing.leave()
+            diary.add(today = tab != Tab.DAILY, choice.entry)
             tab = Tab.DAILY
+        } else {
+            tasks.leave()
+            if (choice.measure != null) health.startMeasure(choice.measure) else choice.care?.let(care::start)
+            tab = Tab.CARE
         }
     }
 }

@@ -234,7 +234,7 @@ record MealOutcomes(int days, String from, String to, String now, Target target,
         return sorted.size() % 2 == 1 ? sorted.get(middle) : Math.round((sorted.get(middle - 1) + sorted.get(middle)) / 2f);
     }
 
-    private static String key(String name) {
+    static String key(String name) {
         return name.strip().replaceAll("\\s+", " ").toLowerCase(TURKISH);
     }
 

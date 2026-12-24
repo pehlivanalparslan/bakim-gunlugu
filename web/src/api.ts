@@ -40,7 +40,11 @@ export interface DayView {
   events: CareEvent[];
   /** Kişiyle paylaşılmayan türler; "kayıt yok" ile karışmamalıdır. */
   hidden?: ('glucose' | 'insulin' | 'meals')[];
+  /** Paylaşılmayan bölümün alanları yoktur. carbsG yalnız miktarı bilinen öğünlerin toplamıdır. */
+  overview?: { readings?: number; averageMgDl?: number; lowestMgDl?: number; highestMgDl?: number; meals?: number; carbsG?: number; mealsWithoutCarbs?: number };
 }
+/** Son 30 günde yinelenen öğün; carbsG en son yazılan miktardır. */
+export interface FrequentMeal { name: string; carbsG?: number; times: number }
 
 /** Oturum kapanmış; giriş ekranı gösterilir. */
 export class SignedOut extends Error {}
@@ -155,6 +159,7 @@ export const fetchVisit = (days: number, signal?: AbortSignal) => read<VisitSumm
 export const saveSleepHours = (hours: SleepHours) =>
   send('sleep-hours', 'PUT', hours, 'Kaydedildiği doğrulanamadı. Yeniden deneyin.', 'Kaydedilmedi: ');
 
+export const fetchFrequentMeals = (signal?: AbortSignal) => read<FrequentMeal[]>('frequent-meals', signal);
 export const fetchMeals = (days: number, signal?: AbortSignal) => read<MealOutcomes>(`meals/${days}`, signal);
 
 /** Kişinin kendi girdiği doz hesabı değerleri; varsayılan yoktur. */

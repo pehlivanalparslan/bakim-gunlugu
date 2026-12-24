@@ -97,7 +97,17 @@ final class DiaryUITests: XCTestCase {
             ready = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: focused, object: field)], timeout: 12) == .completed
         }
         if !ready { screenshot("odaklanmadi") }
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20) + text)
+        let clear = String(repeating: XCUIKeyboardKey.delete.rawValue, count: max(20, text.count))
+        field.typeText(clear + text)
+        // Yavaş Mac'te son harfler alana geç ulaşır; beklenmezse sonraki dokunuş yazıyı yarıda keser. Gizli alan okunamaz.
+        // Eksik kalan yazı yeniden yazılmaz: alan gerçekten harf kaybediyorsa test düşmeli.
+        if field.elementType != .secureTextField {
+            let written = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", text), object: field)
+            if XCTWaiter().wait(for: [written], timeout: 60) != .completed {
+                screenshot("eksik-yazi")
+                XCTFail("Yazı eksik: \(String(describing: field.value)), beklenen \(text)", file: file, line: line)
+            }
+        }
     }
 
     private func screenshot(_ name: String) {
@@ -119,6 +129,14 @@ final class DiaryUITests: XCTestCase {
         let button = app.buttons.matching(identifier: label).allElementsBoundByIndex.first { $0.isHittable }
         XCTAssertNotNil(button, "Formda yok: \(label)", file: file, line: line)
         button?.tap()
+    }
+
+    /// "+" menüsünden kayıt türü seçer.
+    private func add(_ kind: String, file: StaticString = #filePath, line: UInt = #line) {
+        app.buttons["Kayıt ekle"].tap()
+        waitFor("Ne eklenecek?", file: file, line: line)
+        tapInForm(kind, file: file, line: line)
+        XCTAssertTrue(app.buttons["Kaydet"].waitForExistence(timeout: 60), "Form açılmadı: \(kind)", file: file, line: line)
     }
 
     private func row(containing text: String) -> XCUIElement {
@@ -257,8 +275,7 @@ final class DiaryUITests: XCTestCase {
 
     func testInsulinEklemeDuzeltmeVeSilme() throws {
         try connect()
-        app.buttons["Kayıt ekle"].tap()
-        tapInForm("İnsülin")
+        add("İnsülin")
         app.buttons["Kaydet"].tap()
         waitFor("Dozu sayı olarak yazın")
         write("2,5", in: app.textFields["Verilen doz (ünite)"])
@@ -284,7 +301,7 @@ final class DiaryUITests: XCTestCase {
     func testOgunCanliSekmesindenEklenir() throws {
         try connect()
         app.buttons["Canlı"].tap()
-        app.buttons["Kayıt ekle"].tap()
+        add("Öğün")
         write("22,5", in: app.textFields["Karbonhidrat (gram)"])
         write("Mercimek çorbası", in: app.textFields["Ne yendi?"])
         screenshot("kayit-formu")
@@ -297,7 +314,7 @@ final class DiaryUITests: XCTestCase {
     private func openEstimate() {
         app.buttons["Günlük"].tap()
         waitFor("Örnek veri")
-        app.buttons["Kayıt ekle"].tap()
+        add("Öğün")
         let estimate = app.buttons["Karbonhidratı tahmin et"]
         XCTAssertTrue(estimate.waitForExistence(timeout: 15))
         raiseAboveSubmit(estimate)
@@ -348,8 +365,7 @@ final class DiaryUITests: XCTestCase {
     /// Doz, kişinin girdiği değerlerden hesaplanır.
     func testKisininAyarlariylaDozHesabi() throws {
         try connect()
-        app.buttons["Kayıt ekle"].tap()
-        tapInForm("Şeker")
+        add("Şeker")
         write("112", in: app.textFields["Parmak ucu şekeri (mg/dL)"])
         app.buttons["Kaydet"].tap()
         waitFor("Kaydedildi")

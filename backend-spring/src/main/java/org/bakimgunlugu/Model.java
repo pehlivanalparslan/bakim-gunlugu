@@ -68,5 +68,5 @@ public final class Model {
 
     /** hidden: isteği yapanla paylaşılmayan türler (glucose, insulin, meals); hepsi paylaşılıyorsa yoktur. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record DayView(String day, String today, String now, Summary summary, List<Event> events, List<String> hidden) {}
+    public record DayView(String day, String today, String now, Summary summary, List<Event> events, List<String> hidden, DayOverview overview) {}
 }

@@ -31,4 +31,24 @@ class EntryDraftTest {
         val draft = EntryDraft.of(event)
         assertEquals(EntryDraft("a", true, EntryType.INSULIN, "2026-12-24", "00:15", units = "2,5"), draft)
     }
+
+    @Test fun `saat beşer dakika kayar, gece yarısını geçer, geleceğe geçmez`() {
+        assertEquals("2026-12-23" to "23:58", shiftTime("2026-12-24", "00:03", -5, now))
+        assertEquals("2026-12-24" to "00:30", shiftTime("2026-12-24", "00:25", 5, now))
+        assertNull(shiftTime("2026-12-24", "00:26", 5, now))
+    }
+
+    @Test fun `sık yenen öğün adı ve son miktarı doldurur, bilinmeyen miktar sıfır olmaz`() {
+        val meals = kotlinx.serialization.json.Json.decodeFromString<List<FrequentMeal>>(java.io.File("../../contract/expected/frequent-meals.json").readText())
+        val draft = EntryDraft.new("2026-12-24", now)
+        assertEquals("Okul yemeği: makarna ve yoğurt" to "55", draft.with(meals.first()).let { it.mealName to it.carbs })
+        assertNull(draft.copy(carbs = "10").with(FrequentMeal("Simit", null, 2)).toEntry(now).carbsG)
+    }
+
+    @Test fun `günün özeti bilinmeyen miktarı en az diye yazar`() {
+        val day = parseDay(java.io.File("../../contract/expected/day-2026-12-23.json").readText()).overview!!
+        assertEquals("en az 105", day.carbs)
+        assertEquals("105", day.copy(mealsWithoutCarbs = 0).carbs)
+        assertNull(day.copy(carbsG = null).carbs)
+    }
 }

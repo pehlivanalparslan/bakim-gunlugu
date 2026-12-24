@@ -44,6 +44,7 @@ data class CareRecord(
     val name: String? = null, val minutes: Int? = null, val test: String? = null, val everyMonths: Int? = null, val valuePercent: Double? = null,
     val count: Int? = null, val expires: String? = null, val place: String? = null, val text: String? = null, val share: Boolean? = null,
     val startsOn: String? = null, val endsOn: String? = null, val done: List<String>? = null,
+    val severe: Boolean? = null,
 )
 
 @Serializable data class ExerciseCheck(val glucoseMgDl: Int, val ketoneMmolL: Double? = null, val falling: Boolean, val severeLow: Boolean, val loop: Boolean)
@@ -66,6 +67,8 @@ val planStatus = mapOf("ok" to "Geçerli", "soon" to "Süresi yaklaşıyor", "ex
 val deviceStatus = mapOf("ok" to "Süresi var", "soon" to "24 saat içinde değişmeli", "due" to "Zamanı geçti", "unrecorded" to "Kayıt yok")
 val supplyStatus = mapOf("low" to "Azaldı", "out" to "Bitti", "expiring" to "Tarihi yaklaşıyor", "expired" to "Tarihi geçti")
 val checkupStatus = mapOf("soon" to "30 gün içinde", "due" to "Zamanı geldi", "unrecorded" to "Kayıt yok")
+/** Daha önce yazılan ilaç adları, en yenisi önce. */
+val CareView.medicineNames get() = records.filter { it.kind == "medicine" }.mapNotNull { it.name }.distinct().take(4)
 /** İlk kayıtta önerilen süre; sonrakilerde kullanıcının son yazdığı kullanılır. */
 private val defaultDays = mapOf("sensor" to 10, "set" to 3, "reservoir" to 3, "battery" to 14)
 
@@ -73,6 +76,7 @@ enum class CareKind(val wireName: String, val title: String) {
     CHANGE("change", "Değişim kaydet"), KETONE("ketone", "Keton ölçümü"), EXERCISE("exercise", "Egzersiz kaydet"),
     CHECKUP("checkup", "Kontrol kaydet"), SUPPLY("supply", "Malzeme"),
     SLEEP("sleep", "Uyku kaydet"), NOTE("note", "Beni zorlayan"), QUESTION("question", "Doktora sorum"), TRIP("trip", "Seyahat"),
+    MEDICINE("medicine", "İlaç kaydet"), HYPO("hypo", "Düşük şeker belirtisi"),
 }
 
 internal fun number(text: String, message: String): Double {
@@ -90,6 +94,8 @@ data class CareDraft(
     val startsOn: String? = null, val endsOn: String? = null, val done: List<String>? = null,
     /** Uykuda uyanma saati; uyku saatinden önceyse ertesi gündür. */
     val until: String? = null,
+    /** Bilinç kaybı, nöbet veya başkasının yardımı. */
+    val severe: Boolean = false,
 ) {
     val onBody get() = item == "sensor" || item == "set"
 
@@ -111,6 +117,8 @@ data class CareDraft(
                 if (instantOf(at).plusSeconds(it * 60L) > now) throw InvalidEntry("Uyku uyanınca kaydedilir; uyanma saati gelecekte olamaz.")
             })
             CareKind.NOTE, CareKind.QUESTION -> CareRecord(kind.wireName, at, text = text.trim().ifEmpty { throw InvalidEntry("Bir şey yazın.") }, share = true.takeIf { share })
+            CareKind.MEDICINE -> CareRecord(kind.wireName, at, name = named("İlacın adını yazın."), text = text.trim().ifEmpty { null })
+            CareKind.HYPO -> CareRecord(kind.wireName, at, text = text.trim().ifEmpty { null }, severe = true.takeIf { severe })
             CareKind.TRIP -> {
                 if (startsOn == null || endsOn == null) throw InvalidEntry("Gidiş ve dönüş gününü seçin.")
                 if (endsOn < startsOn) throw InvalidEntry("Dönüş günü gidiş gününden önce olamaz.")
@@ -149,6 +157,7 @@ data class CareDraft(
             view.supplies.firstOrNull { it.recordId == record.id }?.remaining?.toString().orEmpty(), record.expires,
             record.place ?: "home".takeIf { record.kind == "supply" }, record.text.orEmpty(), record.share == true, record.startsOn, record.endsOn, record.done,
             record.minutes?.takeIf { record.kind == "sleep" }?.let { formatTime(formatIso(instantOf(record.at).plusSeconds(it * 60L))) },
+            record.severe == true,
         )
     }
 }

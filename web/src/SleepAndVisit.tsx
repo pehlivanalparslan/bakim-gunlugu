@@ -68,7 +68,7 @@ function Hours({ report, onSaved }: { report: SleepReport; onSaved: () => void }
   );
 }
 
-function SleepForm({ sleep, now, onClose, onDone }: { sleep?: { start: string; end: string; recordId?: string }; now: string; onClose: () => void; onDone: () => void }) {
+export function SleepForm({ sleep, now, onClose, onDone }: { sleep?: { start: string; end: string; recordId?: string }; now: string; onClose: () => void; onDone: () => void }) {
   const [id] = useState(() => sleep?.recordId ?? newId());
   const [day, setDay] = useState(turkeyDay(sleep?.end ?? now));
   const [from, setFrom] = useState(sleep ? formatTime(sleep.start) : '');

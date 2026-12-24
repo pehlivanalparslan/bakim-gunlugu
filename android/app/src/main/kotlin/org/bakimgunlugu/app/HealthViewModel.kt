@@ -70,8 +70,12 @@ class HealthViewModel(val day: DayViewModel, private val io: CoroutineDispatcher
                 loaded = source to day.request { it.health() }
                 failure = null
                 openWaiting()
+                waitingMeasure?.let { if (!busy && !formOpen) addMeasure(it) }
             } catch (e: DiaryException) {
-                if (e.problem == DiaryProblem.OTHER) failure = e.message
+                if (e.problem == DiaryProblem.OTHER) {
+                    failure = e.message
+                    waitingMeasure = null
+                }
             }
         }
     }
@@ -92,6 +96,13 @@ class HealthViewModel(val day: DayViewModel, private val io: CoroutineDispatcher
     }
 
     fun addDocument() = open { openDocument = DocumentDraft.new(it) }
+    /** Başka sekmeden istenen ölçüm formu; bölüm henüz okunmadıysa okununca açılır. */
+    private var waitingMeasure: String? = null
+    fun startMeasure(type: String) {
+        if (view != null) return addMeasure(type)
+        waitingMeasure = type
+        load()
+    }
     fun edit(document: HealthDocument) = open { openDocument = DocumentDraft.of(document, it) }
     fun addMeasure(type: String = "weight") = open { openMeasure = MeasureDraft.new(it, type) }
     fun edit(measure: Measure) = open { openMeasure = MeasureDraft.of(measure) }
@@ -100,6 +111,7 @@ class HealthViewModel(val day: DayViewModel, private val io: CoroutineDispatcher
     private fun open(form: (HealthView) -> Unit) {
         val view = view ?: return
         if (busy) return
+        waitingMeasure = null
         message = null
         notice = null
         clear()

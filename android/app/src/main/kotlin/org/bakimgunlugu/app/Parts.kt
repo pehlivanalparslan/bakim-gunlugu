@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
@@ -67,6 +68,10 @@ internal fun Heading(text: String, modifier: Modifier = Modifier, style: TextSty
 @Composable
 internal fun Small(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier, color = Tint.muted, style = Type.secondary)
+
+/** Büyük yazıda iki sütun sığmaz. */
+@Composable
+internal fun largeText() = LocalDensity.current.fontScale >= 1.5f
 
 /** Beyaz (koyu temada koyu gri) kart. */
 @Composable
@@ -138,6 +143,20 @@ internal fun <T> Choice(
         ) { Text(title(it), color = front, style = Type.label.copy(lineHeight = 19.sp), textAlign = TextAlign.Center) }
     }
 }
+
+/** Alanı tek dokunuşla dolduran öneriler. */
+@Composable
+internal fun <T> Chips(options: List<T>, chosen: (T) -> Boolean, title: (T) -> String, enabled: Boolean, onPick: (T) -> Unit) =
+    FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
+        options.forEach {
+            val on = chosen(it)
+            Box(
+                Modifier.clip(ControlShape).background(if (on) Tint.text else Tint.surface).selectable(on, enabled, Role.Button) { onPick(it) }
+                    .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+                Alignment.Center,
+            ) { Text(title(it), color = if (on) Tint.background else Tint.text, style = Type.label) }
+        }
+    }
 
 @Composable
 internal fun Field(

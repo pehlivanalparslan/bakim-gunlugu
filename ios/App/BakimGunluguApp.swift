@@ -61,6 +61,9 @@ private struct RootView: View {
     @State private var news: NewsModel
     @State private var export: DiaryExport
     @State private var tab: Tab
+    @State private var adding = false
+    /// Menüde seçilen tür; formu menü kapanınca açılır, iki ekran üst üste açılamaz.
+    @State private var chosen: AddKind?
     @Environment(\.scenePhase) private var scenePhase
 
     private struct CareKey: Equatable { let who: String?; let me: Me?; let active: Bool }
@@ -161,6 +164,13 @@ private struct RootView: View {
             }
             TabBar(tab: $tab, shown: shown, add: addButton)
         }
+        .sheet(isPresented: $adding, onDismiss: {
+            guard let kind = chosen else { return }
+            chosen = nil
+            add(kind)
+        }) {
+            AddMenu(kinds: day.addKinds) { chosen = $0; adding = false } close: { adding = false }
+        }
     }
 
     /// Kişiyle paylaşılan sekmeler.
@@ -170,7 +180,7 @@ private struct RootView: View {
         return [.live, .daily] + (day.seesReport ? [.report] : []) + (care ? [.care] : [])
     }
 
-    private var sheetOpen: Bool { day.connecting || day.draft != nil || care.form != nil || tasks.opened || sharing.opened || news.opened }
+    private var sheetOpen: Bool { adding || day.connecting || day.draft != nil || care.form != nil || tasks.opened || sharing.opened || news.opened }
 
     /// Yeni veri gelince, kaydetme açılınca, günlüğe girilince veya uygulama öne gelince aktarım yeniden başlar.
     private struct ExportKey: Equatable {
@@ -190,13 +200,25 @@ private struct RootView: View {
 
     /// Kayıt ekleyemeyen kişide nil.
     private var addButton: (() -> Void)? {
-        if day.entryTypes.isEmpty { return nil }
-        return { add() }
+        if day.addKinds.isEmpty { return nil }
+        return { adding = true }
     }
 
     /// Kayıt eklenemiyorsa nedeni Günlük sekmesinde yazar: giriş gerekir veya gün alınamamıştır.
-    private func add() {
-        if day.canAdd { day.add(today: tab != .daily) } else { tab = .daily }
+    private func add(_ kind: AddKind) {
+        if let type = kind.entry {
+            if day.canAdd { day.add(today: tab != .daily, type: type) } else { tab = .daily }
+            return
+        }
+        tab = .care
+        // Form, bölümün verisiyle açılır: önceki süreler ve ölçü türleri oradan gelir. Okunamazsa nedeni Bakım sekmesinde yazar.
+        Task {
+            if kind.measure != nil, health.view == nil { await health.load() } else if kind.care != nil, care.view == nil { await care.load() } else {
+                try? await Task.sleep(for: .seconds(0.3))
+            }
+            guard tab == .care, !sheetOpen, health.form == nil, !day.signedOut else { return }
+            if let type = kind.measure { health.addMeasure(type) } else if let kind = kind.care { care.add(kind) }
+        }
     }
 }
 

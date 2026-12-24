@@ -26,6 +26,7 @@ public protocol Diary: HealthDiary {
     func savePumpEvents(_ events: PumpEvents) async throws
     func report(days: Int) async throws -> Report
     func meals(days: Int) async throws -> MealOutcomes
+    func frequentMeals() async throws -> [FrequentMeal]
     func saveTarget(_ target: Target) async throws
     /// Henüz girilmediyse nil.
     func doseSettings() async throws -> DoseSettings?
@@ -322,6 +323,12 @@ public final class DiaryClient: Diary {
 
     public func meals(days: Int) async throws -> MealOutcomes {
         let reply = try await send("GET", ["meals", String(days)])
+        guard reply.status == 200 else { throw failure(reply) }
+        return try decode(reply.body)
+    }
+
+    public func frequentMeals() async throws -> [FrequentMeal] {
+        let reply = try await send("GET", ["frequent-meals"])
         guard reply.status == 200 else { throw failure(reply) }
         return try decode(reply.body)
     }

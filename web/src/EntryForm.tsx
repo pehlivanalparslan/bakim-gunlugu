@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import { deleteEntry, saveEntry, type CareEvent, type Entry, type EntryType } from './api';
+import { deleteEntry, fetchFrequentMeals, saveEntry, type CareEvent, type Entry, type EntryType, type FrequentMeal } from './api';
 import { Icon } from './Icon';
 import { useMay } from './me';
 import { MealEstimate } from './MealEstimate';
 import type { Total } from './meal';
+import { When } from './When';
 import { formatNumber, formatTime, parseNumber, turkeyDay } from './format';
 
+const MEAL_TIMES = ['Kahvaltı', 'Öğle yemeği', 'Akşam yemeği', 'Ara öğün'];
 const TYPES: [EntryType, string][] = [['meal', 'Öğün'], ['fingerstick', 'Şeker'], ['insulin', 'İnsülin']];
 
 /** Yeni kayıt ekleme veya kullanıcının kendi girdiği kaydı düzeltme ve silme. */
-export function EntryForm({ personal, event, day, today: viewToday, now: viewNow, onClose, onSaved, onDeleted }: {
-  personal: boolean; event?: CareEvent; day: string; today: string; now: string;
+export function EntryForm({ personal, event, type: chosen, day, today: viewToday, now: viewNow, onClose, onSaved, onDeleted }: {
+  personal: boolean; event?: CareEvent; type?: EntryType; day: string; today: string; now: string;
   onClose: () => void; onSaved: (id: string, day: string) => void; onDeleted: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -21,7 +23,9 @@ export function EntryForm({ personal, event, day, today: viewToday, now: viewNow
   const [id] = useState(() => event?.id ?? newId());
   const may = useMay();
   const types = TYPES.filter(([key]) => may(key === 'meal' ? 'meals' : key === 'insulin' ? 'insulin' : 'glucose'));
-  const [type, setType] = useState<EntryType>(event ? (event.type as EntryType) : types[0]?.[0] ?? 'meal');
+  const [type, setType] = useState<EntryType>(event ? (event.type as EntryType) : chosen ?? types[0]?.[0] ?? 'meal');
+  const [frequent, setFrequent] = useState<FrequentMeal[]>([]);
+  const suggests = !event && type === 'meal' && may('history');
   const [date, setDate] = useState(day);
   // Geçmiş gün için saat tahmin edilmez, kullanıcı yazar.
   const [time, setTime] = useState(event ? formatTime(event.effectiveAt) : day === today ? formatTime(now) : '');
@@ -40,6 +44,14 @@ export function EntryForm({ personal, event, day, today: viewToday, now: viewNow
     if (dialog.showModal) dialog.showModal();
     else dialog.setAttribute('open', '');
   }, []);
+
+  // Öneri gelmezse form onsuz da tamdır; hata gösterilmez.
+  useEffect(() => {
+    if (!suggests) return;
+    const abort = new AbortController();
+    fetchFrequentMeals(abort.signal).then((list) => { if (!abort.signal.aborted) setFrequent(list); }, () => {});
+    return () => abort.abort();
+  }, [suggests]);
 
   const run = (action: Promise<unknown>, done: () => void) => {
     setBusy(true);
@@ -111,6 +123,27 @@ export function EntryForm({ personal, event, day, today: viewToday, now: viewNow
                 }} />
               : <button type="button" className="with-icon" onClick={() => setEstimating(true)}><Icon name="camera" /> Karbonhidratı tahmin et</button>}
             <label>Ne yendi?<input value={mealName} maxLength={100} required onChange={(e) => setMealName(e.target.value)} /></label>
+            {!event && (
+              <div className="chips" role="group" aria-label="Öğün adı">
+                {MEAL_TIMES.map((name) => <button key={name} type="button" aria-pressed={mealName === name} onClick={() => setMealName(name)}>{name}</button>)}
+              </div>
+            )}
+            {suggests && frequent.length > 0 && (
+              <div className="frequent">
+                <h3>Sık yenenler</h3>
+                <p className="meta">Dokununca adı ve en son yazdığınız karbonhidrat dolar. Bugünkü miktar farklıysa düzeltin.</p>
+                <div className="chips">
+                  {frequent.map((m) => (
+                    <button key={m.name} type="button" aria-pressed={mealName === m.name} onClick={() => {
+                      setMealName(m.name);
+                      setCarbs(m.carbsG === undefined ? '' : formatNumber(m.carbsG));
+                      setEstimated(undefined);
+                      setEstimating(false);
+                    }}>{m.name} <span className="meta">{m.carbsG === undefined ? 'miktar yok' : `${formatNumber(m.carbsG)} g`}</span></button>
+                  ))}
+                </div>
+              </div>
+            )}
           </>
         )}
         {type === 'fingerstick' && (
@@ -127,10 +160,7 @@ export function EntryForm({ personal, event, day, today: viewToday, now: viewNow
             </p>
           </div>
         )}
-        <div className="when">
-          <label>Tarih<input type="date" value={date} max={today} required onChange={(e) => setDate(e.target.value)} /></label>
-          <label>Saat<input type="time" value={time} required onChange={(e) => setTime(e.target.value)} /></label>
-        </div>
+        <When date={date} time={time} now={now} onChange={(d, t) => { setDate(d); setTime(t); }} />
         {error && <p role="alert" className="banner">{error}</p>}
         <button type="submit" className="primary" disabled={busy}>Kaydet</button>
       </form>

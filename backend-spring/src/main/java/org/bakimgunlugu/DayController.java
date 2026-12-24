@@ -55,7 +55,13 @@ public class DayController {
                 .filter(e -> person.may(shows(e.type())))
                 .sorted(comparing((Event e) -> CareRules.instant(e.effectiveAt())).thenComparing(Event::id)).toList();
         var hidden = Stream.of(Permission.GLUCOSE, Permission.INSULIN, Permission.MEALS).filter(p -> !person.may(p)).map(Permission::code).toList();
-        return new DayView(date.toString(), today.toString(), CareRules.iso(now), summary, events, hidden.isEmpty() ? null : hidden);
+        return new DayView(date.toString(), today.toString(), CareRules.iso(now), summary, events, hidden.isEmpty() ? null : hidden,
+                DayOverview.of(events, person, now));
+    }
+
+    @GetMapping("/api/v1/frequent-meals")
+    List<FrequentMeals.Meal> frequentMeals() {
+        return FrequentMeals.of(diary.events(), clock.instant());
     }
 
     /** Kaydı görmek için gereken izin. */

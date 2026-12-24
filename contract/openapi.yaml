@@ -347,6 +347,24 @@ paths:
       responses:
         "200": { description: Öğün sonuçları, content: { application/json: { schema: { $ref: "#/components/schemas/MealOutcomes" } } } }
         "400": { description: Desteklenmeyen dönem }
+  /api/v1/frequent-meals:
+    get:
+      summary: Son 30 günde en az iki kez yenenler; öğün formunu doldurmak içindir
+      description: Örneği contract/expected/frequent-meals.json dosyasındadır. En çok 6 öğün, sık yenen önce.
+      responses:
+        "200":
+          description: Öğünler
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [name, times]
+                  properties:
+                    name: { type: string }
+                    carbsG: { type: number, description: Bu adla en son yazılan miktar; hiç yazılmadıysa bulunmaz }
+                    times: { type: integer }
   /api/v1/live-push:
     get:
       summary: Uzaktaki iPhone'un kilit ekranı güncellemesinin durumu
@@ -720,9 +738,10 @@ components:
         Türe göre alanlar. change: item, lastsDays, isteğe bağlı site. ketone: ketoneMmolL, isteğe bağlı vomiting. exercise: name, minutes.
         checkup: test, everyMonths, yalnız hba1c için isteğe bağlı valuePercent. supply: name, count, isteğe bağlı item, expires ve place. change ayrıca place alabilir.
         sleep: at (uykunun başı), minutes. note ve question: text, isteğe bağlı share (randevu özetine girsin; en çok 3 soru). trip: name, startsOn, endsOn, isteğe bağlı done.
+        medicine: name, isteğe bağlı text. hypo (düşük şeker belirtisi): isteğe bağlı text ve severe.
         Başka alan kabul edilmez.
       properties:
-        kind: { enum: [change, ketone, exercise, checkup, supply, sleep, note, question, trip] }
+        kind: { enum: [change, ketone, exercise, checkup, supply, sleep, note, question, trip, medicine, hypo] }
         at: { type: string, format: date-time, description: "Gelecekte olamaz. supply için sayım zamanıdır; item'ın sonraki her değişimi stoktan bir adet düşer" }
         item: { enum: [sensor, set, reservoir, battery] }
         lastsDays: { type: integer, minimum: 1, maximum: 365 }
@@ -742,6 +761,7 @@ components:
         startsOn: { type: string, format: date }
         endsOn: { type: string, format: date }
         done: { type: array, description: Seyahat listesinde hazır olan maddelerin kodları, items: { type: string } }
+        severe: { type: boolean, description: "Bilinç kaybı veya nöbet oldu ya da başkasının yardımı gerekti. 24 saat boyunca egzersiz uyarısı çıkar" }
     Place: { type: string, enum: [home, school, bag, other], description: "Malzemenin yeri. Yazılmayan kayıt evde sayılır. Değişimde yazılırsa stok yalnız o yerden düşer." }
     SleepHours:
       type: object
@@ -1160,6 +1180,18 @@ components:
         summary: { $ref: "#/components/schemas/Summary" }
         events: { type: array, description: "effectiveAt, sonra id sırasında. Gece yarısını aşan bazal dilim iki günde de bulunur.", items: { $ref: "#/components/schemas/Event" } }
         hidden: { type: array, description: Kişiyle paylaşılmayan türler; kayıtları ve toplamı yanıtta yoktur. Hepsi paylaşılıyorsa alan bulunmaz, items: { enum: [glucose, insulin, meals] } }
+        overview: { $ref: "#/components/schemas/DayOverview" }
+    DayOverview:
+      type: object
+      description: Günün sensör ve öğün özeti; yorum içermez. Paylaşılmayan bölümün alanları yoktur.
+      properties:
+        readings: { type: integer, description: Sensör ölçümü sayısı; parmak ucu katılmaz }
+        averageMgDl: { type: integer, description: Süreye göre ortalama. Ölçüm yoksa bulunmaz }
+        lowestMgDl: { type: integer }
+        highestMgDl: { type: integer }
+        meals: { type: integer }
+        carbsG: { type: number, description: Yalnız miktarı bilinen öğünlerin toplamı; hiçbiri bilinmiyorsa bulunmaz }
+        mealsWithoutCarbs: { type: integer, description: Karbonhidratı yazılmadığı için toplama girmeyen öğünler }
     Summary:
       type: object
       required: [gaps]

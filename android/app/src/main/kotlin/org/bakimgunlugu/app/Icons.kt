@@ -32,6 +32,17 @@ internal object Icons {
     val check = icon("M5 12.5l4.5 4.5L19 7.5", 3f)
     val diamond = icon("M12 4l8 8-8 8-8-8z")
 
+    val exercise = icon("M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10")
+    val hypo = icon("M12 4v13M6.5 11.5L12 17l5.5-5.5M5 20.5h14")
+    val ketone = icon("M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7.5 15h9")
+    val medicine = icon("M10.5 20.5a4.95 4.95 0 0 1-7-7l10-10a4.95 4.95 0 0 1 7 7zM8.5 8.5l7 7")
+    val change = icon("M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5")
+    val sleep = icon("M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z")
+    val weight = icon("M5 5h14v15H5zM8.5 11a5 5 0 0 1 7 0M12 11l1.5-2.5")
+    val pressure = icon("M12 20s-8-4.8-8-10.4A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.6C20 15.2 12 20 12 20z")
+    val lab = icon("M8 3h8M9.5 3v14.5a2.5 2.5 0 0 0 5 0V3M9.5 12h5")
+    val note = icon("M5 4h14v16H5zM8.5 9h7M8.5 13h7M8.5 17h4")
+
     private fun icon(path: String, width: Float = 1.8f) = ImageVector.Builder(
         defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
     ).addPath(

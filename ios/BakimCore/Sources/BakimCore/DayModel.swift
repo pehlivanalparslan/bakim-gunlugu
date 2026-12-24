@@ -33,6 +33,8 @@ public final class DayModel {
     public private(set) var draft: EntryDraft?
     /// Açık formun üstündeki karbonhidrat tahmini.
     public private(set) var meal: MealEstimate?
+    /// Son 30 günde sık yenenler; öğün formunda önerilir.
+    public private(set) var frequent: [FrequentMeal] = []
     /// Form gönderiliyor.
     public private(set) var busy = false
     /// Açık formun hatası.
@@ -89,6 +91,9 @@ public final class DayModel {
             }
         }
     }
+
+    /// "+" menüsünde bu kişinin ekleyebileceği türler.
+    public var addKinds: [AddKind] { AddKind.allCases.filter { may("write", $0.permission) && (!$0.ownerOnly || owner) } }
 
     public var view: DayView? { if case .loaded(let view) = state { view } else { nil } }
 
@@ -246,6 +251,7 @@ public final class DayModel {
         me = nil
         draft = nil
         meal = nil
+        frequent = []
     }
 
     /// Günlük sahibi adını değiştirdi; telefon eski adla giriş denemesin.
@@ -292,11 +298,20 @@ public final class DayModel {
     public var canAdd: Bool { !entryTypes.isEmpty && (personal ? !signedOut : view != nil) }
 
     /// `today` doğruysa ekranda başka gün açık olsa da bugüne eklenir.
-    public func add(today: Bool) {
+    public func add(today: Bool, type: EntryType = .meal) {
         guard canAdd, !busy else { return }
         var draft = EntryDraft(day: today ? turkeyDay(now) : view?.day ?? turkeyDay(now), now: now)
+        draft.type = type
         if let first = entryTypes.first, !entryTypes.contains(draft.type) { draft.type = first }
         openDraft(draft)
+        Task { await loadFrequent() }
+    }
+
+    /// Öneri gelmezse form onsuz da tamdır; hata gösterilmez.
+    func loadFrequent() async {
+        guard may("meals", "history") else { return }
+        let person = who
+        if let meals = try? await ask({ try await $0.frequentMeals() }), who == person { frequent = meals }
     }
 
     public func edit(_ event: CareEvent) {
