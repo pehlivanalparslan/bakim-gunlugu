@@ -149,7 +149,7 @@ private func describe(_ e: CareEvent) -> Row {
         else if e.verification == "conflict" { value = tr("Verilen miktar belirsiz") }
         else if e.possibleDuplicateOf != nil { value = tr("{0} bildirildi", formatUnits(e.deliveredUnits)) }
         else if e.status == "recommended" { value = tr("{0} öneri", formatUnits(e.requestedUnits)) }
-        else if e.status == "started" { value = "\(formatUnits(e.requestedUnits)) istendi" }
+        else if e.status == "started" { value = tr("{0} istendi", formatUnits(e.requestedUnits)) }
         else if e.status == "cancelled", (e.deliveredUnits ?? 0) > 0 { value = tr("{0} bildirildi", formatUnits(e.deliveredUnits)) }
         else if e.status == "cancelled" { value = tr("{0} istenmişti", formatUnits(e.requestedUnits)) }
         else { value = tr("Verilen miktar bilinmiyor") }
@@ -349,7 +349,7 @@ public func shortRow(_ e: CareEvent) -> ShortRow {
         var notes = ["\(time) · \(state)"]
         if e.separateFrom != nil { notes.append(tr("Ayrı doz olarak onaylandı")) }
         if e.splitEstimate == true { notes.append(tr("Bu güne düşen tahmini pay")) }
-        if let requested = e.requestedUnits, requested != units { notes.append("\(formatUnits(requested)) istendi") }
+        if let requested = e.requestedUnits, requested != units { notes.append(tr("{0} istendi", formatUnits(requested))) }
         if e.delivery == "basal", let rate = e.rateUnitsPerHour { notes.append(tr("Hız {0} ünite/saat", formatNumber(rate))) }
         if e.countedUnits == nil { notes.append(tr("Toplama katılmadı")) }
         return ShortRow(title: insulinTitle(e), value: units.map { formatUnits($0) } ?? tr("? ünite"),

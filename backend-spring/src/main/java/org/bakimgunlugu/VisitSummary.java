@@ -89,7 +89,7 @@ record VisitSummary(int days, String from, String to, String now, String name, L
 
     private static List<String> checkups(CareView care) {
         var lines = new ArrayList<String>();
-        var a1c = care.records().stream().filter(r -> r.valuePercent() != null).limit(4).map(r -> "%" + number(r.valuePercent()) + " (" + day(CareRules.day(r.at())) + ")").toList();
+        var a1c = care.records().stream().filter(r -> r.valuePercent() != null).limit(4).map(r -> tr("%{0}", number(r.valuePercent())) + " (" + day(CareRules.day(r.at())) + ")").toList();
         if (!a1c.isEmpty()) lines.add(tr("HbA1c, en yeni önce: {0}.", String.join(", ", a1c)));
         var due = care.checkups().stream().filter(c -> c.status().equals("due") || c.status().equals("soon")).map(c -> trOf(Care.TESTS.get(c.test()))).toList();
         if (!due.isEmpty()) lines.add(tr("Zamanı gelen veya yaklaşan: {0}.", String.join(", ", due)));

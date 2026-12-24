@@ -70,6 +70,7 @@ import org.bakimgunlugu.core.deviceStatus
 import org.bakimgunlugu.core.formatDateTime
 import org.bakimgunlugu.core.formatFieldDate
 import org.bakimgunlugu.core.formatNumber
+import org.bakimgunlugu.core.formatPercent
 import org.bakimgunlugu.core.medicineNames
 import org.bakimgunlugu.core.supplyStatus
 
@@ -266,7 +267,7 @@ private fun Records(model: CareViewModel, view: CareView, write: Boolean) {
 
     Section(tr("Düzenli kontroller"), tr("Kontrol kaydet").takeIf { write }, { model.add(CareKind.CHECKUP) }) {
         val results = view.records.filter { it.valuePercent != null }.take(4).reversed()
-        if (results.isNotEmpty()) Small("HbA1c: " + results.joinToString { "%${formatNumber(it.valuePercent!!)} (${day(it.at.take(10))})" })
+        if (results.isNotEmpty()) Small("HbA1c: " + results.joinToString { "${formatPercent(it.valuePercent!!)} (${day(it.at.take(10))})" })
         Lines(view.checkups.map { c ->
             Line(careTests.getValue(c.test), c.last?.let { tr("Son: {0}", day(it)) } ?: tr("Genelde {0} ayda bir", c.everyMonths), c.next?.let(::day), checkupStatus[c.status],
                 c.status == "due" || c.status == "soon", if (write) ({ model.edit(c.recordId) { model.add(CareKind.CHECKUP, test = c.test) } }) else null)

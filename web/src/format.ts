@@ -26,14 +26,14 @@ export const formatShortDay = (day: string) => `${Number(day.slice(8))} ${MONTHS
 export const formatDuration = (minutes: number) => {
   const total = Math.round(minutes);
   const hours = Math.floor(total / 60);
-  return [hours && `${hours} saat`, (total % 60 || !hours) && `${total % 60} dakika`].filter(Boolean).join(' ');
+  return [hours && tr('{0} saat', hours), (total % 60 || !hours) && tr('{0} dakika', total % 60)].filter(Boolean).join(' ');
 };
 export const formatPercent = (n: number) => tr('%{0}', formatNumber(n));
 
 export const formatNumber = (n: number) => String(Math.round(n * 1000) / 1000).replace('.', decimalMark());
-/** Virgül de nokta da ondalık ayırıcıdır; sayı değilse NaN. */
-export const parseNumber = (text: string) =>
-  /^\d+([.,]\d+)?$/.test(text.trim()) ? Number(text.trim().replace(',', '.')) : NaN;
+/** Virgül de nokta da ondalık ayırıcıdır. "1,500" gibi binlik sanılabilecek yazım okunmaz (NaN); [decimals] 3 yalnız binlere ulaşmayan tahlillerdedir. */
+export const parseNumber = (text: string, decimals = 2) =>
+  new RegExp(`^(\\d+([.,]\\d{1,${decimals}})?|0[.,]\\d{1,9})$`).test(text.trim()) ? Number(text.trim().replace(',', '.')) : NaN;
 export const formatUnits = (n?: number) => (n === undefined ? tr('bilinmiyor') : tr('{0} ünite', formatNumber(n)));
 
 const STATUS = (): Record<Status, string> => ({
@@ -68,7 +68,7 @@ export function describe(e: CareEvent): Row {
   if (e.type === 'meal') {
     return {
       title: tr('Öğün: {0}', e.name!),
-      value: e.consumedCarbsG === undefined ? tr('Karbonhidrat bilinmiyor') : `${formatNumber(e.consumedCarbsG)} g karbonhidrat`,
+      value: e.consumedCarbsG === undefined ? tr('Karbonhidrat bilinmiyor') : tr('{0} g karbonhidrat', formatNumber(e.consumedCarbsG)),
     };
   }
   if (e.type !== 'insulin') {
@@ -80,12 +80,12 @@ export function describe(e: CareEvent): Row {
     : STATUS()[e.status!] + (e.separateFrom ? tr(' · Ayrı doz olarak onaylandı') : '');
   const counted = e.countedUnits;
   let value =
-    counted !== undefined ? `${formatUnits(counted)} ${e.splitEstimate ? tr('bu güne düşen tahmini pay') : tr('verildi')}`
+    counted !== undefined ? e.splitEstimate ? tr('{0} bu güne düşen tahmini pay', formatUnits(counted)) : tr('{0} verildi', formatUnits(counted))
     : e.verification === 'conflict' ? tr('Verilen miktar belirsiz')
-    : e.possibleDuplicateOf ? `${formatUnits(e.deliveredUnits)} bildirildi`
+    : e.possibleDuplicateOf ? tr('{0} bildirildi', formatUnits(e.deliveredUnits))
     : e.status === 'recommended' ? tr('{0} öneri', formatUnits(e.requestedUnits))
-    : e.status === 'started' ? `${formatUnits(e.requestedUnits)} istendi`
-    : e.status === 'cancelled' && e.deliveredUnits ? `${formatUnits(e.deliveredUnits)} bildirildi`
+    : e.status === 'started' ? tr('{0} istendi', formatUnits(e.requestedUnits))
+    : e.status === 'cancelled' && e.deliveredUnits ? tr('{0} bildirildi', formatUnits(e.deliveredUnits))
     : e.status === 'cancelled' ? tr('{0} istenmişti', formatUnits(e.requestedUnits))
     : tr('Verilen miktar bilinmiyor');
   if (e.delivery === 'basal' && e.rateUnitsPerHour !== undefined) value += tr(' · hız {0} ünite/saat', formatNumber(e.rateUnitsPerHour));

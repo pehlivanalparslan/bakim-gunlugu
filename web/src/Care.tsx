@@ -119,7 +119,7 @@ function Sections({ view, personal, ask, reload, children }: { view: CareView; p
               {view.supplies.map((s) => (
                 <Row key={s.recordId} onClick={write && record(s.recordId)?.editable ? () => edit(record(s.recordId), { kind: 'supply' }) : undefined} title={s.name}
                   about={[PLACES()[s.place ?? 'home'], s.daysLeft !== undefined && tr('Yaklaşık {0} gün yeter', s.daysLeft), s.expires && tr('Son kullanma {0}', shortDay(s.expires))].filter(Boolean).join(' · ')}
-                  value={`${s.remaining} adet`} status={SUPPLY_STATUS()[s.status]} urgent={s.status !== 'ok'} />
+                  value={tr('{0} adet', s.remaining)} status={SUPPLY_STATUS()[s.status]} urgent={s.status !== 'ok'} />
               ))}
             </Rows>
           ) : <p className="meta">{tr('Sensör, set, glukagon ve diğer malzemeleri ekleyin; azalınca burada uyarı çıkar.')}</p>}
@@ -146,7 +146,7 @@ function Sections({ view, personal, ask, reload, children }: { view: CareView; p
           <button className="primary" onClick={() => ask({ kind: 'check' })}>{tr('Başlamadan önce kontrol et')}</button>
           {view.lowWatchUntil && <p className="banner">{tr('Şeker {0} saatine kadar geç düşebilir. Yatmadan önce ve gece kontrol edin.', formatDateTime(view.lowWatchUntil))}</p>}
           <Rows>
-            {exercises.map((r) => <Row key={r.id} onClick={write && r.editable ? () => edit(r, { kind: 'exercise' }) : undefined} title={r.name!} about={formatDateTime(r.at)} value={`${r.minutes} dakika`} />)}
+            {exercises.map((r) => <Row key={r.id} onClick={write && r.editable ? () => edit(r, { kind: 'exercise' }) : undefined} title={r.name!} about={formatDateTime(r.at)} value={tr('{0} dakika', r.minutes!)} />)}
           </Rows>
         </Panel>
 

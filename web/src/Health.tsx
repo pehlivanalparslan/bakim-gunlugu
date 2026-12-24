@@ -53,7 +53,7 @@ export function HealthPanels({ personal, loads, onOpen, onDone, onSignedOut }: P
           <Rows>
             {view.documents.map((d) => (
               <Row key={d.id} onClick={d.editable || !write ? () => show({ kind: 'document', document: d }) : undefined} title={d.title}
-                about={[d.institution, d.issued && day(d.issued), d.files.length ? `${d.files.length} dosya` : tr('Dosya yok')].filter(Boolean).join(' · ')}
+                about={[d.institution, d.issued && day(d.issued), d.files.length ? tr('{0} dosya', d.files.length) : tr('Dosya yok')].filter(Boolean).join(' · ')}
                 value={d.validUntil && day(d.validUntil)} status={validity(d)} urgent={d.status === 'expired' || d.status === 'soon'} />
             ))}
           </Rows>
@@ -238,12 +238,12 @@ export function MeasureForm({ view, measure, type: first = 'weight', onDone }: {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     const text = (key: string) => String(data.get(key) ?? '').trim() || undefined;
-    const number = (key: string) => { const value = text(key); return value === undefined ? undefined : parseNumber(value); };
+    const number = (key: string) => { const value = text(key); return value === undefined ? undefined : parseNumber(value, kind.max > 1000 ? 2 : Math.max(2, kind.decimals)); };
     const input: MeasureInput = {
       type, day: text('day')!, value: number('value') ?? NaN, value2: number('value2'), name: text('name'), unit: text('unit'), low: number('low'), high: number('high'),
     };
     if (Object.values(input).some((v) => Number.isNaN(v))) return setError(tr('Sayıları rakamla yazın, örneğin 27,5.'));
-    run(saveMeasure(id, input), () => onDone(`${input.name ?? kind.name} kaydedildi.`));
+    run(saveMeasure(id, input), () => onDone(tr('{0} kaydedildi.', input.name ?? kind.name)));
   };
 
   return (

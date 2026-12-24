@@ -1,5 +1,6 @@
 package org.bakimgunlugu.app
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -57,6 +58,11 @@ class MainActivity : ComponentActivity() {
     /** Uygulama simgesindeki "Acil durum kartı" kısayolu; kart açılınca kapanır. */
     private var card by mutableStateOf(false)
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        applyOverrideConfiguration(AppLanguage.configuration())
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -113,6 +119,13 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
     LifecycleStartEffect(diary.who, diary.me, signedOut) {
         if (diary.personal && !signedOut && Reminders.isOn(context)) care.load()
         onStopOrDispose {}
+    }
+    // Sunucunun yazdığı metinler de yeni dilde gelsin; diğer sekmeler ekran yeniden çizilince kendileri okur.
+    var shownIn by rememberSaveable { mutableStateOf(AppLanguage.code) }
+    LaunchedEffect(AppLanguage.code) {
+        if (shownIn == AppLanguage.code) return@LaunchedEffect
+        shownIn = AppLanguage.code
+        if (!signedOut) diary.retry()
     }
     // İzin geri alındıysa hatırlatmalar silinir; izinler henüz bilinmiyorken (çevrimdışı açılış) kurulu olanlar kalır.
     val remindersFor = diary.who.takeIf { diary.me?.may("care") != false }

@@ -72,7 +72,7 @@ public struct Measure: Decodable, Equatable, Sendable {
 
     public func amount(_ unit: String) -> String {
         let text = formatNumber(value) + (value2.map { "/\(formatNumber($0))" } ?? "")
-        return unit == "%" ? "%\(text)" : "\(text) \(unit)"
+        return unit == "%" ? tr("%{0}", text) : "\(text) \(unit)"
     }
 
     public var limits: String? {
@@ -268,7 +268,7 @@ public struct MeasureDraft: Equatable, Sendable {
 
     func input(_ kind: HealthView.MeasureType) throws -> MeasureInput {
         func read(_ text: String) throws -> Double {
-            guard let number = parseNumber(text) else { throw InvalidEntry(message: tr("Sayıları rakamla yazın, örneğin 27,5.")) }
+            guard let number = parseNumber(text, decimals: kind.max > 1000 ? 2 : max(2, kind.decimals)) else { throw InvalidEntry(message: tr("Sayıları rakamla yazın, örneğin 27,5.")) }
             return number
         }
         var input = MeasureInput(type: type, day: day, value: try read(value))

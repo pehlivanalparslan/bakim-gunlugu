@@ -99,7 +99,9 @@ function Content({ report, personal, reload }: { report: Report; personal: boole
             <p className="big" data-testid="in-range">{formatPercent(inRange.percent)}</p>
             <p className="meta">
               {tr('Günde ortalama {0} · {1}–{2} mg/dL · Hedef en az {3}', perDay(inRange.percent), target.lowMgDl, target.highMgDl, formatPercent(target.goalPercent))}
-              {change !== undefined && <><br />{tr('Önceki {0} güne göre {1}', report.days, change === 0 ? tr('değişmedi') : `${formatNumber(Math.abs(change))} puan ${change > 0 ? tr('arttı') : tr('azaldı')}`)}</>}
+              {change !== undefined && <><br />{change === 0 ? tr('Önceki {0} güne göre değişmedi', report.days)
+                : change > 0 ? tr('Önceki {0} güne göre {1} puan arttı', report.days, formatNumber(change))
+                : tr('Önceki {0} güne göre {1} puan azaldı', report.days, formatNumber(-change))}</>}
             </p>
             <div className="ranges" aria-hidden="true">
               {bands.map((b) => b.percent > 0 && <span key={b.code} className={BANDS()[b.code][0]} style={{ flexGrow: b.percent, flexBasis: 0 }} title={`${BANDS()[b.code][1]}: ${formatPercent(b.percent)}`} />)}
@@ -138,7 +140,7 @@ function Content({ report, personal, reload }: { report: Report; personal: boole
         <section className="panel full" aria-label={tr('Günün saatlerine göre')}>
           <h2>{tr('Günün saatlerine göre')}</h2>
           <HoursPlot hours={report.hours} target={target} />
-          <DataTable head={[tr('Saat'), tr('Tipik'), tr('Yarısı'), "%80'i", tr('Gün')]} rows={report.hours.map((h) => [`${String(h.hour).padStart(2, '0')}:00`, `${h.median}`, `${h.p25}–${h.p75}`, `${h.p10}–${h.p90}`, `${h.days}`])} />
+          <DataTable head={[tr('Saat'), tr('Tipik'), tr('Yarısı'), tr("%80'i"), tr('Gün')]} rows={report.hours.map((h) => [`${String(h.hour).padStart(2, '0')}:00`, `${h.median}`, `${h.p25}–${h.p75}`, `${h.p10}–${h.p90}`, `${h.days}`])} />
         </section>
       )}
       {!!bands.length && (

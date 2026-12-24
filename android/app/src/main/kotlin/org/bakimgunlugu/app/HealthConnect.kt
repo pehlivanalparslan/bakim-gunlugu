@@ -103,6 +103,11 @@ internal object HealthConnect {
 
 /** Health Connect'in izin ekranından açılan açıklama. */
 class HealthPrivacyActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        applyOverrideConfiguration(AppLanguage.configuration())
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

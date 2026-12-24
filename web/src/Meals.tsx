@@ -7,7 +7,9 @@ import { tr } from './i18n';
 const PAGE = 20;
 
 export const bolusText = ({ units, minutesBefore: m }: NonNullable<MealOutcome['bolus']>) =>
-  tr('{0} ünite, {1}', formatNumber(units), m === 0 ? tr('yemekle birlikte') : tr('yemekten {0} dakika {1}', Math.abs(m), m > 0 ? tr('önce') : tr('sonra')));
+  m === 0 ? tr('{0} ünite, yemekle birlikte', formatNumber(units))
+  : m > 0 ? tr('{0} ünite, yemekten {1} dakika önce', formatNumber(units), m)
+  : tr('{0} ünite, yemekten {1} dakika sonra', formatNumber(units), -m);
 
 /** Grafik öğünden yarım saat önce başlar. */
 const inPlot = (bolus: NonNullable<MealOutcome['bolus']>) => bolus.minutesBefore <= 30;
@@ -72,7 +74,7 @@ function MealCard({ meal, target }: { meal: MealOutcome; target: Target }) {
   const name = meal.name ?? tr('Öğün');
   return (
     <article className="panel meal-outcome" aria-label={`${name}, ${formatDateTime(meal.at)}`}>
-      <p className="meta">{formatDateTime(meal.at)}{meal.carbsG !== undefined && ` · ${formatNumber(meal.carbsG)} g karbonhidrat`}</p>
+      <p className="meta">{formatDateTime(meal.at)}{meal.carbsG !== undefined && ` · ${tr('{0} g karbonhidrat', formatNumber(meal.carbsG))}`}</p>
       <h3>{name}</h3>
       {meal.riseMgDl !== undefined
         ? <p><strong className="rise">+{meal.riseMgDl}</strong> mg/dL <span className="meta">{tr('({0} → {1}, tepe {2}. dakikada)', meal.startMgDl!, meal.peakMgDl!, meal.peakMinute!)}</span></p>

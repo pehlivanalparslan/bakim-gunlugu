@@ -11,6 +11,7 @@ struct BakimGunluguApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        AppLanguage.restore()
         // iOS uygulamayı sensör için arka planda ekransız açtığında da çalışır.
         SensorWake.shared.start()
         RemoteUpdate.shared.start()
@@ -65,8 +66,8 @@ private struct RootView: View {
     @State private var chosen: AddKind?
     @Environment(\.scenePhase) private var scenePhase
 
-    private struct CareKey: Equatable { let who: String?; let me: Me?; let active: Bool }
-    private struct RemoteKey: Equatable { let source: Int; let token: String?; let active: Bool }
+    private struct CareKey: Equatable { let who: String?; let me: Me?; let active: Bool; let language: String }
+    private struct RemoteKey: Equatable { let source: Int; let token: String?; let active: Bool; let language: String }
 
     init() {
         let model = LiveModel.shared
@@ -89,6 +90,9 @@ private struct RootView: View {
             .background(Palette.background)
             .tint(Palette.accent)
             .task { day.load("today") }
+            .environment(\.locale, Language.locale)
+            // Sunucunun yazdığı metinler de yeni dilde gelsin; diğer sekmeler kendileri yeniden okur.
+            .onChange(of: Language.code) { if !day.signedOut { day.retry() } }
             // İzin daraldıysa kişi göremediği sekmede kalmaz.
             .onChange(of: shown) { if !shown.contains(tab) { tab = .daily } }
             // Başka uygulamadan paylaşılan belge. Açık bir form varsa kapanınca açılır.
@@ -114,11 +118,11 @@ private struct RootView: View {
                 await export.sendInsulin(insulin, from: source, login, live.export) { live.updateExport(login, $0) }
             }
             // Kaynak değişince, telefonun bildirim anahtarı yenilenince ve uygulama öne gelince sunucu da güncellenir.
-            .task(id: RemoteKey(source: live.connection, token: RemoteUpdate.shared.startToken, active: scenePhase == .active)) {
+            .task(id: RemoteKey(source: live.connection, token: RemoteUpdate.shared.startToken, active: scenePhase == .active, language: Language.code)) {
                 if scenePhase == .active { await RemoteUpdate.shared.sync(live, day) }
             }
             // Başka cihazda yapılan değişiklik de hatırlatmalara yansısın diye uygulama her açıldığında Bakım bölümü okunur.
-            .task(id: CareKey(who: day.signedOut ? nil : day.who, me: day.me, active: scenePhase == .active)) {
+            .task(id: CareKey(who: day.signedOut ? nil : day.who, me: day.me, active: scenePhase == .active, language: Language.code)) {
                 if Reminders.shared.on || OfflineCards.shared.on, scenePhase == .active, day.personal, !day.signedOut { await care.load() }
             }
             .task(id: care.view?.now) {

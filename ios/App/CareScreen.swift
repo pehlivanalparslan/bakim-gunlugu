@@ -8,7 +8,7 @@ struct CareScreen: View {
     let health: HealthModel
     @Environment(\.scenePhase) private var scenePhase
 
-    private struct Watch: Equatable { let address: String?; let me: Me?; let on: Bool }
+    private struct Watch: Equatable { let address: String?; let me: Me?; let on: Bool; let language: String }
 
     var body: some View {
         ZStack {
@@ -22,7 +22,7 @@ struct CareScreen: View {
             } else { page }
         }
         // Süreler zamanla değişir; ekran görünürken dakikada bir yenilenir. Oturum kapalıyken istek gönderilmez.
-        .task(id: Watch(address: model.address, me: model.day.me, on: reads)) {
+        .task(id: Watch(address: model.address, me: model.day.me, on: reads, language: Language.code)) {
             guard reads else { return }
             while !Task.isCancelled {
                 await model.load()
@@ -237,7 +237,7 @@ private struct CareSections: View {
     }
 
     private var checkups: some View {
-        let results = view.records.compactMap { record in record.valuePercent.map { "%\(formatNumber($0)) (\(formatDate(record.at)))" } }.prefix(4).reversed()
+        let results = view.records.compactMap { record in record.valuePercent.map { "\(formatPercent($0)) (\(formatDate(record.at)))" } }.prefix(4).reversed()
         return CareSection(title: tr("Düzenli kontroller"), action: model.write ? tr("Kontrol kaydet") : nil, perform: { model.add(.checkup) }) {
             if !results.isEmpty { muted("HbA1c: \(results.joined(separator: ", "))") }
             ForEach(view.checkups, id: \.test) { checkup in

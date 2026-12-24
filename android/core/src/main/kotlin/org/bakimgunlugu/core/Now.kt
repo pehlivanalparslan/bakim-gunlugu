@@ -82,6 +82,6 @@ fun trendText(perMinute: Double?) = when {
     else -> tr("hızlı yükseliyor")
 }
 
-/** Ondalık ayırıcı virgül veya noktadır; belirsiz yazım null döner. */
-fun parseNumber(text: String): Double? =
-    text.trim().takeIf { Regex("[0-9]+([.,][0-9]+)?").matches(it) }?.replace(',', '.')?.toDouble()
+/** Virgül de nokta da ondalık ayırıcıdır. "1,500" gibi binlik sanılabilecek yazım null döner; [decimals] 3 yalnız binlere ulaşmayan tahlillerdedir. */
+fun parseNumber(text: String, decimals: Int = 2): Double? =
+    text.trim().takeIf { Regex("[0-9]+([.,][0-9]{1,$decimals})?|0[.,][0-9]{1,9}").matches(it) }?.replace(',', '.')?.toDouble()

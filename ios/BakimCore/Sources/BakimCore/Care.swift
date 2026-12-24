@@ -199,9 +199,7 @@ public enum CareKind: String, Sendable {
 }
 
 private func number(_ text: String, _ message: String) throws -> Double {
-    let text = text.trimmingCharacters(in: .whitespaces)
-    guard text.range(of: "^[0-9]{1,9}([.,][0-9]{1,9})?$", options: .regularExpression) != nil,
-          let value = Double(text.replacingOccurrences(of: ",", with: ".")) else { throw InvalidEntry(message: message) }
+    guard let value = parseNumber(text) else { throw InvalidEntry(message: message) }
     return value
 }
 

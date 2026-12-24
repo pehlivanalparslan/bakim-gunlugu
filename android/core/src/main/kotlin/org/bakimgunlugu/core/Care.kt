@@ -81,10 +81,7 @@ enum class CareKind(val wireName: String, private val titleKey: String) {
     val title get() = trOf(titleKey)
 }
 
-internal fun number(text: String, message: String): Double {
-    if (!Regex("[0-9]+([.,][0-9]+)?").matches(text.trim())) throw InvalidEntry(message)
-    return text.trim().replace(',', '.').toDouble()
-}
+internal fun number(text: String, message: String, decimals: Int = 2): Double = parseNumber(text, decimals) ?: throw InvalidEntry(message)
 private fun whole(text: String, message: String): Int = text.trim().toIntOrNull()?.takeIf { it >= 0 } ?: throw InvalidEntry(message)
 
 /** Bakım formunda yazılanlar. [id] form açılınca bir kez üretilir: yinelenen kaydetme ikinci kayıt oluşturmaz. */

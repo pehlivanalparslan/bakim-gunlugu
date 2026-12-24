@@ -76,7 +76,7 @@ fun validityText(document: HealthDocument): String? = when (document.status) {
 
 fun amountText(measure: Measure, unit: String): String {
     val value = formatNumber(measure.value) + measure.value2?.let { "/${formatNumber(it)}" }.orEmpty()
-    return if (unit == "%") "%$value" else "$value $unit"
+    return if (unit == "%") tr("%{0}", value) else "$value $unit"
 }
 
 fun seriesText(series: Series): String {
@@ -131,7 +131,7 @@ data class MeasureDraft(
     val other get() = type == "otherLab"
 
     fun toInput(kind: MeasureType): MeasureInput {
-        fun read(text: String) = number(text, tr("Sayıları rakamla yazın, örneğin 27,5."))
+        fun read(text: String) = number(text, tr("Sayıları rakamla yazın, örneğin 27,5."), if (kind.max > 1000) 2 else maxOf(2, kind.decimals))
         val lab = kind.group == "lab"
         return MeasureInput(
             type, day, read(value), if (pressure) read(value2) else null,

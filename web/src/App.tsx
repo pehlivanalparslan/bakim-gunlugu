@@ -321,7 +321,7 @@ function Record({ item, open }: { item: Item; open: (item: Item) => void }) {
   const row = itemRow(item);
   const [first] = item.events;
   // "3 ünite istendi" gibi değerde miktar öne çıkar, açıklaması altına yazılır.
-  const [, amount, note] = /^([\d,–]+ (?:ünite|g|mg\/dL))(?: (?:· )?(.*))?$/.exec(row.value) ?? [];
+  const [, amount, note] = /^([\d.,–]+ \S+)(?: (?:· )?(.*))?$/.exec(row.value) ?? [];
   return (
     <button className={first.type === 'insulin' && first.countedUnits === undefined ? 'row uncounted' : 'row'} onClick={() => open(item)}>
       <Kind name={first.type} />

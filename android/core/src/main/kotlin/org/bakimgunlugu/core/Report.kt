@@ -77,7 +77,7 @@ data class GlucoseUpload(val source: String, val readings: List<Item>) {
 /** Sunucunun kabul ettiği değer aralığı; dışındakiler sensör hatasıdır. */
 val GlucoseReading.canBeStored get() = mgdl in 20..600
 
-fun formatPercent(n: Double) = "%${formatNumber(n)}"
+fun formatPercent(n: Double) = tr("%{0}", formatNumber(n))
 
 fun formatDuration(minutes: Int) = listOfNotNull(
     tr("{0} saat", minutes / 60).takeIf { minutes >= 60 }, tr("{0} dakika", minutes % 60).takeIf { minutes % 60 > 0 || minutes < 60 },

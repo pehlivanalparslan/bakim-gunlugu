@@ -32,6 +32,7 @@ struct ReportScreen: View {
         let diary: String?
         let signedOut: Bool
         let visible: Bool
+        let language: String
     }
 
     var body: some View {
@@ -39,7 +40,7 @@ struct ReportScreen: View {
             if model.signedOut { DiarySignIn(model: model) } else { page }
         }
         .task(id: LoadKey(part: shownPart, days: days, attempt: attempt, diary: model.who, signedOut: model.signedOut,
-                          visible: visible && scenePhase == .active)) {
+                          visible: visible && scenePhase == .active, language: Language.code)) {
             guard visible, scenePhase == .active, !model.signedOut else { return }
             let part = shownPart, period = days
             let content: Loaded.Content
@@ -425,7 +426,7 @@ private struct DaysChart: View {
             AxisMarks(position: .leading, values: [0.0, 50.0, 100.0]) { mark in
                 AxisGridLine().foregroundStyle(Palette.line)
                 AxisValueLabel {
-                    Text("%\(Int(mark.as(Double.self) ?? 0))").type(.chartLabel).foregroundStyle(Palette.textMuted)
+                    Text(tr("%{0}", Int(mark.as(Double.self) ?? 0))).type(.chartLabel).foregroundStyle(Palette.textMuted)
                 }
             }
         }

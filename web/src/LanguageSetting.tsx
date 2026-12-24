@@ -13,6 +13,7 @@ export function LanguageSetting() {
           <input type="radio" name="dil" checked={choice.code === language()} onChange={() => choose(choice.code)} /> {choice.name}
         </label>
       ))}
+      {language() !== choices[0].code && <p className="meta">{tr('Çeviriyi bir sağlık uzmanı kontrol etmedi. Emin olmadığınız yerde Türkçesine bakın.')}</p>}
       {failed && <p role="alert">{tr('Dil değiştirilemedi. Bağlantınızı kontrol edip yeniden seçin.')}</p>}
     </fieldset>
   );

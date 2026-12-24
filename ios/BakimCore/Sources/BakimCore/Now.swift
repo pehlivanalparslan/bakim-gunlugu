@@ -61,12 +61,14 @@ public func trendText(_ perMinute: Double?) -> String {
     return perMinute < 2 ? tr("yükseliyor") : tr("hızlı yükseliyor")
 }
 
-/// Ondalık ayırıcı virgül veya noktadır; belirsiz yazım nil döner.
-public func parseNumber(_ text: String) -> Double? { parseDecimal(text).map { NSDecimalNumber(decimal: $0).doubleValue } }
+/// Virgül de nokta da ondalık ayırıcıdır. "1,500" gibi binlik sanılabilecek yazım nil döner; `decimals` 3 yalnız binlere ulaşmayan tahlillerdedir.
+public func parseNumber(_ text: String, decimals: Int = 2) -> Double? {
+    parseDecimal(text, decimals: decimals).map { NSDecimalNumber(decimal: $0).doubleValue }
+}
 
-func parseDecimal(_ text: String) -> Decimal? {
+func parseDecimal(_ text: String, decimals: Int = 2) -> Decimal? {
     let text = text.trimmingCharacters(in: .whitespaces)
-    guard text.range(of: "^[0-9]{1,9}([.,][0-9]{1,9})?$", options: .regularExpression) != nil else { return nil }
+    guard text.range(of: "^([0-9]{1,9}([.,][0-9]{1,\(decimals)})?|0[.,][0-9]{1,9})$", options: .regularExpression) != nil else { return nil }
     return Decimal(string: text.replacingOccurrences(of: ",", with: "."), locale: Locale(identifier: "en_US_POSIX"))
 }
 

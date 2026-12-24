@@ -47,7 +47,7 @@ function TripList({ trip, record, ask, reload }: { trip: Trip; record?: CareReco
           <li key={i.code}>
             <label className="tick">
               <input type="checkbox" checked={done.includes(i.code)} disabled={busy} onChange={() => toggle(i.code)} />
-              <span>{i.text}{i.need !== undefined && `: ${i.need} adet`}{i.inBag !== undefined && <span className="meta">{' '}{tr('(çantada {0})', i.inBag)}</span>}</span>
+              <span>{i.text}{i.need !== undefined && `: ${tr('{0} adet', i.need)}`}{i.inBag !== undefined && <span className="meta">{' '}{tr('(çantada {0})', i.inBag)}</span>}</span>
             </label>
           </li>
         ))}

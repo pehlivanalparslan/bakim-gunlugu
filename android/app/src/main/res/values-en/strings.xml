@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Care Diary</string>
+    <string name="widget_name">Live glucose</string>
+    <string name="widget_description">Shows the latest reading and how many minutes ago it was taken. It does not sound alarms.</string>
+    <string name="share_document">Add as a document</string>
+    <string name="emergency_card">Emergency card</string>
+</resources>

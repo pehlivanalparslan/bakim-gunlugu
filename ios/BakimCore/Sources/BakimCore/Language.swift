@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 /// `decimal` yalnız gösterimde kullanılır; girişte virgül de nokta da kabul edilir.
 public struct LanguageChoice: Decodable, Equatable, Sendable, Identifiable {
@@ -14,9 +15,17 @@ public enum Language {
         var texts: [String: String] = [:]
     }
 
+    /// Metin okuyan her ekran dil değişince kendiliğinden yeniden çizilir.
+    private final class Reader: Observable { var texts: Void { () } }
+    nonisolated(unsafe) private static let reader = Reader()
+    private static let registrar = ObservationRegistrar()
+
     private static let lock = NSLock()
     nonisolated(unsafe) private static var stored = Current()
-    private static var current: Current { lock.withLock { stored } }
+    private static var current: Current {
+        registrar.access(reader, keyPath: \.texts)
+        return lock.withLock { stored }
+    }
 
     public static var code: String { current.choice.code }
     public static var decimal: String { current.choice.decimal }
@@ -40,7 +49,7 @@ public enum Language {
     static func use(_ choice: LanguageChoice?, at url: URL?) {
         var next = Current()
         if let choice, choice != .turkish, let texts: [String: String] = read(url) { next = Current(choice: choice, texts: texts) }
-        lock.withLock { stored = next }
+        registrar.withMutation(of: reader, keyPath: \.texts) { lock.withLock { stored = next } }
     }
 
     private static func read<Value: Decodable>(_ url: URL?) -> Value? {

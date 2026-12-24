@@ -113,7 +113,7 @@ private fun shareError(text: String): Exception {
         "SessionIdNotFound", "SessionNotValid" -> SessionExpired()
         "AccountPasswordInvalid" -> SourceException(SourceError.BAD_LOGIN)
         "SSO_AuthenticateMaxAttemptsExceeded" -> SourceException(SourceError.LOCKED)
-        "SSO_InternalError" if tr("Cannot Authenticate by Account") in message -> SourceException(SourceError.BAD_LOGIN)
+        "SSO_InternalError" if "Cannot Authenticate by Account" in message -> SourceException(SourceError.BAD_LOGIN)
         "InvalidArgument" if "accountName" in message || "password" in message -> SourceException(SourceError.BAD_LOGIN)
         else -> SourceException(SourceError.SERVICE_CHANGED)
     }

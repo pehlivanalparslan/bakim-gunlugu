@@ -156,7 +156,7 @@ private func shareError(_ data: Data) -> any Error {
     case "SessionIdNotFound", "SessionNotValid": return SessionExpired()
     case "AccountPasswordInvalid": return SourceError.badLogin
     case "SSO_AuthenticateMaxAttemptsExceeded": return SourceError.locked
-    case "SSO_InternalError" where message.contains(tr("Cannot Authenticate by Account")): return SourceError.badLogin
+    case "SSO_InternalError" where message.contains("Cannot Authenticate by Account"): return SourceError.badLogin
     case "InvalidArgument" where message.contains("accountName") || message.contains("password"): return SourceError.badLogin
     default: return SourceError.serviceChanged
     }

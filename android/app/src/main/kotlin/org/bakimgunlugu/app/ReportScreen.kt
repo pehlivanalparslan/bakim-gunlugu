@@ -366,7 +366,7 @@ private fun DaysPlot(daily: List<ReportDay>, goal: Int) {
         listOf(0, 50, 100).forEach {
             val at = y(it.toDouble())
             drawLine(grid, Offset(left, at), Offset(size.width, at), 1.dp.toPx())
-            val text = measurer.measure("%$it", label)
+            val text = measurer.measure(tr("%{0}", it), label)
             drawText(text, topLeft = Offset(left - 6.dp.toPx() - text.size.width, at - text.size.height / 2))
         }
         daily.forEachIndexed { i, day ->

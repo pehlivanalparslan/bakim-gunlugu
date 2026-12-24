@@ -479,7 +479,7 @@ internal class OnlyThisServer(private val code: String) : X509TrustManager {
         if (chain.isEmpty() || !accepts(chain[0])) throw CertificateException(tr("Güvenlik kodu uyuşmuyor"))
     }
 
-    override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = throw CertificateException(tr("Kullanılmaz"))
+    override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = throw CertificateException("Kullanılmaz")
     override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
 }
 

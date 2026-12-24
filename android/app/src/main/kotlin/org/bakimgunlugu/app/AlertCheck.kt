@@ -124,7 +124,7 @@ object AlertCheck {
                 channel.importance < NotificationManagerCompat.IMPORTANCE_DEFAULT || channel.sound == null -> Fact(tr("Düşük şeker bildirimi"), tr("Sessize alınmış"), true)
                 else -> Fact(tr("Düşük şeker bildirimi"), if (channel.shouldVibrate()) tr("Sesli, titreşimli") else tr("Sesli, titreşimsiz"))
             },
-            Fact(tr("Alarm sesi düzeyi"), "%$volume", volume == 0),
+            Fact(tr("Alarm sesi düzeyi"), tr("%{0}", volume), volume == 0),
             when (context.getSystemService(NotificationManager::class.java).currentInterruptionFilter) {
                 NotificationManager.INTERRUPTION_FILTER_ALL -> Fact(tr("Rahatsız Etmeyin"), tr("Kapalı"))
                 NotificationManager.INTERRUPTION_FILTER_NONE -> Fact(tr("Rahatsız Etmeyin"), tr("Tam sessizlik; uyarı duyulmaz"), true)
