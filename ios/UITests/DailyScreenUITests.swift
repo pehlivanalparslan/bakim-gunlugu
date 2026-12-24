@@ -82,8 +82,8 @@ final class DailyScreenUITests: XCTestCase {
         screenshot("ogun-sonuclari")
         for _ in 0..<20 where !app.buttons["En çok yükselten"].isHittable { app.swipeDown() }
         app.buttons["En çok yükselten"].tap()
-        // Süresi dolmayan öğün sıralamaya girmez.
-        XCTAssertTrue(element(containing: "Lahmacun").waitForExistence(timeout: 20))
+        // Son 14 günün en yüksek yükselişi başa gelir; süresi dolmayan öğün sıralamaya girmez.
+        XCTAssertTrue(element(containing: "+114 mg/dL").waitForExistence(timeout: 20))
         XCTAssertFalse(element(containing: "Başlangıç 174 mg/dL").exists)
     }
 
