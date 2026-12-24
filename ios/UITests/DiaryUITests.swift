@@ -106,11 +106,18 @@ final class DiaryUITests: XCTestCase {
         return (address, code, password)
     }
 
+    /// İlk testte simülatör yeni açılmıştır; yavaş Mac'te form 15 saniyede görünmeyebilir.
+    private func openConnect() {
+        waitFor("Örnek veri")
+        tap(app.buttons["Kişisel günlüğe bağlan"])
+        XCTAssertTrue(app.textFields["Adres"].waitForExistence(timeout: 60), "Bağlanma formu açılmadı")
+    }
+
     /// Şifreyi saklayarak bağlanır. Önceki test yarıda kaldıysa bağlantı zaten vardır.
     private func connect() throws {
         let server = try self.server()
         if app.buttons["Kişisel günlüğe bağlan"].waitForExistence(timeout: 15) {
-            tap(app.buttons["Kişisel günlüğe bağlan"])
+            openConnect()
             write(server.address, in: app.textFields["Adres"])
             write(server.code, in: app.textFields["Güvenlik kodu"])
             write(server.password, in: app.secureTextFields["Günlüğün şifresi"])
@@ -139,7 +146,7 @@ final class DiaryUITests: XCTestCase {
         let (address, code, password) = try server()
 
         // Kod uyuşmazsa bağlanılmaz.
-        tap(app.buttons["Kişisel günlüğe bağlan"])
+        openConnect()
         write(address, in: app.textFields["Adres"])
         write((code.hasPrefix("A") ? "B" : "A") + code.dropFirst(), in: app.textFields["Güvenlik kodu"])
         write(password, in: app.secureTextFields["Günlüğün şifresi"])
