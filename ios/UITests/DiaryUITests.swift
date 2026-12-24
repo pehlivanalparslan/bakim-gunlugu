@@ -120,6 +120,8 @@ final class DiaryUITests: XCTestCase {
     /// Şifreyi saklayarak bağlanır. Önceki test yarıda kaldıysa bağlantı zaten vardır.
     private func connect() throws {
         let server = try self.server()
+        // Önceki test çıkış yaptıktan sonra düştüyse bağlantı kalmıştır; onun hatası bu testi de düşürmesin.
+        if app.secureTextFields["Günlüğün şifresi"].waitForExistence(timeout: 15) { removeConnection() }
         if app.buttons["Kişisel günlüğe bağlan"].waitForExistence(timeout: 15) {
             openConnect()
             write(server.address, in: app.textFields["Adres"])
@@ -140,8 +142,10 @@ final class DiaryUITests: XCTestCase {
 
     private func removeConnection() {
         XCTAssertTrue(app.secureTextFields["Günlüğün şifresi"].waitForExistence(timeout: 15))
+        // Giriş formunun sonundadır; gönderme düğmesinin altında kalırsa dokunuş ona gider.
+        raiseAboveSubmit(app.buttons["Bağlantıyı kaldır"])
         tap(app.buttons["Bağlantıyı kaldır"])
-        XCTAssertTrue(app.buttons["Kaldır"].firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Kaldır"].firstMatch.waitForExistence(timeout: 30))
         app.buttons["Kaldır"].firstMatch.tap()
         waitFor("Örnek veri")
     }
@@ -392,7 +396,9 @@ final class DiaryUITests: XCTestCase {
         app.buttons["Kapat"].tap()
 
         tap(app.buttons["Çıkış yap"])
-        tap(app.buttons["Davet kodum var"])
+        XCTAssertTrue(app.buttons["Davet kodum var"].waitForExistence(timeout: 15))
+        raiseAboveSubmit(app.buttons["Davet kodum var"])
+        app.buttons["Davet kodum var"].tap()
         write(invite, in: app.textFields["Davet kodu"])
         write("uzun deneme sifresi", in: app.secureTextFields["Yeni şifre (en az 12 karakter)"])
         write("uzun deneme sifresi", in: app.secureTextFields["Yeni şifre, tekrar"])
