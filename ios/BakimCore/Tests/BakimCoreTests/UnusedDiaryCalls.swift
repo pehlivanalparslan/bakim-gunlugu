@@ -27,7 +27,7 @@ extension Diary {
     func readTask(id: String) async throws { throw unexpected }
     func act(task: String, request: String, _ action: TaskAction) async throws { throw unexpected }
     func members() async throws -> MembersView { throw unexpected }
-    func previewMember(_ input: MemberInput) async throws -> SharePreview { throw unexpected }
+    func previewMember(_ input: MemberInput) async throws -> AccessPreview { throw unexpected }
     func saveMember(id: String, _ input: MemberInput) async throws { throw unexpected }
     func inviteMember(id: String) async throws -> Invite { throw unexpected }
     func withdrawMember(id: String) async throws { throw unexpected }

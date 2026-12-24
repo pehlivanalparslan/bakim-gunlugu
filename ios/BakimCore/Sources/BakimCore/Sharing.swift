@@ -41,7 +41,8 @@ public struct MembersView: Decodable, Equatable, Sendable {
     public let members: [Member]
 }
 
-public struct SharePreview: Decodable, Equatable, Sendable {
+/// SwiftUI.SharePreview ile karışmasın diye sözleşmedeki addan farklıdır.
+public struct AccessPreview: Decodable, Equatable, Sendable {
     public struct Line: Decodable, Equatable, Sendable {
         public let shared: Bool
         public let title, answer, text: String

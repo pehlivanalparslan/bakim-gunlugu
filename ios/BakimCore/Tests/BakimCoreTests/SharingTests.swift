@@ -68,7 +68,7 @@ private struct HomeDiary: Diary {
     func readTask(id: String) async throws { await home.add("okundu") }
     func act(task: String, request: String, _ action: TaskAction) async throws { try await home.act(request, action) }
     func members() async throws -> MembersView { membersView }
-    func previewMember(_ input: MemberInput) async throws -> SharePreview { SharePreview(text: "Önizleme", lines: []) }
+    func previewMember(_ input: MemberInput) async throws -> AccessPreview { AccessPreview(text: "Önizleme", lines: []) }
     func saveMember(id: String, _ input: MemberInput) async throws { await home.add("kaydet \(input.name)") }
     func inviteMember(id: String) async throws -> Invite { Invite(code: "ABCD-EFGH", validUntil: moment) }
     func nameOwner(_ name: String) async throws { await home.add("ad \(name)") }

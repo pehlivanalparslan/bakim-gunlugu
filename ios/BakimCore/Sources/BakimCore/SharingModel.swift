@@ -5,7 +5,7 @@ import Observation
 public enum SharingPage: Equatable, Sendable {
     case member(MemberDraft)
     /// Kaydedilecek bilgi ve sunucunun hazırladığı önizleme; önizlenmeyen paylaşım kaydedilmez.
-    case preview(MemberDraft, MemberInput, SharePreview)
+    case preview(MemberDraft, MemberInput, AccessPreview)
     /// Kod yalnız bir kez gösterilir ve telefonda saklanmaz.
     case invite(name: String, Invite)
     case ownerName(String)

@@ -46,7 +46,7 @@ public protocol Diary: Sendable {
     func act(task: String, request: String, _ action: TaskAction) async throws
     func members() async throws -> MembersView
     /// Sunucuda kayıt oluşturmaz.
-    func previewMember(_ input: MemberInput) async throws -> SharePreview
+    func previewMember(_ input: MemberInput) async throws -> AccessPreview
     func saveMember(id: String, _ input: MemberInput) async throws
     func inviteMember(id: String) async throws -> Invite
     func withdrawMember(id: String) async throws
@@ -195,7 +195,7 @@ public final class DiaryClient: Diary {
     }
 
     public func members() async throws -> MembersView { try await get(["members"]) }
-    public func previewMember(_ input: MemberInput) async throws -> SharePreview {
+    public func previewMember(_ input: MemberInput) async throws -> AccessPreview {
         try decode(await ask("POST", ["members", "preview"], body: JSONEncoder().encode(input), failed: "Önizleme alınamadı. Yeniden deneyin."))
     }
     public func saveMember(id: String, _ input: MemberInput) async throws { try await put(["members", id], input) }

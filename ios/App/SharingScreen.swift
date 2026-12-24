@@ -234,7 +234,7 @@ struct SharingSheet: View {
         }
     }
 
-    private func preview(_ draft: MemberDraft, _ input: MemberInput, _ preview: SharePreview) -> some View {
+    private func preview(_ draft: MemberDraft, _ input: MemberInput, _ preview: AccessPreview) -> some View {
         form("\(input.name) ne görecek?", submit: draft.fresh ? "Kaydet ve davet kodu al" : "Kaydet", closeLabel: "Geri dön",
              action: { await model.save() }) {
             Text(preview.text).type(.body)
