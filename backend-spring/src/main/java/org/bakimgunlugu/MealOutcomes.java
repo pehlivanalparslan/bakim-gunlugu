@@ -5,6 +5,9 @@ import static java.util.stream.Collectors.counting;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.mapping;
 import static java.util.stream.Collectors.toList;
+import static org.bakimgunlugu.Texts.tr;
+import static org.bakimgunlugu.Texts.trKey;
+import static org.bakimgunlugu.Texts.trOf;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Duration;
@@ -62,7 +65,6 @@ record MealOutcomes(int days, String from, String to, String now, Target target,
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Similar(String name, int meals, int measured, Integer lowestRiseMgDl, Integer medianRiseMgDl, Integer highestRiseMgDl, int lows, int withEvents, List<String> mealIds) {}
 
-    private static final String OTHER_EVENT = "Aynı dönemde ";
     private static final int PEAK_WINDOW = 180, LOW_WINDOW = 240, SHORTEST = 90, BEFORE = 30;
     private static final int LONGEST_GAP = 30;
     private static final int EXERCISE_BEFORE = 120, ILLNESS = 720;
@@ -70,8 +72,7 @@ record MealOutcomes(int days, String from, String to, String now, Target target,
     private static final int LOW = 70;
     static final int EARLY_MINUTES = 10, ENOUGH_MEALS = 5;
     private static final Locale TURKISH = Locale.of("tr");
-    private static final String NOTE = "Öğünler farklı olabilir; bu bir karşılaştırmadır, nedeni kanıtlamaz. ISPAD 2022 rehberi bolusun yemekten 15–20 dakika önce yapılmasını önerir. "
-            + "Şeker düşükse veya düşüyorsa beklemeyin; önce düşüğü düzeltin.";
+    private static final String NOTE = trKey("Öğünler farklı olabilir; bu bir karşılaştırmadır, nedeni kanıtlamaz. ISPAD 2022 rehberi bolusun yemekten 15–20 dakika önce yapılmasını önerir. Şeker düşükse veya düşüyorsa beklemeyin; önce düşüğü düzeltin.");
 
     static MealOutcomes of(int days, Instant now, Target target, List<Reading> readings, List<Event> events, List<CareRecord> care) {
         var today = now.atOffset(CareRules.TURKEY).toLocalDate();
@@ -94,7 +95,7 @@ record MealOutcomes(int days, String from, String to, String now, Target target,
             var same = m.name() == null ? null : rises.get(key(m.name()));
             return same == null || same.size() < 2 ? m : m.with(new Same(same.size(), median(same)));
         }).toList();
-        return new MealOutcomes(days, first.toString(), today.toString(), CareRules.iso(now), target, timing(result, target), complete, similar(complete));
+        return new MealOutcomes(days, first.toString(), today.toString(), CareRules.iso(now), target, timing(result, target), complete, similar(complete, care));
     }
 
     /** Öğünle aynı saatlerdeki egzersiz ve hastalık. Neden olarak değil, birlikte olduğu için yazılır. */
@@ -103,23 +104,23 @@ record MealOutcomes(int days, String from, String to, String now, Target target,
         for (var r : care) {
             var minutes = minutes(at, CareRules.instant(r.at()));
             if (r.kind().equals("exercise") && minutes + r.minutes() >= -EXERCISE_BEFORE && minutes <= LOW_WINDOW) {
-                notes.add(OTHER_EVENT + "egzersiz kaydı var: %s, %d dakika.".formatted(r.name(), r.minutes()));
+                notes.add(tr("Aynı dönemde egzersiz kaydı var: {0}, {1} dakika.", r.name(), r.minutes()));
             }
             if (r.kind().equals("ketone") && Math.abs(minutes) <= ILLNESS && (CareAdvice.raised(r.ketoneMmolL()) || Boolean.TRUE.equals(r.vomiting()))) {
-                notes.add(OTHER_EVENT + "yüksek keton veya kusma kaydı var; hastalık şekeri değiştirmiş olabilir.");
+                notes.add(tr("Aynı dönemde yüksek keton veya kusma kaydı var; hastalık şekeri değiştirmiş olabilir."));
             }
         }
         return notes.stream().distinct().toList();
     }
 
-    private static List<Similar> similar(List<Meal> meals) {
+    private static List<Similar> similar(List<Meal> meals, List<CareRecord> care) {
         var groups = meals.stream().filter(m -> m.name() != null).collect(groupingBy(m -> key(m.name()), LinkedHashMap::new, toList()));
         return groups.values().stream().filter(g -> g.size() > 1).map(g -> {
             var rises = g.stream().map(Meal::riseMgDl).filter(Objects::nonNull).toList();
             var enough = rises.size() > 1;
             return new Similar(g.getFirst().name(), g.size(), rises.size(), enough ? Collections.min(rises) : null, enough ? median(rises) : null,
                     enough ? Collections.max(rises) : null, (int) g.stream().filter(m -> m.lowestMgDl() != null).count(),
-                    (int) g.stream().filter(m -> m.notes().stream().anyMatch(n -> n.startsWith(OTHER_EVENT))).count(), g.stream().map(Meal::id).toList());
+                    (int) g.stream().filter(m -> !around(CareRules.instant(m.at()), care).isEmpty()).count(), g.stream().map(Meal::id).toList());
         }).sorted(comparing(Similar::meals).reversed()).toList();
     }
 
@@ -146,23 +147,23 @@ record MealOutcomes(int days, String from, String to, String now, Target target,
         var known = boluses.stream().filter(b -> units(b, now) != null).sorted(comparing(MealOutcomes::at)).toList();
         var bolus = known.isEmpty() ? null
                 : new Bolus(Math.round(known.stream().mapToDouble(b -> units(b, now)).sum() * 1000) / 1000.0, minutes(at(known.getFirst()), at));
-        if (known.size() < boluses.size()) notes.add("Miktarı bilinmeyen, teyit bekleyen veya olası kopya bolus var; miktar ve zaman eksik olabilir.");
-        else if (boluses.isEmpty()) notes.add("Yakınında bolus kaydı yok.");
+        if (known.size() < boluses.size()) notes.add(tr("Miktarı bilinmeyen, teyit bekleyen veya olası kopya bolus var; miktar ve zaman eksik olabilir."));
+        else if (boluses.isEmpty()) notes.add(tr("Yakınında bolus kaydı yok."));
 
         var before = points.stream().filter(p -> p.minute() <= 0 && p.minute() >= -15).reduce((a, b) -> b);
         var start = before.or(() -> points.stream().filter(p -> p.minute() > 0 && p.minute() <= 10).findFirst()).orElse(null);
-        if (start != null && start.mgDl() > target.highMgDl()) notes.add("Öğüne şeker yüksekken başlandı; yükseliş olduğundan az görünebilir.");
-        if (start != null && start.mgDl() < LOW) notes.add("Öğüne şeker düşükken başlandı; yükselişin bir kısmı düşüğün düzelmesidir.");
+        if (start != null && start.mgDl() > target.highMgDl()) notes.add(tr("Öğüne şeker yüksekken başlandı; yükseliş olduğundan az görünebilir."));
+        if (start != null && start.mgDl() < LOW) notes.add(tr("Öğüne şeker düşükken başlandı; yükselişin bir kısmı düşüğün düzelmesidir."));
 
         var peakEnd = Math.min(PEAK_WINDOW, next);
         var state = next < SHORTEST ? "mixed" : at.plus(Duration.ofMinutes(peakEnd)).isAfter(now) ? "ongoing"
                 : start == null || hasGap(points, start.minute(), peakEnd) ? "insufficient" : "measured";
         switch (state) {
-            case "mixed" -> notes.add("%d dakika sonra başka öğün var; iki öğünün etkisi ayrılamaz.".formatted(next));
-            case "ongoing" -> notes.add("3 saat dolmadı; tepe henüz belli değil.");
-            case "insufficient" -> notes.add("Ölçümlerde boşluk var; tepe hesaplanmadı.");
+            case "mixed" -> notes.add(tr("{0} dakika sonra başka öğün var; iki öğünün etkisi ayrılamaz.", next));
+            case "ongoing" -> notes.add(tr("3 saat dolmadı; tepe henüz belli değil."));
+            case "insufficient" -> notes.add(tr("Ölçümlerde boşluk var; tepe hesaplanmadı."));
             default -> {
-                if (next < PEAK_WINDOW) notes.add("%d dakika sonra başka öğün var; sonrası katılmadı.".formatted(next));
+                if (next < PEAK_WINDOW) notes.add(tr("{0} dakika sonra başka öğün var; sonrası katılmadı.", next));
             }
         }
         Point peak = null;
@@ -211,17 +212,15 @@ record MealOutcomes(int days, String from, String to, String now, Target target,
 
     /** Yalnız aralıkta başlayan, sonucu ölçülmüş ve bolusu eksiksiz bilinen öğünler karşılaştırılır. */
     private static Timing timing(List<Meal> meals, Target target) {
-        var usable = meals.stream().filter(m -> m.riseMgDl() != null && m.bolus() != null && m.notes().stream().noneMatch(n -> n.startsWith("Miktarı")))
+        var usable = meals.stream().filter(m -> m.riseMgDl() != null && m.bolus() != null && m.notes().stream().noneMatch(n -> n.startsWith(tr("Miktarı"))))
                 .filter(m -> m.startMgDl() >= target.lowMgDl() && m.startMgDl() <= target.highMgDl()).toList();
         var early = usable.stream().filter(m -> m.bolus().minutesBefore() >= EARLY_MINUTES).toList();
         var late = usable.stream().filter(m -> m.bolus().minutesBefore() < EARLY_MINUTES).toList();
         if (early.size() < ENOUGH_MEALS || late.size() < ENOUGH_MEALS) {
-            return new Timing("Bolus zamanını karşılaştırmak için en az %d dakika önce ve daha geç bolus yapılan en az %d'er öğün gerekir. Şu an %d ve %d uygun öğün var."
-                    .formatted(EARLY_MINUTES, ENOUGH_MEALS, early.size(), late.size()), NOTE, null, null);
+            return new Timing(tr("Bolus zamanını karşılaştırmak için en az {0} dakika önce ve daha geç bolus yapılan en az {1}'er öğün gerekir. Şu an {2} ve {3} uygun öğün var.", EARLY_MINUTES, ENOUGH_MEALS, early.size(), late.size()), trOf(NOTE), null, null);
         }
         Group e = group(early), l = group(late);
-        return new Timing("Bolusu yemekten en az %d dakika önce yapılan %d öğünde şeker ortanca %d mg/dL yükseldi, daha geç yapılan %d öğünde %d mg/dL. Sonrasında 70'in altına inen öğün: %d ve %d."
-                .formatted(EARLY_MINUTES, e.meals(), e.medianRiseMgDl(), l.meals(), l.medianRiseMgDl(), e.lows(), l.lows()), NOTE, e, l);
+        return new Timing(tr("Bolusu yemekten en az {0} dakika önce yapılan {1} öğünde şeker ortanca {2} mg/dL yükseldi, daha geç yapılan {3} öğünde {4} mg/dL. Sonrasında 70'in altına inen öğün: {5} ve {6}.", EARLY_MINUTES, e.meals(), e.medianRiseMgDl(), l.meals(), l.medianRiseMgDl(), e.lows(), l.lows()), trOf(NOTE), e, l);
     }
 
     private static Group group(List<Meal> meals) {

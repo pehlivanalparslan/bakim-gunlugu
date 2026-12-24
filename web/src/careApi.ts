@@ -1,6 +1,6 @@
 // contract/openapi.yaml ile aynı tipler ve bakım bölümünün istekleri.
 import { csrf, send, SignedOut } from './api';
-import { languageHeader } from './i18n';
+import { languageHeader, tr } from './i18n';
 
 export type Item = 'sensor' | 'set' | 'reservoir' | 'battery';
 export type Status = 'ok' | 'soon' | 'due' | 'unrecorded';
@@ -45,18 +45,18 @@ export interface CareView {
 }
 export interface ExerciseCheck { glucoseMgDl: number; ketoneMmolL?: number; falling: boolean; severeLow: boolean; loop: boolean }
 
-export const ITEMS: Record<Item, string> = { sensor: 'Sensör', set: 'İnfüzyon seti', reservoir: 'Rezervuar', battery: 'Pompa pili' };
+export const ITEMS = (): Record<Item, string> => ({ sensor: tr('Sensör'), set: tr('İnfüzyon seti'), reservoir: tr('Rezervuar'), battery: tr('Pompa pili') });
 /** İlk kayıtta önerilen süre; sonrakilerde kullanıcının son yazdığı kullanılır. */
 export const DEFAULT_DAYS: Record<Item, number> = { sensor: 10, set: 3, reservoir: 3, battery: 14 };
-export const SITES: Record<string, string> = {
-  abdomenLeft: 'Karın sol', abdomenRight: 'Karın sağ', thighLeft: 'Uyluk sol', thighRight: 'Uyluk sağ',
-  armLeft: 'Kol sol', armRight: 'Kol sağ', buttockLeft: 'Kalça sol', buttockRight: 'Kalça sağ',
-};
-export const PLACES: Record<Place, string> = { home: 'Ev', school: 'Okul', bag: 'Çanta', other: 'Başka yer' };
-export const ROLES: Record<Role, string> = { responsible: 'Sorumlu', backup: 'Yedek', trained: 'Eğitimli destek kişisi' };
-export const TESTS: Record<string, string> = {
-  hba1c: 'HbA1c', kidney: 'İdrarda albümin (böbrek)', nerve: 'Ayak ve sinir muayenesi', thyroid: 'Tiroit', celiac: 'Çölyak', eye: 'Göz dibi', lipid: 'Kan yağları',
-};
+export const SITES = (): Record<string, string> => ({
+  abdomenLeft: tr('Karın sol'), abdomenRight: tr('Karın sağ'), thighLeft: tr('Uyluk sol'), thighRight: tr('Uyluk sağ'),
+  armLeft: tr('Kol sol'), armRight: tr('Kol sağ'), buttockLeft: tr('Kalça sol'), buttockRight: tr('Kalça sağ'),
+});
+export const PLACES = (): Record<Place, string> => ({ home: tr('Ev'), school: tr('Okul'), bag: tr('Çanta'), other: tr('Başka yer') });
+export const ROLES = (): Record<Role, string> => ({ responsible: tr('Sorumlu'), backup: tr('Yedek'), trained: tr('Eğitimli destek kişisi') });
+export const TESTS = (): Record<string, string> => ({
+  hba1c: 'HbA1c', kidney: tr('İdrarda albümin (böbrek)'), nerve: tr('Ayak ve sinir muayenesi'), thyroid: tr('Tiroit'), celiac: tr('Çölyak'), eye: tr('Göz dibi'), lipid: tr('Kan yağları'),
+});
 
 export async function fetchCare(signal?: AbortSignal): Promise<CareView> {
   const response = await fetch('/api/v1/care', { signal, headers: languageHeader() });
@@ -65,19 +65,19 @@ export async function fetchCare(signal?: AbortSignal): Promise<CareView> {
   return response.json();
 }
 
-const UNSURE = 'Kaydedildiği doğrulanamadı. Yeniden Kaydet\'e basın; kayıt iki kez eklenmez.';
-export const saveCare = (id: string, input: CareInput) => send(`care/records/${id}`, 'PUT', input, UNSURE, 'Kaydedilmedi: ');
-export const deleteCare = (id: string) => send(`care/records/${id}`, 'DELETE', undefined, 'Silindiği doğrulanamadı. Yeniden deneyin.', 'Silinmedi: ');
+const UNSURE = () => tr('Kaydedildiği doğrulanamadı. Yeniden Kaydet\'e basın; kayıt iki kez eklenmez.');
+export const saveCare = (id: string, input: CareInput) => send(`care/records/${id}`, 'PUT', input, UNSURE(), tr('Kaydedilmedi: '));
+export const deleteCare = (id: string) => send(`care/records/${id}`, 'DELETE', undefined, tr('Silindiği doğrulanamadı. Yeniden deneyin.'), tr('Silinmedi: '));
 export const moveSupply = (id: string, newId: string, to: Place, count: number) =>
-  send(`care/supplies/${id}/move`, 'POST', { newId, to, count }, 'Taşındığı doğrulanamadı. Yeniden Taşı\'ya basın; adet iki kez taşınmaz.', 'Taşınmadı: ');
-export const saveCard = (card: Card) => send('care/card', 'PUT', card, UNSURE, 'Kaydedilmedi: ');
+  send(`care/supplies/${id}/move`, 'POST', { newId, to, count }, tr('Taşındığı doğrulanamadı. Yeniden Taşı\'ya basın; adet iki kez taşınmaz.'), tr('Taşınmadı: '));
+export const saveCard = (card: Card) => send('care/card', 'PUT', card, UNSURE(), tr('Kaydedilmedi: '));
 
 export async function checkExercise(check: ExerciseCheck): Promise<Advice> {
   const response = await fetch('/api/v1/care/exercise-check', {
     method: 'POST', headers: { ...csrf(), ...languageHeader(), 'Content-Type': 'application/json' }, body: JSON.stringify(check),
   });
-  if (response.status === 401) throw new SignedOut('Oturum kapandı. Yeniden giriş yapın.');
+  if (response.status === 401) throw new SignedOut(tr('Oturum kapandı. Yeniden giriş yapın.'));
   const body = await response.json().catch(() => undefined);
-  if (!response.ok) throw new Error(response.status < 500 && body?.detail ? `${body.detail}.` : 'Kontrol yapılamadı. Yeniden deneyin.');
+  if (!response.ok) throw new Error(response.status < 500 && body?.detail ? `${body.detail}.` : tr('Kontrol yapılamadı. Yeniden deneyin.'));
   return body;
 }

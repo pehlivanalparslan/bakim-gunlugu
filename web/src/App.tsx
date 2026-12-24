@@ -14,8 +14,9 @@ import { Sharing } from './Sharing';
 import { SignIn } from './SignIn';
 import { Tasks } from './Tasks';
 import { useAutoRefresh } from './useAutoRefresh';
+import { tr } from './i18n';
 
-const FILTERS: [Filter, string][] = [['all', 'Tümü'], ['glucose', 'Şeker'], ['meal', 'Öğün'], ['insulin', 'İnsülin']];
+const FILTERS = (): [Filter, string][] => [['all', tr('Tümü')], ['glucose', tr('Şeker')], ['meal', tr('Öğün')], ['insulin', tr('İnsülin')]];
 
 /** Oturum durumuna göre giriş ekranını veya günlüğü gösterir. */
 export function App() {
@@ -32,11 +33,11 @@ export function App() {
   if (session && session !== 'error' && session.signedIn) return <MeContext value={session.me}><Sections personal={session.personal} me={session.me} onSignedOut={check} /></MeContext>;
   return (
     <main className="signin">
-      <h1>Bakım Günlüğü</h1>
-      {!session && <p role="status">Yükleniyor…</p>}
+      <h1>{tr('Bakım Günlüğü')}</h1>
+      {!session && <p role="status">{tr('Yükleniyor…')}</p>}
       {session === 'error' && (
         <div role="alert" className="banner">
-          Sunucuya ulaşılamadı. Arka ucun çalıştığını kontrol edin. <button onClick={check}>Yeniden dene</button>
+          {tr('Sunucuya ulaşılamadı. Arka ucun çalıştığını kontrol edin.')}{' '}<button onClick={check}>{tr('Yeniden dene')}</button>
         </div>
       )}
       {session && session !== 'error' && <SignIn accountExists={session.accountExists} onSignedIn={check} />}
@@ -44,8 +45,8 @@ export function App() {
   );
 }
 
-const SECTIONS = [['diary', 'Günlük'], ['report', 'Rapor'], ['care', 'Bakım'], ['tasks', 'Görevler'], ['sharing', 'Paylaşım']] as const;
-type Section = (typeof SECTIONS)[number][0];
+const SECTIONS = () => ([['diary', tr('Günlük')], ['report', tr('Rapor')], ['care', tr('Bakım')], ['tasks', tr('Görevler')], ['sharing', tr('Paylaşım')]] as const);
+type Section = ReturnType<typeof SECTIONS>[number][0];
 
 function visible(section: Section, personal: boolean, me?: Me): boolean {
   switch (section) {
@@ -58,21 +59,21 @@ function visible(section: Section, personal: boolean, me?: Me): boolean {
 }
 
 function Sections({ personal, me, onSignedOut }: { personal: boolean; me?: Me; onSignedOut: () => void }) {
-  const shown = SECTIONS.filter(([key]) => visible(key, personal, me));
+  const shown = SECTIONS().filter(([key]) => visible(key, personal, me));
   const [chosen, setSection] = useState<Section>('diary');
   // İzin daraldıysa kişi göremediği bölümde kalmaz.
   const section = shown.some(([key]) => key === chosen) ? chosen : shown[0]?.[0];
   return (
     <>
-      <nav className="sections" aria-label="Bölümler">
+      <nav className="sections" aria-label={tr('Bölümler')}>
         <div className="segments">
           {shown.map(([key, label]) => (
             <button key={key} aria-current={section === key ? 'page' : undefined} onClick={() => setSection(key)}>{label}</button>
           ))}
         </div>
       </nav>
-      {me && !me.owner && <p className="meta context">{me.name} olarak girdiniz. Erişiminiz {formatDateTime(me.until!)} zamanına kadar.</p>}
-      {!section ? <main><p>Sizinle henüz bir bölüm paylaşılmadı.</p><button onClick={() => signOut().then(onSignedOut, () => {})}>Çıkış yap</button></main>
+      {me && !me.owner && <p className="meta context">{tr('{0} olarak girdiniz. Erişiminiz {1} zamanına kadar.', me.name, formatDateTime(me.until!))}</p>}
+      {!section ? <main><p>{tr('Sizinle henüz bir bölüm paylaşılmadı.')}</p><button onClick={() => signOut().then(onSignedOut, () => {})}>{tr('Çıkış yap')}</button></main>
         : section === 'tasks' ? <Tasks personal={personal} onSignedOut={onSignedOut} />
         : section === 'sharing' ? <Sharing me={me} onSignedOut={onSignedOut} />
         : section === 'care' ? <Care personal={personal} onSignedOut={onSignedOut} /> : <Diary tab={section} personal={personal} onSignedOut={onSignedOut} />}
@@ -123,17 +124,17 @@ export function Diary({ tab = 'diary', personal = false, onSignedOut = () => {} 
   return (
     <main className={personal ? 'diary personal' : 'diary'}>
       <div className="top">
-        <h1>Bakım Günlüğü</h1>
-        {personal && <button onClick={() => signOut().then(onSignedOut, () => setLeaveFailed(true))}>Çıkış yap</button>}
+        <h1>{tr('Bakım Günlüğü')}</h1>
+        {personal && <button onClick={() => signOut().then(onSignedOut, () => setLeaveFailed(true))}>{tr('Çıkış yap')}</button>}
       </div>
-      {leaveFailed && <p role="alert" className="banner">Çıkış yapılamadı, oturum hâlâ açık. Yeniden deneyin.</p>}
+      {leaveFailed && <p role="alert" className="banner">{tr('Çıkış yapılamadı, oturum hâlâ açık. Yeniden deneyin.')}</p>}
       {tab === 'report' ? <ReportView personal={personal} onSignedOut={onSignedOut} /> : <>
-      {!current && <p role="status">Yükleniyor…</p>}
+      {!current && <p role="status">{tr('Yükleniyor…')}</p>}
       {current?.error && (
         <div role="alert" className="banner">
-          Veri alınamadı. Bu, kayıt olmadığı anlamına gelmez. Arka ucun çalıştığını kontrol edin.{' '}
-          <button onClick={() => setAttempt(attempt + 1)}>Yeniden dene</button>
-          {requested !== 'today' && <button onClick={() => setRequested('today')}>Bugüne dön</button>}
+          {tr('Veri alınamadı. Bu, kayıt olmadığı anlamına gelmez. Arka ucun çalıştığını kontrol edin.')}{' '}
+          <button onClick={() => setAttempt(attempt + 1)}>{tr('Yeniden dene')}</button>
+          {requested !== 'today' && <button onClick={() => setRequested('today')}>{tr('Bugüne dön')}</button>}
         </div>
       )}
       {current?.view && notice && <Notice saved={current.view.events.find((e) => e.id === notice.savedId)} text={notice.text} />}
@@ -161,7 +162,7 @@ export function Diary({ tab = 'diary', personal = false, onSignedOut = () => {} 
             setRequested(day === current.view!.today ? 'today' : day);
             reload();
           }}
-          onDeleted={() => { setForm(undefined); setNotice({ text: 'Kayıt silindi.' }); reload(); }} />
+          onDeleted={() => { setForm(undefined); setNotice({ text: tr('Kayıt silindi.') }); reload(); }} />
       )}
     </main>
   );
@@ -172,13 +173,13 @@ function Notice({ saved, text }: { saved?: CareEvent; text?: string }) {
   if (!saved) return null;
   return (
     <p role="status" className="banner">
-      Kaydedildi: {formatDateTime(saved.effectiveAt)}, {describe(saved).title}, {describe(saved).value}.
-      {saved.possibleDuplicateOf && ' Başka bir dozun kopyası olabileceği için toplama katılmadı. Ayrı bir dozsa listeden kaydı açıp onaylayın.'}
+      {tr('Kaydedildi: {0}, {1}, {2}.', formatDateTime(saved.effectiveAt), describe(saved).title, describe(saved).value)}
+      {saved.possibleDuplicateOf && tr(' Başka bir dozun kopyası olabileceği için toplama katılmadı. Ayrı bir dozsa listeden kaydı açıp onaylayın.')}
     </p>
   );
 }
 
-const HIDDEN = { glucose: 'şeker değerleri', insulin: 'insülin kayıtları', meals: 'öğünler' };
+const HIDDEN = () => ({ glucose: tr('şeker değerleri'), insulin: tr('insülin kayıtları'), meals: tr('öğünler') });
 
 function Day({ personal, view, filter, setFilter, go, open, add, ask }: {
   personal: boolean; view: DayView; filter: Filter; setFilter: (f: Filter) => void; go: (day: string) => void; open: (item: Item) => void; add: () => void; ask: () => void;
@@ -191,52 +192,52 @@ function Day({ personal, view, filter, setFilter, go, open, add, ask }: {
   const age = last ? Math.floor((Date.parse(now) - Date.parse(last.effectiveAt)) / 60_000) : 0;
   const lastBolus = events.find((e) => e.id === summary.lastBolusId);
   const age15 = isToday && age > 15;
-  const parts = [['bolus', 'Bolus', summary.bolus], ['microbolus', 'Mikrobolus', summary.microbolus], ['basal', 'Bazal', summary.basal]] as const;
+  const parts = [['bolus', tr('Bolus'), summary.bolus], ['microbolus', tr('Mikrobolus'), summary.microbolus], ['basal', tr('Bazal'), summary.basal]] as const;
   // Ayrı doz olarak onaylanabilecek kayıt, uyarıdan doğrudan açılır.
   const duplicate = events.find((e) => e.possibleDuplicateOf && e.separateConfirmable);
 
   return (
     <>
-      <nav className="days" aria-label="Gün">
-        {may('history') && <button className="square" aria-label="Önceki gün" onClick={() => go(addDays(day, -1))}><Icon name="back" /></button>}
-        <h2>{isToday && 'Bugün '}<span>{formatDay(day)}</span></h2>
-        {may('history') && <button className="square" aria-label="Sonraki gün" disabled={isToday} onClick={() => go(addDays(day, 1) === today ? 'today' : addDays(day, 1))}><Icon name="next" /></button>}
+      <nav className="days" aria-label={tr('Gün')}>
+        {may('history') && <button className="square" aria-label={tr('Önceki gün')} onClick={() => go(addDays(day, -1))}><Icon name="back" /></button>}
+        <h2>{isToday && tr('Bugün ')}<span>{formatDay(day)}</span></h2>
+        {may('history') && <button className="square" aria-label={tr('Sonraki gün')} disabled={isToday} onClick={() => go(addDays(day, 1) === today ? 'today' : addDays(day, 1))}><Icon name="next" /></button>}
       </nav>
       <p className="meta context">
-        {personal ? `Kişisel günlük. Saat: ${formatDateTime(now)} (Türkiye).`
-          : `Sentetik örnek veri. Örnek saat: ${formatDateTime(now)} (Türkiye). Gerçek sağlık verisi girmeyin.`}
+        {personal ? tr('Kişisel günlük. Saat: {0} (Türkiye).', formatDateTime(now))
+          : tr('Sentetik örnek veri. Örnek saat: {0} (Türkiye). Gerçek sağlık verisi girmeyin.', formatDateTime(now))}
       </p>
-      {!!hidden.length && <p className="meta">Sizinle paylaşılmayanlar: {hidden.map((h) => HIDDEN[h]).join(', ')}.</p>}
+      {!!hidden.length && <p className="meta">{tr('Sizinle paylaşılmayanlar:')}{' '}{hidden.map((h) => HIDDEN()[h]).join(', ')}.</p>}
       {(isToday && may('dose') || may('write')) && <div className="add">
-        {isToday && may('dose') && <button className="primary now" onClick={ask}>Şimdi ne yapmalı?</button>}
-        {may('write') && <button className="primary" onClick={add}><Icon name="plus" />Kayıt ekle</button>}
+        {isToday && may('dose') && <button className="primary now" onClick={ask}>{tr('Şimdi ne yapmalı?')}</button>}
+        {may('write') && <button className="primary" onClick={add}><Icon name="plus" />{tr('Kayıt ekle')}</button>}
       </div>}
 
       {view.overview && <DayOverview overview={view.overview} />}
       <div className="columns">
-        {!hidden.includes('glucose') && <section className="panel" aria-label="Şeker özeti">
-          <h2>{isToday ? 'Son şeker' : 'Günün son şekeri'}</h2>
+        {!hidden.includes('glucose') && <section className="panel" aria-label={tr('Şeker özeti')}>
+          <h2>{isToday ? tr('Son şeker') : tr('Günün son şekeri')}</h2>
           {last ? (
             <div className="reading">
               <p className={age15 ? 'big stale' : 'big'}>{glucoseText(last).replace(' mg/dL', '')} <small>mg/dL</small></p>
               <p className="meta">
-                {last.type === 'sensor' ? 'Sensör' : 'Parmak ucu'} · {formatTime(last.effectiveAt)} · {isToday ? formatAge(age) : 'Geçmiş ölçüm'}
-                {age15 && <strong> · Güncel değil</strong>}<br />{last.source.name}
+                {last.type === 'sensor' ? tr('Sensör') : tr('Parmak ucu')} · {formatTime(last.effectiveAt)} · {isToday ? formatAge(age) : tr('Geçmiş ölçüm')}
+                {age15 && <strong>{' '}{tr('· Güncel değil')}</strong>}<br />{last.source.name}
               </p>
             </div>
-          ) : <p className="meta">Veri yok</p>}
+          ) : <p className="meta">{tr('Veri yok')}</p>}
           <GlucoseChart key={day} readings={readings} events={events} day={day} hidden={hidden} />
         </section>}
 
-        {!hidden.includes('insulin') && <section className="panel side" aria-label="İnsülin özeti">
-          <h2>Teyitli insülin</h2>
+        {!hidden.includes('insulin') && <section className="panel side" aria-label={tr('İnsülin özeti')}>
+          <h2>{tr('Teyitli insülin')}</h2>
           <p className="big" data-testid="total">
-            {summary.total === undefined ? 'Veri yok' : <>{formatNumber(summary.total)} <small>ünite</small></>}
+            {summary.total === undefined ? tr('Veri yok') : <>{formatNumber(summary.total)} <small>{tr('ünite')}</small></>}
           </p>
           {summary.total !== undefined && (
-            <p className="meta">{summary.gaps.length ? 'Kısmi toplam' : 'Kaynaklarda bilinen eksik yok'}{isToday ? ` · ${formatTime(now)} itibarıyla` : ''}</p>
+            <p className="meta">{summary.gaps.length ? tr('Kısmi toplam') : tr('Kaynaklarda bilinen eksik yok')}{isToday ? tr(' · {0} itibarıyla', formatTime(now)) : ''}</p>
           )}
-          {summary.estimated && <p className="meta">Toplamın bir kısmı gece yarısını aşan bazaldan süreye göre tahmin edildi</p>}
+          {summary.estimated && <p className="meta">{tr('Toplamın bir kısmı gece yarısını aşan bazaldan süreye göre tahmin edildi')}</p>}
           {!!summary.total && (
             <div className="split" aria-hidden="true">
               {parts.map(([key, , units]) => !!units && <span key={key} className={key} style={{ flexGrow: units, flexBasis: 0 }} />)}
@@ -244,15 +245,15 @@ function Day({ personal, view, filter, setFilter, go, open, add, ask }: {
           )}
           <dl className="parts">
             {parts.map(([key, label, units]) => (
-              <div key={key}><dt className={`meta ${key}`}>{label}</dt><dd>{units === undefined && key === 'microbolus' ? 'kayıt yok' : formatUnits(units)}</dd></div>
+              <div key={key}><dt className={`meta ${key}`}>{label}</dt><dd>{units === undefined && key === 'microbolus' ? tr('kayıt yok') : formatUnits(units)}</dd></div>
             ))}
           </dl>
-          {lastBolus && <p className="meta last">Son teyitli bolus: {formatTime(lastBolus.effectiveAt)}, {formatUnits(lastBolus.countedUnits)}, {lastBolus.source.name}</p>}
+          {lastBolus && <p className="meta last">{tr('Son teyitli bolus: {0}, {1}, {2}', formatTime(lastBolus.effectiveAt), formatUnits(lastBolus.countedUnits), lastBolus.source.name)}</p>}
           {!!summary.gaps.length && (
             <div className="banner">
-              <strong>Toplamda eksik var</strong>
+              <strong>{tr('Toplamda eksik var')}</strong>
               <ul>{summary.gaps.map((g) => <li key={g.code}>{gapText(g)}</li>)}</ul>
-              {duplicate && <button onClick={() => open({ key: duplicate.id, time: duplicate.effectiveAt, events: [duplicate] })}>Olası kopyayı incele</button>}
+              {duplicate && <button onClick={() => open({ key: duplicate.id, time: duplicate.effectiveAt, events: [duplicate] })}>{tr('Olası kopyayı incele')}</button>}
             </div>
           )}
         </section>}
@@ -279,19 +280,19 @@ function Records({ events, hidden, filter, setFilter, open }: {
   const missing = basal.length - counted.length;
   const rows = (list: Item[]) => <ul>{list.map((item) => <li key={item.key}><Record item={item} open={open} /></li>)}</ul>;
   return (
-    <section className="records" aria-label="Kayıtlar">
-      <h2>Kayıtlar</h2>
-      <div className="filters" role="group" aria-label="Kayıt türü">
-        {FILTERS.filter(([key]) => !hidden.includes(key === 'meal' ? 'meals' : key as 'glucose')).map(([key, label]) => <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}</button>)}
+    <section className="records" aria-label={tr('Kayıtlar')}>
+      <h2>{tr('Kayıtlar')}</h2>
+      <div className="filters" role="group" aria-label={tr('Kayıt türü')}>
+        {FILTERS().filter(([key]) => !hidden.includes(key === 'meal' ? 'meals' : key as 'glucose')).map(([key, label]) => <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}</button>)}
       </div>
-      {!items.length && <p className="meta">Bu gün ve filtre için kayıt yok. {hidden.includes('insulin') || hidden.includes('meals') ? 'Paylaşılmayan kayıtlar burada görünmez.' : 'Kayıt olmaması, insülin verilmediği veya öğün yenmediği anlamına gelmez.'}</p>}
+      {!items.length && <p className="meta">{tr('Bu gün ve filtre için kayıt yok. {0}', hidden.includes('insulin') || hidden.includes('meals') ? tr('Paylaşılmayan kayıtlar burada görünmez.') : tr('Kayıt olmaması, insülin verilmediği veya öğün yenmediği anlamına gelmez.'))}</p>}
       <div className="list">
         {!!single.length && rows(single)}
         {!!sensor.length && (
           <details key={`sensor-${filter}`} open={filter === 'glucose'}>
             <summary>
               <Kind name="sensor" />
-              <span><strong>Sensör ölçümleri</strong><span className="meta">{values.length} ölçüm, saatlere göre</span></span>
+              <span><strong>{tr('Sensör ölçümleri')}</strong><span className="meta">{tr('{0} ölçüm, saatlere göre', values.length)}</span></span>
               <span className="value"><strong>{Math.min(...values)}–{Math.max(...values)}</strong><span className="meta">mg/dL</span></span>
               <Icon name="next" size={18} />
             </summary>
@@ -302,8 +303,8 @@ function Records({ events, hidden, filter, setFilter, open }: {
           <details key="basal">
             <summary>
               <Kind name="insulin" />
-              <span><strong>Bazal</strong><span className="meta">{basal.length} dilim{missing ? `, ${missing} dilim toplama katılmadı` : ''}</span></span>
-              <span className="value"><strong>{counted.length ? formatUnits(counted.reduce((a, b) => a + b, 0)) : 'bilinmiyor'}</strong></span>
+              <span><strong>{tr('Bazal')}</strong><span className="meta">{basal.length} dilim{missing ? tr(', {0} dilim toplama katılmadı', missing) : ''}</span></span>
+              <span className="value"><strong>{counted.length ? formatUnits(counted.reduce((a, b) => a + b, 0)) : tr('bilinmiyor')}</strong></span>
               <Icon name="next" size={18} />
             </summary>
             {rows(basal)}
@@ -345,9 +346,9 @@ function Details({ item, events, onClose, onChanged, onEdit }: {
   return (
     <dialog ref={ref} onClose={onClose} aria-labelledby="detail-title">
       <div className="sheet-top">
-        <button className="square" aria-label="Kapat" onClick={onClose}><Icon name="close" /></button>
+        <button className="square" aria-label={tr('Kapat')} onClick={onClose}><Icon name="close" /></button>
         <h2 id="detail-title">{itemRow(item).title}</h2>
-        {write && item.events[0].editable && <button onClick={() => onEdit(item.events[0])}>Düzelt veya sil</button>}
+        {write && item.events[0].editable && <button onClick={() => onEdit(item.events[0])}>{tr('Düzelt veya sil')}</button>}
       </div>
       {item.events.map((e) => <Separate key={e.id} event={e} events={events} onChanged={onChanged} />)}
       {item.events.map((e) => (
@@ -372,12 +373,12 @@ function Separate({ event, events, onChanged }: { event: CareEvent; events: Care
     setSeparate(event.id, choice.otherId, choice.separate).then(onChanged, () => setState('failed'));
   };
   return (
-    <section className="separate" aria-label="Ayrı doz onayı">
-      {choice.separate && <h3>Bu iki kayıt aynı doz mu, yoksa ikisi de verildi mi?</h3>}
-      {choice.other ? <><Dose event={choice.other} /><Dose event={event} /></> : <p>Eşleşen kayıt: {choice.otherId} (bu günün listesinde değil)</p>}
+    <section className="separate" aria-label={tr('Ayrı doz onayı')}>
+      {choice.separate && <h3>{tr('Bu iki kayıt aynı doz mu, yoksa ikisi de verildi mi?')}</h3>}
+      {choice.other ? <><Dose event={choice.other} /><Dose event={event} /></> : <p>{tr('Eşleşen kayıt: {0} (bu günün listesinde değil)', choice.otherId)}</p>}
       <p className="meta">{choice.text}</p>
       <button className={choice.separate ? 'primary' : undefined} disabled={state === 'saving'} onClick={save}>{choice.button}</button>
-      {state === 'failed' && <p role="alert" className="banner">İşlem tamamlanamadı. Kapatıp günü yenileyin ve kaydın durumunu kontrol edin.</p>}
+      {state === 'failed' && <p role="alert" className="banner">{tr('İşlem tamamlanamadı. Kapatıp günü yenileyin ve kaydın durumunu kontrol edin.')}</p>}
     </section>
   );
 }
@@ -389,7 +390,7 @@ const Dose = ({ event }: { event: CareEvent }) => (
       <strong>{formatTime(event.effectiveAt)} · {describe(event).title}</strong>
       <span className="meta">{formatDay(turkeyDay(event.effectiveAt))}</span>
       <span className="meta">{event.source.name}</span>
-      <span className="meta">{event.countedUnits === undefined ? 'Toplama katılmadı' : 'Toplama katıldı'}</span>
+      <span className="meta">{event.countedUnits === undefined ? tr('Toplama katılmadı') : tr('Toplama katıldı')}</span>
     </span>
     <strong>{formatUnits(event.deliveredUnits)}</strong>
   </div>

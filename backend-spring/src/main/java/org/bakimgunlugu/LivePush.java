@@ -1,5 +1,8 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.trOf;
+import static org.bakimgunlugu.Texts.tr;
+
 import java.io.IOException;
 import java.time.Instant;
 import org.bakimgunlugu.LivePushStore.Saved;
@@ -45,22 +48,22 @@ class LivePush {
     @GetMapping
     Status status() {
         var state = store.state();
-        return new Status(apple.ready(), state.on(), state.problem());
+        return new Status(apple.ready(), state.on(), state.problem() == null ? null : trOf(state.problem()));
     }
 
     /** Telefon, etkinliği başlattığında veya giriş değiştiğinde çağırır. */
     @PutMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     Reply turnOn(@RequestBody Request input) {
-        if (!mode.personal()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Örnek kipte yoktur");
-        if (!apple.ready()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Sunucuda Apple bildirim anahtarı ayarlı değil");
-        if (input.login() == null || !input.login().valid()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Kaynak girişi eksik");
+        if (!mode.personal()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, tr("Örnek kipte yoktur"));
+        if (!apple.ready()) throw new ResponseStatusException(HttpStatus.CONFLICT, tr("Sunucuda Apple bildirim anahtarı ayarlı değil"));
+        if (input.login() == null || !input.login().valid()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, tr("Kaynak girişi eksik"));
         if (input.startToken() != null && !input.startToken().matches("[0-9a-f]{32,400}")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Telefon anahtarı geçersiz");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, tr("Telefon anahtarı geçersiz"));
         }
         // Kaynak değişince eski kanaldaki telefon yeni kişinin değerini almasın.
         var known = store.load().filter(saved -> saved.login().equals(input.login())).map(Saved::channel);
         var channel = known.isPresent() ? known.get() : createChannel();
-        store.save(new Saved(input.login(), input.person(), input.startToken(), channel, Instant.now().getEpochSecond()));
+        store.save(new Saved(input.login(), input.person(), input.startToken(), channel, Instant.now().getEpochSecond(), Texts.language()));
         return new Reply(channel);
     }
 
@@ -75,10 +78,10 @@ class LivePush {
             return apple.createChannel();
         } catch (IOException e) {
             LOG.warn("Apple kanalı açılamadı: {}", e.getMessage());
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Apple bildirim hizmetine ulaşılamadı");
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, tr("Apple bildirim hizmetine ulaşılamadı"));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Sunucu kapanıyor");
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, tr("Sunucu kapanıyor"));
         }
     }
 }

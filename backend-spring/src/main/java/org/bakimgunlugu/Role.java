@@ -1,6 +1,8 @@
 package org.bakimgunlugu;
 
 import static org.bakimgunlugu.Permission.*;
+import static org.bakimgunlugu.Texts.trKey;
+import static org.bakimgunlugu.Texts.trOf;
 
 import com.fasterxml.jackson.annotation.JsonValue;
 import java.util.List;
@@ -8,10 +10,10 @@ import java.util.Locale;
 
 /** Rol yalnız başlangıç izinlerini ve en uzun süreyi belirler; yetkiyi her zaman kişinin kendi izinleri verir. */
 enum Role {
-    PARENT("Ebeveyn", 365, 366, GLUCOSE, INSULIN, MEALS, HISTORY, CARD, CARE, HEALTH, TASKS, WRITE, DOSE, SETTINGS),
-    SELF("Diyabetli kişi", 365, 366, GLUCOSE, INSULIN, MEALS, HISTORY, CARD, CARE, HEALTH, TASKS, WRITE, DOSE, SETTINGS),
-    SCHOOL("Okul", 120, 366, CARD, TASKS),
-    CARER("Geçici refakatçi", 2, 31, GLUCOSE, CARD, TASKS);
+    PARENT(trKey("Ebeveyn"), 365, 366, GLUCOSE, INSULIN, MEALS, HISTORY, CARD, CARE, HEALTH, TASKS, WRITE, DOSE, SETTINGS),
+    SELF(trKey("Diyabetli kişi"), 365, 366, GLUCOSE, INSULIN, MEALS, HISTORY, CARD, CARE, HEALTH, TASKS, WRITE, DOSE, SETTINGS),
+    SCHOOL(trKey("Okul"), 120, 366, CARD, TASKS),
+    CARER(trKey("Geçici refakatçi"), 2, 31, GLUCOSE, CARD, TASKS);
 
     record Info(Role code, String name, int days, int maxDays, List<Permission> permissions) {}
 
@@ -33,6 +35,6 @@ enum Role {
     }
 
     Info info() {
-        return new Info(this, title, days, maxDays, permissions);
+        return new Info(this, trOf(title), days, maxDays, permissions);
     }
 }

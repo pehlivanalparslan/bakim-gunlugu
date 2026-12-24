@@ -1,5 +1,7 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.tr;
+
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -105,7 +107,7 @@ class ApplePush {
         aps.put("input-push-channel", channel);
         aps.put("attributes-type", ATTRIBUTES);
         aps.put("attributes", attributes);
-        aps.put("alert", Map.of("title", "Canlı şeker", "body", "Kilit ekranındaki gösterge yenilendi."));
+        aps.put("alert", Map.of("title", tr("Canlı şeker"), "body", tr("Kilit ekranındaki gösterge yenilendi.")));
         send(sendUrl + "/3/device/" + startToken, Map.of("aps", aps), headers(state, "apns-topic", app + ".push-type.liveactivity"));
     }
 

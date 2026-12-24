@@ -6,11 +6,12 @@ import { formatDateTime, formatNumber, formatTime, formatUnits, parseNumber, tur
 import { Icon } from './Icon';
 import { actOnTask, createTask, fetchTasks, readTask, type ActionInput, type Task, type TaskInput, type TaskKind, type TasksView } from './shareApi';
 import { useAutoRefresh } from './useAutoRefresh';
+import { tr } from './i18n';
 
-const KINDS: [TaskKind, string][] = [['insulin', 'İnsülin'], ['glucose', 'Şeker'], ['meal', 'Öğün'], ['other', 'Diğer']];
-const OUTCOMES = [['done', 'Yapıldı'], ['partial', 'Kısmen'], ['notDone', 'Yapılmadı']] as const;
+const KINDS = (): [TaskKind, string][] => [['insulin', tr('İnsülin')], ['glucose', tr('Şeker')], ['meal', tr('Öğün')], ['other', tr('Diğer')]];
+const OUTCOMES = () => ([['done', tr('Yapıldı')], ['partial', tr('Kısmen')], ['notDone', tr('Yapılmadı')]] as const);
 /** Durum renk dışında simge ve sözle de anlatılır. */
-const STATES = { done: ['✓', 'Tamam'], waiting: ['○', 'Bekliyor'], review: ['!', 'İnceleme gerekir'], off: ['–', 'Yok'] } as const;
+const STATES = () => ({ done: ['✓', tr('Tamam')], waiting: ['○', tr('Bekliyor')], review: ['!', tr('İnceleme gerekir')], off: ['–', tr('Yok')] } as const);
 
 /** Bakım devri: kim okudu, kim üstlendi, ne bildirildi ve cihaz neyi teyit etti. */
 export function Tasks({ personal = false, onSignedOut = () => {} }: { personal?: boolean; onSignedOut?: () => void }) {
@@ -35,24 +36,24 @@ export function Tasks({ personal = false, onSignedOut = () => {} }: { personal?:
   return (
     <main className="care tasks">
       <div className="top">
-        <h1>Kim ilgileniyor?</h1>
-        {personal && <button onClick={() => signOut().then(onSignedOut, () => setNotice('Çıkış yapılamadı, oturum hâlâ açık. Yeniden deneyin.'))}>Çıkış yap</button>}
+        <h1>{tr('Kim ilgileniyor?')}</h1>
+        {personal && <button onClick={() => signOut().then(onSignedOut, () => setNotice(tr('Çıkış yapılamadı, oturum hâlâ açık. Yeniden deneyin.')))}>{tr('Çıkış yap')}</button>}
       </div>
-      {!personal && <p className="meta context">Örnek kip. Gerçek sağlık verisi girmeyin.</p>}
+      {!personal && <p className="meta context">{tr('Örnek kip. Gerçek sağlık verisi girmeyin.')}</p>}
       {failed && (
         <div role="alert" className="banner">
-          Görevler alınamadı.{view && ` Aşağıdakiler ${formatDateTime(view.now)} durumudur; başkası bu arada üstlenmiş olabilir.`} <button onClick={load}>Yeniden dene</button>
+          {tr('Görevler alınamadı.')}{view && tr(' Aşağıdakiler {0} durumudur; başkası bu arada üstlenmiş olabilir.', formatDateTime(view.now))} <button onClick={load}>{tr('Yeniden dene')}</button>
         </div>
       )}
-      {!view && !failed && <p role="status">Yükleniyor…</p>}
+      {!view && !failed && <p role="status">{tr('Yükleniyor…')}</p>}
       {notice && <p role="status" className="banner">{notice}</p>}
       {view && (
         <>
-          <button className="primary" onClick={() => { setNotice(undefined); setForm({ kind: 'new' }); }}>Görev ekle</button>
-          {!open.length && <p className="meta">Açık görev yok.</p>}
+          <button className="primary" onClick={() => { setNotice(undefined); setForm({ kind: 'new' }); }}>{tr('Görev ekle')}</button>
+          {!open.length && <p className="meta">{tr('Açık görev yok.')}</p>}
           {open.map(card)}
-          {!!closed.length && <><h2>Son 7 günde kapananlar</h2>{closed.map(card)}</>}
-          <p className="meta">Bu ekran telefona bildirim göndermez; yeni görevi görmek için ekranı açmak gerekir. Acil durumda telefonla arayın.</p>
+          {!!closed.length && <><h2>{tr('Son 7 günde kapananlar')}</h2>{closed.map(card)}</>}
+          <p className="meta">{tr('Bu ekran telefona bildirim göndermez; yeni görevi görmek için ekranı açmak gerekir. Acil durumda telefonla arayın.')}</p>
         </>
       )}
       {form && view && (form.kind === 'new' ? <NewTask view={view} personal={personal} onClose={() => setForm(undefined)} onDone={done} />
@@ -88,40 +89,40 @@ function TaskCard({ task, ask, reload }: { task: Task; ask: (kind: 'report' | 'c
     }}>
       <summary>
         <span><strong>{task.title}</strong>
-          <span className="meta">{[KINDS.find(([k]) => k === task.kind)![1], task.dueAt && formatDateTime(task.dueAt)].filter(Boolean).join(' · ')}</span>
+          <span className="meta">{[KINDS().find(([k]) => k === task.kind)![1], task.dueAt && formatDateTime(task.dueAt)].filter(Boolean).join(' · ')}</span>
           <span>{task.statusText}</span></span>
-        {task.late && <span className="tag">Gecikti</span>}
+        {task.late && <span className="tag">{tr('Gecikti')}</span>}
         <Icon name="next" size={18} />
       </summary>
       <div className="task-body">
-        {task.plannedUnits !== undefined && <p>Yazılan miktar: <strong>{formatUnits(task.plannedUnits)}</strong> <span className="meta">({task.createdBy} yazdı, uygulama hesaplamadı)</span></p>}
+        {task.plannedUnits !== undefined && <p>{tr('Yazılan miktar:')}{' '}<strong>{formatUnits(task.plannedUnits)}</strong> <span className="meta">{tr('({0} yazdı, uygulama hesaplamadı)', task.createdBy)}</span></p>}
         {task.note && <p>{task.note}</p>}
         <ul className="stages">
           {task.stages.map((s) => (
-            <li key={s.code} className={s.state}><span aria-hidden="true" className="mark">{STATES[s.state][0]}</span>
-              <span><strong>{s.name}</strong> <span className="hidden-text">{STATES[s.state][1]}.</span> <span className="meta">{s.text}</span></span></li>
+            <li key={s.code} className={s.state}><span aria-hidden="true" className="mark">{STATES()[s.state][0]}</span>
+              <span><strong>{s.name}</strong> <span className="hidden-text">{STATES()[s.state][1]}.</span> <span className="meta">{s.text}</span></span></li>
           ))}
         </ul>
         {!!task.candidates.length && has('link') && (
-          <section className="banner" aria-label="Yakındaki doz kayıtları">
-            <strong>Yakın saatte doz kaydı var. Bildirilen dozla aynı mı?</strong>
+          <section className="banner" aria-label={tr('Yakındaki doz kayıtları')}>
+            <strong>{tr('Yakın saatte doz kaydı var. Bildirilen dozla aynı mı?')}</strong>
             {task.candidates.map((c) => (
-              <p key={c.eventId}>{formatDateTime(c.at)}, {formatUnits(c.units)}, {c.source}{c.device ? '' : ' (elle girilmiş)'}<br />
-                {button('Aynı doz, eşleştir', { action: 'link', eventId: c.eventId })}</p>
+              <p key={c.eventId}>{formatDateTime(c.at)}, {formatUnits(c.units)}, {c.source}{c.device ? '' : tr(' (elle girilmiş)')}<br />
+                {button(tr('Aynı doz, eşleştir'), { action: 'link', eventId: c.eventId })}</p>
             ))}
           </section>
         )}
         {error && <p role="alert" className="banner">{error}</p>}
         <div className="buttons">
-          {has('take') && button(task.status === 'taken' ? 'Görevi devral' : 'Ben ilgileniyorum', { action: 'take', ...(task.status === 'taken' && { replace: true }) }, true)}
-          {has('report') && <button className={has('take') ? undefined : 'primary'} disabled={busy} onClick={() => ask('report')}>{task.closed || task.status === 'review' ? 'Bildirimi düzelt' : 'Sonucu bildir'}</button>}
-          {has('record') && button(task.candidates.length ? 'Ayrı doz, günlüğe ekle' : 'Dozu günlüğe ekle', { action: 'record', ...(task.candidates.length && { separate: true }) })}
-          {has('unlink') && button('Eşleştirmeyi kaldır', { action: 'unlink' })}
-          {has('release') && button('Görevi bırak', { action: 'release' })}
-          {has('cancel') && <button disabled={busy} onClick={() => ask('cancel')}>Görevi iptal et</button>}
+          {has('take') && button(task.status === 'taken' ? tr('Görevi devral') : tr('Ben ilgileniyorum'), { action: 'take', ...(task.status === 'taken' && { replace: true }) }, true)}
+          {has('report') && <button className={has('take') ? undefined : 'primary'} disabled={busy} onClick={() => ask('report')}>{task.closed || task.status === 'review' ? tr('Bildirimi düzelt') : tr('Sonucu bildir')}</button>}
+          {has('record') && button(task.candidates.length ? tr('Ayrı doz, günlüğe ekle') : tr('Dozu günlüğe ekle'), { action: 'record', ...(task.candidates.length && { separate: true }) })}
+          {has('unlink') && button(tr('Eşleştirmeyi kaldır'), { action: 'unlink' })}
+          {has('release') && button(tr('Görevi bırak'), { action: 'release' })}
+          {has('cancel') && <button disabled={busy} onClick={() => ask('cancel')}>{tr('Görevi iptal et')}</button>}
         </div>
-        <p className="meta">Görebilenler: {task.audience.join(', ')}</p>
-        <details className="history"><summary><Icon name="next" size={18} />Geçmiş</summary>
+        <p className="meta">{tr('Görebilenler: {0}', task.audience.join(', '))}</p>
+        <details className="history"><summary><Icon name="next" size={18} />{tr('Geçmiş')}</summary>
           <ul>{task.history.map((h, i) => <li key={i}><span className="meta">{formatDateTime(h.at)}</span> {h.person} {h.text}</li>)}</ul>
         </details>
       </div>
@@ -145,35 +146,35 @@ function NewTask({ view, personal, onClose, onDone }: { view: TasksView; persona
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const plannedUnits = kind === 'insulin' && units.trim() ? parseNumber(units) : undefined;
-    if (Number.isNaN(plannedUnits)) return setError('Miktarı sayı olarak yazın, örneğin 2,5. Bilmiyorsanız boş bırakın.');
+    if (Number.isNaN(plannedUnits)) return setError(tr('Miktarı sayı olarak yazın, örneğin 2,5. Bilmiyorsanız boş bırakın.'));
     const input: TaskInput = { kind, title, note: note.trim() || undefined, plannedUnits, audience, dueAt: time ? `${date}T${time}:00+03:00` : undefined };
-    run(createTask(id, input), () => onDone('Görev eklendi.'));
+    run(createTask(id, input), () => onDone(tr('Görev eklendi.')));
   };
   return (
-    <Sheet title="Görev ekle" onClose={onClose}>
-      {!personal && <p className="banner">Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.</p>}
+    <Sheet title={tr('Görev ekle')} onClose={onClose}>
+      {!personal && <p className="banner">{tr('Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.')}</p>}
       <form onSubmit={submit}>
-        <div className="segments" role="group" aria-label="Görev türü">
-          {KINDS.map(([key, label]) => <button key={key} type="button" aria-pressed={kind === key} onClick={() => setKind(key)}>{label}</button>)}
+        <div className="segments" role="group" aria-label={tr('Görev türü')}>
+          {KINDS().map(([key, label]) => <button key={key} type="button" aria-pressed={kind === key} onClick={() => setKind(key)}>{label}</button>)}
         </div>
-        <label>Ne yapılacak?<input value={title} required maxLength={80} placeholder="Öğle dozu" onChange={(e) => setTitle(e.target.value)} /></label>
-        {kind === 'insulin' && <label>Miktar (ünite)<input value={units} inputMode="decimal" autoComplete="off" aria-describedby="task-units" onChange={(e) => setUnits(e.target.value)} />
-          <span id="task-units" className="meta">Yazdığınız miktar aynen gösterilir; uygulama hesaplamaz. Bilmiyorsanız boş bırakın.</span></label>}
+        <label>{tr('Ne yapılacak?')}<input value={title} required maxLength={80} placeholder={tr('Öğle dozu')} onChange={(e) => setTitle(e.target.value)} /></label>
+        {kind === 'insulin' && <label>{tr('Miktar (ünite)')}<input value={units} inputMode="decimal" autoComplete="off" aria-describedby="task-units" onChange={(e) => setUnits(e.target.value)} />
+          <span id="task-units" className="meta">{tr('Yazdığınız miktar aynen gösterilir; uygulama hesaplamaz. Bilmiyorsanız boş bırakın.')}</span></label>}
         <div className="when">
-          <label>Tarih<input type="date" value={date} required onChange={(e) => setDate(e.target.value)} /></label>
-          <label>Saat (isteğe bağlı)<input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
+          <label>{tr('Tarih')}<input type="date" value={date} required onChange={(e) => setDate(e.target.value)} /></label>
+          <label>{tr('Saat (isteğe bağlı)')}<input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
         </div>
-        <label>Not (isteğe bağlı)<textarea value={note} maxLength={300} rows={3} onChange={(e) => setNote(e.target.value)} /></label>
+        <label>{tr('Not (isteğe bağlı)')}<textarea value={note} maxLength={300} rows={3} onChange={(e) => setNote(e.target.value)} /></label>
         <fieldset>
-          <legend>Kim görecek?</legend>
+          <legend>{tr('Kim görecek?')}</legend>
           {view.people.map((p) => (
             <label key={p.id} className="tick"><input type="checkbox" checked={p.id === 'owner' || audience.includes(p.id)} disabled={p.id === 'owner'}
               onChange={(e) => setAudience(e.target.checked ? [...audience, p.id] : audience.filter((a) => a !== p.id))} />{p.name}</label>
           ))}
         </fieldset>
-        <p className="meta">Görevi, notu ve yapılan işlemleri görecekler: {names}. Görevi siz de görürsünüz.</p>
+        <p className="meta">{tr('Görevi, notu ve yapılan işlemleri görecekler: {0}. Görevi siz de görürsünüz.', names)}</p>
         {error && <p role="alert" className="banner">{error}</p>}
-        <button type="submit" className="primary" disabled={busy}>Kaydet</button>
+        <button type="submit" className="primary" disabled={busy}>{tr('Kaydet')}</button>
       </form>
     </Sheet>
   );
@@ -192,38 +193,38 @@ function Report({ task, now, onClose, onDone }: { task: Task; now: string; onClo
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!outcome) return setError('Sonucu seçin.');
+    if (!outcome) return setError(tr('Sonucu seçin.'));
     const given = outcome !== 'notDone';
     const amount = given && task.kind === 'insulin' && units.trim() ? parseNumber(units) : undefined;
-    if (Number.isNaN(amount)) return setError('Miktarı sayı olarak yazın, örneğin 2,5. Bilmiyorsanız boş bırakın.');
+    if (Number.isNaN(amount)) return setError(tr('Miktarı sayı olarak yazın, örneğin 2,5. Bilmiyorsanız boş bırakın.'));
     const input: ActionInput = { action: 'report', version: task.version, outcome, units: amount, givenAt: given ? `${date}T${time}:00+03:00` : undefined,
       note: note.trim() || undefined, reason: reason.trim() || undefined };
     const key = JSON.stringify(input);
     if (request.current?.key !== key) request.current = { key, id: newId() };
-    run(actOnTask(task.id, request.current.id, input), () => onDone('Bildirildi.'));
+    run(actOnTask(task.id, request.current.id, input), () => onDone(tr('Bildirildi.')));
   };
   return (
-    <Sheet title={correcting ? 'Bildirimi düzelt' : 'Sonucu bildir'} onClose={onClose}>
+    <Sheet title={correcting ? tr('Bildirimi düzelt') : tr('Sonucu bildir')} onClose={onClose}>
       <form onSubmit={submit}>
-        <p><strong>{task.title}</strong>{task.plannedUnits !== undefined && ` · yazılan miktar ${formatNumber(task.plannedUnits)} ünite`}</p>
-        <div className="segments" role="group" aria-label="Sonuç">
-          {OUTCOMES.map(([key, label]) => <button key={key} type="button" aria-pressed={outcome === key} onClick={() => setOutcome(key)}>{label}</button>)}
+        <p><strong>{task.title}</strong>{task.plannedUnits !== undefined && tr(' · yazılan miktar {0} ünite', formatNumber(task.plannedUnits))}</p>
+        <div className="segments" role="group" aria-label={tr('Sonuç')}>
+          {OUTCOMES().map(([key, label]) => <button key={key} type="button" aria-pressed={outcome === key} onClick={() => setOutcome(key)}>{label}</button>)}
         </div>
         {outcome && outcome !== 'notDone' && (
           <>
-            {task.kind === 'insulin' && <label>Gerçekte verilen miktar (ünite)<input value={units} inputMode="decimal" autoComplete="off" aria-describedby="given-units" onChange={(e) => setUnits(e.target.value)} />
-              <span id="given-units" className="meta">Bilmiyorsanız boş bırakın; sıfır değil "bilinmiyor" sayılır.</span></label>}
+            {task.kind === 'insulin' && <label>{tr('Gerçekte verilen miktar (ünite)')}<input value={units} inputMode="decimal" autoComplete="off" aria-describedby="given-units" onChange={(e) => setUnits(e.target.value)} />
+              <span id="given-units" className="meta">{tr('Bilmiyorsanız boş bırakın; sıfır değil "bilinmiyor" sayılır.')}</span></label>}
             <div className="when">
-              <label>Tarih<input type="date" value={date} required onChange={(e) => setDate(e.target.value)} /></label>
-              <label>Saat<input type="time" value={time} required onChange={(e) => setTime(e.target.value)} /></label>
+              <label>{tr('Tarih')}<input type="date" value={date} required onChange={(e) => setDate(e.target.value)} /></label>
+              <label>{tr('Saat')}<input type="time" value={time} required onChange={(e) => setTime(e.target.value)} /></label>
             </div>
           </>
         )}
-        {correcting && <label>Neden düzeltiyorsunuz?<input value={reason} required maxLength={300} onChange={(e) => setReason(e.target.value)} /></label>}
-        <label>Not (isteğe bağlı)<textarea value={note} maxLength={300} rows={3} onChange={(e) => setNote(e.target.value)} /></label>
-        <p className="meta">Görecekler: {task.audience.join(', ')}.{task.kind === 'insulin' && ' Bildirim insülin toplamını değiştirmez; toplama yalnız cihaz kaydı veya günlüğe eklenen doz girer.'}{correcting && ' İlk bildirim geçmişte kalır.'}</p>
+        {correcting && <label>{tr('Neden düzeltiyorsunuz?')}<input value={reason} required maxLength={300} onChange={(e) => setReason(e.target.value)} /></label>}
+        <label>{tr('Not (isteğe bağlı)')}<textarea value={note} maxLength={300} rows={3} onChange={(e) => setNote(e.target.value)} /></label>
+        <p className="meta">{tr('Görecekler: {0}.', task.audience.join(', '))}{task.kind === 'insulin' && tr(' Bildirim insülin toplamını değiştirmez; toplama yalnız cihaz kaydı veya günlüğe eklenen doz girer.')}{correcting && tr(' İlk bildirim geçmişte kalır.')}</p>
         {error && <p role="alert" className="banner">{error}</p>}
-        <button type="submit" className="primary" disabled={busy}>Bildir</button>
+        <button type="submit" className="primary" disabled={busy}>{tr('Bildir')}</button>
       </form>
     </Sheet>
   );
@@ -234,12 +235,12 @@ function Cancel({ task, onClose, onDone }: { task: Task; onClose: () => void; on
   const [reason, setReason] = useState('');
   const { busy, error, run } = useRun();
   return (
-    <Sheet title="Görevi iptal et" onClose={onClose}>
-      <form onSubmit={(e) => { e.preventDefault(); run(actOnTask(task.id, request, { action: 'cancel', version: task.version, reason: reason.trim() || undefined }), () => onDone('Görev iptal edildi.')); }}>
-        <p>{task.title}. {task.status === 'taken' && `${task.statusText}; iptal ettiğinizi ayrıca haber verin.`} Uygulanmış olabilirse sonucu yine de bildirilebilir.</p>
-        <label>Neden (isteğe bağlı)<input value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /></label>
+    <Sheet title={tr('Görevi iptal et')} onClose={onClose}>
+      <form onSubmit={(e) => { e.preventDefault(); run(actOnTask(task.id, request, { action: 'cancel', version: task.version, reason: reason.trim() || undefined }), () => onDone(tr('Görev iptal edildi.'))); }}>
+        <p>{task.title}. {task.status === 'taken' && tr('{0}; iptal ettiğinizi ayrıca haber verin.', task.statusText)}{' '}{tr('Uygulanmış olabilirse sonucu yine de bildirilebilir.')}</p>
+        <label>{tr('Neden (isteğe bağlı)')}<input value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /></label>
         {error && <p role="alert" className="banner">{error}</p>}
-        <button type="submit" className="primary" disabled={busy}>İptal et</button>
+        <button type="submit" className="primary" disabled={busy}>{tr('İptal et')}</button>
       </form>
     </Sheet>
   );

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import type { CareEvent } from './api';
 import { formatNumber, formatTime, glucoseText } from './format';
 import { Icon } from './Icon';
+import { tr } from './i18n';
 
 const DAY_MS = 86_400_000;
 /** İki sensör örneği arası bundan uzunsa çizgi kesilir; eksik veri uydurulmaz. */
@@ -16,13 +17,13 @@ const MARK_PX = 11, LABEL_PX = 44;
 const HOURS = Array.from({ length: 25 }, (_, h) => h);
 
 export function chartSummary(readings: CareEvent[]) {
-  if (!readings.length) return 'Şeker grafiği. Bu gün için şeker verisi yok.';
+  if (!readings.length) return tr('Şeker grafiği. Bu gün için şeker verisi yok.');
   const values = readings.map((r) => r.value!);
   const sensor = readings.filter((r) => r.type === 'sensor').length;
   const last = readings[readings.length - 1];
-  return `Şeker grafiği, mg/dL. ${sensor} sensör ve ${readings.length - sensor} parmak ucu ölçümü. ` +
-    `En düşük ${Math.min(...values)}, en yüksek ${Math.max(...values)}, son ${last.value}, saat ${formatTime(last.effectiveAt)}. ` +
-    'Ölçümlerin, öğünlerin ve dozların listesi aşağıdaki kayıtlardadır.';
+  return tr('Şeker grafiği, mg/dL. {0} sensör ve {1} parmak ucu ölçümü. ', sensor, readings.length - sensor) +
+    tr('En düşük {0}, en yüksek {1}, son {2}, saat {3}. ', Math.min(...values), Math.max(...values), last.value!, formatTime(last.effectiveAt)) +
+    tr('Ölçümlerin, öğünlerin ve dozların listesi aşağıdaki kayıtlardadır.');
 }
 
 interface Mark { id: string; x: number; label?: string; solid: boolean; small: boolean }
@@ -103,7 +104,7 @@ export function GlucoseChart({ readings, events = [], day, hidden = [] }: { read
           {meal && <g className="lane-meal" transform={`translate(${axis - 26} ${mealY - 9})`}><Icon name="meal" size={18} /></g>}
           {insulin && <g className="lane-insulin" transform={`translate(${axis - 26} ${insulinY - 9})`}><Icon name="insulin" size={18} /></g>}
         </svg>
-        <div ref={box} className="scroll" tabIndex={0} role="group" aria-label="Şeker grafiği, yana kaydırılır">
+        <div ref={box} className="scroll" tabIndex={0} role="group" aria-label={tr('Şeker grafiği, yana kaydırılır')}>
           <svg role="img" aria-label={chartSummary(readings)} width={width} height={height} onPointerMove={pick} onPointerDown={pick}>
             <rect x={0} y={y(BAND[1])} width={width} height={y(BAND[0]) - y(BAND[1])} className="band" />
             {HOURS.map((h) => <line key={h} x1={hourX(h)} x2={hourX(h)} y1={top} y2={base} className="grid" />)}
@@ -136,14 +137,14 @@ export function GlucoseChart({ readings, events = [], day, hidden = [] }: { read
         </div>
       </div>
       <p className="legend meta">
-        <span><svg aria-hidden="true" width="24" height="10"><path d="M3 5h18" className="line" /><path d="M3 5h0M12 5h0M21 5h0" className="dots" /></svg>Sensör</span>
-        <span><svg aria-hidden="true" width="14" height="14"><path d="M7 1.5l5.5 5.5L7 12.5 1.5 7z" className="diamond" /></svg>Parmak ucu</span>
-        <span><svg aria-hidden="true" width="16" height="12"><rect width="16" height="12" rx="3" className="band" /></svg>70–180 mg/dL genel aralıktır, kişisel hedef değildir.</span>
+        <span><svg aria-hidden="true" width="24" height="10"><path d="M3 5h18" className="line" /><path d="M3 5h0M12 5h0M21 5h0" className="dots" /></svg>{tr('Sensör')}</span>
+        <span><svg aria-hidden="true" width="14" height="14"><path d="M7 1.5l5.5 5.5L7 12.5 1.5 7z" className="diamond" /></svg>{tr('Parmak ucu')}</span>
+        <span><svg aria-hidden="true" width="16" height="12"><rect width="16" height="12" rx="3" className="band" /></svg>{tr('70–180 mg/dL genel aralıktır, kişisel hedef değildir.')}</span>
       </p>
       <p className="meta" aria-live="polite">
-        {!readings.length ? 'Bu gün için şeker verisi yok.'
-          : selected ? `${formatTime(selected.effectiveAt)} · ${glucoseText(selected)} · ${selected.type === 'sensor' ? 'Sensör' : 'Parmak ucu'}`
-          : 'Değer görmek için grafiğe dokunun, önceki saatler için kaydırın. Çizgideki boşluk veri olmadığını gösterir.'}
+        {!readings.length ? tr('Bu gün için şeker verisi yok.')
+          : selected ? `${formatTime(selected.effectiveAt)} · ${glucoseText(selected)} · ${selected.type === 'sensor' ? tr('Sensör') : tr('Parmak ucu')}`
+          : tr('Değer görmek için grafiğe dokunun, önceki saatler için kaydırın. Çizgideki boşluk veri olmadığını gösterir.')}
       </p>
     </>
   );

@@ -1,11 +1,13 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.tr;
+import static org.bakimgunlugu.Texts.trOf;
+
 import java.time.Clock;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -27,8 +29,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/members")
 class MembersController {
     record MembersView(String now, String ownerName, List<Role.Info> roles, List<Permission.Info> permissions, List<Members.View> members) {}
-
-    private static final DateTimeFormatter UNTIL = DateTimeFormatter.ofPattern("d MMMM yyyy HH:mm", Locale.of("tr"));
 
     record Line(boolean shared, String title, String answer, String text) {}
 
@@ -109,15 +109,14 @@ class MembersController {
         for (var p : Permission.values()) {
             var shared = viewer.may(p);
             var today = !shared ? "" : switch (p) {
-                case GLUCOSE -> ". Şu an " + count(events, "sensor", "fingerstick") + " ölçüm";
-                case INSULIN -> ". Şu an " + count(events, "insulin") + " kayıt";
-                case MEALS -> ". Şu an " + count(events, "meal") + " öğün";
+                case GLUCOSE -> tr(". Şu an {0} ölçüm", count(events, "sensor", "fingerstick"));
+                case INSULIN -> tr(". Şu an {0} kayıt", count(events, "insulin"));
+                case MEALS -> tr(". Şu an {0} öğün", count(events, "meal"));
                 default -> "";
             };
-            lines.add(new Line(shared, p.title, p.action ? shared ? "yapabilir" : "yapamaz" : shared ? "görür" : "görmez", p.description + today));
+            lines.add(new Line(shared, trOf(p.title), p.action ? shared ? tr("yapabilir") : tr("yapamaz") : shared ? tr("görür") : tr("görmez"), trOf(p.description) + today));
         }
-        return new Preview(viewer.name() + ", " + UNTIL.format(input.until().atZoneSameInstant(CareRules.TURKEY)) + " zamanına kadar yalnız aşağıda işaretli olanlara erişir. "
-                + "Süre dolunca veya siz bitirince ilk isteğinde erişimi kesilir; daha önce gördüğü, yazdırdığı veya ekran görüntüsünü aldığı bilgi geri alınamaz.", lines);
+        return new Preview(tr("{0}, {1} zamanına kadar yalnız aşağıda işaretli olanlara erişir. Süre dolunca veya siz bitirince ilk isteğinde erişimi kesilir; daha önce gördüğü, yazdırdığı veya ekran görüntüsünü aldığı bilgi geri alınamaz.", viewer.name(), DateTimeFormatter.ofPattern("d MMMM yyyy HH:mm", Texts.locale()).format(input.until().atZoneSameInstant(CareRules.TURKEY))), lines);
     }
 
     private static long count(List<Model.Event> events, String... types) {
@@ -125,6 +124,6 @@ class MembersController {
     }
 
     private void requirePersonal() {
-        if (!mode.personal()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Örnek kipte giriş ve ayrı hesap yoktur");
+        if (!mode.personal()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, tr("Örnek kipte giriş ve ayrı hesap yoktur"));
     }
 }

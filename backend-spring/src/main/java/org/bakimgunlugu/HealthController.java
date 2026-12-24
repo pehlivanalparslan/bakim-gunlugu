@@ -1,5 +1,7 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.tr;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Clock;
@@ -70,22 +72,22 @@ class HealthController {
     void addFile(@PathVariable("id") UUID id, @PathVariable("file") UUID file, @RequestHeader(HttpHeaders.CONTENT_TYPE) MediaType type, InputStream body)
             throws IOException {
         var bytes = body.readNBytes(MAX_BYTES + 1);
-        if (bytes.length > MAX_BYTES) throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE, "Dosya 15 MB'tan büyük olamaz");
+        if (bytes.length > MAX_BYTES) throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE, tr("Dosya 15 MB'tan büyük olamaz"));
         var pdf = MediaType.APPLICATION_PDF.isCompatibleWith(type);
         // İçerik türü istemciden gelir; tarayıcının açacağı dosyanın gerçekten o tür olduğu denetlenir.
         if (!startsWith(bytes, pdf ? new int[] {'%', 'P', 'D', 'F', '-'} : new int[] {0xff, 0xd8, 0xff})) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dosya PDF veya JPEG olmalı");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, tr("Dosya PDF veya JPEG olmalı"));
         }
         switch (health.addFile(id, file, new Content(pdf ? MediaType.APPLICATION_PDF_VALUE : MediaType.IMAGE_JPEG_VALUE, bytes))) {
-            case NO_DOCUMENT -> throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Belge bulunamadı");
-            case TOO_MANY -> throw new ResponseStatusException(HttpStatus.CONFLICT, "Bir belgeye en çok 10 dosya eklenebilir");
+            case NO_DOCUMENT -> throw new ResponseStatusException(HttpStatus.NOT_FOUND, tr("Belge bulunamadı"));
+            case TOO_MANY -> throw new ResponseStatusException(HttpStatus.CONFLICT, tr("Bir belgeye en çok 10 dosya eklenebilir"));
             case DONE -> { }
         }
     }
 
     @GetMapping("/documents/{id}/files/{file}")
     ResponseEntity<byte[]> file(@PathVariable("id") UUID id, @PathVariable("file") UUID file) {
-        var content = health.file(id, file).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Dosya bulunamadı"));
+        var content = health.file(id, file).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, tr("Dosya bulunamadı")));
         var name = content.type().equals(MediaType.APPLICATION_PDF_VALUE) ? "belge.pdf" : "belge.jpg";
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(content.type())).header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + name + "\"")
                 .body(content.bytes());
@@ -114,7 +116,7 @@ class HealthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void saveImport(@RequestBody Import data) {
         // Telefonun gerçek sağlık verisi girişsiz örnek sunucuya yazılmaz.
-        if (!mode.personal()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Telefondaki sağlık verisi yalnız kişisel günlüğe aktarılır");
+        if (!mode.personal()) throw new ResponseStatusException(HttpStatus.CONFLICT, tr("Telefondaki sağlık verisi yalnız kişisel günlüğe aktarılır"));
         data.check(today());
         health.saveImport(data);
     }

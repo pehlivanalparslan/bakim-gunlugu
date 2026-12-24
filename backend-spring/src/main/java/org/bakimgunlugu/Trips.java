@@ -1,6 +1,8 @@
 package org.bakimgunlugu;
 
 import static java.util.Comparator.comparing;
+import static org.bakimgunlugu.Texts.trKey;
+import static org.bakimgunlugu.Texts.trOf;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -25,18 +27,18 @@ final class Trips {
     private static final Map<String, String> OTHERS = new LinkedHashMap<>();
 
     static {
-        OTHERS.put("insulin", "İnsülin: gerekeceğini düşündüğünüzün iki katı");
-        OTHERS.put("pen", "Pompa bozulursa kalem ve iğne ucu, yanında yazılı kalem dozu planı");
-        OTHERS.put("meter", "Yedek şeker ölçüm cihazı, çubuk ve parmak delici");
-        OTHERS.put("ketone", "Keton ölçüm çubuğu");
-        OTHERS.put("sugar", "Hızlı şeker ve atıştırmalık");
-        OTHERS.put("glucagon", "Glukagon; yanınızdaki kişi yerini ve kullanımını bilsin");
-        OTHERS.put("cooler", "İnsülin için soğutucu çanta; insülin buza değmesin, sıcak arabada kalmasın");
-        OTHERS.put("cabin", "Uçakta insülin ve malzeme el bagajında; bagaja verilen insülin donabilir");
-        OTHERS.put("letter", "Doktor raporu ve reçeteler");
-        OTHERS.put("charger", "Telefon, alıcı ve pompa için şarj aleti, kablo ve pil");
-        OTHERS.put("card", "Acil durum kartının güncel çıktısı");
-        OTHERS.put("clock", "Saat farkı varsa bazal ve öğün saatleri doktorla konuşuldu");
+        OTHERS.put("insulin", trKey("İnsülin: gerekeceğini düşündüğünüzün iki katı"));
+        OTHERS.put("pen", trKey("Pompa bozulursa kalem ve iğne ucu, yanında yazılı kalem dozu planı"));
+        OTHERS.put("meter", trKey("Yedek şeker ölçüm cihazı, çubuk ve parmak delici"));
+        OTHERS.put("ketone", trKey("Keton ölçüm çubuğu"));
+        OTHERS.put("sugar", trKey("Hızlı şeker ve atıştırmalık"));
+        OTHERS.put("glucagon", trKey("Glukagon; yanınızdaki kişi yerini ve kullanımını bilsin"));
+        OTHERS.put("cooler", trKey("İnsülin için soğutucu çanta; insülin buza değmesin, sıcak arabada kalmasın"));
+        OTHERS.put("cabin", trKey("Uçakta insülin ve malzeme el bagajında; bagaja verilen insülin donabilir"));
+        OTHERS.put("letter", trKey("Doktor raporu ve reçeteler"));
+        OTHERS.put("charger", trKey("Telefon, alıcı ve pompa için şarj aleti, kablo ve pil"));
+        OTHERS.put("card", trKey("Acil durum kartının güncel çıktısı"));
+        OTHERS.put("clock", trKey("Saat farkı varsa bazal ve öğün saatleri doktorla konuşuldu"));
     }
 
     static final Set<String> CODES;
@@ -63,9 +65,9 @@ final class Trips {
             // Seyahat bitmeden tarihi geçecek kutu sayılmaz.
             var inBag = boxes.isEmpty() ? null : (Integer) boxes.stream().filter(s -> "bag".equals(s.place()))
                     .filter(s -> s.expires() == null || !s.expires().isBefore(r.endsOn())).mapToInt(Supply::remaining).sum();
-            items.add(new TripItem(item, name, need, inBag, done.contains(item)));
+            items.add(new TripItem(item, trOf(name), need, inBag, done.contains(item)));
         }));
-        OTHERS.forEach((code, text) -> items.add(new TripItem(code, text, null, null, done.contains(code))));
+        OTHERS.forEach((code, text) -> items.add(new TripItem(code, trOf(text), null, null, done.contains(code))));
         return new Trip(r.id(), r.name(), r.startsOn(), r.endsOn(), days, items);
     }
 }

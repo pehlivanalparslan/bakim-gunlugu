@@ -1,5 +1,7 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.tr;
+
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -81,7 +83,7 @@ class ReportController {
     }
 
     private static void checkPeriod(int days) {
-        if (!PERIODS.contains(days)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rapor 7, 14, 30 veya 90 günlük olabilir");
+        if (!PERIODS.contains(days)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, tr("Rapor 7, 14, 30 veya 90 günlük olabilir"));
     }
 
     private List<Reading> readings(int days, Instant now, List<Event> events) {
@@ -118,6 +120,6 @@ class ReportController {
 
     /** Örnek kip giriş istemez; gerçek ölçüm oraya yazılmamalıdır. */
     private void requirePersonal() {
-        if (!mode.personal()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Ölçümler yalnız kişisel günlüğe kaydedilir");
+        if (!mode.personal()) throw new ResponseStatusException(HttpStatus.CONFLICT, tr("Ölçümler yalnız kişisel günlüğe kaydedilir"));
     }
 }

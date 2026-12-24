@@ -1,5 +1,6 @@
 import type { Food, FoodTable, PhotoItem } from './api';
 import { parseNumber } from './format';
+import { tr } from './i18n';
 
 /** Miktarın nasıl belirlendiği; belirsizlik payı buna bağlıdır. Sayı, porsiyon listesindeki sıradır. */
 export type Unit = 'photo' | 'weighed' | number;
@@ -50,5 +51,5 @@ export async function shrink(file: Blob, longEdge = 1280): Promise<Blob> {
   canvas.height = Math.round(image.height * scale);
   canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
   image.close();
-  return new Promise((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error('JPEG yapılamadı'))), 'image/jpeg', 0.85));
+  return new Promise((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error(tr('JPEG yapılamadı')))), 'image/jpeg', 0.85));
 }

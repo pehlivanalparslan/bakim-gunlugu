@@ -1,6 +1,7 @@
 // contract/openapi.yaml ile aynı tipler: kişiler, izinler ve bakım devri.
 import { send } from './api';
 import type { Permission } from './me';
+import { tr } from './i18n';
 
 export interface RoleInfo { code: string; name: string; days: number; maxDays: number; permissions: Permission[] }
 export interface PermissionInfo { code: Permission; name: string; description: string; action: boolean; needs: Permission[] }
@@ -14,15 +15,15 @@ export interface Preview { text: string; lines: { shared: boolean; title: string
 export interface Line { at: string; person: string; text: string }
 export interface Invite { code: string; validUntil: string }
 
-const UNSURE = 'Kaydedildiği doğrulanamadı. Yeniden deneyin.';
-const LOAD = 'Veri alınamadı. Yeniden deneyin.';
-export const fetchMembers = async (): Promise<MembersView> => (await send('members', 'GET', undefined, LOAD)).json();
-export const saveMember = (id: string, input: MemberInput) => send(`members/${id}`, 'PUT', input, UNSURE, 'Kaydedilmedi: ');
-export const inviteMember = async (id: string): Promise<Invite> => (await send(`members/${id}/invite`, 'POST', undefined, 'Kod alınamadı. Yeniden deneyin.')).json();
-export const withdrawMember = (id: string) => send(`members/${id}`, 'DELETE', undefined, 'Bitirildiği doğrulanamadı, erişim sürüyor olabilir. Yeniden deneyin.');
-export const previewMember = async (input: MemberInput): Promise<Preview> => (await send('members/preview', 'POST', input, LOAD)).json();
-export const fetchLog = async (): Promise<{ days: number; lines: Line[] }> => (await send('members/log', 'GET', undefined, LOAD)).json();
-export const nameOwner = (name: string) => send('members/owner', 'PUT', { name }, UNSURE, 'Kaydedilmedi: ');
+const UNSURE = () => tr('Kaydedildiği doğrulanamadı. Yeniden deneyin.');
+const LOAD = () => tr('Veri alınamadı. Yeniden deneyin.');
+export const fetchMembers = async (): Promise<MembersView> => (await send('members', 'GET', undefined, LOAD())).json();
+export const saveMember = (id: string, input: MemberInput) => send(`members/${id}`, 'PUT', input, UNSURE(), tr('Kaydedilmedi: '));
+export const inviteMember = async (id: string): Promise<Invite> => (await send(`members/${id}/invite`, 'POST', undefined, tr('Kod alınamadı. Yeniden deneyin.'))).json();
+export const withdrawMember = (id: string) => send(`members/${id}`, 'DELETE', undefined, tr('Bitirildiği doğrulanamadı, erişim sürüyor olabilir. Yeniden deneyin.'));
+export const previewMember = async (input: MemberInput): Promise<Preview> => (await send('members/preview', 'POST', input, LOAD())).json();
+export const fetchLog = async (): Promise<{ days: number; lines: Line[] }> => (await send('members/log', 'GET', undefined, LOAD())).json();
+export const nameOwner = (name: string) => send('members/owner', 'PUT', { name }, UNSURE(), tr('Kaydedilmedi: '));
 
 export type TaskAction = 'take' | 'release' | 'report' | 'cancel' | 'link' | 'unlink' | 'record';
 export type TaskKind = 'insulin' | 'glucose' | 'meal' | 'other';
@@ -42,9 +43,9 @@ export interface ActionInput {
   eventId?: string; replace?: boolean; separate?: boolean;
 }
 
-export const fetchTasks = async (): Promise<TasksView> => (await send('tasks', 'GET', undefined, LOAD)).json();
-export const createTask = (id: string, input: TaskInput) => send(`tasks/${id}`, 'PUT', input, 'Kaydedildiği doğrulanamadı. Yeniden Kaydet\'e basın; görev iki kez eklenmez.', 'Kaydedilmedi: ');
-export const readTask = (id: string) => send(`tasks/${id}/read`, 'PUT', undefined, 'Okundu bilgisi gönderilemedi.');
+export const fetchTasks = async (): Promise<TasksView> => (await send('tasks', 'GET', undefined, LOAD())).json();
+export const createTask = (id: string, input: TaskInput) => send(`tasks/${id}`, 'PUT', input, tr('Kaydedildiği doğrulanamadı. Yeniden Kaydet\'e basın; görev iki kez eklenmez.'), tr('Kaydedilmedi: '));
+export const readTask = (id: string) => send(`tasks/${id}/read`, 'PUT', undefined, tr('Okundu bilgisi gönderilemedi.'));
 /** `request` aynı işlemin yeniden denenmesinde değişmez; sunucu ikinci işlem oluşturmaz. */
 export const actOnTask = (id: string, request: string, input: ActionInput) =>
-  send(`tasks/${id}/actions/${request}`, 'PUT', input, 'Yanıt alınamadı; işlem kaydedilmiş olabilir. Yeniden basın, ikinci işlem oluşmaz.');
+  send(`tasks/${id}/actions/${request}`, 'PUT', input, tr('Yanıt alınamadı; işlem kaydedilmiş olabilir. Yeniden basın, ikinci işlem oluşmaz.'));

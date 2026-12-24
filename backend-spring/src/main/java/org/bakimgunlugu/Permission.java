@@ -1,23 +1,26 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.trKey;
+import static org.bakimgunlugu.Texts.trOf;
+
 import com.fasterxml.jackson.annotation.JsonValue;
 import java.util.List;
 import java.util.Locale;
 
 /** Bir kişiye ayrı ayrı verilebilen izinler. Günlük sahibinin hepsi vardır. */
 enum Permission {
-    GLUCOSE("Şeker değerleri", "Bugünün sensör ve parmak ucu ölçümleri", false),
-    INSULIN("İnsülin", "Bugünün dozları ve toplamı", false),
-    MEALS("Öğünler", "Bugünün öğünleri ve karbonhidratı", false),
-    HISTORY("Geçmiş günler", "Paylaşılan türlerin önceki günleri. Şeker, insülin ve öğün de açıksa rapor", false),
-    CARD("Okul ve acil durum kartı", "Kart, acil durum adımları ve telefonlar", false),
-    CARE("Bakım kayıtları", "Sensör, set, malzeme, keton, egzersiz ve kontroller", false),
-    HEALTH("Belgeler ve sağlık verileri", "Tıbbi belgeler, tahliller ve ölçümler", false),
-    TASKS("Bakım görevleri", "Kendisiyle paylaşılan görevleri görür, üstlenir ve bildirir", true),
-    WRITE("Kayıt ekleme ve silme", "Görebildiği bölümlere kayıt ekler, düzeltir ve siler", true),
-    DOSE("Şimdi ne yapmalı?", "Doz hesabını ve doz ayarlarını görür", true, GLUCOSE, INSULIN, MEALS),
-    SETTINGS("Ayarları değiştirme", "Hedef aralığı ve doz ayarlarını değiştirir", true, GLUCOSE, INSULIN, MEALS, DOSE),
-    SHARING("Paylaşımı yönetme", "Kişi ekler, izinleri daraltır, erişimi bitirir ve erişim geçmişini görür", true);
+    GLUCOSE(trKey("Şeker değerleri"), trKey("Bugünün sensör ve parmak ucu ölçümleri"), false),
+    INSULIN(trKey("İnsülin"), trKey("Bugünün dozları ve toplamı"), false),
+    MEALS(trKey("Öğünler"), trKey("Bugünün öğünleri ve karbonhidratı"), false),
+    HISTORY(trKey("Geçmiş günler"), trKey("Paylaşılan türlerin önceki günleri. Şeker, insülin ve öğün de açıksa rapor"), false),
+    CARD(trKey("Okul ve acil durum kartı"), trKey("Kart, acil durum adımları ve telefonlar"), false),
+    CARE(trKey("Bakım kayıtları"), trKey("Sensör, set, malzeme, keton, egzersiz ve kontroller"), false),
+    HEALTH(trKey("Belgeler ve sağlık verileri"), trKey("Tıbbi belgeler, tahliller ve ölçümler"), false),
+    TASKS(trKey("Bakım görevleri"), trKey("Kendisiyle paylaşılan görevleri görür, üstlenir ve bildirir"), true),
+    WRITE(trKey("Kayıt ekleme ve silme"), trKey("Görebildiği bölümlere kayıt ekler, düzeltir ve siler"), true),
+    DOSE(trKey("Şimdi ne yapmalı?"), trKey("Doz hesabını ve doz ayarlarını görür"), true, GLUCOSE, INSULIN, MEALS),
+    SETTINGS(trKey("Ayarları değiştirme"), trKey("Hedef aralığı ve doz ayarlarını değiştirir"), true, GLUCOSE, INSULIN, MEALS, DOSE),
+    SHARING(trKey("Paylaşımı yönetme"), trKey("Kişi ekler, izinleri daraltır, erişimi bitirir ve erişim geçmişini görür"), true);
 
     /** İstemciler izin listesini buradan alır; adlar üç uygulamada ayrı ayrı yazılmaz. */
     record Info(Permission code, String name, String description, boolean action, List<Permission> needs) {}
@@ -41,6 +44,6 @@ enum Permission {
     }
 
     Info info() {
-        return new Info(this, title, description, action, needs);
+        return new Info(this, trOf(title), trOf(description), action, needs);
     }
 }

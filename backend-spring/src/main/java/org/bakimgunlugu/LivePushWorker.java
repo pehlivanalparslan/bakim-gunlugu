@@ -1,5 +1,7 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.trKey;
+
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.Observation;
@@ -147,7 +149,7 @@ class LivePushWorker {
         } catch (IOException e) {
             LOG.warn("Kilit ekranı güncellenemedi: {}", e.getMessage());
             observation.lowCardinalityKeyValue("outcome", "push-failed");
-            store.problem("Apple bildirim hizmeti güncellemeyi almadı");
+            store.problem(trKey("Apple bildirim hizmeti güncellemeyi almadı"));
         }
         return backoff();
     }
@@ -167,13 +169,14 @@ class LivePushWorker {
         if (saved.startToken() != null && fresh && Instant.ofEpochSecond(saved.startedAt()).plus(RENEW).isBefore(now)) {
             apple.end(saved.channel(), state);
             try {
+                Texts.use(saved.language());
                 apple.start(saved.startToken(), saved.channel(), saved.person(), state);
-                renew(new Saved(saved.login(), saved.person(), saved.startToken(), saved.channel(), now.getEpochSecond()));
+                renew(new Saved(saved.login(), saved.person(), saved.startToken(), saved.channel(), now.getEpochSecond(), saved.language()));
             } catch (ApplePush.Rejected e) {
                 if (e.status != 400 && e.status != 410) throw e;
                 // Uygulama silinmiş veya anahtar değişmiş; uygulama açılınca yenisini yollar.
                 LOG.warn("Telefon anahtarı artık geçerli değil: {}", e.getMessage());
-                renew(new Saved(saved.login(), saved.person(), null, saved.channel(), saved.startedAt()));
+                renew(new Saved(saved.login(), saved.person(), null, saved.channel(), saved.startedAt(), saved.language()));
             }
         } else if (fresh && last.isAfter(lastSent)) {
             apple.update(saved.channel(), state);

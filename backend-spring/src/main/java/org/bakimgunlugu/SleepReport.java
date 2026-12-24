@@ -2,6 +2,7 @@ package org.bakimgunlugu;
 
 import static java.util.Comparator.comparing;
 import static java.util.stream.Collectors.toSet;
+import static org.bakimgunlugu.Texts.tr;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Duration;
@@ -65,13 +66,13 @@ record SleepReport(int days, String from, String to, String now, Target target, 
             else if (known.test(noonDay(s.at()))) awake.add(s);
         }
         var notes = new ArrayList<String>();
-        if (sleeps.isEmpty()) notes.add("Uyku saati yok. Alışılmış uyku ve uyanma saatinizi yazın ya da uykularınızı tek tek kaydedin.");
+        if (sleeps.isEmpty()) notes.add(tr("Uyku saati yok. Alışılmış uyku ve uyanma saatinizi yazın ya da uykularınızı tek tek kaydedin."));
         else if (usual != null && sleeps.stream().anyMatch(s -> s.recordId() != null)) {
-            notes.add("Uyku kaydı olan günlerde yalnız kaydınız, öbür günlerde alışılmış saatleriniz kullanıldı.");
+            notes.add(tr("Uyku kaydı olan günlerde yalnız kaydınız, öbür günlerde alışılmış saatleriniz kullanıldı."));
         }
-        if (!sleeps.isEmpty() && unknown > 0) notes.add("Uykusu bilinmeyen " + unknown + " gün katılmadı. Alışılmış uyku saatinizi yazarsanız onlar da katılır.");
+        if (!sleeps.isEmpty() && unknown > 0) notes.add(tr("Uykusu bilinmeyen {0} gün katılmadı. Alışılmış uyku saatinizi yazarsanız onlar da katılır.", unknown));
         var groups = sleeps.isEmpty() ? List.<Group>of()
-                : List.of(group("asleep", "Uykuda", asleep, target), group("wake", "Uyandıktan sonraki 3 saat", wake, target), group("awake", "Günün kalanı", awake, target));
+                : List.of(group("asleep", tr("Uykuda"), asleep, target), group("wake", tr("Uyandıktan sonraki 3 saat"), wake, target), group("awake", tr("Günün kalanı"), awake, target));
         return new SleepReport(days, first.toString(), today.toString(), CareRules.iso(now), target, usual, groups,
                 sleeps.reversed().stream().limit(SHOWN).map(p -> sleep(p, spans)).toList(), notes);
     }

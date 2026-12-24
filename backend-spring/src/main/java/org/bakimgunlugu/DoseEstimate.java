@@ -1,6 +1,9 @@
 package org.bakimgunlugu;
 
 import static java.util.Comparator.comparing;
+import static org.bakimgunlugu.Texts.tr;
+import static org.bakimgunlugu.Texts.trKey;
+import static org.bakimgunlugu.Texts.trOf;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonValue;
@@ -34,7 +37,7 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
         List<Draft> draft, Previous previous) {
 
     enum Kind {
-        CARBS("K/İ", "g"), CORRECTION("İDF", "mg/dL");
+        CARBS(trKey("K/İ"), "g"), CORRECTION(trKey("İDF"), "mg/dL");
 
         final String title, unit;
 
@@ -76,20 +79,20 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
 
     /** Kaydın neden kullanılmadığı; ekranda bu sırayla yazılır. */
     private enum Reason {
-        NO_CARBS("Karbonhidratı yazılmamış öğün"),
-        SMALL("15 g'dan az karbonhidratlı öğün"),
-        NO_BOLUS("Yakınında bolus kaydı olmayan öğün"),
-        LOW("Sonrasında şeker 70'in altına inen kayıt"),
-        AUTOMATIC("Otomatik sistemin insülin verdiği saatler"),
-        UNKNOWN_INSULIN("Miktarı belirsiz veya günlükte kaydı olmayan insülin"),
-        OTHER_MEAL("Yakınında başka öğün olan kayıt"),
-        OTHER_DOSE("Yakınında başka doz olan kayıt"),
-        ILLNESS("Yüksek keton veya kusma olan günler"),
-        EXERCISE("Egzersizle çakışan kayıt"),
-        RISE("Düzeltmeden sonra şekeri yükselen kayıt; yazılmamış yemek olabilir"),
-        GAP("Sensör ölçümü eksik kayıt"),
+        NO_CARBS(trKey("Karbonhidratı yazılmamış öğün")),
+        SMALL(trKey("15 g'dan az karbonhidratlı öğün")),
+        NO_BOLUS(trKey("Yakınında bolus kaydı olmayan öğün")),
+        LOW(trKey("Sonrasında şeker 70'in altına inen kayıt")),
+        AUTOMATIC(trKey("Otomatik sistemin insülin verdiği saatler")),
+        UNKNOWN_INSULIN(trKey("Miktarı belirsiz veya günlükte kaydı olmayan insülin")),
+        OTHER_MEAL(trKey("Yakınında başka öğün olan kayıt")),
+        OTHER_DOSE(trKey("Yakınında başka doz olan kayıt")),
+        ILLNESS(trKey("Yüksek keton veya kusma olan günler")),
+        EXERCISE(trKey("Egzersizle çakışan kayıt")),
+        RISE(trKey("Düzeltmeden sonra şekeri yükselen kayıt; yazılmamış yemek olabilir")),
+        GAP(trKey("Sensör ölçümü eksik kayıt")),
         /** Bakım kayıtlarını görme izni olmayana neden yazılmaz. */
-        OTHER("Diğer nedenler");
+        OTHER(trKey("Diğer nedenler"));
 
         final String text;
 
@@ -141,10 +144,10 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
     private static final List<LocalTime> DAY_PARTS = List.of(LocalTime.MIDNIGHT, LocalTime.of(6, 0), LocalTime.of(11, 0), LocalTime.of(17, 0));
     private static final String ALL = "all";
     private static final List<String> NOTES = List.of(
-            "Bu bir tahmindir, klinik olarak doğrulanmamıştır. Siz uygulamadıkça doz hesabı değişmez.",
-            "Hesap bazalın doğru olduğunu varsayar. Şeker, yemek ve bolus olmadan da yükseliyor veya düşüyorsa önce bazal gözden geçirilmelidir.",
-            "Yazılmamış yemek ve doz, yanlış karbonhidrat miktarı, tıkalı set, steroid gibi ilaçlar sonucu bozabilir.",
-            "Diyabet ekibinizin verdiği değerden farklı bir değer uygulayacaksanız ekibinize de gösterin.");
+            trKey("Bu bir tahmindir, klinik olarak doğrulanmamıştır. Siz uygulamadıkça doz hesabı değişmez."),
+            trKey("Hesap bazalın doğru olduğunu varsayar. Şeker, yemek ve bolus olmadan da yükseliyor veya düşüyorsa önce bazal gözden geçirilmelidir."),
+            trKey("Yazılmamış yemek ve doz, yanlış karbonhidrat miktarı, tıkalı set, steroid gibi ilaçlar sonucu bozabilir."),
+            trKey("Diyabet ekibinizin verdiği değerden farklı bir değer uygulayacaksanız ekibinize de gösterin."));
 
     /** care: bakım kayıtları her zaman hesaba katılır; showCare false ise neden olarak yazılmaz. unrecorded: görevlerde bildirilip günlüğe yazılmamış insülin. */
     static DoseEstimate of(Instant now, List<Reading> readings, List<Event> events, DoseSettings settings, Previous previous, List<CareRecord> care,
@@ -153,7 +156,7 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
         var first = last.minusDays(DAYS - 1L);
         if (settings != null && settings.automatic()) {
             return new DoseEstimate(DAYS, first.toString(), last.toString(), CareRules.iso(now),
-                    "İnsülini kendisi ayarlayan bir sistem kullanıyorsunuz. Onun verdiği ve kıstığı insülin burada tam bilinmediği için bu değerler kayıtlardan güvenle hesaplanamaz.",
+                    tr("İnsülini kendisi ayarlayan bir sistem kullanıyorsunuz. Onun verdiği ve kıstığı insülin burada tam bilinmediği için bu değerler kayıtlardan güvenle hesaplanamaz."),
                     List.of(), List.of(), List.of(), null, previous);
         }
         var found = new Finder(now, first.atStartOfDay().toInstant(CareRules.TURKEY), readings, events, NowAdvice.action(settings), care, showCare, unrecorded).find();
@@ -174,7 +177,7 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
             var own = factor(corrections.get(i), correctionLows.get(i));
             var measured = own != null ? own : pooled;
             var factor = measured != null ? Double.valueOf(measured.median()) : period != null ? Double.valueOf(period.mgDlPerUnit().doubleValue()) : null;
-            var source = measured != null ? "kayıtlardan çıkan" : "girdiğiniz";
+            var source = measured != null ? tr("kayıtlardan çıkan") : tr("girdiğiniz");
             rows.add(meals(slot, in(slot, found.meals), count(slot, found.mealLows), factor, source, period == null ? null : period.gramsPerUnit(), waiting));
         }
         if (bySlot) {
@@ -183,23 +186,23 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
                 rows.add(row(id(Kind.CORRECTION, slots.get(i)), Kind.CORRECTION, slots.get(i).title(), corrections.get(i), correctionLows.get(i), 0, current, waiting));
             }
         } else {
-            rows.add(row("correction-" + ALL, Kind.CORRECTION, "bütün gün", found.corrections, wholeDay, 0,
+            rows.add(row("correction-" + ALL, Kind.CORRECTION, tr("bütün gün"), found.corrections, wholeDay, 0,
                     settings == null ? null : settings.periods().getFirst().mgDlPerUnit(), waiting));
         }
         return new DoseEstimate(DAYS, first.toString(), last.toString(), CareRules.iso(now), null, rows,
-                found.skipped.entrySet().stream().map(e -> new Skipped(e.getKey().text, e.getValue())).toList(), NOTES,
+                found.skipped.entrySet().stream().map(e -> new Skipped(trOf(e.getKey().text), e.getValue())).toList(), NOTES.stream().map(Texts::trOf).toList(),
                 settings == null ? draft(slots, rows) : null, previous);
     }
 
     /** Seçilen değişikliklerle yeni ayarlar. Ekranda görülen değer artık önerilmiyorsa hiçbiri uygulanmaz. */
     DoseSettings apply(Changes chosen, DoseSettings settings) {
-        if (chosen.changes() == null || chosen.changes().isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Uygulanacak değeri seçin");
+        if (chosen.changes() == null || chosen.changes().isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, tr("Uygulanacak değeri seçin"));
         var byId = new HashMap<String, BigDecimal>();
         for (var c : chosen.changes()) {
             var row = c == null ? null : rows.stream().filter(r -> r.id().equals(c.id())).findFirst().orElse(null);
             if (settings == null || row == null || row.offer() == null || c.from() == null || c.to() == null
                     || row.current().compareTo(c.from()) != 0 || row.offer().compareTo(c.to()) != 0) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Kayıtlar veya ayarlar değişti. Yeni sonuca bakıp yeniden seçin");
+                throw new ResponseStatusException(HttpStatus.CONFLICT, tr("Kayıtlar veya ayarlar değişti. Yeni sonuca bakıp yeniden seçin"));
             }
             byId.put(c.id(), c.to());
         }
@@ -272,57 +275,56 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
 
     private static Row meals(Slot slot, List<Sample> samples, int lows, Double factor, String source, BigDecimal current, boolean waiting) {
         if (factor == null) {
-            return new Row(id(Kind.CARBS, slot), Kind.CARBS, "K/İ, " + slot.title(), Kind.CARBS.unit, current, null, null,
-                    "Öğünden önceki ve sonraki şeker farkını hesaba katmak için İDF gerekir. İDF'yi doz ayarlarına girin veya kayıtlardan çıkması için düzeltme kayıtları biriksin.",
+            return new Row(id(Kind.CARBS, slot), Kind.CARBS, tr("K/İ, {0}", slot.title()), Kind.CARBS.unit, current, null, null,
+                    tr("Öğünden önceki ve sonraki şeker farkını hesaba katmak için İDF gerekir. İDF'yi doz ayarlarına girin veya kayıtlardan çıkması için düzeltme kayıtları biriksin."),
                     List.of());
         }
         var row = row(id(Kind.CARBS, slot), Kind.CARBS, slot.title(), samples, lows, factor, current, waiting);
         return row.value() == null ? row : new Row(row.id(), row.kind(), row.title(), row.unit(), row.current(), row.value(), row.offer(),
-                row.text() + " Hesapta %s İDF kullanıldı: %s mg/dL.".formatted(source, NowAdvice.number(Math.round(factor))), row.records());
+                tr("{0} Hesapta {1} İDF kullanıldı: {2} mg/dL.", row.text(), source, NowAdvice.number(Math.round(factor))), row.records());
     }
 
     private static Row row(String id, Kind kind, String when, List<Sample> samples, int lows, double factor, BigDecimal current, boolean waiting) {
         var used = samples.stream().sorted(comparing(Sample::at).reversed()).map(s -> used(s, kind, factor)).toList();
-        var lowText = lows == 0 ? "" : " Bu saatlerde %d kayıttan sonra şeker 70'in altına indi.".formatted(lows);
+        var lowText = lows == 0 ? "" : tr(" Bu saatlerde {0} kayıttan sonra şeker 70'in altına indi.", lows);
         BigDecimal value = null, offer = null;
         String text;
         if (!enough(samples)) {
-            text = "En az %d farklı günden %d uygun %s gerekir; şu an %d var.".formatted(ENOUGH_DAYS, ENOUGH, kind == Kind.CARBS ? "öğün" : "düzeltme", samples.size()) + lowText;
-            return new Row(id, kind, kind.title + ", " + when, kind.unit, current, null, null, text, used);
+            text = tr("En az {0} farklı günden {1} uygun {2} gerekir; şu an {3} var.{4}", ENOUGH_DAYS, ENOUGH, kind == Kind.CARBS ? tr("öğün") : tr("düzeltme"), samples.size(), lowText);
+            return new Row(id, kind, tr("{0}, {1}", trOf(kind.title), when), kind.unit, current, null, null, text, used);
         }
         var m = consistent(measure(samples, kind, factor));
         if (m == null) {
-            text = "%d kayıt var, ama sonuçları birbirinden çok farklı; güvenilir bir değer çıkmıyor.".formatted(samples.size()) + lowText;
-            return new Row(id, kind, kind.title + ", " + when, kind.unit, current, null, null, text, used);
+            text = tr("{0} kayıt var, ama sonuçları birbirinden çok farklı; güvenilir bir değer çıkmıyor.{1}", samples.size(), lowText);
+            return new Row(id, kind, tr("{0}, {1}", trOf(kind.title), when), kind.unit, current, null, null, text, used);
         }
         var estimate = shown(m.median(), kind);
         // Küçük K/İ ve küçük İDF daha çok insülin demektir.
         var stronger = current == null || estimate < current.doubleValue();
         if (stronger && lowsMatter(lows, samples.size())) {
-            text = "Bu saatlerde %d kayıttan sonra şeker 70'in altına indi. Bu kayıtlar ölçülemediği için sonuç insülini fazla gösterebilir; değer verilmiyor.".formatted(lows);
-            return new Row(id, kind, kind.title + ", " + when, kind.unit, current, null, null, text, used);
+            text = tr("Bu saatlerde {0} kayıttan sonra şeker 70'in altına indi. Bu kayıtlar ölçülemediği için sonuç insülini fazla gösterebilir; değer verilmiyor.", lows);
+            return new Row(id, kind, tr("{0}, {1}", trOf(kind.title), when), kind.unit, current, null, null, text, used);
         }
         // Yukarı yuvarlama daha az insülin yönündedir.
         value = round(BigDecimal.valueOf(estimate), kind == Kind.CARBS ? TENTH : BigDecimal.ONE, RoundingMode.CEILING);
         if (!valid(value, kind)) {
-            return new Row(id, kind, kind.title + ", " + when, kind.unit, current, null, null, "Çıkan değer olağan sınırların dışında; kayıtları kontrol edin.", used);
+            return new Row(id, kind, tr("{0}, {1}", trOf(kind.title), when), kind.unit, current, null, null, tr("Çıkan değer olağan sınırların dışında; kayıtları kontrol edin."), used);
         }
         double a = shown(m.low(), kind), b = shown(m.high(), kind);
-        text = "%d kayıttan. Kayıtların yarısı %s ile %s %s arasında.".formatted(samples.size(), NowAdvice.number(tenth(Math.min(a, b))),
-                NowAdvice.number(tenth(Math.max(a, b))), kind.unit) + lowText;
-        if (current == null) return new Row(id, kind, kind.title + ", " + when, kind.unit, null, value, null, text, used);
+        text = tr("{0} kayıttan. Kayıtların yarısı {1} ile {2} {3} arasında.{4}", samples.size(), NowAdvice.number(tenth(Math.min(a, b))), NowAdvice.number(tenth(Math.max(a, b))), kind.unit, lowText);
+        if (current == null) return new Row(id, kind, tr("{0}, {1}", trOf(kind.title), when), kind.unit, null, value, null, text, used);
 
         var now = kind == Kind.CARBS ? 1 / current.doubleValue() : current.doubleValue();
         if (Math.abs(m.median() - now) > Math.max(0.05 * now, 1.5 * m.error())) offer = offer(BigDecimal.valueOf(estimate), current, kind);
-        if (offer == null) text += " Şu anki ayarınızla uyumlu.";
+        if (offer == null) text += tr(" Şu anki ayarınızla uyumlu.");
         else if (waiting) {
             offer = null;
-            text += " Ayarınızdan farklı, ama oranlar son 3 gün içinde değişti. Etkisi görülmeden yeni değişiklik önerilmez.";
+            text += tr(" Ayarınızdan farklı, ama oranlar son 3 gün içinde değişti. Etkisi görülmeden yeni değişiklik önerilmez.");
         } else {
-            text += (stronger ? " Uygularsanız doz artar." : " Uygularsanız doz azalır.");
-            if (estimate < least(current).doubleValue() || estimate > most(current).doubleValue()) text += " Bir seferde en çok %10 değişir; 3 gün sonra yeniden bakın.";
+            text += (stronger ? tr(" Uygularsanız doz artar.") : tr(" Uygularsanız doz azalır."));
+            if (estimate < least(current).doubleValue() || estimate > most(current).doubleValue()) text += tr(" Bir seferde en çok %10 değişir; 3 gün sonra yeniden bakın.");
         }
-        return new Row(id, kind, kind.title + ", " + when, kind.unit, current, value, offer, text, used);
+        return new Row(id, kind, tr("{0}, {1}", trOf(kind.title), when), kind.unit, current, value, offer, text, used);
     }
 
     /** Mevcut ayara doğru yuvarlanır ki %10 sınırı aşılmasın. Yuvarlayınca fark kalmıyorsa öneri yoktur. */

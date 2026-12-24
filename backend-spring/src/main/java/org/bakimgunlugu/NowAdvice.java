@@ -1,5 +1,7 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.tr;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -35,9 +37,9 @@ record NowAdvice(String now, Current glucose, String level, String title, String
     record Question(BigDecimal carbsG, Boolean dosesComplete, String ketones) {
         void check() {
             var carbsValid = carbsG == null || carbsG.signum() >= 0 && carbsG.compareTo(new BigDecimal(300)) <= 0 && carbsG.stripTrailingZeros().scale() <= 1;
-            if (!carbsValid) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Karbonhidrat 0 ile 300 g arasında, en çok bir ondalıklı olmalı");
+            if (!carbsValid) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, tr("Karbonhidrat 0 ile 300 g arasında, en çok bir ondalıklı olmalı"));
             if (ketones != null && !List.of("none", "present", "unknown").contains(ketones)) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Keton yanıtı none, present veya unknown olmalı");
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, tr("Keton yanıtı none, present veya unknown olmalı"));
             }
         }
     }
@@ -101,59 +103,59 @@ record NowAdvice(String now, Current glucose, String level, String title, String
         String level, title, advice;
         if (!fresh) {
             level = "UNKNOWN";
-            title = last == null ? "Güncel şeker yok" : "Son ölçüm eski";
-            advice = "Parmak ucundan ölçüp günlüğe girin veya telefonda Canlı sekmesinden ölçümleri günlüğe kaydedin. Kendinizi düşük hissediyorsanız beklemeden 15 g hızlı karbonhidrat alın.";
-            reasons.add("Son 10 dakikada şeker ölçümü yok.");
+            title = last == null ? tr("Güncel şeker yok") : tr("Son ölçüm eski");
+            advice = tr("Parmak ucundan ölçüp günlüğe girin veya telefonda Canlı sekmesinden ölçümleri günlüğe kaydedin. Kendinizi düşük hissediyorsanız beklemeden 15 g hızlı karbonhidrat alın.");
+            reasons.add(tr("Son 10 dakikada şeker ölçümü yok."));
         } else if (last.mgDl() < LOW) {
             level = last.mgDl() < VERY_LOW ? "VERY_LOW" : "LOW";
-            title = last.mgDl() < VERY_LOW ? "Çok düşük: hemen karbonhidrat alın" : "Düşük: şimdi karbonhidrat alın";
+            title = last.mgDl() < VERY_LOW ? tr("Çok düşük: hemen karbonhidrat alın") : tr("Düşük: şimdi karbonhidrat alın");
             advice = lowAction(automatic);
-            if (last.mgDl() < VERY_LOW) advice += " Bilinci kapalıysa veya yutamıyorsa ağızdan hiçbir şey vermeyin; glukagon uygulayın ve 112'yi arayın.";
-            reasons.add("Şeker düşük; önce düşüğü tedavi edin.");
+            if (last.mgDl() < VERY_LOW) advice += tr(" Bilinci kapalıysa veya yutamıyorsa ağızdan hiçbir şey vermeyin; glukagon uygulayın ve 112'yi arayın.");
+            reasons.add(tr("Şeker düşük; önce düşüğü tedavi edin."));
         } else if (trend != null && last.mgDl() + trend * LOOK_AHEAD_MINUTES < LOW) {
             level = "FALLING";
-            title = "Yarım saat içinde düşebilir";
-            advice = "Hızlı karbonhidratı hazırlayın, 10–15 dakika sonra yeniden bakın. 70'in altına inerse: " + lowAction(automatic);
-            reasons.add("Şeker düşmeye gidiyor.");
+            title = tr("Yarım saat içinde düşebilir");
+            advice = tr("Hızlı karbonhidratı hazırlayın, 10–15 dakika sonra yeniden bakın. 70'in altına inerse: {0}", lowAction(automatic));
+            reasons.add(tr("Şeker düşmeye gidiyor."));
         } else if (last.mgDl() > VERY_HIGH) {
             level = "VERY_HIGH";
-            title = "Çok yüksek: önce ketona bakın";
-            advice = "Kan ketonunu ölçün, su için. Pompa kullanıyorsanız seti ve kanülü kontrol edin; tıkalıysa düzeltmeyi kalemle verip seti değiştirin.";
+            title = tr("Çok yüksek: önce ketona bakın");
+            advice = tr("Kan ketonunu ölçün, su için. Pompa kullanıyorsanız seti ve kanülü kontrol edin; tıkalıysa düzeltmeyi kalemle verip seti değiştirin.");
         } else if (last.mgDl() > HIGH) {
             level = "HIGH";
-            title = "Yüksek";
-            advice = activeUnits >= 0.1 && known ? "Etkisi süren %s ünite insülin var. Aşağıdaki hesap onu düşer; üst üste düzeltme yapmayın, 1–2 saat sonra yeniden bakın.".formatted(number(activeUnits))
-                    : "Düzeltmenin gerekip gerekmediği aşağıdaki hesapta. Verdiyseniz 1–2 saat sonra yeniden bakın.";
+            title = tr("Yüksek");
+            advice = activeUnits >= 0.1 && known ? tr("Etkisi süren {0} ünite insülin var. Aşağıdaki hesap onu düşer; üst üste düzeltme yapmayın, 1–2 saat sonra yeniden bakın.", number(activeUnits))
+                    : tr("Düzeltmenin gerekip gerekmediği aşağıdaki hesapta. Verdiyseniz 1–2 saat sonra yeniden bakın.");
         } else {
             level = "IN_RANGE";
-            title = "Şeker aralıkta";
+            title = tr("Şeker aralıkta");
             var expected = settings == null || !known || recentMeal(events, now) ? last.mgDl()
                     : last.mgDl() - activeUnits * settings.at(now.atOffset(CareRules.TURKEY).toLocalTime()).mgDlPerUnit().doubleValue();
-            advice = expected < LOW ? "Etkisi süren %s ünite insülin, yemek yemezseniz şekeri 70'in altına indirebilir. Hızlı karbonhidratı yanınızda tutun, yarım saatte bir bakın.".formatted(number(activeUnits))
-                    : "Yemek yemeyecekseniz şu anda bir şey yapmanız gerekmiyor.";
+            advice = expected < LOW ? tr("Etkisi süren {0} ünite insülin, yemek yemezseniz şekeri 70'in altına indirebilir. Hızlı karbonhidratı yanınızda tutun, yarım saatte bir bakın.", number(activeUnits))
+                    : tr("Yemek yemeyecekseniz şu anda bir şey yapmanız gerekmiyor.");
         }
 
         if (fresh && last.mgDl() >= LOW && lowSince(now.minus(AFTER_LOW), now, readings, events)) {
-            reasons.add("Son 15 dakikada şeker 70'in altındaydı. Toparlandığından emin olmak için 15 dakika sonra yeniden ölçün.");
+            reasons.add(tr("Son 15 dakikada şeker 70'in altındaydı. Toparlandığından emin olmak için 15 dakika sonra yeniden ölçün."));
         }
         // Eski yüksek ölçüm "keton yok" sayılmaz; engel ancak yeni ölçüm kaydedilince kalkar.
         var ketoneRaised = ketone != null && !"ok".equals(ketone.advice().level());
         if (ketoneRaised) {
-            var measured = "%s, kandaki keton %s mmol/L: %s.".formatted(ketone.at().substring(11, 16), number(ketone.ketoneMmolL().doubleValue()), ketone.advice().title());
-            advice += " " + measured + " Bakım bölümündeki adımları izleyin." + (ketone.remeasureDue() ? " Üzerinden 2 saat geçti, ketonu yeniden ölçüp kaydedin." : "");
-            reasons.add(measured + " Bu durumda olağan hesap yetmez; Bakım bölümündeki adımları izleyin.");
+            var measured = tr("{0}, kandaki keton {1} mmol/L: {2}.", ketone.at().substring(11, 16), number(ketone.ketoneMmolL().doubleValue()), ketone.advice().title());
+            advice += tr(" {0} Bakım bölümündeki adımları izleyin.{1}", measured, (ketone.remeasureDue() ? tr(" Üzerinden 2 saat geçti, ketonu yeniden ölçüp kaydedin.") : ""));
+            reasons.add(tr("{0} Bu durumda olağan hesap yetmez; Bakım bölümündeki adımları izleyin.", measured));
         }
         if ("present".equals(question.ketones()) && !ketoneRaised) {
-            reasons.add("Keton var. Bu durumda olağan hesap yetmez: hastalık günü planınızı uygulayın; kusma, karın ağrısı, derin nefes alma veya yüksek keton varsa hemen acile gidin.");
+            reasons.add(tr("Keton var. Bu durumda olağan hesap yetmez: hastalık günü planınızı uygulayın; kusma, karın ağrısı, derin nefes alma veya yüksek keton varsa hemen acile gidin."));
         }
-        if (fresh && last.mgDl() > SENSOR_HIGHEST) reasons.add("Sensör 400'ün üstünü ölçemiyor. Parmak ucundan ölçüp günlüğe girin.");
-        if (fresh && trend != null && trend <= FALLING_FAST) reasons.add("Şeker hızlı düşüyor.");
-        if (automatic) reasons.add("İnsülini kendisi ayarlayan bir sistem çalışıyor. Onun verdiği ve kıstığı insülin burada tam bilinmediği için doz rakamı güvenli olmaz; sistemin kendi hesaplayıcısını kullanın.");
-        if (settings == null) reasons.add("Doz ayarlarınız girilmemiş.");
-        if (unknown > 0) reasons.add("Son saatlerde miktarı bilinmeyen veya teyit bekleyen %d insülin kaydı var.".formatted(unknown));
-        if (duplicates > 0) reasons.add("Son saatlerde %d olası kopya doz var. Önce günlükten aynı doz mu, ayrı doz mu olduğunu inceleyin.".formatted(duplicates));
+        if (fresh && last.mgDl() > SENSOR_HIGHEST) reasons.add(tr("Sensör 400'ün üstünü ölçemiyor. Parmak ucundan ölçüp günlüğe girin."));
+        if (fresh && trend != null && trend <= FALLING_FAST) reasons.add(tr("Şeker hızlı düşüyor."));
+        if (automatic) reasons.add(tr("İnsülini kendisi ayarlayan bir sistem çalışıyor. Onun verdiği ve kıstığı insülin burada tam bilinmediği için doz rakamı güvenli olmaz; sistemin kendi hesaplayıcısını kullanın."));
+        if (settings == null) reasons.add(tr("Doz ayarlarınız girilmemiş."));
+        if (unknown > 0) reasons.add(tr("Son saatlerde miktarı bilinmeyen veya teyit bekleyen {0} insülin kaydı var.", unknown));
+        if (duplicates > 0) reasons.add(tr("Son saatlerde {0} olası kopya doz var. Önce günlükten aynı doz mu, ayrı doz mu olduğunu inceleyin.", duplicates));
         reasons.addAll(openInsulin);
-        if (!Boolean.TRUE.equals(question.dosesComplete())) reasons.add("Son saatlerde verdiğiniz bütün dozların günlükte olduğunu onaylamadınız.");
+        if (!Boolean.TRUE.equals(question.dosesComplete())) reasons.add(tr("Son saatlerde verdiğiniz bütün dozların günlükte olduğunu onaylamadınız."));
 
         Dose dose = null;
         if (reasons.isEmpty()) {
@@ -161,9 +163,9 @@ record NowAdvice(String now, Current glucose, String level, String title, String
         }
         if (dose != null) {
             var ketoneNormal = "none".equals(question.ketones()) || ketone != null && CareRules.instant(ketone.at()).isAfter(now.minus(KETONE_FRESH));
-            if (last.mgDl() > VERY_HIGH && !ketoneNormal) notes.add("Ketonu ölçmeden bu dozla yetinmeyin; keton varsa hesap yeterli olmaz.");
-            if (trend == null) notes.add("Şekerin yönü bilinmiyor; düşüyorsa bu doz fazla gelebilir.");
-            notes.add("Son saatlerde egzersiz yaptıysanız, birazdan yapacaksanız veya alkol aldıysanız daha az insülin gerekebilir.");
+            if (last.mgDl() > VERY_HIGH && !ketoneNormal) notes.add(tr("Ketonu ölçmeden bu dozla yetinmeyin; keton varsa hesap yeterli olmaz."));
+            if (trend == null) notes.add(tr("Şekerin yönü bilinmiyor; düşüyorsa bu doz fazla gelebilir."));
+            notes.add(tr("Son saatlerde egzersiz yaptıysanız, birazdan yapacaksanız veya alkol aldıysanız daha az insülin gerekebilir."));
         }
         return new NowAdvice(CareRules.iso(now), last == null ? null : new Current(last.mgDl(), CareRules.iso(last.at()), last.source(), trend == null ? null : Report.round(trend)),
                 level, title, advice, known ? hundredth(activeUnits) : null, active, dose, dose == null ? reasons : List.of(), notes);
@@ -180,7 +182,7 @@ record NowAdvice(String now, Current glucose, String level, String title, String
         double ratio = period.gramsPerUnit().doubleValue(), factor = period.mgDlPerUnit().doubleValue();
         var steps = new ArrayList<String>();
         var meal = grams / ratio;
-        if (grams > 0) steps.add("Öğün: %s g ÷ %s = %s ünite".formatted(number(grams), number(ratio), number(meal)));
+        if (grams > 0) steps.add(tr("Öğün: {0} g ÷ {1} = {2} ünite", number(grams), number(ratio), number(meal)));
 
         var falling = trend != null && trend <= FALLING;
         var difference = last.mgDl() - settings.targetMgDl();
@@ -188,30 +190,30 @@ record NowAdvice(String now, Current glucose, String level, String title, String
         if (difference > 0 && last.mgDl() <= HIGH && grams == 0) {
             // Aralıktaki değere yalnız düzeltme için insülin verilmez.
             correction = 0;
-            steps.add("Düzeltme: şeker aralıkta (%d mg/dL), gerekmiyor".formatted(last.mgDl()));
+            steps.add(tr("Düzeltme: şeker aralıkta ({0} mg/dL), gerekmiyor", last.mgDl()));
         } else if (difference > 0 && falling) {
             correction = 0;
-            steps.add("Düzeltme: şeker düşmekte olduğu için eklenmedi");
+            steps.add(tr("Düzeltme: şeker düşmekte olduğu için eklenmedi"));
         } else {
-            steps.add("Düzeltme: (%d − %d) ÷ %s = %s ünite".formatted(last.mgDl(), settings.targetMgDl(), number(factor), number(correction)));
+            steps.add(tr("Düzeltme: ({0} − {1}) ÷ {2} = {3} ünite", last.mgDl(), settings.targetMgDl(), number(factor), number(correction)));
         }
 
         // Aktif insülin önce düzeltmeden düşülür. Artanı yakındaki bir öğünü karşılıyor olabilir; öğün yoksa veya şeker düşüyorsa yeni öğünden de düşülür.
         var subtracted = recentMeal(events, now) && correction >= 0 && !falling ? Math.min(activeUnits, correction) : Math.min(activeUnits, Math.max(0, meal + correction));
         if (activeUnits >= 0.01) {
-            steps.add("Etkisi süren insülin: %s ünite, bunun %s ünitesi düşüldü".formatted(number(activeUnits), number(subtracted)));
-            if (recentMeal(events, now) && activeUnits - subtracted >= 0.1) notes.add("Etkisi süren insülinin kalanı son 3 saatteki öğüne sayıldı. O öğün yenmediyse bu doz fazla gelir.");
+            steps.add(tr("Etkisi süren insülin: {0} ünite, bunun {1} ünitesi düşüldü", number(activeUnits), number(subtracted)));
+            if (recentMeal(events, now) && activeUnits - subtracted >= 0.1) notes.add(tr("Etkisi süren insülinin kalanı son 3 saatteki öğüne sayıldı. O öğün yenmediyse bu doz fazla gelir."));
         }
         var total = Math.max(0, meal + correction - subtracted);
         var step = settings.stepUnits();
         // Kayan nokta payı: 1,2 ünite 1,1999 diye bir adım aşağı inmesin.
         var rounded = BigDecimal.valueOf(total + 1e-9).divide(step, 0, RoundingMode.FLOOR).multiply(step);
         if (rounded.compareTo(settings.maxUnits()) > 0) {
-            reasons.add("Hesap, girdiğiniz en yüksek dozu (%s ünite) aşıyor. Karbonhidratı ve ayarları kontrol edin.".formatted(number(settings.maxUnits().doubleValue())));
+            reasons.add(tr("Hesap, girdiğiniz en yüksek dozu ({0} ünite) aşıyor. Karbonhidratı ve ayarları kontrol edin.", number(settings.maxUnits().doubleValue())));
             return null;
         }
-        steps.add("Sonuç: %s ünite, %s ünitelik adıma aşağı yuvarlandı: %s ünite".formatted(number(total), number(step.doubleValue()), number(rounded.doubleValue())));
-        if (difference < 0 && grams > 0) notes.add("Şeker hedefin altında: önce yemeye başlayın, dozu öğünün başında verin.");
+        steps.add(tr("Sonuç: {0} ünite, {1} ünitelik adıma aşağı yuvarlandı: {2} ünite", number(total), number(step.doubleValue()), number(rounded.doubleValue())));
+        if (difference < 0 && grams > 0) notes.add(tr("Şeker hedefin altında: önce yemeye başlayın, dozu öğünün başında verin."));
         return new Dose(rounded.doubleValue(), hundredth(meal), hundredth(correction), hundredth(subtracted), steps, CareRules.iso(last.at().plus(FRESH)));
     }
 
@@ -222,9 +224,8 @@ record NowAdvice(String now, Current glucose, String level, String title, String
 
     /** ADA Standards of Care 2026, bölüm 6: 15 g, 15 dakika sonra yeniden ölçüm; otomatik sistemlerde 5–10 g. Çocuk miktarı: Sağlık Bakanlığı okul rehberi. */
     private static String lowAction(boolean automatic) {
-        return (automatic ? "5–10 g hızlı karbonhidrat alın (otomatik sistem insülini kıstığı için az yeter; egzersiz sırasında veya öğün dozu fazla geldiyse 15 g)."
-                : "15 g hızlı karbonhidrat alın: yaklaşık yarım bardak meyve suyu veya 4–5 kesme şeker. Küçük çocukta kilo başına 0,3 g.")
-                + " 15 dakika sonra yeniden ölçün, hâlâ 70'in altındaysa tekrarlayın. Düzelene kadar insülin vermeyin.";
+        return tr("{0} 15 dakika sonra yeniden ölçün, hâlâ 70'in altındaysa tekrarlayın. Düzelene kadar insülin vermeyin.", (automatic ? tr("5–10 g hızlı karbonhidrat alın (otomatik sistem insülini kıstığı için az yeter; egzersiz sırasında veya öğün dozu fazla geldiyse 15 g).")
+                : tr("15 g hızlı karbonhidrat alın: yaklaşık yarım bardak meyve suyu veya 4–5 kesme şeker. Küçük çocukta kilo başına 0,3 g.")));
     }
 
     private static boolean lowSince(Instant from, Instant now, List<Reading> readings, List<Event> events) {
@@ -240,7 +241,7 @@ record NowAdvice(String now, Current glucose, String level, String title, String
         for (var e : events) {
             if (!"fingerstick".equals(e.type())) continue;
             var at = CareRules.instant(e.effectiveAt());
-            if (!at.isAfter(now) && (last == null || !at.isBefore(last.at()))) last = new Reading(at, e.value(), "Parmak ucu");
+            if (!at.isAfter(now) && (last == null || !at.isBefore(last.at()))) last = new Reading(at, e.value(), tr("Parmak ucu"));
         }
         return last;
     }
@@ -278,6 +279,6 @@ record NowAdvice(String now, Current glucose, String level, String title, String
 
     static String number(double value) {
         var rounded = hundredth(value);
-        return (rounded == Math.rint(rounded) ? String.valueOf((long) rounded) : String.valueOf(rounded)).replace('.', ',').replace('-', '−');
+        return (rounded == Math.rint(rounded) ? String.valueOf((long) rounded) : String.valueOf(rounded)).replace(".", Texts.decimal()).replace('-', '−');
     }
 }

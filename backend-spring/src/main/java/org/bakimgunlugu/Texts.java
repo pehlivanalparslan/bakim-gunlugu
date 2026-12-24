@@ -3,6 +3,7 @@ package org.bakimgunlugu;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -32,6 +33,20 @@ final class Texts {
             var value = String.valueOf(values[Integer.parseInt(m.group(1))]);
             return Matcher.quoteReplacement(m.group(2) == null ? value : value.equals("1") ? m.group(2) : m.group(3));
         });
+    }
+
+    /** Sabitlerdeki metni çeviri anahtarı olarak işaretler, çevirmez; gösterilirken trOf ile çevrilir. */
+    static String trKey(String text) {
+        return text;
+    }
+
+    /** trKey ile işaretlenmiş metni isteğin diline çevirir. */
+    static String trOf(String key, Object... values) {
+        return tr(key, values);
+    }
+
+    static Locale locale() {
+        return Locale.forLanguageTag(language());
     }
 
     /** Yalnız gösterimde kullanılır. */

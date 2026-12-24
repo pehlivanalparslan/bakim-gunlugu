@@ -3,6 +3,8 @@ package org.bakimgunlugu;
 import static java.util.Comparator.comparing;
 import static java.util.Comparator.naturalOrder;
 import static java.util.Comparator.nullsLast;
+import static org.bakimgunlugu.Texts.tr;
+import static org.bakimgunlugu.Texts.trKey;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -21,7 +23,7 @@ final class CareSupplies {
     private CareSupplies() {}
 
     /** Yer yazılmamış kayıt evde sayılır. */
-    static final Map<String, String> PLACES = Map.of("home", "Ev", "school", "Okul", "bag", "Çanta", "other", "Başka yer");
+    static final Map<String, String> PLACES = Map.of("home", trKey("Ev"), "school", trKey("Okul"), "bag", trKey("Çanta"), "other", trKey("Başka yer"));
     static final int LOW_STOCK_DAYS = 14;
     static final int NOTICE_DAYS = 30;
     private static final int LOW_STOCK_COUNT = 2;
@@ -33,9 +35,9 @@ final class CareSupplies {
 
     record Move(UUID newId, String to, Integer count) {
         void check() {
-            CareInput.require(newId != null, "Yeni kaydın kimliği gerekli");
-            CareInput.require(to != null && PLACES.containsKey(to), "Malzemenin yeri geçersiz");
-            CareInput.require(CareInput.within(count, 1, 10_000), "Taşınacak adet en az 1 olmalı");
+            CareInput.require(newId != null, tr("Yeni kaydın kimliği gerekli"));
+            CareInput.require(to != null && PLACES.containsKey(to), tr("Malzemenin yeri geçersiz"));
+            CareInput.require(CareInput.within(count, 1, 10_000), tr("Taşınacak adet en az 1 olmalı"));
         }
     }
 
@@ -99,14 +101,14 @@ final class CareSupplies {
             var changes = records.stream().filter(r -> r.kind().equals("change") && item.equals(r.item())).toList();
             var recent = changes.isEmpty() ? changes : changes.stream().filter(c -> at(c).isAfter(at(changes.getFirst()).minus(HISTORY))).toList();
             if (recent.size() < ENOUGH_CHANGES) {
-                result.add(new Stock(item, name, total, null, null, "Tahmin yapılamıyor: son 90 günde en az " + ENOUGH_CHANGES + " değişim kaydı gerekir, " + recent.size() + " kayıt var."));
+                result.add(new Stock(item, name, total, null, null, tr("Tahmin yapılamıyor: son 90 günde en az {0} değişim kaydı gerekir, {1} kayıt var.", ENOUGH_CHANGES, recent.size())));
                 return;
             }
             double planned = recent.getFirst().lastsDays();
             var gaps = new ArrayList<Double>();
             for (var i = 1; i < recent.size(); i++) gaps.add(Duration.between(at(recent.get(i)), at(recent.get(i - 1))).toMinutes() / 1440.0);
             if (gaps.stream().anyMatch(g -> g > MISSED * planned)) {
-                result.add(new Stock(item, name, total, null, null, "Tahmin yapılamıyor: değişim kayıtlarında boşluk var."));
+                result.add(new Stock(item, name, total, null, null, tr("Tahmin yapılamıyor: değişim kayıtlarında boşluk var.")));
                 return;
             }
             var actual = gaps.stream().mapToDouble(Double::doubleValue).average().orElseThrow();

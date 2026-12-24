@@ -1,5 +1,7 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.tr;
+
 import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
@@ -17,6 +19,6 @@ class UnexpectedErrors {
     @ExceptionHandler(RuntimeException.class)
     ProblemDetail handle(RuntimeException error) {
         LoggerFactory.getLogger(UnexpectedErrors.class).error("Beklenmeyen hata", error);
-        return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Sunucuda beklenmeyen bir hata oldu");
+        return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, tr("Sunucuda beklenmeyen bir hata oldu"));
     }
 }

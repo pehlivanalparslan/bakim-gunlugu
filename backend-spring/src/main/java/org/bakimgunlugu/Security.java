@@ -1,5 +1,7 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.tr;
+
 import jakarta.servlet.DispatcherType;
 import java.nio.charset.StandardCharsets;
 import org.springframework.context.annotation.Bean;
@@ -34,7 +36,7 @@ class Security {
                             }
                             response.setStatus(HttpStatus.FORBIDDEN.value());
                             response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-                            response.getOutputStream().write("{\"status\":403,\"detail\":\"Bu bölüm sizinle paylaşılmıyor\"}".getBytes(StandardCharsets.UTF_8));
+                            response.getOutputStream().write(("{\"status\":403,\"detail\":\"" + tr("Bu bölüm sizinle paylaşılmıyor") + "\"}").getBytes(StandardCharsets.UTF_8));
                         }));
         // Sağlık denetimini kümenin kendisi, HTTPS olmadan yapar.
         http.authorizeHttpRequests(a -> a.requestMatchers(HttpMethod.GET, HttpsOnly.PROBES).permitAll());
