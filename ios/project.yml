@@ -35,7 +35,7 @@ targets:
         BGTaskSchedulerPermittedIdentifiers: [org.bakimgunlugu.app.yenile]
         NSBluetoothAlwaysUsageDescription: Seçtiğiniz sensör yakındayken yeni ölçümde uygulamayı uyandırır; kilit ekranındaki değer kendiliğinden güncellenir. Sensöre komut gönderilmez.
         NSCameraUsageDescription: Öğünün fotoğrafından karbonhidrat tahmini yapmak için. Fotoğraf telefona ve günlüğe kaydedilmez.
-        NSLocalNetworkUsageDescription: Kişisel günlüğünüz evdeki bilgisayarınızdaysa uygulama aynı ağdaki bu bilgisayara bağlanır.
+        NSLocalNetworkUsageDescription: Kişisel günlüğünüz kendi bilgisayarınızda durur. Uygulama, aynı ağdaki bu bilgisayara bağlanır.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.bakimgunlugu.app
