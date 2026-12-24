@@ -76,6 +76,13 @@ class DiaryClientTest {
         assertEquals("""PUT entries/kimlik {"type":"meal","effectiveAt":"2026-12-23T08:00:00+03:00","mealName":"Çorba"}""", requests.last())
         diary.setSeparate("a b", "c/d", true)
         assertEquals("PUT insulin/a%20b/separate-from/c%2Fd", requests.last())
+        val bolus = PumpEvents.Item("a", "bolus", "2026-12-23T08:00:00Z", deliveredUnits = 1.8)
+        diary.savePumpEvents(PumpEvents(PumpEvents.Source("loop", "Nightscout"), "2026-12-22T12:00:00Z", "2026-12-23T12:00:00Z", listOf(bolus)))
+        assertEquals(
+            """PUT pump-events {"source":{"kind":"loop","name":"Nightscout"},"from":"2026-12-22T12:00:00Z","to":"2026-12-23T12:00:00Z",""" +
+                """"events":[{"id":"a","delivery":"bolus","at":"2026-12-23T08:00:00Z","deliveredUnits":1.8}]}""",
+            requests.last(),
+        )
         diary.signOut()
         assertEquals(DiaryProblem.SIGNED_OUT, assertFailsWith<DiaryException> { diary.day("today") }.problem)
     }

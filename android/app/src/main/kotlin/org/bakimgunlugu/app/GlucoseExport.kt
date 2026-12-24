@@ -3,7 +3,6 @@ package org.bakimgunlugu.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DiaryProblem
@@ -25,6 +24,7 @@ class GlucoseExport(private val live: LiveViewModel, private val diary: DayViewM
     /** Kişisel günlük bağlı değilse kaydedilecek yer yoktur. */
     val possible get() = diary.personal
     val on get() = possible && live.toDiary
+    private val insulin = InsulinExport(live, diary)
     private var problem by mutableStateOf<String?>(null)
     private var sentAt by mutableStateOf<String?>(null)
     private var source: GlucoseSource? = null
@@ -38,6 +38,13 @@ class GlucoseExport(private val live: LiveViewModel, private val diary: DayViewM
             sentAt != null -> "Son kayıt $sentAt. Uygulama açıkken kaydeder; günde en az iki kez ev ağındayken açın."
             else -> "Açık. Yeni ölçüm gelince kaydedilir."
         }
+
+    /** İnsülin ayrıca gönderilir; ölçümler kaydedilirken insülin takılabilir. */
+    val insulinProblem get() = insulin.problem.takeIf { on }
+
+    suspend fun runInsulin() {
+        if (on && diary.state !is DayState.SignedOut) insulin.run()
+    }
 
     fun turn(on: Boolean) {
         problem = null
@@ -60,7 +67,7 @@ class GlucoseExport(private val live: LiveViewModel, private val diary: DayViewM
         try {
             // Nightscout eski kayıtları da tutar; ilk açılışta üç aylık rapor hemen dolsun.
             val history = login.vendor == Vendor.NIGHTSCOUT && !live.historySent
-            val all = (if (history) withContext(Dispatchers.IO) { current.readings(HISTORY_MINUTES) } else live.readings).filter { it.canBeStored }
+            val all = (if (history) withContext(live.io) { current.readings(HISTORY_MINUTES) } else live.readings).filter { it.canBeStored }
             val name = listOfNotNull(login.vendor.title, login.person).joinToString(" · ").take(50)
             all.filter { it !in sent }.chunked(GlucoseUpload.MAX).forEach { part -> diary.request { it.saveGlucose(GlucoseUpload.of(name, part)) } }
             sent = all.toSet()

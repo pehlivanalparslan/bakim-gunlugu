@@ -1,0 +1,246 @@
+import CryptoKit
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+#if canImport(Security)
+import Security
+#endif
+
+/// Günlük sunucusu. Hatalar DiaryError'a çevrilir.
+public protocol Diary: Sendable {
+    func signIn(password: String) async throws
+    func signOut() async throws
+    func day(_ day: String) async throws -> DayView
+    func saveEntry(id: String, _ entry: Entry) async throws
+    func deleteEntry(id: String) async throws
+    func setSeparate(id: String, otherId: String, separate: Bool) async throws
+    /// Aynı kaynak ve zamandaki ölçüm yinelenmez.
+    func saveGlucose(_ glucose: GlucoseUpload) async throws
+    /// Yinelenebilir; aynı liste ikinci kez gönderilince bir şey değişmez.
+    func savePumpEvents(_ events: PumpEvents) async throws
+    func report(days: Int) async throws -> Report
+    func saveTarget(_ target: Target) async throws
+    /// Henüz girilmediyse nil.
+    func doseSettings() async throws -> DoseSettings?
+    func saveDoseSettings(_ settings: DoseSettings) async throws
+    /// Sunucuda kayıt oluşturmaz.
+    func now(_ question: NowQuestion) async throws -> NowAdvice
+}
+
+public struct DiaryError: Error, Equatable {
+    public enum Problem: Sendable { case signedOut, wrongPassword, other }
+
+    public let problem: Problem
+    /// Kullanıcıya gösterilir.
+    public let message: String
+
+    init(_ message: String, _ problem: Problem = .other) {
+        self.problem = problem
+        self.message = message
+    }
+}
+
+/// Kişisel günlüğün bağlantısı. Yalnız telefonun anahtar zincirinde saklanır; `password` yalnız kullanıcı isterse.
+public struct DiaryLogin: Codable, Equatable, Sendable {
+    public let address: String
+    public let code: String
+    public var password: String?
+
+    /// Adres veya kod geçerli değilse DiaryError fırlatır. Bağlantı her zaman HTTPS'tir.
+    public init(address: String, code: String, password: String?) throws {
+        var text = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.hasPrefix("https://") { text.removeFirst("https://".count) }
+        if text.hasSuffix("/") { text.removeLast() }
+        guard let parts = URLComponents(string: "https://" + text, encodingInvalidCharacters: false),
+              let host = parts.encodedHost, !host.isEmpty, parts.user == nil, parts.password == nil, parts.path.isEmpty,
+              parts.query == nil, parts.fragment == nil, (1...65535).contains(parts.port ?? 8443) else {
+            throw DiaryError("Adresi sunucunun yazdığı gibi yazın, örneğin 192.168.1.20:8443.")
+        }
+        // Türkçe klavye ve dil ayarında da "i" harfi "I" olur.
+        let letters = code.uppercased(with: Locale(identifier: "en_US_POSIX")).filter { $0 != "-" && !$0.isWhitespace }
+        guard letters.count == 16, letters.allSatisfy(codeLetters.contains) else {
+            throw DiaryError("Güvenlik kodu 16 harf ve rakamdan oluşur, örneğin ABCD-EFGH-JKLM-NP23.")
+        }
+        self.address = "\(host):\(parts.port ?? 8443)"
+        self.code = letters
+        self.password = password
+    }
+
+    public func makeDiary() -> any Diary { DiaryClient(baseURL: URL(string: "https://\(address)")!, code: code) }
+}
+
+/// `code` varsa bağlantı yalnız sertifikası bu koda uyan sunucuyla kurulur; şifre ve kayıtlar başkasına gitmez.
+/// Kod yoksa örnek kiptir.
+public final class DiaryClient: Diary {
+    private struct Session: Decodable { let personal: Bool; let accountExists: Bool }
+    private struct Problem: Decodable { let detail: String? }
+
+    private let baseURL: URL
+    private let session: URLSession
+
+    public init(baseURL: URL, code: String? = nil) {
+        self.baseURL = baseURL
+        // Oturum çerezi ve kayıtlar yalnız bellektedir.
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.timeoutIntervalForRequest = 10
+        // Adres yerel ağdadır; telefonun vekil sunucusu kullanılmaz.
+        configuration.connectionProxyDictionary = [:]
+        session = URLSession(configuration: configuration, delegate: OnlyThisServer(code: code), delegateQueue: nil)
+    }
+
+    deinit { session.finishTasksAndInvalidate() }
+
+    public func signIn(password: String) async throws {
+        let reply = try await send("GET", ["session"])
+        guard reply.status == 200 else { throw failure(reply) }
+        let state: Session = try decode(reply.body)
+        guard state.personal else { throw DiaryError("Bu sunucu kişisel günlük değil, örnek veri gösteriyor.") }
+        guard state.accountExists else {
+            throw DiaryError("Günlüğün şifresi henüz belirlenmemiş. Önce bilgisayardaki web ekranından şifre belirleyin.")
+        }
+        let answer = try await send("POST", ["session"], body: JSONEncoder().encode(["password": password]))
+        if answer.status == 403 { throw DiaryError("Şifre yanlış.", .wrongPassword) }
+        guard answer.status == 204 else { throw failure(answer) }
+    }
+
+    public func signOut() async throws {
+        defer { cookies.forEach { session.configuration.httpCookieStorage?.deleteCookie($0) } }
+        _ = try await send("DELETE", ["session"])
+    }
+
+    public func day(_ day: String) async throws -> DayView {
+        let reply = try await send("GET", ["days", day])
+        guard reply.status == 200 else { throw failure(reply) }
+        return try decode(reply.body)
+    }
+
+    public func saveEntry(id: String, _ entry: Entry) async throws {
+        let unsure = "Kaydedildiği doğrulanamadı. Yeniden Kaydet'e basın; kayıt iki kez eklenmez."
+        let reply = try await send("PUT", ["entries", id], body: JSONEncoder().encode(entry), offline: unsure)
+        guard reply.status == 204 else { throw failure(reply, unsure, prefix: "Kaydedilmedi: ") }
+    }
+
+    public func deleteEntry(id: String) async throws {
+        let unsure = "Silindiği doğrulanamadı. Yeniden deneyin."
+        let reply = try await send("DELETE", ["entries", id], offline: unsure)
+        guard reply.status == 204 else { throw failure(reply, unsure, prefix: "Silinmedi: ") }
+    }
+
+    public func setSeparate(id: String, otherId: String, separate: Bool) async throws {
+        let reply = try await send(separate ? "PUT" : "DELETE", ["insulin", id, "separate-from", otherId])
+        guard reply.status == 204 else { throw failure(reply) }
+    }
+
+    public func saveGlucose(_ glucose: GlucoseUpload) async throws {
+        let reply = try await send("PUT", ["glucose"], body: JSONEncoder().encode(glucose))
+        guard reply.status == 204 else { throw failure(reply, prefix: "Ölçümler kaydedilmedi: ") }
+    }
+
+    public func savePumpEvents(_ events: PumpEvents) async throws {
+        let reply = try await send("PUT", ["pump-events"], body: JSONEncoder().encode(events))
+        guard reply.status == 204 else { throw failure(reply, prefix: "İnsülin kayıtları günlüğe aktarılamadı: ") }
+    }
+
+    public func report(days: Int) async throws -> Report {
+        let reply = try await send("GET", ["reports", String(days)])
+        guard reply.status == 200 else { throw failure(reply) }
+        return try decode(reply.body)
+    }
+
+    public func saveTarget(_ target: Target) async throws {
+        let reply = try await send("PUT", ["target"], body: JSONEncoder().encode(target))
+        guard reply.status == 204 else { throw failure(reply, prefix: "Kaydedilmedi: ") }
+    }
+
+    public func doseSettings() async throws -> DoseSettings? {
+        let reply = try await send("GET", ["dose-settings"])
+        if reply.status == 204 { return nil }
+        guard reply.status == 200 else { throw failure(reply) }
+        return try decode(reply.body) as DoseSettings
+    }
+
+    public func saveDoseSettings(_ settings: DoseSettings) async throws {
+        let reply = try await send("PUT", ["dose-settings"], body: JSONEncoder().encode(settings))
+        guard reply.status == 204 else { throw failure(reply, prefix: "Kaydedilmedi: ") }
+    }
+
+    public func now(_ question: NowQuestion) async throws -> NowAdvice {
+        let reply = try await send("POST", ["now"], body: JSONEncoder().encode(question))
+        guard reply.status == 200 else { throw failure(reply) }
+        return try decode(reply.body)
+    }
+
+    private static let unexpected = "Sunucu beklenmeyen bir yanıt verdi."
+    private static let offline = "Sunucuya ulaşılamadı. Bilgisayarda sunucunun çalıştığını, telefonun aynı ağa bağlı olduğunu ve telefonun Ayarlar bölümünde Bakım Günlüğü için Yerel Ağ izninin açık olduğunu kontrol edin."
+    private static let wrongServer = "Güvenlik kodu bu adresteki sunucuyla uyuşmuyor. Şifreniz gönderilmedi. Adresi ve kodu bilgisayarda yazan ile karşılaştırın."
+
+    func failure(_ reply: (status: Int, body: Data), _ message: String = unexpected, prefix: String = "") -> DiaryError {
+        if reply.status == 401 { return DiaryError("Oturum kapandı. Yeniden giriş yapın.", .signedOut) }
+        let detail = reply.status < 500 ? (try? JSONDecoder().decode(Problem.self, from: reply.body))?.detail : nil
+        return DiaryError(detail.map { "\(prefix)\($0)." } ?? message)
+    }
+
+    func decode<Value: Decodable>(_ body: Data) throws -> Value {
+        do { return try JSONDecoder().decode(Value.self, from: body) } catch { throw DiaryError(Self.unexpected) }
+    }
+
+    private var cookies: [HTTPCookie] { session.configuration.httpCookieStorage?.cookies(for: baseURL) ?? [] }
+
+    func send(_ method: String, _ path: [String], body: Data? = nil,
+              offline: String = offline) async throws -> (status: Int, body: Data) {
+        let url = path.reduce(baseURL.appending(path: "api/v1")) { $0.appending(component: $1) }
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        if let token = cookies.first(where: { $0.name == "XSRF-TOKEN" })?.value.removingPercentEncoding {
+            request.setValue(token, forHTTPHeaderField: "X-XSRF-TOKEN")
+        }
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = body
+        }
+        do {
+            let (data, response) = try await session.data(for: request)
+            return ((response as? HTTPURLResponse)?.statusCode ?? 0, data)
+        } catch {
+            try Task.checkCancellation()
+            // İsteği biz iptal etmediysek bağlantıyı OnlyThisServer reddetmiştir.
+            throw DiaryError((error as? URLError)?.code == .cancelled ? Self.wrongServer : offline)
+        }
+    }
+}
+
+/// Sunucunun sertifikasını bir sertifika kuruluşu değil, kullanıcının bilgisayardan okuyup yazdığı kod tanıtır.
+/// Bilgisayarın adresi değişebilir; bu yüzden sertifikadaki ada bakılmaz.
+private final class OnlyThisServer: NSObject, URLSessionTaskDelegate {
+    private let code: String?
+
+    init(code: String?) { self.code = code }
+
+    #if canImport(Security)
+    func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
+                    completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        guard let code else { return completionHandler(.performDefaultHandling, nil) }
+        guard let trust = challenge.protectionSpace.serverTrust,
+              let certificate = (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first,
+              serverCode(SecCertificateCopyData(certificate) as Data) == code else {
+            return completionHandler(.cancelAuthenticationChallenge, nil)
+        }
+        completionHandler(.useCredential, URLCredential(trust: trust))
+    }
+    #endif
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
+private let codeLetters = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")
+
+/// Sertifikanın SHA-256 özetinin ilk 80 biti; arka uçtaki PhoneConnection aynı hesabı yapar.
+func serverCode(_ certificate: Data) -> String {
+    let bits = SHA256.hash(data: certificate).prefix(10).flatMap { byte in (0..<8).map { Int(byte >> (7 - $0)) & 1 } }
+    return String(stride(from: 0, to: 80, by: 5).map { start in codeLetters[bits[start..<start + 5].reduce(0) { $0 * 2 + $1 }] })
+}

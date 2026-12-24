@@ -1,0 +1,403 @@
+import Foundation
+import Testing
+@testable import BakimCore
+
+private let password = "uzun deneme sifresi"
+private let signedOut = DiaryError("Oturum kapandı. Yeniden giriş yapın.", .signedOut)
+
+/// Bellekteki sahte günlük sunucusu; oturum her bağlantıda ayrıdır.
+private actor Server {
+    var entries: [String: Entry] = [:]
+    var sessions: Set<UUID> = []
+    var pumpEvents: [PumpEvents] = []
+    var glucose: [GlucoseUpload] = []
+    var password = BakimCoreTests.password
+    var signIns = 0
+    var loseReply = false
+    var down = false
+
+    func setPassword(_ value: String) { password = value }
+    func setLoseReply(_ value: Bool) { loseReply = value }
+    func setDown(_ value: Bool) { down = value }
+    func put(_ id: String, _ entry: Entry) { entries[id] = entry }
+    func endSessions() { sessions = [] }
+
+    func signIn(_ id: UUID, _ given: String) throws {
+        signIns += 1
+        if given != password { throw DiaryError("Şifre yanlış.", .wrongPassword) }
+        sessions.insert(id)
+    }
+    func signOut(_ id: UUID) { sessions.remove(id) }
+
+    func check(_ id: UUID) throws {
+        if down { throw DiaryError("Sunucuya ulaşılamadı.") }
+        if !sessions.contains(id) { throw signedOut }
+    }
+
+    func day(_ id: UUID, _ day: String) throws -> DayView {
+        try check(id)
+        let date = day == "today" ? "2026-12-23" : day
+        let events = entries.filter { $0.value.effectiveAt.hasPrefix(date) }.map { id, entry in
+            var fields: [String: Any] = [
+                "type": entry.type, "id": id, "sourceEventId": id, "source": ["kind": "manual", "name": "Elle giriş"],
+                "effectiveAt": entry.effectiveAt, "receivedAt": entry.effectiveAt, "verification": "verified", "editable": true,
+            ]
+            fields["name"] = entry.mealName
+            if let carbs = entry.carbsG { fields["consumedCarbsG"] = NSDecimalNumber(decimal: carbs).doubleValue }
+            if let units = entry.units {
+                let units = NSDecimalNumber(decimal: units).doubleValue
+                fields.merge(["delivery": "bolus", "status": "completed", "deliveredUnits": units, "countedUnits": units]) { $1 }
+            }
+            return fields
+        }
+        return try parseDay(JSONSerialization.data(withJSONObject: [
+            "day": date, "today": "2026-12-23", "now": "2026-12-23T18:30:00+03:00", "summary": ["gaps": []], "events": events,
+        ] as [String: Any]))
+    }
+
+    func save(_ session: UUID, _ id: String, _ entry: Entry) throws {
+        try check(session)
+        entries[id] = entry
+        if loseReply { throw DiaryError("Kaydedildiği doğrulanamadı.") }
+    }
+
+    func save(_ session: UUID, _ upload: GlucoseUpload) throws {
+        try check(session)
+        glucose.append(upload)
+    }
+
+    func save(_ session: UUID, _ events: PumpEvents) throws {
+        try check(session)
+        pumpEvents.append(events)
+    }
+
+    func delete(_ session: UUID, _ id: String) throws {
+        try check(session)
+        entries[id] = nil
+    }
+}
+
+private struct FakeDiary: Diary {
+    let server: Server
+    let id = UUID()
+    func signIn(password: String) async throws { try await server.signIn(id, password) }
+    func signOut() async throws { await server.signOut(id) }
+    func day(_ day: String) async throws -> DayView { try await server.day(id, day) }
+    func saveEntry(id entry: String, _ value: Entry) async throws { try await server.save(id, entry, value) }
+    func deleteEntry(id entry: String) async throws { try await server.delete(id, entry) }
+    func setSeparate(id: String, otherId: String, separate: Bool) async throws {}
+    func saveGlucose(_ glucose: GlucoseUpload) async throws { try await server.save(id, glucose) }
+    func savePumpEvents(_ events: PumpEvents) async throws { try await server.save(id, events) }
+    func report(days: Int) async throws -> Report { throw DiaryError("Beklenmeyen çağrı") }
+    func saveTarget(_ target: Target) async throws { throw DiaryError("Beklenmeyen çağrı") }
+    func doseSettings() async throws -> DoseSettings? { throw DiaryError("Beklenmeyen çağrı") }
+    func saveDoseSettings(_ settings: DoseSettings) async throws { throw DiaryError("Beklenmeyen çağrı") }
+    func now(_ question: NowQuestion) async throws -> NowAdvice { throw DiaryError("Beklenmeyen çağrı") }
+}
+
+private final class MemoryStore: DiaryStore {
+    struct Full: Error {}
+    var saved: DiaryLogin?
+    var full = false
+    func load() -> DiaryLogin? { saved }
+    func save(_ login: DiaryLogin) throws {
+        if full { throw Full() }
+        saved = login
+    }
+    func delete() throws { saved = nil }
+}
+
+@MainActor
+private final class Phone {
+    let server = Server()
+    let sampleServer = Server()
+    let store = MemoryStore()
+    var clock = date("2026-12-23T15:30:20Z")
+    private(set) var model: DayModel!
+
+    func start() async throws {
+        let sample = FakeDiary(server: sampleServer)
+        try await sample.signIn(password: password)
+        model = DayModel(store: store, sample: sample, makeDiary: { [server] _ in FakeDiary(server: server) }, clock: { [unowned self] in clock })
+        model.load("today")
+        await model.task?.value
+    }
+
+    func connect(keep: Bool = false) async throws {
+        try await start()
+        model.openConnect()
+        await model.connect(address: "192.168.1.20", code: "abcd-efgh-jklm-np23", password: password, keep: keep)
+        await model.task?.value
+        #expect(model.personal && !model.connecting && model.view != nil)
+    }
+
+    func write(_ change: (inout EntryDraft) -> Void) {
+        var draft = model.draft!
+        change(&draft)
+        model.change(draft)
+    }
+
+    func save() async -> Bool {
+        let saved = await model.save()
+        await model.task?.value
+        return saved
+    }
+}
+
+@MainActor struct DayModelTests {
+    private let phone = Phone()
+    private var model: DayModel { phone.model }
+
+    @Test func baglanirVeUcTurKayitEkler() async throws {
+        try await phone.connect()
+        #expect(phone.store.saved == (try DiaryLogin(address: "192.168.1.20:8443", code: "ABCDEFGHJKLMNP23", password: nil)))
+        model.add(today: false)
+        #expect(model.draft?.time == "18:30")
+        #expect(await phone.save() == false)
+        #expect(model.message == "Ne yendiğini yazın.")
+        phone.write { $0.mealName = "Mercimek çorbası"; $0.carbs = "22,5" }
+        #expect(model.message == nil)
+        #expect(await phone.save())
+        #expect(model.draft == nil)
+        #expect(model.notice == "Kaydedildi: 23 Aralık 18:30, Öğün: Mercimek çorbası, 22,5 g karbonhidrat.")
+        model.add(today: false)
+        #expect(model.notice == nil)
+        phone.write { $0.type = .fingerstick; $0.glucose = "112" }
+        #expect(await phone.save())
+        model.add(today: false)
+        phone.write { $0.type = .insulin; $0.units = "2,5" }
+        #expect(await phone.save())
+        #expect(model.notice == "Kaydedildi: 23 Aralık 18:30, Elle girilen bolus, 2,5 ünite verildi.")
+        let at = "2026-12-23T18:30:00+03:00"
+        let entries = await phone.server.entries.values.sorted { $0.type < $1.type }
+        #expect(entries == [Entry(type: "fingerstick", effectiveAt: at, glucoseMgDl: 112), Entry(type: "insulin", effectiveAt: at, units: 2.5),
+                            Entry(type: "meal", effectiveAt: at, mealName: "Mercimek çorbası", carbsG: 22.5)])
+        // Kişisel kayıt örnek sunucuya gitmez.
+        #expect(await phone.sampleServer.entries.isEmpty)
+    }
+
+    @Test func eklenenGunDogrudur() async throws {
+        try await phone.connect()
+        model.load("2026-12-22")
+        await model.task?.value
+        model.add(today: false)
+        #expect(model.draft?.date == "2026-12-22" && model.draft?.time == nil)
+        model.add(today: true)
+        #expect(model.draft?.date == "2026-12-23" && model.draft?.time == "18:30")
+        phone.write { $0.mealName = "Elma" }
+        #expect(await phone.save())
+        #expect(model.view?.day == "2026-12-23")
+    }
+
+    @Test func duzeltirVeSiler() async throws {
+        await phone.server.put("a", Entry(type: "insulin", effectiveAt: "2026-12-23T12:00:00+03:00", units: 2))
+        try await phone.connect()
+        model.edit(try #require(model.view?.events.first))
+        phone.write { $0.units = "3" }
+        #expect(await phone.save())
+        #expect(await phone.server.entries == ["a": Entry(type: "insulin", effectiveAt: "2026-12-23T12:00:00+03:00", units: 3)])
+        model.edit(try #require(model.view?.events.first))
+        #expect(await model.delete())
+        await model.task?.value
+        #expect(model.notice == "Kayıt silindi.")
+        #expect(await phone.server.entries.isEmpty)
+    }
+
+    @Test func yanitKaybolunceIkinciKayitOlusmaz() async throws {
+        try await phone.connect()
+        model.add(today: false)
+        phone.write { $0.mealName = "Elma" }
+        await phone.server.setLoseReply(true)
+        #expect(await phone.save() == false)
+        #expect(model.message == "Kaydedildiği doğrulanamadı." && model.draft != nil)
+        await phone.server.setLoseReply(false)
+        #expect(await phone.save())
+        #expect(await phone.server.entries.count == 1)
+    }
+
+    @Test func oturumKapanincaYazilanlarKaybolmaz() async throws {
+        try await phone.connect()
+        model.add(today: false)
+        phone.write { $0.mealName = "Elma" }
+        await phone.server.endSessions()
+        #expect(await phone.save() == false)
+        #expect(model.signedOut && model.message == signedOut.message && model.draft?.mealName == "Elma")
+        await model.signIn(password: "yanlış şifre", keep: false)
+        #expect(model.signedOut && model.message == "Şifre yanlış.")
+        await model.signIn(password: password, keep: false)
+        #expect(await phone.save())
+        #expect(await phone.server.entries.values.map(\.mealName) == ["Elma"])
+    }
+
+    @Test func saklanmayanSifreSorulurSaklananSorulmaz() async throws {
+        try await phone.connect()
+        try await phone.start()
+        #expect(model.signedOut && !model.canAdd)
+        await model.signIn(password: password, keep: true)
+        try await phone.start()
+        #expect(model.view != nil)
+
+        // Şifre değiştiyse eskisi yalnız bir kez denenir; sunucu girişi kilitlemesin.
+        await phone.server.setPassword("yeni şifre")
+        await phone.server.endSessions()
+        let before = await phone.server.signIns
+        try await phone.start()
+        #expect(model.signedOut && model.message == "Şifre yanlış.")
+        #expect(await phone.server.signIns == before + 1)
+        #expect(phone.store.saved != nil && phone.store.saved?.password == nil)
+    }
+
+    @Test func cikisSifreyiBaglantiyiKaldirmakHerSeyiSiler() async throws {
+        try await phone.connect(keep: true)
+        #expect(phone.store.saved?.password == password)
+        model.signOut()
+        #expect(model.signedOut && phone.store.saved != nil && phone.store.saved?.password == nil)
+        for _ in 0..<200 where await !phone.server.sessions.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(await phone.server.sessions.isEmpty)
+        try model.disconnect()
+        await model.task?.value
+        #expect(!model.personal && model.view != nil && phone.store.saved == nil)
+    }
+
+    @Test func kaydedilemeyenBaglantiKullanilmaz() async throws {
+        try await phone.start()
+        phone.store.full = true
+        model.openConnect()
+        await model.connect(address: "ev.local", code: "ABCDEFGHJKLMNP23", password: password, keep: true)
+        #expect(!model.personal && model.connecting && model.message?.contains("kaydedilemedi") == true)
+        await model.connect(address: "ev.local", code: "ABCD", password: password, keep: true)
+        #expect(model.message?.contains("16 harf") == true)
+    }
+
+    @Test func eskiyenGunYenilenirVeUlasilamayanSunucuGizlenmez() async throws {
+        try await phone.connect()
+        await phone.server.setDown(true)
+        model.refresh()
+        await model.task?.value
+        #expect(model.view != nil)
+        phone.clock += 60
+        model.refresh()
+        await model.task?.value
+        guard case .failed("Sunucuya ulaşılamadı.") = model.state else { Issue.record("\(model.state)"); return }
+        await phone.server.setDown(false)
+        phone.clock += 60
+        model.refresh()
+        await model.task?.value
+        #expect(model.view != nil)
+    }
+
+    @Test func ornekKipteSaatSunucudanGelir() async throws {
+        try await phone.start()
+        phone.clock = date("2030-01-01T00:00:00Z")
+        model.add(today: true)
+        #expect(model.draft?.date == "2026-12-23" && model.draft?.time == "18:30")
+    }
+}
+
+/// Her gün için bir bolus verir; `broken` ile başlayan günde liste eksiktir. Eski ölçümler dakikada birdir.
+private final class FakeSource: InsulinSource {
+    let to: Date
+    let broken: Date?
+    init(to: Date, broken: Date? = nil) {
+        self.to = to
+        self.broken = broken
+    }
+    func readings(minutes: Int) async throws -> [GlucoseReading] {
+        (1...4500).reversed().map { GlucoseReading(time: to.addingTimeInterval(-60.0 * Double($0)), mgdl: $0 == 1 ? 700 : 120, trend: nil) }
+    }
+    func insulin(from: Date, to: Date) async throws -> InsulinLog {
+        let bolus = Bolus(id: "\(from)", time: from, units: 1, requested: nil, automatic: false, extended: false, enteredBy: nil)
+        return InsulinLog(boluses: [bolus], basals: [], incomplete: from == broken, from: from, to: to)
+    }
+}
+
+@MainActor struct DiaryExportTests {
+    private let phone = Phone()
+    private let day: TimeInterval = 86_400
+    private let nightscout = SourceLogin.nightscout(NightscoutLogin(site: "ornek.example", token: "")!)
+    private var state = ExportState()
+
+    init() { state.on = true }
+
+    @Test mutating func insulinSonGundenBaslayipAcikKalanGunlerleAktarilir() async throws {
+        try await phone.connect(keep: true)
+        let export = DiaryExport(diary: phone.model)
+        let to = phone.clock
+        let source = FakeSource(to: to, broken: to.addingTimeInterval(-5 * day))
+        let latest = try await source.insulin(from: to.addingTimeInterval(-day), to: to)
+        // Sunucu kapalıyken hiçbir gün gönderilmiş sayılmaz.
+        await phone.server.setDown(true)
+        await export.sendInsulin(latest, from: source, nightscout, state) { $0(&state) }
+        #expect(state.insulinSentTo == nil && export.insulinProblem(state) == "İnsülin: Sunucuya ulaşılamadı.")
+
+        // Son gün, sonra 89 eski gün; eksik olan bir gün hariç. Kapanan oturum saklı şifreyle yeniden açılır.
+        await phone.server.setDown(false)
+        await phone.server.endSessions()
+        await export.sendInsulin(latest, from: source, nightscout, state) { $0(&state) }
+        var sent = await phone.server.pumpEvents
+        #expect(sent.count == 89 && state.insulinSentTo == to && export.insulinProblem(state) == nil)
+        #expect(sent[0].from == "2026-12-22T15:30:20.000Z" && sent[0].to == "2026-12-23T15:30:20.000Z")
+        #expect(sent[1].from == "2026-09-24T15:30:20.000Z")
+
+        // Son gün yine gönderilir, eski günler gönderilmez. Üç gün açılmadıysa ara tamamlanır.
+        await export.sendInsulin(latest, from: source, nightscout, state) { $0(&state) }
+        sent = await phone.server.pumpEvents
+        #expect(sent.count == 90)
+        state.insulinSentTo = to.addingTimeInterval(-3 * day)
+        await export.sendInsulin(latest, from: source, nightscout, state) { $0(&state) }
+        sent = await phone.server.pumpEvents
+        #expect(sent.count == 93)
+    }
+
+    @Test mutating func eksikInsulinListesiAktarilmaz() async throws {
+        try await phone.connect()
+        let export = DiaryExport(diary: phone.model)
+        let to = phone.clock, from = to.addingTimeInterval(-day)
+        let source = FakeSource(to: to, broken: from)
+        await export.sendInsulin(try await source.insulin(from: from, to: to), from: source, nightscout, state) { $0(&state) }
+        #expect(export.insulinProblem(state) == "İnsülin kaydedilemiyor: Nightscout bazı kayıtları eksik gönderdi.")
+        #expect(await phone.server.pumpEvents.isEmpty && state.insulinSentTo == nil)
+    }
+
+    @Test mutating func olcumlerBirKezGonderilir() async throws {
+        try await phone.connect()
+        let export = DiaryExport(diary: phone.model)
+        let source = FakeSource(to: phone.clock)
+        var latest = [GlucoseReading(time: phone.clock.addingTimeInterval(0.7), mgdl: 130, trend: nil)]
+        // İlk seferde Nightscout'taki eski ölçümler; sınır dışı değer gönderilmez.
+        await export.sendGlucose(latest, from: source, nightscout, state) { $0(&state) }
+        var sent = await phone.server.glucose
+        #expect(sent.map(\.readings.count) == [2000, 2000, 499] && state.historySent)
+        #expect(sent[0].source == "Nightscout")
+        // Sonra yalnız yeni ölçüm.
+        await export.sendGlucose(latest, from: source, nightscout, state) { $0(&state) }
+        await export.sendGlucose(latest, from: source, nightscout, state) { $0(&state) }
+        latest.append(GlucoseReading(time: phone.clock.addingTimeInterval(300), mgdl: 135, trend: nil))
+        await export.sendGlucose(latest, from: source, nightscout, state) { $0(&state) }
+        sent = await phone.server.glucose
+        #expect(sent.dropFirst(3).map(\.readings) == [[.init(at: "2026-12-23T15:30:20Z", mgDl: 130)], [.init(at: "2026-12-23T15:35:20Z", mgDl: 135)]])
+        #expect(export.status(state).hasPrefix("Son kayıt "))
+    }
+
+    @Test mutating func kapaliykenVeOrnekGunlukteGonderilmez() async throws {
+        try await phone.start()
+        let export = DiaryExport(diary: phone.model)
+        let source = FakeSource(to: phone.clock)
+        let latest = [GlucoseReading(time: phone.clock, mgdl: 130, trend: nil)]
+        await export.sendGlucose(latest, from: source, nightscout, state) { $0(&state) }
+        #expect(!export.isOn(state) && export.status(state).contains("Önce Günlük sekmesinden"))
+        #expect(await phone.sampleServer.glucose.isEmpty)
+
+        try await phone.connect()
+        state.on = false
+        let personal = DiaryExport(diary: phone.model)
+        await personal.sendGlucose(latest, from: source, nightscout, state) { $0(&state) }
+        #expect(await phone.server.glucose.isEmpty)
+
+        // Şifre saklanmadıysa kapanan oturum yeniden giriş ister.
+        state.on = true
+        await phone.server.endSessions()
+        await personal.sendGlucose(latest, from: source, nightscout, state) { $0(&state) }
+        #expect(personal.status(state) == "Kaydedilemiyor. Günlük sekmesinden giriş yapın." && phone.model.signedOut && !state.historySent)
+    }
+}

@@ -1,36 +1,51 @@
 import BakimCore
 import Foundation
 import Observation
+import UIKit
 import WidgetKit
 
 @MainActor @Observable
 final class LiveModel {
+    /// Ekran, sensörle uyanma ve kestirme aynı modeli kullanır; iOS uygulamayı ekransız da açabilir.
+    static let shared = LiveModel()
+
     private(set) var login: SourceLogin?
     private(set) var readings: [GlucoseReading] = []
     private(set) var error: SourceError?
     private(set) var loaded = false
+    /// Son okunan insülin kayıtları; telefona yazılmaz.
+    private(set) var insulin: InsulinLog?
+    private(set) var insulinReadAt: Date?
+    /// Şeker okunurken insülin okunamayabilir; ayrı gösterilir.
+    private(set) var insulinError: SourceError?
     /// Her bağlanma ve kesmede artar; aynı bilgilerle yeniden girişte de sorgulama baştan başlar.
     private(set) var connection = 0
-    private var client: (any GlucoseSource)?
+    private(set) var client: (any GlucoseSource)?
+    /// Kişisel günlüğe kaydetme seçimi ve aktarımın nerede kaldığı.
+    private(set) var export = ExportState()
     private var failures = 0
+    private var lastWake: Date?
 
-    init() {
+    private init() {
         if let saved = CredentialStore.load() {
             use(saved.login, Self.makeClient(saved.login))
             error = saved.rejected
+            export = saved.export ?? ExportState()
         }
     }
 
     var signedIn: Bool { client != nil }
+    var readsInsulin: Bool { client is any InsulinSource }
 
     private static func makeClient(_ login: SourceLogin) -> any GlucoseSource {
         #if DEBUG
         // Arayüz testleri sahte sunucuya bağlanır; yayın derlemesinde bu yol yoktur.
-        if let url = ProcessInfo.processInfo.environment["DEXCOM_URL"].flatMap(URL.init(string:)) {
-            return login.makeSource(dexcomURL: url)
-        }
-        #endif
+        let environment = ProcessInfo.processInfo.environment
+        return login.makeSource(dexcomURL: environment["DEXCOM_URL"].flatMap(URL.init(string:)),
+                                nightscoutURL: environment["NIGHTSCOUT_URL"].flatMap(URL.init(string:)))
+        #else
         return login.makeSource()
+        #endif
     }
 
     /// Hesabın takip ettiği kişiler. Hiçbir şey saklanmaz; seçilen kişiyle `signIn` çağrılır.
@@ -51,17 +66,31 @@ final class LiveModel {
         error = nil
         loaded = false
         failures = 0
+        clearInsulin()
+    }
+
+    private func clearInsulin() {
+        insulin = nil
+        insulinReadAt = nil
+        insulinError = nil
     }
 
     /// Giriş önce kaynakta denenir; yalnız kabul edilirse saklanır.
     func signIn(_ login: SourceLogin) async throws {
         let candidate = Self.makeClient(login)
         let first = try await candidate.readings(minutes: 1440)
-        try CredentialStore.save(SavedSource(login: login, last: first.last))
+        // Aynı hesaba yeniden girişte seçim korunur; başka kişinin verisi günlüğe kendiliğinden karışmaz.
+        let same = self.login.map { ($0.vendor, $0.account, $0.person) == (login.vendor, login.account, login.person) } ?? false
+        let kept = same ? export : ExportState()
+        var saved = SavedSource(login: login, export: kept)
+        saved.keep(first)
+        try CredentialStore.save(saved)
         use(login, candidate)
+        export = kept
         readings = first
         loaded = true
         WidgetCenter.shared.reloadAllTimelines()
+        await present()
     }
 
     func signOut() throws {
@@ -69,19 +98,36 @@ final class LiveModel {
         client = nil
         connection += 1
         login = nil
+        export = ExportState()
         readings = []
         error = nil
+        clearInsulin()
         WidgetCenter.shared.reloadAllTimelines()
+        Task { await present() }
     }
 
+    /// Yalnız `login` hâlâ bağlıysa değiştirir. Saklanamazsa seçim değişmez.
+    func updateExport(_ login: SourceLogin, _ change: (inout ExportState) -> Void) {
+        guard login == self.login else { return }
+        var changed = export
+        change(&changed)
+        if CredentialStore.update(login, { $0.export = changed }) { export = changed }
+    }
+
+    /// Elle yenileme: insülin de beklemeden yeniden okunur.
     func refresh() async {
+        await refreshReadings()
+        await refreshInsulin()
+    }
+
+    private func refreshReadings() async {
         guard let client, let login else { return }
         do {
             let latest = try await client.readings(minutes: 1440)
             // Bu sırada çıkış yapıldıysa veya hesap değiştiyse eski hesabın verisi gösterilmez.
             guard client === self.client, !Task.isCancelled else { return }
-            if let last = latest.last, last != readings.last {
-                CredentialStore.update(login) { $0.last = last }
+            if latest.last != nil, latest.last != readings.last {
+                CredentialStore.update(login) { $0.keep(latest) }
                 WidgetCenter.shared.reloadAllTimelines()
             }
             // Elle yenileme başarılı olduysa giriş yeniden geçerlidir.
@@ -90,6 +136,7 @@ final class LiveModel {
             error = nil
             loaded = true
             failures = 0
+            await present()
         } catch let failure as SourceError {
             guard client === self.client, !Task.isCancelled else { return }
             error = failure
@@ -98,10 +145,59 @@ final class LiveModel {
         } catch {}
     }
 
+    private func refreshInsulin() async {
+        guard let client, let source = client as? any InsulinSource, error?.needsSignIn != true else { return }
+        do {
+            let now = Date.now
+            let latest = try await source.insulin(from: now.addingTimeInterval(-86_400), to: now)
+            guard client === self.client, !Task.isCancelled else { return }
+            insulin = latest
+            insulinReadAt = .now
+            insulinError = nil
+        } catch let failure as SourceError {
+            guard client === self.client, !Task.isCancelled else { return }
+            insulinError = failure
+        } catch {}
+    }
+
+    /// Kilit ekranı ve Dynamic Island'ı ekrandaki değerle eşitler. Çıkış yapıldıysa kaldırır.
+    func present(canStart: Bool = false, restart: Bool = false) async {
+        let state = LiveState(readings)
+        // Uygulama arka planda yeni açıldıysa henüz ölçüm okunmamıştır; görünen değere dokunulmaz.
+        guard state != nil || !signedIn else { return }
+        await LiveActivity.shared.show(state, person: login?.person,
+                                       canStart: canStart || UIApplication.shared.applicationState == .active,
+                                       channel: RemoteUpdate.shared.channel, restart: restart)
+    }
+
+    /// Kestirmeyle çağrılır; uygulama açılmadan canlı gösterimi yeniden başlatır.
+    func showLive() async {
+        await refreshReadings()
+        await present(canStart: true)
+    }
+
+    /// Arka planda uyanınca yeni ölçüm gelene kadar birkaç kez sorar. Giriş reddedildiyse sormaz.
+    func wake() async {
+        let before = readings.last?.time ?? CredentialStore.load()?.last?.time
+        guard signedIn, wakeDue(lastReading: before, lastTry: lastWake, now: .now) else { return }
+        lastWake = .now
+        for wait in wakeWaits {
+            guard (try? await Task.sleep(for: .seconds(wait))) != nil, error?.needsSignIn != true else { return }
+            await refreshReadings()
+            if let time = readings.last?.time, time > before ?? .distantPast { return }
+        }
+    }
+
+    /// İnsülin 5 dakikada bir okunur. İzin verilmediyse kendiliğinden yeniden denenmez.
+    private var insulinDue: Bool {
+        insulinError?.needsSignIn != true && (insulinReadAt.map { Date.now.timeIntervalSince($0) > 4 * 60 } ?? true)
+    }
+
     /// Ekran açıkken çalışır; görünüm kapanınca iptal edilir.
     func poll() async {
         while !Task.isCancelled, signedIn, error?.needsSignIn != true {
-            await refresh()
+            await refreshReadings()
+            if insulinDue { await refreshInsulin() }
             let wait = nextPoll(lastReading: readings.last?.time, now: .now, failures: failures)
             try? await Task.sleep(for: .seconds(wait))
         }

@@ -33,6 +33,8 @@ interface Diary {
     fun saveTarget(target: Target)
     /** Aynı ölçüm yeniden gönderilebilir; ikinci kayıt oluşmaz. */
     fun saveGlucose(upload: GlucoseUpload)
+    /** Yinelenebilir; aynı liste ikinci kez gönderilince bir şey değişmez. */
+    fun savePumpEvents(events: PumpEvents)
     /** Henüz girilmediyse null. */
     fun doseSettings(): DoseSettings?
     fun saveDoseSettings(settings: DoseSettings)
@@ -170,6 +172,11 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null)
         val reply = send("POST", "meal-photo", jpeg, "image/jpeg", failed, PHOTO_TIMEOUT)
         if (reply.status != 200) fail(reply, failed)
         return decode(reply.body)
+    }
+
+    override fun savePumpEvents(events: PumpEvents) {
+        val reply = send("PUT", "pump-events", json.encodeToString(PumpEvents.serializer(), events), OFFLINE)
+        if (reply.status != 204) fail(reply, UNEXPECTED, "İnsülin kayıtları günlüğe aktarılamadı: ")
     }
 
     override fun report(days: Int): Report {

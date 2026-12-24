@@ -9,7 +9,12 @@ final class DailyScreenUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launch()
-        XCTAssertTrue(element(containing: "Bugün · 23 Aralık 2026").waitForExistence(timeout: 60))
+        let today = element(containing: "Bugün, 23 Aralık 2026")
+        let retry = app.buttons["Yeniden dene"]
+        // Soğuk simülatörde ilk istek 10 saniyelik süreyi aşabilir; kişinin yapacağı gibi bir kez yeniden denenir.
+        for _ in 0..<60 where !today.exists && !retry.exists { _ = today.waitForExistence(timeout: 2) }
+        if retry.exists { retry.tap() }
+        XCTAssertTrue(today.waitForExistence(timeout: 60), app.debugDescription.replacingOccurrences(of: "\n", with: " | "))
     }
 
     private func element(containing text: String) -> XCUIElement {
@@ -19,12 +24,21 @@ final class DailyScreenUITests: XCTestCase {
     /// Liste tembel yüklendiği için öğe görünene kadar yavaşça kaydırılır.
     @discardableResult
     private func reveal(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let bar = app.buttons["Kayıt ekle"]
         for _ in 0..<40 {
-            if element.exists && element.isHittable { return element }
+            // Alt çubuğun altında kalan öğeye dokunmak çubuğa basar.
+            if element.exists && element.isHittable && !(bar.isHittable && element.frame.midY > bar.frame.minY) { return element }
             app.swipeUp(velocity: .slow)
         }
         XCTFail("Öğe bulunamadı: \(element)", file: file, line: line)
         return element
+    }
+
+    private func screenshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     private func row(_ start: String) -> XCUIElement {
@@ -38,11 +52,25 @@ final class DailyScreenUITests: XCTestCase {
     }
 
     func testOncekiGuneGidipGeriDonme() {
-        app.buttons["‹ Önceki gün"].tap()
+        screenshot("gunluk-bugun")
+        app.buttons["Önceki gün"].tap()
         XCTAssertTrue(element(containing: "22 Aralık 2026, Salı").waitForExistence(timeout: 15))
-        app.buttons["Sonraki gün ›"].tap()
-        XCTAssertTrue(element(containing: "Bugün · 23 Aralık 2026").waitForExistence(timeout: 15))
-        XCTAssertFalse(app.buttons["Sonraki gün ›"].isEnabled)
+        screenshot("gunluk-dun")
+        app.buttons["Sonraki gün"].tap()
+        XCTAssertTrue(element(containing: "Bugün, 23 Aralık 2026").waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["Sonraki gün"].isEnabled)
+    }
+
+    func testRapor() {
+        app.buttons["Rapor"].tap()
+        XCTAssertTrue(element(containing: "Hedef aralıkta geçen süre").waitForExistence(timeout: 20))
+        screenshot("rapor")
+        reveal(element(containing: "Günün saatlerine göre"))
+        app.swipeUp(velocity: .slow)
+        screenshot("rapor-grafik")
+        for _ in 0..<20 where !app.buttons["7 gün"].isHittable { app.swipeDown() }
+        app.buttons["7 gün"].tap()
+        XCTAssertTrue(element(containing: "Son 7 güne göre").waitForExistence(timeout: 20))
     }
 
     func testDortFiltre() {
@@ -51,7 +79,7 @@ final class DailyScreenUITests: XCTestCase {
         let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
         picker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .press(forDuration: 0.05, thenDragTo: top, withVelocity: .slow, thenHoldForDuration: 0.2)
-        for (filter, words) in [("Glukoz", ["Sensör", "Parmak ucu"]), ("Öğün", ["Öğün:"]), ("İnsülin", ["olus", "Bazal"]), ("Tümü", [", "])] {
+        for (filter, words) in [("Şeker", ["Parmak ucu"]), ("Öğün", ["Öğün:"]), ("İnsülin", ["olus"]), ("Tümü", [", "])] {
             let button = app.buttons[filter]
             XCTAssertTrue(button.isHittable, "\(filter) düğmesine dokunulamıyor")
             button.tap()
@@ -62,6 +90,17 @@ final class DailyScreenUITests: XCTestCase {
                 XCTAssertTrue(words.contains { text.contains($0) }, "\(filter) filtresinde beklenmeyen satır: \(text)")
             }
         }
+    }
+
+    func testBazalVeSensorGruplariAcilir() {
+        reveal(row("Sensör ölçümleri, ")).tap()
+        let hour = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "^[0-9]{2}:00, Sensör.*")).firstMatch
+        XCTAssertTrue(hour.waitForExistence(timeout: 10))
+        reveal(row("Bazal dilimleri, ")).tap()
+        let slice = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "^[0-9]{2}:[0-9]{2}, Bazal.*")).firstMatch
+        XCTAssertTrue(slice.waitForExistence(timeout: 10))
+        reveal(slice).tap()
+        XCTAssertTrue(element(containing: "Bazal hız").waitForExistence(timeout: 10))
     }
 
     func testKayitAcmaVeKapatma() {
@@ -76,18 +115,25 @@ final class DailyScreenUITests: XCTestCase {
 
     func testBekleyenBolusToplamaGirmez() {
         reveal(element(containing: "14,55 ünite"))
+        screenshot("gunluk-insulin")
         let pending = reveal(row("13:50, Pompa bolusu"))
+        screenshot("gunluk-kayitlar")
         XCTAssertTrue(pending.label.contains("3 ünite istendi"))
         XCTAssertTrue(pending.label.contains("Toplama katılmadı"))
     }
 
     func testOlasiKopyayiAyriDozOlarakOnaylama() {
-        app.buttons["‹ Önceki gün"].tap()
+        app.buttons["Önceki gün"].tap()
         XCTAssertTrue(element(containing: "22 Aralık 2026, Salı").waitForExistence(timeout: 15))
         reveal(element(containing: "30,3 ünite"))
         reveal(app.buttons["İnsülin"]).tap()
         reveal(row("19:06, Elle girilen bolus")).tap()
-        reveal(app.buttons["Ayrı doz olarak onayla"]).tap()
+        let confirm = app.buttons["Ayrı doz olarak onayla"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+        screenshot("olasi-kopya")
+        reveal(confirm).tap()
+        // Kapanmakta olan pencerede de aynı toplam yazar; günlük ekranına dönülmesi beklenir.
+        XCTAssertTrue(app.buttons["Kapat"].waitForNonExistence(timeout: 15))
         XCTAssertTrue(element(containing: "22 Aralık 2026, Salı").waitForExistence(timeout: 15))
         reveal(element(containing: "32,3 ünite"))
 
@@ -96,6 +142,7 @@ final class DailyScreenUITests: XCTestCase {
         XCTAssertTrue(confirmed.label.contains("Ayrı doz olarak onaylandı"))
         confirmed.tap()
         reveal(app.buttons["Onayı geri al"]).tap()
+        XCTAssertTrue(app.buttons["Kapat"].waitForNonExistence(timeout: 15))
         XCTAssertTrue(element(containing: "22 Aralık 2026, Salı").waitForExistence(timeout: 15))
         reveal(element(containing: "30,3 ünite"))
     }

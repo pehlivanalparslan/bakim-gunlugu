@@ -1,0 +1,321 @@
+import Foundation
+import Observation
+
+public enum DayState: Sendable {
+    case loading
+    case failed(String)
+    case loaded(DayView)
+    /// Kişisel günlüğün oturumu yok; şifre istenir.
+    case signedOut
+}
+
+/// Kişisel günlüğün bağlantısının saklandığı yer.
+@MainActor
+public protocol DiaryStore {
+    func load() -> DiaryLogin?
+    func save(_ login: DiaryLogin) throws
+    func delete() throws
+}
+
+/// Örnek günlük veya bağlanılan kişisel günlük.
+@MainActor @Observable
+public final class DayModel {
+    /// Yoksa örnek kiptir.
+    public private(set) var login: DiaryLogin?
+    public private(set) var state = DayState.loading
+    /// Bağlanma formu açık.
+    public private(set) var connecting = false
+    /// Açık kayıt formu. Oturum kapansa da yazılanlar durur.
+    public private(set) var draft: EntryDraft?
+    /// Form gönderiliyor.
+    public private(set) var busy = false
+    /// Açık formun hatası.
+    public private(set) var message: String?
+
+    private var savedId: String?
+    private var deleted = false
+    private var requested = "today"
+    private var fetchedAt = Date.distantPast
+    private var fetching = false
+    private(set) var task: Task<Void, Never>?
+    private var diary: any Diary
+    private let sample: any Diary
+    private let store: any DiaryStore
+    private let makeDiary: (DiaryLogin) -> any Diary
+    private let clock: () -> Date
+
+    public init(store: any DiaryStore, sample: any Diary, makeDiary: @escaping (DiaryLogin) -> any Diary = { $0.makeDiary() },
+                clock: @escaping () -> Date = { .now }) {
+        self.store = store
+        self.sample = sample
+        self.makeDiary = makeDiary
+        self.clock = clock
+        let saved = store.load()
+        login = saved
+        diary = saved.map(makeDiary) ?? sample
+    }
+
+    public var personal: Bool { login != nil }
+
+    public var view: DayView? { if case .loaded(let view) = state { view } else { nil } }
+
+    public var signedOut: Bool { if case .signedOut = state { true } else { false } }
+
+    /// Son kaydetme veya silmenin sonucu.
+    public var notice: String? {
+        deleted ? "Kayıt silindi." : view?.events.first { $0.id == savedId }.map(savedText)
+    }
+
+    // MARK: Gün
+
+    /// Yeni gün istenince eski veri hemen kaldırılır; yanlış tarih altında görünmez.
+    public func load(_ day: String) {
+        clearNotice()
+        show(day)
+    }
+
+    public func retry() { show(requested) }
+
+    private func show(_ day: String) {
+        requested = day
+        state = .loading
+        fetch()
+    }
+
+    /// Gerçek saatte açık kalan ekran eski değeri yeni gibi göstermesin diye bir dakikadan eski günü yerinde yeniler.
+    /// Yenilenemezse hata gösterilir; hata ekranı da böyle kendiliğinden düzelir.
+    public func refresh() {
+        guard personal, !fetching, !busy, draft == nil, abs(clock().timeIntervalSince(fetchedAt)) >= 60 else { return }
+        switch state {
+        case .loaded, .failed: fetch()
+        case .loading, .signedOut: break
+        }
+    }
+
+    private func fetch() {
+        let day = requested
+        fetchedAt = clock()
+        task?.cancel()
+        fetching = true
+        task = Task {
+            do {
+                let view = try await ask { try await $0.day(day) }
+                try Task.checkCancellation()
+                state = .loaded(view)
+            } catch let error as DiaryError {
+                guard !Task.isCancelled else { return }
+                if !handleSignedOut(error) { state = .failed(error.message) }
+            } catch { return }
+            fetching = false
+        }
+    }
+
+    private func stopFetching() {
+        task?.cancel()
+        fetching = false
+    }
+
+    /// Oturum kapandıysa ve şifre saklıysa bir kez yeniden giriş yapıp isteği yineler.
+    func ask<Value: Sendable>(_ action: @Sendable (any Diary) async throws -> Value) async throws -> Value {
+        let current = diary, password = login?.password
+        do {
+            return try await action(current)
+        } catch let error as DiaryError {
+            guard error.problem == .signedOut, let password else { throw error }
+            // Bu sırada çıkış yapıldıysa yeniden giriş yapılmaz.
+            try Task.checkCancellation()
+            try await current.signIn(password: password)
+            return try await action(current)
+        }
+    }
+
+    /// Kayıt aktarma gibi günlük ekranı dışındaki istekler. Oturum kapandıysa giriş istenir ve hata yine fırlatılır.
+    public func request<Value: Sendable>(_ action: @Sendable (any Diary) async throws -> Value) async throws -> Value {
+        do {
+            return try await ask(action)
+        } catch let error as DiaryError {
+            if !Task.isCancelled { _ = handleSignedOut(error) }
+            throw error
+        }
+    }
+
+    // MARK: Bağlantı
+
+    /// Hata giriş gerektiriyorsa giriş formuna geçer.
+    private func handleSignedOut(_ error: DiaryError) -> Bool {
+        if error.problem == .other { return false }
+        // Yanlış şifre yeniden denenirse sunucu girişi kilitler.
+        if error.problem == .wrongPassword { forgetPassword() }
+        stopFetching()
+        state = .signedOut
+        message = error.message
+        return true
+    }
+
+    private func forgetPassword() {
+        guard login?.password != nil else { return }
+        login?.password = nil
+        guard let login else { return }
+        // Üzerine yazılamazsa şifre telefonda kalmasın diye kayıt silinir.
+        do { try store.save(login) } catch { try? store.delete() }
+    }
+
+    public func openConnect() {
+        message = nil
+        connecting = true
+    }
+
+    public func closeConnect() {
+        if !busy { connecting = false }
+    }
+
+    public func connect(address: String, code: String, password: String, keep: Bool) async {
+        await submit {
+            try await signIn(DiaryLogin(address: address, code: code, password: keep ? password : nil), password)
+        }
+    }
+
+    public func signIn(password: String, keep: Bool) async {
+        guard var login else { return }
+        login.password = keep ? password : nil
+        await submit { [login] in try await signIn(login, password) }
+    }
+
+    /// Giriş önce sunucuda denenir; yalnız kabul edilirse saklanır.
+    private func signIn(_ newLogin: DiaryLogin, _ password: String) async throws {
+        let candidate = makeDiary(newLogin)
+        try await candidate.signIn(password: password)
+        do { try store.save(newLogin) } catch {
+            throw DiaryError("Bağlantı bu telefona kaydedilemedi. Yeniden deneyin.")
+        }
+        login = newLogin
+        diary = candidate
+        connecting = false
+        retry()
+    }
+
+    public func signOut() {
+        guard personal, !busy else { return }
+        forgetPassword()
+        stopFetching()
+        clearNotice()
+        message = nil
+        state = .signedOut
+        endSession()
+    }
+
+    /// Sunucuya ulaşılamazsa oturum orada 30 dakikada kapanır; telefon çerezi her durumda unutur.
+    private func endSession() { Task { [diary] in try? await diary.signOut() } }
+
+    /// Adresi, kodu ve şifreyi siler; örnek kipe döner. Silinemezse hata fırlatır ve bağlantı kalır.
+    public func disconnect() throws {
+        guard !busy else { return }
+        try store.delete()
+        stopFetching()
+        endSession()
+        login = nil
+        diary = sample
+        draft = nil
+        message = nil
+        load("today")
+    }
+
+    // MARK: Kayıt
+
+    /// Örnek kipte saat sabittir.
+    public var now: Date { personal ? clock() : view.map { date($0.now) } ?? clock() }
+
+    /// Örnek kipte saat sunucudan geldiği için gün yüklenmiş olmalı.
+    public var canAdd: Bool { personal ? !signedOut : view != nil }
+
+    /// `today` doğruysa ekranda başka gün açık olsa da bugüne eklenir.
+    public func add(today: Bool) {
+        guard canAdd, !busy else { return }
+        openDraft(EntryDraft(day: today ? turkeyDay(now) : view?.day ?? turkeyDay(now), now: now))
+    }
+
+    public func edit(_ event: CareEvent) {
+        guard event.editable == true, !busy else { return }
+        openDraft(EntryDraft(event))
+    }
+
+    private func openDraft(_ new: EntryDraft) {
+        clearNotice()
+        message = nil
+        draft = new
+    }
+
+    public func change(_ next: EntryDraft) {
+        guard !busy, draft?.id == next.id, draft != next else { return }
+        message = nil
+        draft = next
+    }
+
+    /// Sonucu doğrulanamayan kayıt sunucuya ulaşmış olabilir; gün yeniden okunur.
+    public func closeDraft() {
+        guard !busy, draft != nil else { return }
+        draft = nil
+        if !signedOut { retry() }
+    }
+
+    /// Kaydedildiyse doğru döner.
+    @discardableResult
+    public func save() async -> Bool {
+        guard let draft else { return false }
+        return await submit {
+            let entry = try draft.entry(now: now), today = turkeyDay(now)
+            try await ask { try await $0.saveEntry(id: draft.id, entry) }
+            self.draft = nil
+            savedId = draft.id
+            show(draft.date == today ? "today" : draft.date)
+        }
+    }
+
+    /// Silindiyse doğru döner.
+    @discardableResult
+    public func delete() async -> Bool {
+        guard let draft, draft.editing else { return false }
+        return await submit {
+            try await ask { try await $0.deleteEntry(id: draft.id) }
+            self.draft = nil
+            deleted = true
+            retry()
+        }
+    }
+
+    @discardableResult
+    private func submit(_ work: () async throws -> Void) async -> Bool {
+        guard !busy else { return false }
+        busy = true
+        message = nil
+        defer { busy = false }
+        do {
+            try await work()
+            return true
+        } catch let error as InvalidEntry {
+            message = error.message
+        } catch let error as DiaryError {
+            // Bağlanma formundaki yanlış şifre formu kapatmaz.
+            if connecting || !handleSignedOut(error) { message = error.message }
+        } catch {}
+        return false
+    }
+
+    private func clearNotice() {
+        savedId = nil
+        deleted = false
+    }
+
+    /// Başarılıysa gün yeniden yüklenir; toplam yalnız arka uçta hesaplanır.
+    public func setSeparate(_ id: String, _ choice: SeparateChoice) async -> Bool {
+        do {
+            try await ask { try await $0.setSeparate(id: id, otherId: choice.otherId, separate: choice.separate) }
+        } catch {
+            if let error = error as? DiaryError { _ = handleSignedOut(error) }
+            return false
+        }
+        clearNotice()
+        retry()
+        return true
+    }
+}

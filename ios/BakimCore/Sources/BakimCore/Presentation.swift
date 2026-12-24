@@ -18,8 +18,15 @@ private func local(_ date: Date) -> DateComponents {
 
 private func dayDate(_ day: String) -> Date { date("\(day)T00:00:00Z") }
 
-public func formatTime(_ iso: String) -> String {
-    let c = local(date(iso))
+public func formatTime(_ iso: String) -> String { turkeyTime(date(iso)) }
+
+/// Anın Türkiye'deki günü (YYYY-AA-GG) ve saati (SS:DD).
+public func turkeyDay(_ date: Date) -> String {
+    String(ISO8601DateFormatter().string(from: date.addingTimeInterval(turkeyOffset)).prefix(10))
+}
+
+public func turkeyTime(_ date: Date) -> String {
+    let c = local(date)
     return String(format: "%02d:%02d", c.hour!, c.minute!)
 }
 
@@ -41,6 +48,13 @@ public func formatDay(_ day: String) -> String {
     return "\(c.day!) \(months[c.month! - 1]) \(c.year!), \(weekdays[c.weekday! - 1])"
 }
 
+/// Gün başlığı: yakın günler adıyla, diğerleri haftanın günüyle.
+public func dayTitle(_ day: String, today: String) -> String {
+    if day == today { return "Bugün" }
+    if day == addDays(today, -1) { return "Dün" }
+    return weekdays[utc.component(.weekday, from: dayDate(day)) - 1]
+}
+
 public func addDays(_ day: String, _ delta: Int) -> String {
     let next = dayDate(day).addingTimeInterval(Double(delta) * 86_400)
     return String(ISO8601DateFormatter().string(from: next).prefix(10))
@@ -57,6 +71,9 @@ public func dayFraction(_ iso: String) -> Double {
 public func formatAge(_ minutes: Int) -> String {
     minutes < 60 ? "\(minutes) dakika önce" : "\(minutes / 60) saat \(minutes % 60) dakika önce"
 }
+
+/// "22 dakikadır", "1 saat 5 dakikadır".
+public func formatDuration(_ minutes: Int) -> String { formatAge(minutes).replacingOccurrences(of: " önce", with: "dır") }
 
 public func formatNumber(_ n: Double) -> String {
     let rounded = (n * 1000).rounded() / 1000
@@ -135,6 +152,14 @@ private func describe(_ e: CareEvent) -> Row {
     }
 }
 
+/// Kaydetme sonrası gösterilen cümle; kaydın sunucuda durduğu gibi.
+public func savedText(_ e: CareEvent) -> String {
+    let row = describe(e)
+    return "Kaydedildi: \(formatDateTime(e.effectiveAt)), \(row.title), \(row.value)."
+        + (e.possibleDuplicateOf != nil
+            ? " Başka bir dozun kopyası olabileceği için toplama katılmadı. Ayrı bir dozsa listeden kaydı açıp onaylayın." : "")
+}
+
 public func detailFields(_ e: CareEvent) -> [(label: String, value: String)] {
     let timeLabel = e.type == "insulin" ? "Uygulama zamanı" : e.type == "meal" ? "Tüketim zamanı" : "Ölçüm zamanı"
     var fields: [(String, String)] = [
@@ -202,13 +227,18 @@ public func separateChoice(_ e: CareEvent, in events: [CareEvent]) -> SeparateCh
 }
 
 public enum Filter: String, CaseIterable, Sendable {
-    case all = "Tümü", glucose = "Glukoz", meal = "Öğün", insulin = "İnsülin"
+    case all = "Tümü", glucose = "Şeker", meal = "Öğün", insulin = "İnsülin"
 }
 
 /// Zaman çizelgesi satırı: tek kayıt ya da bir saatin sensör ölçümleri.
 public struct Item: Identifiable, Sendable {
     public let id: String
     public let events: [CareEvent]
+
+    public init(id: String, events: [CareEvent]) {
+        self.id = id
+        self.events = events
+    }
 
     public var row: Row {
         let first = events[0]
@@ -235,5 +265,93 @@ public func toItems(_ events: [CareEvent], _ filter: Filter) -> [Item] {
     return (others + groups).sorted {
         let a = date($0.events[0].effectiveAt), b = date($1.events[0].effectiveAt)
         return a == b ? $0.id < $1.id : a > b
+    }
+}
+
+/// Listenin sonunda açılıp kapanan gruplara toplanan kayıtlar: saatlik sensör ölçümleri ve bazal dilimleri.
+public struct FoldedItems: Sendable {
+    public let items: [Item]
+    public let sensor: [Item]
+    public let basal: [Item]
+
+    public init(_ all: [Item]) {
+        sensor = all.filter { $0.events[0].type == "sensor" }
+        basal = all.filter { $0.events[0].delivery == "basal" }
+        items = all.filter { $0.events[0].type != "sensor" && $0.events[0].delivery != "basal" }
+    }
+
+    /// Örnek: "167 ölçüm" ve "72–212".
+    public var sensorCount: Int { sensor.reduce(0) { $0 + $1.events.count } }
+    public var sensorRange: String {
+        let values = sensor.flatMap(\.events).compactMap(\.value)
+        guard let low = values.min(), let high = values.max() else { return "bilinmiyor" }
+        return "\(low)–\(high)"
+    }
+
+    public var basalNote: String {
+        let unknown = basal.filter { $0.events[0].countedUnits == nil }.count
+        return "\(basal.count) dilim" + (unknown > 0 ? ", \(unknown) dilim toplama katılmadı" : "")
+    }
+}
+
+/// Listede tek bakışta okunan kısa biçim. Sesli okuma `Row.spoken` ile tam metni verir.
+public struct ShortRow: Sendable {
+    public let title: String
+    public let value: String
+    /// Değerin altındaki satırlar.
+    public let notes: [String]
+    /// Toplama katılmayan doz soluk yazılır; ayrıca metinle de belirtilir.
+    public let counted: Bool
+}
+
+/// Lejantta ve listede kullanılan "?" bilinmeyen miktardır; sıfır yazılmaz.
+public func mealAmount(_ e: CareEvent) -> String { e.consumedCarbsG.map { "\(formatNumber($0)) g" } ?? "? g" }
+
+public func shortRow(_ e: CareEvent) -> ShortRow {
+    let time = e.carriedOver == true ? formatDateTime(e.effectiveAt) : formatTime(e.effectiveAt)
+    switch e.type {
+    case "meal":
+        return ShortRow(title: e.name ?? "Öğün", value: mealAmount(e),
+                        notes: ["\(time) · Öğün"] + (e.consumedCarbsG == nil ? ["Karbonhidrat bilinmiyor"] : []), counted: true)
+    case "sensor", "fingerstick":
+        return ShortRow(title: e.type == "sensor" ? "Sensör" : "Parmak ucu", value: e.value.map(String.init) ?? "?",
+                        notes: ["\(time) · mg/dL"], counted: true)
+    default:
+        let state = e.verification == "conflict" ? "Çelişkili kayıt"
+            : e.possibleDuplicateOf != nil ? "Olası kopya"
+            : e.status == "completed" ? "Verildi" : e.status == "started" ? "Teyit bekliyor" : statuses[e.status ?? ""] ?? ""
+        // Uygulanmış sayılan kayıtta istenen miktar, verilen miktar gibi gösterilmez.
+        let asked = ["recommended", "started", "cancelled"].contains(e.status) ? e.requestedUnits : nil
+        let units = e.countedUnits ?? (e.verification == "conflict" ? nil : e.deliveredUnits ?? asked)
+        var notes = ["\(time) · \(state)"]
+        if e.separateFrom != nil { notes.append("Ayrı doz olarak onaylandı") }
+        if e.splitEstimate == true { notes.append("Bu güne düşen tahmini pay") }
+        if let requested = e.requestedUnits, requested != units { notes.append("\(formatUnits(requested)) istendi") }
+        if e.delivery == "basal", let rate = e.rateUnitsPerHour { notes.append("Hız \(formatNumber(rate)) ünite/saat") }
+        if e.countedUnits == nil { notes.append("Toplama katılmadı") }
+        return ShortRow(title: insulinTitle(e), value: units.map { formatUnits($0) } ?? "? ünite",
+                        notes: notes, counted: e.countedUnits != nil)
+    }
+}
+
+/// Grafiğin altındaki doz şeridinde gösterilecek kayıt mı? Öneri ve iptal gösterilmez.
+public func inDoseLane(_ e: CareEvent) -> Bool {
+    e.type == "insulin" && e.delivery != "basal" && e.status != "recommended" && e.status != "cancelled"
+}
+
+/// Olası kopya ekranı: iki kayıt, aralarındaki süre ve onayın toplama etkisi.
+public struct DosePair: Sendable {
+    public let first: CareEvent
+    public let second: CareEvent
+    public let distance: String
+
+    /// Eşi bu günün listesinde olmayan kayıtta nil döner.
+    public init?(_ e: CareEvent, in events: [CareEvent]) {
+        guard let otherId = e.possibleDuplicateOf ?? e.separateFrom,
+              let other = events.first(where: { $0.id == otherId }) else { return nil }
+        let pair = [e, other].sorted { date($0.effectiveAt) < date($1.effectiveAt) }
+        (first, second) = (pair[0], pair[1])
+        let minutes = ageMinutes(first.effectiveAt, now: second.effectiveAt)
+        distance = (minutes == 0 ? "Aynı dakikada" : "\(minutes) dakika arayla") + ", " + formatDateTime(first.effectiveAt).dropLast(6)
     }
 }

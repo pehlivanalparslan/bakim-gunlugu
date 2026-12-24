@@ -73,7 +73,7 @@ fun CareScreen(model: CareViewModel) {
     val signedOut = model.day.state is DayState.SignedOut
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Süreler zamanla değişir; ekran görünürken dakikada bir yenilenir. Oturum kapalıyken istek gönderilmez.
-    LaunchedEffect(lifecycle, model.day.diary, signedOut, model.formOpen) {
+    LaunchedEffect(lifecycle, model.address, signedOut, model.formOpen) {
         if (!signedOut && !model.formOpen) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 model.load()

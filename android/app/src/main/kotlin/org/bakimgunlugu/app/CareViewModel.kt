@@ -15,7 +15,6 @@ import org.bakimgunlugu.core.CareKind
 import org.bakimgunlugu.core.CareRecord
 import org.bakimgunlugu.core.CareView
 import org.bakimgunlugu.core.CheckDraft
-import org.bakimgunlugu.core.Diary
 import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DiaryProblem
 import org.bakimgunlugu.core.InvalidEntry
@@ -23,19 +22,23 @@ import org.bakimgunlugu.core.instantOf
 
 /** Bakım bölümü. Günlükle aynı bağlantıyı ve oturumu kullanır ([day]). */
 class CareViewModel(val day: DayViewModel, private val clock: () -> Instant = Instant::now) : ViewModel() {
-    private var loaded by mutableStateOf<Pair<Diary, CareView>?>(null)
+    /** Bağlanılan günlüğün adresi; örnek kipte null. Yeniden girişte aynı kalır. */
+    val address get() = day.login?.address
+    private var loaded by mutableStateOf<Pair<String?, CareView>?>(null)
     /** Başka bağlantıdan (örnek veya kişisel) okunan veri gösterilmez. */
-    val view get() = loaded?.takeIf { it.first === day.diary }?.second
+    val view get() = loaded?.takeIf { it.first == address }?.second
     var failure by mutableStateOf<String?>(null)
         private set
     private var job: Job? = null
 
-    var draft by mutableStateOf<CareDraft?>(null)
-        private set
-    var card by mutableStateOf<CardDraft?>(null)
-        private set
-    var check by mutableStateOf<CheckDraft?>(null)
-        private set
+    /** Formun açıldığı günlük. Bağlantı kaldırılırsa kişisel kayıt örnek sunucuya gitmesin diye form da kapanır. */
+    private var formAddress by mutableStateOf<String?>(null)
+    private var openDraft by mutableStateOf<CareDraft?>(null)
+    private var openCard by mutableStateOf<CardDraft?>(null)
+    private var openCheck by mutableStateOf<CheckDraft?>(null)
+    val draft get() = openDraft.takeIf { formAddress == address }
+    val card get() = openCard.takeIf { formAddress == address }
+    val check get() = openCheck.takeIf { formAddress == address }
     /** Egzersiz kontrolünün yanıtı; değerler değişince kalkar. */
     var advice by mutableStateOf<CareAdvice?>(null)
         private set
@@ -50,7 +53,7 @@ class CareViewModel(val day: DayViewModel, private val clock: () -> Instant = In
 
     fun load() {
         job?.cancel()
-        val source = day.diary
+        val source = address
         job = viewModelScope.launch {
             try {
                 loaded = source to day.request { it.care() }
@@ -63,27 +66,28 @@ class CareViewModel(val day: DayViewModel, private val clock: () -> Instant = In
 
     private fun now() = if (day.personal) clock() else instantOf(checkNotNull(view).now)
 
-    fun add(kind: CareKind, item: String? = null, test: String = "hba1c") = open { draft = CareDraft.new(kind, it, now(), item, test) }
+    fun add(kind: CareKind, item: String? = null, test: String = "hba1c") = open { openDraft = CareDraft.new(kind, it, now(), item, test) }
     /** Örnek kayıt düzeltilemez; onun yerine yeni kayıt açılır. */
     fun edit(id: String?, otherwise: () -> Unit) {
         val record = view?.records?.firstOrNull { it.id == id && it.editable == true }
         if (record == null) otherwise() else edit(record)
     }
-    fun edit(record: CareRecord) = open { draft = CareDraft.of(record, it) }
-    fun editCard() = open { card = CardDraft.of(it.card.card) }
-    fun openCheck() = open { check = CheckDraft() }
+    fun edit(record: CareRecord) = open { openDraft = CareDraft.of(record, it) }
+    fun editCard() = open { openCard = CardDraft.of(it.card.card) }
+    fun openCheck() = open { openCheck = CheckDraft() }
 
     private fun open(form: (CareView) -> Unit) {
         val view = view ?: return
         message = null
         notice = null
-        advice = null
+        clear()
+        formAddress = address
         form(view)
     }
 
-    fun change(next: CareDraft) { if (!busy) { message = null; draft = next } }
-    fun change(next: CardDraft) { if (!busy) { message = null; card = next } }
-    fun change(next: CheckDraft) { if (!busy) { message = null; advice = null; check = next } }
+    fun change(next: CareDraft) { if (!busy) { message = null; openDraft = next } }
+    fun change(next: CardDraft) { if (!busy) { message = null; openCard = next } }
+    fun change(next: CheckDraft) { if (!busy) { message = null; advice = null; openCheck = next } }
 
     fun close() {
         if (busy) return
@@ -92,9 +96,9 @@ class CareViewModel(val day: DayViewModel, private val clock: () -> Instant = In
     }
 
     private fun clear() {
-        draft = null
-        card = null
-        check = null
+        openDraft = null
+        openCard = null
+        openCheck = null
         advice = null
     }
 

@@ -1,0 +1,148 @@
+import Foundation
+import Observation
+
+/// Kişisel günlüğe gönderilen ölçümler (PUT /glucose).
+public struct GlucoseUpload: Encodable, Equatable, Sendable {
+    public struct Item: Encodable, Equatable, Sendable {
+        let at: String
+        let mgDl: Int
+    }
+
+    /// Sunucu bir istekte en çok bu kadar ölçüm alır.
+    static let limit = 2000
+    /// Sunucunun kabul ettiği değerler; dışındakiler sensör hatasıdır.
+    static let accepted = 20...600
+
+    public let source: String
+    public let readings: [Item]
+
+    init(source: String, _ readings: some Sequence<GlucoseReading>) {
+        self.source = source
+        // Aynı ölçüm iki telefondan gelse de bir kez saklansın diye zaman tam saniyeye indirilir.
+        self.readings = readings.map {
+            Item(at: Date(timeIntervalSince1970: $0.time.timeIntervalSince1970.rounded(.down)).formatted(.iso8601), mgDl: $0.mgdl)
+        }
+    }
+}
+
+/// Kullanıcının kaydetme seçimi ve aktarımın nerede kaldığı. Kaynağın girişiyle birlikte saklanır.
+public struct ExportState: Codable, Equatable, Sendable {
+    public var on = false
+    /// Nightscout'taki eski ölçümler gönderildi.
+    public var historySent = false
+    /// İnsülin kayıtlarının günlüğe aktarıldığı son an.
+    public var insulinSentTo: Date?
+
+    public init() {}
+}
+
+/// Canlı ölçümleri, pompa ve Loop kayıtlarını kişisel günlüğe aktarır; yalnız kişi açtıysa ve uygulama açıkken.
+/// Sunucuya ulaşılamazsa sonraki okumada yeniden dener; kaynak son saatleri yeniden verdiği için kısa kopmalarda
+/// kayıt kaybolmaz.
+@MainActor @Observable
+public final class DiaryExport {
+    /// Saklanan durumu değiştirir. Bu arada kaynak değiştiyse hiçbir şey yapmamalıdır.
+    public typealias Update = ((inout ExportState) -> Void) -> Void
+
+    private static let day: TimeInterval = 86_400
+    private static let historyDays = 90
+    private static let needsSignIn = "Kaydedilemiyor. Günlük sekmesinden giriş yapın."
+
+    private let diary: DayModel
+    private var problem: String?
+    private var insulinError: String?
+    private var sentAt: Date?
+    private var source: (any GlucoseSource)?
+    private var sent: Set<GlucoseReading> = []
+
+    public init(diary: DayModel) { self.diary = diary }
+
+    /// Kişisel günlük bağlı değilse kaydedilecek yer yoktur.
+    public var possible: Bool { diary.personal }
+
+    public func isOn(_ state: ExportState) -> Bool { possible && state.on }
+
+    public func status(_ state: ExportState) -> String {
+        if !possible { return "Raporlar için gerekir. Önce Günlük sekmesinden kişisel günlüğe bağlanın." }
+        if !state.on { return "Raporlar bu kayıtlardan çıkar. Yalnız ölçümler günlüğün sahibine aitse açın." }
+        if let problem { return problem }
+        guard let sentAt else { return "Açık. Yeni ölçüm gelince kaydedilir." }
+        return "Son kayıt \(formatClock(sentAt)). Uygulama açıkken kaydeder; günde en az iki kez ev ağındayken açın."
+    }
+
+    /// Ölçümler kaydedilirken insülin takılabilir; ayrı gösterilir.
+    public func insulinProblem(_ state: ExportState) -> String? { isOn(state) ? insulinError : nil }
+
+    public func sendGlucose(_ latest: [GlucoseReading], from current: any GlucoseSource, _ login: SourceLogin,
+                            _ state: ExportState, update: Update) async {
+        if current !== source {
+            source = current
+            sent = []
+            sentAt = nil
+        }
+        problem = nil
+        guard isOn(state), !latest.isEmpty else { return }
+        if diary.signedOut {
+            problem = Self.needsSignIn
+            return
+        }
+        do {
+            // Nightscout eski kayıtları da tutar; ilk açılışta üç aylık rapor hemen dolsun.
+            let history = login.vendor == .nightscout && !state.historySent
+            let all = (history ? try await current.readings(minutes: Self.historyDays * 1440) : latest)
+                .filter { GlucoseUpload.accepted.contains($0.mgdl) }
+            let name = String([login.vendor.title, login.person].compactMap { $0 }.joined(separator: " · ").prefix(50))
+            let new = all.filter { !sent.contains($0) }
+            for start in stride(from: 0, to: new.count, by: GlucoseUpload.limit) {
+                try Task.checkCancellation()
+                let part = GlucoseUpload(source: name, new[start..<min(start + GlucoseUpload.limit, new.count)])
+                try await diary.request { try await $0.saveGlucose(part) }
+            }
+            try Task.checkCancellation()
+            sent = Set(all)
+            sentAt = all.last?.time
+            if history { update { $0.historySent = true } }
+        } catch let error as DiaryError where !Task.isCancelled {
+            problem = error.problem == .other ? error.message : Self.needsSignIn
+        } catch is SourceError where !Task.isCancelled {
+            problem = "Eski ölçümler \(login.vendor.title) kaynağından alınamadı; yeniden denenecek."
+        } catch {}
+    }
+
+    /// Önce son 24 saat gönderilir, sonra son aktarımdan beri açık kalan günler (ilk seferde üç ay) gün gün tamamlanır.
+    /// Yarıda kalırsa kaldığı günden sürer.
+    public func sendInsulin(_ latest: InsulinLog, from current: any InsulinSource, _ login: SourceLogin,
+                            _ state: ExportState, update: Update) async {
+        insulinError = nil
+        // Oturum kapalıysa ölçümlerin durumu zaten giriş ister.
+        guard isOn(state), !diary.signedOut else { return }
+        let name = login.vendor.title
+        guard let events = latest.forDiary(name) else {
+            insulinError = "İnsülin kaydedilemiyor: \(name) bazı kayıtları eksik gönderdi."
+            return
+        }
+        do {
+            try await diary.request { try await $0.savePumpEvents(events) }
+            let oldest = latest.to.addingTimeInterval(-Double(Self.historyDays) * Self.day)
+            var from = max(state.insulinSentTo ?? oldest, oldest)
+            while from < latest.from {
+                try Task.checkCancellation()
+                let to = min(from.addingTimeInterval(Self.day), latest.from)
+                // Eksik okunan eski gün atlanır; bir bozuk kayıt sonraki günleri engellemesin.
+                if let events = try await current.insulin(from: from, to: to).forDiary(name) {
+                    try Task.checkCancellation()
+                    try await diary.request { try await $0.savePumpEvents(events) }
+                }
+                try Task.checkCancellation()
+                update { $0.insulinSentTo = to }
+                from = to
+            }
+            try Task.checkCancellation()
+            update { $0.insulinSentTo = latest.to }
+        } catch let error as DiaryError where !Task.isCancelled {
+            insulinError = error.problem == .other ? "İnsülin: \(error.message)" : nil
+        } catch is SourceError where !Task.isCancelled {
+            insulinError = "Eski insülin kayıtları \(name) kaynağından alınamadı; yeniden denenecek."
+        } catch {}
+    }
+}

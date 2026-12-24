@@ -2,207 +2,384 @@ import BakimCore
 import SwiftUI
 
 struct DailyScreen: View {
-    @State private var model = DayModel()
+    let model: DayModel
     @State private var filter = Filter.all
     @State private var open: Item?
+    /// Ayrıntı ekranı kapanınca düzeltme formu açılır; iki ekran üst üste açılamaz.
+    @State private var editing: CareEvent?
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var advising = false
+    @State private var sensorOpen = false
+    @State private var basalOpen = false
 
     var body: some View {
-        NavigationStack {
-            Group {
-                switch model.state {
-                case .loading:
-                    ProgressView("Yükleniyor…")
-                case .failed:
-                    ContentUnavailableView {
-                        Label("Veri alınamadı", systemImage: "wifi.exclamationmark")
-                    } description: {
-                        Text("Bu, kayıt olmadığı anlamına gelmez. Arka ucun çalıştığını kontrol edin.")
-                    } actions: {
-                        Button("Yeniden dene") { model.retry() }
-                        Button("Bugüne dön") { model.load("today") }
-                    }
-                case .loaded(let view):
-                    day(view)
-                }
+        // Group olsaydı içerik değişince .task yeniden çalışır ve gün baştan yüklenirdi.
+        ZStack {
+            switch model.state {
+            case .loading:
+                ProgressView("Yükleniyor…").frame(maxWidth: .infinity, maxHeight: .infinity).background(Palette.background)
+            case .failed(let message):
+                failed(message)
+            case .loaded(let view):
+                day(view)
+            case .signedOut:
+                // Kayıt formu açıksa giriş orada istenir.
+                DiarySignIn(model: model)
             }
-            .navigationTitle("Bakım Günlüğü")
         }
-        .task { model.load("today") }
-        .sheet(item: $open) { item in
-            DetailSheet(item: item, events: loadedEvents) { await model.setSeparate($0, $1) }
+        .task(id: scenePhase == .active && open == nil) {
+            guard scenePhase == .active, open == nil else { return }
+            while !Task.isCancelled {
+                model.refresh()
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
+        .onChange(of: model.notice) {
+            if let notice = model.notice { AccessibilityNotification.Announcement(notice).post() }
+        }
+        .sheet(item: $open, onDismiss: {
+            if let event = editing { model.edit(event) }
+            editing = nil
+        }) { item in
+            DetailSheet(item: item, view: model.view, setSeparate: { await model.setSeparate($0, $1) }) {
+                editing = $0
+                open = nil
+            }
+        }
+        .sheet(isPresented: $advising, onDismiss: { if !model.signedOut { model.retry() } }) { NowScreen(day: model) }
+    }
+
+    private func failed(_ message: String) -> some View {
+        Page {
+            VStack(spacing: 16) {
+                Image(systemName: "wifi.exclamationmark").font(.system(size: 40)).foregroundStyle(Palette.textMuted)
+                    .accessibilityHidden(true)
+                Text("Veri alınamadı").type(.question).accessibilityAddTraits(.isHeader)
+                Text("Bu, kayıt olmadığı anlamına gelmez. \(message)")
+                    .type(.body).foregroundStyle(Palette.textMuted).multilineTextAlignment(.center)
+                Button("Yeniden dene") { model.retry() }.buttonStyle(PrimaryButtonStyle())
+                Button("Bugüne dön") { model.load("today") }.buttonStyle(SecondaryButtonStyle())
+                if model.personal { DisconnectButton(model: model) } else { connectButton }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 120)
         }
     }
 
-    private var loadedEvents: [CareEvent] {
-        if case .loaded(let view) = model.state { view.events } else { [] }
+    private var connectButton: some View {
+        Button("Kişisel günlüğe bağlan") { model.openConnect() }.buttonStyle(SecondaryButtonStyle())
     }
-
-    private func previousButton(_ view: DayView) -> some View {
-        Button("‹ Önceki gün") { model.load(addDays(view.day, -1)) }
-    }
-
-    private func nextButton(_ view: DayView) -> some View {
-        Button("Sonraki gün ›") {
-            let next = addDays(view.day, 1)
-            model.load(next == view.today ? "today" : next)
-        }
-        .disabled(view.day == view.today)
-    }
-
-    /// Sistem başlıkları İngilizce kuralla büyütür ("TEYITLI"); yazıldığı gibi gösterilir.
-    private func header(_ title: String) -> some View { Text(title).textCase(nil) }
 
     private func day(_ view: DayView) -> some View {
-        let isToday = view.day == view.today
-        let readings = view.events.filter(\.isGlucose)
-        let summary = view.summary
-        let lastBolus = view.events.first { $0.id == summary.lastBolusId }
-        let rows = toItems(view.events, filter)
-
-        return List {
-            Section {
-                Text("Sentetik örnek veri. Örnek saat: \(formatDateTime(view.now)) (Türkiye). Tedavi önerisi vermez.")
-                    .font(.footnote)
-                Text((isToday ? "Bugün · " : "") + formatDay(view.day)).font(.headline)
-                // Yazı büyüyünce kelimeler bölünmesin diye düğmeler alt alta geçer.
-                ViewThatFits(in: .horizontal) {
-                    HStack {
-                        previousButton(view).fixedSize()
-                        Spacer()
-                        nextButton(view).fixedSize()
+        Page {
+            VStack(alignment: .leading, spacing: 12) {
+                header(view)
+                Text(model.personal ? "Kişisel günlük, saat \(formatDateTime(view.now)) (Türkiye)."
+                    : "Örnek veri, örnek saat \(formatDateTime(view.now)) (Türkiye).")
+                    .type(TypeStyle(size: 13)).foregroundStyle(Palette.textMuted)
+                    .multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                if !model.personal { connectButton }
+                if let notice = model.notice {
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Image(systemName: "checkmark.circle").foregroundStyle(Palette.accent).accessibilityHidden(true)
+                        Text(notice).type(.body)
                     }
-                    VStack(alignment: .leading) {
-                        previousButton(view)
-                        nextButton(view)
-                    }
-                }
-                .buttonStyle(.bordered)
-            }
-
-            Section {
-                if let last = readings.last, let value = last.value {
-                    let age = ageMinutes(last.effectiveAt, now: view.now)
-                    VStack(alignment: .leading) {
-                        Text("\(value) mg/dL").font(.title.bold())
-                        Text("\(last.type == "sensor" ? "Sensör" : "Parmak ucu") · \(formatTime(last.effectiveAt))")
-                        Text(isToday ? formatAge(age) + (age > 15 ? " · Güncel değil" : "") : "Geçmiş ölçüm")
-                        Text(last.source.name)
-                    }
-                    .font(.footnote)
+                    .card()
                     .accessibilityElement(children: .combine)
-                } else {
-                    Text("Veri yok")
                 }
-            } header: {
-                header(isToday ? "Son glukoz" : "Günün son glukozu")
+                DayChart(view: view).card().id(view.day)
+                if view.day == view.today {
+                    Button("Şimdi ne yapmalı?") { advising = true }.buttonStyle(SecondaryButtonStyle())
+                }
+                InsulinTotal(view: view) { open = $0 }.card()
+                records(view).padding(.top, 16)
+                connection.padding(.top, 16)
             }
+            .padding(.horizontal, 12)
+            .padding(.top, 20)
+        }
+    }
 
-            Section {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(summary.total.map { formatUnits($0) } ?? "Veri yok").font(.title.bold())
-                    if summary.total != nil {
-                        Text((summary.gaps.isEmpty ? "Kaynaklarda bilinen eksik yok" : "Kısmi toplam")
-                            + (isToday ? " · \(formatTime(view.now)) itibarıyla" : ""))
-                    }
-                    if summary.estimated == true {
-                        Text("Toplamın bir kısmı gece yarısını aşan bazaldan süreye göre tahmin edildi")
-                    }
-                    Text("Bolus: \(formatUnits(summary.bolus))")
-                    Text("Mikrobolus: \(summary.microbolus.map { formatUnits($0) } ?? "kayıt yok")")
-                    Text("Bazal: \(formatUnits(summary.basal))")
-                    if let lastBolus {
-                        Text("Son teyitli bolus: \(formatTime(lastBolus.effectiveAt)), \(formatUnits(lastBolus.countedUnits)), \(lastBolus.source.name)")
-                    }
-                    ForEach(summary.gaps, id: \.code) { gap in
-                        Label("Eksik: \(gapText(gap))", systemImage: "exclamationmark.triangle")
-                    }
-                }
-                .font(.footnote)
-                .accessibilityElement(children: .combine)
-            } header: {
-                header("Teyitli insülin")
+    @ViewBuilder
+    private var connection: some View {
+        if let login = model.login {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Bilgisayarınız: \(login.address)").type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 8)
+                Button("Çıkış yap") { model.signOut() }.buttonStyle(SecondaryButtonStyle())
             }
+        }
+    }
 
-            Section {
-                GlucoseChart(readings: readings, day: view.day).id(view.day)
+    private func header(_ view: DayView) -> some View {
+        let title = dayTitle(view.day, today: view.today)
+        return HStack(spacing: 8) {
+            SquareButton(symbol: "chevron.left", label: "Önceki gün") { model.load(addDays(view.day, -1)) }
+            VStack(spacing: 0) {
+                Text(title).type(.title)
+                Text(formatDay(view.day)).type(.secondary).foregroundStyle(Palette.textMuted)
             }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(title), \(formatDay(view.day))")
+            .accessibilityAddTraits(.isHeader)
+            SquareButton(symbol: "chevron.right", label: "Sonraki gün") {
+                let next = addDays(view.day, 1)
+                model.load(next == view.today ? "today" : next)
+            }
+            .disabled(view.day == view.today)
+        }
+        .padding(.horizontal, 8)
+    }
 
-            Section {
-                Picker("Kayıt türü", selection: $filter) {
-                    ForEach(Filter.allCases, id: \.self) { Text($0.rawValue) }
-                }
-                .pickerStyle(.segmented)
-                if rows.isEmpty {
-                    Text("Bu gün ve filtre için kayıt yok. Kayıt olmaması, insülin verilmediği veya öğün yenmediği anlamına gelmez.")
-                        .font(.footnote)
-                }
-                ForEach(rows) { item in
-                    let row = item.row
-                    Button {
-                        open = item
-                    } label: {
-                        VStack(alignment: .leading) {
-                            Text("\(row.time) · \(row.title)").font(.subheadline.bold())
-                            Text(row.value)
-                            if let status = row.status { Text(status).font(.footnote).foregroundStyle(.secondary) }
-                            Text("Kaynak: \(row.source)").font(.footnote).foregroundStyle(.secondary)
-                        }
+    private func records(_ view: DayView) -> some View {
+        let folded = FoldedItems(toItems(view.events, filter))
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("Kayıtlar").type(.title).accessibilityAddTraits(.isHeader).padding(.horizontal, 8)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { chips }
+                VStack(spacing: 8) { chips }
+            }
+            if folded.items.isEmpty && folded.sensor.isEmpty && folded.basal.isEmpty {
+                Text("Bu gün ve filtre için kayıt yok. Kayıt olmaması, insülin verilmediği veya öğün yenmediği anlamına gelmez.")
+                    .type(.body).card()
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(folded.items) { item in
+                        let row = shortRow(item.events[0])
+                        recordButton(item, RecordRow(kind: kind(item.events[0]), title: row.title, notes: row.notes,
+                                                     value: row.value, muted: !row.counted))
                     }
-                    .foregroundStyle(.primary)
-                    .accessibilityLabel(row.spoken)
-                    .accessibilityHint("Kayıt ayrıntılarını açar")
+                    if !folded.sensor.isEmpty { sensorGroup(folded) }
+                    if !folded.basal.isEmpty { basalGroup(folded, total: view.summary.basal) }
                 }
-            } header: {
-                header("Zaman çizelgesi")
+                .rowCard()
+            }
+        }
+    }
+
+    private var chips: some View {
+        ForEach(Filter.allCases, id: \.self) { option in
+            let on = option == filter
+            Button { filter = option } label: {
+                Text(option.rawValue)
+                    .type(TypeStyle(size: 15, weight: .semibold))
+                    .fixedSize()
+                    .foregroundStyle(on ? Palette.background : Palette.text)
+                    .padding(.horizontal, 12)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(on ? Palette.text : Palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(on ? .isSelected : [])
+        }
+    }
+
+    private func kind(_ event: CareEvent) -> RecordKind {
+        switch event.type {
+        case "meal": .meal
+        case "insulin": .insulin
+        case "sensor": .sensor
+        default: .glucose
+        }
+    }
+
+    private func recordButton(_ item: Item, _ row: RecordRow) -> some View {
+        Button { open = item } label: { row }
+            .buttonStyle(.plain)
+            .accessibilityLabel(item.row.spoken)
+            .accessibilityHint("Kayıt ayrıntılarını açar")
+    }
+
+    @ViewBuilder
+    private func sensorGroup(_ folded: FoldedItems) -> some View {
+        Button { sensorOpen.toggle() } label: {
+            RecordRow(kind: .sensor, title: "Sensör ölçümleri", notes: ["\(folded.sensorCount) ölçüm, mg/dL"],
+                      value: folded.sensorRange, expanded: sensorOpen)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Sensör ölçümleri, \(folded.sensorCount) ölçüm, \(folded.sensorRange) mg/dL")
+        .accessibilityValue(sensorOpen ? "Açık" : "Kapalı")
+        if sensorOpen {
+            ForEach(folded.sensor) { item in
+                recordButton(item, RecordRow(kind: .sensor, title: item.row.time, notes: ["\(item.events.count) ölçüm"],
+                                             value: item.row.value))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func basalGroup(_ folded: FoldedItems, total: Double?) -> some View {
+        Button { basalOpen.toggle() } label: {
+            RecordRow(kind: .insulin, title: "Bazal", notes: [folded.basalNote], value: formatUnits(total), expanded: basalOpen)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Bazal dilimleri, \(folded.basalNote), \(formatUnits(total))")
+        .accessibilityValue(basalOpen ? "Açık" : "Kapalı")
+        if basalOpen {
+            ForEach(folded.basal) { item in
+                let row = shortRow(item.events[0])
+                recordButton(item, RecordRow(kind: .insulin, title: row.title, notes: row.notes, value: row.value, muted: !row.counted))
             }
         }
     }
 }
 
-private struct DetailSheet: View {
-    let item: Item
-    let events: [CareEvent]
-    let setSeparate: (String, SeparateChoice) async -> Bool
-    @Environment(\.dismiss) private var dismiss
-    @State private var saving = false
-    @State private var failed = false
+private struct DayChart: View {
+    let view: DayView
+    private static let turkey = TimeZone(secondsFromGMT: 3 * 3600)!
 
     var body: some View {
-        NavigationStack {
-            List {
-                ForEach(item.events) { event in
-                    if let choice = separateChoice(event, in: events) { separateSection(event.id, choice) }
-                    Section {
-                        ForEach(Array(detailFields(event).enumerated()), id: \.offset) { _, field in
-                            VStack(alignment: .leading) {
-                                Text(field.label).font(.footnote).foregroundStyle(.secondary)
-                                Text(field.value)
-                            }
-                            .accessibilityElement(children: .combine)
-                        }
-                    }
-                }
+        let start = date("\(view.day)T00:00:00+03:00")
+        let isToday = view.day == view.today
+        let points = view.events.filter(\.isGlucose).compactMap { event in
+            event.value.map {
+                GlucoseChart.Point(id: event.id, time: date(event.effectiveAt), value: $0, text: "\($0) mg/dL",
+                                   sensor: event.type == "sensor")
             }
-            .navigationTitle(item.row.title)
-            .toolbar { Button("Kapat") { dismiss() } }
+        }
+        let last = points.max { $0.time < $1.time }
+        GlucoseChart(title: "Şeker", idle: last.map { "Son \(formatClock($0.time, timeZone: Self.turkey)) · \($0.text)" } ?? "",
+                     points: points, lanes: view.events.compactMap(lane), marksLatest: isToday,
+                     start: start, end: isToday ? date(view.now) : start.addingTimeInterval(86_400), zone: Self.turkey)
+    }
+
+    private func lane(_ event: CareEvent) -> GlucoseChart.LaneMark? {
+        guard event.type == "meal" || inDoseLane(event), event.carriedOver != true else { return nil }
+        let isMeal = event.type == "meal", micro = event.delivery == "microbolus"
+        let units = event.countedUnits ?? event.deliveredUnits ?? event.requestedUnits
+        let dose = (units.map(formatNumber) ?? "") + (event.countedUnits == nil ? "?" : "")
+        return GlucoseChart.LaneMark(
+            id: event.id, time: date(event.effectiveAt), kind: isMeal ? .meal : micro ? .microbolus : .bolus,
+            label: isMeal ? mealAmount(event) : micro ? "" : dose,
+            filled: isMeal ? event.consumedCarbsG != nil : event.countedUnits != nil,
+            shifted: event.possibleDuplicateOf != nil, spoken: Item(id: event.id, events: [event]).row.spoken)
+    }
+}
+
+private struct InsulinTotal: View {
+    let view: DayView
+    let open: (Item) -> Void
+
+    private var summary: Summary { view.summary }
+
+    private var parts: [(name: String, units: Double?, missing: String, color: Color)] {
+        [("Bolus", summary.bolus, "bilinmiyor", Palette.insulin),
+         ("Mikrobolus", summary.microbolus, "kayıt yok", Palette.text),
+         ("Bazal", summary.basal, "bilinmiyor", Palette.insulinBasal)]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Teyitli insülin").sectionTitle()
+                total
+            }
+            if summary.total != nil {
+                bar
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 12) { legend }
+                    VStack(alignment: .leading, spacing: 8) { legend }
+                }
+                notes
+            }
+            warnings
         }
     }
 
-    private func separateSection(_ id: String, _ choice: SeparateChoice) -> some View {
-        Section {
-            Text(choice.text)
-            Button(choice.button) {
-                saving = true
-                failed = false
-                Task {
-                    if await setSeparate(id, choice) { dismiss() } else { failed = true }
-                    saving = false
+    private var total: some View {
+        let asOf = view.day == view.today ? ", \(formatTime(view.now)) itibarıyla" : ""
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if let total = summary.total {
+                Text(formatNumber(total)).type(.total).tracking(-1)
+                Text("ünite" + asOf).type(.body).foregroundStyle(Palette.textMuted)
+            } else {
+                Text("Veri yok").type(.question)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(summary.total.map { formatUnits($0) + asOf } ?? "Veri yok")
+    }
+
+    private var bar: some View {
+        GeometryReader { space in
+            let known = parts.filter { ($0.units ?? 0) > 0 }
+            let sum = known.reduce(0) { $0 + ($1.units ?? 0) }
+            let free = max(0, space.size.width - CGFloat(known.count) * 7 + 2)
+            HStack(spacing: 2) {
+                // Küçük pay da görünsün diye her parça en az 5 puntodur.
+                ForEach(known, id: \.name) { part in
+                    Rectangle().fill(part.color).frame(width: 5 + free * CGFloat((part.units ?? 0) / sum))
                 }
             }
-            .disabled(saving)
-            if failed {
-                Label("İşlem tamamlanamadı. Kapatıp günü yenileyin ve kaydın durumunu kontrol edin.",
-                      systemImage: "exclamationmark.triangle")
+        }
+        .frame(height: 14)
+        .clipShape(RoundedRectangle(cornerRadius: 5))
+        .accessibilityHidden(true)
+    }
+
+    private var legend: some View {
+        ForEach(parts, id: \.name) { part in
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    RoundedRectangle(cornerRadius: 3).fill(part.color).frame(width: 10, height: 10)
+                    Text(part.name).type(.secondary).foregroundStyle(Palette.textMuted).fixedSize()
+                }
+                Text(part.units.map(formatNumber) ?? part.missing).type(TypeStyle(size: 18, weight: .semibold)).fixedSize()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(part.name): \(part.units.map { formatUnits($0) } ?? part.missing)")
+        }
+    }
+
+    @ViewBuilder
+    private var notes: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let last = view.events.first(where: { $0.id == summary.lastBolusId }) {
+                Text("Son teyitli bolus: \(formatTime(last.effectiveAt)), \(formatUnits(last.countedUnits)), \(last.source.name)")
+            }
+            if summary.estimated == true {
+                Text("Toplamın bir kısmı gece yarısını aşan bazaldan süreye göre tahmin edildi")
+            }
+            if summary.gaps.isEmpty { Text("Kaynaklarda bilinen eksik yok") }
+        }
+        .type(.secondary).foregroundStyle(Palette.textMuted)
+    }
+
+    @ViewBuilder
+    private var warnings: some View {
+        let copy = summary.gaps.first { $0.code == "POSSIBLE_DUPLICATE" }
+        let others = summary.gaps.filter { $0.code != "POSSIBLE_DUPLICATE" }
+        if !others.isEmpty {
+            Notice {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Toplam kısmi, \(others.count) eksik var").fontWeight(.semibold)
+                    ForEach(others, id: \.code) { gap in Text("• " + gapText(gap)) }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        if let copy {
+            if let event = view.events.first(where: { $0.possibleDuplicateOf != nil }) {
+                Button { open(Item(id: event.id, events: [event])) } label: {
+                    Notice {
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading) {
+                                Text(gapText(copy)).fontWeight(.semibold)
+                                Text((copy.count == 1 && event.deliveredUnits != nil ? "\(formatUnits(event.deliveredUnits)) toplama" : "Toplama")
+                                    + " katılmadı. İnceleyin.")
+                            }
+                            .multilineTextAlignment(.leading)
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right").accessibilityHidden(true)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+            } else {
+                Notice { Text(gapText(copy)) }
             }
         }
     }

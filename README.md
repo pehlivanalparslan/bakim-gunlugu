@@ -51,8 +51,7 @@ cd backend-spring && mvn spring-boot:run -Dspring-boot.run.profiles=kisisel
 ```
 
 Örnek veri yoktur, gerçek saat kullanılır ve şifre istenir. İlk açılışta şifreyi, sunucunun yazdığı kurulum
-koduyla belirlersiniz. Web'den ve [Android'den](#androidden-kişisel-günlük)
-kullanılır; iOS uygulaması bu kipe henüz bağlanamaz.
+koduyla belirlersiniz. Web'den ve [telefondan](#telefondan-kişisel-günlük) kullanılır.
 
 - **Yedek:** `backend-spring/data/kisisel.db` ve `~/.bakim-gunlugu/gunluk.key` dosyalarının ikisi de gerekir. Anahtar
   kaybolursa kayıtlar bir daha açılamaz. İkisini ayrı yerlerde saklayın.
@@ -63,21 +62,21 @@ kullanılır; iOS uygulaması bu kipe henüz bağlanamaz.
 
 ### Rapor
 
-Web'de ve Android'de "Rapor" sekmesi son 7, 14, 30 günü veya 3 ayı gösterir: her aralıkta geçen süre, saatlere ve günlere göre
+Web'de, Android'de ve iPhone'da "Rapor" sekmesi son 7, 14, 30 günü veya 3 ayı gösterir: her aralıkta geçen süre, saatlere ve günlere göre
 dağılım, önceki dönemle karşılaştırma ve öneriler. Hedef aralık değiştirilebilir (başlangıçta 70–180 mg/dL, en az %70).
 
 - Yüzdeler ölçülen süreye göredir. Ölçülmeyen süre hiçbir aralığa yazılmaz, ayrıca bildirilir. 16 dakikadan uzun
   ölçüm aralığı ölçülmemiş sayılır. Parmak ucu ölçümleri rapora katılmaz.
 - Öneriler kurallarla çıkar (`Advice.java`): son 14 günde aynı saatlerde tekrarlayan düşük ve yüksekler. Düşükler önce
   gelir; düşük görülen saatte insülini artırma yönünde öneri verilmez.
-- Ölçümler `PUT /api/v1/glucose` ile gelir ve günlükteki diğer kayıtlar gibi şifreli saklanır. Android bunları "Canlı" sekmesindeki
+- Ölçümler `PUT /api/v1/glucose` ile gelir ve günlükteki diğer kayıtlar gibi şifreli saklanır. Telefon uygulamaları bunları "Canlı" sekmesindeki
   "Verileri kişisel günlüğe kaydet" açıkken, uygulama açık ve bilgisayar aynı ağdayken gönderir. Kaynaklar yalnız son 12–24 saati
-  verdiği için uygulama günde en az iki kez açılmalıdır; Nightscout'tan son 90 gün bir kez alınır. iOS uygulaması henüz göndermiyor.
+  verdiği için uygulama günde en az iki kez açılmalıdır; Nightscout'tan son 90 gün bir kez alınır.
 - Örnek kipte yaklaşık altı aylık sentetik geçmiş vardır.
 
 ### Şimdi ne yapmalı?
 
-Web'de ve Android'de bugünün günlüğündeki düğme, son şekere, yönüne ve etkisi süren insüline göre ne yapılacağını yazar.
+Web'de, Android'de ve iPhone'da bugünün günlüğündeki düğme, son şekere, yönüne ve etkisi süren insüline göre ne yapılacağını yazar.
 Kişi karbonhidrat oranını, düzeltme faktörünü, hedefini, insülin etki süresini, doz adımını ve en yüksek dozu girerse doz da hesaplanır.
 
 - Hesap (`NowAdvice.java`): karbonhidrat ÷ oran + (şeker − hedef) ÷ düzeltme faktörü − etkisi süren insülin; adıma aşağı yuvarlanır ve adımları gösterilir.
@@ -85,13 +84,13 @@ Kişi karbonhidrat oranını, düzeltme faktörünü, hedefini, insülin etki s�
 - Etkisi süren insülin, Loop'un üstel eğrisiyle (en etkili an 75. dakika) hesaplanır. Önce düzeltmeden düşülür; son 3 saatte öğün kaydı yoksa
   veya şeker düşüyorsa yeni öğünden de düşülür.
 - **Rakam verilmez, nedeni yazılır:** ayarlar eksikse; son ölçüm 10 dakikadan eskiyse; şeker düşükse, son 15 dakikada düşük ölçüldüyse, hızlı
-  düşüyorsa veya yarım saatte 70'in altına inecekse; keton varsa; son saatlerde miktarı bilinmeyen, teyit bekleyen veya olası kopya doz varsa; kişi bütün
+  düşüyorsa veya yarım saatte 70'in altına inecekse; keton varsa (Bakım bölümünde son 24 saatin son ölçümü 0,6 mmol/L veya üstündeyse ya da kusma işaretliyse de); son saatlerde miktarı bilinmeyen, teyit bekleyen veya olası kopya doz varsa; kişi bütün
   dozların günlükte olduğunu onaylamadıysa; insülini kendisi ayarlayan bir sistem çalışıyorsa; sonuç en yüksek dozu aşıyorsa.
 - Hesap kaydedilmez ve hiçbir cihaza gönderilmez. Ayarlar günlükteki kayıtlar gibi şifreli saklanır.
 - Düşük şeker önerisi ADA 2026 (15 g, 15 dakika sonra yeniden ölçüm; otomatik sistemlerde 5–10 g) ve Sağlık Bakanlığı okul rehberine dayanır.
 - Hesap klinik olarak doğrulanmamıştır.
 
-### Android'den kişisel günlük
+### Telefondan kişisel günlük
 
 Önce web'den şifreyi belirleyin. Sonra sunucuyu telefon bağlantısıyla başlatın:
 
@@ -100,11 +99,12 @@ cd backend-spring && mvn spring-boot:run -Dspring-boot.run.profiles=kisisel,tele
 ```
 
 Sunucu bir adres ve 16 karakterlik güvenlik kodu yazar. Telefon aynı ağdayken uygulamada Günlük sekmesinden
-"Kişisel günlüğe bağlan"ı açıp adresi, kodu ve şifreyi girin. Bilgisayarın güvenlik duvarı sorarsa yalnız özel (ev) ağ
-için izin verin. Bilgisayarın adresi değişirse bağlantıyı kaldırıp yeni adresle bağlanın; modemden sabit adres vermek bunu önler.
+"Kişisel günlüğe bağlan"ı açıp adresi, kodu ve şifreyi girin. iPhone yerel ağ izni isterse izin
+verin. Bilgisayarın güvenlik duvarı sorarsa yalnız özel (ev) ağ için izin verin. Bilgisayarın adresi değişirse bağlantıyı kaldırıp yeni adresle bağlanın; modemden sabit adres vermek bunu önler.
 
 - **Korunan:** Ağa yalnız HTTPS kapısı (8443) açılır, kayıtlar şifre ister. Kod sunucunun sertifikasını tanıtır; uyuşmazsa
-  telefon şifreyi göndermez. Şifre, siz isterseniz telefonda Android Keystore anahtarıyla şifrelenip saklanır.
+  telefon şifreyi göndermez. Şifre, siz isterseniz telefonda saklanır: iPhone'da anahtar zincirinde, Android'de
+  Android Keystore anahtarıyla şifrelenmiş olarak.
 - **Korunmayan:** Aynı ağdaki biri yanlış şifre deneyerek girişi geçici olarak kilitleyebilir, ama kayıtları göremez. Bu yüzden
   `telefon` profilini yalnız güvendiğiniz ağda açın ve modemden internete kapı yönlendirmeyin.
 - Bilgisayar kapalıyken veya telefon ev dışındayken kayıt eklenemez; telefon kayıtları biriktirmez. Bu sırada alınan sensör
@@ -148,12 +148,11 @@ Simülatör `localhost:8080` adresini kullanır.
 ## Canlı şeker
 
 "Canlı" sekmesinde kullanıcı verinin geleceği kaynağı seçer. Telefon kaynağa doğrudan bağlanır; giriş
-bilgisi bizim arka uca gitmez. Ölçümler yalnız kişi açarsa kendi [kişisel günlüğüne](#rapor) kaydedilir. Giriş bilgisi iOS'ta
+bilgisi arka uca gitmez; tek istisna, iPhone'da kullanıcının açtığı ["Uzaktan güncelle"](#iphoneda-uygulama-kapalıyken). Ölçümler yalnız kişi açarsa kendi [kişisel günlüğüne](#rapor) kaydedilir. Giriş bilgisi iOS'ta
 anahtar zincirinde, Android'de anahtarı Android Keystore'da duran şifreli bir dosyada saklanır.
 
-Uygulama açıkken yeni ölçüm yaklaşık 5 dakikada bir gelir. Uygulama kapalıyken de değer görünür: iOS'ta kilit ekranı
-bileşeniyle, Android'de kilit ekranı bildirimi ve bileşenle. Hepsi ölçüm saatini yazar ve 15 dakikadan eski değeri
-"Güncel değil" olarak gösterir. iOS'ta yenilenme sıklığına sistem karar verir, değer gecikebilir.
+Uygulama açıkken yeni ölçüm yaklaşık 5 dakikada bir gelir. Bütün göstergeler ölçüm saatini yazar, 15 dakikadan eski değeri
+"Güncel değil" olarak gösterir.
 
 ### Android'de kilit ekranı ve arka plan
 
@@ -171,18 +170,58 @@ bileşeninde görünür. Sistemin garanti etmediği noktalar:
 
 Alarm değildir. Wear OS saat uygulaması yoktur; süregelen bildirimler saate aktarılmaz.
 
+### iPhone'da uygulama kapalıyken
+
+| Yer | Ne gösterir |
+|---|---|
+| Kilit ekranı, Dynamic Island, StandBy, eşlenmiş Apple Watch | Canlı etkinlik: değer, yön, ölçüm saati, son 3 saatin noktaları (Dynamic Island ve saatte grafik yoktur). Bağlanınca kendiliğinden açılır, "Uygulama dışında göster" ekranından kapatılır |
+| Ana ekran, StandBy ve kilit ekranı bileşenleri | Aynı değer. iOS günde yaklaşık 40-70 yenilemeye izin verdiği için her ölçümü yakalamayabilir |
+
+Güncellemeyi başlatan yollar:
+
+1. **Sensör telefonun yanındaysa:** Sensörün Bluetooth bağlantısı uygulamayı uyandırır, değer seçilen kaynaktan alınır. Sensör bir kez
+   listeden seçilir, sensör değişince yeniden seçilir. Sensörden değer okunmaz, komut yazılmaz.
+2. **Sensör uzaktaysa (ebeveynin telefonu):** Kişisel günlüğün sunucusu kaynağı okur ve her yeni ölçümü Apple'ın bildirim hizmetiyle
+   yollar. iOS 18 ister. "Uzaktan güncelle" açılınca kaynağın girişi o bilgisayara gider ve veritabanında şifreli durur; kapatınca silinir.
+3. **İkisi de yoksa:** iOS uygulamayı kendi uygun gördüğü anda uyandırır; değer gecikir.
+
+iOS'un izin vermedikleri: canlı etkinlik 8 saat sonra biter ve yenisi uygulama açılınca, Kestirmeler'deki "Canlı şekeri yenile"
+ile ya da uzaktan güncelleme açıksa sunucudan başlar; uygulama değiştiriciden kapatılan uygulama uyandırılmaz; güncellemenin tam zamanı güvence altında değildir.
+
+#### Uzaktan güncellemeyi açmak
+
+Ücretli Apple Developer üyeliği gerekir. Üyelik alınınca:
+
+1. developer.apple.com'da `org.bakimgunlugu.app` için Push Notifications'ı ve yayın (broadcast) özelliğini açın, bir APNs anahtarı (`.p8`) üretin.
+2. `ios/project.yml` içindeki `aps-environment` satırını açın ve uygulamayı üyelik hesabıyla yükleyin.
+3. Sunucuyu `kisisel,telefon` profilleriyle ve `push.apple-key-file`, `push.apple-key-id`, `push.apple-team-id` ayarlarıyla başlatın. Xcode'dan
+   yüklenen derleme için `application.properties` içindeki sandbox adreslerini kullanın.
+4. Telefonda kişisel günlüğe bağlanın, "Uygulama dışında göster" ekranından "Uzaktan güncelle"yi açın. Bu adım ev ağında yapılır; sonrasında telefon
+   her yerde güncellenir. Bilgisayar kapanırsa güncelleme durur.
+
+`.p8` dosyasını depoya koymayın.
+
 | Kaynak | Bağlantı |
 |---|---|
 | Dexcom (G7 dahil) | Dexcom Share. Resmi ve belgelenmiş bir API değildir, haber verilmeden kapanabilir |
 | FreeStyle Libre | LibreLinkUp (takip uygulaması) hesabı. Şifre saklanmaz, yalnız oturum anahtarı saklanır. Son 12 saat görünür. Resmi ve belgelenmiş bir API değildir, haber verilmeden kapanabilir |
 | Nightscout | Kullanıcının kendi sitesi, belgelenmiş API |
 
+Telefonda Nightscout seçildiyse "Canlı" sekmesi son 24 saatin boluslarını ve geçici bazallarını da gösterir. Kayıtlar yalnız
+okunur ve telefona yazılmaz. Toplam hesaplanmaz; eksik miktar "bilinmiyor" görünür, sıfır sayılmaz. Bazal hızı
+verilmiş miktar gibi gösterilmez. Dexcom ve Libre insülin vermez.
+
+Kişisel günlük bu kayıtları `PUT /api/v1/pump-events` ile alıp şifreli saklar ve günün işlem geçmişinde gösterir. Her
+aktarım kaynağın gönderilen aralıktaki eski kayıtlarının yerine geçer; kaynakta düzeltilen veya silinen kayıt günlükte de
+düzelir. Miktarı bilinmeyen doz toplama katılmaz. Telefon uygulamaları, "Verileri kişisel günlüğe kaydet"
+açıksa ve uygulama öndeyken kayıtları kendiliğinden gönderir; ilk seferde son üç ayı da tamamlar.
+
 Yeni kaynak eklemek için iOS'ta `ios/BakimCore/Sources/BakimCore/GlucoseSource.swift`, Android'de
 `android/core/src/main/kotlin/org/bakimgunlugu/core/GlucoseSource.kt` dosyasına bakın.
 
 ## Gerçek telefon
 
-Kişisel günlük için [Android'den kişisel günlük](#androidden-kişisel-günlük) bölümüne bakın. Aşağıdaki yalnız örnek kip içindir.
+Kişisel günlük için [Telefondan kişisel günlük](#telefondan-kişisel-günlük) bölümüne bakın. Aşağıdaki yalnız örnek kip içindir.
 
 Arka uç yalnız `127.0.0.1` dinler. Telefondan denemek için sunucuyu ağa açmanız ve istemcide adresi
 değiştirmeniz gerekir (Android: `-PapiUrl=...`, iOS: `API_URL`). Kimlik doğrulama olmadığı için bunu
@@ -216,7 +255,7 @@ GitHub Actions'taki `iOS` işinde çalışır.
 
 | Parça | Denenen | Denenmeyen |
 |---|---|---|
-| Spring | Sözleşme testleri; fotoğraf servisi isteği sahte sunucuyla; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; doz hesabı ve rakam verilmeyen durumlar | Gerçek fotoğraf servisi ve tahminin isabeti, yük, bağımsız güvenlik denetimi |
+| Spring | Sözleşme testleri; fotoğraf servisi isteği sahte sunucuyla; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; doz hesabı ve rakam verilmeyen durumlar; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme | Gerçek fotoğraf servisi ve tahminin isabeti, gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
 | Web | Birim testleri; Chromium'da arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
 | Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker ve kişisel günlük sahte kaynakla); arka planda yenileme, bildirim ve bileşen sahte kaynakla; günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, kamera ve galeri, uyuyan telefonda yenileme, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
-| iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 6 arayüz testi (gün değiştirme, filtreler, kayıt açma, bekleyen bolus, sahte Dexcom ve LibreLinkUp sunucusuyla canlı şeker); kilit ekranı görünümlerinin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, kilit ekranında çalışma ve yenilenme sıklığı, gerçek cihaz, VoiceOver, grafiğe dokunma |
+| iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 19 arayüz testi (gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme, verileri günlüğe aktarma, doz hesabı ve yanlış güvenlik kodu; rapor; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm); arka planda uyanınca kilit ekranındaki canlı etkinliğin uygulama açılmadan güncellenmesi; bütün göstergelerin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, sensörün Bluetooth ile uyandırması, bileşenlerin yenilenme sıklığı, 8 saat sonrası, sunucudan gelen gerçek bildirim, Apple Watch, gerçek cihaz, yerel ağ izni, VoiceOver, grafiğe dokunma |

@@ -25,29 +25,50 @@ public struct NightscoutLogin: Codable, Equatable, Sendable {
 }
 
 /// Nightscout'un belgelenmiş REST API'si (v1), yalnız okuma.
-final class NightscoutClient: GlucoseSource {
+final class NightscoutClient: InsulinSource {
+    /// Tek yanıtta istenen en çok tedavi kaydı. 5 dakikada bir mikrobolus ve bazal günde yaklaşık 600 kayıttır.
+    static let treatmentLimit = 2000
+
     private let login: NightscoutLogin
+    private let site: URL
     private let send: Transport
 
-    init(login: NightscoutLogin, send: @escaping Transport = defaultTransport()) {
+    init(login: NightscoutLogin, baseURL: URL? = nil, send: @escaping Transport = defaultTransport()) {
         self.login = login
+        site = baseURL ?? login.site
         self.send = send
     }
 
     func readings(minutes: Int) async throws -> [GlucoseReading] {
         let since = Int(Date.now.timeIntervalSince1970 - Double(minutes) * 60) * 1000
-        var query = [
+        return try parseNightscout(try await get("entries/sgv.json", [
             URLQueryItem(name: "find[date][$gte]", value: String(since)),
             // Bazı sensörler dakikada bir ölçer.
             URLQueryItem(name: "count", value: String(minutes)),
-        ]
+        ]))
+    }
+
+    func insulin(from: Date, to: Date) async throws -> InsulinLog {
+        // Aralıktan önce başlayıp süren bazal ve onu bitiren sonraki kayıt da gelsin diye iki yandan 12 saat fazla istenir.
+        let margin: TimeInterval = 12 * 3600
+        let formatter = ISO8601DateFormatter()
+        let data = try await get("treatments.json", [
+            URLQueryItem(name: "find[created_at][$gte]", value: formatter.string(from: from.addingTimeInterval(-margin))),
+            URLQueryItem(name: "find[created_at][$lte]", value: formatter.string(from: to.addingTimeInterval(margin))),
+            URLQueryItem(name: "count", value: String(Self.treatmentLimit)),
+        ])
+        return try parseTreatments(data, since: from, to: to, now: .now, limit: Self.treatmentLimit)
+    }
+
+    private func get(_ path: String, _ items: [URLQueryItem]) async throws -> Data {
+        var query = items
         if let token = login.token { query.append(URLQueryItem(name: "token", value: token)) }
-        var request = URLRequest(url: login.site.appendingPathComponent("api/v1/entries/sgv.json").appending(queryItems: query))
+        var request = URLRequest(url: site.appendingPathComponent("api/v1/" + path).appending(queryItems: query))
         request.timeoutInterval = 20
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, status) = try await perform(request, send)
         switch status {
-        case 200: return try parseNightscout(data)
+        case 200: return data
         case 401, 403: throw SourceError.badLogin
         default: throw SourceError.serviceChanged
         }
@@ -66,4 +87,100 @@ func parseNightscout(_ data: Data) throws -> [GlucoseReading] {
                            trend: $0.direction.flatMap(GlucoseReading.Trend.init(name:)))
         }
         .sorted { $0.time < $1.time }
+}
+
+/// Tedavi kaydı. Alanların çoğunu kaydı yazan uygulama seçer (Loop, AndroidAPS, elle giriş…), bu yüzden hepsi isteğe bağlıdır.
+private struct Treatment: Decodable {
+    let id: String
+    let time: Date?
+    let eventType: String
+    let insulin, programmed, carbs, rate, percent, minutes: Double?
+    let automatic, extended, deleted: Bool
+    let enteredBy: String?
+
+    private enum Key: String, CodingKey {
+        case _id, identifier, syncIdentifier, created_at, timestamp, eventType, insulin, programmed, carbs
+        case absolute, rate, percent, duration, automatic, isSMB, type, isValid, enteredBy
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Key.self)
+        func text(_ key: Key) -> String? { try? c.decode(String.self, forKey: key) }
+        func flag(_ key: Key) -> Bool? { try? c.decode(Bool.self, forKey: key) }
+        // Bazı uygulamalar sayıyı metin olarak yazar.
+        func number(_ key: Key) -> Double? {
+            let value = (try? c.decode(Double.self, forKey: key)) ?? text(key).flatMap(Double.init)
+            return value.flatMap { $0.isFinite ? $0 : nil }
+        }
+        eventType = text(.eventType) ?? ""
+        time = (text(.created_at) ?? text(.timestamp)).flatMap(parseISO)
+        // Aynı kayıt iki kez yüklenirse uygulamanın verdiği kimlik aynı kalır, Nightscout'unki değişir.
+        id = text(.syncIdentifier) ?? text(.identifier) ?? text(._id) ?? "\(eventType)-\(text(.created_at) ?? "")"
+        insulin = number(.insulin)
+        programmed = number(.programmed)
+        carbs = number(.carbs)
+        rate = number(.absolute) ?? number(.rate)
+        percent = number(.percent)
+        minutes = number(.duration)
+        let type = text(.type)?.lowercased()
+        automatic = flag(.automatic) == true || flag(.isSMB) == true || type == "smb" || eventType == "SMB"
+        extended = eventType == "Combo Bolus" || type == "square" || type == "dual"
+        deleted = flag(.isValid) == false
+        enteredBy = text(.enteredBy).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    var isTempBasal: Bool { eventType.contains("Temp Basal") }
+    var isSuspend: Bool { eventType.contains("Suspend") }
+    var isResume: Bool { eventType.contains("Resume") }
+
+    var isBolus: Bool {
+        if isTempBasal { return false }
+        if insulin ?? 0 > 0 || programmed != nil { return true }
+        // Yalnız karbonhidrat içeren "Meal Bolus" bir öğün kaydıdır.
+        return (eventType.contains("Bolus") || eventType == "SMB") && carbs ?? 0 == 0
+    }
+}
+
+private func parseISO(_ text: String) -> Date? {
+    let formatter = ISO8601DateFormatter()
+    if let date = formatter.date(from: text) { return date }
+    formatter.formatOptions.insert(.withFractionalSeconds)
+    return formatter.date(from: text)
+}
+
+func parseTreatments(_ data: Data, since: Date, to: Date, now: Date, limit: Int) throws -> InsulinLog {
+    guard let all = try? JSONDecoder().decode([Treatment].self, from: data) else { throw SourceError.serviceChanged }
+    let insulinRecords = all.filter { !$0.deleted && ($0.isBolus || $0.isTempBasal || $0.isSuspend || $0.isResume) }
+    var ids = Set<String>()
+    let records = insulinRecords
+        .compactMap { record in record.time.map { (time: $0, record: record) } }
+        // Henüz başlamamış kayıt gösterilmez; küçük saat farkına izin verilir.
+        .filter { $0.time <= now.addingTimeInterval(5 * 60) }
+        .sorted { $0.time > $1.time }
+        .filter { ids.insert($0.record.id).inserted }
+
+    let boluses = records.filter { $0.record.isBolus && $0.time >= since }.map { time, record in
+        // Nightscout v1 sıfırı saklamaz; eksik veya sıfır gelen miktar bu yüzden "bilinmiyor" sayılır.
+        Bolus(id: record.id, time: time, units: record.insulin.flatMap { $0 > 0 ? $0 : nil }, requested: record.programmed,
+              automatic: record.automatic, extended: record.extended, enteredBy: record.enteredBy)
+    }
+
+    var basals: [Basal] = []
+    /// Bir sonraki bazal olayının başlangıcı; yeni kayıt eskisinin yerine geçer.
+    var next: Date?
+    for (time, record) in records where !record.isBolus {
+        defer { next = time }
+        if record.isResume { continue }
+        let planned = record.isSuspend ? nil : time.addingTimeInterval((record.minutes ?? 0) * 60)
+        let end = [planned, next].compactMap { $0 }.min()
+        // Süresi sıfır olan kayıt, önceki geçici bazalı bitirir.
+        if let end, end <= max(time, since) { continue }
+        let rate: Basal.Rate = if record.isSuspend { .suspended }
+            else if let units = record.rate { .unitsPerHour(units) }
+            else if let percent = record.percent { .percent(percent) }
+            else { .unknown }
+        basals.append(Basal(id: record.id, start: time, end: end, rate: rate))
+    }
+    return InsulinLog(boluses: boluses, basals: basals,
+                      incomplete: all.count >= limit || insulinRecords.contains { $0.time == nil }, from: since, to: to)
 }

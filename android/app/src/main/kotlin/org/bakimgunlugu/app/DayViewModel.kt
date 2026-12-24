@@ -55,9 +55,7 @@ class DayViewModel(
     var login by mutableStateOf(store.load())
         private set
     val personal get() = login != null
-    /** Bağlanılan sunucu; başka sunucudan okunan bakım verisi gösterilmesin diye değişimi izlenir. */
-    var diary by mutableStateOf(login?.let(makeDiary) ?: sample)
-        private set
+    private var diary = login?.let(makeDiary) ?: sample
 
     var state by mutableStateOf<DayState>(DayState.Loading)
         private set
