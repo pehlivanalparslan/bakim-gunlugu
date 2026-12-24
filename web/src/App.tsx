@@ -49,7 +49,7 @@ function visible(section: Section, personal: boolean, me?: Me): boolean {
   switch (section) {
     case 'diary': return may(me, 'glucose') || may(me, 'insulin') || may(me, 'meals');
     case 'report': return may(me, 'glucose', 'insulin', 'meals', 'history');
-    case 'care': return may(me, 'care') || may(me, 'card');
+    case 'care': return may(me, 'care') || may(me, 'card') || may(me, 'health');
     case 'tasks': return may(me, 'tasks');
     case 'sharing': return personal && !!me && may(me, 'sharing');
   }

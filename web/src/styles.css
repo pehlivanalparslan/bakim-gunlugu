@@ -243,6 +243,10 @@ main.care { padding-bottom: 2rem; }
 .sites { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; }
 .sites li { display: grid; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: .75rem; } .sites .next { border: 2px solid var(--accent); background: var(--accent-soft); }
 .tick { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; font-weight: 400; } .tick input { width: 1.375rem; height: 1.375rem; flex: none; accent-color: var(--accent); }
+.photo.secondary { background: var(--surface); color: var(--text); border: 1px solid var(--text-muted); font-weight: 600; }
+.files { display: grid; gap: .5rem; } .files li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; overflow-wrap: anywhere; }
+.files a { display: flex; align-items: center; gap: .75rem; min-height: 3.5rem; color: var(--accent); font-weight: 600; }
+.files img, .files .pdf { flex: none; width: 3.5rem; height: 3.5rem; border-radius: .75rem; object-fit: cover; background: var(--accent-soft); } .files .pdf { display: grid; place-items: center; font-size: .875rem; }
 .contacts { display: grid; gap: .5rem; } .contacts li { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; } .contacts a { color: var(--accent); font-weight: 600; padding: .5rem 0; }
 
 /* Bakım devri ve paylaşım */

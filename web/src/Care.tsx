@@ -2,11 +2,14 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { signOut, SignedOut } from './api';
 import { AdviceBox, CareForm, type FormRequest } from './CareForms';
 import { fetchCare, ITEMS, SITES, TESTS, type CareRecord, type CareView, type Status, type Supply } from './careApi';
+import { Panel, Row, Rows } from './careParts';
 import { formatDateTime, formatDay, formatNumber } from './format';
+import { HealthPanels } from './Health';
 import { Icon } from './Icon';
 import { useMay } from './me';
 import { useAutoRefresh } from './useAutoRefresh';
 
+const HIDDEN = { care: 'bakım kayıtları', card: 'okul ve acil durum kartı' };
 const DEVICE_STATUS: Record<Status, string> = { ok: 'Süresi var', soon: '24 saat içinde değişmeli', due: 'Değişim zamanı geçti', unrecorded: 'Kayıt yok' };
 const SUPPLY_STATUS: Record<Supply['status'], string> = { ok: '', low: 'Azaldı', out: 'Bitti', expiring: 'Tarihi yaklaşıyor', expired: 'Tarihi geçti' };
 const CHECKUP_STATUS: Record<Status, string> = { ok: '', soon: '30 gün içinde', due: 'Zamanı geldi', unrecorded: 'Kayıt yok' };
@@ -19,6 +22,8 @@ export function Care({ personal = false, onSignedOut = () => {} }: { personal?: 
   const [leaveFailed, setLeaveFailed] = useState(false);
   const [form, setForm] = useState<FormRequest>();
   const [notice, setNotice] = useState<string>();
+  const [healthOpen, setHealthOpen] = useState(false);
+  const [loads, setLoads] = useState(0);
   const signedOut = useRef(onSignedOut);
   signedOut.current = onSignedOut;
   const load = useRef(() => {});
@@ -26,7 +31,7 @@ export function Care({ personal = false, onSignedOut = () => {} }: { personal?: 
   useEffect(() => {
     const abort = new AbortController();
     load.current = () => fetchCare(abort.signal).then(
-      (next) => { if (!abort.signal.aborted) { setView(next); setFailed(false); } },
+      (next) => { if (!abort.signal.aborted) { setView(next); setFailed(false); setLoads((n) => n + 1); } },
       (e) => {
         if (abort.signal.aborted) return;
         if (e instanceof SignedOut) signedOut.current();
@@ -36,7 +41,7 @@ export function Care({ personal = false, onSignedOut = () => {} }: { personal?: 
     load.current();
     return () => abort.abort();
   }, []);
-  useAutoRefresh(personal, !!form, () => load.current(), onSignedOut);
+  useAutoRefresh(personal, !!form || healthOpen, () => load.current(), onSignedOut);
 
   const ask = (request: FormRequest) => { setNotice(undefined); setForm(request); };
 
@@ -54,7 +59,12 @@ export function Care({ personal = false, onSignedOut = () => {} }: { personal?: 
       )}
       {!view && !failed && <p role="status">Yükleniyor…</p>}
       {notice && <p role="status" className="banner">{notice}</p>}
-      {view && <Sections view={view} personal={personal} ask={ask} />}
+      {view && (
+        <Sections view={view} personal={personal} ask={ask}>
+          <HealthPanels personal={personal} loads={loads} onOpen={(open) => { setHealthOpen(open); if (open) setNotice(undefined); }} onSignedOut={onSignedOut}
+            onDone={(text) => { setNotice(text); load.current(); }} />
+        </Sections>
+      )}
       {form && view && (
         <CareForm request={form} view={view} personal={personal} onClose={() => setForm(undefined)}
           onDone={(text) => { setForm(undefined); setNotice(text); load.current(); }} />
@@ -63,7 +73,7 @@ export function Care({ personal = false, onSignedOut = () => {} }: { personal?: 
   );
 }
 
-function Sections({ view, personal, ask }: { view: CareView; personal: boolean; ask: (request: FormRequest) => void }) {
+function Sections({ view, personal, ask, children }: { view: CareView; personal: boolean; ask: (request: FormRequest) => void; children: ReactNode }) {
   const may = useMay();
   const write = may('write');
   const record = (id?: string) => view.records.find((r) => r.id === id);
@@ -80,7 +90,7 @@ function Sections({ view, personal, ask }: { view: CareView; personal: boolean; 
         {view.todos.length ? <ul className="todos">{view.todos.map((t) => <li key={t.text} className={t.level}>{t.text}</li>)}</ul>
           : <p className="meta">Kayıtlarınıza göre bekleyen iş yok.</p>}
       </section>}
-      {view.hidden && <p className="meta">{view.hidden.includes('care') ? 'Bakım kayıtları' : 'Okul ve acil durum kartı'} sizinle paylaşılmıyor.</p>}
+      {view.hidden && <p className="meta">Sizinle paylaşılmayanlar: {view.hidden.map((h) => HIDDEN[h]).join(', ')}.</p>}
       <div className="care-grid">
         {!view.hidden?.includes('care') && <>
         <Panel title="Sensör ve pompa" action="Değişim kaydet" onAction={() => ask({ kind: 'change' })}>
@@ -142,34 +152,11 @@ function Sections({ view, personal, ask }: { view: CareView; personal: boolean; 
         </Panel>
 
         </>}
+        {may('health') && children}
         {!view.hidden?.includes('card') && <EmergencyCard view={view} edit={write ? () => ask({ kind: 'card' }) : undefined} />}
       </div>
     </>
   );
-}
-
-function Panel({ title, action, onAction, children }: { title: string; action: string; onAction: () => void; children: ReactNode }) {
-  const write = useMay()('write');
-  return (
-    <section className="panel care-panel" aria-label={title}>
-      <div className="panel-top"><h2>{title}</h2>{write && <button onClick={onAction}>{action}</button>}</div>
-      {children}
-    </section>
-  );
-}
-
-const Rows = ({ children }: { children: ReactNode }) => <ul className="care-rows">{children}</ul>;
-
-function Row({ title, about, value, status, urgent, onClick }: {
-  title: string; about?: string; value?: string; status?: string; urgent?: boolean; onClick?: () => void;
-}) {
-  const content = (
-    <>
-      <span><strong>{title}</strong><span className="meta">{about}</span></span>{' '}
-      <span className="end">{value && <strong>{value}</strong>}{status && <span className={urgent ? 'tag' : 'meta'}>{status}</span>}</span>
-    </>
-  );
-  return <li>{onClick ? <button className="care-row" onClick={onClick}>{content}</button> : <div className="care-row">{content}</div>}</li>;
 }
 
 function EmergencyCard({ view, edit }: { view: CareView; edit?: () => void }) {

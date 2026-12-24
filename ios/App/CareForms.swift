@@ -224,7 +224,7 @@ struct CareFormSheet: View {
     }
 }
 
-private extension View {
+extension View {
     func turkishPicker() -> some View {
         rowCard()
             .environment(\.calendar, EntryForm.turkey)

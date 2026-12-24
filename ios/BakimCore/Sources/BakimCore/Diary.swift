@@ -8,7 +8,7 @@ import Security
 #endif
 
 /// Günlük sunucusu. Hatalar DiaryError'a çevrilir.
-public protocol Diary: Sendable {
+public protocol Diary: HealthDiary {
     func signIn(password: String) async throws
     func signOut() async throws
     func day(_ day: String) async throws -> DayView
@@ -142,15 +142,52 @@ public final class DiaryClient: Diary {
         return try decode(reply.body)
     }
 
+    public func health() async throws -> HealthView {
+        let reply = try await send("GET", ["health"])
+        if reply.status == 404 { throw DiaryError("Bilgisayardaki sunucu eski sürüm; belgeler ve sağlık verileri için güncelleyin.") }
+        guard reply.status == 200 else { throw failure(reply) }
+        return try decode(reply.body)
+    }
+
+    public func saveDocument(id: String, _ document: DocumentInput) async throws { try await put(["health", "documents", id], document) }
+    public func deleteDocument(id: String) async throws { try await delete(["health", "documents", id]) }
+
+    public func saveFile(document: String, _ file: NewFile) async throws {
+        let unsure = "Belge kaydedildi ama dosyanın yüklendiği doğrulanamadı. Yeniden Kaydet'e basın."
+        let reply = try await send("PUT", ["health", "documents", document, "files", file.id], body: file.data, type: file.type, offline: unsure, timeout: 60)
+        guard reply.status == 204 else { throw failure(reply, unsure, prefix: "Belge kaydedildi, dosya yüklenemedi: ") }
+    }
+
+    public func file(document: String, id: String) async throws -> Data {
+        let failed = "Dosya açılamadı. Yeniden deneyin."
+        let reply = try await send("GET", ["health", "documents", document, "files", id], offline: failed, timeout: 60)
+        guard reply.status == 200 else { throw failure(reply, failed) }
+        return reply.body
+    }
+
+    public func deleteFile(document: String, id: String) async throws { try await delete(["health", "documents", document, "files", id]) }
+    public func saveMeasure(id: String, _ measure: MeasureInput) async throws { try await put(["health", "measures", id], measure) }
+    public func deleteMeasure(id: String) async throws { try await delete(["health", "measures", id]) }
+
+    public func importHealth(_ data: HealthImport) async throws {
+        let unsure = "Aktarıldığı doğrulanamadı. Yeniden deneyin; değerler iki kez eklenmez."
+        let reply = try await send("PUT", ["health", "imports"], body: JSONEncoder().encode(data), offline: unsure)
+        guard reply.status == 204 else { throw failure(reply, unsure, prefix: "Aktarılmadı: ") }
+    }
+
+    public func deleteImported(source: String) async throws {
+        try await delete(["health", "imports"], query: [URLQueryItem(name: "source", value: source)])
+    }
+
     private func put(_ path: [String], _ value: some Encodable) async throws {
         let unsure = "Kaydedildiği doğrulanamadı. Yeniden Kaydet'e basın; kayıt iki kez eklenmez."
         let reply = try await send("PUT", path, body: JSONEncoder().encode(value), offline: unsure)
         guard reply.status == 204 else { throw failure(reply, unsure, prefix: "Kaydedilmedi: ") }
     }
 
-    private func delete(_ path: [String]) async throws {
+    private func delete(_ path: [String], query: [URLQueryItem] = []) async throws {
         let unsure = "Silindiği doğrulanamadı. Yeniden deneyin."
-        let reply = try await send("DELETE", path, offline: unsure)
+        let reply = try await send("DELETE", path, query: query, offline: unsure)
         guard reply.status == 204 else { throw failure(reply, unsure, prefix: "Silinmedi: ") }
     }
 
@@ -230,9 +267,10 @@ public final class DiaryClient: Diary {
 
     private var cookies: [HTTPCookie] { session.configuration.httpCookieStorage?.cookies(for: baseURL) ?? [] }
 
-    func send(_ method: String, _ path: [String], body: Data? = nil, type: String = "application/json",
+    func send(_ method: String, _ path: [String], query: [URLQueryItem] = [], body: Data? = nil, type: String = "application/json",
               offline: String = offline, timeout: TimeInterval = 10) async throws -> (status: Int, body: Data) {
-        let url = path.reduce(baseURL.appending(path: "api/v1")) { $0.appending(component: $1) }
+        var url = path.reduce(baseURL.appending(path: "api/v1")) { $0.appending(component: $1) }
+        if !query.isEmpty { url.append(queryItems: query) }
         var request = URLRequest(url: url, timeoutInterval: timeout)
         request.httpMethod = method
         if let token = cookies.first(where: { $0.name == "XSRF-TOKEN" })?.value.removingPercentEncoding {

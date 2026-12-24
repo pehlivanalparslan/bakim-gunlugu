@@ -105,6 +105,34 @@ class MembersTest {
     }
 
     @Test
+    void documentsNeedTheirOwnPermission() {
+        try (var server = new PersonalServer(folder)) {
+            var owner = server.owner();
+            var now = Instant.now();
+            var today = CareRules.day(CareRules.iso(now));
+            var path = "health/documents/" + UUID.randomUUID();
+            var document = "{\"type\":\"cozger\",\"validUntil\":\"" + today.plusDays(5) + "\"}";
+            owner.ok("PUT", path, document);
+            owner.ok("PUT", "care/records/" + UUID.randomUUID(),
+                    "{\"kind\":\"checkup\",\"at\":\"" + CareRules.iso(now.minusSeconds(60)) + "\",\"test\":\"hba1c\",\"everyMonths\":3,\"valuePercent\":7.1}");
+            var care = add(server, owner, UUID.randomUUID(), member("Teyze", "parent", Duration.ofDays(2), "care"));
+            var health = add(server, owner, UUID.randomUUID(), member("Amca", "parent", Duration.ofDays(2), "health"));
+
+            assertTrue(owner.get("care").get("todos").toString().contains("ÇÖZGER"));
+            assertTrue(owner.get("health").get("series").toString().contains("hba1c"));
+            assertEquals(403, care.status("GET", "health"));
+            assertFalse(care.get("care").get("todos").toString().contains("ÇÖZGER"), "Belgenin süresi bakım kayıtlarıyla birlikte açılmaz");
+
+            assertEquals(1, health.get("health").get("documents").size());
+            assertEquals(0, health.get("health").get("series").size(), "HbA1c bakım kayıtlarındandır");
+            assertEquals("[\"care\",\"card\"]", health.get("care").get("hidden").toString());
+            assertEquals(0, health.get("care").get("todos").size());
+            assertEquals(403, health.send("PUT", path, document).status());
+            assertEquals(403, health.send("DELETE", path, null).status());
+        }
+    }
+
+    @Test
     void accessEndsAtTheFirstRequest() {
         try (var server = new PersonalServer(folder)) {
             var owner = server.owner();
