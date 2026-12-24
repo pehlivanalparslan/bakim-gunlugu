@@ -139,6 +139,20 @@ internal fun <T> Choice(
     }
 }
 
+/** Alanı tek dokunuşla dolduran öneriler. */
+@Composable
+internal fun <T> Chips(options: List<T>, chosen: (T) -> Boolean, title: (T) -> String, enabled: Boolean, onPick: (T) -> Unit) =
+    FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
+        options.forEach {
+            val on = chosen(it)
+            Box(
+                Modifier.clip(ControlShape).background(if (on) Tint.text else Tint.surface).selectable(on, enabled, Role.Button) { onPick(it) }
+                    .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+                Alignment.Center,
+            ) { Text(title(it), color = if (on) Tint.background else Tint.text, style = Type.label) }
+        }
+    }
+
 @Composable
 internal fun Field(
     label: String, value: String, enabled: Boolean, keyboard: KeyboardType,

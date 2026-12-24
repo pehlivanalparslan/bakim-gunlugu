@@ -23,6 +23,9 @@ fun instantOf(iso: String): Instant = OffsetDateTime.parse(iso).toInstant()
 fun formatIso(time: Instant): String = time.truncatedTo(ChronoUnit.SECONDS).atOffset(turkey).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
 fun turkeyDay(time: Instant): String = time.atOffset(turkey).toLocalDate().toString()
 fun formatTime(iso: String): String = local(iso).format(clock)
+/** Formdaki gün ve saatin [minutes] kaydırılmışı; gece yarısını geçince gün de değişir. Gelecekse null. */
+fun shiftTime(date: String, time: String, minutes: Long, now: Instant): Pair<String, String>? =
+    instantOf("${date}T$time:00+03:00").plusSeconds(minutes * 60).takeIf { it <= now }?.let { turkeyDay(it) to formatTime(formatIso(it)) }
 fun formatDateTime(iso: String) = local(iso).let { "${it.dayOfMonth} ${months[it.monthValue - 1]} ${formatTime(iso)}" }
 /** Canlı ölçümün saati, telefonun saat diliminde. */
 fun formatClock(time: Instant, zone: ZoneId = ZoneId.systemDefault()): String = time.atZone(zone).format(clock)

@@ -74,11 +74,33 @@ class CareViewModel(val day: DayViewModel, private val clock: () -> Instant = In
             try {
                 loaded = source to day.request { it.care() }
                 failure = null
+                openWaiting()
             } catch (e: DiaryException) {
-                if (e.problem == DiaryProblem.OTHER) failure = e.message
+                if (e.problem == DiaryProblem.OTHER) {
+                    failure = e.message
+                    waiting = null
+                }
             }
         }
     }
+
+    /** Başka sekmeden istenen form; bölüm henüz okunmadıysa okununca açılır. */
+    private var waiting: Triple<CareKind, String, String?>? = null
+
+    fun start(kind: CareKind, test: String = "hba1c") {
+        offline = null
+        waiting = Triple(kind, test, address)
+        if (view == null) load() else openWaiting()
+    }
+
+    private fun openWaiting() {
+        val (kind, test, owner) = waiting ?: return
+        if (busy || formOpen || owner != address) return
+        add(kind, test = test)
+    }
+
+    /** Formun saat sınırı; örnek kipte sunucunun örnek saati. */
+    val formNow get() = if (day.personal || view == null) clock() else now()
 
     private fun now() = if (day.personal) clock() else instantOf(checkNotNull(view).now)
 
@@ -100,6 +122,7 @@ class CareViewModel(val day: DayViewModel, private val clock: () -> Instant = In
 
     private fun open(form: (CareView) -> Unit) {
         val view = view ?: return
+        waiting = null
         message = null
         notice = null
         clear()

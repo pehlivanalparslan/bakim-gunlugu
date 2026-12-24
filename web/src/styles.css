@@ -78,6 +78,7 @@ form { display: grid; gap: 1.25rem; }
 label { display: grid; gap: .375rem; font-size: .9375rem; font-weight: 600; }
 input, select { font: inherit; font-size: 1.0625rem; font-weight: 400; height: 3.25rem; width: 100%; min-width: 0; padding: 0 .875rem; border: 1px solid var(--text-muted); border-radius: .875rem; background: var(--surface); color: inherit; }
 .when { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .75rem; align-items: end; }
+.when:has(.clock) { grid-template-columns: repeat(auto-fit, minmax(min(14.5rem, 100%), 1fr)); }
 .when > .meta { grid-column: 1 / -1; }
 .clock { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .5rem; align-items: end; } .clock button { min-width: 2.75rem; height: 3.25rem; padding: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; } .chips button { font-weight: 500; text-align: left; } .chips button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }

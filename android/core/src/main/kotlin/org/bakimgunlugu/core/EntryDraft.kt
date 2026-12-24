@@ -50,6 +50,9 @@ data class EntryDraft(
         mealName = mealName.ifBlank { picks.joinToString(", ") { it.name }.take(100) },
     )
 
+    /** Sık yenen öğünün adını ve en son yazılan karbonhidratını doldurur; kaydetmez. */
+    fun with(meal: FrequentMeal) = copy(mealName = meal.name, carbs = meal.carbsG?.let(::formatNumber).orEmpty(), estimate = null, testEstimate = false)
+
     private fun number(text: String, message: String) = parseNumber(text) ?: throw InvalidEntry(message)
 
     companion object {

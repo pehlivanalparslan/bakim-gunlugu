@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -60,6 +61,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlin.math.max
 import kotlinx.coroutines.launch
 import org.bakimgunlugu.core.CareEvent
+import org.bakimgunlugu.core.DayOverview
 import org.bakimgunlugu.core.DayView
 import org.bakimgunlugu.core.Filter
 import org.bakimgunlugu.core.Fold
@@ -235,6 +237,38 @@ private fun InsulinCard(view: DayView, onDuplicate: (CareEvent) -> Unit) = Panel
     if (total != null && summary.gaps.isEmpty()) Small("Kaynaklarda bilinen eksik yok.", Modifier.padding(top = 10.dp))
 }
 
+/** Günün sensör ve öğün özeti. Sunucu hesaplar; burada yorum veya uyarı rengi yoktur. */
+@Composable
+private fun Overview(o: DayOverview) {
+    if (o.readings == null && o.meals == null) return
+    @Composable
+    fun FlowRowScope.Tile(name: String, value: String?, unit: String, missing: String, about: String? = null) =
+        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+            Small(name)
+            Text(buildAnnotatedString {
+                if (value == null) append(missing) else {
+                    append(value)
+                    withStyle(SpanStyle(fontSize = 14.sp, fontWeight = FontWeight.Normal)) { append(" $unit") }
+                }
+            }, style = if (value == null) Type.section else Type.question)
+            about?.let { Small(it) }
+        }
+    Panel {
+        Heading("Günün özeti", style = Type.section)
+        FlowRow(Modifier.padding(top = 10.dp).fillMaxWidth(), Arrangement.spacedBy(16.dp), Arrangement.spacedBy(14.dp), maxItemsInEachRow = 2) {
+            o.readings?.let { count ->
+                Tile("Ortalama şeker", o.averageMgDl?.toString(), "mg/dL", "Ölçüm yok", "$count sensör ölçümü".takeIf { count > 0 })
+                Tile("En düşük – en yüksek", "${o.lowestMgDl}–${o.highestMgDl}".takeIf { count > 0 }, "mg/dL", "Ölçüm yok")
+            }
+            o.meals?.let { count ->
+                val unknown = o.mealsWithoutCarbs ?: 0
+                Tile("Karbonhidrat", o.carbs, "g", if (count > 0) "Bilinmiyor" else "Kayıt yok", "$unknown öğünün miktarı yazılmadı".takeIf { unknown > 0 && o.carbs != null })
+                Tile("Öğün", count.takeIf { it > 0 }?.toString(), "kayıt", "Kayıt yok")
+            }
+        }
+    }
+}
+
 private val hiddenNames = mapOf("glucose" to "şeker değerleri", "insulin" to "insülin kayıtları", "meals" to "öğünler")
 
 private fun Filter.shownIn(view: DayView) = when (this) {
@@ -261,6 +295,7 @@ private fun Day(
                         .semantics { liveRegion = LiveRegionMode.Polite }, style = Type.label.copy(fontWeight = null))
                 }
                 if (view.hidden.isNotEmpty()) Small("Sizinle paylaşılmayanlar: ${view.hidden.joinToString { hiddenNames[it] ?: it }}.", Modifier.padding(horizontal = 8.dp))
+                view.overview?.let { Overview(it) }
                 if ("glucose" !in view.hidden) Panel(padding = PaddingValues(top = 16.dp, bottom = 16.dp)) { GlucoseChart(view) }
                 if (view.day == view.today && model.may("dose")) SecondButton("Şimdi ne yapmalı?", onClick = model::advise)
                 if ("insulin" !in view.hidden) InsulinCard(view) { onOpen(Item(it.id, listOf(it))) }

@@ -106,6 +106,43 @@ class CareScreenTest {
         shows("Yapılacaklar")
     }
 
+    @Test fun `düşük şeker belirtisi ve ilaç menüden kaydedilir`() {
+        start()
+        click("Günlük")
+        shows("Günün özeti")
+        shows("en az 105 g")
+        compose.onNodeWithContentDescription("Kayıt ekle").performClick()
+        compose.waitForIdle()
+        compose.onNode(hasText("Düşük şeker belirtisi") and hasClickAction()).performClick()
+        compose.waitForIdle()
+        shows("önce düşüğü düzeltin")
+        click("Bilinç kaybı veya nöbet oldu ya da başkasının yardımı gerekti")
+        type("Belirtiler", "Titreme")
+        click("5 dakika geri")
+        capture("bakim-dusuk.png")
+        click("Kaydet")
+        assertEquals(CareRecord("hypo", "2026-12-23T13:55:00+03:00", text = "Titreme", severe = true), saved.values.single())
+        shows("Kaydedildi.")
+        compose.add("İlaç")
+        click("Örnek vitamin")
+        capture("bakim-ilac.png")
+        click("Kaydet")
+        assertEquals(CareRecord("medicine", "2026-12-23T14:00:00+03:00", name = "Örnek vitamin"), saved.values.last())
+        compose.add("Tansiyon")
+        shows("Büyük tansiyon")
+    }
+
+    @Test fun `bölüm okunamazsa istenen form sonradan kendiliğinden açılmaz`() {
+        problem = DiaryException(DiaryProblem.OTHER, "Bağlantı yok.")
+        start()
+        compose.add("Keton")
+        shows("Bağlantı yok.")
+        problem = null
+        click("Yeniden dene")
+        shows("Yapılacaklar")
+        compose.onNode(hasContentDescription("Kandaki keton", substring = true)).assertDoesNotExist()
+    }
+
     @Test fun `yarım kalan kaydetme aynı kimlikle yinelenir`() {
         start()
         click("Keton ekle")
