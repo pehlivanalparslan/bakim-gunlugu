@@ -30,12 +30,12 @@ struct LinkCard: View {
 struct TasksCard: View {
     let model: TaskModel
 
-    var body: some View { LinkCard(title: "Kim ilgileniyor?", note: note) { model.open() } }
+    var body: some View { LinkCard(title: tr("Kim ilgileniyor?"), note: note) { model.open() } }
 
     private var note: String {
-        if model.failure != nil { return "Görevler alınamadı" }
-        guard let open = model.view?.tasks.filter({ !$0.isClosed }).count else { return "Bakım görevleri ve devri" }
-        return open == 0 ? "Açık görev yok" : "\(open) açık görev"
+        if model.failure != nil { return tr("Görevler alınamadı") }
+        guard let open = model.view?.tasks.filter({ !$0.isClosed }).count else { return tr("Bakım görevleri ve devri") }
+        return open == 0 ? tr("Açık görev yok") : tr("{0} açık görev", open)
     }
 }
 
@@ -47,10 +47,10 @@ struct StateMark: View {
 
     private var symbol: (name: String, color: Color, spoken: String) {
         switch state {
-        case "done": ("checkmark.circle.fill", Palette.accent, "Tamam")
-        case "review": ("exclamationmark.circle", Palette.noticeText, "İnceleme gerekir")
-        case "off": ("minus.circle", Palette.textMuted, "Yok")
-        default: ("circle", Palette.textMuted, "Bekliyor")
+        case "done": ("checkmark.circle.fill", Palette.accent, tr("Tamam"))
+        case "review": ("exclamationmark.circle", Palette.noticeText, tr("İnceleme gerekir"))
+        case "off": ("minus.circle", Palette.textMuted, tr("Yok"))
+        default: ("circle", Palette.textMuted, tr("Bekliyor"))
         }
     }
 
@@ -98,20 +98,20 @@ struct TaskSheet: View {
     private var list: some View {
         Page {
             VStack(alignment: .leading, spacing: 12) {
-                SheetHeader(title: "Kim ilgileniyor?", closeLabel: "Kapat") { model.leave() }
+                SheetHeader(title: tr("Kim ilgileniyor?"), closeLabel: tr("Kapat")) { model.leave() }
                 VStack(alignment: .leading, spacing: 12) {
-                    if !model.day.personal { hint("Örnek kip. Gerçek sağlık verisi girmeyin.") }
+                    if !model.day.personal { hint(tr("Örnek kip. Gerçek sağlık verisi girmeyin.")) }
                     if let failure = model.failure {
                         Notice {
-                            WarningText("Görevler alınamadı.\(model.view.map { " Aşağıdakiler \(formatDateTime($0.now)) durumudur; başkası bu arada üstlenmiş olabilir." } ?? "") \(failure)")
+                            WarningText(tr("Görevler alınamadı.{0} {1}", model.view.map { tr(" Aşağıdakiler {0} durumudur; başkası bu arada üstlenmiş olabilir.", formatDateTime($0.now)) } ?? "", failure))
                         }
-                        Button("Yeniden dene") { Task { await model.load() } }.buttonStyle(SecondaryButtonStyle())
+                        Button(tr("Yeniden dene")) { Task { await model.load() } }.buttonStyle(SecondaryButtonStyle())
                     }
                     if let notice = model.notice { Notice { Text(notice) } }
                     if let view = model.view {
                         tasks(view)
                     } else if model.failure == nil {
-                        ProgressView("Yükleniyor…").frame(maxWidth: .infinity).padding(.top, 60)
+                        ProgressView(tr("Yükleniyor…")).frame(maxWidth: .infinity).padding(.top, 60)
                     }
                 }
                 .padding(.horizontal, 12)
@@ -122,14 +122,14 @@ struct TaskSheet: View {
     @ViewBuilder
     private func tasks(_ view: TasksView) -> some View {
         let open = view.tasks.filter { !$0.isClosed }, closed = view.tasks.filter(\.isClosed)
-        Button("Görev ekle") { model.add() }.buttonStyle(PrimaryButtonStyle())
-        if open.isEmpty { hint("Açık görev yok.") }
+        Button(tr("Görev ekle")) { model.add() }.buttonStyle(PrimaryButtonStyle())
+        if open.isEmpty { hint(tr("Açık görev yok.")) }
         ForEach(open) { TaskCard(model: model, task: $0) }
         if !closed.isEmpty {
-            Text("Son 7 günde kapananlar").sectionTitle().padding(.horizontal, 8).padding(.top, 12)
+            Text(tr("Son 7 günde kapananlar")).sectionTitle().padding(.horizontal, 8).padding(.top, 12)
             ForEach(closed) { TaskCard(model: model, task: $0) }
         }
-        hint("Bu ekran telefona bildirim göndermez; yeni görevi görmek için ekranı açmak gerekir. Acil durumda telefonla arayın.")
+        hint(tr("Bu ekran telefona bildirim göndermez; yeni görevi görmek için ekranı açmak gerekir. Acil durumda telefonla arayın."))
     }
 
     // MARK: Formlar
@@ -137,7 +137,7 @@ struct TaskSheet: View {
     private func page(_ form: TaskForm) -> some View {
         Page {
             VStack(alignment: .leading, spacing: 20) {
-                SheetHeader(title: title(form), closeLabel: "Vazgeç") { model.close() }
+                SheetHeader(title: title(form), closeLabel: tr("Vazgeç")) { model.close() }
                 VStack(alignment: .leading, spacing: 20) {
                     switch form {
                     case .new(let draft): new(draft)
@@ -150,7 +150,7 @@ struct TaskSheet: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            SubmitBar(title: model.busy ? "Gönderiliyor…" : submitTitle(form), message: model.message, enabled: true) {
+            SubmitBar(title: model.busy ? tr("Gönderiliyor…") : submitTitle(form), message: model.message, enabled: true) {
                 focus = nil
                 Task { await model.save() }
             }
@@ -160,17 +160,17 @@ struct TaskSheet: View {
 
     private func title(_ form: TaskForm) -> String {
         switch form {
-        case .new: "Görev ekle"
-        case .report(let draft): draft.task.correcting ? "Bildirimi düzelt" : "Sonucu bildir"
-        case .cancel: "Görevi iptal et"
+        case .new: tr("Görev ekle")
+        case .report(let draft): draft.task.correcting ? tr("Bildirimi düzelt") : tr("Sonucu bildir")
+        case .cancel: tr("Görevi iptal et")
         }
     }
 
     private func submitTitle(_ form: TaskForm) -> String {
         switch form {
-        case .new: "Kaydet"
-        case .report: "Bildir"
-        case .cancel: "İptal et"
+        case .new: tr("Kaydet")
+        case .report: tr("Bildir")
+        case .cancel: tr("İptal et")
         }
     }
 
@@ -188,24 +188,24 @@ struct TaskSheet: View {
 
     @ViewBuilder
     private func new(_ draft: TaskDraft) -> some View {
-        if !model.day.personal { Notice { WarningText("Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.") } }
-        Segments(label: "Görevin türü", options: TaskKind.allCases.map { ($0, $0.title) }, selection: bind(draft, \.kind))
-        field("Ne yapılacak?", bind(draft, \.title), limit: 80)
+        if !model.day.personal { Notice { WarningText(tr("Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.")) } }
+        Segments(label: tr("Görevin türü"), options: TaskKind.allCases.map { ($0, $0.title) }, selection: bind(draft, \.kind))
+        field(tr("Ne yapılacak?"), bind(draft, \.title), limit: 80)
         if draft.kind == .insulin {
-            field("Miktar (ünite)", bind(draft, \.units), .decimalPad)
-            hint("Yazdığınız miktar aynen gösterilir; uygulama hesaplamaz. Bilmiyorsanız boş bırakın.")
+            field(tr("Miktar (ünite)"), bind(draft, \.units), .decimalPad)
+            hint(tr("Yazdığınız miktar aynen gösterilir; uygulama hesaplamaz. Bilmiyorsanız boş bırakın."))
         }
         VStack(spacing: 0) {
-            Toggle("Saat belirt", isOn: Binding { draft.time != nil } set: { bind(draft, \.time).wrappedValue = $0 ? turkeyTime(model.now) : nil }).pickerRow()
+            Toggle(tr("Saat belirt"), isOn: Binding { draft.time != nil } set: { bind(draft, \.time).wrappedValue = $0 ? turkeyTime(model.now) : nil }).pickerRow()
             if let time = draft.time {
                 TurkishMoment(date: bind(draft, \.date), time: Binding { time } set: { bind(draft, \.time).wrappedValue = $0 })
             }
         }
         .rowCard()
-        field("Not (isteğe bağlı)", bind(draft, \.note))
+        field(tr("Not (isteğe bağlı)"), bind(draft, \.note))
         if let people = model.view?.people {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Kim görecek?").sectionTitle().padding(16)
+                Text(tr("Kim görecek?")).sectionTitle().padding(16)
                 ForEach(people, id: \.id) { person in
                     // Günlük sahibi her görevi görür.
                     let owner = person.id == "owner"
@@ -217,7 +217,7 @@ struct TaskSheet: View {
                 }
             }
             .rowCard()
-            hint("Görevi, notu ve yapılan işlemleri görecekler: \(people.filter { $0.id == "owner" || draft.audience.contains($0.id) }.map(\.name).joined(separator: ", ")). Görevi siz de görürsünüz.")
+            hint(tr("Görevi, notu ve yapılan işlemleri görecekler: {0}. Görevi siz de görürsünüz.", people.filter { $0.id == "owner" || draft.audience.contains($0.id) }.map(\.name).joined(separator: ", ")))
         }
     }
 
@@ -232,20 +232,18 @@ struct TaskSheet: View {
     @ViewBuilder
     private func report(_ draft: ReportDraft) -> some View {
         let task = draft.task, insulin = task.kind == TaskKind.insulin.rawValue
-        Text(task.title + (task.plannedUnits.map { " · yazılan miktar \(formatUnits($0))" } ?? "")).type(.bodyStrong)
-        Segments(label: "Sonuç", options: Outcome.allCases.map { (Optional($0), $0.title) }, selection: bind(draft, \.outcome))
+        Text(task.title + (task.plannedUnits.map { tr(" · yazılan miktar {0}", formatUnits($0)) } ?? "")).type(.bodyStrong)
+        Segments(label: tr("Sonuç"), options: Outcome.allCases.map { (Optional($0), $0.title) }, selection: bind(draft, \.outcome))
         if let outcome = draft.outcome, outcome != .notDone {
             if insulin {
-                field("Gerçekte verilen miktar (ünite)", bind(draft, \.units), .decimalPad)
-                hint("Bilmiyorsanız boş bırakın; sıfır değil “bilinmiyor” sayılır.")
+                field(tr("Gerçekte verilen miktar (ünite)"), bind(draft, \.units), .decimalPad)
+                hint(tr("Bilmiyorsanız boş bırakın; sıfır değil “bilinmiyor” sayılır."))
             }
             TurkishMoment(date: bind(draft, \.date), time: bind(draft, \.time), until: model.now).rowCard()
         }
-        if task.correcting { field("Neden düzeltiyorsunuz?", bind(draft, \.reason)) }
-        field("Not (isteğe bağlı)", bind(draft, \.note))
-        hint("Görecekler: \(task.audience.joined(separator: ", "))."
-            + (insulin ? " Bildirim insülin toplamını değiştirmez; toplama yalnız cihaz kaydı veya günlüğe eklenen doz girer." : "")
-            + (task.correcting ? " İlk bildirim geçmişte kalır." : ""))
+        if task.correcting { field(tr("Neden düzeltiyorsunuz?"), bind(draft, \.reason)) }
+        field(tr("Not (isteğe bağlı)"), bind(draft, \.note))
+        hint(tr("Görecekler: {0}.{1}{2}", task.audience.joined(separator: ", "), (insulin ? tr(" Bildirim insülin toplamını değiştirmez; toplama yalnız cihaz kaydı veya günlüğe eklenen doz girer.") : ""), (task.correcting ? tr(" İlk bildirim geçmişte kalır.") : "")))
     }
 
     private func bind<Value>(_ draft: ReportDraft, _ path: WritableKeyPath<ReportDraft, Value> & Sendable) -> Binding<Value> {
@@ -259,9 +257,9 @@ struct TaskSheet: View {
     @ViewBuilder
     private func cancel(_ draft: CancelDraft) -> some View {
         Text(draft.task.title).type(.bodyStrong)
-        if draft.task.taken { Text("\(draft.task.statusText); iptal ettiğinizi ayrıca haber verin.").type(.body) }
-        Text("Uygulanmış olabilirse sonucu yine de bildirilebilir.").type(.body)
-        field("Neden (isteğe bağlı)", Binding { draft.reason } set: {
+        if draft.task.taken { Text(tr("{0}; iptal ettiğinizi ayrıca haber verin.", draft.task.statusText)).type(.body) }
+        Text(tr("Uygulanmış olabilirse sonucu yine de bildirilebilir.")).type(.body)
+        field(tr("Neden (isteğe bağlı)"), Binding { draft.reason } set: {
             var next = draft
             next.reason = $0
             model.change(.cancel(next))
@@ -281,19 +279,19 @@ struct TurkishMoment: View {
             let day = Binding { BakimCore.date("\(date)T12:00:00+03:00") } set: { date = turkeyDay($0) }
             Group {
                 if let until {
-                    DatePicker("Tarih", selection: day, in: ...BakimCore.date("\(turkeyDay(until))T23:59:59+03:00"), displayedComponents: .date)
+                    DatePicker(tr("Tarih"), selection: day, in: ...BakimCore.date("\(turkeyDay(until))T23:59:59+03:00"), displayedComponents: .date)
                 } else {
-                    DatePicker("Tarih", selection: day, displayedComponents: .date)
+                    DatePicker(tr("Tarih"), selection: day, displayedComponents: .date)
                 }
             }
             .pickerRow()
-            DatePicker("Saat", selection: Binding { BakimCore.date("\(date)T\(time):00+03:00") } set: { time = turkeyTime($0) },
+            DatePicker(tr("Saat"), selection: Binding { BakimCore.date("\(date)T\(time):00+03:00") } set: { time = turkeyTime($0) },
                        displayedComponents: .hourAndMinute)
                 .pickerRow()
         }
         .environment(\.calendar, EntryForm.turkey)
         .environment(\.timeZone, EntryForm.turkey.timeZone)
-        .environment(\.locale, Locale(identifier: "tr_TR"))
+        .environment(\.locale, Language.locale)
     }
 }
 
@@ -312,7 +310,7 @@ private struct TaskCard: View {
                         muted([TaskKind(rawValue: task.kind)?.title, task.dueAt.map(formatDateTime)].compactMap { $0 }.joined(separator: " · "))
                         Text(task.statusText).type(.body)
                         if task.late == true {
-                            Label("Gecikti", systemImage: "clock.badge.exclamationmark").type(TypeStyle(size: 14, weight: .semibold))
+                            Label(tr("Gecikti"), systemImage: "clock.badge.exclamationmark").type(TypeStyle(size: 14, weight: .semibold))
                                 .foregroundStyle(Palette.noticeText)
                                 .padding(.horizontal, 8).padding(.vertical, 2)
                                 .background(Palette.noticeBackground, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
@@ -327,7 +325,7 @@ private struct TaskCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityValue(open ? "Ayrıntı açık" : "Ayrıntı kapalı")
+            .accessibilityValue(open ? tr("Ayrıntı açık") : tr("Ayrıntı kapalı"))
             if open { details.disabled(model.busy) }
         }
         .card()
@@ -342,8 +340,8 @@ private struct TaskCard: View {
         let candidates = task.candidates ?? []
         if let units = task.plannedUnits {
             VStack(alignment: .leading, spacing: 1) {
-                Text("Yazılan miktar: \(formatUnits(units))").type(.bodyStrong)
-                muted("\(task.createdBy) yazdı, uygulama hesaplamadı")
+                Text(tr("Yazılan miktar: {0}", formatUnits(units))).type(.bodyStrong)
+                muted(tr("{0} yazdı, uygulama hesaplamadı", task.createdBy))
             }
         }
         if let note = task.note { Text(note).type(.body) }
@@ -351,36 +349,36 @@ private struct TaskCard: View {
         if !candidates.isEmpty, task.can("link") {
             Notice {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Yakın saatte doz kaydı var. Bildirilen dozla aynı mı?").fontWeight(.semibold)
+                    Text(tr("Yakın saatte doz kaydı var. Bildirilen dozla aynı mı?")).fontWeight(.semibold)
                     ForEach(candidates, id: \.eventId) { dose in
-                        Text("\(formatDateTime(dose.at)), \(formatUnits(dose.units)), \(dose.source)\(dose.device ? "" : " (elle girilmiş)")")
-                        Button("Aynı doz, eşleştir") { act(TaskAction("link", task, eventId: dose.eventId)) }.buttonStyle(SecondaryButtonStyle())
+                        Text("\(formatDateTime(dose.at)), \(formatUnits(dose.units)), \(dose.source)\(dose.device ? "" : tr(" (elle girilmiş)"))")
+                        Button(tr("Aynı doz, eşleştir")) { act(TaskAction("link", task, eventId: dose.eventId)) }.buttonStyle(SecondaryButtonStyle())
                     }
                 }
             }
         }
         if let message = model.message { Notice { WarningText(message) } }
         if task.can("take") {
-            Button(task.taken ? "Görevi devral" : "Ben ilgileniyorum") { act(TaskAction("take", task, replace: task.taken ? true : nil)) }
+            Button(task.taken ? tr("Görevi devral") : tr("Ben ilgileniyorum")) { act(TaskAction("take", task, replace: task.taken ? true : nil)) }
                 .buttonStyle(PrimaryButtonStyle())
         }
         if task.can("report") {
-            let button = Button(task.isClosed || task.status == "review" ? "Bildirimi düzelt" : "Sonucu bildir") { model.report(task) }
+            let button = Button(task.isClosed || task.status == "review" ? tr("Bildirimi düzelt") : tr("Sonucu bildir")) { model.report(task) }
             if task.can("take") { button.buttonStyle(SecondaryButtonStyle()) } else { button.buttonStyle(PrimaryButtonStyle()) }
         }
         Group {
             if task.can("record") {
-                Button(candidates.isEmpty ? "Dozu günlüğe ekle" : "Ayrı doz, günlüğe ekle") {
+                Button(candidates.isEmpty ? tr("Dozu günlüğe ekle") : tr("Ayrı doz, günlüğe ekle")) {
                     act(TaskAction("record", task, separate: candidates.isEmpty ? nil : true))
                 }
             }
-            if task.can("unlink") { Button("Eşleştirmeyi kaldır") { act(TaskAction("unlink", task)) } }
-            if task.can("release") { Button("Görevi bırak") { act(TaskAction("release", task)) } }
-            if task.can("cancel") { Button("Görevi iptal et") { model.cancel(task) } }
-            Button(showsHistory ? "Geçmişi gizle" : "Geçmişi göster") { showsHistory.toggle() }
+            if task.can("unlink") { Button(tr("Eşleştirmeyi kaldır")) { act(TaskAction("unlink", task)) } }
+            if task.can("release") { Button(tr("Görevi bırak")) { act(TaskAction("release", task)) } }
+            if task.can("cancel") { Button(tr("Görevi iptal et")) { model.cancel(task) } }
+            Button(showsHistory ? tr("Geçmişi gizle") : tr("Geçmişi göster")) { showsHistory.toggle() }
         }
         .buttonStyle(SecondaryButtonStyle())
-        muted("Görebilenler: \(task.audience.joined(separator: ", "))")
+        muted(tr("Görebilenler: {0}", task.audience.joined(separator: ", ")))
         if showsHistory {
             ForEach(Array((task.history ?? []).enumerated()), id: \.offset) { _, line in
                 muted("\(formatDateTime(line.at)): \(line.person) \(line.text)")

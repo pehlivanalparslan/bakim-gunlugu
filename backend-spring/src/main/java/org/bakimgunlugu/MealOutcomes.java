@@ -72,6 +72,7 @@ record MealOutcomes(int days, String from, String to, String now, Target target,
     private static final int LOW = 70;
     static final int EARLY_MINUTES = 10, ENOUGH_MEALS = 5;
     private static final Locale TURKISH = Locale.of("tr");
+    private static final String INCOMPLETE = trKey("Miktarı bilinmeyen, teyit bekleyen veya olası kopya bolus var; miktar ve zaman eksik olabilir.");
     private static final String NOTE = trKey("Öğünler farklı olabilir; bu bir karşılaştırmadır, nedeni kanıtlamaz. ISPAD 2022 rehberi bolusun yemekten 15–20 dakika önce yapılmasını önerir. Şeker düşükse veya düşüyorsa beklemeyin; önce düşüğü düzeltin.");
 
     static MealOutcomes of(int days, Instant now, Target target, List<Reading> readings, List<Event> events, List<CareRecord> care) {
@@ -147,7 +148,7 @@ record MealOutcomes(int days, String from, String to, String now, Target target,
         var known = boluses.stream().filter(b -> units(b, now) != null).sorted(comparing(MealOutcomes::at)).toList();
         var bolus = known.isEmpty() ? null
                 : new Bolus(Math.round(known.stream().mapToDouble(b -> units(b, now)).sum() * 1000) / 1000.0, minutes(at(known.getFirst()), at));
-        if (known.size() < boluses.size()) notes.add(tr("Miktarı bilinmeyen, teyit bekleyen veya olası kopya bolus var; miktar ve zaman eksik olabilir."));
+        if (known.size() < boluses.size()) notes.add(trOf(INCOMPLETE));
         else if (boluses.isEmpty()) notes.add(tr("Yakınında bolus kaydı yok."));
 
         var before = points.stream().filter(p -> p.minute() <= 0 && p.minute() >= -15).reduce((a, b) -> b);
@@ -212,7 +213,7 @@ record MealOutcomes(int days, String from, String to, String now, Target target,
 
     /** Yalnız aralıkta başlayan, sonucu ölçülmüş ve bolusu eksiksiz bilinen öğünler karşılaştırılır. */
     private static Timing timing(List<Meal> meals, Target target) {
-        var usable = meals.stream().filter(m -> m.riseMgDl() != null && m.bolus() != null && m.notes().stream().noneMatch(n -> n.startsWith(tr("Miktarı"))))
+        var usable = meals.stream().filter(m -> m.riseMgDl() != null && m.bolus() != null && !m.notes().contains(trOf(INCOMPLETE)))
                 .filter(m -> m.startMgDl() >= target.lowMgDl() && m.startMgDl() <= target.highMgDl()).toList();
         var early = usable.stream().filter(m -> m.bolus().minutesBefore() >= EARLY_MINUTES).toList();
         var late = usable.stream().filter(m -> m.bolus().minutesBefore() < EARLY_MINUTES).toList();

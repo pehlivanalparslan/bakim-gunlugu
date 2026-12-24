@@ -30,12 +30,20 @@ data class TaskAction(
     val reason: String? = null, val eventId: String? = null, val replace: Boolean? = null, val separate: Boolean? = null,
 )
 
-enum class TaskKind(val wireName: String, val title: String) { INSULIN("insulin", "İnsülin"), GLUCOSE("glucose", "Şeker"), MEAL("meal", "Öğün"), OTHER("other", "Diğer") }
-enum class Outcome(val wireName: String, val title: String) { DONE("done", "Yapıldı"), PARTIAL("partial", "Kısmen"), NOT_DONE("notDone", "Yapılmadı") }
+enum class TaskKind(val wireName: String, private val titleKey: String) {
+    INSULIN("insulin", trKey("İnsülin")), GLUCOSE("glucose", trKey("Şeker")), MEAL("meal", trKey("Öğün")), OTHER("other", trKey("Diğer"));
+
+    val title get() = trOf(titleKey)
+}
+enum class Outcome(val wireName: String, private val titleKey: String) {
+    DONE("done", trKey("Yapıldı")), PARTIAL("partial", trKey("Kısmen")), NOT_DONE("notDone", trKey("Yapılmadı"));
+
+    val title get() = trOf(titleKey)
+}
 fun taskKind(wireName: String) = TaskKind.entries.firstOrNull { it.wireName == wireName } ?: TaskKind.OTHER
 
 private fun units(text: String): Double? = if (text.isBlank()) null else
-    parseNumber(text) ?: throw InvalidEntry("Miktarı sayı olarak yazın, örneğin 2,5. Bilmiyorsanız boş bırakın.")
+    parseNumber(text) ?: throw InvalidEntry(tr("Miktarı sayı olarak yazın, örneğin 2,5. Bilmiyorsanız boş bırakın."))
 private fun text(value: String) = value.trim().ifEmpty { null }
 
 /** Yeni görev formu. [id] form açılınca bir kez üretilir: yinelenen kaydetme ikinci görev oluşturmaz. */
@@ -43,7 +51,7 @@ data class TaskDraft(
     val id: String, val audience: List<String>, val date: String, val kind: TaskKind = TaskKind.INSULIN, val title: String = "", val units: String = "",
     val time: String? = null, val note: String = "",
 ) {
-    fun toInput() = TaskInput(kind.wireName, text(title) ?: throw InvalidEntry("Ne yapılacağını yazın."), audience, text(note),
+    fun toInput() = TaskInput(kind.wireName, text(title) ?: throw InvalidEntry(tr("Ne yapılacağını yazın.")), audience, text(note),
         time?.let { "${date}T$it:00+03:00" }, if (kind == TaskKind.INSULIN) units(units) else null)
 
     companion object {
@@ -56,8 +64,8 @@ data class ReportDraft(
     val task: CareTask, val date: String, val time: String, val outcome: Outcome? = null, val units: String = "", val note: String = "", val reason: String = "",
 ) {
     fun toAction(): TaskAction {
-        val outcome = outcome ?: throw InvalidEntry("Sonucu seçin.")
-        if (task.correcting && reason.isBlank()) throw InvalidEntry("Neden düzelttiğinizi yazın.")
+        val outcome = outcome ?: throw InvalidEntry(tr("Sonucu seçin."))
+        if (task.correcting && reason.isBlank()) throw InvalidEntry(tr("Neden düzelttiğinizi yazın."))
         val given = outcome != Outcome.NOT_DONE
         return TaskAction("report", task.version, outcome.wireName, if (given && task.kind == TaskKind.INSULIN.wireName) units(units) else null,
             if (given) "${date}T$time:00+03:00" else null, text(note), if (task.correcting) text(reason) else null)

@@ -28,6 +28,7 @@ import org.bakimgunlugu.core.DoseEstimate
 import org.bakimgunlugu.core.DoseSettings
 import org.bakimgunlugu.core.formatDateTime
 import org.bakimgunlugu.core.formatNumber
+import org.bakimgunlugu.core.tr
 
 /** K/İ ve İDF'nin kayıtlardan tahmini. Kişi seçip uygulamadıkça hiçbir ayar değişmez. */
 @Composable
@@ -74,27 +75,27 @@ internal fun EstimateScreen(model: DayViewModel, modifier: Modifier, onClose: ()
     val editable = model.may("settings")
     val offers = shown?.rows.orEmpty().filter { it.offer != null }
     val selected = offers.filter { it.id in chosen }
-    FormPage(modifier, "Kayıtlardan K/İ ve İDF", !busy, onClose, actions = {
+    FormPage(modifier, tr("Kayıtlardan K/İ ve İDF"), !busy, onClose, actions = {
         Problem(error)
         when {
-            shown == null -> if (!busy) MainButton("Yeniden dene") {
+            shown == null -> if (!busy) MainButton(tr("Yeniden dene")) {
                 error = null
                 scope.launch { load() }
             }
-            editable && offers.isNotEmpty() -> MainButton(if (selected.isEmpty()) "Uygulamak istediklerinizi seçin" else "Seçilenleri uygula (${selected.size})", !busy && selected.isNotEmpty()) {
-                change("Seçtiğiniz değerler doz ayarlarınıza yazıldı.") { it.applyEstimate(DoseChanges.of(selected)) }
+            editable && offers.isNotEmpty() -> MainButton(if (selected.isEmpty()) tr("Uygulamak istediklerinizi seçin") else tr("Seçilenleri uygula ({0})", selected.size), !busy && selected.isNotEmpty()) {
+                change(tr("Seçtiğiniz değerler doz ayarlarınıza yazıldı.")) { it.applyEstimate(DoseChanges.of(selected)) }
             }
-            editable && shown.draft != null -> MainButton("Bu değerlerle doz ayarlarımı doldur", !busy) { onDraft(shown.draft!!) }
+            editable && shown.draft != null -> MainButton(tr("Bu değerlerle doz ayarlarımı doldur"), !busy) { onDraft(shown.draft!!) }
         }
     }) {
         done?.let { Notice { NoticeText(it) } }
         if (shown == null) {
-            if (busy) Text("Hesaplanıyor…", color = Tint.muted)
+            if (busy) Text(tr("Hesaplanıyor…"), color = Tint.muted)
             return@FormPage
         }
         if (shown.blocked != null) Notice { NoticeText(shown.blocked!!) }
         else {
-            Text("Son ${shown.days} günde yazdığınız öğün, doz ve sensör değerlerinden hesaplandı. Uygulayıp uygulamamak size kalmış.")
+            Text(tr("Son {0} günde yazdığınız öğün, doz ve sensör değerlerinden hesaplandı. Uygulayıp uygulamamak size kalmış.", shown.days))
             // Hiç uygun kaydı olmayan saatler ayrı kart yerine tek listede durur.
             val (empty, rows) = shown.rows.partition { it.empty }
             rows.forEach { row ->
@@ -102,23 +103,23 @@ internal fun EstimateScreen(model: DayViewModel, modifier: Modifier, onClose: ()
             }
             if (empty.isNotEmpty()) Panel {
                 Column(verticalArrangement = gap) {
-                    Heading("Henüz hesaplanamayanlar", style = Type.section)
+                    Heading(tr("Henüz hesaplanamayanlar"), style = Type.section)
                     empty.forEach { Text("${it.title}: ${it.text}") }
                 }
             }
-            if (offers.isNotEmpty() && !editable) Small("Bu ayarları değiştirme izniniz yok.")
+            if (offers.isNotEmpty() && !editable) Small(tr("Bu ayarları değiştirme izniniz yok."))
             if (shown.skipped.isNotEmpty()) Panel {
-                Expandable("Kullanılmayan kayıtlar (${shown.skipped.sumOf { it.count }})") { shown.skipped.forEach { Text("• ${it.text}: ${it.count}") } }
+                Expandable(tr("Kullanılmayan kayıtlar ({0})", shown.skipped.sumOf { it.count })) { shown.skipped.forEach { Text("• ${it.text}: ${it.count}") } }
             }
             shown.notes.forEach { Small("• $it") }
         }
         val previous = shown.previous
         if (previous != null && editable) Panel {
             Column(verticalArrangement = gap) {
-                Heading("Önceki değerler", style = Type.section)
-                Small("${formatDateTime(previous.at)} tarihine kadar")
-                previous.periods.forEach { Text("${it.from}: K/İ ${formatNumber(it.gramsPerUnit)} g, İDF ${formatNumber(it.mgDlPerUnit)} mg/dL") }
-                SecondButton("Önceki değerlere dön", !busy) { change("Önceki değerlere dönüldü.") { it.restoreRatios() } }
+                Heading(tr("Önceki değerler"), style = Type.section)
+                Small(tr("{0} tarihine kadar", formatDateTime(previous.at)))
+                previous.periods.forEach { Text(tr("{0}: K/İ {1} g, İDF {2} mg/dL", it.from, formatNumber(it.gramsPerUnit), formatNumber(it.mgDlPerUnit))) }
+                SecondButton(tr("Önceki değerlere dön"), !busy) { change(tr("Önceki değerlere dönüldü.")) { it.restoreRatios() } }
             }
         }
     }
@@ -129,8 +130,8 @@ private fun EstimateRow(row: DoseEstimate.Row, selected: Boolean, editable: Bool
     fun amount(value: Double) = "${formatNumber(value)} ${row.unit}"
     Column(verticalArrangement = gap) {
         Heading(row.title, style = Type.section)
-        row.current?.let { Text("Ayarınız: ${amount(it)}", style = Type.label) }
-        row.value?.let { Text("Kayıtlardan çıkan: ${amount(it)}", style = Type.label) }
+        row.current?.let { Text(tr("Ayarınız: {0}", amount(it)), style = Type.label) }
+        row.value?.let { Text(tr("Kayıtlardan çıkan: {0}", amount(it)), style = Type.label) }
         Text(row.text)
         val offer = row.offer
         val current = row.current
@@ -139,13 +140,13 @@ private fun EstimateRow(row: DoseEstimate.Row, selected: Boolean, editable: Bool
                 Modifier.fillMaxWidth().toggleable(selected, enabled, Role.Checkbox) { onToggle() }.heightIn(min = 48.dp), gap, Alignment.CenterVertically,
             ) {
                 Checkbox(selected, onCheckedChange = null)
-                Text("${formatNumber(current)} yerine ${amount(offer)} kullan", style = Type.label)
-            } else Text("Önerilen: ${amount(offer)}", style = Type.label)
+                Text(tr("{0} yerine {1} kullan", formatNumber(current), amount(offer)), style = Type.label)
+            } else Text(tr("Önerilen: {0}", amount(offer)), style = Type.label)
         }
-        if (row.records.isNotEmpty()) Expandable("Dayandığı kayıtlar (${row.records.size})") {
+        if (row.records.isNotEmpty()) Expandable(tr("Dayandığı kayıtlar ({0})", row.records.size)) {
             row.records.forEach { r ->
-                Small("• " + listOfNotNull(formatDateTime(r.at), r.name, r.carbsG?.let { "${formatNumber(it)} g" }, "${formatNumber(r.units)} ünite", "şeker ${r.startMgDl} → ${r.endMgDl}")
-                    .joinToString(", ") + (r.value?.let { "; tek başına ${amount(it)}" } ?: ""))
+                Small("• " + listOfNotNull(formatDateTime(r.at), r.name, r.carbsG?.let { "${formatNumber(it)} g" }, tr("{0} ünite", formatNumber(r.units)), tr("şeker {0} → {1}", r.startMgDl, r.endMgDl))
+                    .joinToString(", ") + (r.value?.let { tr("; tek başına {0}", amount(it)) } ?: ""))
             }
         }
     }
@@ -154,6 +155,6 @@ private fun EstimateRow(row: DoseEstimate.Row, selected: Boolean, editable: Bool
 @Composable
 private fun Expandable(title: String, content: @Composable () -> Unit) {
     var open by remember { mutableStateOf(false) }
-    SecondButton(if (open) "Gizle: $title" else title) { open = !open }
+    SecondButton(if (open) tr("Gizle: {0}", title) else title) { open = !open }
     if (open) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
 }

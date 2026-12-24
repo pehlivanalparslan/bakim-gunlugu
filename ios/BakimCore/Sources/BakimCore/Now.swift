@@ -54,11 +54,11 @@ public struct NowAdvice: Decodable, Sendable {
 }
 
 public func trendText(_ perMinute: Double?) -> String {
-    guard let perMinute else { return "yönü bilinmiyor" }
-    if perMinute <= -2 { return "hızlı düşüyor" }
-    if perMinute <= -1 { return "düşüyor" }
-    if perMinute < 1 { return "dengeli" }
-    return perMinute < 2 ? "yükseliyor" : "hızlı yükseliyor"
+    guard let perMinute else { return tr("yönü bilinmiyor") }
+    if perMinute <= -2 { return tr("hızlı düşüyor") }
+    if perMinute <= -1 { return tr("düşüyor") }
+    if perMinute < 1 { return tr("dengeli") }
+    return perMinute < 2 ? tr("yükseliyor") : tr("hızlı yükseliyor")
 }
 
 /// Ondalık ayırıcı virgül veya noktadır; belirsiz yazım nil döner.
@@ -105,7 +105,7 @@ public final class NowModel {
     public func calculate() {
         let amount = parseNumber(carbs)
         if amount == nil, !carbs.trimmingCharacters(in: .whitespaces).isEmpty {
-            error = "Karbonhidratı sayı olarak yazın, örneğin 45. Yemeyecekseniz boş bırakın."
+            error = tr("Karbonhidratı sayı olarak yazın, örneğin 45. Yemeyecekseniz boş bırakın.")
             return
         }
         ask(NowQuestion(carbsG: amount, dosesComplete: dosesComplete, ketones: ketones), calculate: true)
@@ -130,7 +130,7 @@ public final class NowModel {
             try await day.request { try await $0.saveDoseSettings(next) }
         } catch let error as DiaryError {
             return error.message
-        } catch { return "Kaydedildiği doğrulanamadı. Yeniden deneyin." }
+        } catch { return tr("Kaydedildiği doğrulanamadı. Yeniden deneyin.") }
         use(next)
         return nil
     }
@@ -166,7 +166,7 @@ public final class NowModel {
             } catch {
                 guard !Task.isCancelled else { return }
                 advice = nil
-                self.error = (error as? DiaryError)?.message ?? "Öneri alınamadı. Yeniden deneyin."
+                self.error = (error as? DiaryError)?.message ?? tr("Öneri alınamadı. Yeniden deneyin.")
             }
             answeredAt = .now
             answers += 1
@@ -232,18 +232,18 @@ public struct DoseSettingsDraft: Equatable, Sendable {
     /// Eksik değer varsa InvalidEntry fırlatır. Değer sınırlarını sunucu denetler.
     public func settings() throws -> DoseSettings {
         func number(_ text: String) throws -> Double {
-            guard let value = parseNumber(text) else { throw InvalidEntry(message: "Bütün değerleri sayı olarak yazın, örneğin 10 veya 4,5.") }
+            guard let value = parseNumber(text) else { throw InvalidEntry(message: tr("Bütün değerleri sayı olarak yazın, örneğin 10 veya 4,5.")) }
             return value
         }
         let rows = try periods.map {
-            guard let from = $0.from else { throw InvalidEntry(message: "Her dilimin başlangıç saatini seçin.") }
+            guard let from = $0.from else { throw InvalidEntry(message: tr("Her dilimin başlangıç saatini seçin.")) }
             return DoseSettings.Period(from: from, gramsPerUnit: try number($0.grams), mgDlPerUnit: try number($0.factor))
         }
         let goal = try number(target)
-        guard goal == goal.rounded() else { throw InvalidEntry(message: "Hedef şekeri tam sayı olarak yazın.") }
+        guard goal == goal.rounded() else { throw InvalidEntry(message: tr("Hedef şekeri tam sayı olarak yazın.")) }
         let actionHours = try number(hours), maxUnits = try number(max)
-        guard let step else { throw InvalidEntry(message: "Kaleminizin veya pompanızın doz adımını seçin.") }
-        guard let automatic else { throw InvalidEntry(message: "Otomatik insülin veren bir sistem kullanıp kullanmadığınızı seçin.") }
+        guard let step else { throw InvalidEntry(message: tr("Kaleminizin veya pompanızın doz adımını seçin.")) }
+        guard let automatic else { throw InvalidEntry(message: tr("Otomatik insülin veren bir sistem kullanıp kullanmadığınızı seçin.")) }
         return DoseSettings(periods: rows.sorted { $0.from < $1.from }, targetMgDl: Int(goal), actionHours: actionHours,
                             stepUnits: step, maxUnits: maxUnits, automatic: automatic)
     }

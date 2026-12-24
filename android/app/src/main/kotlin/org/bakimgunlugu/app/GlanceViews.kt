@@ -31,6 +31,7 @@ import org.bakimgunlugu.core.Glance
 import org.bakimgunlugu.core.GlucoseReading
 import org.bakimgunlugu.core.SavedSource
 import org.bakimgunlugu.core.formatClock
+import org.bakimgunlugu.core.tr
 
 internal const val NOTIFICATION_ID = 1
 internal const val SIGN_IN_ID = 2
@@ -68,7 +69,7 @@ internal fun liveNotification(context: Context, glance: Glance, person: String?)
     NotificationManagerCompat.from(context).createNotificationChannel(
         // Sessiz önem düzeyi kilit ekranında gizlenebilir; bu yüzden olağan düzeyde ama sessizdir.
         NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-            .setName("Canlı şeker").setDescription("Son ölçümü gösterir. Sessizdir; uyarılar ayrı kanaldadır.")
+            .setName(tr("Canlı şeker")).setDescription(tr("Son ölçümü gösterir. Sessizdir; uyarılar ayrı kanaldadır."))
             .setSound(null, null).setVibrationEnabled(false).setShowBadge(false).build(),
     )
     val builder = NotificationCompat.Builder(context, CHANNEL)
@@ -121,13 +122,13 @@ internal fun widgetViews(context: Context, saved: SavedSource?, on: Boolean, now
     // Yenileme kapalıyken değer gösterilmez; donmuş bir sayı güncel sanılabilir.
     val off = !on && glance != Glance.NeedsApp
     val current = (glance as? Glance.Current)?.reading.takeIf { !off }
-    val title = if (off) "Yenileme kapalı" else current?.shortText ?: glance.title
+    val title = if (off) tr("Yenileme kapalı") else current?.shortText ?: glance.title
     // Dar bileşende satır kesilmesin diye bildirimden kısadır; eski ölçümün yaşını yandaki sayaç gösterir.
     val detail = when {
-        off -> "Uygulamada açın"
-        glance is Glance.Current -> "Ölçüm ${formatClock(glance.reading.time)}"
-        glance is Glance.Stale -> "Son: ${glance.reading.valueText}"
-        glance == Glance.NoData -> "Yeni ölçüm bekleniyor"
+        off -> tr("Uygulamada açın")
+        glance is Glance.Current -> tr("Ölçüm {0}", formatClock(glance.reading.time))
+        glance is Glance.Stale -> tr("Son: {0}", glance.reading.valueText)
+        glance == Glance.NoData -> tr("Yeni ölçüm bekleniyor")
         else -> glance.detail
     }
     views.setTextViewText(R.id.value, title)
@@ -144,7 +145,7 @@ internal fun widgetViews(context: Context, saved: SavedSource?, on: Boolean, now
     val time = glance.reading?.time?.takeIf { !off && it <= now }
     views.setViewVisibility(R.id.age, if (time == null) View.GONE else View.VISIBLE)
     // Yaşı bileşenin kendisi sayar; uygulama durdurulsa bile ilerler.
-    if (time != null) views.setChronometer(R.id.age, SystemClock.elapsedRealtime() - Duration.between(time, now).toMillis(), "%s önce", true)
+    if (time != null) views.setChronometer(R.id.age, SystemClock.elapsedRealtime() - Duration.between(time, now).toMillis(), tr("%s önce"), true)
     views.setContentDescription(R.id.root, if (off) "$title. $detail" else listOfNotNull(saved?.login?.person, glance.spoken).joinToString(", "))
     views.setOnClickPendingIntent(R.id.root, openApp(context))
     return views

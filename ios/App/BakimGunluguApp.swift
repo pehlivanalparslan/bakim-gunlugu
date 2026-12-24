@@ -228,8 +228,8 @@ private struct TabBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            item(.live, "Canlı", "waveform.path.ecg")
-            item(.daily, "Günlük", "list.bullet.rectangle.portrait")
+            item(.live, tr("Canlı"), "waveform.path.ecg")
+            item(.daily, tr("Günlük"), "list.bullet.rectangle.portrait")
             if let add {
                 Button(action: add) {
                     Image(systemName: "plus")
@@ -239,10 +239,10 @@ private struct TabBar: View {
                         .background(Palette.accent, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Kayıt ekle")
+                .accessibilityLabel(tr("Kayıt ekle"))
             }
-            if shown.contains(.report) { item(.report, "Rapor", "chart.bar") }
-            if shown.contains(.care) { item(.care, "Bakım", "cross.case") }
+            if shown.contains(.report) { item(.report, tr("Rapor"), "chart.bar") }
+            if shown.contains(.care) { item(.care, tr("Bakım"), "cross.case") }
         }
         .frame(maxWidth: 640)
         .padding(.horizontal, 20)
@@ -251,7 +251,7 @@ private struct TabBar: View {
         .background(Palette.background)
         .rowLine()
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Ana gezinme")
+        .accessibilityLabel(tr("Ana gezinme"))
     }
 
     private func item(_ value: RootView.Tab, _ title: String, _ symbol: String) -> some View {

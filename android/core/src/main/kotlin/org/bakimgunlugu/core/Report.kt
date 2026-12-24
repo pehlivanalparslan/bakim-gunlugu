@@ -5,7 +5,7 @@ import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 
 /** Rapor dönemleri: gün sayısı ve adı. */
-val reportPeriods = listOf(7 to "7 gün", 14 to "14 gün", 30 to "30 gün", 90 to "3 ay")
+val reportPeriods get() = listOf(7 to tr("7 gün"), 14 to tr("14 gün"), 30 to tr("30 gün"), 90 to tr("3 ay"))
 
 /** Bundan az ölçülen dönemin özeti yanıltabilir. */
 const val ENOUGH_COVERAGE = 70
@@ -16,15 +16,15 @@ data class Target(val lowMgDl: Int, val highMgDl: Int, val goalPercent: Int)
 @Serializable
 data class Band(val code: String, val fromMgDl: Int? = null, val toMgDl: Int? = null, val minutes: Int, val percent: Double) {
     val title get() = when (code) {
-        "VERY_LOW" -> "Çok düşük"
-        "LOW" -> "Düşük"
-        "IN_RANGE" -> "Hedef aralıkta"
-        "HIGH" -> "Yüksek"
-        else -> "Çok yüksek"
+        "VERY_LOW" -> tr("Çok düşük")
+        "LOW" -> tr("Düşük")
+        "IN_RANGE" -> tr("Hedef aralıkta")
+        "HIGH" -> tr("Yüksek")
+        else -> tr("Çok yüksek")
     }
     val limits get() = when {
-        fromMgDl == null -> "${toMgDl!! + 1} mg/dL altı"
-        toMgDl == null -> "${fromMgDl - 1} mg/dL üstü"
+        fromMgDl == null -> tr("{0} mg/dL altı", toMgDl!! + 1)
+        toMgDl == null -> tr("{0} mg/dL üstü", fromMgDl - 1)
         else -> "$fromMgDl–$toMgDl mg/dL"
     }
 }
@@ -80,7 +80,7 @@ val GlucoseReading.canBeStored get() = mgdl in 20..600
 fun formatPercent(n: Double) = "%${formatNumber(n)}"
 
 fun formatDuration(minutes: Int) = listOfNotNull(
-    "${minutes / 60} saat".takeIf { minutes >= 60 }, "${minutes % 60} dakika".takeIf { minutes % 60 > 0 || minutes < 60 },
+    tr("{0} saat", minutes / 60).takeIf { minutes >= 60 }, tr("{0} dakika", minutes % 60).takeIf { minutes % 60 > 0 || minutes < 60 },
 ).joinToString(" ")
 
 /** Yüzdenin bir gündeki karşılığı. */
@@ -89,15 +89,15 @@ fun perDay(percent: Double) = formatDuration((percent / 100 * 1440).roundToInt()
 /** Önceki dönemle fark; karşılaştırılamıyorsa null. */
 fun changeText(report: Report): String? {
     val change = Math.round(((report.inRange?.percent ?: return null) - (report.previous ?: return null).inRangePercent) * 10) / 10.0
-    return "Önceki ${report.days} güne göre " + when {
-        change == 0.0 -> "değişmedi"
-        change > 0 -> "${formatNumber(change)} puan arttı"
-        else -> "${formatNumber(-change)} puan azaldı"
+    return when {
+        change == 0.0 -> tr("Önceki {0} güne göre değişmedi", report.days)
+        change > 0 -> tr("Önceki {0} güne göre {1} puan arttı", report.days, formatNumber(change))
+        else -> tr("Önceki {0} güne göre {1} puan azaldı", report.days, formatNumber(-change))
     }
 }
 
-fun hourText(h: HourBand) = "%02d:00–%02d:00: tipik ${h.median} mg/dL, sürenin yarısı ${h.p25}–${h.p75}, yüzde 80'i ${h.p10}–${h.p90} arasında (${h.days} gün)"
-    .format(h.hour, h.hour + 1)
+fun hourText(h: HourBand) = tr("{0}–{1}: tipik {2} mg/dL, sürenin yarısı {3}–{4}, yüzde 80'i {5}–{6} arasında ({7} gün)", "%02d:00".format(h.hour), "%02d:00".format(h.hour + 1),
+    h.median, h.p25, h.p75, h.p10, h.p90, h.days)
 
-fun dayText(d: ReportDay) = "${formatDayMonth(d.day)}: " + if (d.inRangePercent == null) "ölçüm yok" else
-    "aralıkta ${formatPercent(d.inRangePercent)}, altında ${formatPercent(d.belowPercent ?: 0.0)}, üstünde ${formatPercent(d.abovePercent ?: 0.0)} (${formatDuration(d.measuredMinutes)} ölçüldü)"
+fun dayText(d: ReportDay) = "${formatDayMonth(d.day)}: " + if (d.inRangePercent == null) tr("ölçüm yok") else
+    tr("aralıkta {0}, altında {1}, üstünde {2} ({3} ölçüldü)", formatPercent(d.inRangePercent), formatPercent(d.belowPercent ?: 0.0), formatPercent(d.abovePercent ?: 0.0), formatDuration(d.measuredMinutes))

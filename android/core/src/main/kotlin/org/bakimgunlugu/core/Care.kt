@@ -52,31 +52,33 @@ data class CareRecord(
 private val json = Json { ignoreUnknownKeys = true }
 fun parseCare(text: String): CareView = json.decodeFromString(CareView.serializer(), text)
 
-val careItems = linkedMapOf("sensor" to "Sensör", "set" to "İnfüzyon seti", "reservoir" to "Rezervuar", "battery" to "Pompa pili")
-val careSites = linkedMapOf(
-    "abdomenLeft" to "Karın sol", "abdomenRight" to "Karın sağ", "thighLeft" to "Uyluk sol", "thighRight" to "Uyluk sağ",
-    "armLeft" to "Kol sol", "armRight" to "Kol sağ", "buttockLeft" to "Kalça sol", "buttockRight" to "Kalça sağ",
+val careItems get() = linkedMapOf("sensor" to tr("Sensör"), "set" to tr("İnfüzyon seti"), "reservoir" to tr("Rezervuar"), "battery" to tr("Pompa pili"))
+val careSites get() = linkedMapOf(
+    "abdomenLeft" to tr("Karın sol"), "abdomenRight" to tr("Karın sağ"), "thighLeft" to tr("Uyluk sol"), "thighRight" to tr("Uyluk sağ"),
+    "armLeft" to tr("Kol sol"), "armRight" to tr("Kol sağ"), "buttockLeft" to tr("Kalça sol"), "buttockRight" to tr("Kalça sağ"),
 )
-val careTests = linkedMapOf(
-    "hba1c" to "HbA1c", "kidney" to "İdrarda albümin (böbrek)", "nerve" to "Ayak ve sinir muayenesi", "thyroid" to "Tiroit",
-    "celiac" to "Çölyak", "eye" to "Göz dibi", "lipid" to "Kan yağları",
+val careTests get() = linkedMapOf(
+    "hba1c" to "HbA1c", "kidney" to tr("İdrarda albümin (böbrek)"), "nerve" to tr("Ayak ve sinir muayenesi"), "thyroid" to tr("Tiroit"),
+    "celiac" to tr("Çölyak"), "eye" to tr("Göz dibi"), "lipid" to tr("Kan yağları"),
 )
-val carePlaces = linkedMapOf("home" to "Ev", "school" to "Okul", "bag" to "Çanta", "other" to "Başka yer")
-val contactRoles = linkedMapOf("responsible" to "Sorumlu", "backup" to "Yedek", "trained" to "Eğitimli destek kişisi")
-val planStatus = mapOf("ok" to "Geçerli", "soon" to "Süresi yaklaşıyor", "expired" to "Süresi geçti; yeni planı isteyin", "undated" to "Geçerlilik tarihi yazılmadı")
-val deviceStatus = mapOf("ok" to "Süresi var", "soon" to "24 saat içinde değişmeli", "due" to "Zamanı geçti", "unrecorded" to "Kayıt yok")
-val supplyStatus = mapOf("low" to "Azaldı", "out" to "Bitti", "expiring" to "Tarihi yaklaşıyor", "expired" to "Tarihi geçti")
-val checkupStatus = mapOf("soon" to "30 gün içinde", "due" to "Zamanı geldi", "unrecorded" to "Kayıt yok")
+val carePlaces get() = linkedMapOf("home" to tr("Ev"), "school" to tr("Okul"), "bag" to tr("Çanta"), "other" to tr("Başka yer"))
+val contactRoles get() = linkedMapOf("responsible" to tr("Sorumlu"), "backup" to tr("Yedek"), "trained" to tr("Eğitimli destek kişisi"))
+val planStatus get() = mapOf("ok" to tr("Geçerli"), "soon" to tr("Süresi yaklaşıyor"), "expired" to tr("Süresi geçti; yeni planı isteyin"), "undated" to tr("Geçerlilik tarihi yazılmadı"))
+val deviceStatus get() = mapOf("ok" to tr("Süresi var"), "soon" to tr("24 saat içinde değişmeli"), "due" to tr("Zamanı geçti"), "unrecorded" to tr("Kayıt yok"))
+val supplyStatus get() = mapOf("low" to tr("Azaldı"), "out" to tr("Bitti"), "expiring" to tr("Tarihi yaklaşıyor"), "expired" to tr("Tarihi geçti"))
+val checkupStatus get() = mapOf("soon" to tr("30 gün içinde"), "due" to tr("Zamanı geldi"), "unrecorded" to tr("Kayıt yok"))
 /** Daha önce yazılan ilaç adları, en yenisi önce. */
 val CareView.medicineNames get() = records.filter { it.kind == "medicine" }.mapNotNull { it.name }.distinct().take(4)
 /** İlk kayıtta önerilen süre; sonrakilerde kullanıcının son yazdığı kullanılır. */
 private val defaultDays = mapOf("sensor" to 10, "set" to 3, "reservoir" to 3, "battery" to 14)
 
-enum class CareKind(val wireName: String, val title: String) {
-    CHANGE("change", "Değişim kaydet"), KETONE("ketone", "Keton ölçümü"), EXERCISE("exercise", "Egzersiz kaydet"),
-    CHECKUP("checkup", "Kontrol kaydet"), SUPPLY("supply", "Malzeme"),
-    SLEEP("sleep", "Uyku kaydet"), NOTE("note", "Beni zorlayan"), QUESTION("question", "Doktora sorum"), TRIP("trip", "Seyahat"),
-    MEDICINE("medicine", "İlaç kaydet"), HYPO("hypo", "Düşük şeker belirtisi"),
+enum class CareKind(val wireName: String, private val titleKey: String) {
+    CHANGE("change", trKey("Değişim kaydet")), KETONE("ketone", trKey("Keton ölçümü")), EXERCISE("exercise", trKey("Egzersiz kaydet")),
+    CHECKUP("checkup", trKey("Kontrol kaydet")), SUPPLY("supply", trKey("Malzeme")),
+    SLEEP("sleep", trKey("Uyku kaydet")), NOTE("note", trKey("Beni zorlayan")), QUESTION("question", trKey("Doktora sorum")), TRIP("trip", trKey("Seyahat")),
+    MEDICINE("medicine", trKey("İlaç kaydet")), HYPO("hypo", trKey("Düşük şeker belirtisi"));
+
+    val title get() = trOf(titleKey)
 }
 
 internal fun number(text: String, message: String): Double {
@@ -106,33 +108,33 @@ data class CareDraft(
         // Stok sayımı kaydetme anına aittir; sonraki değişimler bundan düşer.
         val at = if (kind == CareKind.SUPPLY) formatIso(now) else "${date}T$time:00+03:00"
         val record = when (kind) {
-            CareKind.CHANGE -> CareRecord(kind.wireName, at, item = item ?: throw InvalidEntry("Değişen parçayı seçin."),
-                lastsDays = whole(days, "Kaç gün kullanılacağını sayı olarak yazın, örneğin 3."), site = site.takeIf { onBody }, place = place)
-            CareKind.KETONE -> CareRecord(kind.wireName, at, ketoneMmolL = number(ketone, "Ketonu sayı olarak yazın, örneğin 0,8."), vomiting = true.takeIf { vomiting })
-            CareKind.EXERCISE -> CareRecord(kind.wireName, at, name = named("Ne yapıldığını yazın."), minutes = whole(minutes, "Süreyi dakika olarak yazın, örneğin 45."))
-            CareKind.CHECKUP -> CareRecord(kind.wireName, at, test = test, everyMonths = whole(months, "Kaç ayda bir olduğunu sayı olarak yazın."),
-                valuePercent = if (test == "hba1c" && value.isNotBlank()) number(value, "Sonucu sayı olarak yazın, örneğin 7,2.") else null)
-            CareKind.SUPPLY -> CareRecord(kind.wireName, at, name = named("Malzemenin adını yazın."), item = item, count = whole(count, "Kaç adet olduğunu sayı olarak yazın."), expires = expires, place = place)
+            CareKind.CHANGE -> CareRecord(kind.wireName, at, item = item ?: throw InvalidEntry(tr("Değişen parçayı seçin.")),
+                lastsDays = whole(days, tr("Kaç gün kullanılacağını sayı olarak yazın, örneğin 3.")), site = site.takeIf { onBody }, place = place)
+            CareKind.KETONE -> CareRecord(kind.wireName, at, ketoneMmolL = number(ketone, tr("Ketonu sayı olarak yazın, örneğin 0,8.")), vomiting = true.takeIf { vomiting })
+            CareKind.EXERCISE -> CareRecord(kind.wireName, at, name = named(tr("Ne yapıldığını yazın.")), minutes = whole(minutes, tr("Süreyi dakika olarak yazın, örneğin 45.")))
+            CareKind.CHECKUP -> CareRecord(kind.wireName, at, test = test, everyMonths = whole(months, tr("Kaç ayda bir olduğunu sayı olarak yazın.")),
+                valuePercent = if (test == "hba1c" && value.isNotBlank()) number(value, tr("Sonucu sayı olarak yazın, örneğin 7,2.")) else null)
+            CareKind.SUPPLY -> CareRecord(kind.wireName, at, name = named(tr("Malzemenin adını yazın.")), item = item, count = whole(count, tr("Kaç adet olduğunu sayı olarak yazın.")), expires = expires, place = place)
             CareKind.SLEEP -> CareRecord(kind.wireName, at, minutes = sleepMinutes().also {
-                if (instantOf(at).plusSeconds(it * 60L) > now) throw InvalidEntry("Uyku uyanınca kaydedilir; uyanma saati gelecekte olamaz.")
+                if (instantOf(at).plusSeconds(it * 60L) > now) throw InvalidEntry(tr("Uyku uyanınca kaydedilir; uyanma saati gelecekte olamaz."))
             })
-            CareKind.NOTE, CareKind.QUESTION -> CareRecord(kind.wireName, at, text = text.trim().ifEmpty { throw InvalidEntry("Bir şey yazın.") }, share = true.takeIf { share })
-            CareKind.MEDICINE -> CareRecord(kind.wireName, at, name = named("İlacın adını yazın."), text = text.trim().ifEmpty { null })
+            CareKind.NOTE, CareKind.QUESTION -> CareRecord(kind.wireName, at, text = text.trim().ifEmpty { throw InvalidEntry(tr("Bir şey yazın.")) }, share = true.takeIf { share })
+            CareKind.MEDICINE -> CareRecord(kind.wireName, at, name = named(tr("İlacın adını yazın.")), text = text.trim().ifEmpty { null })
             CareKind.HYPO -> CareRecord(kind.wireName, at, text = text.trim().ifEmpty { null }, severe = true.takeIf { severe })
             CareKind.TRIP -> {
-                if (startsOn == null || endsOn == null) throw InvalidEntry("Gidiş ve dönüş gününü seçin.")
-                if (endsOn < startsOn) throw InvalidEntry("Dönüş günü gidiş gününden önce olamaz.")
-                CareRecord(kind.wireName, at, name = named("Seyahatin adını yazın."), startsOn = startsOn, endsOn = endsOn, done = done)
+                if (startsOn == null || endsOn == null) throw InvalidEntry(tr("Gidiş ve dönüş gününü seçin."))
+                if (endsOn < startsOn) throw InvalidEntry(tr("Dönüş günü gidiş gününden önce olamaz."))
+                CareRecord(kind.wireName, at, name = named(tr("Seyahatin adını yazın.")), startsOn = startsOn, endsOn = endsOn, done = done)
             }
         }
-        if (instantOf(at) > now) throw InvalidEntry("Kayıt zamanı ${formatTime(now.toString())} saatinden sonra olamaz.")
+        if (instantOf(at) > now) throw InvalidEntry(tr("Kayıt zamanı {0} saatinden sonra olamaz.", formatTime(now.toString())))
         return record
     }
 
     private fun sleepMinutes(): Int {
-        val end = LocalTime.parse(until ?: throw InvalidEntry("Uyanma saatini seçin."))
+        val end = LocalTime.parse(until ?: throw InvalidEntry(tr("Uyanma saatini seçin.")))
         val minutes = Duration.between(LocalTime.parse(time), end).toMinutes().toInt()
-        if (minutes == 0) throw InvalidEntry("Uyku ve uyanma saati aynı olamaz.")
+        if (minutes == 0) throw InvalidEntry(tr("Uyku ve uyanma saati aynı olamaz."))
         return if (minutes < 0) minutes + 1440 else minutes
     }
 
@@ -165,8 +167,8 @@ data class CareDraft(
 /** Kutunun bir bölümünü [place] konumundan taşır. [newId] form açılınca bir kez üretilir: yinelenen istek ikinci kez taşımaz. */
 data class MoveDraft(val from: String, val newId: String, val place: String, val left: Int, val to: String, val count: String = "1") {
     fun toMove(): SupplyMove {
-        val amount = whole(count, "Kaç adet olduğunu sayı olarak yazın.")
-        if (amount !in 1..left) throw InvalidEntry("1 ile $left arasında bir adet yazın.")
+        val amount = whole(count, tr("Kaç adet olduğunu sayı olarak yazın."))
+        if (amount !in 1..left) throw InvalidEntry(tr("1 ile {0} arasında bir adet yazın.", left))
         return SupplyMove(newId, to, amount)
     }
 }
@@ -178,9 +180,9 @@ data class CardDraft(
 ) {
     fun toCard(): CareCard {
         val filled = contacts.map { it.copy(name = it.name.trim(), phone = it.phone.trim()) }.filter { it.name.isNotEmpty() || it.phone.isNotEmpty() }
-        if (filled.any { it.name.isEmpty() || it.phone.isEmpty() }) throw InvalidEntry("Aranacak her kişi için hem ad hem telefon yazın.")
+        if (filled.any { it.name.isEmpty() || it.phone.isEmpty() }) throw InvalidEntry(tr("Aranacak her kişi için hem ad hem telefon yazın."))
         fun text(value: String) = value.trim().ifEmpty { null }
-        return CareCard(text(name), if (weight.isBlank()) null else number(weight, "Kiloyu sayı olarak yazın, örneğin 27,5."),
+        return CareCard(text(name), if (weight.isBlank()) null else number(weight, tr("Kiloyu sayı olarak yazın, örneğin 27,5.")),
             text(devices), text(glucagon), text(notes), filled, text(supplies), approvedOn, text(approvedBy), validUntil)
     }
 
@@ -193,6 +195,6 @@ data class CardDraft(
 
 /** Egzersiz öncesi kontrol formu; saklanmaz. */
 data class CheckDraft(val glucose: String = "", val ketone: String = "", val falling: Boolean = false, val loop: Boolean = false, val severeLow: Boolean = false) {
-    fun toCheck() = ExerciseCheck(whole(glucose, "Şekeri sayı olarak yazın, örneğin 120."),
-        if (ketone.isBlank()) null else number(ketone, "Ketonu sayı olarak yazın, örneğin 0,2."), falling, severeLow, loop)
+    fun toCheck() = ExerciseCheck(whole(glucose, tr("Şekeri sayı olarak yazın, örneğin 120.")),
+        if (ketone.isBlank()) null else number(ketone, tr("Ketonu sayı olarak yazın, örneğin 0,2.")), falling, severeLow, loop)
 }

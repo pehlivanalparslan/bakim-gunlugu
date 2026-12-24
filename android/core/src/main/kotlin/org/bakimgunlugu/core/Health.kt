@@ -63,14 +63,14 @@ const val MAX_FILE_BYTES = 15_000_000
 /** Gönderilmeyi bekleyen dosyalar bellekte durur. */
 private const val MAX_WAITING_BYTES = 40_000_000
 
-val measureGroups = linkedMapOf("growth" to "Büyüme", "vital" to "Tansiyon ve nabız", "lab" to "Tahliller", "daily" to "Günlük yaşam")
-val rangeText = mapOf("below" to "Rapordaki aralığın altında", "inside" to "Rapordaki aralıkta", "above" to "Rapordaki aralığın üstünde")
+val measureGroups get() = linkedMapOf("growth" to tr("Büyüme"), "vital" to tr("Tansiyon ve nabız"), "lab" to tr("Tahliller"), "daily" to tr("Günlük yaşam"))
+val rangeText get() = mapOf("below" to tr("Rapordaki aralığın altında"), "inside" to tr("Rapordaki aralıkta"), "above" to tr("Rapordaki aralığın üstünde"))
 
 fun validityText(document: HealthDocument): String? = when (document.status) {
-    "expired" -> "Süresi doldu"
-    "soon" -> if (document.daysLeft == 0) "Bugün doluyor" else "${document.daysLeft} gün kaldı"
-    "replaced" -> "Yenisi var"
-    "ok" -> "Geçerli"
+    "expired" -> tr("Süresi doldu")
+    "soon" -> if (document.daysLeft == 0) tr("Bugün doluyor") else tr("{0} gün kaldı", document.daysLeft)
+    "replaced" -> tr("Yenisi var")
+    "ok" -> tr("Geçerli")
     else -> null
 }
 
@@ -81,14 +81,14 @@ fun amountText(measure: Measure, unit: String): String {
 
 fun seriesText(series: Series): String {
     val day = formatFieldDate(series.values[0].day)
-    series.average7?.let { return "$day\n7 günlük ortalama ${formatNumber(it)} ${series.unit}" }
-    return series.values.getOrNull(1)?.let { "$day\nönceki ${amountText(it, series.unit)} (${formatFieldDate(it.day)})" } ?: day
+    series.average7?.let { return tr("{0}\n7 günlük ortalama {1} {2}", day, formatNumber(it), series.unit) }
+    return series.values.getOrNull(1)?.let { tr("{0}\nönceki {1} ({2})", day, amountText(it, series.unit), formatFieldDate(it.day)) } ?: day
 }
 
 fun limitsText(measure: Measure): String? = when {
-    measure.low != null && measure.high != null -> "Rapordaki aralık ${formatNumber(measure.low)}–${formatNumber(measure.high)}"
-    measure.low != null -> "Rapordaki aralık en az ${formatNumber(measure.low)}"
-    measure.high != null -> "Rapordaki aralık en çok ${formatNumber(measure.high)}"
+    measure.low != null && measure.high != null -> tr("Rapordaki aralık {0}–{1}", formatNumber(measure.low), formatNumber(measure.high))
+    measure.low != null -> tr("Rapordaki aralık en az {0}", formatNumber(measure.low))
+    measure.high != null -> tr("Rapordaki aralık en çok {0}", formatNumber(measure.high))
     else -> null
 }
 
@@ -100,14 +100,14 @@ data class DocumentDraft(
     val institution: String = "", val notes: String = "", val stored: List<StoredFile> = emptyList(), val added: List<NewFile> = emptyList(),
 ) {
     fun toInput(): DocumentInput {
-        if (issued != null && validUntil != null && validUntil < issued) throw InvalidEntry("Bitiş tarihi belge tarihinden önce olamaz.")
+        if (issued != null && validUntil != null && validUntil < issued) throw InvalidEntry(tr("Bitiş tarihi belge tarihinden önce olamaz."))
         return DocumentInput(type, title.orNull(), issued, validUntil, institution.orNull(), notes.orNull())
     }
 
     fun with(files: List<NewFile>): DocumentDraft {
-        if (stored.size + added.size + files.size > MAX_FILES) throw InvalidEntry("Bir belgeye en çok $MAX_FILES dosya eklenebilir.")
-        files.firstOrNull { it.bytes.size > MAX_FILE_BYTES }?.let { throw InvalidEntry("${it.name} 15 MB'tan büyük.") }
-        if ((added + files).sumOf { it.bytes.size } > MAX_WAITING_BYTES) throw InvalidEntry("Dosyalar bir seferde gönderilemeyecek kadar büyük. Önce ekledikleriniz ile kaydedin, sonra kalanını ekleyin.")
+        if (stored.size + added.size + files.size > MAX_FILES) throw InvalidEntry(tr("Bir belgeye en çok {0} dosya eklenebilir.", MAX_FILES))
+        files.firstOrNull { it.bytes.size > MAX_FILE_BYTES }?.let { throw InvalidEntry(tr("{0} 15 MB'tan büyük.", it.name)) }
+        if ((added + files).sumOf { it.bytes.size } > MAX_WAITING_BYTES) throw InvalidEntry(tr("Dosyalar bir seferde gönderilemeyecek kadar büyük. Önce ekledikleriniz ile kaydedin, sonra kalanını ekleyin."))
         return copy(added = added + files)
     }
 
@@ -131,11 +131,11 @@ data class MeasureDraft(
     val other get() = type == "otherLab"
 
     fun toInput(kind: MeasureType): MeasureInput {
-        fun read(text: String) = number(text, "Sayıları rakamla yazın, örneğin 27,5.")
+        fun read(text: String) = number(text, tr("Sayıları rakamla yazın, örneğin 27,5."))
         val lab = kind.group == "lab"
         return MeasureInput(
             type, day, read(value), if (pressure) read(value2) else null,
-            if (other) name.orNull() ?: throw InvalidEntry("Tahlilin adını yazın.") else null, if (other) unit.orNull() ?: throw InvalidEntry("Tahlilin birimini yazın.") else null,
+            if (other) name.orNull() ?: throw InvalidEntry(tr("Tahlilin adını yazın.")) else null, if (other) unit.orNull() ?: throw InvalidEntry(tr("Tahlilin birimini yazın.")) else null,
             low.takeIf { lab }?.orNull()?.let(::read), high.takeIf { lab }?.orNull()?.let(::read),
         )
     }

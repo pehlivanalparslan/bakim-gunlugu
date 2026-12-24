@@ -59,7 +59,7 @@ public struct LibreLogin: Codable, Equatable, Sendable, Identifiable {
             guard !people.isEmpty else { throw SourceError.noPerson }
             return people.map {
                 let name = [$0.firstName, $0.lastName].compactMap { $0 }.joined(separator: " ").trimmingCharacters(in: .whitespaces)
-                return LibreLogin(email: email, person: name.isEmpty ? "Adsız" : name, patientId: $0.patientId,
+                return LibreLogin(email: email, person: name.isEmpty ? tr("Adsız") : name, patientId: $0.patientId,
                                   server: server, token: token, accountId: accountId)
             }
         }

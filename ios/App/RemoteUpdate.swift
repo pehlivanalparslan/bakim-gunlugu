@@ -60,9 +60,9 @@ final class RemoteUpdate {
             problem = nil
             if channel != sent?.channel { await live.present(restart: true) }
         } catch let error as DiaryError {
-            problem = wanted == nil ? "Sunucudaki güncelleme kapatılamadı. \(error.message)" : error.message
+            problem = wanted == nil ? tr("Sunucudaki güncelleme kapatılamadı. {0}", error.message) : error.message
         } catch {
-            problem = "Ayar bu telefona kaydedilemedi. Yeniden deneyin."
+            problem = tr("Ayar bu telefona kaydedilemedi. Yeniden deneyin.")
         }
     }
 }

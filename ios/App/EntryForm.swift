@@ -30,13 +30,13 @@ struct EntryForm: View {
     private var form: some View {
         Page {
             VStack(alignment: .leading, spacing: 20) {
-                SheetHeader(title: draft.editing ? "Kaydı düzelt" : "Kayıt ekle", closeLabel: "Vazgeç") { model.closeDraft() }
+                SheetHeader(title: draft.editing ? tr("Kaydı düzelt") : tr("Kayıt ekle"), closeLabel: tr("Vazgeç")) { model.closeDraft() }
                 VStack(alignment: .leading, spacing: 20) {
                     if !model.personal {
-                        Notice { WarningText("Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.") }
+                        Notice { WarningText(tr("Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.")) }
                     }
                     if !draft.editing {
-                        Segments(label: "Eklenecek kayıt", options: model.entryTypes.map { ($0, $0.label) }, selection: binding(\.type))
+                        Segments(label: tr("Eklenecek kayıt"), options: model.entryTypes.map { ($0, $0.label) }, selection: binding(\.type))
                     }
                     fields
                     moment
@@ -47,7 +47,7 @@ struct EntryForm: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            SubmitBar(title: model.busy ? "Gönderiliyor…" : "Kaydet", message: model.message, enabled: true) {
+            SubmitBar(title: model.busy ? tr("Gönderiliyor…") : tr("Kaydet"), message: model.message, enabled: true) {
                 focus = nil
                 Task { if await model.save() { done() } }
             }
@@ -77,45 +77,45 @@ struct EntryForm: View {
     private var fields: some View {
         switch draft.type {
         case .meal:
-            amount("Karbonhidrat", "gram", carbs, Palette.meal, "Bilmiyorsanız boş bırakın. Sıfır değil, \"bilinmiyor\" yazılır.")
+            amount(tr("Karbonhidrat"), tr("gram"), carbs, Palette.meal, tr("Bilmiyorsanız boş bırakın. Sıfır değil, \"bilinmiyor\" yazılır."))
             if let estimate = draft.estimate {
                 Notice {
                     VStack(alignment: .leading, spacing: 4) {
-                        if draft.testEstimate { Text("Test verisi, gerçek öğün değil.").fontWeight(.semibold) }
-                        Text("Tahmin yazıldı: \(estimate.range) g arası olabilir. Kaydetmeden önce kontrol edip düzeltin.")
+                        if draft.testEstimate { Text(tr("Test verisi, gerçek öğün değil.")).fontWeight(.semibold) }
+                        Text(tr("Tahmin yazıldı: {0} g arası olabilir. Kaydetmeden önce kontrol edip düzeltin.", estimate.range))
                     }
                 }
             }
-            Button("Karbonhidratı tahmin et") {
+            Button(tr("Karbonhidratı tahmin et")) {
                 focus = nil
                 Task { await model.openMeal() }
             }
             .buttonStyle(SecondaryButtonStyle())
-            InputField(label: "Ne yendi?", focused: focus == .name) {
-                TextField("Ne yendi?", text: Binding { draft.mealName } set: { binding(\.mealName).wrappedValue = String($0.prefix(100)) },
+            InputField(label: tr("Ne yendi?"), focused: focus == .name) {
+                TextField(tr("Ne yendi?"), text: Binding { draft.mealName } set: { binding(\.mealName).wrappedValue = String($0.prefix(100)) },
                           prompt: Text(verbatim: ""))
-                    .accessibilityLabel("Ne yendi?")
+                    .accessibilityLabel(tr("Ne yendi?"))
                     .submitLabel(.done)
                     .focused($focus, equals: .name)
             }
             if !draft.editing { suggestions }
         case .fingerstick:
-            amount("Parmak ucu şekeri", "mg/dL", binding(\.glucose), Palette.glucose, "Ölçüm cihazında gördüğünüz değeri yazın.", whole: true)
+            amount(tr("Parmak ucu şekeri"), "mg/dL", binding(\.glucose), Palette.glucose, tr("Ölçüm cihazında gördüğünüz değeri yazın."), whole: true)
         case .insulin:
-            amount("Verilen doz", "ünite", binding(\.units), Palette.insulin,
-                   "Yalnız kalem veya enjektörle verilmiş hızlı etkili dozu yazın. Pompanın verdiği dozu yazmayın. Uzun etkili (bazal) insülin bu sürümde girilemez.")
+            amount(tr("Verilen doz"), tr("ünite"), binding(\.units), Palette.insulin,
+                   tr("Yalnız kalem veya enjektörle verilmiş hızlı etkili dozu yazın. Pompanın verdiği dozu yazmayın. Uzun etkili (bazal) insülin bu sürümde girilemez."))
         }
     }
 
-    private static let mealTimes = ["Kahvaltı", "Öğle yemeği", "Akşam yemeği", "Ara öğün"]
+    private static var mealTimes: [String] { [tr("Kahvaltı"), tr("Öğle yemeği"), tr("Akşam yemeği"), tr("Ara öğün")] }
 
     @ViewBuilder
     private var suggestions: some View {
         Chips(options: Self.mealTimes, chosen: Self.mealTimes.firstIndex(of: draft.mealName)) { binding(\.mealName).wrappedValue = Self.mealTimes[$0] }
         if !model.frequent.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Sık yenenler").type(.bodyStrong).accessibilityAddTraits(.isHeader)
-                Text("Dokununca adı ve en son yazdığınız karbonhidrat dolar. Bugünkü miktar farklıysa düzeltin.")
+                Text(tr("Sık yenenler")).type(.bodyStrong).accessibilityAddTraits(.isHeader)
+                Text(tr("Dokununca adı ve en son yazdığınız karbonhidrat dolar. Bugünkü miktar farklıysa düzeltin."))
                     .type(.secondary).foregroundStyle(Palette.textMuted)
                 Chips(options: model.frequent.map(\.label), chosen: model.frequent.firstIndex { $0.name == draft.mealName }) {
                     var next = draft
@@ -135,7 +135,7 @@ struct EntryForm: View {
 
     static let turkey: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.locale = Locale(identifier: "tr_TR")
+        calendar.locale = Language.locale
         calendar.timeZone = TimeZone(secondsFromGMT: 3 * 3600)!
         return calendar
     }()
@@ -144,12 +144,12 @@ struct EntryForm: View {
 
     private var moment: some View {
         VStack(spacing: 0) {
-            DatePicker("Tarih", selection: Binding { at("12:00") } set: { binding(\.date).wrappedValue = turkeyDay($0) },
+            DatePicker(tr("Tarih"), selection: Binding { at("12:00") } set: { binding(\.date).wrappedValue = turkeyDay($0) },
                        in: ...date("\(turkeyDay(model.now))T23:59:59+03:00"), displayedComponents: .date)
                 .pickerRow()
             if let time = draft.time {
                 HStack(spacing: 8) {
-                    DatePicker("Saat", selection: Binding { at(time) } set: { binding(\.time).wrappedValue = turkeyTime($0) },
+                    DatePicker(tr("Saat"), selection: Binding { at(time) } set: { binding(\.time).wrappedValue = turkeyTime($0) },
                                displayedComponents: .hourAndMinute)
                     MinuteButtons(day: draft.date, time: time, now: model.now) {
                         var next = draft
@@ -159,43 +159,43 @@ struct EntryForm: View {
                 }
                 .pickerRow()
             } else if let picked = pickedTime {
-                DatePicker("Saat", selection: Binding { picked } set: { pickedTime = $0 }, displayedComponents: .hourAndMinute)
+                DatePicker(tr("Saat"), selection: Binding { picked } set: { pickedTime = $0 }, displayedComponents: .hourAndMinute)
                     .datePickerStyle(.wheel)
                     .labelsHidden()
                     .frame(maxWidth: .infinity)
                     .rowLine()
-                Button("Bu saati kullan") { binding(\.time).wrappedValue = turkeyTime(picked) }
+                Button(tr("Bu saati kullan")) { binding(\.time).wrappedValue = turkeyTime(picked) }
                     .buttonStyle(SecondaryButtonStyle())
                     .padding(16)
             } else {
                 // Geçmiş günün saati tahmin edilmez.
                 Button { pickedTime = at("12:00") } label: {
                     HStack {
-                        Text("Saat")
+                        Text(tr("Saat"))
                         Spacer()
-                        Text("Seçin").foregroundStyle(Palette.accent)
+                        Text(tr("Seçin")).foregroundStyle(Palette.accent)
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Saat seçin")
+                .accessibilityLabel(tr("Saat seçin"))
                 .pickerRow()
             }
         }
         .rowCard()
         .environment(\.calendar, Self.turkey)
         .environment(\.timeZone, Self.turkey.timeZone)
-        .environment(\.locale, Locale(identifier: "tr_TR"))
+        .environment(\.locale, Language.locale)
     }
 
     private var deleteButton: some View {
-        Button("Kaydı sil") { asking = true }
+        Button(tr("Kaydı sil")) { asking = true }
             .buttonStyle(SecondaryButtonStyle())
-            .confirmationDialog("Kayıt silinsin mi?", isPresented: $asking, titleVisibility: .visible) {
-                Button("Evet, sil", role: .destructive) { Task { if await model.delete() { done() } } }
-                Button("Hayır, kalsın", role: .cancel) {}
+            .confirmationDialog(tr("Kayıt silinsin mi?"), isPresented: $asking, titleVisibility: .visible) {
+                Button(tr("Evet, sil"), role: .destructive) { Task { if await model.delete() { done() } } }
+                Button(tr("Hayır, kalsın"), role: .cancel) {}
             } message: {
-                Text("Bu kayıt kalıcı olarak silinir ve geri alınamaz.")
+                Text(tr("Bu kayıt kalıcı olarak silinir ve geri alınamaz."))
             }
     }
 }
@@ -208,8 +208,8 @@ struct MinuteButtons: View {
     let change: (String, String) -> Void
 
     var body: some View {
-        button("−5", "5 dakika geri", -5)
-        button("+5", "5 dakika ileri", 5)
+        button("−5", tr("5 dakika geri"), -5)
+        button("+5", tr("5 dakika ileri"), 5)
     }
 
     private func button(_ title: String, _ label: String, _ minutes: Int) -> some View {

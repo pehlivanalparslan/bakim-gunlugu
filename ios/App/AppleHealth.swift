@@ -5,7 +5,7 @@ import Foundation
 /// iPhone'un Sağlık uygulaması. Yalnız okunur. Şeker, insülin ve karbonhidrat bilerek alınmaz: günlüğe sensör ve pompa
 /// bağlantısından gelirler, buradan da gelseler iki kez sayılırlardı.
 enum AppleHealth {
-    static let name = "Apple Sağlık"
+    static var name: String { tr("Apple Sağlık") }
     static let days = 90
 
     static var available: Bool { HKHealthStore.isHealthDataAvailable() }

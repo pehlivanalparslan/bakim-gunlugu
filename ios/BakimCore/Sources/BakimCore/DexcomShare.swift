@@ -11,9 +11,9 @@ public enum DexcomRegion: String, CaseIterable, Codable, Sendable {
 
     public var title: String {
         switch self {
-        case .outsideUS: "Türkiye ve ABD dışı"
-        case .us: "ABD"
-        case .japan: "Japonya"
+        case .outsideUS: tr("Türkiye ve ABD dışı")
+        case .us: tr("ABD")
+        case .japan: tr("Japonya")
         }
     }
 
@@ -156,7 +156,7 @@ private func shareError(_ data: Data) -> any Error {
     case "SessionIdNotFound", "SessionNotValid": return SessionExpired()
     case "AccountPasswordInvalid": return SourceError.badLogin
     case "SSO_AuthenticateMaxAttemptsExceeded": return SourceError.locked
-    case "SSO_InternalError" where message.contains("Cannot Authenticate by Account"): return SourceError.badLogin
+    case "SSO_InternalError" where message.contains(tr("Cannot Authenticate by Account")): return SourceError.badLogin
     case "InvalidArgument" where message.contains("accountName") || message.contains("password"): return SourceError.badLogin
     default: return SourceError.serviceChanged
     }

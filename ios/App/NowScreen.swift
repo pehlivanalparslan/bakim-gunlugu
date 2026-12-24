@@ -55,16 +55,16 @@ struct NowScreen: View {
     private var page: some View {
         Page {
             VStack(alignment: .leading, spacing: 18) {
-                SheetHeader(title: "Şimdi ne yapmalı?", closeLabel: "Kapat") { dismiss() }.id("top")
+                SheetHeader(title: tr("Şimdi ne yapmalı?"), closeLabel: tr("Kapat")) { dismiss() }.id("top")
                 VStack(alignment: .leading, spacing: 18) {
-                    if !day.personal { Notice { WarningText("Örnek kip: değerler sentetiktir, gerçek karar için kullanmayın.") } }
+                    if !day.personal { Notice { WarningText(tr("Örnek kip: değerler sentetiktir, gerçek karar için kullanmayın.")) } }
                     if let advice = model.advice {
                         if model.calculated { result(advice) }
                         state(advice)
                         if model.needsSettings { invitation }
                         if model.canCalculate { questions }
                     } else if model.busy {
-                        ProgressView("Yükleniyor…").frame(maxWidth: .infinity).padding(.top, 60)
+                        ProgressView(tr("Yükleniyor…")).frame(maxWidth: .infinity).padding(.top, 60)
                     }
                 }
                 .padding(.horizontal, 20)
@@ -73,17 +73,17 @@ struct NowScreen: View {
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if model.canCalculate {
-                SubmitBar(title: model.busy ? "Hesaplanıyor…" : "Hesapla", message: model.error, enabled: !model.busy) {
+                SubmitBar(title: model.busy ? tr("Hesaplanıyor…") : tr("Hesapla"), message: model.error, enabled: !model.busy) {
                     focus = nil
                     model.calculate()
                 }
             } else if model.advice == nil, !model.busy {
-                SubmitBar(title: "Yeniden dene", message: model.error, enabled: true) { model.refresh() }
+                SubmitBar(title: tr("Yeniden dene"), message: model.error, enabled: true) { model.refresh() }
             }
         }
         .onChange(of: model.calculated) {
             guard model.calculated, let advice = model.advice else { return }
-            AccessibilityNotification.Announcement(advice.dose.map { "Hesap: \(formatUnits($0.units))" } ?? "Doz rakamı verilmiyor").post()
+            AccessibilityNotification.Announcement(advice.dose.map { tr("Hesap: {0}", formatUnits($0.units)) } ?? tr("Doz rakamı verilmiyor")).post()
         }
     }
 
@@ -111,7 +111,7 @@ struct NowScreen: View {
             }
             Text(advice.title).sectionTitle()
             Text(advice.action).type(.body)
-            Text("Etkisi süren insülin: " + (advice.activeUnits.map { "\(formatUnits($0)) (günlükteki kayıtlara göre)" } ?? "bilinmiyor, belirsiz kayıt var"))
+            Text(tr("Etkisi süren insülin: {0}", (advice.activeUnits.map { tr("{0} (günlükteki kayıtlara göre)", formatUnits($0)) } ?? tr("bilinmiyor, belirsiz kayıt var"))))
                 .type(.secondary).foregroundStyle(Palette.textMuted)
         }
         .card()
@@ -123,18 +123,18 @@ struct NowScreen: View {
     private func result(_ advice: NowAdvice) -> some View {
         if let dose = advice.dose {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Ayarlarınıza göre hesap").sectionTitle()
+                Text(tr("Ayarlarınıza göre hesap")).sectionTitle()
                 Text(formatUnits(dose.units)).type(.total)
                 ForEach(dose.steps, id: \.self) { Text($0).type(.body) }
                 ForEach(advice.notes, id: \.self) { Text("• \($0)").type(TypeStyle(size: 15)) }
-                Text("\(formatTime(dose.validUntil)) saatine kadar geçerli. Karar sizin; hiçbir cihaza gönderilmez ve günlüğe yazılmaz. Dozu verdiyseniz kaydını ekleyin.")
+                Text(tr("{0} saatine kadar geçerli. Karar sizin; hiçbir cihaza gönderilmez ve günlüğe yazılmaz. Dozu verdiyseniz kaydını ekleyin.", formatTime(dose.validUntil)))
                     .type(.secondary).foregroundStyle(Palette.textMuted)
             }
             .card()
         } else {
             Notice {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Doz rakamı verilmiyor").fontWeight(.semibold)
+                    Text(tr("Doz rakamı verilmiyor")).fontWeight(.semibold)
                     ForEach(advice.noDose, id: \.self) { Text("• \($0)") }
                 }
             }
@@ -143,13 +143,13 @@ struct NowScreen: View {
 
     private var invitation: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Doz hesabı").sectionTitle()
-            Text("Karbonhidrat oranınızı, düzeltme faktörünüzü, hedefinizi ve insülin etki sürenizi bir kez girin. Uygulama bunları kendiliğinden doldurmaz.")
+            Text(tr("Doz hesabı")).sectionTitle()
+            Text(tr("Karbonhidrat oranınızı, düzeltme faktörünüzü, hedefinizi ve insülin etki sürenizi bir kez girin. Uygulama bunları kendiliğinden doldurmaz."))
                 .type(.body)
             if model.day.may("settings") {
-                Button("Doz ayarlarımı gir") { editing = true }.buttonStyle(SecondaryButtonStyle())
+                Button(tr("Doz ayarlarımı gir")) { editing = true }.buttonStyle(SecondaryButtonStyle())
             } else {
-                Text("Bu ayarları değiştirme izniniz yok.").type(.secondary).foregroundStyle(Palette.textMuted)
+                Text(tr("Bu ayarları değiştirme izniniz yok.")).type(.secondary).foregroundStyle(Palette.textMuted)
             }
             estimateButton
         }
@@ -159,27 +159,27 @@ struct NowScreen: View {
     @ViewBuilder
     private var estimateButton: some View {
         if model.day.may("history") {
-            Button("K/İ ve İDF'yi kayıtlardan hesapla") { estimating = true }.buttonStyle(SecondaryButtonStyle())
+            Button(tr("K/İ ve İDF'yi kayıtlardan hesapla")) { estimating = true }.buttonStyle(SecondaryButtonStyle())
         }
     }
 
     @ViewBuilder
     private var questions: some View {
         @Bindable var model = model
-        AmountField(label: "Şimdi yiyeceğim karbonhidrat", unit: "gram", text: $model.carbs, color: Palette.meal,
-                    hint: "Yemeyecekseniz boş bırakın; yalnız düzeltme hesaplanır.", focus: $focus, field: .carbs)
+        AmountField(label: tr("Şimdi yiyeceğim karbonhidrat"), unit: tr("gram"), text: $model.carbs, color: Palette.meal,
+                    hint: tr("Yemeyecekseniz boş bırakın; yalnız düzeltme hesaplanır."), focus: $focus, field: .carbs)
         if model.asksKetones {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Keton").type(TypeStyle(size: 15, weight: .semibold))
-                Segments(label: "Keton", options: [("none" as String?, "Yok"), ("present", "Var"), ("unknown", "Ölçmedim")], selection: $model.ketones)
+                Text(tr("Keton")).type(TypeStyle(size: 15, weight: .semibold))
+                Segments(label: tr("Keton"), options: [("none" as String?, tr("Yok")), ("present", tr("Var")), ("unknown", tr("Ölçmedim"))], selection: $model.ketones)
             }
         }
-        Toggle("Son \(formatNumber(model.settings?.actionHours ?? 0)) saatte verilen bütün hızlı etkili dozlar (kalem ve pompa) günlükte",
+        Toggle(tr("Son {0} saatte verilen bütün hızlı etkili dozlar (kalem ve pompa) günlükte", formatNumber(model.settings?.actionHours ?? 0)),
                isOn: $model.dosesComplete)
             .type(.bodyStrong)
         estimateButton
         if model.day.may("settings") {
-            Button("Doz ayarlarımı değiştir") { editing = true }.buttonStyle(SecondaryButtonStyle())
+            Button(tr("Doz ayarlarımı değiştir")) { editing = true }.buttonStyle(SecondaryButtonStyle())
         }
     }
 }
@@ -202,30 +202,30 @@ private struct DoseSettingsForm: View {
     var body: some View {
         Page {
             VStack(alignment: .leading, spacing: 18) {
-                SheetHeader(title: "Doz ayarlarım", closeLabel: "Vazgeç") { dismiss() }
+                SheetHeader(title: tr("Doz ayarlarım"), closeLabel: tr("Vazgeç")) { dismiss() }
                 VStack(alignment: .leading, spacing: 18) {
-                    Text("Pompanızda, doz hesaplayıcınızda veya tedavi planınızda yazan kendi değerlerinizi girin. Rapordaki örüntüler, oranın hangi saatte gözden geçirileceğini gösterir.")
+                    Text(tr("Pompanızda, doz hesaplayıcınızda veya tedavi planınızda yazan kendi değerlerinizi girin. Rapordaki örüntüler, oranın hangi saatte gözden geçirileceğini gösterir."))
                         .type(.body)
                     if estimated {
-                        Notice { Text("Kayıtlarınızdan çıkan değerler dolduruldu; kaydetmeden kullanılmaz. Boş kalanları kendi planınızdan yazın.") }
+                        Notice { Text(tr("Kayıtlarınızdan çıkan değerler dolduruldu; kaydetmeden kullanılmaz. Boş kalanları kendi planınızdan yazın.")) }
                     }
                     ForEach($draft.periods) { period($0) }
                     if draft.periods.count < 12 {
-                        Button("Saat dilimi ekle") { draft.periods.append(.init(from: nil)) }.buttonStyle(SecondaryButtonStyle())
+                        Button(tr("Saat dilimi ekle")) { draft.periods.append(.init(from: nil)) }.buttonStyle(SecondaryButtonStyle())
                     }
-                    number("Hedef şeker (mg/dL)", $draft.target)
-                    number("İnsülinin etki süresi (saat)", $draft.hours)
-                    Text("En az 4 saat olabilir; kısa girilen süre etkisi süren insülini gizler ve dozların üst üste binmesine yol açar.")
+                    number(tr("Hedef şeker (mg/dL)"), $draft.target)
+                    number(tr("İnsülinin etki süresi (saat)"), $draft.hours)
+                    Text(tr("En az 4 saat olabilir; kısa girilen süre etkisi süren insülini gizler ve dozların üst üste binmesine yol açar."))
                         .type(.secondary).foregroundStyle(Palette.textMuted)
-                    number("Tek seferde en yüksek doz (ünite)", $draft.max)
-                    choice("Doz adımı (ünite)") {
-                        Segments(label: "Doz adımı", options: [0.05, 0.1, 0.5, 1].map { ($0 as Double?, formatNumber($0)) }, selection: $draft.step)
+                    number(tr("Tek seferde en yüksek doz (ünite)"), $draft.max)
+                    choice(tr("Doz adımı (ünite)")) {
+                        Segments(label: tr("Doz adımı"), options: [0.05, 0.1, 0.5, 1].map { ($0 as Double?, formatNumber($0)) }, selection: $draft.step)
                     }
-                    choice("İnsülini kendisi ayarlayan bir sistem (Loop, kapalı döngü) kullanıyor musunuz?") {
-                        Segments(label: "Otomatik insülin sistemi", options: [(true as Bool?, "Evet"), (false, "Hayır")], selection: $draft.automatic)
+                    choice(tr("İnsülini kendisi ayarlayan bir sistem (Loop, kapalı döngü) kullanıyor musunuz?")) {
+                        Segments(label: tr("Otomatik insülin sistemi"), options: [(true as Bool?, tr("Evet")), (false, tr("Hayır"))], selection: $draft.automatic)
                     }
                     if draft.automatic == true {
-                        Text("Bu durumda doz rakamı verilmez: sistemin verdiği ve kıstığı insülin burada tam bilinmez. Durum önerileri çalışır.")
+                        Text(tr("Bu durumda doz rakamı verilmez: sistemin verdiği ve kıstığı insülin burada tam bilinmez. Durum önerileri çalışır."))
                             .type(.secondary).foregroundStyle(Palette.textMuted)
                     }
                 }
@@ -234,7 +234,7 @@ private struct DoseSettingsForm: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            SubmitBar(title: busy ? "Gönderiliyor…" : "Ayarları kaydet", message: error, enabled: true) { save() }
+            SubmitBar(title: busy ? tr("Gönderiliyor…") : tr("Ayarları kaydet"), message: error, enabled: true) { save() }
         }
         .disabled(busy)
         .onChange(of: draft) { error = nil }
@@ -245,22 +245,22 @@ private struct DoseSettingsForm: View {
     private func period(_ period: Binding<DoseSettingsDraft.Period>) -> some View {
         let id = period.wrappedValue.id, first = id == draft.periods.first?.id
         return VStack(alignment: .leading, spacing: 12) {
-            Text(period.wrappedValue.from.map { "\($0) itibarıyla" } ?? "Yeni dilim").sectionTitle()
+            Text(period.wrappedValue.from.map { tr("{0} itibarıyla", $0) } ?? tr("Yeni dilim")).sectionTitle()
             if !first {
                 if let from = period.wrappedValue.from {
-                    DatePicker("Başlangıç saati", selection: Binding { date("2026-01-01T\(from):00+03:00") } set: { period.wrappedValue.from = turkeyTime($0) },
+                    DatePicker(tr("Başlangıç saati"), selection: Binding { date("2026-01-01T\(from):00+03:00") } set: { period.wrappedValue.from = turkeyTime($0) },
                                displayedComponents: .hourAndMinute)
                         .environment(\.timeZone, TimeZone(secondsFromGMT: 3 * 3600)!)
-                        .environment(\.locale, Locale(identifier: "tr_TR"))
+                        .environment(\.locale, Language.locale)
                 } else {
                     // Saat tahmin edilmez; kişi dokununca seçici açılır.
-                    Button("Başlangıç saatini seç") { period.wrappedValue.from = "12:00" }.buttonStyle(SecondaryButtonStyle())
+                    Button(tr("Başlangıç saatini seç")) { period.wrappedValue.from = "12:00" }.buttonStyle(SecondaryButtonStyle())
                 }
             }
-            number("1 ünite kaç g karbonhidratı karşılar?", period.grams, id: "\(id) g")
-            number("1 ünite şekeri kaç mg/dL düşürür?", period.factor, id: "\(id) f")
+            number(tr("1 ünite kaç g karbonhidratı karşılar?"), period.grams, id: "\(id) g")
+            number(tr("1 ünite şekeri kaç mg/dL düşürür?"), period.factor, id: "\(id) f")
             if !first {
-                Button("Dilimi kaldır") { draft.periods.removeAll { $0.id == id } }.buttonStyle(SecondaryButtonStyle())
+                Button(tr("Dilimi kaldır")) { draft.periods.removeAll { $0.id == id } }.buttonStyle(SecondaryButtonStyle())
             }
         }
         .card()

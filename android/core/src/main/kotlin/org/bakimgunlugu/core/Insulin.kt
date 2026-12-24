@@ -42,12 +42,12 @@ data class Bolus(
     /** Kaydı Nightscout'a yazan uygulama. */
     val enteredBy: String?,
 ) {
-    val title get() = if (automatic) "Otomatik bolus" else if (extended) "Yayma bolus" else "Bolus"
+    val title get() = if (automatic) tr("Otomatik bolus") else if (extended) tr("Yayma bolus") else tr("Bolus")
 
     val amountText get() = buildString {
-        append(units?.let { "${formatNumber(it)} ünite" } ?: "Verilen miktar bilinmiyor")
-        if (requested != null && requested != units) append(" (${formatNumber(requested)} ünite istenmişti)")
-        if (extended) append(" · yayılan kısım dahil olmayabilir")
+        append(units?.let { tr("{0} ünite", formatNumber(it)) } ?: tr("Verilen miktar bilinmiyor"))
+        if (requested != null && requested != units) append(tr(" ({0} ünite istenmişti)", formatNumber(requested)))
+        if (extended) append(tr(" · yayılan kısım dahil olmayabilir"))
     }
 }
 
@@ -68,9 +68,9 @@ sealed interface BasalRate {
     data object Unknown : BasalRate
 
     val text get() = when (this) {
-        is UnitsPerHour -> "${formatNumber(value)} ünite/saat"
-        is Percent -> "programlı bazalın %${formatNumber(100 + change)} kadarı"
-        Suspended -> "Pompa durduruldu"
-        Unknown -> "Hız bilinmiyor"
+        is UnitsPerHour -> tr("{0} ünite/saat", formatNumber(value))
+        is Percent -> tr("programlı bazalın %{0} kadarı", formatNumber(100 + change))
+        Suspended -> tr("Pompa durduruldu")
+        Unknown -> tr("Hız bilinmiyor")
     }
 }

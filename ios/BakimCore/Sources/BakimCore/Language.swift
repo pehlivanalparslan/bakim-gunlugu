@@ -20,6 +20,8 @@ public enum Language {
 
     public static var code: String { current.choice.code }
     public static var decimal: String { current.choice.decimal }
+    /// Bölge Türkiye kalır: 24 saatlik saat, pazartesi başlayan hafta.
+    public static var locale: Locale { Locale(identifier: "\(code)_TR") }
     /// Sunucunun yazdığı metinler de aynı dilde gelsin; Türkçede gönderilmez.
     static var header: String? { code == LanguageChoice.turkish.code ? nil : code }
 

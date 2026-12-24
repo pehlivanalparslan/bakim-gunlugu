@@ -36,6 +36,7 @@ import java.time.Period
 import kotlin.reflect.KClass
 import org.bakimgunlugu.core.DailyValue
 import org.bakimgunlugu.core.InvalidEntry
+import org.bakimgunlugu.core.tr
 
 /** Sunucudaki bir ölçünün Health Connect karşılığı; günlük ortalama veya toplam okunur. */
 internal class PhoneMeasure(val type: String, record: KClass<out Record>, val metrics: Set<AggregateMetric<*>>, val read: (AggregationResult) -> Pair<Double, Double?>?) {
@@ -81,13 +82,13 @@ internal object HealthConnect {
         read(client, byDay.filter { it.permission in granted }, firstDay.atStartOfDay(), now, 0) +
             read(client, listOf(sleep).filter { it.permission in granted }, firstDay.minusDays(1).atTime(LocalTime.of(18, 0)), now, 1)
     } catch (_: IOException) {
-        throw InvalidEntry("$NAME okunamadı. Yeniden deneyin.")
+        throw InvalidEntry(tr("{0} okunamadı. Yeniden deneyin.", NAME))
     } catch (_: SecurityException) {
-        throw InvalidEntry("$NAME izni kapatılmış. Yeniden izin verin.")
+        throw InvalidEntry(tr("{0} izni kapatılmış. Yeniden izin verin.", NAME))
     } catch (_: IllegalStateException) {
-        throw InvalidEntry("$NAME şu an kullanılamıyor.")
+        throw InvalidEntry(tr("{0} şu an kullanılamıyor.", NAME))
     } catch (_: RemoteException) {
-        throw InvalidEntry("$NAME okunamadı. Yeniden deneyin.")
+        throw InvalidEntry(tr("{0} okunamadı. Yeniden deneyin.", NAME))
     }
 
     private suspend fun read(client: HealthConnectClient, measures: List<PhoneMeasure>, from: LocalDateTime, to: LocalDateTime, shift: Long): List<DailyValue> {
@@ -109,11 +110,11 @@ class HealthPrivacyActivity : ComponentActivity() {
             AppTheme {
                 Scaffold { insets ->
                     Column(Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState())) {
-                        TopBar("Sağlık verileriniz", onClose = ::finish)
+                        TopBar(tr("Sağlık verileriniz"), onClose = ::finish)
                         Column(Modifier.padding(20.dp), gap) {
-                            Text("Bakım Günlüğü; kilo, boy, tansiyon, dinlenme nabzı, adım, hareket ve uyku verilerini yalnız siz “aktar” dediğinizde okur ve Health Connect'e hiçbir şey yazmaz.")
-                            Text("Okunan günlük değerler yalnız bağlandığınız kendi günlük sunucunuza gönderilir ve orada şifreli saklanır. Reklam veya başka bir şirketle paylaşılmaz.")
-                            Text("Aktarılanları Bakım bölümünden silebilir, izinleri Health Connect'ten kapatabilirsiniz.")
+                            Text(tr("Bakım Günlüğü; kilo, boy, tansiyon, dinlenme nabzı, adım, hareket ve uyku verilerini yalnız siz “aktar” dediğinizde okur ve Health Connect'e hiçbir şey yazmaz."))
+                            Text(tr("Okunan günlük değerler yalnız bağlandığınız kendi günlük sunucunuza gönderilir ve orada şifreli saklanır. Reklam veya başka bir şirketle paylaşılmaz."))
+                            Text(tr("Aktarılanları Bakım bölümünden silebilir, izinleri Health Connect'ten kapatabilirsiniz."))
                         }
                     }
                 }

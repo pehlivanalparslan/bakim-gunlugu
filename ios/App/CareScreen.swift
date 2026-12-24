@@ -48,7 +48,7 @@ struct CareScreen: View {
     @ViewBuilder
     private var openCard: some View {
         if OfflineCards.shared.load() != nil {
-            Button("Acil durum kartını aç") { OfflineCards.shared.open() }.buttonStyle(PrimaryButtonStyle())
+            Button(tr("Acil durum kartını aç")) { OfflineCards.shared.open() }.buttonStyle(PrimaryButtonStyle())
         }
     }
 
@@ -58,24 +58,24 @@ struct CareScreen: View {
     private var page: some View {
         Page {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Bakım").type(.title).accessibilityAddTraits(.isHeader).padding(.horizontal, 8).padding(.top, 12)
+                Text(tr("Bakım")).type(.title).accessibilityAddTraits(.isHeader).padding(.horizontal, 8).padding(.top, 12)
                 if let failure = model.failure {
                     openCard
-                    Notice { WarningText("Veri alınamadı.\(model.view.map { " Aşağıdakiler \(formatDateTime($0.now)) durumudur." } ?? "") \(failure)") }
-                    Button("Yeniden dene") { Task { await model.load() } }.buttonStyle(SecondaryButtonStyle())
+                    Notice { WarningText(tr("Veri alınamadı.{0} {1}", model.view.map { tr(" Aşağıdakiler {0} durumudur.", formatDateTime($0.now)) } ?? "", failure)) }
+                    Button(tr("Yeniden dene")) { Task { await model.load() } }.buttonStyle(SecondaryButtonStyle())
                 }
                 if let notice = health.notice ?? model.notice { Notice { Text(notice) } }
                 if model.day.may("tasks") { TasksCard(model: tasks) }
                 if !model.day.may("care"), !model.day.may("card") {
                     if model.day.me == nil {
                         openCard
-                        muted("İzinleriniz sunucuya ulaşılınca görünecek.").padding(.horizontal, 8)
-                    } else { muted("Bakım kayıtları sizinle paylaşılmıyor.").padding(.horizontal, 8) }
+                        muted(tr("İzinleriniz sunucuya ulaşılınca görünecek.")).padding(.horizontal, 8)
+                    } else { muted(tr("Bakım kayıtları sizinle paylaşılmıyor.")).padding(.horizontal, 8) }
                     if model.day.may("health") { HealthSections(model: health) }
                 } else if let view = model.view {
                     CareSections(model: model, health: health, view: view)
                 } else if model.failure == nil {
-                    ProgressView("Yükleniyor…").frame(maxWidth: .infinity).padding(.top, 120)
+                    ProgressView(tr("Yükleniyor…")).frame(maxWidth: .infinity).padding(.top, 120)
                 }
             }
             .padding(.horizontal, 12)
@@ -90,10 +90,10 @@ private struct CareSections: View {
 
     var body: some View {
         if !model.day.personal {
-            Text("Örnek veri. Gerçek sağlık verisi girmeyin.").type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 8)
+            Text(tr("Örnek veri. Gerçek sağlık verisi girmeyin.")).type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 8)
         }
         if !view.shares("care") || !view.shares("card") {
-            muted((view.shares("care") ? "Acil durum kartı" : "Bakım kayıtları") + " sizinle paylaşılmıyor.").padding(.horizontal, 8)
+            muted(tr("{0} sizinle paylaşılmıyor.", (view.shares("care") ? tr("Acil durum kartı") : tr("Bakım kayıtları")))).padding(.horizontal, 8)
         }
         if view.shares("care") {
             todos
@@ -118,8 +118,8 @@ private struct CareSections: View {
 
     private var todos: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Yapılacaklar").sectionTitle()
-            if view.todos.isEmpty { muted("Kayıtlarınıza göre bekleyen iş yok.") }
+            Text(tr("Yapılacaklar")).sectionTitle()
+            if view.todos.isEmpty { muted(tr("Kayıtlarınıza göre bekleyen iş yok.")) }
             ForEach(view.todos, id: \.text) { todo in
                 Notice { Text(todo.text).fontWeight(todo.level == "caution" ? .regular : .semibold) }
             }
@@ -128,21 +128,21 @@ private struct CareSections: View {
     }
 
     private var devices: some View {
-        CareSection(title: "Sensör ve pompa", action: model.write ? "Değişim kaydet" : nil, perform: { model.add(.change) }) {
+        CareSection(title: tr("Sensör ve pompa"), action: model.write ? tr("Değişim kaydet") : nil, perform: { model.add(.change) }) {
             ForEach(view.devices, id: \.item) { device in
                 CareRow(title: careItems[device.item], about: about(device), value: device.dueAt.map(formatDateTime),
                         status: deviceStatuses[device.status], urgent: device.status == "due" || device.status == "soon",
                         action: model.write ? { model.edit(device.recordId, orAdd: .change, item: device.item) } : nil)
             }
-            Text("Vücut bölgeleri").type(.bodyStrong).padding(.top, 8)
-            muted(view.nextSite.map { "En uzun süredir dinlenen: \(careSites[$0])" }
-                ?? "Takılan yeri yazınca en uzun süredir dinlenen bölge burada görünür.")
+            Text(tr("Vücut bölgeleri")).type(.bodyStrong).padding(.top, 8)
+            muted(view.nextSite.map { tr("En uzun süredir dinlenen: {0}", careSites[$0]) }
+                ?? tr("Takılan yeri yazınca en uzun süredir dinlenen bölge burada görünür."))
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 8)], spacing: 8) {
                 ForEach(view.sites, id: \.site) { site in
                     let next = site.site == view.nextSite
                     VStack(alignment: .leading, spacing: 1) {
                         Text(careSites[site.site]).type(.bodyStrong)
-                        muted(site.lastUsedAt.map(formatDate) ?? "Kullanılmadı")
+                        muted(site.lastUsedAt.map(formatDate) ?? tr("Kullanılmadı"))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
@@ -157,29 +157,29 @@ private struct CareSections: View {
     }
 
     private func about(_ device: CareView.Device) -> String {
-        guard let changed = device.changedAt else { return "Değişimi kaydedince süresi izlenir" }
-        return "\(formatDateTime(changed)) takıldı\(device.site.map { ", \(careSites[$0])" } ?? "")"
+        guard let changed = device.changedAt else { return tr("Değişimi kaydedince süresi izlenir") }
+        return tr("{0} takıldı{1}", formatDateTime(changed), device.site.map { ", \(careSites[$0])" } ?? "")
     }
 
     private var supplies: some View {
-        CareSection(title: "Malzeme", action: model.write ? "Malzeme ekle" : nil, perform: { model.add(.supply) }) {
-            if view.supplies.isEmpty { muted("Sensör, set, glukagon ve diğer malzemeleri ekleyin; azalınca burada uyarı çıkar.") }
+        CareSection(title: tr("Malzeme"), action: model.write ? tr("Malzeme ekle") : nil, perform: { model.add(.supply) }) {
+            if view.supplies.isEmpty { muted(tr("Sensör, set, glukagon ve diğer malzemeleri ekleyin; azalınca burada uyarı çıkar.")) }
             ForEach(view.supplies, id: \.recordId) { supply in
                 CareRow(title: supply.name,
-                        about: [carePlaces[supply.place ?? "home"], supply.daysLeft.map { "Yaklaşık \($0) gün yeter" }, supply.expires.map { "Son kullanma \(formatDate($0))" }]
+                        about: [carePlaces[supply.place ?? "home"], supply.daysLeft.map { tr("Yaklaşık {0} gün yeter", $0) }, supply.expires.map { tr("Son kullanma {0}", formatDate($0)) }]
                             .compactMap { $0 }.joined(separator: "\n"),
-                        value: "\(supply.remaining) adet", status: supplyStatuses[supply.status], urgent: true, action: edit(supply.recordId, .supply))
+                        value: tr("{0} adet", supply.remaining), status: supplyStatuses[supply.status], urgent: true, action: edit(supply.recordId, .supply))
             }
             if let stocks = view.stocks, !stocks.isEmpty {
-                Text("Hepsi ne zaman biter?").type(.bodyStrong).padding(.top, 8)
-                ForEach(stocks, id: \.item) { CareRow(title: $0.name, about: finish($0), value: "Toplam \($0.remaining)") }
+                Text(tr("Hepsi ne zaman biter?")).type(.bodyStrong).padding(.top, 8)
+                ForEach(stocks, id: \.item) { CareRow(title: $0.name, about: finish($0), value: tr("Toplam {0}", $0.remaining)) }
             }
         }
     }
 
     private func finish(_ stock: CareView.Stock) -> String {
         guard let from = stock.finishFrom, let to = stock.finishTo else { return stock.note ?? "" }
-        return "Son 90 gündeki değişimlerinize göre \(formatDate(from)) – \(formatDate(to)) arası"
+        return tr("Son 90 gündeki değişimlerinize göre {0} – {1} arası", formatDate(from), formatDate(to))
     }
 
     /// Örnek kayıt düzeltilemez, izni olmayan düzeltemez; satırı düğme olmaz.
@@ -188,38 +188,38 @@ private struct CareSections: View {
     }
 
     private var ketone: some View {
-        CareSection(title: "Hastalık ve keton", action: model.write ? "Keton ekle" : nil, perform: { model.add(.ketone) }) {
+        CareSection(title: tr("Hastalık ve keton"), action: model.write ? tr("Keton ekle") : nil, perform: { model.add(.ketone) }) {
             if let ketone = view.ketone {
                 Text("\(formatNumber(ketone.ketoneMmolL)) mmol/L").type(.question)
-                muted(formatDateTime(ketone.at) + (ketone.remeasureDue ? ". Yeniden ölçme zamanı geldi" : ""))
+                muted(formatDateTime(ketone.at) + (ketone.remeasureDue ? tr(". Yeniden ölçme zamanı geldi") : ""))
                 AdviceBox(advice: ketone.advice)
                 if let action = edit(ketone.recordId, .ketone) {
-                    Button("Ölçümü düzelt veya sil", action: action).buttonStyle(SecondaryButtonStyle())
+                    Button(tr("Ölçümü düzelt veya sil"), action: action).buttonStyle(SecondaryButtonStyle())
                 }
             } else {
-                muted("Son 24 saatte ölçüm yok. Hastalıkta, kusmada veya şeker iki ölçümde 250 mg/dL'nin üstündeyse keton ölçün.")
+                muted(tr("Son 24 saatte ölçüm yok. Hastalıkta, kusmada veya şeker iki ölçümde 250 mg/dL'nin üstündeyse keton ölçün."))
             }
         }
     }
 
     private var exercise: some View {
-        CareSection(title: "Egzersiz", action: model.write ? "Egzersiz kaydet" : nil, perform: { model.add(.exercise) }) {
-            Button("Başlamadan önce kontrol et") { model.openCheck() }.buttonStyle(PrimaryButtonStyle())
+        CareSection(title: tr("Egzersiz"), action: model.write ? tr("Egzersiz kaydet") : nil, perform: { model.add(.exercise) }) {
+            Button(tr("Başlamadan önce kontrol et")) { model.openCheck() }.buttonStyle(PrimaryButtonStyle())
             if let until = view.lowWatchUntil {
-                Notice { WarningText("Şeker \(formatDateTime(until)) saatine kadar geç düşebilir. Yatmadan önce ve gece kontrol edin.") }
+                Notice { WarningText(tr("Şeker {0} saatine kadar geç düşebilir. Yatmadan önce ve gece kontrol edin.", formatDateTime(until))) }
             }
             ForEach(Array(view.records.filter { $0.kind == "exercise" }.prefix(3)), id: \.id) { record in
-                CareRow(title: record.name ?? "", about: formatDateTime(record.at), value: "\(record.minutes ?? 0) dakika", action: edit(record.id, .exercise))
+                CareRow(title: record.name ?? "", about: formatDateTime(record.at), value: tr("{0} dakika", record.minutes ?? 0), action: edit(record.id, .exercise))
             }
         }
     }
 
     private var hypos: some View {
         let hypos = view.records.filter { $0.kind == "hypo" }.prefix(3)
-        return CareSection(title: "Düşük şeker belirtileri", action: model.write ? "Belirti ekle" : nil, perform: { model.add(.hypo) }) {
-            if hypos.isEmpty { muted("Titreme, terleme gibi belirtileri ve yapılanları kaydedin. Ağır olanlar randevu özetinde ayrıca sayılır.") }
+        return CareSection(title: tr("Düşük şeker belirtileri"), action: model.write ? tr("Belirti ekle") : nil, perform: { model.add(.hypo) }) {
+            if hypos.isEmpty { muted(tr("Titreme, terleme gibi belirtileri ve yapılanları kaydedin. Ağır olanlar randevu özetinde ayrıca sayılır.")) }
             ForEach(Array(hypos), id: \.id) { record in
-                CareRow(title: record.text ?? "Belirti yazılmadı", about: formatDateTime(record.at), status: record.severe == true ? "Ağır" : nil,
+                CareRow(title: record.text ?? tr("Belirti yazılmadı"), about: formatDateTime(record.at), status: record.severe == true ? tr("Ağır") : nil,
                         urgent: true, action: edit(record.id, .hypo))
             }
         }
@@ -227,8 +227,8 @@ private struct CareSections: View {
 
     private var medicines: some View {
         let medicines = view.records.filter { $0.kind == "medicine" }.prefix(5)
-        return CareSection(title: "İlaçlar", action: model.write ? "İlaç kaydet" : nil, perform: { model.add(.medicine) }) {
-            if medicines.isEmpty { muted("Verilen ilaç ve vitaminleri saatiyle kaydedin. İnsülin günlüğe yazılır.") }
+        return CareSection(title: tr("İlaçlar"), action: model.write ? tr("İlaç kaydet") : nil, perform: { model.add(.medicine) }) {
+            if medicines.isEmpty { muted(tr("Verilen ilaç ve vitaminleri saatiyle kaydedin. İnsülin günlüğe yazılır.")) }
             ForEach(Array(medicines), id: \.id) { record in
                 CareRow(title: record.name ?? "", about: [formatDateTime(record.at), record.text].compactMap { $0 }.joined(separator: " · "),
                         action: edit(record.id, .medicine))
@@ -238,15 +238,15 @@ private struct CareSections: View {
 
     private var checkups: some View {
         let results = view.records.compactMap { record in record.valuePercent.map { "%\(formatNumber($0)) (\(formatDate(record.at)))" } }.prefix(4).reversed()
-        return CareSection(title: "Düzenli kontroller", action: model.write ? "Kontrol kaydet" : nil, perform: { model.add(.checkup) }) {
+        return CareSection(title: tr("Düzenli kontroller"), action: model.write ? tr("Kontrol kaydet") : nil, perform: { model.add(.checkup) }) {
             if !results.isEmpty { muted("HbA1c: \(results.joined(separator: ", "))") }
             ForEach(view.checkups, id: \.test) { checkup in
-                CareRow(title: careTests[checkup.test], about: checkup.last.map { "Son: \(formatDate($0))" } ?? "Genelde \(checkup.everyMonths) ayda bir",
+                CareRow(title: careTests[checkup.test], about: checkup.last.map { tr("Son: {0}", formatDate($0)) } ?? tr("Genelde {0} ayda bir", checkup.everyMonths),
                         value: checkup.next.map(formatDate), status: checkupStatuses[checkup.status],
                         urgent: checkup.status == "due" || checkup.status == "soon",
                         action: model.write ? { model.edit(checkup.recordId, orAdd: .checkup, test: checkup.test) } : nil)
             }
-            muted("Böbrek, göz, sinir ve kan yağı kontrollerinin ne zaman başlayacağı yaşa ve tanı süresine göre değişir. Aralığı kayıtta değiştirebilirsiniz.")
+            muted(tr("Böbrek, göz, sinir ve kan yağı kontrollerinin ne zaman başlayacağı yaşa ve tanı süresine göre değişir. Aralığı kayıtta değiştirebilirsiniz."))
         }
     }
 }
@@ -262,10 +262,10 @@ private struct EmergencyCard: View {
     }
 
     var body: some View {
-        CareSection(title: "Acil durum kartı", action: model.write ? "Düzenle" : nil, perform: { model.editCard() }) {
+        CareSection(title: tr("Acil durum kartı"), action: model.write ? tr("Düzenle") : nil, perform: { model.editCard() }) {
             CardContent(view: view.card, status: view.card.status ?? "undated")
             if let address = model.address { copy(address) } else {
-                muted("Örnek kart telefonda saklanmaz. Kişisel günlükte kartı internetsiz de açabilirsiniz.")
+                muted(tr("Örnek kart telefonda saklanmaz. Kişisel günlükte kartı internetsiz de açabilirsiniz."))
             }
         }
     }
@@ -273,13 +273,12 @@ private struct EmergencyCard: View {
     @ViewBuilder
     private func copy(_ address: String) -> some View {
         if copies.on {
-            muted("Bu telefonda internetsiz de açılır. Uygulama simgesine basılı tutup Acil durum kartı'nı da seçebilirsiniz."
-                + (view.card.offlineUntil.map { " Yenilenmezse kopya \(formatDateTime($0)) saatinde silinir." } ?? ""))
-            Button("İnternetsiz kopyayı sil") { copies.turnOff() }.buttonStyle(SecondaryButtonStyle())
+            muted(tr("Bu telefonda internetsiz de açılır. Uygulama simgesine basılı tutup Acil durum kartı'nı da seçebilirsiniz.{0}", (view.card.offlineUntil.map { tr(" Yenilenmezse kopya {0} saatinde silinir.", formatDateTime($0)) } ?? "")))
+            Button(tr("İnternetsiz kopyayı sil")) { copies.turnOff() }.buttonStyle(SecondaryButtonStyle())
         } else {
-            muted("Kartı internet olmadan ve giriş yapmadan açabilmek için telefonda şifreli bir kopya saklayabilirsiniz. Kilidi açık telefonu eline alan herkes kartı görebilir. Belge ve notlar kopyaya girmez.")
-            Button("İnternetsiz de açılsın") { copies.turnOn(address, view) }.buttonStyle(SecondaryButtonStyle())
-            if copies.failed { Notice { WarningText("Kopya bu telefona kaydedilemedi. Yeniden deneyin.") } }
+            muted(tr("Kartı internet olmadan ve giriş yapmadan açabilmek için telefonda şifreli bir kopya saklayabilirsiniz. Kilidi açık telefonu eline alan herkes kartı görebilir. Belge ve notlar kopyaya girmez."))
+            Button(tr("İnternetsiz de açılsın")) { copies.turnOn(address, view) }.buttonStyle(SecondaryButtonStyle())
+            if copies.failed { Notice { WarningText(tr("Kopya bu telefona kaydedilemedi. Yeniden deneyin.")) } }
         }
     }
 }

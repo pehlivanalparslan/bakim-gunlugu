@@ -28,25 +28,30 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.bakimgunlugu.core.CareKind
 import org.bakimgunlugu.core.EntryType
+import org.bakimgunlugu.core.tr
+import org.bakimgunlugu.core.trKey
+import org.bakimgunlugu.core.trOf
 
 /** "+" menüsündeki kayıt türleri. İlk üçü günlüğün formunda, ötekiler Bakım bölümünün formlarında açılır. */
 internal enum class Adding(
-    val title: String, val icon: ImageVector, val permission: String,
+    private val titleKey: String, val icon: ImageVector, val permission: String,
     val entry: EntryType? = null, val care: CareKind? = null, val measure: String? = null, val ownerOnly: Boolean = false,
 ) {
-    MEAL("Öğün", Icons.meal, "meals", EntryType.MEAL),
-    FINGERSTICK("Şeker", Icons.diamond, "glucose", EntryType.FINGERSTICK),
-    INSULIN("İnsülin", Icons.drop, "insulin", EntryType.INSULIN),
-    EXERCISE("Egzersiz", Icons.exercise, "care", care = CareKind.EXERCISE),
-    HYPO("Düşük şeker belirtisi", Icons.hypo, "care", care = CareKind.HYPO),
-    KETONE("Keton", Icons.ketone, "care", care = CareKind.KETONE),
-    MEDICINE("İlaç", Icons.medicine, "care", care = CareKind.MEDICINE),
-    CHANGE("Set veya sensör", Icons.change, "care", care = CareKind.CHANGE),
-    SLEEP("Uyku", Icons.sleep, "care", care = CareKind.SLEEP, ownerOnly = true),
-    WEIGHT("Kilo", Icons.weight, "health", measure = "weight"),
-    PRESSURE("Tansiyon", Icons.pressure, "health", measure = "bloodPressure"),
+    MEAL(trKey("Öğün"), Icons.meal, "meals", EntryType.MEAL),
+    FINGERSTICK(trKey("Şeker"), Icons.diamond, "glucose", EntryType.FINGERSTICK),
+    INSULIN(trKey("İnsülin"), Icons.drop, "insulin", EntryType.INSULIN),
+    EXERCISE(trKey("Egzersiz"), Icons.exercise, "care", care = CareKind.EXERCISE),
+    HYPO(trKey("Düşük şeker belirtisi"), Icons.hypo, "care", care = CareKind.HYPO),
+    KETONE(trKey("Keton"), Icons.ketone, "care", care = CareKind.KETONE),
+    MEDICINE(trKey("İlaç"), Icons.medicine, "care", care = CareKind.MEDICINE),
+    CHANGE(trKey("Set veya sensör"), Icons.change, "care", care = CareKind.CHANGE),
+    SLEEP(trKey("Uyku"), Icons.sleep, "care", care = CareKind.SLEEP, ownerOnly = true),
+    WEIGHT(trKey("Kilo"), Icons.weight, "health", measure = "weight"),
+    PRESSURE(trKey("Tansiyon"), Icons.pressure, "health", measure = "bloodPressure"),
     HBA1C("HbA1c", Icons.lab, "care", care = CareKind.CHECKUP),
-    NOTE("Not", Icons.note, "care", care = CareKind.NOTE, ownerOnly = true),
+    NOTE(trKey("Not"), Icons.note, "care", care = CareKind.NOTE, ownerOnly = true);
+
+    val title get() = trOf(titleKey)
 }
 
 /** Kişinin ekleyebileceği türler; yetkiyi sunucu ayrıca denetler. */
@@ -62,7 +67,7 @@ internal fun AddMenu(choices: List<Adding>, onClose: () -> Unit, onPick: (Adding
 internal fun AddChoices(choices: List<Adding>, onPick: (Adding) -> Unit) {
     val (main, other) = choices.partition { it.entry != null }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp), Arrangement.spacedBy(16.dp)) {
-        Heading("Ne eklenecek?")
+        Heading(tr("Ne eklenecek?"))
         if (main.isNotEmpty()) FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
             main.forEach {
                 Column(

@@ -10,6 +10,7 @@ import org.bakimgunlugu.core.DiaryProblem
 import org.bakimgunlugu.core.InsulinSource
 import org.bakimgunlugu.core.SourceException
 import org.bakimgunlugu.core.forDiary
+import org.bakimgunlugu.core.tr
 
 private val HISTORY = Duration.ofDays(90)
 
@@ -29,7 +30,7 @@ class InsulinExport(private val live: LiveViewModel, private val diary: DayViewM
         try {
             val events = latest.forDiary(name)
             if (events == null) {
-                problem = "İnsülin kaydedilemiyor: $name bazı kayıtları eksik gönderdi."
+                problem = tr("İnsülin kaydedilemiyor: {0} bazı kayıtları eksik gönderdi.", name)
                 return
             }
             diary.request { it.savePumpEvents(events) }
@@ -43,9 +44,9 @@ class InsulinExport(private val live: LiveViewModel, private val diary: DayViewM
             }
             live.markInsulinSent(latest.to)
         } catch (e: DiaryException) {
-            problem = if (e.problem == DiaryProblem.OTHER) "İnsülin: ${e.message}" else null
+            problem = if (e.problem == DiaryProblem.OTHER) tr("İnsülin: {0}", e.message) else null
         } catch (e: SourceException) {
-            problem = "Eski insülin kayıtları $name kaynağından alınamadı; yeniden denenecek."
+            problem = tr("Eski insülin kayıtları {0} kaynağından alınamadı; yeniden denenecek.", name)
         }
     }
 }

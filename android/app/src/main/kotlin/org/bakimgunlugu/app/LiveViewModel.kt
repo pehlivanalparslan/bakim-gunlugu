@@ -25,6 +25,7 @@ import org.bakimgunlugu.core.SourceException
 import org.bakimgunlugu.core.SourceLogin
 import org.bakimgunlugu.core.Vendor
 import org.bakimgunlugu.core.nextPoll
+import org.bakimgunlugu.core.tr
 
 private const val DAY_MINUTES = 1440
 
@@ -148,7 +149,7 @@ class LiveViewModel(
 
     fun connectNightscout(site: String, token: String) {
         val login = NightscoutLogin.parse(site, token)
-        if (login != null) connect(login) else message = "Site adresi geçerli değil. Adres https:// ile başlamalı."
+        if (login != null) connect(login) else message = tr("Site adresi geçerli değil. Adres https:// ile başlamalı.")
     }
 
     private fun attempt(vendor: Vendor, block: suspend () -> Unit) {
@@ -163,7 +164,7 @@ class LiveViewModel(
             } catch (e: SourceException) {
                 message = e.error.text(vendor)
             } catch (e: Exception) {
-                message = "Giriş bu telefona kaydedilemedi. Yeniden deneyin."
+                message = tr("Giriş bu telefona kaydedilemedi. Yeniden deneyin.")
             } finally {
                 busy = false
             }

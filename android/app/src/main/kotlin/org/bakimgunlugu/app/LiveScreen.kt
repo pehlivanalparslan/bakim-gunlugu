@@ -61,6 +61,7 @@ import org.bakimgunlugu.core.Trend
 import org.bakimgunlugu.core.Vendor
 import org.bakimgunlugu.core.formatAge
 import org.bakimgunlugu.core.formatClock
+import org.bakimgunlugu.core.tr
 
 @Composable
 fun LiveScreen(model: LiveViewModel, export: GlucoseExport) {
@@ -72,11 +73,11 @@ fun LiveScreen(model: LiveViewModel, export: GlucoseExport) {
             model.showInsulin -> InsulinHistory(model, body)
             login != null -> Live(model, login, export, body)
             else -> Column(body.verticalScroll(rememberScrollState())) {
-                TopBar("Canlı şeker")
+                TopBar(tr("Canlı şeker"))
                 Column(Modifier.padding(20.dp), gap) {
-                    Heading("Sensör bağlı değil", style = Type.question)
-                    Text("Şeker değerini burada görmek için verinin geleceği kaynağı seçip bağlanın.", Modifier.padding(bottom = 12.dp))
-                    MainButton("Kaynak seç", onClick = model::openSignIn)
+                    Heading(tr("Sensör bağlı değil"), style = Type.question)
+                    Text(tr("Şeker değerini burada görmek için verinin geleceği kaynağı seçip bağlanın."), Modifier.padding(bottom = 12.dp))
+                    MainButton(tr("Kaynak seç"), onClick = model::openSignIn)
                 }
             }
         }
@@ -103,18 +104,18 @@ private fun Live(model: LiveViewModel, login: SourceLogin, export: GlucoseExport
     Column(modifier.verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 18.dp, top = 12.dp), gap, Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Heading("Canlı şeker")
+                Heading(tr("Canlı şeker"))
                 // Hesap birden çok kişiyi takip edebilir; değerin kime ait olduğu hep görünür.
                 login.person?.let { Small(it) }
             }
-            SquareButton(Icons.refresh, "Yenile", onClick = model::refreshNow)
+            SquareButton(Icons.refresh, tr("Yenile"), onClick = model::refreshNow)
         }
         Column(Modifier.padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 28.dp), Arrangement.spacedBy(20.dp)) {
             Latest(model, login, now)
             model.error?.let { error ->
                 Notice {
                     NoticeText(error.text(login.vendor))
-                    if (error.needsSignIn) TextButton(onClick = model::openSignIn) { Text("Yeniden giriş yap", color = Tint.noticeText) }
+                    if (error.needsSignIn) TextButton(onClick = model::openSignIn) { Text(tr("Yeniden giriş yap"), color = Tint.noticeText) }
                 }
             }
         }
@@ -123,8 +124,8 @@ private fun Live(model: LiveViewModel, login: SourceLogin, export: GlucoseExport
             if (model.readsInsulin) InsulinSummary(model, login.vendor, now)
             LiveUpdatesCards()
             ExportCard(export)
-            LinkCard(listOfNotNull(login.vendor.title, login.person).joinToString(" · "), "Kaynağı değiştir veya bağlantıyı kes", model::openSignIn)
-            Small("Sensörün kendi alarmının yerine geçmez. Sensörün kendi uygulamasını ve takip uygulamasını açık tutun; tedavi kararı için oradaki değere bakın.",
+            LinkCard(listOfNotNull(login.vendor.title, login.person).joinToString(" · "), tr("Kaynağı değiştir veya bağlantıyı kes"), model::openSignIn)
+            Small(tr("Sensörün kendi alarmının yerine geçmez. Sensörün kendi uygulamasını ve takip uygulamasını açık tutun; tedavi kararı için oradaki değere bakın."),
                 Modifier.padding(horizontal = 4.dp))
         }
     }
@@ -137,7 +138,7 @@ private fun ExportCard(export: GlucoseExport) = Panel {
         Modifier.fillMaxWidth().toggleable(export.on, enabled = export.possible, role = Role.Switch) { export.turn(it) }.heightIn(min = 48.dp),
         gap, Alignment.CenterVertically,
     ) {
-        Text("Verileri kişisel günlüğe kaydet", Modifier.weight(1f), style = Type.bodyStrong)
+        Text(tr("Verileri kişisel günlüğe kaydet"), Modifier.weight(1f), style = Type.bodyStrong)
         Switch(export.on, null, enabled = export.possible)
     }
     Small(export.status)
@@ -148,20 +149,20 @@ private fun ExportCard(export: GlucoseExport) = Panel {
 private fun SignOut(model: LiveViewModel) {
     var asking by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    SecondButton("Bağlantıyı kes", enabled = !model.busy) { asking = true }
+    SecondButton(tr("Bağlantıyı kes"), enabled = !model.busy) { asking = true }
     if (asking) AlertDialog(
         onDismissRequest = { asking = false },
-        title = { Text("Bağlantı kesilsin mi?") },
+        title = { Text(tr("Bağlantı kesilsin mi?")) },
         confirmButton = {
             TextButton(onClick = {
                 asking = false
                 failed = !model.signOut()
                 if (!failed) model.closeSignIn()
-            }) { Text("Kes ve girişi sil") }
+            }) { Text(tr("Kes ve girişi sil")) }
         },
-        dismissButton = { TextButton(onClick = { asking = false }) { Text("Vazgeç") } },
+        dismissButton = { TextButton(onClick = { asking = false }) { Text(tr("Vazgeç")) } },
     )
-    if (failed) Problem("Giriş bilgisi silinemedi. Yeniden deneyin.")
+    if (failed) Problem(tr("Giriş bilgisi silinemedi. Yeniden deneyin."))
 }
 
 private val Trend.angle get() = when (this) {
@@ -173,9 +174,9 @@ private val Trend.angle get() = when (this) {
 }
 
 private fun staleText(last: GlucoseReading, now: Instant): String {
-    if (last.time > now) return "Ölçümün saati telefonun saatinden ileride. Telefonun saat ayarını kontrol edin; şu anki değer için sensörün kendi uygulamasına bakın."
+    if (last.time > now) return tr("Ölçümün saati telefonun saatinden ileride. Telefonun saat ayarını kontrol edin; şu anki değer için sensörün kendi uygulamasına bakın.")
     val age = last.ageMinutes(now)
-    return (if (age < 60) "$age dakikadır" else "${age / 60} saattir") + " yeni ölçüm gelmedi. Şu anki değer için sensörün kendi uygulamasına bakın."
+    return tr("{0} yeni ölçüm gelmedi. Şu anki değer için sensörün kendi uygulamasına bakın.", (if (age < 60) tr("{0} dakikadır", age) else tr("{0} saattir", age / 60)))
 }
 
 @Composable
@@ -185,9 +186,9 @@ private fun Latest(model: LiveViewModel, login: SourceLogin, now: Instant) {
     if (last == null) {
         Text(
             when {
-                model.loaded -> "Son ${vendor.historyHours} saatte ölçüm yok. ${vendor.emptyNote}"
-                model.error == null -> "Yükleniyor…"
-                else -> "Veri yok"
+                model.loaded -> tr("Son {0} saatte ölçüm yok. {1}", vendor.historyHours, vendor.emptyNote)
+                model.error == null -> tr("Yükleniyor…")
+                else -> tr("Veri yok")
             },
             style = Type.section,
         )
@@ -222,8 +223,8 @@ private fun Latest(model: LiveViewModel, login: SourceLogin, now: Instant) {
                     Box(Modifier.size(9.dp).clip(CircleShape).background(if (it < full) color else Color.Transparent).border(2.dp, color, CircleShape))
                 }
             }
-            Text(if (stale) "Güncel değil" else formatAge(age), style = Type.bodyStrong)
-            Text(if (stale) "${formatClock(last.time)} · ${formatAge(age)}" else "Ölçüm ${formatClock(last.time)}", color = Tint.muted)
+            Text(if (stale) tr("Güncel değil") else formatAge(age), style = Type.bodyStrong)
+            Text(if (stale) "${formatClock(last.time)} · ${formatAge(age)}" else tr("Ölçüm {0}", formatClock(last.time)), color = Tint.muted)
         }
     }
     if (stale) Notice { NoticeText(staleText(last, now)) }
@@ -246,9 +247,9 @@ private fun SourceSignIn(model: LiveViewModel, modifier: Modifier) {
 
     BackHandler(onBack = model::closeSignIn)
     val complete = if (vendor == Vendor.NIGHTSCOUT) site.isNotBlank() else account.isNotEmpty() && secret.isNotEmpty()
-    FormPage(modifier, "Kaynağa bağlan", enabled, model::closeSignIn, actions = {
+    FormPage(modifier, tr("Kaynağa bağlan"), enabled, model::closeSignIn, actions = {
         Problem(model.message)
-        MainButton(if (model.busy) "Bağlanılıyor…" else "Bağlan", enabled && complete) {
+        MainButton(if (model.busy) tr("Bağlanılıyor…") else tr("Bağlan"), enabled && complete) {
             when (vendor) {
                 Vendor.DEXCOM -> model.connect(DexcomLogin(account, secret, region))
                 Vendor.LIBRE -> model.connectLibre(account, secret)
@@ -258,10 +259,10 @@ private fun SourceSignIn(model: LiveViewModel, modifier: Modifier) {
     }) {
         // Seçim, uzun formun altında kalıp gözden kaçmasın diye en üsttedir.
         if (model.people.isNotEmpty()) {
-            Heading("Kimin değeri gösterilsin?", style = Type.section)
+            Heading(tr("Kimin değeri gösterilsin?"), style = Type.section)
             model.people.forEach { person -> SecondButton(person.person, enabled) { model.connect(person) } }
         }
-        Text("Şeker değeri hangi sistemden gelsin?", style = Type.section.copy(fontWeight = null))
+        Text(tr("Şeker değeri hangi sistemden gelsin?"), style = Type.section.copy(fontWeight = null))
         VendorList(vendor, enabled) {
             vendor = it
             // Bir kaynağın şifresi yanlışlıkla ötekine gönderilmesin.
@@ -270,32 +271,32 @@ private fun SourceSignIn(model: LiveViewModel, modifier: Modifier) {
         }
         when (vendor) {
             Vendor.DEXCOM -> {
-                Input("E-posta veya kullanıcı adı", username, KeyboardType.Email, "ornek@eposta.com") { username = it }
-                Input("Dexcom şifresi", secret, KeyboardType.Password) { secret = it }
+                Input(tr("E-posta veya kullanıcı adı"), username, KeyboardType.Email, "ornek@eposta.com") { username = it }
+                Input(tr("Dexcom şifresi"), secret, KeyboardType.Password) { secret = it }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Bölge", style = Type.label)
+                    Text(tr("Bölge"), style = Type.label)
                     Choice(DexcomRegion.entries, region, { it.title }, enabled = enabled) { region = it; model.formChanged() }
                 }
             }
             Vendor.LIBRE -> {
-                Input("LibreLinkUp e-postası", username, KeyboardType.Email, "ornek@eposta.com") { username = it }
-                Input("LibreLinkUp şifresi", secret, KeyboardType.Password) { secret = it }
+                Input(tr("LibreLinkUp e-postası"), username, KeyboardType.Email, "ornek@eposta.com") { username = it }
+                Input(tr("LibreLinkUp şifresi"), secret, KeyboardType.Password) { secret = it }
             }
             Vendor.NIGHTSCOUT -> {
-                Input("Site adresi", site, KeyboardType.Uri, "https://") { site = it }
-                Input("Erişim anahtarı (gerekiyorsa)", secret, KeyboardType.Password) { secret = it }
+                Input(tr("Site adresi"), site, KeyboardType.Uri, "https://") { site = it }
+                Input(tr("Erişim anahtarı (gerekiyorsa)"), secret, KeyboardType.Password) { secret = it }
             }
         }
         Small(vendor.loginNote)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(Icons.lock, null, Modifier.size(18.dp), Tint.muted)
-            Small("Giriş bilgisi yalnız bu telefonda, şifrelenmiş olarak saklanır ve yalnız seçtiğiniz kaynağa gönderilir.")
+            Small(tr("Giriş bilgisi yalnız bu telefonda, şifrelenmiş olarak saklanır ve yalnız seçtiğiniz kaynağa gönderilir."))
         }
         model.login?.let {
             HorizontalDivider(color = Tint.line)
             Column(Modifier.semantics(mergeDescendants = true) {}) {
-                Text("Bağlı: ${it.vendor.title}", style = Type.bodyStrong)
-                Small("Hesap: ${it.account}")
+                Text(tr("Bağlı: {0}", it.vendor.title), style = Type.bodyStrong)
+                Small(tr("Hesap: {0}", it.account))
             }
             SignOut(model)
         }

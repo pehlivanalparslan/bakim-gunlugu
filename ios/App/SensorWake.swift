@@ -117,9 +117,9 @@ extension SensorWake: @preconcurrency CBCentralManagerDelegate {
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         switch central.state {
         case .poweredOn: problem = nil
-        case .poweredOff: problem = "Bluetooth kapalı. Açınca kendiliğinden devam eder."
-        case .unauthorized: problem = "Bluetooth izni verilmedi. iPhone Ayarları'nda Bakım Günlüğü için Bluetooth'u açın."
-        case .unsupported: problem = "Bu cihazda Bluetooth kullanılamıyor."
+        case .poweredOff: problem = tr("Bluetooth kapalı. Açınca kendiliğinden devam eder.")
+        case .unauthorized: problem = tr("Bluetooth izni verilmedi. iPhone Ayarları'nda Bakım Günlüğü için Bluetooth'u açın.")
+        case .unsupported: problem = tr("Bu cihazda Bluetooth kullanılamıyor.")
         default: break
         }
         scan()

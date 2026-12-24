@@ -47,6 +47,9 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.io.File
 import org.bakimgunlugu.core.DiaryLogin
+import org.bakimgunlugu.core.tr
+import org.bakimgunlugu.core.trKey
+import org.bakimgunlugu.core.trOf
 
 class MainActivity : ComponentActivity() {
     /** Başka uygulamadan paylaşılan belgeler; form açılınca boşalır. */
@@ -89,11 +92,13 @@ class MainActivity : ComponentActivity() {
 
 private const val OPEN_CARD = "org.bakimgunlugu.app.CARD"
 
-private enum class Tab(val label: String, val icon: ImageVector) {
-    LIVE("Canlı", Icons.live),
-    DAILY("Günlük", Icons.list),
-    REPORT("Rapor", Icons.report),
-    CARE("Bakım", Icons.care),
+private enum class Tab(private val labelKey: String, val icon: ImageVector) {
+    LIVE(trKey("Canlı"), Icons.live),
+    DAILY(trKey("Günlük"), Icons.list),
+    REPORT(trKey("Rapor"), Icons.report),
+    CARE(trKey("Bakım"), Icons.care);
+
+    val label get() = trOf(labelKey)
 }
 
 /** Canlı sensör verisi ile günlük ayrı sekmelerdedir; birbirine karışmaz. */
@@ -136,7 +141,7 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
             health.receive { shared.map { readDocument(context, it) } }
             onSharedTaken()
         } else if (diary.me != null) {
-            Toast.makeText(context, "Bu günlüğe belge ekleme izniniz yok.", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, tr("Bu günlüğe belge ekleme izniniz yok."), Toast.LENGTH_LONG).show()
             onSharedTaken()
         }
     }
@@ -205,7 +210,7 @@ private fun TabBar(shown: List<Tab>, selected: Tab, onSelect: (Tab) -> Unit, can
             if (canAdd != null) FilledIconButton(
                 onAdd, Modifier.size(58.dp), canAdd, RoundedCornerShape(20.dp),
                 IconButtonDefaults.filledIconButtonColors(Tint.accent, Tint.onAccent, Tint.line, Tint.muted),
-            ) { Icon(Icons.plus, "Kayıt ekle", Modifier.size(26.dp)) }
+            ) { Icon(Icons.plus, tr("Kayıt ekle"), Modifier.size(26.dp)) }
             Item(Tab.REPORT)
             Item(Tab.CARE)
         }

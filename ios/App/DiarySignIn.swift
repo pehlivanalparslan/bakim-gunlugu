@@ -35,24 +35,24 @@ struct DiarySignIn: View {
         Page {
             VStack(alignment: .leading, spacing: 18) {
                 if connecting {
-                    SheetHeader(title: "Kişisel günlüğe bağlan", closeLabel: "Vazgeç") { model.closeConnect() }
+                    SheetHeader(title: tr("Kişisel günlüğe bağlan"), closeLabel: tr("Vazgeç")) { model.closeConnect() }
                 } else if model.draft != nil {
-                    SheetHeader(title: "Giriş", closeLabel: "Vazgeç") { model.closeDraft() }
+                    SheetHeader(title: tr("Giriş"), closeLabel: tr("Vazgeç")) { model.closeDraft() }
                 } else if let closeForm {
-                    SheetHeader(title: "Giriş", closeLabel: "Vazgeç", close: closeForm)
+                    SheetHeader(title: tr("Giriş"), closeLabel: tr("Vazgeç"), close: closeForm)
                 } else {
-                    Text("Giriş").type(.title).accessibilityAddTraits(.isHeader).padding(.horizontal, 20).padding(.top, 20)
+                    Text(tr("Giriş")).type(.title).accessibilityAddTraits(.isHeader).padding(.horizontal, 20).padding(.top, 20)
                 }
                 VStack(alignment: .leading, spacing: 18) {
                     if connecting { connection } else if let login = model.login { saved(login) }
                     if joining { invitation } else { account }
-                    Button(joining ? "Hesabım var" : "Davet kodum var") {
+                    Button(joining ? tr("Hesabım var") : tr("Davet kodum var")) {
                         joining.toggle()
                         (password, visible) = ("", false)
                     }
                     .buttonStyle(SecondaryButtonStyle())
-                    Toggle("Şifreyi bu telefonda sakla", isOn: $keep).type(.body)
-                    Text("Saklarsanız telefonunuzun kilidini açabilen herkes günlüğü görebilir. Saklamazsanız 30 dakika kullanılmayınca yeniden sorulur.")
+                    Toggle(tr("Şifreyi bu telefonda sakla"), isOn: $keep).type(.body)
+                    Text(tr("Saklarsanız telefonunuzun kilidini açabilen herkes günlüğü görebilir. Saklamazsanız 30 dakika kullanılmayınca yeniden sorulur."))
                         .type(.secondary).foregroundStyle(Palette.textMuted)
                     if !connecting { DisconnectButton(model: model) }
                 }
@@ -61,7 +61,7 @@ struct DiarySignIn: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            SubmitBar(title: model.busy ? "Bağlanılıyor…" : joining ? "Katıl" : connecting ? "Bağlan" : "Giriş yap",
+            SubmitBar(title: model.busy ? tr("Bağlanılıyor…") : joining ? tr("Katıl") : connecting ? tr("Bağlan") : tr("Giriş yap"),
                       message: model.message, enabled: complete, action: submit)
         }
         .disabled(model.busy)
@@ -70,35 +70,35 @@ struct DiarySignIn: View {
 
     @ViewBuilder
     private func saved(_ login: DiaryLogin) -> some View {
-        Text("Sunucu: \(login.address)").type(.secondary).foregroundStyle(Palette.textMuted)
+        Text(tr("Sunucu: {0}", login.address)).type(.secondary).foregroundStyle(Palette.textMuted)
         if model.draft != nil || closeForm != nil && unsaved {
-            Text("Yazdığınız kayıt henüz kaydedilmedi. Giriş yapınca form yeniden açılır.").type(.body)
+            Text(tr("Yazdığınız kayıt henüz kaydedilmedi. Giriş yapınca form yeniden açılır.")).type(.body)
         }
     }
 
     @ViewBuilder
     private var account: some View {
         VStack(alignment: .leading, spacing: 6) {
-            InputField(label: "Adınız", focused: focus == .name) {
-                TextField("Adınız", text: $name, prompt: Text(verbatim: ""))
-                    .accessibilityLabel("Adınız")
+            InputField(label: tr("Adınız"), focused: focus == .name) {
+                TextField(tr("Adınız"), text: $name, prompt: Text(verbatim: ""))
+                    .accessibilityLabel(tr("Adınız"))
                     .textContentType(.username)
                     .textInputAutocapitalization(.words).autocorrectionDisabled()
                     .submitLabel(.next)
                     .onSubmit { focus = .password }
                     .focused($focus, equals: .name)
             }
-            Text("Günlük sahibiyseniz boş bırakabilirsiniz.").type(.secondary).foregroundStyle(Palette.textMuted)
+            Text(tr("Günlük sahibiyseniz boş bırakabilirsiniz.")).type(.secondary).foregroundStyle(Palette.textMuted)
         }
-        secret("Günlüğün şifresi")
+        secret(tr("Günlüğün şifresi"))
     }
 
     @ViewBuilder
     private var invitation: some View {
-        Text("Günlük sahibinin size verdiği davet kodunu yazın ve kendi şifrenizi belirleyin. Şifrenizi günlük sahibi göremez.").type(.body)
-        InputField(label: "Davet kodu", focused: focus == .invite) {
-            TextField("Davet kodu", text: $invite, prompt: Text(verbatim: ""))
-                .accessibilityLabel("Davet kodu")
+        Text(tr("Günlük sahibinin size verdiği davet kodunu yazın ve kendi şifrenizi belirleyin. Şifrenizi günlük sahibi göremez.")).type(.body)
+        InputField(label: tr("Davet kodu"), focused: focus == .invite) {
+            TextField(tr("Davet kodu"), text: $invite, prompt: Text(verbatim: ""))
+                .accessibilityLabel(tr("Davet kodu"))
                 .keyboardType(.asciiCapable)
                 .textInputAutocapitalization(.characters).autocorrectionDisabled()
                 .submitLabel(.next)
@@ -106,8 +106,8 @@ struct DiarySignIn: View {
                 .focused($focus, equals: .invite)
         }
         // iOS'un güçlü şifre önerisi, ikinci gizli alana geçilince ilkini silebiliyor; tekrar yerine yazılan gösterilir.
-        secret("Yeni şifre (en az 12 karakter)")
-        Toggle("Şifreyi göster", isOn: $visible).type(.body)
+        secret(tr("Yeni şifre (en az 12 karakter)"))
+        Toggle(tr("Şifreyi göster"), isOn: $visible).type(.body)
     }
 
     private func secret(_ label: String) -> some View {
@@ -129,11 +129,11 @@ struct DiarySignIn: View {
 
     @ViewBuilder
     private var connection: some View {
-        Text("Günlük evdeki bilgisayarınızdaysa sunucuyu telefon bağlantısıyla başlatın; adresi ve güvenlik kodunu yazar. Telefon bilgisayarla aynı ağda olmalı. iPhone yerel ağ izni isterse izin verin.")
+        Text(tr("Günlük evdeki bilgisayarınızdaysa sunucuyu telefon bağlantısıyla başlatın; adresi ve güvenlik kodunu yazar. Telefon bilgisayarla aynı ağda olmalı. iPhone yerel ağ izni isterse izin verin."))
             .type(.body)
-        InputField(label: "Adres", focused: focus == .address) {
-            TextField("Adres", text: $address, prompt: Text(verbatim: "192.168.1.20:8443"))
-                .accessibilityLabel("Adres")
+        InputField(label: tr("Adres"), focused: focus == .address) {
+            TextField(tr("Adres"), text: $address, prompt: Text(verbatim: "192.168.1.20:8443"))
+                .accessibilityLabel(tr("Adres"))
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .submitLabel(.next)
@@ -141,16 +141,16 @@ struct DiarySignIn: View {
                 .focused($focus, equals: .address)
         }
         VStack(alignment: .leading, spacing: 6) {
-            InputField(label: "Güvenlik kodu", focused: focus == .code) {
-                TextField("Güvenlik kodu", text: $code, prompt: Text(verbatim: "ABCD-EFGH-JKLM-NP23"))
-                    .accessibilityLabel("Güvenlik kodu")
+            InputField(label: tr("Güvenlik kodu"), focused: focus == .code) {
+                TextField(tr("Güvenlik kodu"), text: $code, prompt: Text(verbatim: "ABCD-EFGH-JKLM-NP23"))
+                    .accessibilityLabel(tr("Güvenlik kodu"))
                     .keyboardType(.asciiCapable)
                     .textInputAutocapitalization(.characters).autocorrectionDisabled()
                     .submitLabel(.next)
                     .onSubmit { focus = joining ? .invite : .name }
                     .focused($focus, equals: .code)
             }
-            Text("Kod, telefonun doğru bilgisayara bağlandığını kanıtlar. Uyuşmazsa şifreniz gönderilmez. Günlük bulut sunucusundaysa kodu boş bırakın.")
+            Text(tr("Kod, telefonun doğru bilgisayara bağlandığını kanıtlar. Uyuşmazsa şifreniz gönderilmez. Günlük bulut sunucusundaysa kodu boş bırakın."))
                 .type(.secondary).foregroundStyle(Palette.textMuted)
         }
     }
@@ -179,15 +179,15 @@ struct DisconnectButton: View {
     @State private var failed = false
 
     var body: some View {
-        Button("Bağlantıyı kaldır") { asking = true }
+        Button(tr("Bağlantıyı kaldır")) { asking = true }
             .buttonStyle(SecondaryButtonStyle())
-            .confirmationDialog("Bağlantı kaldırılsın mı?", isPresented: $asking, titleVisibility: .visible) {
-                Button("Kaldır", role: .destructive) {
+            .confirmationDialog(tr("Bağlantı kaldırılsın mı?"), isPresented: $asking, titleVisibility: .visible) {
+                Button(tr("Kaldır"), role: .destructive) {
                     do { try model.disconnect() } catch { failed = true }
                 }
             } message: {
-                Text("Adres, kod ve şifre bu telefondan silinir. Bilgisayardaki kayıtlar kalır.")
+                Text(tr("Adres, kod ve şifre bu telefondan silinir. Bilgisayardaki kayıtlar kalır."))
             }
-            .alert("Bağlantı bilgisi silinemedi. Yeniden deneyin.", isPresented: $failed) {}
+            .alert(tr("Bağlantı bilgisi silinemedi. Yeniden deneyin."), isPresented: $failed) {}
     }
 }

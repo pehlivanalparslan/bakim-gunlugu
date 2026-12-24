@@ -21,25 +21,25 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
     /// Kaynak listesinde adın altında yazan kısa açıklama.
     public var via: String {
         switch self {
-        case .dexcom: "G7 dahil, Dexcom hesabıyla"
-        case .libre: "LibreLinkUp hesabıyla"
-        case .nightscout: "Kendi sitenizden"
+        case .dexcom: tr("G7 dahil, Dexcom hesabıyla")
+        case .libre: tr("LibreLinkUp hesabıyla")
+        case .nightscout: tr("Kendi sitenizden")
         }
     }
 
     public var loginNote: String {
         switch self {
-        case .dexcom: "Follow hesabıyla değil, sensörü takan kişinin hesabıyla girin. Telefon numarasıyla açılan hesapta numarayı ülke koduyla yazın (+90…). Bu, Dexcom'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir."
-        case .libre: "Takip uygulaması LibreLinkUp'ın hesabıyla girin. Sensörü takan kişi, Libre uygulamasından bu hesaba davet göndermiş ve davet kabul edilmiş olmalı. Şifreniz saklanmaz. Bu, Abbott'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir."
-        case .nightscout: "Kendi Nightscout sitenizin adresini yazın. Site herkese açık değilse okuma yetkili (readable) bir erişim anahtarı gerekir."
+        case .dexcom: tr("Follow hesabıyla değil, sensörü takan kişinin hesabıyla girin. Telefon numarasıyla açılan hesapta numarayı ülke koduyla yazın (+90…). Bu, Dexcom'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
+        case .libre: tr("Takip uygulaması LibreLinkUp'ın hesabıyla girin. Sensörü takan kişi, Libre uygulamasından bu hesaba davet göndermiş ve davet kabul edilmiş olmalı. Şifreniz saklanmaz. Bu, Abbott'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
+        case .nightscout: tr("Kendi Nightscout sitenizin adresini yazın. Site herkese açık değilse okuma yetkili (readable) bir erişim anahtarı gerekir.")
         }
     }
 
     public var emptyNote: String {
         switch self {
-        case .dexcom: "Dexcom uygulamasında Paylaşım'ın açık ve en az bir takipçi ekli olduğunu kontrol edin."
-        case .libre: "Sensörü takan kişinin telefonunun internete bağlı olduğunu ve LibreLinkUp uygulamasında değerin göründüğünü kontrol edin."
-        case .nightscout: "Nightscout sitenize veri gelip gelmediğini kontrol edin."
+        case .dexcom: tr("Dexcom uygulamasında Paylaşım'ın açık ve en az bir takipçi ekli olduğunu kontrol edin.")
+        case .libre: tr("Sensörü takan kişinin telefonunun internete bağlı olduğunu ve LibreLinkUp uygulamasında değerin göründüğünü kontrol edin.")
+        case .nightscout: tr("Nightscout sitenize veri gelip gelmediğini kontrol edin.")
         }
     }
 
@@ -114,13 +114,13 @@ public enum SourceError: String, Error, Codable, Sendable {
 
     public func text(_ vendor: Vendor) -> String {
         switch self {
-        case .badLogin: "\(vendor.title) girişi kabul etmedi. Bilgileri kontrol edin."
-        case .locked: "Çok fazla hatalı deneme yapıldı. \(vendor.title) girişi bir süre kapattı; daha sonra yeniden deneyin."
-        case .sessionEnded: "\(vendor.title) oturumu sona erdi. Yeniden giriş yapın."
-        case .actionNeeded: "Hesabınızda bekleyen bir onay var. LibreLinkUp uygulamasını açıp onaylayın, sonra yeniden giriş yapın."
-        case .noPerson: "Bu hesap henüz kimseyi takip etmiyor. Sensörü takan kişi LibreLinkUp daveti göndermeli, siz de daveti kabul etmelisiniz."
-        case .offline: "\(vendor.title) sunucusuna ulaşılamıyor. İnternet bağlantısını kontrol edin."
-        case .serviceChanged: "\(vendor.title) beklenmeyen bir yanıt verdi. Güncel değer için sensörün kendi uygulamasına bakın."
+        case .badLogin: tr("{0} girişi kabul etmedi. Bilgileri kontrol edin.", vendor.title)
+        case .locked: tr("Çok fazla hatalı deneme yapıldı. {0} girişi bir süre kapattı; daha sonra yeniden deneyin.", vendor.title)
+        case .sessionEnded: tr("{0} oturumu sona erdi. Yeniden giriş yapın.", vendor.title)
+        case .actionNeeded: tr("Hesabınızda bekleyen bir onay var. LibreLinkUp uygulamasını açıp onaylayın, sonra yeniden giriş yapın.")
+        case .noPerson: tr("Bu hesap henüz kimseyi takip etmiyor. Sensörü takan kişi LibreLinkUp daveti göndermeli, siz de daveti kabul etmelisiniz.")
+        case .offline: tr("{0} sunucusuna ulaşılamıyor. İnternet bağlantısını kontrol edin.", vendor.title)
+        case .serviceChanged: tr("{0} beklenmeyen bir yanıt verdi. Güncel değer için sensörün kendi uygulamasına bakın.", vendor.title)
         }
     }
 }
@@ -170,13 +170,13 @@ public struct GlucoseReading: Codable, Hashable, Sendable {
 
         public var spoken: String {
             switch self {
-            case .doubleUp: "çok hızlı yükseliyor"
-            case .up: "hızlı yükseliyor"
-            case .slightUp: "yükseliyor"
+            case .doubleUp: tr("çok hızlı yükseliyor")
+            case .up: tr("hızlı yükseliyor")
+            case .slightUp: tr("yükseliyor")
             case .flat: "sabit"
-            case .slightDown: "düşüyor"
-            case .down: "hızlı düşüyor"
-            case .doubleDown: "çok hızlı düşüyor"
+            case .slightDown: tr("düşüyor")
+            case .down: tr("hızlı düşüyor")
+            case .doubleDown: tr("çok hızlı düşüyor")
             }
         }
     }
@@ -193,7 +193,7 @@ public struct GlucoseReading: Codable, Hashable, Sendable {
 
     /// Sensör 40–400 dışında sayı vermez; kaynaklar bu durumda 39 ve 401 gönderir.
     public var valueText: String {
-        mgdl < 40 ? "DÜŞÜK (40 altı)" : mgdl > 400 ? "YÜKSEK (400 üstü)" : "\(mgdl) mg/dL"
+        mgdl < 40 ? tr("DÜŞÜK (40 altı)") : mgdl > 400 ? tr("YÜKSEK (400 üstü)") : "\(mgdl) mg/dL"
     }
 
     public func ageMinutes(now: Date) -> Int { max(0, Int(now.timeIntervalSince(time) / 60)) }

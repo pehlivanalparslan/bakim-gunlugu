@@ -69,10 +69,10 @@ public enum TaskKind: String, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .insulin: "İnsülin"
-        case .glucose: "Şeker"
-        case .meal: "Öğün"
-        case .other: "Diğer"
+        case .insulin: tr("İnsülin")
+        case .glucose: tr("Şeker")
+        case .meal: tr("Öğün")
+        case .other: tr("Diğer")
         }
     }
 }
@@ -82,9 +82,9 @@ public enum Outcome: String, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .done: "Yapıldı"
-        case .partial: "Kısmen"
-        case .notDone: "Yapılmadı"
+        case .done: tr("Yapıldı")
+        case .partial: tr("Kısmen")
+        case .notDone: tr("Yapılmadı")
         }
     }
 }
@@ -92,7 +92,7 @@ public enum Outcome: String, CaseIterable, Sendable {
 private func units(_ text: String) throws -> Decimal? {
     if text.trimmingCharacters(in: .whitespaces).isEmpty { return nil }
     guard let value = parseDecimal(text) else {
-        throw InvalidEntry(message: "Miktarı sayı olarak yazın, örneğin 2,5. Bilmiyorsanız boş bırakın.")
+        throw InvalidEntry(message: tr("Miktarı sayı olarak yazın, örneğin 2,5. Bilmiyorsanız boş bırakın."))
     }
     return value
 }
@@ -120,7 +120,7 @@ public struct TaskDraft: Equatable, Sendable {
     }
 
     func input() throws -> TaskInput {
-        guard let title = filled(title) else { throw InvalidEntry(message: "Ne yapılacağını yazın.") }
+        guard let title = filled(title) else { throw InvalidEntry(message: tr("Ne yapılacağını yazın.")) }
         return TaskInput(kind: kind.rawValue, title: title, audience: audience, note: filled(note), dueAt: time.map { "\(date)T\($0):00+03:00" },
                          plannedUnits: kind == .insulin ? try BakimCore.units(units) : nil)
     }
@@ -142,8 +142,8 @@ public struct ReportDraft: Equatable, Sendable {
     }
 
     func action() throws -> TaskAction {
-        guard let outcome else { throw InvalidEntry(message: "Sonucu seçin.") }
-        if task.correcting, filled(reason) == nil { throw InvalidEntry(message: "Neden düzelttiğinizi yazın.") }
+        guard let outcome else { throw InvalidEntry(message: tr("Sonucu seçin.")) }
+        if task.correcting, filled(reason) == nil { throw InvalidEntry(message: tr("Neden düzelttiğinizi yazın.")) }
         var action = TaskAction("report", task)
         action.outcome = outcome.rawValue
         if outcome != .notDone {

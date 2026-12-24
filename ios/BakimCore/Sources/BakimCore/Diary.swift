@@ -96,12 +96,12 @@ public struct DiaryLogin: Codable, Equatable, Sendable {
         guard let parts = URLComponents(string: "https://" + text, encodingInvalidCharacters: false),
               let host = parts.encodedHost, !host.isEmpty, parts.user == nil, parts.password == nil, parts.path.isEmpty,
               parts.query == nil, parts.fragment == nil, (1...65535).contains(parts.port ?? 443) else {
-            throw DiaryError("Adresi sunucunun yazdığı gibi yazın, örneğin 192.168.1.20:8443.")
+            throw DiaryError(tr("Adresi sunucunun yazdığı gibi yazın, örneğin 192.168.1.20:8443."))
         }
         // Türkçe klavye ve dil ayarında da "i" harfi "I" olur.
         let letters = code.uppercased(with: Locale(identifier: "en_US_POSIX")).filter { $0 != "-" && !$0.isWhitespace }
         guard letters.isEmpty || letters.count == 16 && letters.allSatisfy(codeLetters.contains) else {
-            throw DiaryError("Güvenlik kodu 16 harf ve rakamdan oluşur, örneğin ABCD-EFGH-JKLM-NP23.")
+            throw DiaryError(tr("Güvenlik kodu 16 harf ve rakamdan oluşur, örneğin ABCD-EFGH-JKLM-NP23."))
         }
         self.address = "\(host):\(parts.port ?? (letters.isEmpty ? 443 : 8443))"
         self.code = letters
@@ -138,9 +138,9 @@ public final class DiaryClient: Diary {
     /// İstek belirteci de bu ilk yanıtla gelir.
     private func checkServer() async throws {
         let state: Session = try await get(["session"])
-        guard state.personal else { throw DiaryError("Bu sunucu kişisel günlük değil, örnek veri gösteriyor.") }
+        guard state.personal else { throw DiaryError(tr("Bu sunucu kişisel günlük değil, örnek veri gösteriyor.")) }
         guard state.accountExists else {
-            throw DiaryError("Günlüğün şifresi henüz belirlenmemiş. Önce bilgisayardaki web ekranından şifre belirleyin.")
+            throw DiaryError(tr("Günlüğün şifresi henüz belirlenmemiş. Önce bilgisayardaki web ekranından şifre belirleyin."))
         }
     }
 
@@ -148,7 +148,7 @@ public final class DiaryClient: Diary {
         try await checkServer()
         let answer = try await send("POST", ["session"], body: JSONEncoder().encode(Credentials(password: password, name: name)))
         if answer.status == 403 {
-            throw DiaryError(name == nil ? "Şifre yanlış." : "Ad veya şifre yanlış ya da erişiminiz sona erdi.", .wrongPassword)
+            throw DiaryError(name == nil ? tr("Şifre yanlış.") : tr("Ad veya şifre yanlış ya da erişiminiz sona erdi."), .wrongPassword)
         }
         guard answer.status == 204 else { throw failure(answer) }
     }
@@ -156,7 +156,7 @@ public final class DiaryClient: Diary {
     public func join(invite: String, password: String) async throws -> String {
         try await checkServer()
         let reply = try await send("POST", ["join"], body: JSONEncoder().encode(["code": invite, "password": password]),
-                                   offline: "Yanıt alınamadı. Katılmış olabilirsiniz; adınız ve yeni şifrenizle giriş yapmayı deneyin.")
+                                   offline: tr("Yanıt alınamadı. Katılmış olabilirsiniz; adınız ve yeni şifrenizle giriş yapmayı deneyin."))
         if reply.status == 404 { throw DiaryError(Self.oldServer) }
         guard (200..<300).contains(reply.status) else { throw failure(reply) }
         guard let me = try await me() else { throw DiaryError(Self.unexpected) }
@@ -165,7 +165,7 @@ public final class DiaryClient: Diary {
 
     public func me() async throws -> Me? {
         let state: Session = try await get(["session"])
-        if state.personal, state.signedIn == false { throw DiaryError("Oturum kapandı. Yeniden giriş yapın.", .signedOut) }
+        if state.personal, state.signedIn == false { throw DiaryError(tr("Oturum kapandı. Yeniden giriş yapın."), .signedOut) }
         return state.me
     }
 
@@ -200,9 +200,9 @@ public final class DiaryClient: Diary {
     }
 
     public func moveSupply(id: String, _ move: SupplyMove) async throws {
-        let unsure = "Taşındığı doğrulanamadı. Yeniden Taşı'ya basın; adet iki kez taşınmaz."
+        let unsure = tr("Taşındığı doğrulanamadı. Yeniden Taşı'ya basın; adet iki kez taşınmaz.")
         let reply = try await send("POST", ["care", "supplies", id, "move"], body: JSONEncoder().encode(move), offline: unsure)
-        guard reply.status == 204 else { throw failure(reply, unsure, prefix: "Taşınmadı: ") }
+        guard reply.status == 204 else { throw failure(reply, unsure, detailed: { tr("Taşınmadı: {0}.", $0) }) }
     }
 
     public func sleep(days: Int) async throws -> SleepReport { try await get(["sleep-report", String(days)]) }
@@ -216,19 +216,19 @@ public final class DiaryClient: Diary {
     public func readTask(id: String) async throws { _ = try await ask("PUT", ["tasks", id, "read"], failed: Self.unexpected) }
     public func act(task: String, request: String, _ action: TaskAction) async throws {
         _ = try await ask("PUT", ["tasks", task, "actions", request], body: JSONEncoder().encode(action),
-                          failed: "Yanıt alınamadı; işlem kaydedilmiş olabilir. Yeniden basın, ikinci işlem oluşmaz.")
+                          failed: tr("Yanıt alınamadı; işlem kaydedilmiş olabilir. Yeniden basın, ikinci işlem oluşmaz."))
     }
 
     public func members() async throws -> MembersView { try await get(["members"]) }
     public func previewMember(_ input: MemberInput) async throws -> AccessPreview {
-        try decode(await ask("POST", ["members", "preview"], body: JSONEncoder().encode(input), failed: "Önizleme alınamadı. Yeniden deneyin."))
+        try decode(await ask("POST", ["members", "preview"], body: JSONEncoder().encode(input), failed: tr("Önizleme alınamadı. Yeniden deneyin.")))
     }
     public func saveMember(id: String, _ input: MemberInput) async throws { try await put(["members", id], input) }
     public func inviteMember(id: String) async throws -> Invite {
-        try decode(await ask("POST", ["members", id, "invite"], failed: "Kod alınamadı. Yeniden deneyin."))
+        try decode(await ask("POST", ["members", id, "invite"], failed: tr("Kod alınamadı. Yeniden deneyin.")))
     }
     public func withdrawMember(id: String) async throws {
-        _ = try await ask("DELETE", ["members", id], failed: "Bitirildiği doğrulanamadı, erişim sürüyor olabilir. Yeniden deneyin.")
+        _ = try await ask("DELETE", ["members", id], failed: tr("Bitirildiği doğrulanamadı, erişim sürüyor olabilir. Yeniden deneyin."))
     }
     public func nameOwner(_ name: String) async throws { try await put(["members", "owner"], ["name": name]) }
     public func accessHistory() async throws -> AccessHistory { try await get(["members", "log"]) }
@@ -250,7 +250,7 @@ public final class DiaryClient: Diary {
 
     public func health() async throws -> HealthView {
         let reply = try await send("GET", ["health"])
-        if reply.status == 404 { throw DiaryError("Bilgisayardaki sunucu eski sürüm; belgeler ve sağlık verileri için güncelleyin.") }
+        if reply.status == 404 { throw DiaryError(tr("Bilgisayardaki sunucu eski sürüm; belgeler ve sağlık verileri için güncelleyin.")) }
         guard reply.status == 200 else { throw failure(reply) }
         return try decode(reply.body)
     }
@@ -259,13 +259,13 @@ public final class DiaryClient: Diary {
     public func deleteDocument(id: String) async throws { try await delete(["health", "documents", id]) }
 
     public func saveFile(document: String, _ file: NewFile) async throws {
-        let unsure = "Belge kaydedildi ama dosyanın yüklendiği doğrulanamadı. Yeniden Kaydet'e basın."
+        let unsure = tr("Belge kaydedildi ama dosyanın yüklendiği doğrulanamadı. Yeniden Kaydet'e basın.")
         let reply = try await send("PUT", ["health", "documents", document, "files", file.id], body: file.data, type: file.type, offline: unsure, timeout: 60)
-        guard reply.status == 204 else { throw failure(reply, unsure, prefix: "Belge kaydedildi, dosya yüklenemedi: ") }
+        guard reply.status == 204 else { throw failure(reply, unsure, detailed: { tr("Belge kaydedildi, dosya yüklenemedi: {0}.", $0) }) }
     }
 
     public func file(document: String, id: String) async throws -> Data {
-        let failed = "Dosya açılamadı. Yeniden deneyin."
+        let failed = tr("Dosya açılamadı. Yeniden deneyin.")
         let reply = try await send("GET", ["health", "documents", document, "files", id], offline: failed, timeout: 60)
         guard reply.status == 200 else { throw failure(reply, failed) }
         return reply.body
@@ -276,9 +276,9 @@ public final class DiaryClient: Diary {
     public func deleteMeasure(id: String) async throws { try await delete(["health", "measures", id]) }
 
     public func importHealth(_ data: HealthImport) async throws {
-        let unsure = "Aktarıldığı doğrulanamadı. Yeniden deneyin; değerler iki kez eklenmez."
+        let unsure = tr("Aktarıldığı doğrulanamadı. Yeniden deneyin; değerler iki kez eklenmez.")
         let reply = try await send("PUT", ["health", "imports"], body: JSONEncoder().encode(data), offline: unsure)
-        guard reply.status == 204 else { throw failure(reply, unsure, prefix: "Aktarılmadı: ") }
+        guard reply.status == 204 else { throw failure(reply, unsure, detailed: { tr("Aktarılmadı: {0}.", $0) }) }
     }
 
     public func deleteImported(source: String) async throws {
@@ -286,15 +286,15 @@ public final class DiaryClient: Diary {
     }
 
     private func put(_ path: [String], _ value: some Encodable) async throws {
-        let unsure = "Kaydedildiği doğrulanamadı. Yeniden Kaydet'e basın; kayıt iki kez eklenmez."
+        let unsure = tr("Kaydedildiği doğrulanamadı. Yeniden Kaydet'e basın; kayıt iki kez eklenmez.")
         let reply = try await send("PUT", path, body: JSONEncoder().encode(value), offline: unsure)
-        guard reply.status == 204 else { throw failure(reply, unsure, prefix: "Kaydedilmedi: ") }
+        guard reply.status == 204 else { throw failure(reply, unsure, detailed: { tr("Kaydedilmedi: {0}.", $0) }) }
     }
 
     private func delete(_ path: [String], query: [URLQueryItem] = []) async throws {
-        let unsure = "Silindiği doğrulanamadı. Yeniden deneyin."
+        let unsure = tr("Silindiği doğrulanamadı. Yeniden deneyin.")
         let reply = try await send("DELETE", path, query: query, offline: unsure)
-        guard reply.status == 204 else { throw failure(reply, unsure, prefix: "Silinmedi: ") }
+        guard reply.status == 204 else { throw failure(reply, unsure, detailed: { tr("Silinmedi: {0}.", $0) }) }
     }
 
     public func setSeparate(id: String, otherId: String, separate: Bool) async throws {
@@ -304,12 +304,12 @@ public final class DiaryClient: Diary {
 
     public func saveGlucose(_ glucose: GlucoseUpload) async throws {
         let reply = try await send("PUT", ["glucose"], body: JSONEncoder().encode(glucose))
-        guard reply.status == 204 else { throw failure(reply, prefix: "Ölçümler kaydedilmedi: ") }
+        guard reply.status == 204 else { throw failure(reply, detailed: { tr("Ölçümler kaydedilmedi: {0}.", $0) }) }
     }
 
     public func savePumpEvents(_ events: PumpEvents) async throws {
         let reply = try await send("PUT", ["pump-events"], body: JSONEncoder().encode(events))
-        guard reply.status == 204 else { throw failure(reply, prefix: "İnsülin kayıtları günlüğe aktarılamadı: ") }
+        guard reply.status == 204 else { throw failure(reply, detailed: { tr("İnsülin kayıtları günlüğe aktarılamadı: {0}.", $0) }) }
     }
 
     public func report(days: Int) async throws -> Report {
@@ -332,7 +332,7 @@ public final class DiaryClient: Diary {
 
     public func saveTarget(_ target: Target) async throws {
         let reply = try await send("PUT", ["target"], body: JSONEncoder().encode(target))
-        guard reply.status == 204 else { throw failure(reply, prefix: "Kaydedilmedi: ") }
+        guard reply.status == 204 else { throw failure(reply, detailed: { tr("Kaydedilmedi: {0}.", $0) }) }
     }
 
     public func doseSettings() async throws -> DoseSettings? {
@@ -344,7 +344,7 @@ public final class DiaryClient: Diary {
 
     public func saveDoseSettings(_ settings: DoseSettings) async throws {
         let reply = try await send("PUT", ["dose-settings"], body: JSONEncoder().encode(settings))
-        guard reply.status == 204 else { throw failure(reply, prefix: "Kaydedilmedi: ") }
+        guard reply.status == 204 else { throw failure(reply, detailed: { tr("Kaydedilmedi: {0}.", $0) }) }
     }
 
     public func doseEstimate() async throws -> DoseEstimate {
@@ -355,13 +355,13 @@ public final class DiaryClient: Diary {
 
     public func applyEstimate(_ changes: DoseChanges) async throws -> DoseSettings {
         let reply = try await send("PUT", ["dose-estimate", "applied"], body: JSONEncoder().encode(changes))
-        guard reply.status == 200 else { throw failure(reply, prefix: "Uygulanmadı: ") }
+        guard reply.status == 200 else { throw failure(reply, detailed: { tr("Uygulanmadı: {0}.", $0) }) }
         return try decode(reply.body)
     }
 
     public func restoreRatios() async throws -> DoseSettings {
         let reply = try await send("DELETE", ["dose-estimate", "applied"])
-        guard reply.status == 200 else { throw failure(reply, prefix: "Geri alınmadı: ") }
+        guard reply.status == 200 else { throw failure(reply, detailed: { tr("Geri alınmadı: {0}.", $0) }) }
         return try decode(reply.body)
     }
 
@@ -374,26 +374,26 @@ public final class DiaryClient: Diary {
     public func foods() async throws -> FoodTable {
         let reply = try await send("GET", ["foods"])
         // Yeni sürüm telefonun eski sunucuya bağlanması.
-        if reply.status == 404 { throw DiaryError("Bilgisayardaki sunucu eski sürüm; karbonhidrat tahmini için güncelleyin.") }
+        if reply.status == 404 { throw DiaryError(tr("Bilgisayardaki sunucu eski sürüm; karbonhidrat tahmini için güncelleyin.")) }
         guard reply.status == 200 else { throw failure(reply) }
         return try decode(reply.body)
     }
 
     public func readPhoto(_ jpeg: Data) async throws -> PhotoResult {
-        let failed = "Fotoğraf incelenemedi. Yeniden deneyin veya yiyecekleri listeden seçin."
+        let failed = tr("Fotoğraf incelenemedi. Yeniden deneyin veya yiyecekleri listeden seçin.")
         // Gerçek servis bir dakikadan uzun sürebilir.
         let reply = try await send("POST", ["meal-photo"], body: jpeg, type: "image/jpeg", offline: failed, timeout: 130)
         guard reply.status == 200 else { throw failure(reply, failed) }
         return try decode(reply.body)
     }
 
-    private static let oldServer = "Bilgisayardaki sunucu eski sürüm; bu bölüm için güncelleyin."
-    private static let unexpected = "Sunucu beklenmeyen bir yanıt verdi."
-    private static let offline = "Sunucuya ulaşılamadı. Bilgisayarda sunucunun çalıştığını, telefonun aynı ağa bağlı olduğunu ve telefonun Ayarlar bölümünde Bakım Günlüğü için Yerel Ağ izninin açık olduğunu kontrol edin."
-    private static let cloudOffline = "Sunucuya ulaşılamadı. Adresi ve internet bağlantınızı kontrol edin."
-    private static let wrongServer = "Güvenlik kodu bu adresteki sunucuyla uyuşmuyor. Şifreniz gönderilmedi. Adresi ve kodu bilgisayarda yazan ile karşılaştırın."
+    private static var oldServer: String { tr("Bilgisayardaki sunucu eski sürüm; bu bölüm için güncelleyin.") }
+    private static var unexpected: String { tr("Sunucu beklenmeyen bir yanıt verdi.") }
+    private static var offline: String { tr("Sunucuya ulaşılamadı. Bilgisayarda sunucunun çalıştığını, telefonun aynı ağa bağlı olduğunu ve telefonun Ayarlar bölümünde Bakım Günlüğü için Yerel Ağ izninin açık olduğunu kontrol edin.") }
+    private static var cloudOffline: String { tr("Sunucuya ulaşılamadı. Adresi ve internet bağlantınızı kontrol edin.") }
+    private static var wrongServer: String { tr("Güvenlik kodu bu adresteki sunucuyla uyuşmuyor. Şifreniz gönderilmedi. Adresi ve kodu bilgisayarda yazan ile karşılaştırın.") }
 
-    private static let unknownServer = "Bu adresteki sunucunun kimliği doğrulanamadı. Şifreniz gönderilmedi. Evdeki bilgisayara bağlanıyorsanız güvenlik kodunu da yazın."
+    private static var unknownServer: String { tr("Bu adresteki sunucunun kimliği doğrulanamadı. Şifreniz gönderilmedi. Evdeki bilgisayara bağlanıyorsanız güvenlik kodunu da yazın.") }
 
     static func unreachable(_ error: URLError.Code?, code: String?, offline: String) -> String {
         switch error {
@@ -405,10 +405,10 @@ public final class DiaryClient: Diary {
         }
     }
 
-    func failure(_ reply: (status: Int, body: Data), _ message: String = unexpected, prefix: String = "") -> DiaryError {
-        if reply.status == 401 { return DiaryError("Oturum kapandı. Yeniden giriş yapın.", .signedOut) }
+    func failure(_ reply: (status: Int, body: Data), _ message: String = unexpected, detailed: (String) -> String = { "\($0)." }) -> DiaryError {
+        if reply.status == 401 { return DiaryError(tr("Oturum kapandı. Yeniden giriş yapın."), .signedOut) }
         let detail = reply.status < 500 ? (try? JSONDecoder().decode(Problem.self, from: reply.body))?.detail : nil
-        return DiaryError(detail.map { "\(prefix)\($0)." } ?? message)
+        return DiaryError(detail.map(detailed) ?? message)
     }
 
     func decode<Value: Decodable>(_ body: Data) throws -> Value {

@@ -103,11 +103,11 @@ data class DiaryLogin(val address: String, val code: String, val password: Strin
         fun parse(address: String, code: String, password: String?): DiaryLogin {
             val uri = try { URI("https://" + address.trim().removePrefix("https://").removeSuffix("/")) } catch (e: URISyntaxException) { null }
             if (uri?.host == null || uri.rawUserInfo != null || uri.rawPath.isNotEmpty() || uri.rawQuery != null || uri.rawFragment != null) {
-                throw DiaryException(DiaryProblem.OTHER, "Adresi sunucunun yazdığı gibi yazın, örneğin 192.168.1.20:8443.")
+                throw DiaryException(DiaryProblem.OTHER, tr("Adresi sunucunun yazdığı gibi yazın, örneğin 192.168.1.20:8443."))
             }
             val letters = code.uppercase(Locale.ROOT).filterNot { it == '-' || it.isWhitespace() }
             if (letters.isNotEmpty() && !codePattern.matches(letters)) {
-                throw DiaryException(DiaryProblem.OTHER, "Güvenlik kodu 16 harf ve rakamdan oluşur, örneğin ABCD-EFGH-JKLM-NP23.")
+                throw DiaryException(DiaryProblem.OTHER, tr("Güvenlik kodu 16 harf ve rakamdan oluşur, örneğin ABCD-EFGH-JKLM-NP23."))
             }
             val port = if (uri.port != -1) uri.port else if (letters.isEmpty()) CLOUD_PORT else HOME_PORT
             return DiaryLogin("${uri.host}:$port", letters, password)
@@ -149,22 +149,22 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
     /** İstek belirteci de bu ilk yanıtla gelir. */
     private fun checkServer() {
         val session = session()
-        if (!session.personal) throw DiaryException(DiaryProblem.OTHER, "Bu sunucu kişisel günlük değil, örnek veri gösteriyor.")
+        if (!session.personal) throw DiaryException(DiaryProblem.OTHER, tr("Bu sunucu kişisel günlük değil, örnek veri gösteriyor."))
         if (!session.accountExists) {
-            throw DiaryException(DiaryProblem.OTHER, "Günlüğün şifresi henüz belirlenmemiş. Önce bilgisayardaki web ekranından şifre belirleyin.")
+            throw DiaryException(DiaryProblem.OTHER, tr("Günlüğün şifresi henüz belirlenmemiş. Önce bilgisayardaki web ekranından şifre belirleyin."))
         }
     }
 
     override fun signIn(password: String) {
         checkServer()
         val reply = send("POST", "session", json.encodeToString(Login.serializer(), Login(password, name.ifBlank { null })), OFFLINE)
-        if (reply.status == 403) throw DiaryException(DiaryProblem.WRONG_PASSWORD, if (name.isBlank()) "Şifre yanlış." else "Ad veya şifre yanlış ya da erişiminiz sona erdi.")
+        if (reply.status == 403) throw DiaryException(DiaryProblem.WRONG_PASSWORD, if (name.isBlank()) tr("Şifre yanlış.") else tr("Ad veya şifre yanlış ya da erişiminiz sona erdi."))
         if (reply.status != 204) fail(reply, UNEXPECTED)
     }
 
     override fun join(invite: String, password: String): String {
         checkServer()
-        val reply = send("POST", "join", json.encodeToString(Join.serializer(), Join(invite, password)), "Yanıt alınamadı. Katılmış olabilirsiniz; adınız ve yeni şifrenizle giriş yapmayı deneyin.")
+        val reply = send("POST", "join", json.encodeToString(Join.serializer(), Join(invite, password)), tr("Yanıt alınamadı. Katılmış olabilirsiniz; adınız ve yeni şifrenizle giriş yapmayı deneyin."))
         if (reply.status == 404) throw DiaryException(DiaryProblem.OTHER, OLD_SERVER)
         if (reply.status != 204) fail(reply, UNEXPECTED)
         return me()?.name.orEmpty().also { name = it }
@@ -172,7 +172,7 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
 
     override fun me(): Me? {
         val session = session()
-        if (session.personal && !session.signedIn) throw DiaryException(DiaryProblem.SIGNED_OUT, "Oturum kapandı. Yeniden giriş yapın.")
+        if (session.personal && !session.signedIn) throw DiaryException(DiaryProblem.SIGNED_OUT, tr("Oturum kapandı. Yeniden giriş yapın."))
         return session.me
     }
 
@@ -180,13 +180,13 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
     override fun createTask(id: String, task: TaskInput) = put("tasks/${pathPart(id)}", json.encodeToString(TaskInput.serializer(), task))
     override fun readTask(id: String) = act("PUT", "tasks/${pathPart(id)}/read", null, OFFLINE)
     override fun actOnTask(id: String, request: String, action: TaskAction) = act("PUT", "tasks/${pathPart(id)}/actions/${pathPart(request)}",
-        json.encodeToString(TaskAction.serializer(), action), "Yanıt alınamadı; işlem kaydedilmiş olabilir. Yeniden basın, ikinci işlem oluşmaz.")
+        json.encodeToString(TaskAction.serializer(), action), tr("Yanıt alınamadı; işlem kaydedilmiş olabilir. Yeniden basın, ikinci işlem oluşmaz."))
 
     override fun members(): MembersView = get("members")
     override fun previewMember(input: MemberInput): SharePreview = decode(ask("POST", "members/preview", json.encodeToString(MemberInput.serializer(), input), OFFLINE))
     override fun saveMember(id: String, input: MemberInput) = put("members/${pathPart(id)}", json.encodeToString(MemberInput.serializer(), input))
-    override fun inviteMember(id: String): Invite = decode(ask("POST", "members/${pathPart(id)}/invite", null, "Kod alınamadı. Yeniden deneyin."))
-    override fun withdrawMember(id: String) = act("DELETE", "members/${pathPart(id)}", null, "Bitirildiği doğrulanamadı, erişim sürüyor olabilir. Yeniden deneyin.")
+    override fun inviteMember(id: String): Invite = decode(ask("POST", "members/${pathPart(id)}/invite", null, tr("Kod alınamadı. Yeniden deneyin.")))
+    override fun withdrawMember(id: String) = act("DELETE", "members/${pathPart(id)}", null, tr("Bitirildiği doğrulanamadı, erişim sürüyor olabilir. Yeniden deneyin."))
     override fun nameOwner(name: String) {
         put("members/owner", json.encodeToString(Name.serializer(), Name(name)))
         // Bu telefon eski adla kayıtlıysa bir sonraki giriş onunla yapılmasın.
@@ -241,9 +241,9 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
     }
 
     override fun moveSupply(id: String, move: SupplyMove) {
-        val unsure = "Taşındığı doğrulanamadı. Yeniden Taşı'ya basın; adet iki kez taşınmaz."
+        val unsure = tr("Taşındığı doğrulanamadı. Yeniden Taşı'ya basın; adet iki kez taşınmaz.")
         val reply = send("POST", "care/supplies/${pathPart(id)}/move", json.encodeToString(SupplyMove.serializer(), move), unsure)
-        if (reply.status != 204) fail(reply, unsure, "Taşınmadı: ")
+        if (reply.status != 204) fail(reply, unsure) { tr("Taşınmadı: {0}.", it) }
     }
 
     override fun sleep(days: Int): SleepReport = newer("sleep-report/$days")
@@ -252,14 +252,14 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
 
     private inline fun <reified T> newer(path: String): T {
         val reply = send("GET", path, null, OFFLINE)
-        if (reply.status == 404) throw DiaryException(DiaryProblem.OTHER, "Bilgisayardaki sunucu eski sürüm; bu rapor için güncelleyin.")
+        if (reply.status == 404) throw DiaryException(DiaryProblem.OTHER, tr("Bilgisayardaki sunucu eski sürüm; bu rapor için güncelleyin."))
         if (reply.status != 200) fail(reply, UNEXPECTED)
         return decode(reply.body)
     }
 
     override fun health(): HealthView {
         val reply = send("GET", "health", null, OFFLINE)
-        if (reply.status == 404) throw DiaryException(DiaryProblem.OTHER, "Bilgisayardaki sunucu eski sürüm; belgeler ve sağlık verileri için güncelleyin.")
+        if (reply.status == 404) throw DiaryException(DiaryProblem.OTHER, tr("Bilgisayardaki sunucu eski sürüm; belgeler ve sağlık verileri için güncelleyin."))
         if (reply.status != 200) fail(reply, UNEXPECTED)
         return decode(reply.body)
     }
@@ -269,14 +269,14 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
     override fun deleteDocument(id: String) = delete("health/documents/${pathPart(id)}")
 
     override fun saveFile(document: String, id: String, type: String, bytes: ByteArray) {
-        val unsure = "Belge kaydedildi ama dosyanın yüklendiği doğrulanamadı. Yeniden Kaydet'e basın."
+        val unsure = tr("Belge kaydedildi ama dosyanın yüklendiği doğrulanamadı. Yeniden Kaydet'e basın.")
         val reply = send("PUT", filePath(document, id), bytes, type, unsure, FILE_TIMEOUT)
-        if (reply.status != 204) fail(reply, unsure, "Belge kaydedildi, dosya yüklenemedi: ")
+        if (reply.status != 204) fail(reply, unsure) { tr("Belge kaydedildi, dosya yüklenemedi: {0}.", it) }
     }
 
     override fun file(document: String, id: String): ByteArray {
-        val reply = send("GET", filePath(document, id), null, "application/json", "Dosya açılamadı. Yeniden deneyin.", FILE_TIMEOUT)
-        if (reply.status != 200) fail(reply, "Dosya açılamadı. Yeniden deneyin.")
+        val reply = send("GET", filePath(document, id), null, "application/json", tr("Dosya açılamadı. Yeniden deneyin."), FILE_TIMEOUT)
+        if (reply.status != 200) fail(reply, tr("Dosya açılamadı. Yeniden deneyin."))
         return reply.bytes
     }
 
@@ -285,23 +285,23 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
     override fun deleteMeasure(id: String) = delete("health/measures/${pathPart(id)}")
 
     override fun importHealth(data: HealthImport) {
-        val unsure = "Aktarıldığı doğrulanamadı. Yeniden deneyin; değerler iki kez eklenmez."
+        val unsure = tr("Aktarıldığı doğrulanamadı. Yeniden deneyin; değerler iki kez eklenmez.")
         val reply = send("PUT", "health/imports", json.encodeToString(HealthImport.serializer(), data), unsure)
-        if (reply.status != 204) fail(reply, unsure, "Aktarılmadı: ")
+        if (reply.status != 204) fail(reply, unsure) { tr("Aktarılmadı: {0}.", it) }
     }
 
     override fun deleteImported(source: String) = delete("health/imports?source=${pathPart(source)}")
 
     private fun put(path: String, body: String) {
-        val unsure = "Kaydedildiği doğrulanamadı. Yeniden Kaydet'e basın; kayıt iki kez eklenmez."
+        val unsure = tr("Kaydedildiği doğrulanamadı. Yeniden Kaydet'e basın; kayıt iki kez eklenmez.")
         val reply = send("PUT", path, body, unsure)
-        if (reply.status != 204) fail(reply, unsure, "Kaydedilmedi: ")
+        if (reply.status != 204) fail(reply, unsure) { tr("Kaydedilmedi: {0}.", it) }
     }
 
     private fun delete(path: String) {
-        val unsure = "Silindiği doğrulanamadı. Yeniden deneyin."
+        val unsure = tr("Silindiği doğrulanamadı. Yeniden deneyin.")
         val reply = send("DELETE", path, null, unsure)
-        if (reply.status != 204) fail(reply, unsure, "Silinmedi: ")
+        if (reply.status != 204) fail(reply, unsure) { tr("Silinmedi: {0}.", it) }
     }
 
     override fun setSeparate(id: String, otherId: String, separate: Boolean) {
@@ -313,13 +313,13 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
     override fun foods(): FoodTable {
         val reply = send("GET", "foods", null, OFFLINE)
         // Yeni sürüm telefonun eski sunucuya bağlanması.
-        if (reply.status == 404) throw DiaryException(DiaryProblem.OTHER, "Bilgisayardaki sunucu eski sürüm; karbonhidrat tahmini için güncelleyin.")
+        if (reply.status == 404) throw DiaryException(DiaryProblem.OTHER, tr("Bilgisayardaki sunucu eski sürüm; karbonhidrat tahmini için güncelleyin."))
         if (reply.status != 200) fail(reply, UNEXPECTED)
         return decode(reply.body)
     }
 
     override fun readPhoto(jpeg: ByteArray): PhotoResult {
-        val failed = "Fotoğraf incelenemedi. Yeniden deneyin veya yiyecekleri listeden seçin."
+        val failed = tr("Fotoğraf incelenemedi. Yeniden deneyin veya yiyecekleri listeden seçin.")
         val reply = send("POST", "meal-photo", jpeg, "image/jpeg", failed, PHOTO_TIMEOUT)
         if (reply.status != 200) fail(reply, failed)
         return decode(reply.body)
@@ -327,7 +327,7 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
 
     override fun savePumpEvents(events: PumpEvents) {
         val reply = send("PUT", "pump-events", json.encodeToString(PumpEvents.serializer(), events), OFFLINE)
-        if (reply.status != 204) fail(reply, UNEXPECTED, "İnsülin kayıtları günlüğe aktarılamadı: ")
+        if (reply.status != 204) fail(reply, UNEXPECTED) { tr("İnsülin kayıtları günlüğe aktarılamadı: {0}.", it) }
     }
 
     override fun report(days: Int): Report {
@@ -350,12 +350,12 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
 
     override fun saveTarget(target: Target) {
         val reply = send("PUT", "target", json.encodeToString(Target.serializer(), target), OFFLINE)
-        if (reply.status != 204) fail(reply, UNEXPECTED, "Kaydedilmedi: ")
+        if (reply.status != 204) fail(reply, UNEXPECTED) { tr("Kaydedilmedi: {0}.", it) }
     }
 
     override fun saveGlucose(upload: GlucoseUpload) {
         val reply = send("PUT", "glucose", json.encodeToString(GlucoseUpload.serializer(), upload), OFFLINE)
-        if (reply.status != 204) fail(reply, UNEXPECTED, "Ölçümler kaydedilmedi: ")
+        if (reply.status != 204) fail(reply, UNEXPECTED) { tr("Ölçümler kaydedilmedi: {0}.", it) }
     }
 
     override fun doseSettings(): DoseSettings? {
@@ -367,7 +367,7 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
 
     override fun saveDoseSettings(settings: DoseSettings) {
         val reply = send("PUT", "dose-settings", json.encodeToString(DoseSettings.serializer(), settings), OFFLINE)
-        if (reply.status != 204) fail(reply, UNEXPECTED, "Kaydedilmedi: ")
+        if (reply.status != 204) fail(reply, UNEXPECTED) { tr("Kaydedilmedi: {0}.", it) }
     }
 
     override fun doseEstimate(): DoseEstimate {
@@ -378,13 +378,13 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
 
     override fun applyEstimate(changes: DoseChanges): DoseSettings {
         val reply = send("PUT", "dose-estimate/applied", json.encodeToString(DoseChanges.serializer(), changes), OFFLINE)
-        if (reply.status != 200) fail(reply, UNEXPECTED, "Uygulanmadı: ")
+        if (reply.status != 200) fail(reply, UNEXPECTED) { tr("Uygulanmadı: {0}.", it) }
         return decode(reply.body)
     }
 
     override fun restoreRatios(): DoseSettings {
         val reply = send("DELETE", "dose-estimate/applied", null, OFFLINE)
-        if (reply.status != 200) fail(reply, UNEXPECTED, "Geri alınmadı: ")
+        if (reply.status != 200) fail(reply, UNEXPECTED) { tr("Geri alınmadı: {0}.", it) }
         return decode(reply.body)
     }
 
@@ -394,10 +394,10 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
         return decode(reply.body)
     }
 
-    private fun fail(reply: Reply, message: String, prefix: String = ""): Nothing {
-        if (reply.status == 401) throw DiaryException(DiaryProblem.SIGNED_OUT, "Oturum kapandı. Yeniden giriş yapın.")
+    private fun fail(reply: Reply, message: String, detailed: (String) -> String = { "$it." }): Nothing {
+        if (reply.status == 401) throw DiaryException(DiaryProblem.SIGNED_OUT, tr("Oturum kapandı. Yeniden giriş yapın."))
         val detail = if (reply.status < 500) decodeOrNull(Problem.serializer(), reply.body)?.detail else null
-        throw DiaryException(DiaryProblem.OTHER, if (detail != null) "$prefix$detail." else message)
+        throw DiaryException(DiaryProblem.OTHER, detail?.let(detailed) ?: message)
     }
 
     private inline fun <reified T> decode(body: String): T =
@@ -458,12 +458,12 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
         /** Sunucu servisi en çok iki kez 60 saniye bekler. */
         const val PHOTO_TIMEOUT = 130_000
         const val FILE_TIMEOUT = 60_000
-        const val OFFLINE = "Sunucuya ulaşılamadı. Bilgisayarda sunucunun çalıştığını ve telefonun aynı ağa bağlı olduğunu kontrol edin."
-        const val CLOUD_OFFLINE = "Sunucuya ulaşılamadı. Adresi ve internet bağlantınızı kontrol edin."
-        const val OLD_SERVER = "Bilgisayardaki sunucu eski sürüm; bu bölüm için güncelleyin."
-        const val UNEXPECTED = "Sunucu beklenmeyen bir yanıt verdi."
-        const val WRONG_SERVER = "Güvenlik kodu bu adresteki sunucuyla uyuşmuyor. Şifreniz gönderilmedi. Adresi ve kodu bilgisayarda yazan ile karşılaştırın."
-        const val UNKNOWN_SERVER = "Bu adresteki sunucunun kimliği doğrulanamadı. Şifreniz gönderilmedi. Evdeki bilgisayara bağlanıyorsanız güvenlik kodunu da yazın."
+        val OFFLINE get() = tr("Sunucuya ulaşılamadı. Bilgisayarda sunucunun çalıştığını ve telefonun aynı ağa bağlı olduğunu kontrol edin.")
+        val CLOUD_OFFLINE get() = tr("Sunucuya ulaşılamadı. Adresi ve internet bağlantınızı kontrol edin.")
+        val OLD_SERVER get() = tr("Bilgisayardaki sunucu eski sürüm; bu bölüm için güncelleyin.")
+        val UNEXPECTED get() = tr("Sunucu beklenmeyen bir yanıt verdi.")
+        val WRONG_SERVER get() = tr("Güvenlik kodu bu adresteki sunucuyla uyuşmuyor. Şifreniz gönderilmedi. Adresi ve kodu bilgisayarda yazan ile karşılaştırın.")
+        val UNKNOWN_SERVER get() = tr("Bu adresteki sunucunun kimliği doğrulanamadı. Şifreniz gönderilmedi. Evdeki bilgisayara bağlanıyorsanız güvenlik kodunu da yazın.")
         fun pathPart(id: String): String = URLEncoder.encode(id, "UTF-8").replace("+", "%20")
     }
 }
@@ -476,10 +476,10 @@ internal class OnlyThisServer(private val code: String) : X509TrustManager {
     fun accepts(certificate: Certificate) = serverCode(certificate.encoded) == code
 
     override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
-        if (chain.isEmpty() || !accepts(chain[0])) throw CertificateException("Güvenlik kodu uyuşmuyor")
+        if (chain.isEmpty() || !accepts(chain[0])) throw CertificateException(tr("Güvenlik kodu uyuşmuyor"))
     }
 
-    override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = throw CertificateException("Kullanılmaz")
+    override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = throw CertificateException(tr("Kullanılmaz"))
     override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
 }
 

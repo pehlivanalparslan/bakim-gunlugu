@@ -67,8 +67,8 @@ private struct GlanceView: View {
 struct GlucoseWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "org.bakimgunlugu.glucose", provider: GlanceProvider()) { GlanceView(entry: $0) }
-            .configurationDisplayName("Canlı şeker")
-            .description("Son sensör değeri ve ölçüm saati. iOS yenilemeyi geciktirebilir; alarm vermez.")
+            .configurationDisplayName(tr("Canlı şeker"))
+            .description(tr("Son sensör değeri ve ölçüm saati. iOS yenilemeyi geciktirebilir; alarm vermez."))
             .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }

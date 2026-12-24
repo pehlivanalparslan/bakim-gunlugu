@@ -101,7 +101,7 @@ public final class DayModel {
 
     /// Son kaydetme veya silmenin sonucu.
     public var notice: String? {
-        deleted ? "Kayıt silindi." : view?.events.first { $0.id == savedId }.map(savedText)
+        deleted ? tr("Kayıt silindi.") : view?.events.first { $0.id == savedId }.map(savedText)
     }
 
     // MARK: Gün
@@ -237,7 +237,7 @@ public final class DayModel {
             try await candidate.signIn(name: newLogin.name, password: password)
         }
         do { try store.save(newLogin) } catch {
-            throw DiaryError("Bağlantı bu telefona kaydedilemedi. Yeniden deneyin.")
+            throw DiaryError(tr("Bağlantı bu telefona kaydedilemedi. Yeniden deneyin."))
         }
         // Başka kişi girdiyse öncekinin yarım formu ve izinleri kalmaz.
         if newLogin.address != login?.address || newLogin.name != login?.name { forgetPerson() }
@@ -361,13 +361,13 @@ public final class DayModel {
     public func readPhoto(_ load: @MainActor () async -> Data?) async {
         guard meal != nil else { return }
         await submit {
-            guard let jpeg = await load() else { throw DiaryError("Fotoğraf açılamadı. Başka bir fotoğraf deneyin.") }
+            guard let jpeg = await load() else { throw DiaryError(tr("Fotoğraf açılamadı. Başka bir fotoğraf deneyin.")) }
             meal?.photo = jpeg
             meal?.picks.removeAll(where: \.seen)
             let result = try await ask { try await $0.readPhoto(jpeg) }
             guard let table = meal?.table else { return }
             meal?.picks += result.items.map { FoodPick($0, table, test: result.test) }
-            if result.items.isEmpty { message = "Fotoğrafta yiyecek bulunamadı. Listeden seçebilirsiniz." }
+            if result.items.isEmpty { message = tr("Fotoğrafta yiyecek bulunamadı. Listeden seçebilirsiniz.") }
         }
     }
 

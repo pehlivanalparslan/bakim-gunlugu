@@ -74,12 +74,12 @@ data class NowAdvice(
 }
 
 fun trendText(perMinute: Double?) = when {
-    perMinute == null -> "yönü bilinmiyor"
-    perMinute <= -2 -> "hızlı düşüyor"
-    perMinute <= -1 -> "düşüyor"
-    perMinute < 1 -> "dengeli"
-    perMinute < 2 -> "yükseliyor"
-    else -> "hızlı yükseliyor"
+    perMinute == null -> tr("yönü bilinmiyor")
+    perMinute <= -2 -> tr("hızlı düşüyor")
+    perMinute <= -1 -> tr("düşüyor")
+    perMinute < 1 -> tr("dengeli")
+    perMinute < 2 -> tr("yükseliyor")
+    else -> tr("hızlı yükseliyor")
 }
 
 /** Ondalık ayırıcı virgül veya noktadır; belirsiz yazım null döner. */

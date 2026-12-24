@@ -37,10 +37,11 @@ import org.bakimgunlugu.core.TestState
 import org.bakimgunlugu.core.alertTestResult
 import org.bakimgunlugu.core.formatDateTime
 import org.bakimgunlugu.core.formatIso
+import org.bakimgunlugu.core.tr
 
 private const val WAIT_SECONDS = 15
 private const val REPEAT_ID = 7
-private const val UNKNOWN = "Kontrol edilmedi"
+private val UNKNOWN get() = tr("Kontrol edilmedi")
 
 /** Uygulamanın görebildiği tek ayar. Göremediğini "Kontrol edilmedi" diye yazar, sorunsuz saymaz. */
 internal class Fact(val name: String, val value: String, val problem: Boolean = false)
@@ -58,9 +59,9 @@ object AlertCheck {
     internal fun output(context: Context): String {
         val types = context.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type }
         return when {
-            types.any { it in wireless } -> "Bluetooth"
-            types.any { it in wired } -> "Kablolu kulaklık"
-            else -> "Telefonun hoparlörü"
+            types.any { it in wireless } -> tr("Bluetooth")
+            types.any { it in wired } -> tr("Kablolu kulaklık")
+            else -> tr("Telefonun hoparlörü")
         }
     }
 
@@ -93,7 +94,7 @@ object AlertCheck {
     }
 
     fun result(context: Context, now: Instant = Instant.now()): TestResult {
-        if (!canShow(context)) return TestResult(TestState.FAILED, "Bildirimler kapalı; uyarı gelmez ve deneme yapılamaz.")
+        if (!canShow(context)) return TestResult(TestState.FAILED, tr("Bildirimler kapalı; uyarı gelmez ve deneme yapılamaz."))
         return alertTestResult(load(context), system, output(context), now)
     }
 
@@ -104,7 +105,7 @@ object AlertCheck {
         saved(context).edit { putString("reminded", system) }
         Reminders.createChannel(context)
         post(context, REPEAT_ID, NotificationCompat.Builder(context, REMINDER_CHANNEL).setSmallIcon(R.drawable.ic_drop)
-            .setContentTitle("Uyarı denemesini yineleyin").setContentText("Telefonun yazılımı güncellendi. Canlı sekmesinden uyarının hâlâ duyulduğunu deneyin.")
+            .setContentTitle(tr("Uyarı denemesini yineleyin")).setContentText(tr("Telefonun yazılımı güncellendi. Canlı sekmesinden uyarının hâlâ duyulduğunu deneyin."))
             .setAutoCancel(true).setContentIntent(openApp(context)).build())
     }
 
@@ -116,27 +117,27 @@ object AlertCheck {
         val allowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
         val battery = context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
         return listOf(
-            Fact("Bildirim izni", if (allowed) "Açık" else "Kapalı", !allowed),
+            Fact(tr("Bildirim izni"), if (allowed) tr("Açık") else tr("Kapalı"), !allowed),
             when {
-                channel == null -> Fact("Düşük şeker bildirimi", UNKNOWN)
-                channel.importance == NotificationManagerCompat.IMPORTANCE_NONE -> Fact("Düşük şeker bildirimi", "Kapatılmış", true)
-                channel.importance < NotificationManagerCompat.IMPORTANCE_DEFAULT || channel.sound == null -> Fact("Düşük şeker bildirimi", "Sessize alınmış", true)
-                else -> Fact("Düşük şeker bildirimi", if (channel.shouldVibrate()) "Sesli, titreşimli" else "Sesli, titreşimsiz")
+                channel == null -> Fact(tr("Düşük şeker bildirimi"), UNKNOWN)
+                channel.importance == NotificationManagerCompat.IMPORTANCE_NONE -> Fact(tr("Düşük şeker bildirimi"), tr("Kapatılmış"), true)
+                channel.importance < NotificationManagerCompat.IMPORTANCE_DEFAULT || channel.sound == null -> Fact(tr("Düşük şeker bildirimi"), tr("Sessize alınmış"), true)
+                else -> Fact(tr("Düşük şeker bildirimi"), if (channel.shouldVibrate()) tr("Sesli, titreşimli") else tr("Sesli, titreşimsiz"))
             },
-            Fact("Alarm sesi düzeyi", "%$volume", volume == 0),
+            Fact(tr("Alarm sesi düzeyi"), "%$volume", volume == 0),
             when (context.getSystemService(NotificationManager::class.java).currentInterruptionFilter) {
-                NotificationManager.INTERRUPTION_FILTER_ALL -> Fact("Rahatsız Etmeyin", "Kapalı")
-                NotificationManager.INTERRUPTION_FILTER_NONE -> Fact("Rahatsız Etmeyin", "Tam sessizlik; uyarı duyulmaz", true)
-                NotificationManager.INTERRUPTION_FILTER_ALARMS -> Fact("Rahatsız Etmeyin", "Yalnız alarmlar çalar; deneyerek doğrulayın", true)
-                NotificationManager.INTERRUPTION_FILTER_PRIORITY -> Fact("Rahatsız Etmeyin", "Açık; alarmlara izin verildiği kontrol edilmedi", true)
-                else -> Fact("Rahatsız Etmeyin", UNKNOWN)
+                NotificationManager.INTERRUPTION_FILTER_ALL -> Fact(tr("Rahatsız Etmeyin"), tr("Kapalı"))
+                NotificationManager.INTERRUPTION_FILTER_NONE -> Fact(tr("Rahatsız Etmeyin"), tr("Tam sessizlik; uyarı duyulmaz"), true)
+                NotificationManager.INTERRUPTION_FILTER_ALARMS -> Fact(tr("Rahatsız Etmeyin"), tr("Yalnız alarmlar çalar; deneyerek doğrulayın"), true)
+                NotificationManager.INTERRUPTION_FILTER_PRIORITY -> Fact(tr("Rahatsız Etmeyin"), tr("Açık; alarmlara izin verildiği kontrol edilmedi"), true)
+                else -> Fact(tr("Rahatsız Etmeyin"), UNKNOWN)
             },
-            Fact("Ses çıkışı", output(context)),
-            Fact("Pil kısıtlaması", if (battery) "Kapalı" else "Açık; uyarı gecikebilir", !battery),
-            Fact("Son sensör ölçümü", source?.last?.let { formatDateTime(formatIso(it.time)) } ?: "Yok", source?.last?.isStale(Instant.now()) != false),
-            Fact("Telefona ulaştığı an", source?.arrivedAt?.let { formatDateTime(formatIso(Instant.ofEpochMilli(it))) } ?: UNKNOWN),
-            Fact("Sensör uygulamasının kendi alarmı", UNKNOWN),
-            Fact("Telefon üreticisinin ek pil ve odak ayarları", UNKNOWN),
+            Fact(tr("Ses çıkışı"), output(context)),
+            Fact(tr("Pil kısıtlaması"), if (battery) tr("Kapalı") else tr("Açık; uyarı gecikebilir"), !battery),
+            Fact(tr("Son sensör ölçümü"), source?.last?.let { formatDateTime(formatIso(it.time)) } ?: tr("Yok"), source?.last?.isStale(Instant.now()) != false),
+            Fact(tr("Telefona ulaştığı an"), source?.arrivedAt?.let { formatDateTime(formatIso(Instant.ofEpochMilli(it))) } ?: UNKNOWN),
+            Fact(tr("Sensör uygulamasının kendi alarmı"), UNKNOWN),
+            Fact(tr("Telefon üreticisinin ek pil ve odak ayarları"), UNKNOWN),
         )
     }
 
@@ -169,16 +170,16 @@ internal fun AlertCheckCard() {
     }
     Panel {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Heading("Uyarıyı alabildim mi?", style = Type.section)
+            Heading(tr("Uyarıyı alabildim mi?"), style = Type.section)
             if (result.state == TestState.PASSED) Text(result.text) else Notice { NoticeText(result.text, strong = result.state == TestState.WAITING) }
             if (result.state == TestState.ASK) Heard.entries.forEach { heard ->
                 SecondButton(heard.label) { AlertCheck.answer(context, heard); refresh() }
             }
-            AlertCheck.load(context)?.let { Small("Son deneme: ${formatDateTime(formatIso(Instant.ofEpochMilli(it.startedAt)))}") }
+            AlertCheck.load(context)?.let { Small(tr("Son deneme: {0}", formatDateTime(formatIso(Instant.ofEpochMilli(it.startedAt))))) }
             Lines(facts.map { Line(it.name, null, null, it.value, it.problem) })
-            if (!AlertCheck.canShow(context)) SecondButton("Bildirim ayarlarını aç") { openNotificationSettings(context) }
-            else if (result.state != TestState.WAITING) SecondButton(if (result.state == TestState.NEVER) "Denemeyi başlat" else "Yeniden dene") { AlertCheck.start(context); refresh() }
-            Small("Düğmeye basınca telefonu kilitleyin; $WAIT_SECONDS saniye sonra örnek uyarı gelir. Deneme yalnız bu uygulamanın bildirim yolunu kapsar. Sensörün kendi alarmını açık bırakın. En az ayda bir, yazılım güncellemesinden ve kulaklık bağladıktan sonra yineleyin.")
+            if (!AlertCheck.canShow(context)) SecondButton(tr("Bildirim ayarlarını aç")) { openNotificationSettings(context) }
+            else if (result.state != TestState.WAITING) SecondButton(if (result.state == TestState.NEVER) tr("Denemeyi başlat") else tr("Yeniden dene")) { AlertCheck.start(context); refresh() }
+            Small(tr("Düğmeye basınca telefonu kilitleyin; {0} saniye sonra örnek uyarı gelir. Deneme yalnız bu uygulamanın bildirim yolunu kapsar. Sensörün kendi alarmını açık bırakın. En az ayda bir, yazılım güncellemesinden ve kulaklık bağladıktan sonra yineleyin.", WAIT_SECONDS))
         }
     }
 }

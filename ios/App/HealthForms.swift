@@ -45,19 +45,19 @@ struct HealthFormSheet: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if case .series(let series) = form {
                 if model.write, model.view?.measureType(series.type) != nil {
-                    SubmitBar(title: "Yeni değer ekle", message: nil, enabled: true) { model.addMeasure(series.type) }
+                    SubmitBar(title: tr("Yeni değer ekle"), message: nil, enabled: true) { model.addMeasure(series.type) }
                 }
             } else if !model.write {
                 if let message = model.message { Notice { WarningText(message) }.padding(20) }
             } else {
-                SubmitBar(title: model.busy ? "Lütfen bekleyin…" : "Kaydet", message: model.message, enabled: true) { Task { await model.save() } }
+                SubmitBar(title: model.busy ? tr("Lütfen bekleyin…") : tr("Kaydet"), message: model.message, enabled: true) { Task { await model.save() } }
             }
         }
         .disabled(model.busy)
         .fullScreenCover(isPresented: $scanning) {
             DocumentScanner { pdf in
                 scanning = false
-                if let pdf { Task { await model.add { [PickedFile(name: "Taranan belge", data: pdf)] } } }
+                if let pdf { Task { await model.add { [PickedFile(name: tr("Taranan belge"), data: pdf)] } } }
             }
             .ignoresSafeArea()
         }
@@ -72,7 +72,7 @@ struct HealthFormSheet: View {
             Task {
                 await model.add {
                     var files: [PickedFile] = []
-                    for item in items { files.append(PickedFile(name: "Fotoğraf", data: try? await item.loadTransferable(type: Data.self))) }
+                    for item in items { files.append(PickedFile(name: tr("Fotoğraf"), data: try? await item.loadTransferable(type: Data.self))) }
                     return files
                 }
             }
@@ -83,19 +83,19 @@ struct HealthFormSheet: View {
 
     @ViewBuilder
     private var sample: some View {
-        if !model.day.personal { Notice { WarningText("Örnek kip: giriş koruması yok. Gerçek belge veya sağlık verisi eklemeyin.") } }
+        if !model.day.personal { Notice { WarningText(tr("Örnek kip: giriş koruması yok. Gerçek belge veya sağlık verisi eklemeyin.")) } }
     }
 
     private func title(_ form: HealthForm) -> String {
         switch form {
-        case .document(let draft): draft.editing ? "Belge" : "Belge ekle"
-        case .measure(let draft): draft.editing ? "Değeri düzelt" : "Değer ekle"
+        case .document(let draft): draft.editing ? tr("Belge") : tr("Belge ekle")
+        case .measure(let draft): draft.editing ? tr("Değeri düzelt") : tr("Değer ekle")
         case .series(let series): series.name
         }
     }
 
     private func closeLabel(_ form: HealthForm) -> String {
-        if case .series = form { "Kapat" } else if !model.write { "Kapat" } else { "Vazgeç" }
+        if case .series = form { tr("Kapat") } else if !model.write { tr("Kapat") } else { tr("Vazgeç") }
     }
 
     // MARK: Belge
@@ -105,14 +105,14 @@ struct HealthFormSheet: View {
     private func details(_ draft: DocumentDraft) -> some View {
         Text(draft.title.isEmpty ? model.view?.documentType(draft.type)?.name ?? "" : draft.title).type(.section)
         ForEach(Array(draft.stored.enumerated()), id: \.element.id) { index, file in openButton(index, file) }
-        if let issued = draft.issued { Text("Belge tarihi: \(formatDate(issued))").type(.body) }
-        if let end = draft.validUntil { Text("Geçerlilik bitişi: \(formatDate(end))").type(.body) }
-        if !draft.institution.isEmpty { Text("Kurum: \(draft.institution)").type(.body) }
-        if !draft.notes.isEmpty { Text("Not: \(draft.notes)").type(.body) }
+        if let issued = draft.issued { Text(tr("Belge tarihi: {0}", formatDate(issued))).type(.body) }
+        if let end = draft.validUntil { Text(tr("Geçerlilik bitişi: {0}", formatDate(end))).type(.body) }
+        if !draft.institution.isEmpty { Text(tr("Kurum: {0}", draft.institution)).type(.body) }
+        if !draft.notes.isEmpty { Text(tr("Not: {0}", draft.notes)).type(.body) }
     }
 
     private func openButton(_ index: Int, _ file: StoredFile) -> some View {
-        Button("\(index + 1). dosyayı aç (\(file.type == NewFile.pdf ? "PDF" : "fotoğraf"))") {
+        Button(tr("{0}. dosyayı aç ({1})", index + 1, file.type == NewFile.pdf ? "PDF" : tr("fotoğraf"))) {
             Task {
                 guard let data = await model.read(file) else { return }
                 preview = OpenedDocument.write(data, type: file.type)
@@ -124,46 +124,46 @@ struct HealthFormSheet: View {
     @ViewBuilder
     private func document(_ draft: DocumentDraft) -> some View {
         let kind = model.view?.documentType(draft.type)
-        PickRow(label: "Belge türü", names: (model.view?.documentTypes ?? []).map { ($0.code, $0.name) }, selection: bind(draft, \.type))
+        PickRow(label: tr("Belge türü"), names: (model.view?.documentTypes ?? []).map { ($0.code, $0.name) }, selection: bind(draft, \.type))
         if let hint = kind?.hint { muted(hint) }
         ForEach(Array(draft.stored.enumerated()), id: \.element.id) { index, file in
             HStack(spacing: 12) {
                 openButton(index, file)
-                SquareButton(symbol: "trash", label: "\(index + 1). dosyayı sil") { removing = file }
+                SquareButton(symbol: "trash", label: tr("{0}. dosyayı sil", index + 1)) { removing = file }
             }
-            .confirmationDialog("Dosya silinsin mi?", isPresented: Binding { removing == file } set: { if !$0 { removing = nil } }, titleVisibility: .visible) {
-                Button("Evet, sil", role: .destructive) { Task { await model.delete(file) } }
-                Button("Hayır, kalsın", role: .cancel) {}
+            .confirmationDialog(tr("Dosya silinsin mi?"), isPresented: Binding { removing == file } set: { if !$0 { removing = nil } }, titleVisibility: .visible) {
+                Button(tr("Evet, sil"), role: .destructive) { Task { await model.delete(file) } }
+                Button(tr("Hayır, kalsın"), role: .cancel) {}
             } message: {
-                Text("Bu dosya kalıcı olarak silinir ve geri alınamaz.")
+                Text(tr("Bu dosya kalıcı olarak silinir ve geri alınamaz."))
             }
         }
         ForEach(draft.added, id: \.id) { file in
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(file.name).type(.bodyStrong)
-                    muted("Kaydedince gönderilir")
+                    muted(tr("Kaydedince gönderilir"))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                SquareButton(symbol: "xmark", label: "\(file.name): çıkar") { edit { $0.remove(file) } }
+                SquareButton(symbol: "xmark", label: tr("{0}: çıkar", file.name)) { edit { $0.remove(file) } }
             }
         }
         VStack(spacing: 8) {
             // Simülatörde ve bazı iPad'lerde tarayıcı yoktur.
             if VNDocumentCameraViewController.isSupported {
-                Button("Belgeyi tara") { scanning = true }.buttonStyle(SecondaryButtonStyle())
+                Button(tr("Belgeyi tara")) { scanning = true }.buttonStyle(SecondaryButtonStyle())
             }
-            PhotosPicker(selection: $photos, maxSelectionCount: DocumentDraft.maxFiles, matching: .images) { Text("Galeriden seç") }
+            PhotosPicker(selection: $photos, maxSelectionCount: DocumentDraft.maxFiles, matching: .images) { Text(tr("Galeriden seç")) }
                 .buttonStyle(SecondaryButtonStyle())
-            Button("PDF veya dosya seç") { choosing = true }.buttonStyle(SecondaryButtonStyle())
+            Button(tr("PDF veya dosya seç")) { choosing = true }.buttonStyle(SecondaryButtonStyle())
         }
-        TextRow(label: "Adı, farklıysa", text: bind(draft, \.title), prompt: kind?.name ?? "")
-        OptionalDay(label: "Belge tarihi", day: bind(draft, \.issued), today: model.view?.today ?? "")
-        OptionalDay(label: "Geçerlilik bitişi", day: bind(draft, \.validUntil), today: model.view?.today ?? "")
-        muted("Süresiz belgede bitişi kapalı bırakın.")
-        TextRow(label: "Kurum", text: bind(draft, \.institution))
-        TextRow(label: "Not", text: bind(draft, \.notes), limit: 500)
-        if draft.editing { deleteButton("Belgeyi sil", "Belge silinsin mi?", "Belge ve bütün dosyaları kalıcı olarak silinir ve geri alınamaz.") }
+        TextRow(label: tr("Adı, farklıysa"), text: bind(draft, \.title), prompt: kind?.name ?? "")
+        OptionalDay(label: tr("Belge tarihi"), day: bind(draft, \.issued), today: model.view?.today ?? "")
+        OptionalDay(label: tr("Geçerlilik bitişi"), day: bind(draft, \.validUntil), today: model.view?.today ?? "")
+        muted(tr("Süresiz belgede bitişi kapalı bırakın."))
+        TextRow(label: tr("Kurum"), text: bind(draft, \.institution))
+        TextRow(label: tr("Not"), text: bind(draft, \.notes), limit: 500)
+        if draft.editing { deleteButton(tr("Belgeyi sil"), tr("Belge silinsin mi?"), tr("Belge ve bütün dosyaları kalıcı olarak silinir ve geri alınamaz.")) }
     }
 
     private func bind<Value>(_ draft: DocumentDraft, _ path: WritableKeyPath<DocumentDraft, Value> & Sendable) -> Binding<Value> {
@@ -181,29 +181,29 @@ struct HealthFormSheet: View {
     @ViewBuilder
     private func measure(_ draft: MeasureDraft) -> some View {
         let kind = model.view?.measureType(draft.type)
-        PickRow(label: "Ne ölçüldü?", names: (model.view?.measureTypes ?? []).map { ($0.code, $0.name) }, selection: bind(draft, \.type))
+        PickRow(label: tr("Ne ölçüldü?"), names: (model.view?.measureTypes ?? []).map { ($0.code, $0.name) }, selection: bind(draft, \.type))
         if kind?.group == "lab" {
-            muted("HbA1c sonucunu “Düzenli kontroller” bölümünden ekleyin." + (draft.other ? "" : " Raporunuzdaki birim farklıysa “Diğer tahlil” seçin."))
+            muted(tr("HbA1c sonucunu “Düzenli kontroller” bölümünden ekleyin.{0}", (draft.other ? "" : tr(" Raporunuzdaki birim farklıysa “Diğer tahlil” seçin."))))
         }
         if draft.other {
-            TextRow(label: "Tahlilin adı", text: bind(draft, \.name))
-            TextRow(label: "Birimi", text: bind(draft, \.unit), limit: 20)
+            TextRow(label: tr("Tahlilin adı"), text: bind(draft, \.name))
+            TextRow(label: tr("Birimi"), text: bind(draft, \.unit), limit: 20)
         }
         let unit = kind?.unit ?? ""
-        TextRow(label: draft.pressure ? "Büyük tansiyon (mmHg)" : unit.isEmpty ? "Değer" : "Değer (\(unit))", text: bind(draft, \.value), keyboard: .decimalPad)
-        if draft.pressure { TextRow(label: "Küçük tansiyon (mmHg)", text: bind(draft, \.value2), keyboard: .numberPad) }
+        TextRow(label: draft.pressure ? tr("Büyük tansiyon (mmHg)") : unit.isEmpty ? tr("Değer") : tr("Değer ({0})", unit), text: bind(draft, \.value), keyboard: .decimalPad)
+        if draft.pressure { TextRow(label: tr("Küçük tansiyon (mmHg)"), text: bind(draft, \.value2), keyboard: .numberPad) }
         if kind?.group == "lab" {
             HStack(alignment: .bottom, spacing: 12) {
-                TextRow(label: "Aralığın altı", text: bind(draft, \.low), keyboard: .decimalPad)
-                TextRow(label: "Aralığın üstü", text: bind(draft, \.high), keyboard: .decimalPad)
+                TextRow(label: tr("Aralığın altı"), text: bind(draft, \.low), keyboard: .decimalPad)
+                TextRow(label: tr("Aralığın üstü"), text: bind(draft, \.high), keyboard: .decimalPad)
             }
-            muted("Referans aralığı laboratuvara ve yaşa göre değişir; raporunuzda yazanı girin veya boş bırakın.")
+            muted(tr("Referans aralığı laboratuvara ve yaşa göre değişir; raporunuzda yazanı girin veya boş bırakın."))
         }
-        DatePicker("Tarih", selection: Binding { noon(draft.day) } set: { bind(draft, \.day).wrappedValue = turkeyDay($0) },
+        DatePicker(tr("Tarih"), selection: Binding { noon(draft.day) } set: { bind(draft, \.day).wrappedValue = turkeyDay($0) },
                    in: ...noon(model.view?.today ?? draft.day), displayedComponents: .date)
             .pickerRow()
             .turkishPicker()
-        if draft.editing { deleteButton("Kaydı sil", "Kayıt silinsin mi?", "Bu kayıt kalıcı olarak silinir ve geri alınamaz.") }
+        if draft.editing { deleteButton(tr("Kaydı sil"), tr("Kayıt silinsin mi?"), tr("Bu kayıt kalıcı olarak silinir ve geri alınamaz.")) }
     }
 
     private func bind<Value>(_ draft: MeasureDraft, _ path: WritableKeyPath<MeasureDraft, Value> & Sendable) -> Binding<Value> {
@@ -228,8 +228,8 @@ struct HealthFormSheet: View {
         Button(label) { asking = true }
             .buttonStyle(SecondaryButtonStyle())
             .confirmationDialog(question, isPresented: $asking, titleVisibility: .visible) {
-                Button("Evet, sil", role: .destructive) { Task { await model.delete() } }
-                Button("Hayır, kalsın", role: .cancel) {}
+                Button(tr("Evet, sil"), role: .destructive) { Task { await model.delete() } }
+                Button(tr("Hayır, kalsın"), role: .cancel) {}
             } message: {
                 Text(detail)
             }
@@ -285,7 +285,7 @@ private struct OptionalDay: View {
         VStack(spacing: 0) {
             Toggle(label, isOn: Binding { day != nil } set: { day = $0 ? today : nil }).pickerRow()
             if let day {
-                DatePicker("\(label): gün", selection: Binding { noon(day) } set: { self.day = turkeyDay($0) }, displayedComponents: .date).pickerRow()
+                DatePicker(tr("{0}: gün", label), selection: Binding { noon(day) } set: { self.day = turkeyDay($0) }, displayedComponents: .date).pickerRow()
             }
         }
         .turkishPicker()
