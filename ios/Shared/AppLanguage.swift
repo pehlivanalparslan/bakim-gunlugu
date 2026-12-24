@@ -5,7 +5,7 @@ import Security
 /// Kişinin seçtiği dil. Seçilmediyse Türkçedir; telefonun dili değiştirmez. Uygulama ile kilit ekranı bileşeni aynı kaydı okur.
 enum AppLanguage {
     /// Bileşen telefon kilitliyken de okur.
-    private static let item = KeychainItem<String>(service: "org.bakimgunlugu.language", accessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
+    private static var item: KeychainItem<String> { KeychainItem(service: "org.bakimgunlugu.language", accessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly) }
 
     /// Açılışta ve bileşen her çizildiğinde çağrılır; dil aynıysa dosya yeniden okunmaz.
     static func restore() {
