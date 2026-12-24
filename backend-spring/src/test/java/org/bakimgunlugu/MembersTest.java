@@ -49,7 +49,8 @@ class MembersTest {
     void eachPersonSeesOnlyWhatIsShared() {
         try (var server = new PersonalServer(folder)) {
             var owner = server.owner();
-            var now = CareRules.iso(Instant.now().minusSeconds(60));
+            // Şu anki dakika yazılır; bir dakika öncesi gece yarısından hemen sonra düne düşerdi.
+            var now = CareRules.iso(Instant.now());
             var insulin = UUID.randomUUID();
             owner.ok("PUT", "entries/" + insulin, "{\"type\":\"insulin\",\"effectiveAt\":\"" + now + "\",\"units\":4}");
             owner.ok("PUT", "entries/" + UUID.randomUUID(), "{\"type\":\"fingerstick\",\"effectiveAt\":\"" + now + "\",\"glucoseMgDl\":111}");
