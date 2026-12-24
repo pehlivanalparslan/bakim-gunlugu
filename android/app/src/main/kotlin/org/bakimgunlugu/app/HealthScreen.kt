@@ -75,7 +75,7 @@ internal fun HealthSections(model: HealthViewModel) {
     val context = LocalContext.current
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { clearOpenedDocuments(context) } }
 
-    Section("Tıbbi belgeler", "Belge ekle", model::addDocument) {
+    Section("Tıbbi belgeler", "Belge ekle".takeIf { model.write }, model::addDocument) {
         model.failure?.let {
             Problem(it)
             SecondButton("Yeniden dene", onClick = model::load)
@@ -89,7 +89,7 @@ internal fun HealthSections(model: HealthViewModel) {
         Small("Başka uygulamadaki belgeyi “Paylaş” ile Bakım Günlüğü'ne göndererek de ekleyebilirsiniz.")
     }
 
-    Section("Sağlık verileri", "Değer ekle", { model.addMeasure() }) {
+    Section("Sağlık verileri", "Değer ekle".takeIf { model.write }, { model.addMeasure() }) {
         if (view == null) return@Section
         if (view.series.isEmpty()) Small("Boy, kilo, tansiyon ve tahlil değerlerini ekleyin.")
         measureGroups.forEach { (group, title) ->
@@ -102,7 +102,7 @@ internal fun HealthSections(model: HealthViewModel) {
             }
         }
         if (view.series.any { it.range != null }) Small("Aralık, sizin tahlil raporundan yazdığınız aralıktır; değerin ne anlama geldiğini söylemez.")
-        if (model.day.personal) PhoneData(model, view)
+        if (model.day.personal && model.write) PhoneData(model, view)
     }
 }
 
@@ -153,7 +153,7 @@ private fun DocumentForm(model: HealthViewModel, view: HealthView, draft: Docume
     BackHandler(onBack = model::close)
     FormPage(modifier, if (draft.editing) "Belge" else "Belge ekle", enabled, model::close, actions = {
         Problem(model.message)
-        MainButton(if (model.busy) "Lütfen bekleyin…" else "Kaydet", enabled, model::save)
+        if (model.write) MainButton(if (model.busy) "Lütfen bekleyin…" else "Kaydet", enabled, model::save)
     }) {
         if (!model.day.personal) Notice { NoticeText(SAMPLE_WARNING) }
         Options("Belge türü", kind.name, view.documentTypes.map { it.code to it.name }, enabled) { model.change(draft.copy(type = it)) }
@@ -161,7 +161,7 @@ private fun DocumentForm(model: HealthViewModel, view: HealthView, draft: Docume
         draft.stored.forEachIndexed { index, file ->
             Row(Modifier.fillMaxWidth(), gap, Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { SecondButton("${index + 1}. dosyayı aç (${if (file.type == PDF) "PDF" else "fotoğraf"})", enabled) { model.open(file) } }
-                SquareButton(Icons.close, "${index + 1}. dosyayı sil", enabled) { removing = file }
+                SquareButton(Icons.close, "${index + 1}. dosyayı sil", enabled && model.write) { removing = file }
             }
         }
         draft.added.forEach { file ->
@@ -173,14 +173,14 @@ private fun DocumentForm(model: HealthViewModel, view: HealthView, draft: Docume
                 SquareButton(Icons.close, "${file.name}: çıkar", enabled) { model.change(draft.copy(added = draft.added - file)) }
             }
         }
-        FileButtons(model, enabled)
+        if (model.write) FileButtons(model, enabled)
         Field("Adı, farklıysa", draft.title, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences, kind.name) { model.change(draft.copy(title = it.take(100))) }
         DateField("Belge tarihi", draft.issued, view.today, enabled, context) { model.change(draft.copy(issued = it)) }
         DateField("Geçerlilik bitişi", draft.validUntil, view.today, enabled, context) { model.change(draft.copy(validUntil = it)) }
         Small("Süresiz belgede bitişi boş bırakın.")
         Field("Kurum", draft.institution, enabled, KeyboardType.Text, KeyboardCapitalization.Words) { model.change(draft.copy(institution = it.take(100))) }
         Field("Not", draft.notes, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { model.change(draft.copy(notes = it.take(500))) }
-        if (draft.editing) SecondButton("Belgeyi sil", enabled) { asking = true }
+        if (draft.editing && model.write) SecondButton("Belgeyi sil", enabled) { asking = true }
     }
     if (asking) Confirm("Belge silinsin mi?", "Belge ve bütün dosyaları kalıcı olarak silinir ve geri alınamaz.", { asking = false }, model::delete)
     removing?.let { file -> Confirm("Dosya silinsin mi?", "Bu dosya kalıcı olarak silinir ve geri alınamaz.", { removing = null }) { model.delete(file) } }
@@ -256,10 +256,10 @@ private fun MeasureForm(model: HealthViewModel, view: HealthView, draft: Measure
 private fun History(model: HealthViewModel, view: HealthView, series: Series, modifier: Modifier) {
     BackHandler(onBack = model::close)
     FormPage(modifier, series.name, true, model::close, actions = {
-        if (view.measureTypes.any { it.code == series.type }) MainButton("Yeni değer ekle") { model.addMeasure(series.type) }
+        if (model.write && view.measureTypes.any { it.code == series.type }) MainButton("Yeni değer ekle") { model.addMeasure(series.type) }
     }) {
         Lines(series.values.map { m ->
-            Line(formatFieldDate(m.day), listOfNotNull(m.source, limitsText(m)).joinToString("\n").ifEmpty { null }, amountText(m, series.unit), onClick = if (m.editable == true) ({ model.edit(m) }) else null)
+            Line(formatFieldDate(m.day), listOfNotNull(m.source, limitsText(m)).joinToString("\n").ifEmpty { null }, amountText(m, series.unit), onClick = if (model.write && m.editable == true) ({ model.edit(m) }) else null)
         })
     }
 }

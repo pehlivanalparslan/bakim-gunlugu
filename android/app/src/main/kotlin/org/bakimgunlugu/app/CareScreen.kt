@@ -72,16 +72,17 @@ import org.bakimgunlugu.core.supplyStatus
 
 /** Cihaz değişimi, malzeme, hastalık günü, egzersiz, kontroller ve acil durum kartı. */
 @Composable
-fun CareScreen(model: CareViewModel, health: HealthViewModel) {
+fun CareScreen(model: CareViewModel, health: HealthViewModel, tasks: TaskViewModel) {
     val signedOut = model.day.state is DayState.SignedOut
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Süreler zamanla değişir; ekran görünürken dakikada bir yenilenir. Oturum kapalıyken istek gönderilmez.
-    val editing = model.formOpen || health.formOpen
+    val editing = model.formOpen || health.formOpen || tasks.formOpen
     LaunchedEffect(lifecycle, model.address, signedOut, editing) {
         if (!signedOut && !editing) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 model.load()
                 health.load()
+                tasks.load()
                 delay(60_000)
             }
         }
@@ -103,6 +104,7 @@ fun CareScreen(model: CareViewModel, health: HealthViewModel) {
                 if (hasCard) Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) { MainButton("Acil durum kartını aç") { model.openOffline(context) } }
                 DiarySignIn(model.day, Modifier.weight(1f))
             }
+            tasks.opened && model.day.may("tasks") -> TaskScreen(tasks, body)
             view != null && draft != null -> RecordForm(model, view, draft, body)
             card != null -> CardForm(model, card, body)
             check != null -> CheckForm(model, check, body)
@@ -120,7 +122,9 @@ fun CareScreen(model: CareViewModel, health: HealthViewModel) {
                         SecondButton("Yeniden dene", onClick = model::load)
                     }
                     (health.notice ?: model.notice)?.let { Notice { NoticeText(it) } }
-                    if (view != null) Sections(model, health, view) else if (model.failure == null) Text("Yükleniyor…", Modifier.padding(8.dp), color = Tint.muted)
+                    if (model.day.may("tasks")) TasksCard(tasks)
+                    if (!model.day.mayAny("care", "card", "health")) Small("Bakım kayıtları sizinle paylaşılmıyor.", Modifier.padding(horizontal = 8.dp))
+                    else if (view != null) Sections(model, health, view) else if (model.failure == null) Text("Yükleniyor…", Modifier.padding(8.dp), color = Tint.muted)
                 }
             }
         }
@@ -128,10 +132,10 @@ fun CareScreen(model: CareViewModel, health: HealthViewModel) {
 }
 
 @Composable
-internal fun Section(title: String, action: String, onAction: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Panel {
+internal fun Section(title: String, action: String?, onAction: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Panel {
     TitleRow {
         Text(title, style = Type.section)
-        TextButton(onAction) { Text(action, style = Type.label) }
+        action?.let { TextButton(onAction) { Text(it, style = Type.label) } }
     }
     Column(verticalArrangement = gap, content = content)
 }
@@ -165,7 +169,17 @@ private fun day(date: String) = formatFieldDate(date)
 
 @Composable
 private fun Sections(model: CareViewModel, health: HealthViewModel, view: CareView) {
+    val write = model.write
     if (!model.day.personal) Small("Örnek veri. Gerçek sağlık verisi girmeyin.", Modifier.padding(horizontal = 8.dp))
+    if ("care" in view.hidden) Small("Bakım kayıtları sizinle paylaşılmıyor.", Modifier.padding(horizontal = 8.dp))
+    if ("card" in view.hidden) Small("Acil durum kartı sizinle paylaşılmıyor.", Modifier.padding(horizontal = 8.dp))
+    if ("care" !in view.hidden) Records(model, view, write)
+    if (model.day.may("health")) HealthSections(health)
+    if ("card" !in view.hidden) EmergencyCard(model, view, write)
+}
+
+@Composable
+private fun Records(model: CareViewModel, view: CareView, write: Boolean) {
     Panel {
         Text("Yapılacaklar", style = Type.section)
         Column(Modifier.padding(top = 10.dp), Arrangement.spacedBy(8.dp)) {
@@ -179,10 +193,10 @@ private fun Sections(model: CareViewModel, health: HealthViewModel, view: CareVi
 
     RemindersCard(model.address, view)
 
-    Section("Sensör ve pompa", "Değişim kaydet", { model.add(CareKind.CHANGE) }) {
+    Section("Sensör ve pompa", "Değişim kaydet".takeIf { write }, { model.add(CareKind.CHANGE) }) {
         Lines(view.devices.map { d ->
             Line(careItems.getValue(d.item), d.changedAt?.let { "${formatDateTime(it)} takıldı${d.site?.let { s -> ", ${careSites[s]}" }.orEmpty()}" } ?: "Değişimi kaydedince süresi izlenir",
-                d.dueAt?.let(::formatDateTime), deviceStatus[d.status], d.status == "due" || d.status == "soon") { model.edit(d.recordId) { model.add(CareKind.CHANGE, d.item) } }
+                d.dueAt?.let(::formatDateTime), deviceStatus[d.status], d.status == "due" || d.status == "soon", if (write) ({ model.edit(d.recordId) { model.add(CareKind.CHANGE, d.item) } }) else null)
         })
         Text("Vücut bölgeleri", style = Type.bodyStrong)
         Small(view.nextSite?.let { "En uzun süredir dinlenen: ${careSites[it]}" } ?: "Takılan yeri yazınca en uzun süredir dinlenen bölge burada görünür.")
@@ -197,10 +211,10 @@ private fun Sections(model: CareViewModel, health: HealthViewModel, view: CareVi
         }
     }
 
-    Section("Malzeme", "Malzeme ekle", { model.add(CareKind.SUPPLY) }) {
+    Section("Malzeme", "Malzeme ekle".takeIf { write }, { model.add(CareKind.SUPPLY) }) {
         if (view.supplies.isEmpty()) Small("Sensör, set, glukagon ve diğer malzemeleri ekleyin; azalınca burada uyarı çıkar.")
         Lines(view.supplies.map { s ->
-            val record = view.records.firstOrNull { it.id == s.recordId && it.editable == true }
+            val record = view.records.firstOrNull { write && it.id == s.recordId && it.editable == true }
             Line(s.name, listOfNotNull(carePlaces[s.place ?: "home"], s.daysLeft?.let { "Yaklaşık $it gün yeter" }, s.expires?.let { "Son kullanma ${day(it)}" }).joinToString("\n").ifEmpty { null },
                 "${s.remaining} adet", supplyStatus[s.status], true, record?.let { { model.edit(it) } })
         })
@@ -211,43 +225,43 @@ private fun Sections(model: CareViewModel, health: HealthViewModel, view: CareVi
         })
     }
 
-    Section("Hastalık ve keton", "Keton ekle", { model.add(CareKind.KETONE) }) {
+    Section("Hastalık ve keton", "Keton ekle".takeIf { write }, { model.add(CareKind.KETONE) }) {
         val ketone = view.ketone
         if (ketone == null) Small("Son 24 saatte ölçüm yok. Hastalıkta, kusmada veya şeker iki ölçümde 250 mg/dL'nin üstündeyse keton ölçün.")
         else {
             Text("${formatNumber(ketone.ketoneMmolL)} mmol/L", style = Type.section)
             Small(formatDateTime(ketone.at) + if (ketone.remeasureDue) ". Yeniden ölçme zamanı geldi" else "")
             AdviceBox(ketone.advice)
-            view.records.firstOrNull { it.id == ketone.recordId && it.editable == true }?.let { SecondButton("Ölçümü düzelt veya sil") { model.edit(it) } }
+            view.records.firstOrNull { write && it.id == ketone.recordId && it.editable == true }?.let { SecondButton("Ölçümü düzelt veya sil") { model.edit(it) } }
         }
     }
 
-    Section("Egzersiz", "Egzersiz kaydet", { model.add(CareKind.EXERCISE) }) {
+    Section("Egzersiz", "Egzersiz kaydet".takeIf { write }, { model.add(CareKind.EXERCISE) }) {
         MainButton("Başlamadan önce kontrol et", onClick = model::openCheck)
         view.lowWatchUntil?.let { Notice { NoticeText("Şeker ${formatDateTime(it)} saatine kadar geç düşebilir. Yatmadan önce ve gece kontrol edin.") } }
         Lines(view.records.filter { it.kind == "exercise" }.take(3).map { r ->
-            Line(r.name.orEmpty(), formatDateTime(r.at), "${r.minutes} dakika", onClick = if (r.editable == true) ({ model.edit(r) }) else null)
+            Line(r.name.orEmpty(), formatDateTime(r.at), "${r.minutes} dakika", onClick = if (write && r.editable == true) ({ model.edit(r) }) else null)
         })
     }
 
-    Section("Düzenli kontroller", "Kontrol kaydet", { model.add(CareKind.CHECKUP) }) {
+    Section("Düzenli kontroller", "Kontrol kaydet".takeIf { write }, { model.add(CareKind.CHECKUP) }) {
         val results = view.records.filter { it.valuePercent != null }.take(4).reversed()
         if (results.isNotEmpty()) Small("HbA1c: " + results.joinToString { "%${formatNumber(it.valuePercent!!)} (${day(it.at.take(10))})" })
         Lines(view.checkups.map { c ->
             Line(careTests.getValue(c.test), c.last?.let { "Son: ${day(it)}" } ?: "Genelde ${c.everyMonths} ayda bir", c.next?.let(::day), checkupStatus[c.status],
-                c.status == "due" || c.status == "soon") { model.edit(c.recordId) { model.add(CareKind.CHECKUP, test = c.test) } }
+                c.status == "due" || c.status == "soon", if (write) ({ model.edit(c.recordId) { model.add(CareKind.CHECKUP, test = c.test) } }) else null)
         })
         Small("Böbrek, göz, sinir ve kan yağı kontrollerinin ne zaman başlayacağı yaşa ve tanı süresine göre değişir. Aralığı kayıtta değiştirebilirsiniz.")
     }
-    TripsSection(model, view)
-    NotesSection(model, view)
-    SleepSection(model, view)
-    HealthSections(health)
-    EmergencyCard(model, view)
+    if (model.day.owner) {
+        TripsSection(model, view)
+        NotesSection(model, view)
+        SleepSection(model, view)
+    }
 }
 
 @Composable
-private fun EmergencyCard(model: CareViewModel, view: CareView) = Section("Acil durum kartı", "Düzenle", model::editCard) {
+private fun EmergencyCard(model: CareViewModel, view: CareView, write: Boolean) = Section("Acil durum kartı", "Düzenle".takeIf { write }, model::editCard) {
     CardContent(view.card, view.card.status)
     val address = model.address
     if (address == null) {

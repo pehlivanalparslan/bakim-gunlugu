@@ -47,6 +47,8 @@ object OfflineCards {
         if (!isOn(context)) return
         val saved = openStore(context).load()
         if (address == null || saved != null && saved.address != address) return turnOff(context)
+        // Kart artık paylaşılmıyorsa telefonda da kalmaz.
+        if (view != null && "card" in view.hidden) return turnOff(context)
         if (view != null) runCatching { openStore(context).save(OfflineCard(address, view.now, view.card)) }
     }
 

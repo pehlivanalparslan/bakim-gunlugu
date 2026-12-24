@@ -96,7 +96,9 @@ fun ReportScreen(model: DayViewModel) {
     var attempt by remember { mutableIntStateOf(0) }
     var loaded by remember { mutableStateOf<Loaded?>(null) }
     val signedOut = model.state is DayState.SignedOut
-    LaunchedEffect(section, days, attempt, model.login?.address, signedOut) {
+    // Uyku ve randevu özeti yalnız günlük sahibine açıktır.
+    if (!model.owner && (section == Section.SLEEP || section == Section.VISIT)) section = Section.GLUCOSE
+    LaunchedEffect(section, days, attempt, model.who, signedOut) {
         if (signedOut) return@LaunchedEffect
         loaded = try {
             model.read(section, days)
@@ -113,7 +115,7 @@ fun ReportScreen(model: DayViewModel) {
         Column(body.verticalScroll(rememberScrollState())) {
             TopBar("Rapor")
             Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 24.dp), gap) {
-                Choice(Section.entries, section, { it.label }) { section = it }
+                Choice(Section.entries.filter { model.owner || it == Section.GLUCOSE || it == Section.MEALS }, section, { it.label }) { section = it }
                 Choice(reportPeriods, reportPeriods.first { it.first == days }, { it.second }) { days = it.first }
                 // Başka dönemin sonucu yeni başlık altında görünmez.
                 val current = loaded?.takeIf { it.days == days && it.section == section }
@@ -228,6 +230,7 @@ private fun BandRow(band: Band) = Row(
 
 @Composable
 private fun TargetForm(target: Target, model: DayViewModel, onSaved: () -> Unit) {
+    if (!model.may("settings")) return
     var open by rememberSaveable { mutableStateOf(false) }
     if (!open) {
         Box(Modifier.padding(top = 12.dp)) { SecondButton("Hedefi değiştir") { open = true } }
