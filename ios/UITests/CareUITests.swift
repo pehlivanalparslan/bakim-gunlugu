@@ -12,6 +12,12 @@ final class CareUITests: XCTestCase {
         let tab = app.buttons["Bakım"]
         XCTAssertTrue(tab.waitForExistence(timeout: 15))
         tab.tap()
+        let loaded = element(containing: "Yapılacaklar")
+        let retry = app.buttons["Yeniden dene"]
+        // Soğuk simülatörde ilk istek 10 saniyelik süreyi aşabilir; kişinin yapacağı gibi bir kez yeniden denenir.
+        for _ in 0..<60 where !loaded.exists && !retry.exists { _ = loaded.waitForExistence(timeout: 2) }
+        if retry.exists { retry.tap() }
+        XCTAssertTrue(loaded.waitForExistence(timeout: 60), app.debugDescription.replacingOccurrences(of: "\n", with: " | "))
     }
 
     private func element(containing text: String) -> XCUIElement {
