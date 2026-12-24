@@ -87,12 +87,7 @@ export interface Report {
   advice: Advice[];
 }
 
-export async function fetchReport(days: number, signal?: AbortSignal): Promise<Report> {
-  const response = await fetch(`/api/v1/reports/${days}`, { signal });
-  if (response.status === 401) throw new SignedOut();
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return response.json();
-}
+export const fetchReport = (days: number, signal?: AbortSignal) => read<Report>(`reports/${days}`, signal);
 
 /** Hesaplanamayan alan yoktur; nedeni notes içindedir. */
 export interface MealOutcome {
@@ -122,14 +117,39 @@ export interface MealOutcomes {
   target: Target;
   timing: { text: string; note: string; early?: MealGroup; late?: MealGroup };
   meals: MealOutcome[];
+  similar: SimilarMeals[];
+}
+/** Aynı adı taşıyan öğünler. Yükselişler, en az iki öğün ölçüldüyse vardır. */
+export interface SimilarMeals {
+  name: string; meals: number; measured: number; lowestRiseMgDl?: number; medianRiseMgDl?: number; highestRiseMgDl?: number; lows: number; withEvents: number; mealIds: string[];
 }
 
-export async function fetchMeals(days: number, signal?: AbortSignal): Promise<MealOutcomes> {
-  const response = await fetch(`/api/v1/meals/${days}`, { signal });
+export interface SleepHours { sleepAt: string; wakeAt: string }
+export interface SleepReport {
+  days: number;
+  from: string;
+  to: string;
+  now: string;
+  target: Target;
+  usual?: SleepHours;
+  groups: { code: 'asleep' | 'wake' | 'awake'; title: string; measuredMinutes: number; averageMgDl?: number; belowPercent?: number; inRangePercent?: number; abovePercent?: number }[];
+  sleeps: { recordId?: string; start: string; end: string; measuredMinutes: number; lowestMgDl?: number; lowMinutes: number }[];
+  notes: string[];
+}
+export interface VisitSummary { days: number; from: string; to: string; now: string; name?: string; questions: string[]; sections: { title: string; lines: string[] }[] }
+
+async function read<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(`/api/v1/${path}`, { signal });
   if (response.status === 401) throw new SignedOut();
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
 }
+export const fetchSleep = (days: number, signal?: AbortSignal) => read<SleepReport>(`sleep-report/${days}`, signal);
+export const fetchVisit = (days: number, signal?: AbortSignal) => read<VisitSummary>(`visit-summary/${days}`, signal);
+export const saveSleepHours = (hours: SleepHours) =>
+  send('sleep-hours', 'PUT', hours, 'Kaydedildiği doğrulanamadı. Yeniden deneyin.', 'Kaydedilmedi: ');
+
+export const fetchMeals = (days: number, signal?: AbortSignal) => read<MealOutcomes>(`meals/${days}`, signal);
 
 /** Kişinin kendi girdiği doz hesabı değerleri; varsayılan yoktur. */
 export interface DoseSettings {

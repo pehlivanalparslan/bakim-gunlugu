@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { signOut, SignedOut } from './api';
 import { AdviceBox, CareForm, type FormRequest } from './CareForms';
-import { fetchCare, ITEMS, SITES, TESTS, type CareRecord, type CareView, type Status, type Supply } from './careApi';
+import { fetchCare, ITEMS, PLACES, ROLES, SITES, TESTS, type CareRecord, type CareView, type Status, type Supply } from './careApi';
 import { Panel, Row, Rows } from './careParts';
+import { NotesPanel, TripsPanel } from './DailyPanels';
 import { formatDateTime, formatDay, formatNumber } from './format';
 import { HealthPanels } from './Health';
 import { Icon } from './Icon';
@@ -58,7 +59,7 @@ export function Care({ personal = false, onSignedOut = () => {} }: { personal?: 
       {!view && !failed && <p role="status">Yükleniyor…</p>}
       {notice && <p role="status" className="banner">{notice}</p>}
       {view && (
-        <Sections view={view} personal={personal} ask={ask}>
+        <Sections view={view} personal={personal} ask={ask} reload={() => load.current()}>
           <HealthPanels personal={personal} loads={loads} onOpen={(open) => { setHealthOpen(open); if (open) setNotice(undefined); }} onSignedOut={onSignedOut}
             onDone={(text) => { setNotice(text); load.current(); }} />
         </Sections>
@@ -71,7 +72,7 @@ export function Care({ personal = false, onSignedOut = () => {} }: { personal?: 
   );
 }
 
-function Sections({ view, personal, ask, children }: { view: CareView; personal: boolean; ask: (request: FormRequest) => void; children: ReactNode }) {
+function Sections({ view, personal, ask, reload, children }: { view: CareView; personal: boolean; ask: (request: FormRequest) => void; reload: () => void; children: ReactNode }) {
   const record = (id?: string) => view.records.find((r) => r.id === id);
   // Örnek kayıtlar düzeltilemez; onların yerine yeni kayıt açılır.
   const edit = (r: CareRecord | undefined, otherwise: FormRequest) => ask(r?.editable ? { kind: r.kind, record: r } : otherwise);
@@ -107,11 +108,17 @@ function Sections({ view, personal, ask, children }: { view: CareView; personal:
             <Rows>
               {view.supplies.map((s) => (
                 <Row key={s.recordId} onClick={record(s.recordId)?.editable ? () => edit(record(s.recordId), { kind: 'supply' }) : undefined} title={s.name}
-                  about={[s.daysLeft !== undefined && `Yaklaşık ${s.daysLeft} gün yeter`, s.expires && `Son kullanma ${shortDay(s.expires)}`].filter(Boolean).join(' · ')}
+                  about={[PLACES[s.place ?? 'home'], s.daysLeft !== undefined && `Yaklaşık ${s.daysLeft} gün yeter`, s.expires && `Son kullanma ${shortDay(s.expires)}`].filter(Boolean).join(' · ')}
                   value={`${s.remaining} adet`} status={SUPPLY_STATUS[s.status]} urgent={s.status !== 'ok'} />
               ))}
             </Rows>
           ) : <p className="meta">Sensör, set, glukagon ve diğer malzemeleri ekleyin; azalınca burada uyarı çıkar.</p>}
+          {view.stocks.length > 0 && <h3>Hepsi ne zaman biter?</h3>}
+          <Rows>
+            {view.stocks.map((s) => (
+              <Row key={s.item} title={s.name} about={s.finishFrom ? `Son 90 gündeki değişimlerinize göre ${shortDay(s.finishFrom)} – ${shortDay(s.finishTo!)} arası` : s.note} value={`Toplam ${s.remaining}`} />
+            ))}
+          </Rows>
         </Panel>
 
         <Panel title="Hastalık ve keton" action="Keton ekle" onAction={() => ask({ kind: 'ketone' })}>
@@ -145,6 +152,9 @@ function Sections({ view, personal, ask, children }: { view: CareView; personal:
           <p className="meta">Böbrek, göz, sinir ve kan yağı kontrollerinin ne zaman başlayacağı yaşa ve tanı süresine göre değişir. Aralığı kayıtta değiştirebilirsiniz.</p>
         </Panel>
 
+        <TripsPanel view={view} ask={ask} reload={reload} />
+        <NotesPanel view={view} ask={ask} />
+
         {children}
 
         <EmergencyCard view={view} edit={() => ask({ kind: 'card' })} />
@@ -153,9 +163,12 @@ function Sections({ view, personal, ask, children }: { view: CareView; personal:
   );
 }
 
+const PLAN_STATUS = { ok: 'Geçerli', soon: 'Süresi yaklaşıyor', expired: 'Süresi geçti; yeni planı isteyin', undated: 'Geçerlilik tarihi yazılmadı' };
+
 function EmergencyCard({ view, edit }: { view: CareView; edit: () => void }) {
-  const { card, sections } = view.card;
-  const fields = [['Kilo', card?.weightKg && `${formatNumber(card.weightKg)} kg`], ['Cihazlar', card?.devices], ['Glukagon', card?.glucagon], ['Not', card?.notes]] as const;
+  const { card, sections, status } = view.card;
+  const fields = [['Kilo', card?.weightKg && `${formatNumber(card.weightKg)} kg`], ['Cihazlar', card?.devices], ['Glukagon', card?.glucagon], ['Malzeme', card?.supplies], ['Not', card?.notes],
+    ['Planı onaylayan', card?.approvedBy], ['Onay tarihi', card?.approvedOn && formatDay(card.approvedOn).split(',')[0]], ['Geçerlilik sonu', card?.validUntil && formatDay(card.validUntil).split(',')[0]]] as const;
   return (
     <section className="panel care-panel emergency-card" aria-label="Acil durum ve okul kartı">
       <div className="panel-top">
@@ -163,13 +176,14 @@ function EmergencyCard({ view, edit }: { view: CareView; edit: () => void }) {
         <span className="no-print"><button onClick={() => window.print()}>Yazdır</button> <button onClick={edit}>Düzenle</button></span>
       </div>
       <p><strong>{card?.name ?? 'Adı yazılmadı'}</strong>, Tip 1 diyabetli.</p>
+      <p className={status === 'ok' ? 'meta' : 'banner'}>Plan: {PLAN_STATUS[status]}</p>
       <dl className="fields">{fields.map(([label, value]) => value && <div key={label}><dt className="meta">{label}</dt><dd>{value}</dd></div>)}</dl>
       {sections.map((s) => <div key={s.title}><h3>{s.title}</h3><ol>{s.steps.map((step) => <li key={step}>{step}</li>)}</ol></div>)}
       <ul className="contacts">
-        {card?.contacts?.map((c) => <li key={c.name + c.phone}><Icon name="phone" />{c.name}: <a href={`tel:${c.phone.replace(/[^+\d]/g, '')}`}>{c.phone}</a></li>)}
+        {card?.contacts?.map((c) => <li key={c.name + c.phone}><Icon name="phone" />{c.name}{c.role && ` (${ROLES[c.role]})`}: <a href={`tel:${c.phone.replace(/[^+\d]/g, '')}`}>{c.phone}</a></li>)}
         <li><Icon name="phone" />Acil çağrı: <a href="tel:112">112</a></li>
       </ul>
-      <p className="meta">Okulun istediği bireysel tedavi planının ve onam belgesinin yerine geçmez; yanına eklenir.</p>
+      <p className="meta">Okulun istediği bireysel tedavi planının ve onam belgesinin yerine geçmez; yanına eklenir.{card?.updatedAt && ` Son güncelleme ${formatDateTime(card.updatedAt)}.`} Yazdırılan kart kendiliğinden güncellenmez.</p>
     </section>
   );
 }

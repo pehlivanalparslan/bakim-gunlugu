@@ -33,6 +33,27 @@ export function MealList({ outcomes, personal }: { outcomes: MealOutcomes; perso
         <p className="last">{timing.text}</p>
         <p className="meta last">{timing.note}</p>
       </section>
+      {outcomes.similar.length > 0 && (
+        <section className="panel full" aria-label="Benzer öğünler">
+          <h2>Benzer öğünler</h2>
+          <p className="meta">Aynı adla kaydettiğiniz öğünler. Karşılaştırmak istediklerinize aynı adı verin.</p>
+          <table className="plain">
+            <thead><tr className="meta"><th scope="col">Öğün</th><th scope="col">Ortanca yükseliş</th><th scope="col">En az – en çok</th></tr></thead>
+            <tbody>
+              {outcomes.similar.map((s) => (
+                <tr key={s.name}>
+                  <th scope="row"><span><strong>{s.name}</strong>{' '}<span className="meta">
+                    {[`${s.meals} öğün, ${s.measured} ölçülen`, s.lows > 0 && `${s.lows} öğünden sonra düşük`, s.withEvents > 0 && `${s.withEvents} öğün egzersiz veya hastalıkla aynı zamanda`].filter(Boolean).join(' · ')}
+                  </span></span></th>
+                  <td>{s.medianRiseMgDl === undefined ? 'veri yetersiz' : `+${s.medianRiseMgDl} mg/dL`}</td>
+                  <td>{s.lowestRiseMgDl === undefined ? '' : `+${s.lowestRiseMgDl} – +${s.highestRiseMgDl}`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="meta last">Fark tek başına öğünden kaynaklanmayabilir; porsiyon, bolus zamanı, egzersiz ve hastalık da değiştirir.</p>
+        </section>
+      )}
       {!!meals.length && (
         <div className="segments full" role="group" aria-label="Sıralama">
           <button aria-pressed={!highestFirst} onClick={() => order(false)}>En yeni</button>

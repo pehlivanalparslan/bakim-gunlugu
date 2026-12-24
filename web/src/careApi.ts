@@ -4,15 +4,24 @@ import { csrf, send, SignedOut } from './api';
 export type Item = 'sensor' | 'set' | 'reservoir' | 'battery';
 export type Status = 'ok' | 'soon' | 'due' | 'unrecorded';
 export type Level = 'ok' | 'caution' | 'stop' | 'emergency';
-export type Kind = 'change' | 'ketone' | 'exercise' | 'checkup' | 'supply';
+export type Kind = 'change' | 'ketone' | 'exercise' | 'checkup' | 'supply' | 'sleep' | 'note' | 'question' | 'trip';
+export type Place = 'home' | 'school' | 'bag' | 'other';
+export type Role = 'responsible' | 'backup' | 'trained';
 export interface CareInput {
   kind: Kind; at: string; item?: Item; lastsDays?: number; site?: string; ketoneMmolL?: number; vomiting?: boolean;
   name?: string; minutes?: number; test?: string; everyMonths?: number; valuePercent?: number; count?: number; expires?: string;
+  place?: Place; text?: string; share?: boolean; startsOn?: string; endsOn?: string; done?: string[];
 }
 export interface CareRecord extends CareInput { id: string; editable?: boolean }
 export interface Advice { level: Level; title: string; steps: string[] }
-export interface Card { name?: string; weightKg?: number; devices?: string; glucagon?: string; notes?: string; contacts?: { name: string; phone: string }[] }
-export interface Supply { recordId: string; name: string; item?: Item; remaining: number; daysLeft?: number; expires?: string; status: 'ok' | 'low' | 'out' | 'expiring' | 'expired' }
+export interface Card {
+  name?: string; weightKg?: number; devices?: string; glucagon?: string; notes?: string; contacts?: { name: string; phone: string; role?: Role }[];
+  supplies?: string; approvedOn?: string; approvedBy?: string; validUntil?: string; updatedAt?: string;
+}
+/** Parçanın bütün yerlerdeki toplamı; bitiş tahmini yoksa nedeni note içindedir. */
+export interface Stock { item: Item; name: string; remaining: number; finishFrom?: string; finishTo?: string; note?: string }
+export interface Trip { recordId: string; name: string; startsOn: string; endsOn: string; days: number; items: { code: string; text: string; need?: number; inBag?: number; done: boolean }[] }
+export interface Supply { recordId: string; name: string; item?: Item; remaining: number; daysLeft?: number; expires?: string; status: 'ok' | 'low' | 'out' | 'expiring' | 'expired'; place?: Place }
 export interface Checkup { test: string; everyMonths: number; recordId?: string; last?: string; next?: string; valuePercent?: number; status: Status }
 export interface CareView {
   now: string;
@@ -24,8 +33,10 @@ export interface CareView {
   checkups: Checkup[];
   ketone?: { recordId: string; at: string; ketoneMmolL: number; remeasureDue: boolean; advice: Advice };
   lowWatchUntil?: string;
-  card: { card?: Card; sections: { title: string; steps: string[] }[] };
+  card: { card?: Card; sections: { title: string; steps: string[] }[]; status: 'ok' | 'soon' | 'expired' | 'undated' };
   records: CareRecord[];
+  stocks: Stock[];
+  trips: Trip[];
 }
 export interface ExerciseCheck { glucoseMgDl: number; ketoneMmolL?: number; falling: boolean; severeLow: boolean; loop: boolean }
 
@@ -36,6 +47,8 @@ export const SITES: Record<string, string> = {
   abdomenLeft: 'Karın sol', abdomenRight: 'Karın sağ', thighLeft: 'Uyluk sol', thighRight: 'Uyluk sağ',
   armLeft: 'Kol sol', armRight: 'Kol sağ', buttockLeft: 'Kalça sol', buttockRight: 'Kalça sağ',
 };
+export const PLACES: Record<Place, string> = { home: 'Ev', school: 'Okul', bag: 'Çanta', other: 'Başka yer' };
+export const ROLES: Record<Role, string> = { responsible: 'Sorumlu', backup: 'Yedek', trained: 'Eğitimli destek kişisi' };
 export const TESTS: Record<string, string> = {
   hba1c: 'HbA1c', kidney: 'İdrarda albümin (böbrek)', nerve: 'Ayak ve sinir muayenesi', thyroid: 'Tiroit', celiac: 'Çölyak', eye: 'Göz dibi', lipid: 'Kan yağları',
 };
@@ -50,6 +63,8 @@ export async function fetchCare(signal?: AbortSignal): Promise<CareView> {
 const UNSURE = 'Kaydedildiği doğrulanamadı. Yeniden Kaydet\'e basın; kayıt iki kez eklenmez.';
 export const saveCare = (id: string, input: CareInput) => send(`care/records/${id}`, 'PUT', input, UNSURE, 'Kaydedilmedi: ');
 export const deleteCare = (id: string) => send(`care/records/${id}`, 'DELETE', undefined, 'Silindiği doğrulanamadı. Yeniden deneyin.', 'Silinmedi: ');
+export const moveSupply = (id: string, newId: string, to: Place, count: number) =>
+  send(`care/supplies/${id}/move`, 'POST', { newId, to, count }, 'Taşındığı doğrulanamadı. Yeniden Taşı\'ya basın; adet iki kez taşınmaz.', 'Taşınmadı: ');
 export const saveCard = (card: Card) => send('care/card', 'PUT', card, UNSURE, 'Kaydedilmedi: ');
 
 export async function checkExercise(check: ExerciseCheck): Promise<Advice> {
