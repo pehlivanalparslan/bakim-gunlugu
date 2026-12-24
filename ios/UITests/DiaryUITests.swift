@@ -73,9 +73,14 @@ final class DiaryUITests: XCTestCase {
     private func turnOn(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
         let toggle = app.switches[label]
         XCTAssertTrue(toggle.waitForExistence(timeout: 15), file: file, line: line)
-        raiseAboveSubmit(toggle, file: file, line: line)
-        // Yazıya dokunmak anahtarı çevirmez; sağdaki anahtara dokunulur.
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        // Form kaydırıldıktan sonra yerine otururken dokunuş boşa gidebilir. Değer beklenir, hâlâ kapalıysa yeniden dokunulur.
+        let on = NSPredicate(format: "value == %@", "1")
+        for _ in 0..<3 where toggle.value as? String != "1" {
+            raiseAboveSubmit(toggle, file: file, line: line)
+            // Yazıya dokunmak anahtarı çevirmez; sağdaki anahtara dokunulur.
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+            _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: on, object: toggle)], timeout: 8)
+        }
         XCTAssertEqual(toggle.value as? String, "1", file: file, line: line)
     }
 
