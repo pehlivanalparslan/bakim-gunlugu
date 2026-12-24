@@ -22,13 +22,7 @@ import org.bakimgunlugu.PumpEvents.Item;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
-import org.springframework.jdbc.support.JdbcTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
-import tools.jackson.databind.json.JsonMapper;
 
 /** Pompa ve Loop kayıtlarının aktarılması: yenileme, düzeltme, silme ve belirsiz miktar. */
 class PumpEventsTest {
@@ -40,12 +34,8 @@ class PumpEventsTest {
     Path folder;
     private PumpEvents store;
 
-    static PumpEvents open(Path folder) throws Exception {
-        var source = Database.dataSource(folder.resolve("gunluk.db"));
-        new ResourceDatabasePopulator(new ClassPathResource("schema.sql")).execute(source);
-        var db = JdbcClient.create(source);
-        return new PumpEvents(db, new Seal(db, folder.resolve("gunluk.key")), JsonMapper.builder().build(),
-                new TransactionTemplate(new JdbcTransactionManager(source)));
+    private static PumpEvents open(Path folder) throws Exception {
+        return TestStore.open(folder).pumpEvents();
     }
 
     @BeforeEach
