@@ -9,7 +9,8 @@ targets:
   BakimGunlugu:
     type: application
     platform: iOS
-    sources: [App, Shared]
+    # Çeviriler dört parçada ortaktır (contract/i18n).
+    sources: [App, Shared, { path: ../contract/i18n, buildPhase: resources }]
     dependencies: [{ package: BakimCore }, { target: BakimGunluguWidget }]
     entitlements:
       path: App/App.entitlements
@@ -58,7 +59,7 @@ targets:
   BakimGunluguWidget:
     type: app-extension
     platform: iOS
-    sources: [Widget, Shared, App/Theme.swift]
+    sources: [Widget, Shared, App/Theme.swift, { path: ../contract/i18n, buildPhase: resources }]
     dependencies: [{ package: BakimCore }]
     entitlements:
       path: Widget/Widget.entitlements

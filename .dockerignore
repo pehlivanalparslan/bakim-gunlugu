@@ -2,6 +2,7 @@
 !backend-spring/pom.xml
 !backend-spring/src/main
 !contract/*.json
+!contract/i18n
 !web/src
 !web/index.html
 !web/package*.json
