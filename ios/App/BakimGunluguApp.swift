@@ -58,6 +58,7 @@ private struct RootView: View {
     @State private var tasks: TaskModel
     @State private var sharing: SharingModel
     @State private var health: HealthModel
+    @State private var news: NewsModel
     @State private var export: DiaryExport
     @State private var tab: Tab
     @State private var adding = false
@@ -80,6 +81,7 @@ private struct RootView: View {
         _tasks = State(initialValue: TaskModel(day: diary))
         _sharing = State(initialValue: SharingModel(day: diary))
         _health = State(initialValue: HealthModel(day: diary) { smallJpeg($0, pixels: documentPixels) })
+        _news = State(initialValue: NewsModel(day: diary))
         _tab = State(initialValue: model.signedIn ? .live : .daily)
     }
 
@@ -158,7 +160,7 @@ private struct RootView: View {
                 LiveScreen(model: live, day: day, export: export).toolbar(.hidden, for: .tabBar).tag(Tab.live)
                 DailyScreen(model: day, sharing: sharing).toolbar(.hidden, for: .tabBar).tag(Tab.daily)
                 ReportScreen(model: day, visible: tab == .report).toolbar(.hidden, for: .tabBar).tag(Tab.report)
-                CareScreen(model: care, tasks: tasks, health: health).toolbar(.hidden, for: .tabBar).tag(Tab.care)
+                CareScreen(model: care, tasks: tasks, health: health, news: news).toolbar(.hidden, for: .tabBar).tag(Tab.care)
             }
             TabBar(tab: $tab, shown: shown, add: addButton)
         }
@@ -178,7 +180,7 @@ private struct RootView: View {
         return [.live, .daily] + (day.seesReport ? [.report] : []) + (care ? [.care] : [])
     }
 
-    private var sheetOpen: Bool { adding || day.connecting || day.draft != nil || care.form != nil || tasks.opened || sharing.opened }
+    private var sheetOpen: Bool { adding || day.connecting || day.draft != nil || care.form != nil || tasks.opened || sharing.opened || news.opened }
 
     /// Yeni veri gelince, kaydetme açılınca, günlüğe girilince veya uygulama öne gelince aktarım yeniden başlar.
     private struct ExportKey: Equatable {

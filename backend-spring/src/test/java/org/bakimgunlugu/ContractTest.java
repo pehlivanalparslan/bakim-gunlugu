@@ -76,6 +76,13 @@ class ContractTest {
     }
 
     @Test
+    void sampleNews() throws Exception {
+        var expected = json.readTree(Files.readString(Path.of("../contract/expected/news.json")));
+        var actual = json.readTree(getPath("news").body());
+        assertEquals(true, same(expected, actual), () -> "Fark: " + actual);
+    }
+
+    @Test
     void sampleFrequentMeals() throws Exception {
         var expected = json.readTree(Files.readString(Path.of("../contract/expected/frequent-meals.json")));
         var actual = json.readTree(getPath("frequent-meals").body());
