@@ -65,7 +65,8 @@ private struct ValueBlock: View {
                 HStack(spacing: 6) {
                     Text(short(r)).font(.system(size: size, weight: .semibold)).monospacedDigit().layoutPriority(1)
                     if let trend = r.trend { TrendArrow(trend: trend).font(.system(size: size * 0.45, weight: .bold)) }
-                    if size < 60 { Text("mg/dL").font(.caption2).foregroundStyle(.secondary) }
+                    // Sınır dışı değer geniştir; birim onu kısaltmasın.
+                    if (40...400).contains(r.mgdl) { Text("mg/dL").font(.caption2).foregroundStyle(.secondary).fixedSize() }
                 }
                 Text("Ölçüm \(clock(r))").font(.caption)
                 AgeText(time: r.time).font(.caption).foregroundStyle(.secondary)
@@ -116,7 +117,7 @@ struct WideGlance: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            ValueBlock(glance: glance, person: person).frame(width: 140, alignment: .leading)
+            ValueBlock(glance: glance, person: person).frame(width: 156, alignment: .leading)
             if glance.hasReading, recent.count > 1 { GlanceChart(readings: recent, stale: glance.isStale) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
