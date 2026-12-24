@@ -104,7 +104,7 @@ struct DailyScreen: View {
     private var connection: some View {
         if let login = model.login {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Bilgisayarınız: \(login.address)").type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 8)
+                Text("Sunucu: \(login.address)").type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 8)
                 Button("Çıkış yap") { model.signOut() }.buttonStyle(SecondaryButtonStyle())
             }
         }
