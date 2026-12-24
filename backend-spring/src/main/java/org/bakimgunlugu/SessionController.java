@@ -5,6 +5,7 @@ import static org.bakimgunlugu.Texts.tr;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -21,9 +22,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 class SessionController {
-    /** me: giriş yapan kişi ve izinleri; istemci paylaşılmayan bölümü göstermez. */
+    /** me: giriş yapan kişi ve izinleri; istemci paylaşılmayan bölümü göstermez. communityUrl: ayrı topluluk sunucusunun adresi; kapalıysa yoktur. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record State(boolean personal, boolean accountExists, boolean signedIn, Person.View me) {}
+    record State(boolean personal, boolean accountExists, boolean signedIn, Person.View me, String communityUrl) {}
 
     /** name boşsa günlük sahibi girer. */
     record Login(String name, String password) {}
@@ -35,17 +36,20 @@ class SessionController {
     private final Mode mode;
     private final Account account;
     private final Members members;
+    private final String communityUrl;
     private final HttpSessionSecurityContextRepository sessions = new HttpSessionSecurityContextRepository();
 
-    SessionController(Mode mode, Account account, Members members) {
+    SessionController(Mode mode, Account account, Members members, @Value("${community.url}") String communityUrl) {
         this.mode = mode;
         this.account = account;
         this.members = members;
+        if (!communityUrl.isEmpty() && !communityUrl.matches("https?://\\S+")) throw new IllegalStateException("community.url http:// veya https:// ile başlamalı");
+        this.communityUrl = communityUrl.isEmpty() ? null : communityUrl;
     }
 
     @GetMapping("/api/v1/session")
     State state(Person person) {
-        return new State(mode.personal(), account.exists(), person != null, person == null ? null : person.view());
+        return new State(mode.personal(), account.exists(), person != null, person == null ? null : person.view(), communityUrl);
     }
 
     @PostMapping(path = "/api/v1/account", consumes = MediaType.APPLICATION_JSON_VALUE)

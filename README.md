@@ -9,7 +9,8 @@ giriş istemez; gerçek kayıtlar için şifreli [kişisel günlük](#kişisel-g
 |---|---|
 | `contract/` | API sözleşmesi, örnek veri, arka ucun ve istemcilerin sınandığı beklenen çıktılar |
 | `backend-spring/` | Spring Boot 4, Java 21 |
-| `web/` | React, TypeScript, Vite |
+| `community-spring/` | [Topluluk](#topluluk-deneme-kapalı) sunucusu; günlükten bütünüyle ayrı |
+| `web/` | React, TypeScript, Vite; günlük ve ayrı topluluk sayfası |
 | `design/` | Üç uygulamanın ortak renk, yazı ve boşluk değerleri, tasarım kuralları |
 | `android/` | Kotlin, Jetpack Compose (`core`: Android'siz mantık, `app`: ekran) |
 | `ios/` | SwiftUI (`BakimCore`: arayüzsüz mantık, `App`: ekran) |
@@ -242,6 +243,40 @@ aralığı hesaplar, sonucu forma yazar. Kaydı kullanıcı kontrol edip kendisi
 - **Gizlilik:** Telefon fotoğrafı küçültür, konum bilgisini atar. Sunucu fotoğrafı saklamaz; gerçek servis açıksa Anthropic'e
   gönderir. Varsayılan model veriyi 30 gün saklar.
 
+## Topluluk (deneme, kapalı)
+
+Tip 1 diyabetlilerin soru sorduğu, sohbet ettiği ve sesli toplantı yaptığı ayrı bir site. **Varsayılan olarak kapalıdır ve gerçek kişilere
+açılamaz:** yalnız uydurma kişilerle, yalnız bu bilgisayarda çalışır; veriler bellektedir, sunucu kapanınca silinir. `community.open=true`
+yapılırsa sunucu eksikleri yazıp başlamaz (`Launch.java`).
+
+```bash
+cd web && npm ci && npm run build:topluluk
+cd ../community-spring && mvn spring-boot:run      # http://127.0.0.1:8090
+```
+
+Günlükte "Topluluk" bağlantısını göstermek için günlük sunucusunu `--community.url=http://127.0.0.1:8090` ile başlatın. Telefon
+uygulamalarında bağlantı yoktur; sayfa telefon genişliğine uygundur ve açılış kararıyla birlikte eklenecektir.
+
+Sesli toplantıyı denemek için [LiveKit](https://github.com/livekit/livekit/releases) sunucusunu indirip çalıştırın (Apache 2.0, ücretsiz):
+
+```bash
+livekit-server --config deploy/topluluk/livekit.yaml
+cd community-spring && mvn spring-boot:run -Dspring-boot.run.arguments="--meetings.browser-url=ws://127.0.0.1:7880 --meetings.server-url=http://127.0.0.1:7880 --meetings.key=deneme --meetings.secret=yalniz-bu-bilgisayarda-deneme-icin-anahtar"
+```
+
+- **Günlükten ayrılık:** ayrı sunucu, veritabanı, hesap ve adres. Kodlar birbirine bağımlı değildir. Günlük yalnız bağlantıyı gösterir;
+  hiçbir kayıt, ad veya adres göndermez. Topluluk tanı, şeker, doz, gerçek ad, e-posta ve telefon sormaz.
+- **Yaş:** 15 yaşından küçükler katılamaz. 15–17 yaş ve yetişkin alanları ayrıdır; iki taraf birbirini göremez ve yazamaz. 18 yaşından
+  küçükler toplantıya katılamaz. Yaş bugün yalnız beyana dayanır. Gençlerin alanı `community.youth=false` ile kapatılır.
+- **Özel mesaj yoktur.** Bağlantı, e-posta, telefon ve hesap adı içeren yazı yayımlanmaz. Süzgeç (`PostRules.java`) aşılabilir; asıl denetim kişilerdedir.
+- **Denetim:** üç kişinin bildirdiği yazı (gençlerde tek bildirim) karara kadar gizlenir. Karar gerekçelidir, üye görür ve bir kez itiraz eder.
+  Sohbet yalnız nöbette denetçi varken yazmaya açılır. Denetçisiz kalan toplantı 2 dakikada kapanır.
+- **Engelleme** iki yönlüdür: iki üye birbirinin yazısını görmez, toplantıda sesini duymaz.
+- **Acil durum:** acil belirti geçen yazı gönderilmeden 112 uyarısı çıkar; yine de gönderilirse denetçinin önüne ilk sırada gelir.
+- **Toplantı:** yalnız ses, en çok 50 kişi. Uygulama kayıt almaz.
+- **Saklama:** sohbet 30 gün; kaldırılan yazı, sonuçlanan bildirim ve denetim geçmişi 90 gün. Hesap silinince üyenin yazıları hemen silinir;
+  bildirilmiş yazının kopyası karara ve sonraki 90 güne kadar kalır. Üye verisini indirebilir.
+
 ## Diller
 
 Uygulamanın dili varsayılan olarak Türkçedir; ikinci dil İngilizcedir. Dil uygulamada seçilir, cihazın dilinden alınmaz.
@@ -400,6 +435,10 @@ cd backend-spring && mvn test
 ```
 
 ```bash
+cd community-spring && mvn test
+```
+
+```bash
 cd web && npm test
 ```
 
@@ -419,6 +458,7 @@ GitHub Actions'taki `iOS` işinde çalışır.
 | Parça | Denenen | Denenmeyen |
 |---|---|---|
 | Spring | Sözleşme testleri; PostgreSQL'i paylaşan iki sunucu kopyası (`CloudTest`, Docker ister); fotoğraf servisi isteği sahte sunucuyla; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; kişiye göre izinler ve erişimin kesilmesi; görevi aynı anda üstlenme, yinelenen istek, iptal ve kısmi doz; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; öğün sonuçları ve hatırlatma zamanları; uyku raporu, randevu özeti, seyahat listesi ve yere göre stok; özel notların başkasına açılmaması; doz hesabı ve rakam verilmeyen durumlar; belge yükleme, süre uyarıları ve sağlık verisi aktarma; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme | Gerçek fotoğraf servisi ve tahminin isabeti, gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
+| Topluluk | HTTP üzerinden sunucu testleri (yaş ayrımı, süzgeç, engelleme, bildirme ve itiraz, sohbet nöbeti, hesap silme, toplantı izinleri); Chromium'da dört kişiyle uçtan uca, gerçek LiveKit sunucusuyla sesin karşıya ulaşması | Gerçek kişiler, yük, kalıcı veritabanı, birden çok kopya, internet üzerinden toplantı, telefon tarayıcısı, Safari, Firefox, ekran okuyucu, e-Devlet yaş doğrulaması |
 | Web | Birim testleri; açık, koyu ve yüksek karşıtlık renklerinde otomatik erişilebilirlik denetimi (axe); Chromium'da arka uçla uçtan uca, üç ayrı kişiyle paylaşım ve bakım devri | Safari, Firefox, ekran okuyucu, gerçek mikrofonla sesli komut |
 | Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker, kişisel günlük, izinler, paylaşım ve bakım devri sahte kaynakla; belge formu ve paylaşılan belge); arka planda yenileme, bildirim, düşük şeker uyarıları ve bileşen sahte kaynakla; bakım hatırlatmaları; internetsiz kart ve uyarı denemesi; günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, kamera ve galeri, gerçek Health Connect verisi, PDF görüntüleme, uyuyan telefonda yenileme, uyarı ve hatırlatma, uyarı sesinin sessizde duyulması, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack, gerçek mikrofonla sesli komut |
 | iOS | `BakimCore` testleri (karbonhidrat tahmini hesabı dahil); GitHub Actions üzerinde iPhone simülatöründe 30 arayüz testi (bakım devri, kişi davet etme ve kısıtlı kişinin ekranı; gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme, verileri günlüğe aktarma, doz hesabı ve yanlış güvenlik kodu; rapor ve öğün sonuçları; hatırlatmaların kurulması ve kalkması; internetsiz kartın girişsiz açılması, uyarı denemesinin başlatılması, seyahat, not, uyku ve randevu özeti; bakım bölümü, belge ve ölçü formları, egzersiz öncesi kontrol; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm; listeden ve örnek fotoğraftan karbonhidrat tahmini); arka planda uyanınca kilit ekranındaki canlı etkinliğin uygulama açılmadan güncellenmesi; bütün göstergelerin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, sensörün Bluetooth ile uyandırması, bileşenlerin yenilenme sıklığı, 8 saat sonrası, kamera ve belge tarayıcı, gerçek Apple Sağlık verisi, paylaşılan belge, ücretsiz hesapla HealthKit imzası, sunucudan gelen gerçek bildirim, hatırlatmanın zamanında görünmesi, Apple Watch, gerçek cihaz, yerel ağ izni, VoiceOver, gerçek mikrofonla sesli komut, grafiğe dokunma |

@@ -4,12 +4,16 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:topluluk": "vite --config vite.topluluk.config.ts",
     "build": "tsc --noEmit && vite build",
+    "build:topluluk": "tsc --noEmit && vite build --config vite.topluluk.config.ts",
     "preview": "vite preview",
+    "preview:topluluk": "vite preview --config vite.topluluk.config.ts",
     "test": "vitest run"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^5.3.1",
+    "livekit-client": "^2.26.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
