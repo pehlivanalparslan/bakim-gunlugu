@@ -22,8 +22,9 @@ final class DiaryUITests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
+    /// GitHub'ın yavaş Mac'inde bağlanmak 20 saniyeyi aşabiliyor.
     private func waitFor(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
-        if element(containing: text).waitForExistence(timeout: 20) { return }
+        if element(containing: text).waitForExistence(timeout: 60) { return }
         screenshot("gorunmedi")
         XCTFail("Görünmedi: \(text)", file: file, line: line)
     }

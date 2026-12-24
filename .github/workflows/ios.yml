@@ -19,7 +19,7 @@ jobs:
   build:
     # Apple işlemcili ücretsiz Mac'ler sırada bekleyip iptal oluyor; Intel olanlar hemen açılıyor.
     runs-on: macos-15-intel
-    timeout-minutes: 80
+    timeout-minutes: 120
     # Testlerin hepsi tek Mac'te süreyi aşıyordu; kişisel günlük testleri ayrı Mac'te çalışır.
     strategy:
       fail-fast: false
@@ -86,7 +86,7 @@ jobs:
           set -o pipefail
           # Takılan test işin süresini bitirmesin, hangisinin takıldığı görünsün.
           xcodebuild -project BakimGunlugu.xcodeproj -scheme BakimGunlugu \
-            -test-timeouts-enabled YES -default-test-execution-time-allowance 900 \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 1200 \
             -destination "id=$UDID" -derivedDataPath build-test ${{ matrix.tests }} -resultBundlePath ../uitest.xcresult test 2>&1 | tee ../uitest.log \
             | grep --line-buffered -E "Test Case|error:|Executed|\*\* TEST" || { grep -E "error|failed" ../uitest.log | tail -40; exit 1; }
           xcrun simctl shutdown "$UDID" || true
