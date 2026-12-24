@@ -27,13 +27,15 @@ class ReportController {
     private final Diary diary;
     private final Glucose glucose;
     private final Settings settings;
+    private final Care care;
     private final Mode mode;
     private final Clock clock;
 
-    ReportController(Diary diary, Glucose glucose, Settings settings, Mode mode, Clock clock) {
+    ReportController(Diary diary, Glucose glucose, Settings settings, Care care, Mode mode, Clock clock) {
         this.diary = diary;
         this.glucose = glucose;
         this.settings = settings;
+        this.care = care;
         this.mode = mode;
         this.clock = clock;
     }
@@ -52,7 +54,29 @@ class ReportController {
         checkPeriod(days);
         var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
         var events = diary.events();
-        return MealOutcomes.of(days, now, settings.target(), readings(days, now, events), events);
+        return MealOutcomes.of(days, now, settings.target(), readings(days, now, events), events, care.records());
+    }
+
+    /** Takvim günü yerine kişinin uykusuna göre dağılım. */
+    @GetMapping("/api/v1/sleep-report/{days}")
+    SleepReport sleep(@PathVariable("days") int days) {
+        checkPeriod(days);
+        var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+        return SleepReport.of(days, now, settings.target(), settings.sleepHours().orElse(null), care.records(), readings(days, now, diary.events()));
+    }
+
+    @PutMapping(path = "/api/v1/sleep-hours", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void saveSleepHours(@RequestBody SleepHours hours) {
+        hours.check();
+        settings.saveSleepHours(hours);
+    }
+
+    /** Randevu özeti; hiçbir yere gönderilmez, kişi kendisi yazdırır veya paylaşır. */
+    @GetMapping("/api/v1/visit-summary/{days}")
+    VisitSummary visit(@PathVariable("days") int days) {
+        var report = report(days);
+        return VisitSummary.of(report, meals(days), care.view(CareRules.instant(report.now())));
     }
 
     private static void checkPeriod(int days) {

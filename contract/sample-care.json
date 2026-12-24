@@ -6,9 +6,15 @@
     "glucagon": "Okul revirindeki buzdolabında, turuncu kutu",
     "notes": "Beden eğitiminden önce şekerine bakılır.",
     "contacts": [
-      { "name": "Örnek Anne", "phone": "0500 000 00 01" },
-      { "name": "Örnek Baba", "phone": "0500 000 00 02" }
-    ]
+      { "name": "Örnek Anne", "phone": "0500 000 00 01", "role": "responsible" },
+      { "name": "Örnek Baba", "phone": "0500 000 00 02", "role": "backup" },
+      { "name": "Örnek Öğretmen", "phone": "0500 000 00 03", "role": "trained" }
+    ],
+    "supplies": "Mavi çanta, sınıf dolabının üst rafı",
+    "approvedOn": "2026-09-08",
+    "approvedBy": "Örnek Çocuk Endokrin Polikliniği",
+    "validUntil": "2027-06-30",
+    "updatedAt": "2026-12-20T18:30:00+03:00"
   },
   "records": [
     { "id": "care-sensor-1", "kind": "change", "at": "2026-12-04T19:10:00+03:00", "item": "sensor", "lastsDays": 10, "site": "armRight" },
@@ -19,12 +25,21 @@
     { "id": "care-set-4", "kind": "change", "at": "2026-12-20T08:15:00+03:00", "item": "set", "lastsDays": 3, "site": "abdomenLeft" },
     { "id": "care-reservoir-1", "kind": "change", "at": "2026-12-22T08:15:00+03:00", "item": "reservoir", "lastsDays": 3 },
     { "id": "care-supply-sensor", "kind": "supply", "at": "2026-12-01T10:00:00+03:00", "name": "Sensör", "item": "sensor", "count": 3, "expires": "2027-08-31" },
-    { "id": "care-supply-set", "kind": "supply", "at": "2026-12-15T10:00:00+03:00", "name": "İnfüzyon seti", "item": "set", "count": 12, "expires": "2028-02-29" },
-    { "id": "care-supply-glucagon", "kind": "supply", "at": "2026-01-10T10:00:00+03:00", "name": "Glukagon", "count": 1, "expires": "2027-01-15" },
+    { "id": "care-supply-set", "kind": "supply", "at": "2026-12-15T10:00:00+03:00", "name": "İnfüzyon seti", "item": "set", "count": 12, "expires": "2028-02-29", "place": "home" },
+    { "id": "care-supply-set-school", "kind": "supply", "at": "2026-12-15T10:05:00+03:00", "name": "İnfüzyon seti", "item": "set", "count": 2, "expires": "2027-11-30", "place": "school" },
+    { "id": "care-supply-set-bag", "kind": "supply", "at": "2026-12-15T10:10:00+03:00", "name": "İnfüzyon seti", "item": "set", "count": 1, "expires": "2027-11-30", "place": "bag" },
+    { "id": "care-supply-glucagon", "kind": "supply", "at": "2026-01-10T10:00:00+03:00", "name": "Glukagon", "count": 1, "expires": "2027-01-15", "place": "school" },
     { "id": "care-ketone-1", "kind": "ketone", "at": "2026-12-23T11:20:00+03:00", "ketoneMmolL": 0.8 },
     { "id": "care-exercise-1", "kind": "exercise", "at": "2026-12-22T17:00:00+03:00", "name": "Yüzme", "minutes": 45 },
     { "id": "care-hba1c-1", "kind": "checkup", "at": "2026-06-10T10:00:00+03:00", "test": "hba1c", "everyMonths": 3, "valuePercent": 7.6 },
     { "id": "care-hba1c-2", "kind": "checkup", "at": "2026-09-14T10:00:00+03:00", "test": "hba1c", "everyMonths": 3, "valuePercent": 7.2 },
-    { "id": "care-thyroid-1", "kind": "checkup", "at": "2026-03-02T10:00:00+03:00", "test": "thyroid", "everyMonths": 24 }
+    { "id": "care-thyroid-1", "kind": "checkup", "at": "2026-03-02T10:00:00+03:00", "test": "thyroid", "everyMonths": 24 },
+    { "id": "care-sleep-1", "kind": "sleep", "at": "2026-12-18T22:15:00+03:00", "minutes": 525 },
+    { "id": "care-sleep-2", "kind": "sleep", "at": "2026-12-19T23:40:00+03:00", "minutes": 560 },
+    { "id": "care-note-1", "kind": "note", "at": "2026-12-18T21:00:00+03:00", "text": "Gece iki kez alarm çaldı, uykusuz kaldık.", "share": true },
+    { "id": "care-note-2", "kind": "note", "at": "2026-12-21T21:30:00+03:00", "text": "Okulda set çıkınca kimi arayacağımızı bulamadık." },
+    { "id": "care-question-1", "kind": "question", "at": "2026-12-19T20:00:00+03:00", "text": "Yüzme günlerinde bazalı azaltalım mı?", "share": true },
+    { "id": "care-question-2", "kind": "question", "at": "2026-12-20T20:00:00+03:00", "text": "Akşam yemeğinden sonraki yükseliş için ne yapabiliriz?", "share": true },
+    { "id": "care-trip-1", "kind": "trip", "at": "2026-12-20T12:00:00+03:00", "name": "Kayak gezisi", "startsOn": "2027-01-23", "endsOn": "2027-01-27", "done": ["letter"] }
   ]
 }

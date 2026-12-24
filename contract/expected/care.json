@@ -98,13 +98,34 @@
   "nextSite": "armRight",
   "supplies": [
     {
+      "recordId": "care-supply-set-bag",
+      "name": "İnfüzyon seti",
+      "item": "set",
+      "remaining": 1,
+      "daysLeft": 3,
+      "expires": "2027-11-30",
+      "status": "ok",
+      "place": "bag"
+    },
+    {
+      "recordId": "care-supply-set-school",
+      "name": "İnfüzyon seti",
+      "item": "set",
+      "remaining": 2,
+      "daysLeft": 6,
+      "expires": "2027-11-30",
+      "status": "ok",
+      "place": "school"
+    },
+    {
       "recordId": "care-supply-set",
       "name": "İnfüzyon seti",
       "item": "set",
       "remaining": 10,
       "daysLeft": 30,
       "expires": "2028-02-29",
-      "status": "ok"
+      "status": "ok",
+      "place": "home"
     },
     {
       "recordId": "care-supply-sensor",
@@ -120,7 +141,8 @@
       "name": "Glukagon",
       "remaining": 1,
       "expires": "2027-01-15",
-      "status": "expiring"
+      "status": "expiring",
+      "place": "school"
     }
   ],
   "checkups": [
@@ -194,13 +216,25 @@
       "contacts": [
         {
           "name": "Örnek Anne",
-          "phone": "0500 000 00 01"
+          "phone": "0500 000 00 01",
+          "role": "responsible"
         },
         {
           "name": "Örnek Baba",
-          "phone": "0500 000 00 02"
+          "phone": "0500 000 00 02",
+          "role": "backup"
+        },
+        {
+          "name": "Örnek Öğretmen",
+          "phone": "0500 000 00 03",
+          "role": "trained"
         }
-      ]
+      ],
+      "supplies": "Mavi çanta, sınıf dolabının üst rafı",
+      "approvedOn": "2026-09-08",
+      "approvedBy": "Örnek Çocuk Endokrin Polikliniği",
+      "validUntil": "2027-06-30",
+      "updatedAt": "2026-12-20T18:30:00+03:00"
     },
     "sections": [
       {
@@ -226,7 +260,9 @@
           "Bulantı, kusma veya karın ağrısı varsa aileyi hemen arayın. Hızlı soluma veya uyku hâli varsa 112'yi arayın."
         ]
       }
-    ]
+    ],
+    "status": "ok",
+    "offlineUntil": "2027-01-06T14:00:00+03:00"
   },
   "records": [
     {
@@ -250,12 +286,62 @@
       "lastsDays": 3
     },
     {
+      "id": "care-note-2",
+      "kind": "note",
+      "at": "2026-12-21T21:30:00+03:00",
+      "text": "Okulda set çıkınca kimi arayacağımızı bulamadık."
+    },
+    {
+      "id": "care-question-2",
+      "kind": "question",
+      "at": "2026-12-20T20:00:00+03:00",
+      "text": "Akşam yemeğinden sonraki yükseliş için ne yapabiliriz?",
+      "share": true
+    },
+    {
+      "id": "care-trip-1",
+      "kind": "trip",
+      "at": "2026-12-20T12:00:00+03:00",
+      "name": "Kayak gezisi",
+      "startsOn": "2027-01-23",
+      "endsOn": "2027-01-27",
+      "done": [
+        "letter"
+      ]
+    },
+    {
       "id": "care-set-4",
       "kind": "change",
       "at": "2026-12-20T08:15:00+03:00",
       "item": "set",
       "lastsDays": 3,
       "site": "abdomenLeft"
+    },
+    {
+      "id": "care-sleep-2",
+      "kind": "sleep",
+      "at": "2026-12-19T23:40:00+03:00",
+      "minutes": 560
+    },
+    {
+      "id": "care-question-1",
+      "kind": "question",
+      "at": "2026-12-19T20:00:00+03:00",
+      "text": "Yüzme günlerinde bazalı azaltalım mı?",
+      "share": true
+    },
+    {
+      "id": "care-sleep-1",
+      "kind": "sleep",
+      "at": "2026-12-18T22:15:00+03:00",
+      "minutes": 525
+    },
+    {
+      "id": "care-note-1",
+      "kind": "note",
+      "at": "2026-12-18T21:00:00+03:00",
+      "text": "Gece iki kez alarm çaldı, uykusuz kaldık.",
+      "share": true
     },
     {
       "id": "care-set-3",
@@ -266,13 +352,34 @@
       "site": "buttockLeft"
     },
     {
+      "id": "care-supply-set-bag",
+      "kind": "supply",
+      "at": "2026-12-15T10:10:00+03:00",
+      "item": "set",
+      "name": "İnfüzyon seti",
+      "count": 1,
+      "expires": "2027-11-30",
+      "place": "bag"
+    },
+    {
+      "id": "care-supply-set-school",
+      "kind": "supply",
+      "at": "2026-12-15T10:05:00+03:00",
+      "item": "set",
+      "name": "İnfüzyon seti",
+      "count": 2,
+      "expires": "2027-11-30",
+      "place": "school"
+    },
+    {
       "id": "care-supply-set",
       "kind": "supply",
       "at": "2026-12-15T10:00:00+03:00",
       "item": "set",
       "name": "İnfüzyon seti",
       "count": 12,
-      "expires": "2028-02-29"
+      "expires": "2028-02-29",
+      "place": "home"
     },
     {
       "id": "care-set-2",
@@ -344,7 +451,8 @@
       "at": "2026-01-10T10:00:00+03:00",
       "name": "Glukagon",
       "count": 1,
-      "expires": "2027-01-15"
+      "expires": "2027-01-15",
+      "place": "school"
     }
   ],
   "reminders": [
@@ -361,21 +469,39 @@
       "text": "Değiştirince Bakım bölümüne kaydedin."
     },
     {
-      "id": "stock-care-supply-set",
-      "at": "2027-01-07T10:00:00+03:00",
-      "title": "İnfüzyon seti azalıyor",
-      "text": "Kalan yaklaşık 14 günden az yetecek. Yenisini alın."
-    },
-    {
       "id": "expiry-care-supply-glucagon",
       "at": "2027-01-08T10:00:00+03:00",
       "title": "Glukagon son kullanma tarihi",
       "text": "7 gün sonra doluyor. Yenisini alın."
     },
     {
+      "id": "stock-care-supply-set-bag",
+      "at": "2027-01-16T10:00:00+03:00",
+      "title": "İnfüzyon seti azalıyor",
+      "text": "Kalan yaklaşık 14 günden az yetecek. Yenisini alın."
+    },
+    {
+      "id": "card",
+      "at": "2027-05-31T10:00:00+03:00",
+      "title": "Acil durum kartını yenileyin",
+      "text": "Karttaki planın süresi 30 gün sonra doluyor."
+    },
+    {
       "id": "expiry-care-supply-sensor",
       "at": "2027-08-01T10:00:00+03:00",
       "title": "Sensör son kullanma tarihi",
+      "text": "30 gün sonra doluyor. Yenisini alın."
+    },
+    {
+      "id": "expiry-care-supply-set-bag",
+      "at": "2027-10-31T10:00:00+03:00",
+      "title": "İnfüzyon seti son kullanma tarihi",
+      "text": "30 gün sonra doluyor. Yenisini alın."
+    },
+    {
+      "id": "expiry-care-supply-set-school",
+      "at": "2027-10-31T10:00:00+03:00",
+      "title": "İnfüzyon seti son kullanma tarihi",
       "text": "30 gün sonra doluyor. Yenisini alın."
     },
     {
@@ -389,6 +515,112 @@
       "at": "2028-02-24T10:00:00+03:00",
       "title": "Tiroit kontrolü yaklaşıyor",
       "text": "7 gün sonra zamanı geliyor. Randevu alın."
+    }
+  ],
+  "stocks": [
+    {
+      "item": "sensor",
+      "name": "Sensör",
+      "remaining": 1,
+      "note": "Tahmin yapılamıyor: son 90 günde en az 4 değişim kaydı gerekir, 2 kayıt var."
+    },
+    {
+      "item": "set",
+      "name": "İnfüzyon seti",
+      "remaining": 13,
+      "finishFrom": "2027-01-28",
+      "finishTo": "2027-01-31"
+    }
+  ],
+  "trips": [
+    {
+      "recordId": "care-trip-1",
+      "name": "Kayak gezisi",
+      "startsOn": "2027-01-23",
+      "endsOn": "2027-01-27",
+      "days": 5,
+      "items": [
+        {
+          "code": "sensor",
+          "text": "Sensör",
+          "need": 2,
+          "inBag": 0,
+          "done": false
+        },
+        {
+          "code": "set",
+          "text": "İnfüzyon seti",
+          "need": 4,
+          "inBag": 1,
+          "done": false
+        },
+        {
+          "code": "reservoir",
+          "text": "Rezervuar",
+          "need": 4,
+          "done": false
+        },
+        {
+          "code": "insulin",
+          "text": "İnsülin: gerekeceğini düşündüğünüzün iki katı",
+          "done": false
+        },
+        {
+          "code": "pen",
+          "text": "Pompa bozulursa kalem ve iğne ucu, yanında yazılı kalem dozu planı",
+          "done": false
+        },
+        {
+          "code": "meter",
+          "text": "Yedek şeker ölçüm cihazı, çubuk ve parmak delici",
+          "done": false
+        },
+        {
+          "code": "ketone",
+          "text": "Keton ölçüm çubuğu",
+          "done": false
+        },
+        {
+          "code": "sugar",
+          "text": "Hızlı şeker ve atıştırmalık",
+          "done": false
+        },
+        {
+          "code": "glucagon",
+          "text": "Glukagon; yanınızdaki kişi yerini ve kullanımını bilsin",
+          "done": false
+        },
+        {
+          "code": "cooler",
+          "text": "İnsülin için soğutucu çanta; insülin buza değmesin, sıcak arabada kalmasın",
+          "done": false
+        },
+        {
+          "code": "cabin",
+          "text": "Uçakta insülin ve malzeme el bagajında; bagaja verilen insülin donabilir",
+          "done": false
+        },
+        {
+          "code": "letter",
+          "text": "Doktor raporu ve reçeteler",
+          "done": true
+        },
+        {
+          "code": "charger",
+          "text": "Telefon, alıcı ve pompa için şarj aleti, kablo ve pil",
+          "done": false
+        },
+        {
+          "code": "card",
+          "text": "Acil durum kartının güncel çıktısı",
+          "done": false
+        },
+        {
+          "code": "clock",
+          "text": "Saat farkı varsa bazal ve öğün saatleri doktorla konuşuldu",
+          "done": false
+        }
+      ]
     }
   ]
 }

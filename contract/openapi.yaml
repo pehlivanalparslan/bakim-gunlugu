@@ -87,6 +87,37 @@ paths:
       responses:
         "204": { description: Kaydedildi }
         "400": { description: Geçersiz kart }
+  /api/v1/care/supplies/{id}/move:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Kutunun bir bölümünü başka yere taşır; aynı newId ile yinelenen istek ikinci kez taşımaz
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [newId, to, count], properties: { newId: { type: string, format: uuid, description: Yeni yerdeki kaydın kimliği }, to: { $ref: "#/components/schemas/Place" }, count: { type: integer, minimum: 1 } } } } } }
+      responses:
+        "204": { description: Taşındı }
+        "404": { description: Malzeme kaydı yok }
+        "409": { description: O kadar adet yok ya da stok bu sırada değişti }
+  /api/v1/sleep-report/{days}:
+    parameters:
+      - { name: days, in: path, required: true, schema: { type: integer, enum: [7, 14, 30, 90] } }
+    get:
+      summary: Şekerin kişinin uyku ve uyanıklığına göre dağılımı; vardiyalı çalışan için
+      responses:
+        "200": { description: Uyku raporu, content: { application/json: { schema: { $ref: "#/components/schemas/SleepReport" } } } }
+  /api/v1/sleep-hours:
+    put:
+      summary: Alışılmış uyku ve uyanma saati
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SleepHours" } } } }
+      responses:
+        "204": { description: Kaydedildi }
+        "400": { description: Geçersiz saat }
+  /api/v1/visit-summary/{days}:
+    parameters:
+      - { name: days, in: path, required: true, schema: { type: integer, enum: [7, 14, 30, 90] } }
+    get:
+      summary: Doktor randevusu için tek sayfalık özet; seçilmeyen soru ve not girmez, hiçbir yere gönderilmez
+      responses:
+        "200": { description: Randevu özeti, content: { application/json: { schema: { $ref: "#/components/schemas/VisitSummary" } } } }
   /api/v1/care/exercise-check:
     post:
       summary: Egzersize başlamadan önceki durum için yapılacaklar; hiçbir şey saklamaz
@@ -414,9 +445,11 @@ components:
       required: [kind, at]
       description: >
         Türe göre alanlar. change: item, lastsDays, isteğe bağlı site. ketone: ketoneMmolL, isteğe bağlı vomiting. exercise: name, minutes.
-        checkup: test, everyMonths, yalnız hba1c için isteğe bağlı valuePercent. supply: name, count, isteğe bağlı item ve expires. Başka alan kabul edilmez.
+        checkup: test, everyMonths, yalnız hba1c için isteğe bağlı valuePercent. supply: name, count, isteğe bağlı item, expires ve place. change ayrıca place alabilir.
+        sleep: at (uykunun başı), minutes. note ve question: text, isteğe bağlı share (randevu özetine girsin; en çok 3 soru). trip: name, startsOn, endsOn, isteğe bağlı done.
+        Başka alan kabul edilmez.
       properties:
-        kind: { enum: [change, ketone, exercise, checkup, supply] }
+        kind: { enum: [change, ketone, exercise, checkup, supply, sleep, note, question, trip] }
         at: { type: string, format: date-time, description: "Gelecekte olamaz. supply için sayım zamanıdır; item'ın sonraki her değişimi stoktan bir adet düşer" }
         item: { enum: [sensor, set, reservoir, battery] }
         lastsDays: { type: integer, minimum: 1, maximum: 365 }
@@ -430,6 +463,43 @@ components:
         valuePercent: { type: number, minimum: 3, maximum: 20 }
         count: { type: integer, minimum: 0, maximum: 10000 }
         expires: { type: string, format: date }
+        place: { $ref: "#/components/schemas/Place" }
+        text: { type: string, minLength: 1, maxLength: 500 }
+        share: { type: boolean }
+        startsOn: { type: string, format: date }
+        endsOn: { type: string, format: date }
+        done: { type: array, description: Seyahat listesinde hazır olan maddelerin kodları, items: { type: string } }
+    Place: { type: string, enum: [home, school, bag, other], description: "Malzemenin yeri. Yazılmayan kayıt evde sayılır. Değişimde yazılırsa stok yalnız o yerden düşer." }
+    SleepHours:
+      type: object
+      required: [sleepAt, wakeAt]
+      properties: { sleepAt: { type: string, example: "23:30" }, wakeAt: { type: string, example: "07:00" } }
+    SleepReport:
+      type: object
+      required: [days, from, to, now, target, groups, sleeps, notes]
+      description: Her ölçüm tek gruba yazılır. Uykusu bilinmeyen gün hiçbir gruba katılmaz. Örneği contract/expected/sleep-report-7.json dosyasındadır.
+      properties:
+        days: { type: integer }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        now: { type: string, format: date-time }
+        target: { $ref: "#/components/schemas/Target" }
+        usual: { $ref: "#/components/schemas/SleepHours" }
+        groups: { type: array, description: Uyku saati yoksa boştur, items: { type: object, required: [code, title, measuredMinutes], properties: { code: { enum: [asleep, wake, awake] }, title: { type: string }, measuredMinutes: { type: integer }, averageMgDl: { type: integer }, belowPercent: { type: number }, inRangePercent: { type: number }, abovePercent: { type: number } } } }
+        sleeps: { type: array, description: "En yeni önce, en çok 14", items: { type: object, required: [start, end, measuredMinutes, lowMinutes], properties: { recordId: { type: string, description: Yalnız elle yazılan uykuda }, start: { type: string, format: date-time }, end: { type: string, format: date-time }, measuredMinutes: { type: integer }, lowestMgDl: { type: integer }, lowMinutes: { type: integer, description: 70 mg/dL altındaki süre } } } }
+        notes: { type: array, items: { type: string } }
+    VisitSummary:
+      type: object
+      required: [days, from, to, now, questions, sections]
+      description: Örneği contract/expected/visit-summary-14.json dosyasındadır.
+      properties:
+        days: { type: integer }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        now: { type: string, format: date-time }
+        name: { type: string }
+        questions: { type: array, maxItems: 3, items: { type: string } }
+        sections: { type: array, items: { type: object, required: [title, lines], properties: { title: { type: string }, lines: { type: array, items: { type: string } } } } }
     CareCard:
       type: object
       properties:
@@ -438,7 +508,12 @@ components:
         devices: { type: string, maxLength: 500 }
         glucagon: { type: string, maxLength: 500 }
         notes: { type: string, maxLength: 500 }
-        contacts: { type: array, maxItems: 5, items: { type: object, required: [name, phone], properties: { name: { type: string }, phone: { type: string } } } }
+        contacts: { type: array, maxItems: 5, items: { type: object, required: [name, phone], properties: { name: { type: string }, phone: { type: string }, role: { enum: [responsible, backup, trained], description: "Sorumlu, yedek veya eğitimli destek kişisi" } } } }
+        supplies: { type: string, maxLength: 500, description: Malzemenin yeri }
+        approvedOn: { type: string, format: date, description: Klinik planın onay tarihi }
+        approvedBy: { type: string, maxLength: 100 }
+        validUntil: { type: string, format: date }
+        updatedAt: { type: string, format: date-time, readOnly: true, description: Sunucu yazar }
     Advice:
       type: object
       required: [level, title, steps]
@@ -448,7 +523,7 @@ components:
         steps: { type: array, items: { type: string } }
     CareView:
       type: object
-      required: [now, todos, devices, sites, supplies, checkups, card, records, reminders]
+      required: [now, todos, devices, sites, supplies, checkups, card, records, reminders, stocks, trips]
       description: Örneği contract/expected/care.json dosyasındadır. Olmayan alan "bilinmiyor" demektir.
       properties:
         now: { type: string, format: date-time }
@@ -456,16 +531,18 @@ components:
         devices: { type: array, items: { type: object, properties: { item: { type: string }, recordId: { type: string }, changedAt: { type: string }, dueAt: { type: string }, site: { type: string }, status: { enum: [ok, soon, due, unrecorded] } } } }
         sites: { type: array, items: { type: object, properties: { site: { type: string }, lastUsedAt: { type: string } } } }
         nextSite: { type: string, description: Kullanılmış bölgelerden en uzun süredir dinleneni }
-        supplies: { type: array, items: { type: object, properties: { recordId: { type: string }, name: { type: string }, item: { type: string }, remaining: { type: integer }, daysLeft: { type: integer }, expires: { type: string, format: date }, status: { enum: [ok, low, out, expiring, expired] } } } }
+        supplies: { type: array, items: { type: object, properties: { recordId: { type: string }, name: { type: string }, item: { type: string }, remaining: { type: integer }, daysLeft: { type: integer }, expires: { type: string, format: date }, status: { enum: [ok, low, out, expiring, expired] }, place: { $ref: "#/components/schemas/Place" } } } }
         checkups: { type: array, items: { type: object, properties: { test: { type: string }, everyMonths: { type: integer }, recordId: { type: string }, last: { type: string, format: date }, next: { type: string, format: date }, valuePercent: { type: number }, status: { enum: [ok, soon, due, unrecorded] } } } }
         ketone: { type: object, description: Son 24 saatteki son ölçüm, properties: { recordId: { type: string }, at: { type: string }, ketoneMmolL: { type: number }, remeasureDue: { type: boolean }, advice: { $ref: "#/components/schemas/Advice" } } }
         lowWatchUntil: { type: string, format: date-time, description: Egzersiz sonrası geç düşüklük izleme sonu }
-        card: { type: object, properties: { card: { $ref: "#/components/schemas/CareCard" }, sections: { type: array, items: { type: object, properties: { title: { type: string }, steps: { type: array, items: { type: string } } } } } } }
+        card: { type: object, properties: { card: { $ref: "#/components/schemas/CareCard" }, sections: { type: array, items: { type: object, properties: { title: { type: string }, steps: { type: array, items: { type: string } } } } }, status: { enum: [ok, soon, expired, undated] }, offlineUntil: { type: string, format: date-time, description: Telefondaki kopyanın açılabileceği son an } } }
         records: { type: array, description: En yeni önce, items: { allOf: [{ $ref: "#/components/schemas/CareInput" }, { type: object, properties: { id: { type: string }, editable: { type: boolean } } }] } }
         reminders: { type: array, description: "Telefonun kuracağı bildirimler, zaman sırasında; yalnız gelecektekiler. id aynı iş için değişmez.", items: { type: object, required: [id, at, title, text], properties: { id: { type: string }, at: { type: string, format: date-time }, title: { type: string }, text: { type: string } } } }
+        stocks: { type: array, description: "Parçanın bütün yerlerdeki toplamı. Yeterli değişim kaydı yoksa bitiş tarihi yazılmaz, nedeni note içindedir.", items: { type: object, required: [item, name, remaining], properties: { item: { type: string }, name: { type: string }, remaining: { type: integer }, finishFrom: { type: string, format: date }, finishTo: { type: string, format: date }, note: { type: string } } } }
+        trips: { type: array, description: Dönüş günü geçmemiş seyahatler, items: { type: object, required: [recordId, name, startsOn, endsOn, days, items], properties: { recordId: { type: string }, name: { type: string }, startsOn: { type: string, format: date }, endsOn: { type: string, format: date }, days: { type: integer }, items: { type: array, items: { type: object, required: [code, text, done], properties: { code: { type: string }, text: { type: string }, need: { type: integer }, inBag: { type: integer }, done: { type: boolean } } } } } } }
     MealOutcomes:
       type: object
-      required: [days, from, to, now, target, timing, meals]
+      required: [days, from, to, now, target, timing, meals, similar]
       description: Hesaplanamayan alan yazılmaz; nedeni notes içindedir.
       properties:
         days: { type: integer }
@@ -483,6 +560,7 @@ components:
             early: { $ref: "#/components/schemas/MealGroup" }
             late: { $ref: "#/components/schemas/MealGroup" }
         meals: { type: array, description: En yeni önce, items: { $ref: "#/components/schemas/MealOutcome" } }
+        similar: { type: array, description: "Aynı adı taşıyan en az iki öğün. Yükselişler en az iki öğün ölçüldüyse yazılır. withEvents: egzersiz veya hastalıkla çakışan öğün.", items: { type: object, required: [name, meals, measured, lows, withEvents, mealIds], properties: { name: { type: string }, meals: { type: integer }, measured: { type: integer }, lowestRiseMgDl: { type: integer }, medianRiseMgDl: { type: integer }, highestRiseMgDl: { type: integer }, lows: { type: integer }, withEvents: { type: integer }, mealIds: { type: array, items: { type: string } } } } }
     MealGroup:
       type: object
       required: [meals, medianRiseMgDl, lows]

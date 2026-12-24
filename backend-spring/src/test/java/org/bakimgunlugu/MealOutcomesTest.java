@@ -41,7 +41,7 @@ class MealOutcomesTest {
     }
 
     private static MealOutcomes outcomes(List<Reading> readings, Event... events) {
-        return MealOutcomes.of(7, NOW, Target.GENERAL, readings, List.of(events));
+        return MealOutcomes.of(7, NOW, Target.GENERAL, readings, List.of(events), List.of());
     }
 
     private static Meal noon(List<Reading> readings, Event... events) {

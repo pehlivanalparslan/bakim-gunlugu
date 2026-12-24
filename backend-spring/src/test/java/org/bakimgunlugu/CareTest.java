@@ -64,7 +64,7 @@ class CareTest {
     void changesAfterTheCountReduceStock() {
         var before = change("a", "set", "2026-12-01T10:00:00+03:00", 3, null);
         var after = change("b", "set", "2026-12-22T10:00:00+03:00", 3, null);
-        assertEquals(new Supply("s", "Set", "set", 9, 27, null, "ok"), view(before, after, supply(10, "set", null)).supplies().getFirst());
+        assertEquals(new Supply("s", "Set", "set", 9, 27, null, "ok", null), view(before, after, supply(10, "set", null)).supplies().getFirst());
         assertEquals("low", view(before, after, supply(5, "set", null)).supplies().getFirst().status());
         assertEquals("out", view(before, after, supply(1, "set", null)).supplies().getFirst().status());
         // Hiç değişim yazılmadıysa kaç gün yeteceği tahmin edilmez.
@@ -149,7 +149,7 @@ class CareTest {
 
     @Test
     void lateLowWatchLastsOneDayAfterExercise() {
-        var exercise = new CareRecord("e", "exercise", "2026-12-22T13:30:00+03:00", null, null, null, null, null, "Koşu", 31, null, null, null, null, null, null);
+        var exercise = new CareRecord("e", "exercise", "2026-12-22T13:30:00+03:00", null, null, null, null, null, "Koşu", 31, null, null, null, null, null, null, null, null, null, null, null, null);
         assertEquals("2026-12-23T14:01:00+03:00", view(exercise).lowWatchUntil());
     }
 
@@ -208,16 +208,16 @@ class CareTest {
     }
 
     private static CareRecord change(String id, String item, String at, int days, String site) {
-        return new CareRecord(id, "change", at, item, days, site, null, null, null, null, null, null, null, null, null, null);
+        return new CareRecord(id, "change", at, item, days, site, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     private static CareRecord supply(int count, String item, String expires) {
         return new CareRecord("s", "supply", "2026-12-15T10:00:00+03:00", item, null, null, null, null, "Set", null, null, null, null, count,
-                expires == null ? null : LocalDate.parse(expires), null);
+                expires == null ? null : LocalDate.parse(expires), null, null, null, null, null, null, null);
     }
 
     private static CareRecord ketone(String at, String value) {
-        return new CareRecord("k", "ketone", at, null, null, null, new BigDecimal(value), null, null, null, null, null, null, null, null, null);
+        return new CareRecord("k", "ketone", at, null, null, null, new BigDecimal(value), null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     private ConfigurableApplicationContext start() {

@@ -31,6 +31,7 @@
    "state": "ongoing",
    "startMgDl": 174,
    "notes": [
+    "Aynı dönemde yüksek keton veya kusma kaydı var; hastalık şekeri değiştirmiş olabilir.",
     "Miktarı bilinmeyen, teyit bekleyen veya olası kopya bolus var; miktar ve zaman eksik olabilir.",
     "3 saat dolmadı; tepe henüz belli değil."
    ],
@@ -59,7 +60,9 @@
    "peakMgDl": 168,
    "peakMinute": 180,
    "riseMgDl": 55,
-   "notes": [],
+   "notes": [
+    "Aynı dönemde yüksek keton veya kusma kaydı var; hastalık şekeri değiştirmiş olabilir."
+   ],
    "points": [
     { "minute": -30, "mgDl": 116 },
     { "minute": -25, "mgDl": 116 },
@@ -124,6 +127,7 @@
    "peakMinute": 100,
    "riseMgDl": 25,
    "notes": [
+    "Aynı dönemde yüksek keton veya kusma kaydı var; hastalık şekeri değiştirmiş olabilir.",
     "150 dakika sonra başka öğün var; sonrası katılmadı."
    ],
    "points": [
@@ -181,6 +185,7 @@
    "peakMinute": 125,
    "riseMgDl": 41,
    "notes": [
+    "Aynı dönemde egzersiz kaydı var: Yüzme, 45 dakika.",
     "Miktarı bilinmeyen, teyit bekleyen veya olası kopya bolus var; miktar ve zaman eksik olabilir."
    ],
    "points": [
@@ -1231,6 +1236,79 @@
     "meals": 2,
     "medianRiseMgDl": 21
    }
+  }
+ ],
+ "similar": [
+  {
+   "name": "Okul yemeği: makarna ve yoğurt",
+   "meals": 3,
+   "measured": 3,
+   "lowestRiseMgDl": 0,
+   "medianRiseMgDl": 15,
+   "highestRiseMgDl": 36,
+   "lows": 0,
+   "withEvents": 0,
+   "mealIds": [
+    "m-2026-12-22-12:40",
+    "ornek-2026-12-19-13",
+    "ornek-2026-12-17-13"
+   ]
+  },
+  {
+   "name": "Tavuk, bulgur, salata",
+   "meals": 2,
+   "measured": 2,
+   "lowestRiseMgDl": 41,
+   "medianRiseMgDl": 60,
+   "highestRiseMgDl": 79,
+   "lows": 0,
+   "withEvents": 1,
+   "mealIds": [
+    "m-2026-12-22-19:15",
+    "ornek-2026-12-18-19"
+   ]
+  },
+  {
+   "name": "Yumurta, ekmek, domates",
+   "meals": 2,
+   "measured": 2,
+   "lowestRiseMgDl": 17,
+   "medianRiseMgDl": 21,
+   "highestRiseMgDl": 25,
+   "lows": 0,
+   "withEvents": 0,
+   "mealIds": [
+    "m-2026-12-22-08:00",
+    "ornek-2026-12-17-8"
+   ]
+  },
+  {
+   "name": "Mercimek çorbası ve pilav",
+   "meals": 2,
+   "measured": 2,
+   "lowestRiseMgDl": 60,
+   "medianRiseMgDl": 68,
+   "highestRiseMgDl": 76,
+   "lows": 0,
+   "withEvents": 0,
+   "mealIds": [
+    "m-2026-12-21-19:00",
+    "ornek-2026-12-17-19"
+   ]
+  },
+  {
+   "name": "Peynirli tost ve süt",
+   "meals": 2,
+   "measured": 2,
+   "lowestRiseMgDl": 21,
+   "medianRiseMgDl": 25,
+   "highestRiseMgDl": 29,
+   "lows": 0,
+   "withEvents": 0,
+   "mealIds": [
+    "m-2026-12-21-08:10",
+    "ornek-2026-12-18-8"
+   ]
   }
  ]
 }
