@@ -104,11 +104,13 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
     val context = LocalContext.current.applicationContext
     val signedOut = diary.state is DayState.SignedOut
     // Başka cihazda yapılan değişiklik de hatırlatmalara yansısın diye uygulama her açıldığında Bakım bölümü okunur.
-    LifecycleStartEffect(diary.who, signedOut) {
+    LifecycleStartEffect(diary.who, diary.me, signedOut) {
         if (diary.personal && !signedOut && Reminders.isOn(context)) care.load()
         onStopOrDispose {}
     }
-    LaunchedEffect(diary.who, care.view) { Reminders.update(context, diary.who, care.view) }
+    // İzin geri alındıysa hatırlatmalar silinir; izinler henüz bilinmiyorken (çevrimdışı açılış) kurulu olanlar kalır.
+    val remindersFor = diary.who.takeIf { diary.me?.may("care") != false }
+    LaunchedEffect(remindersFor, care.view) { Reminders.update(context, remindersFor, care.view) }
     LaunchedEffect(diary.who, care.view) { OfflineCards.update(context, diary.who, care.view) }
     LaunchedEffect(card) {
         if (card) {

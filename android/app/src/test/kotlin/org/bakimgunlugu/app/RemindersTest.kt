@@ -17,7 +17,10 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.Dispatchers
 import org.bakimgunlugu.core.CareView
+import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DiaryLogin
+import org.bakimgunlugu.core.DiaryProblem
+import org.bakimgunlugu.core.Me
 import org.bakimgunlugu.core.Reminder
 import org.bakimgunlugu.core.SavedReminders
 import org.bakimgunlugu.core.SavedSource
@@ -162,6 +165,28 @@ class RemindersTest {
         open()
         assertEquals(1, reads.get())
         assertEquals(1, alarms.size)
+    }
+
+    /** Davetli kişinin bakım izni geri alınınca telefonunda eski hatırlatma kalmaz; izinler okunamadıysa silinmez. */
+    @Test fun `izin kalkınca hatırlatmalar silinir, çevrimdışı açılışta kalır`() {
+        var me: Me? = null
+        val diary = object : FakeDiary() {
+            override fun signIn(password: String) {}
+            override fun me() = me ?: throw DiaryException(DiaryProblem.OTHER, "Sunucuya ulaşılamadı.")
+            override fun day(day: String) = expected("2026-12-23")
+        }
+        val login = DiaryLogin(HOME, "ABCDEFGHJKLMNP23", name = "teyze")
+        val model = DayViewModel(store("diary", DiaryLogin.serializer()).apply { save(login) }, diary, makeDiary = { diary }, io = Dispatchers.Unconfined)
+        Reminders.setOn(app, true)
+        Reminders.update(app, model.who, view(eye.copy(at = Instant.now().plusSeconds(86_400).toString())))
+        compose.setContent { AppTheme { MainScreen(LiveViewModel(store("source", SavedSource.serializer())), model) } }
+        compose.waitForIdle()
+        assertEquals(1, alarms.size)
+        me = Me("x", "Teyze", "Refakatçi", false, listOf("glucose"))
+        compose.runOnIdle { model.load("2026-12-23") }
+        compose.waitForIdle()
+        assertTrue(alarms.isEmpty())
+        assertNull(reminders.load())
     }
 
     @Test fun `örnek veriler için bildirim kurulmaz`() {
