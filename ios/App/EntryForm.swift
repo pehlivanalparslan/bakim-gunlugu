@@ -35,7 +35,21 @@ struct EntryForm: View {
                     if !model.personal {
                         Notice { WarningText("Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.") }
                     }
+                    if let heard = model.heard {
+                        Notice {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(tr("Söylenen: \"{0}\"", heard.text))
+                                Text(heard.read).fontWeight(.semibold)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
                     if !draft.editing {
+                        Dictate(label: tr("Sesle doldur")) {
+                            focus = nil
+                            model.dictate($0)
+                            if let read = model.heard?.read { Talk.shared.say(read) }
+                        }
                         Segments(label: "Eklenecek kayıt", options: model.entryTypes.map { ($0, $0.label) }, selection: binding(\.type))
                     }
                     fields
@@ -246,8 +260,10 @@ struct Chips: View {
                         .foregroundStyle(on ? Palette.background : Palette.text)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
-                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .frame(maxWidth: .infinity)
+                        .tall(48)
                         .background(on ? Palette.text : Palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .outlined(14)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

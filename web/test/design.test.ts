@@ -33,3 +33,10 @@ test.each([['olağan', color, 4.5], ['yüksek karşıtlık', highContrast, 7]] a
     for (const [front, back] of pairs) expect(ratio(colors[front][theme], colors[back][theme]), `${theme} ${front}/${back}`).toBeGreaterThanOrEqual(least);
   }
 });
+
+test('iPhone renkleri ortak dosyadakiyle aynı', () => {
+  const swift = read('../../ios/App/Theme.swift');
+  const found = Object.fromEntries([...swift.matchAll(/static let (\w+) = color\(0x(\w+), 0x(\w+), high: 0x(\w+), 0x(\w+)\)/g)].map(([, name, ...hex]) => [name, hex]));
+  const wanted = Object.fromEntries(Object.keys(color).map((k) => [k, [color[k], highContrast[k]].flatMap((c) => [c.light.slice(1), c.dark.slice(1)])]));
+  expect(found).toEqual(wanted);
+});

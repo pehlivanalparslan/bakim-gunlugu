@@ -51,6 +51,7 @@ struct AddMenu: View {
         Button { pick(kind) } label: {
             label()
                 .background(Palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .outlined(18)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

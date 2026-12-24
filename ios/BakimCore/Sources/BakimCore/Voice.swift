@@ -339,10 +339,6 @@ private func mealName(_ kept: [String]) -> String? {
     while small.matches(list.last) { list.removeLast() }
     while list.count > 1, small.matches(list[0]), list[0] != "bir" { list.removeFirst() }
     let food = list.joined(separator: " ")
-    let name = !meal.isEmpty && !food.isEmpty ? "\(meal): \(food)" : meal.isEmpty ? food.prefix(1).uppercased(with: turkish) + food.dropFirst() : meal
+    let name = !meal.isEmpty && !food.isEmpty ? "\(meal): \(food)" : meal.isEmpty ? String(food.prefix(1)).uppercased(with: turkish) + food.dropFirst() : meal
     return name.isEmpty ? nil : String(name.prefix(100))
-}
-
-private extension StringProtocol {
-    func uppercased(with locale: Locale) -> String { String(self).uppercased(with: locale) }
 }
