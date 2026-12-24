@@ -4,7 +4,7 @@ import type { EntryType } from './api';
 
 export type Unsure = 'amount' | 'time' | 'weight';
 export type Addable = 'exercise' | 'hypo' | 'ketone' | 'medicine' | 'change' | 'sleep' | 'weight' | 'pressure' | 'hba1c' | 'note';
-export type Place = 'live' | 'diary' | 'report' | 'care' | 'tasks' | 'sharing' | 'settings' | 'today' | 'previous' | 'next';
+export type Place = 'live' | 'diary' | 'report' | 'care' | 'tasks' | 'news' | 'sharing' | 'settings' | 'today' | 'previous' | 'next';
 export interface SpokenEntry { kind: 'entry'; type: EntryType; amount?: number; name?: string; minutesAgo?: number; time?: string; unsure?: Unsure[] }
 export type Command =
   | SpokenEntry
@@ -160,7 +160,7 @@ const ADD: [RegExp, Addable][] = [
   [/^(hba|hemoglobin|a1c)/, 'hba1c'],
 ];
 const GO: [RegExp, Place][] = [
-  [/^rapor/, 'report'], [/^(bakım|acil|kart)/, 'care'], [/^görev/, 'tasks'], [/^paylaş/, 'sharing'], [/^(ayar|erişilebilir)/, 'settings'],
+  [/^rapor/, 'report'], [/^(bakım|acil|kart)/, 'care'], [/^görev/, 'tasks'], [/^haber/, 'news'], [/^paylaş/, 'sharing'], [/^(ayar|erişilebilir)/, 'settings'],
   [/^canlı/, 'live'], [/^günlü[kğ]/, 'diary'], [/^(dün|dünü|dünkü|önceki)$/, 'previous'], [/^sonraki$/, 'next'], [/^bugün/, 'today'],
 ];
 const GO_WORDS = /^(aç|göster|git|geç|bak|ekran|sayfa|bölüm|gün|durum|okul|kart|dön|yarın)/;

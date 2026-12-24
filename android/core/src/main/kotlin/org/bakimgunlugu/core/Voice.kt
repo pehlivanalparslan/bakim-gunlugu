@@ -8,7 +8,7 @@ import kotlin.math.floor
 
 enum class Unsure { AMOUNT, TIME, WEIGHT }
 enum class Asked { GLUCOSE, INSULIN, CARBS, NOW }
-enum class Spot { LIVE, DIARY, REPORT, CARE, TASKS, SHARING, SETTINGS, TODAY, PREVIOUS, NEXT }
+enum class Spot { LIVE, DIARY, REPORT, CARE, TASKS, NEWS, SHARING, SETTINGS, TODAY, PREVIOUS, NEXT }
 enum class Refusal { TWO, NOT_DONE, BASAL, PUMP }
 
 sealed interface Command {
@@ -202,7 +202,7 @@ private val ADD = listOf(
     Regex("^tansiyon") to "pressure", Regex("^(hba|hemoglobin|a1c)") to "hba1c",
 )
 private val GO = listOf(
-    Regex("^rapor") to Spot.REPORT, Regex("^(bakım|acil|kart)") to Spot.CARE, Regex("^görev") to Spot.TASKS, Regex("^paylaş") to Spot.SHARING,
+    Regex("^rapor") to Spot.REPORT, Regex("^(bakım|acil|kart)") to Spot.CARE, Regex("^görev") to Spot.TASKS, Regex("^haber") to Spot.NEWS, Regex("^paylaş") to Spot.SHARING,
     Regex("^(ayar|erişilebilir)") to Spot.SETTINGS, Regex("^canlı") to Spot.LIVE, Regex("^günlü[kğ]") to Spot.DIARY,
     Regex("^(dün|dünü|dünkü|önceki)$") to Spot.PREVIOUS, Regex("^sonraki$") to Spot.NEXT, Regex("^bugün") to Spot.TODAY,
 )

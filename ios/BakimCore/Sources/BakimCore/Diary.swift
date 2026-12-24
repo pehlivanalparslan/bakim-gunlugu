@@ -40,6 +40,8 @@ public protocol Diary: HealthDiary {
     /// Sunucuda kayıt oluşturmaz.
     func now(_ question: NowQuestion) async throws -> NowAdvice
     func foods() async throws -> FoodTable
+    /// Günlükteki kayıtlardan bağımsızdır; sunucu dışarıya kullanıcıyla ilgili bilgi göndermez.
+    func news() async throws -> NewsView
     /// Sunucu fotoğrafı ve sonucu saklamaz.
     func readPhoto(_ jpeg: Data) async throws -> PhotoResult
     func care() async throws -> CareView
@@ -206,6 +208,7 @@ public final class DiaryClient: Diary {
     }
 
     public func sleep(days: Int) async throws -> SleepReport { try await get(["sleep-report", String(days)]) }
+    public func news() async throws -> NewsView { try await get(["news"]) }
     public func visit(days: Int) async throws -> VisitSummary { try await get(["visit-summary", String(days)]) }
     public func saveSleepHours(_ hours: SleepHours) async throws { try await put(["sleep-hours"], hours) }
 

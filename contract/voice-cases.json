@@ -109,6 +109,7 @@
   {"text": "bakım", "kind": "go", "to": "care"},
   {"text": "acil durum kartı", "kind": "go", "to": "care"},
   {"text": "görevleri göster", "kind": "go", "to": "tasks"},
+  {"text": "haberleri aç", "kind": "go", "to": "news"},
   {"text": "paylaşımı aç", "kind": "go", "to": "sharing"},
   {"text": "ayarları aç", "kind": "go", "to": "settings"},
   {"text": "dünü göster", "kind": "go", "to": "previous"},

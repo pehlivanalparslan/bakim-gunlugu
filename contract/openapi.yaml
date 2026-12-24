@@ -54,6 +54,14 @@ paths:
       summary: Karbonhidrat tahmininde kullanılan yiyecek tablosu ve belirsizlik payları
       responses:
         "200": { description: Tablo, content: { application/json: { schema: { $ref: "#/components/schemas/FoodTable" } } } }
+  /api/v1/news:
+    get:
+      summary: Tip 1 diyabet haberleri, bilimsel yayınlar ve kendi diyabetini herkese açık anlatan kişilerin hesapları
+      description: >
+        Yalnız başlık, kaynak, tarih ve özgün sayfanın bağlantısı döner. Sunucu kaynakları saatte en çok bir kez okur; isteklere kullanıcıyla ilgili
+        bilgi katmaz. Giriş yapan herkes açabilir.
+      responses:
+        "200": { description: En yenisi başta, content: { application/json: { schema: { $ref: "#/components/schemas/NewsView" } } } }
   /api/v1/meal-photo:
     post:
       summary: Fotoğraftaki yiyecekleri ve gramlarını tahmin eder; fotoğrafı ve sonucu saklamaz, kayıt eklemez
@@ -675,6 +683,38 @@ components:
               carbsPer100g: { type: number }
               margin: { type: number }
               portions: { type: array, items: { type: object, required: [label, grams], properties: { label: { type: string }, grams: { type: number } } } }
+    NewsKind: { enum: [world, research, post], description: "world: haber siteleri (GDELT); research: PubMed; post: listedeki kişinin blog yazısı veya videosu" }
+    NewsView:
+      type: object
+      required: [service, youtube, items, failed, creators]
+      properties:
+        service: { enum: [none, test, live], description: "none: haber alınmaz; test: başlıklar uydurmadır, ekranda açıkça yazılır" }
+        youtube: { type: boolean, description: false ise hesapların videoları items içinde yoktur }
+        items:
+          type: array
+          items:
+            type: object
+            required: [kind, title, url, source, at, video]
+            properties:
+              kind: { $ref: "#/components/schemas/NewsKind" }
+              title: { type: string, maxLength: 300, description: Düz metin }
+              url: { type: string, format: uri, description: Yalnız http veya https }
+              source: { type: string, description: "Haber sitesi, dergi veya kişinin adı" }
+              lang: { type: string, description: Başlığın dili (ISO 639-1); bilinmiyorsa alan yoktur }
+              at: { type: string, format: date-time, description: "world: ilk görüldüğü zaman; research: PubMed'e eklendiği zaman; post: yayın zamanı" }
+              video: { type: boolean }
+        failed: { type: array, items: { $ref: "#/components/schemas/NewsKind" }, description: Son okumada en az bir kaynağı yanıt vermeyen türler }
+        creators:
+          type: array
+          items:
+            type: object
+            required: [id, name, lang, topics, links]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              lang: { type: string }
+              topics: { type: array, items: { enum: [daily, technology, sport, food, advocacy, podcast] } }
+              links: { type: array, items: { type: object, required: [kind, url], properties: { kind: { enum: [blog, youtube, instagram, tiktok, facebook] }, url: { type: string, format: uri } } } }
     PhotoResult:
       type: object
       required: [test, items]
