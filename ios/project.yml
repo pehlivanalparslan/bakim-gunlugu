@@ -28,6 +28,11 @@ targets:
         CFBundleDevelopmentRegion: tr
         CFBundleLocalizations: [tr]
         UILaunchScreen: {}
+        # Uygulama simgesine basılı tutunca kart iki dokunuşta açılır.
+        UIApplicationShortcutItems:
+          - UIApplicationShortcutItemType: kart
+            UIApplicationShortcutItemTitle: Acil durum kartı
+            UIApplicationShortcutItemIconSymbolName: cross.case
         # Yerel ağdaki geliştirme sunucusuna şifresiz, kişisel günlüğe sertifikası kodla tanınan bağlantıya izin verir.
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
         NSSupportsLiveActivities: true

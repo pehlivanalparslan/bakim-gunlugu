@@ -20,6 +20,7 @@ public protocol Diary: HealthDiary {
     /// Yinelenebilir; aynı liste ikinci kez gönderilince bir şey değişmez.
     func savePumpEvents(_ events: PumpEvents) async throws
     func report(days: Int) async throws -> Report
+    func meals(days: Int) async throws -> MealOutcomes
     func saveTarget(_ target: Target) async throws
     /// Henüz girilmediyse nil.
     func doseSettings() async throws -> DoseSettings?
@@ -34,6 +35,10 @@ public protocol Diary: HealthDiary {
     func deleteCare(id: String) async throws
     func saveCard(_ card: CareCard) async throws
     func checkExercise(_ check: ExerciseCheck) async throws -> CareAdvice
+    func moveSupply(id: String, _ move: SupplyMove) async throws
+    func sleep(days: Int) async throws -> SleepReport
+    func saveSleepHours(_ hours: SleepHours) async throws
+    func visit(days: Int) async throws -> VisitSummary
 }
 
 public struct DiaryError: Error, Equatable {
@@ -145,6 +150,23 @@ public final class DiaryClient: Diary {
         return try decode(reply.body)
     }
 
+    public func moveSupply(id: String, _ move: SupplyMove) async throws {
+        let unsure = "Taşındığı doğrulanamadı. Yeniden Taşı'ya basın; adet iki kez taşınmaz."
+        let reply = try await send("POST", ["care", "supplies", id, "move"], body: JSONEncoder().encode(move), offline: unsure)
+        guard reply.status == 204 else { throw failure(reply, unsure, prefix: "Taşınmadı: ") }
+    }
+
+    public func sleep(days: Int) async throws -> SleepReport { try await newer(["sleep-report", String(days)]) }
+    public func visit(days: Int) async throws -> VisitSummary { try await newer(["visit-summary", String(days)]) }
+    public func saveSleepHours(_ hours: SleepHours) async throws { try await put(["sleep-hours"], hours) }
+
+    private func newer<Value: Decodable>(_ path: [String]) async throws -> Value {
+        let reply = try await send("GET", path)
+        if reply.status == 404 { throw DiaryError("Bilgisayardaki sunucu eski sürüm; bu rapor için güncelleyin.") }
+        guard reply.status == 200 else { throw failure(reply) }
+        return try decode(reply.body)
+    }
+
     public func health() async throws -> HealthView {
         let reply = try await send("GET", ["health"])
         if reply.status == 404 { throw DiaryError("Bilgisayardaki sunucu eski sürüm; belgeler ve sağlık verileri için güncelleyin.") }
@@ -211,6 +233,12 @@ public final class DiaryClient: Diary {
 
     public func report(days: Int) async throws -> Report {
         let reply = try await send("GET", ["reports", String(days)])
+        guard reply.status == 200 else { throw failure(reply) }
+        return try decode(reply.body)
+    }
+
+    public func meals(days: Int) async throws -> MealOutcomes {
+        let reply = try await send("GET", ["meals", String(days)])
         guard reply.status == 200 else { throw failure(reply) }
         return try decode(reply.body)
     }

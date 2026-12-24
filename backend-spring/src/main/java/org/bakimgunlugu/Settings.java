@@ -10,6 +10,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Repository
 class Settings {
     private static final String TARGET = "target";
+    private static final String SLEEP_HOURS = "sleep-hours";
     private static final String DOSE = "dose";
     private static final String OWNER_NAME = "owner-name";
     private static final String SEPARATE_DOSES = "separate-doses";
@@ -30,6 +31,15 @@ class Settings {
 
     void saveTarget(Target target) {
         save(TARGET, target);
+    }
+
+    /** Girilmediyse boştur. */
+    Optional<SleepHours> sleepHours() {
+        return read(SLEEP_HOURS, SleepHours.class);
+    }
+
+    void saveSleepHours(SleepHours hours) {
+        save(SLEEP_HOURS, hours);
     }
 
     /** Girilmediyse boştur; varsayılan değer yoktur. */

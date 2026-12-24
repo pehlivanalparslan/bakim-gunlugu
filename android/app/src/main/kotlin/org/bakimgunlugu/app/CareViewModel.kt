@@ -1,11 +1,13 @@
 package org.bakimgunlugu.app
 
+import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.Instant
+import java.util.UUID
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.bakimgunlugu.core.CardDraft
@@ -18,6 +20,9 @@ import org.bakimgunlugu.core.CheckDraft
 import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DiaryProblem
 import org.bakimgunlugu.core.InvalidEntry
+import org.bakimgunlugu.core.MoveDraft
+import org.bakimgunlugu.core.OfflineCard
+import org.bakimgunlugu.core.carePlaces
 import org.bakimgunlugu.core.instantOf
 
 /** Bakım bölümü. Günlükle aynı bağlantıyı ve oturumu kullanır ([day]). */
@@ -40,6 +45,11 @@ class CareViewModel(val day: DayViewModel, private val clock: () -> Instant = In
     val draft get() = openDraft.takeIf { formAddress == address }
     val card get() = openCard.takeIf { formAddress == address }
     val check get() = openCheck.takeIf { formAddress == address }
+    private var openMove by mutableStateOf<MoveDraft?>(null)
+    val move get() = openMove.takeIf { formAddress == address }
+    /** Acil durum kartının internetsiz kopyası; giriş istemeden açılır. */
+    var offline by mutableStateOf<OfflineCard?>(null)
+        private set
     /** Egzersiz kontrolünün yanıtı; değerler değişince kalkar. */
     var advice by mutableStateOf<CareAdvice?>(null)
         private set
@@ -50,7 +60,11 @@ class CareViewModel(val day: DayViewModel, private val clock: () -> Instant = In
         private set
     var notice by mutableStateOf<String?>(null)
         private set
-    val formOpen get() = draft != null || card != null || check != null
+    val formOpen get() = draft != null || card != null || check != null || move != null
+
+    fun openOffline(context: Context) { offline = OfflineCards.load(context, clock()) }
+    fun closeOffline() { offline = null }
+    fun clockNow() = clock()
 
     fun load() {
         if (!day.mayAny("care", "card")) return
@@ -76,6 +90,12 @@ class CareViewModel(val day: DayViewModel, private val clock: () -> Instant = In
     }
     fun edit(record: CareRecord) = open { openDraft = CareDraft.of(record, it) }
     fun editCard() = open { openCard = CardDraft.of(it.card.card) }
+    fun openMove() {
+        val from = draft ?: return
+        val left = view?.supplies?.firstOrNull { it.recordId == from.id }?.remaining ?: return
+        val place = view?.records?.firstOrNull { it.id == from.id }?.place ?: "home"
+        open { openMove = MoveDraft(from.id, UUID.randomUUID().toString(), place, left, carePlaces.keys.first { it != place }) }
+    }
     fun openCheck() = open { openCheck = CheckDraft() }
 
     private fun open(form: (CareView) -> Unit) {
@@ -89,6 +109,7 @@ class CareViewModel(val day: DayViewModel, private val clock: () -> Instant = In
 
     fun change(next: CareDraft) { if (!busy) { message = null; openDraft = next } }
     fun change(next: CardDraft) { if (!busy) { message = null; openCard = next } }
+    fun change(next: MoveDraft) { if (!busy) { message = null; openMove = next } }
     fun change(next: CheckDraft) { if (!busy) { message = null; advice = null; openCheck = next } }
 
     fun close() {
@@ -101,6 +122,7 @@ class CareViewModel(val day: DayViewModel, private val clock: () -> Instant = In
         openDraft = null
         openCard = null
         openCheck = null
+        openMove = null
         advice = null
     }
 
@@ -115,9 +137,33 @@ class CareViewModel(val day: DayViewModel, private val clock: () -> Instant = In
             day.request { it.saveCard(card) }
             done("Acil durum kartı kaydedildi.")
         }
+        move?.let { form ->
+            val move = form.toMove()
+            day.request { it.moveSupply(form.from, move) }
+            done("${move.count} adet taşındı: ${carePlaces[form.place]} → ${carePlaces[move.to]}.")
+        }
         check?.let { form ->
             val check = form.toCheck()
             advice = day.request { it.checkExercise(check) }
+        }
+    }
+
+    /** Seyahat listesindeki maddeyi işaretler. Örnek kayıt değiştirilemez. */
+    fun toggle(trip: CareRecord, code: String) {
+        if (busy) return
+        busy = true
+        notice = null
+        viewModelScope.launch {
+            try {
+                val done = trip.done.orEmpty()
+                val next = trip.copy(id = null, editable = null, done = if (code in done) done - code else done + code)
+                day.request { it.saveCare(checkNotNull(trip.id), next) }
+                load()
+            } catch (e: DiaryException) {
+                if (e.problem == DiaryProblem.OTHER) notice = e.message
+            } finally {
+                busy = false
+            }
         }
     }
 

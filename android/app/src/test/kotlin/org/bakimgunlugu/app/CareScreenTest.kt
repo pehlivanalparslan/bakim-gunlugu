@@ -16,7 +16,9 @@ import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DiaryLogin
 import org.bakimgunlugu.core.DiaryProblem
 import org.bakimgunlugu.core.ExerciseCheck
+import org.bakimgunlugu.core.OfflineCard
 import org.bakimgunlugu.core.SavedSource
+import org.bakimgunlugu.core.SupplyMove
 import org.bakimgunlugu.core.parseCare
 import org.bakimgunlugu.core.parseHealth
 import org.junit.Assert.assertEquals
@@ -40,6 +42,7 @@ class CareScreenTest {
 
     private val saved = linkedMapOf<String, CareRecord>()
     private val cards = mutableListOf<CareCard>()
+    private val moves = mutableListOf<Pair<String, SupplyMove>>()
     private val checks = mutableListOf<ExerciseCheck>()
     private var problem: DiaryException? = null
     private var view = sampleCare
@@ -51,6 +54,7 @@ class CareScreenTest {
         override fun saveCare(id: String, record: CareRecord) { problem?.let { throw it }; saved[id] = record }
         override fun deleteCare(id: String) { saved -= id }
         override fun saveCard(card: CareCard) { cards += card }
+        override fun moveSupply(id: String, move: SupplyMove) { moves += id to move; problem?.let { throw it } }
         override fun checkExercise(check: ExerciseCheck): CareAdvice { checks += check; return CareAdvice("caution", "Önce karbonhidrat", listOf("10 gram verin.")) }
     }
 
@@ -67,7 +71,8 @@ class CareScreenTest {
     private fun shows(text: String) = compose.onAllNodesWithText(text, substring = true).onFirst().assertExists()
     private fun hides(text: String) = compose.onAllNodesWithText(text, substring = true).assertCountEquals(0)
     private fun click(text: String) {
-        compose.onNode((hasText(text) or hasContentDescription(text)) and hasClickAction() and hasSetTextAction().not()).performClick()
+        // Uzun bölüm ekrana sığmaz; dokunmadan önce kaydırılır.
+        compose.onNode((hasText(text) or hasContentDescription(text)) and hasClickAction() and hasSetTextAction().not()).also { runCatching { it.performScrollTo() } }.performClick()
         compose.waitForIdle()
     }
     private fun type(label: String, text: String) {
@@ -151,13 +156,15 @@ class CareScreenTest {
         start()
         click("Düzenle")
         type("Kilo", "31,5")
-        type("3. aranacak kişi", "Okul")
+        type("4. aranacak kişi", "Okul")
         click("Kaydet")
         shows("hem ad hem telefon")
-        type("3. kişinin telefonu", "0500 000 00 03")
+        type("4. kişinin telefonu", "0500 000 00 04")
         click("Kaydet")
         assertEquals(31.5, cards.single().weightKg!!, 0.0)
         assertEquals(sampleCare.card.card!!.contacts.size + 1, cards.single().contacts.size)
+        assertEquals("trained", cards.single().contacts[2].role)
+        assertEquals("2027-06-30", cards.single().validUntil)
     }
 
     @Test fun `alınamayan veri bayat olarak işaretlenir`() {
@@ -209,6 +216,76 @@ class CareScreenTest {
         shows("Örnek veri. Gerçek sağlık verisi girmeyin.")
         shows("Yapılacaklar")
         assertTrue(cards.isEmpty())
+    }
+
+    private fun editable(id: String) { view = sampleCare.copy(records = sampleCare.records.map { if (it.id == id) it.copy(editable = true) else it }) }
+
+    @Test fun `taşıma doğrulanamazsa aynı kimlikle yinelenir`() {
+        editable("care-supply-set")
+        start()
+        compose.onNode(hasText("10 adet") and hasClickAction()).performClick()
+        click("Başka yere taşı")
+        type("Kaç adet", "11")
+        click("Taşı")
+        shows("1 ile 10 arasında")
+        type("Kaç adet", "3")
+        problem = DiaryException(DiaryProblem.OTHER, "Taşındığı doğrulanamadı.")
+        click("Taşı")
+        problem = null
+        click("Taşı")
+        shows("3 adet taşındı: Ev → Okul.")
+        assertEquals(2, moves.size)
+        assertEquals(moves[0], moves[1])
+        assertEquals("care-supply-set", moves[0].first)
+    }
+
+    @Test fun `seyahat maddesini işaretler, notu özete eklemeden kaydeder`() {
+        editable("care-trip-1")
+        start()
+        click("Hızlı şeker ve atıştırmalık")
+        assertEquals(listOf("letter", "sugar"), saved.getValue("care-trip-1").done)
+        click("Not ekle")
+        type("Bugün beni zorlayan", "Uykusuz kaldık")
+        click("Kaydet")
+        assertEquals(null, saved.values.last().share)
+    }
+
+    @Test fun `kart internetsizken girişsiz açılır, süresi dolunca ve bağlantı kalkınca silinir`() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val cardStore = CredentialStore(File(folder.root, "card"), OfflineCard.serializer()) { SecretKeySpec(ByteArray(32) { 7 }, "AES") }
+        val real = OfflineCards.openStore
+        OfflineCards.openStore = { cardStore }
+        try {
+            var signedIn = true
+            start(DiaryLogin("192.168.1.20:8443", "ABCDEFGHJKLMNP23"), object : Fake() {
+                override fun day(day: String) = if (signedIn) expected("2026-12-23") else throw DiaryException(DiaryProblem.SIGNED_OUT, "Oturum kapandı.")
+                override fun care() = if (signedIn) sampleCare else throw DiaryException(DiaryProblem.SIGNED_OUT, "Oturum kapandı.")
+                override fun saveCare(id: String, record: CareRecord) = throw DiaryException(DiaryProblem.SIGNED_OUT, "Oturum kapandı.")
+            })
+            assertEquals(null, OfflineCards.load(app))
+            click("İnternetsiz de açılsın")
+            shows("Yenilenmezse kopya 6 Ocak 14:00 saatinde silinir.")
+            assertTrue("Örnek Çocuk" !in File(folder.root, "card").readBytes().decodeToString())
+            signedIn = false
+            click("Keton ekle")
+            type("Kandaki keton", "0,4")
+            click("Kaydet")
+            click("Acil durum kartını aç")
+            shows("Son eşitleme 23 Aralık 14:00")
+            shows("Örnek Anne (Sorumlu): 0500 000 00 01")
+            shows("Acil çağrı: 112")
+            hides("ÇÖZGER")
+            capture("bakim-internetsiz-kart.png")
+            click("Geri")
+            assertEquals(null, OfflineCards.load(app, Instant.parse("2027-01-06T11:00:00Z")))
+            assertEquals(null, cardStore.load())
+            OfflineCards.turnOn(app, "a", sampleCare)
+            OfflineCards.update(app, "b", sampleCare)
+            assertEquals(null, cardStore.load())
+            assertEquals(false, OfflineCards.isOn(app))
+        } finally {
+            OfflineCards.openStore = real
+        }
     }
 
     private fun capture(name: String) {

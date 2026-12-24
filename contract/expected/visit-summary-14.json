@@ -1,0 +1,68 @@
+{
+  "days": 14,
+  "from": "2026-12-10",
+  "to": "2026-12-23",
+  "now": "2026-12-23T14:00:00+03:00",
+  "name": "Örnek Çocuk",
+  "questions": [
+    "Yüzme günlerinde bazalı azaltalım mı?",
+    "Akşam yemeğinden sonraki yükseliş için ne yapabiliriz?"
+  ],
+  "sections": [
+    {
+      "title": "Şeker",
+      "lines": [
+        "Hedef aralıkta (70–180 mg/dL) geçen süre %88; hedef en az %70. Önceki dönemde %85,4.",
+        "Altında %1,7, bunun içinde 54 mg/dL altında %0,7. Üstünde %10,4, bunun içinde 250 mg/dL üstünde %0,8.",
+        "Ortalama 140 mg/dL, değişkenlik %23,8. Sensöre göre tahmini A1c %6,6."
+      ]
+    },
+    {
+      "title": "Veri boşlukları",
+      "lines": [
+        "Ölçülen süre %90,7; 14 günün 13 tanesinde ölçüm var.",
+        "1 öğünün sonrasında ölçüm eksik olduğu için yükseliş hesaplanmadı.",
+        "2 öğünün yakınında miktarı bilinen bolus kaydı yok.",
+        "Günlük insülin toplamı yazılmadı: bütün dozların günlükte olduğu bilinemez."
+      ]
+    },
+    {
+      "title": "Tekrarlayan örüntüler",
+      "lines": [
+        "00.00–06.00 arası, ölçülen 13 günden 3 tanesinde en az 15 dakika 70 mg/dL altında geçti; bunlardan 2 günde 54 altı görüldü.",
+        "18.00–24.00 arasında 180 mg/dL üstünde geçen süre %29,7; ölçülen 12 günden 10 tanesinde en az bir saat sürdü. Üst sınırın altında başlanan 12 öğünden 11 tanesinde sonraki 3 saatte sınır aşıldı."
+      ]
+    },
+    {
+      "title": "Öğünler ve bolus",
+      "lines": [
+        "38 öğün kaydı, 36 tanesinin yükselişi hesaplandı.",
+        "Bolusu yemekten en az 10 dakika önce yapılan 15 öğünde şeker ortanca 25 mg/dL yükseldi, daha geç yapılan 19 öğünde 35 mg/dL. Sonrasında 70'in altına inen öğün: 0 ve 0.",
+        "Kuru fasulye, pilav, cacık: 2 öğünde ortanca yükseliş 90 mg/dL.",
+        "Lahmacun ve ayran: 3 öğünde ortanca yükseliş 89 mg/dL.",
+        "Mercimek çorbası ve pilav: 3 öğünde ortanca yükseliş 76 mg/dL."
+      ]
+    },
+    {
+      "title": "Kontroller",
+      "lines": [
+        "HbA1c, en yeni önce: %7,2 (14 Eylül), %7,6 (10 Haziran).",
+        "Zamanı gelen veya yaklaşan: HbA1c."
+      ]
+    },
+    {
+      "title": "Cihaz, hastalık ve egzersiz",
+      "lines": [
+        "İnfüzyon seti: 4 değişim, ortalama 2,8 günde bir.",
+        "1 keton ölçümü, en yükseği 0,8 mmol/L.",
+        "1 egzersiz kaydı, toplam 45 dakika."
+      ]
+    },
+    {
+      "title": "Beni zorlayanlar",
+      "lines": [
+        "18 Aralık: Gece iki kez alarm çaldı, uykusuz kaldık."
+      ]
+    }
+  ]
+}

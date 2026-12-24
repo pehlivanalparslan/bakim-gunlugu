@@ -216,14 +216,18 @@ internal fun pickDate(context: Context, day: String, onPick: (String) -> Unit) {
         date.year, date.monthValue - 1, date.dayOfMonth).show()
 }
 
+internal fun pickTime(context: Context, time: String, onPick: (String) -> Unit) {
+    val start = LocalTime.parse(time)
+    TimePickerDialog(context, { _, hour, minute -> onPick(LocalTime.of(hour, minute).toString()) }, start.hour, start.minute, true).show()
+}
+
 @Composable
 internal fun WhenFields(date: String, time: String?, enabled: Boolean, onDate: (String) -> Unit, onTime: (String) -> Unit) {
     val context = LocalContext.current
     FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
         PickField("Tarih", formatFieldDate(date), enabled, Modifier.weight(1f)) { pickDate(context, date, onDate) }
         PickField("Saat", time ?: "Saat seçin", enabled, Modifier.weight(1f)) {
-            val start = time?.let(LocalTime::parse) ?: LocalTime.NOON
-            TimePickerDialog(context, { _, hour, minute -> onTime(LocalTime.of(hour, minute).toString()) }, start.hour, start.minute, true).show()
+            pickTime(context, time ?: "12:00", onTime)
         }
     }
 }
