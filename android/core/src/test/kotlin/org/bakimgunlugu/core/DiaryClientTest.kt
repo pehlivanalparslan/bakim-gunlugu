@@ -87,6 +87,22 @@ class DiaryClientTest {
         assertEquals(DiaryProblem.SIGNED_OUT, assertFailsWith<DiaryException> { diary.day("today") }.problem)
     }
 
+    @Test fun `yiyecek tablosunu okur, fotoğrafı JPEG olarak gönderir`() {
+        var type: String? = null
+        reply = { exchange, path ->
+            type = exchange.requestHeaders.getFirst("Content-Type")
+            if (path == "foods") 200 to """{"photo":"claude","weighedMargin":0.15,"photoMargin":0.35,"foods":[]}"""
+            else 200 to """{"test":false,"items":[{"name":"Pilav","grams":150.0,"carbsPer100g":28.0,"margin":0.3}]}"""
+        }
+        val diary = DiaryLogin(address, code).makeDiary()
+        assertEquals(PhotoService.CLAUDE, diary.foods().photo)
+        assertEquals(PhotoResult(false, listOf(PhotoItem(null, "Pilav", 150.0, 28.0, 0.3))), diary.readPhoto("foto".toByteArray()))
+        assertEquals("image/jpeg", type)
+        assertEquals("POST meal-photo foto", requests.last())
+        reply = { _, _ -> 503 to """{"detail":"Fotoğraf incelenemedi"}""" }
+        assertTrue("listeden seçin" in assertFailsWith<DiaryException> { diary.readPhoto(ByteArray(3)) }.message)
+    }
+
     @Test fun `bakım bölümünü okur ve gönderir`() {
         signedInServer()
         val session = reply

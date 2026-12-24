@@ -110,6 +110,24 @@ verin. Bilgisayarın güvenlik duvarı sorarsa yalnız özel (ev) ağ için izin
 - Bilgisayar kapalıyken veya telefon ev dışındayken kayıt eklenemez; telefon kayıtları biriktirmez. Bu sırada alınan sensör
   ölçümleri, kaynak hâlâ veriyorsa sonraki bağlantıda gönderilir.
 
+### Karbonhidrat tahmini
+
+Öğün formundaki "Karbonhidratı tahmin et", yiyecekleri fotoğraftan veya listeden alır, gramdan karbonhidratı ve olabileceği
+aralığı hesaplar, sonucu forma yazar. Kaydı kullanıcı kontrol edip kendisi ekler. Tahmin doz hesabına kendiliğinden aktarılmaz.
+
+- **Yiyecek tablosu:** `contract/foods.json`. Karbonhidrat değerleri lif hariçtir ve ABD Tarım Bakanlığı'nın besin veritabanıyla
+  (FoodData Central: SR Legacy 2018, FNDDS 2024) karşılaştırıldı, belirgin farklar düzeltildi. Börek, gözleme, mantı, lahmacun, pide,
+  çiğ köfte, kısır, tarhana, künefe ve revani gibi yemeklerin orada karşılığı yok: değerleri tahmindir, payları en az ±%35 tutuldu.
+  Türk besin tablosu (TürKomp) ile karşılaştırılmadı. Porsiyon gramları ve aralık payları (tartılan ±%15, porsiyon yiyeceğe göre,
+  fotoğraf en az ±%35) varsayımdır, ölçülmedi.
+- **Fotoğraf servisi (`photo.service`):** Örnek kipte `test`: fotoğrafa bakılmaz, ekranda "Test verisi" yazan uydurma sonuç gelir.
+  Kişisel kipte `none`: fotoğraf düğmesi görünmez, liste çalışır. Uydurma sonuç kişisel kipte açılamaz.
+- **Gerçek servisi açmak (ücretli):** [platform.claude.com](https://platform.claude.com) hesabında kredi alıp API anahtarı oluşturun,
+  anahtarı sunucuyu başlatan ortamda `ANTHROPIC_API_KEY` olarak tanımlayın ve başlatma komutuna
+  `-Dspring-boot.run.arguments=--photo.service=claude` ekleyin. Model `photo.model` ile değişir (varsayılan `claude-opus-5-6`).
+- **Gizlilik:** Telefon fotoğrafı küçültür, konum bilgisini atar. Sunucu fotoğrafı saklamaz; gerçek servis açıksa Anthropic'e
+  gönderir. Varsayılan model veriyi 30 gün saklar.
+
 ## Web
 
 ```bash
@@ -240,7 +258,7 @@ GitHub Actions'taki `iOS` işinde çalışır.
 
 | Parça | Denenen | Denenmeyen |
 |---|---|---|
-| Spring | Sözleşme testleri; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; doz hesabı ve rakam verilmeyen durumlar; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme | Gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
+| Spring | Sözleşme testleri; fotoğraf servisi isteği sahte sunucuyla; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; doz hesabı ve rakam verilmeyen durumlar; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme | Gerçek fotoğraf servisi ve tahminin isabeti, gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
 | Web | Birim testleri; Chromium'da arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
-| Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker ve kişisel günlük sahte kaynakla); arka planda yenileme, bildirim ve bileşen sahte kaynakla; günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, uyuyan telefonda yenileme, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
+| Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker ve kişisel günlük sahte kaynakla); arka planda yenileme, bildirim ve bileşen sahte kaynakla; günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, kamera ve galeri, uyuyan telefonda yenileme, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
 | iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 19 arayüz testi (gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme, verileri günlüğe aktarma, doz hesabı ve yanlış güvenlik kodu; rapor; bakım bölümü ve egzersiz öncesi kontrol; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm); arka planda uyanınca kilit ekranındaki canlı etkinliğin uygulama açılmadan güncellenmesi; bütün göstergelerin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, sensörün Bluetooth ile uyandırması, bileşenlerin yenilenme sıklığı, 8 saat sonrası, sunucudan gelen gerçek bildirim, Apple Watch, gerçek cihaz, yerel ağ izni, VoiceOver, grafiğe dokunma |

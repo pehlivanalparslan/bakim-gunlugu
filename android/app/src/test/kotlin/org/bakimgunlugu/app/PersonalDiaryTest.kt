@@ -8,17 +8,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.Instant
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.Dispatchers
+import kotlinx.serialization.json.Json
 import org.bakimgunlugu.core.CareEvent
 import org.bakimgunlugu.core.DayView
 import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DiaryLogin
 import org.bakimgunlugu.core.DiaryProblem
 import org.bakimgunlugu.core.Entry
+import org.bakimgunlugu.core.FoodTable
 import org.bakimgunlugu.core.Gap
+import org.bakimgunlugu.core.PhotoItem
+import org.bakimgunlugu.core.PhotoResult
+import org.bakimgunlugu.core.PhotoService
 import org.bakimgunlugu.core.SavedSource
 import org.bakimgunlugu.core.Source
 import org.bakimgunlugu.core.Summary
@@ -70,6 +76,14 @@ private class Server {
         override fun deleteEntry(id: String) {
             check()
             entries -= id
+        }
+        override fun foods(): FoodTable {
+            check()
+            return FoodTable(PhotoService.TEST, 0.15, 0.35, Json { ignoreUnknownKeys = true }.decodeFromString(File("../../contract/foods.json").readText()))
+        }
+        override fun readPhoto(jpeg: ByteArray): PhotoResult {
+            check()
+            return PhotoResult(true, listOf(PhotoItem("pilav", "Pirinç pilavı", 170.0, 28.0, 0.3), PhotoItem("cacik", "Cacık", 180.0, 4.0, 0.3)))
         }
     }
 }
@@ -160,6 +174,29 @@ class PersonalDiaryTest {
             Entry("fingerstick", "2026-12-23T18:30:00+03:00", glucoseMgDl = 112.0),
             Entry("insulin", "2026-12-23T18:30:00+03:00", units = 2.5),
         ), server.entries.values.toList())
+    }
+
+    @Test fun `karbonhidrat tahmini formu doldurur, kaydı kullanıcı onaylar`() {
+        start()
+        connect()
+        click("Kayıt ekle")
+        click("Karbonhidratı tahmin et")
+        shows("fotoğrafa bakılmaz")
+        compose.runOnIdle { model!!.readPhoto { null } }
+        shows("Fotoğraf açılamadı")
+        val photo = ByteArrayOutputStream().also { Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 80, it) }
+        compose.runOnIdle { model!!.readPhoto { photo.toByteArray() } }
+        shows("uydurmadır")
+        click("Cacık: çıkar")
+        type("Listeden yiyecek", "ekmek")
+        click("Beyaz ekmek")
+        capture("karbonhidrat-tahmini.png")
+        shows("≈ 60 g, 41–79 g arası olabilir")
+        click("Tahmini forma yaz")
+        shows("Test verisi, gerçek öğün değil.")
+        assertEquals(0, server.entries.size)
+        click("Kaydet")
+        assertEquals(Entry("meal", "2026-12-23T18:30:00+03:00", mealName = "Pirinç pilavı, Beyaz ekmek", carbsG = 60.0), server.entries.values.single())
     }
 
     @Test fun `kaydı düzeltir ve siler`() {

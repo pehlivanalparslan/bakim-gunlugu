@@ -26,6 +26,9 @@ interface Diary {
     fun saveEntry(id: String, entry: Entry)
     fun deleteEntry(id: String)
     fun setSeparate(id: String, otherId: String, separate: Boolean)
+    fun foods(): FoodTable
+    /** Fotoğraf sunucuda saklanmaz; gerçek servis bağlıysa oradan servise gider. */
+    fun readPhoto(jpeg: ByteArray): PhotoResult
     fun report(days: Int): Report
     fun saveTarget(target: Target)
     /** Aynı ölçüm yeniden gönderilebilir; ikinci kayıt oluşmaz. */
@@ -156,6 +159,21 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null)
         if (reply.status != 204) fail(reply, UNEXPECTED)
     }
 
+    override fun foods(): FoodTable {
+        val reply = send("GET", "foods", null, OFFLINE)
+        // Yeni sürüm telefonun eski sunucuya bağlanması.
+        if (reply.status == 404) throw DiaryException(DiaryProblem.OTHER, "Bilgisayardaki sunucu eski sürüm; karbonhidrat tahmini için güncelleyin.")
+        if (reply.status != 200) fail(reply, UNEXPECTED)
+        return decode(reply.body)
+    }
+
+    override fun readPhoto(jpeg: ByteArray): PhotoResult {
+        val failed = "Fotoğraf incelenemedi. Yeniden deneyin veya yiyecekleri listeden seçin."
+        val reply = send("POST", "meal-photo", jpeg, "image/jpeg", failed, PHOTO_TIMEOUT)
+        if (reply.status != 200) fail(reply, failed)
+        return decode(reply.body)
+    }
+
     override fun savePumpEvents(events: PumpEvents) {
         val reply = send("PUT", "pump-events", json.encodeToString(PumpEvents.serializer(), events), OFFLINE)
         if (reply.status != 204) fail(reply, UNEXPECTED, "İnsülin kayıtları günlüğe aktarılamadı: ")
@@ -204,9 +222,12 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null)
     private inline fun <reified T> decode(body: String): T =
         try { json.decodeFromString<T>(body) } catch (e: IllegalArgumentException) { throw DiaryException(DiaryProblem.OTHER, UNEXPECTED) }
 
+    private fun send(method: String, path: String, body: String?, failure: String) =
+        send(method, path, body?.toByteArray(), "application/json", failure, 10_000)
+
     /** İstekler sırayla gider; aynı oturum çerezini paylaşırlar. */
     @Synchronized
-    private fun send(method: String, path: String, body: String?, failure: String): Reply {
+    private fun send(method: String, path: String, body: ByteArray?, type: String, failure: String, timeout: Int): Reply {
         // Adres yerel ağdadır; telefonun vekil sunucusu kullanılmaz.
         val connection = URI("$baseUrl/api/v1/$path").toURL().openConnection(Proxy.NO_PROXY) as HttpURLConnection
         try {
@@ -217,16 +238,16 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null)
                 connection.setHostnameVerifier { _, session -> trust.accepts(session.peerCertificates.first()) }
             }
             connection.connectTimeout = 5_000
-            connection.readTimeout = 10_000
+            connection.readTimeout = timeout
             connection.useCaches = false
             connection.instanceFollowRedirects = false
             connection.requestMethod = method
             if (cookies.isNotEmpty()) connection.setRequestProperty("Cookie", cookies.entries.joinToString("; ") { "${it.key}=${it.value}" })
             cookies["XSRF-TOKEN"]?.let { connection.setRequestProperty("X-XSRF-TOKEN", URLDecoder.decode(it, "UTF-8")) }
             if (body != null) {
-                connection.setRequestProperty("Content-Type", "application/json")
+                connection.setRequestProperty("Content-Type", type)
                 connection.doOutput = true
-                connection.outputStream.use { it.write(body.toByteArray()) }
+                connection.outputStream.use { it.write(body) }
             }
             val status = connection.responseCode
             remember(connection)
@@ -249,6 +270,8 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null)
 
     private companion object {
         val json = Json { ignoreUnknownKeys = true }
+        /** Sunucu servisi en çok iki kez 60 saniye bekler. */
+        const val PHOTO_TIMEOUT = 130_000
         const val OFFLINE = "Sunucuya ulaşılamadı. Bilgisayarda sunucunun çalıştığını ve telefonun aynı ağa bağlı olduğunu kontrol edin."
         const val UNEXPECTED = "Sunucu beklenmeyen bir yanıt verdi."
         const val WRONG_SERVER = "Güvenlik kodu bu adresteki sunucuyla uyuşmuyor. Şifreniz gönderilmedi. Adresi ve kodu bilgisayarda yazan ile karşılaştırın."

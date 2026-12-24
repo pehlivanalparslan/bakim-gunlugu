@@ -10,9 +10,11 @@ import org.bakimgunlugu.core.Diary
 import org.bakimgunlugu.core.DoseSettings
 import org.bakimgunlugu.core.Entry
 import org.bakimgunlugu.core.ExerciseCheck
+import org.bakimgunlugu.core.FoodTable
 import org.bakimgunlugu.core.GlucoseUpload
 import org.bakimgunlugu.core.NowAdvice
 import org.bakimgunlugu.core.NowQuestion
+import org.bakimgunlugu.core.PhotoResult
 import org.bakimgunlugu.core.PumpEvents
 import org.bakimgunlugu.core.Report
 import org.bakimgunlugu.core.Target
@@ -26,6 +28,8 @@ open class FakeDiary : Diary {
     override fun saveEntry(id: String, entry: Entry): Unit = error("beklenmeyen çağrı")
     override fun deleteEntry(id: String): Unit = error("beklenmeyen çağrı")
     override fun setSeparate(id: String, otherId: String, separate: Boolean): Unit = error("beklenmeyen çağrı")
+    override fun foods(): FoodTable = error("beklenmeyen çağrı")
+    override fun readPhoto(jpeg: ByteArray): PhotoResult = error("beklenmeyen çağrı")
     override fun report(days: Int): Report = error("beklenmeyen çağrı")
     override fun saveTarget(target: Target): Unit = error("beklenmeyen çağrı")
     override fun saveGlucose(upload: GlucoseUpload): Unit = error("beklenmeyen çağrı")

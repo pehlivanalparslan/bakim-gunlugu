@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Bakım Günlüğü örnek API
-  version: 1.4.0
+  version: 1.5.0
   description: >
     Kullanıcı elle öğün, şeker ve bolus kaydı ekleyebilir, "ayrı doz" onayı verebilir. Örnek kipte sentetik veri ve sabit
     saat vardır, giriş yoktur; gerçek sağlık verisiyle kullanılmaz. Kişisel kipte gerçek saat kullanılır; /session ve
@@ -47,6 +47,20 @@ paths:
       summary: Elle girilen kaydı kalıcı olarak siler
       responses:
         "204": { description: Kayıt yok }
+  /api/v1/foods:
+    get:
+      summary: Karbonhidrat tahmininde kullanılan yiyecek tablosu ve belirsizlik payları
+      responses:
+        "200": { description: Tablo, content: { application/json: { schema: { $ref: "#/components/schemas/FoodTable" } } } }
+  /api/v1/meal-photo:
+    post:
+      summary: Fotoğraftaki yiyecekleri ve gramlarını tahmin eder; fotoğrafı ve sonucu saklamaz, kayıt eklemez
+      requestBody: { required: true, content: { image/jpeg: { schema: { type: string, format: binary } } } }
+      responses:
+        "200": { description: Yiyecek görülmezse items boştur, content: { application/json: { schema: { $ref: "#/components/schemas/PhotoResult" } } } }
+        "400": { description: JPEG değil }
+        "413": { description: 4 MB'tan büyük }
+        "503": { description: Fotoğraf servisi bağlı değil veya yanıt vermedi }
   /api/v1/care:
     get:
       summary: Bakım bölümü; cihaz süreleri, stok, keton adımları, kontroller, acil durum kartı ve yapılacaklar
@@ -264,6 +278,41 @@ paths:
         "429": { description: Çok fazla yanlış deneme }
 components:
   schemas:
+    FoodTable:
+      description: "Karbonhidrat = gram × carbsPer100g / 100. Pay, sonucun iki yana sapabileceği orandır: tartılan yiyecekte weighedMargin, porsiyonla seçilende yiyeceğin margin değeri, fotoğraftan gelen gramda margin ve photoMargin'in büyüğü."
+      type: object
+      required: [photo, weighedMargin, photoMargin, foods]
+      properties:
+        photo: { enum: [none, test, claude], description: "none: fotoğraf gönderilemez; test: sonuç uydurmadır; claude: fotoğraf Anthropic'e gönderilir" }
+        weighedMargin: { type: number }
+        photoMargin: { type: number }
+        foods:
+          type: array
+          items:
+            type: object
+            required: [id, name, carbsPer100g, margin, portions]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              carbsPer100g: { type: number }
+              margin: { type: number }
+              portions: { type: array, items: { type: object, required: [label, grams], properties: { label: { type: string }, grams: { type: number } } } }
+    PhotoResult:
+      type: object
+      required: [test, items]
+      properties:
+        test: { type: boolean, description: "true ise fotoğrafa bakılmamıştır; ekranda açıkça yazılır" }
+        items:
+          type: array
+          items:
+            type: object
+            required: [name, grams, carbsPer100g, margin]
+            properties:
+              food: { type: string, description: Tablodaki kimlik; tabloda yoksa alan yoktur }
+              name: { type: string }
+              grams: { type: number }
+              carbsPer100g: { type: number }
+              margin: { type: number }
     CareInput:
       type: object
       required: [kind, at]

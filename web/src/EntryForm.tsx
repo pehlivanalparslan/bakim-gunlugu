@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { deleteEntry, saveEntry, type CareEvent, type Entry, type EntryType } from './api';
 import { Icon } from './Icon';
+import { MealEstimate } from './MealEstimate';
+import type { Total } from './meal';
 import { formatNumber, formatTime, parseNumber, turkeyDay } from './format';
 
 const TYPES: [EntryType, string][] = [['meal', 'Öğün'], ['fingerstick', 'Şeker'], ['insulin', 'İnsülin']];
@@ -21,6 +23,8 @@ export function EntryForm({ personal, event, day, today: viewToday, now: viewNow
   // Geçmiş gün için saat tahmin edilmez, kullanıcı yazar.
   const [time, setTime] = useState(event ? formatTime(event.effectiveAt) : day === today ? formatTime(now) : '');
   const [mealName, setMealName] = useState(event?.name ?? '');
+  const [estimating, setEstimating] = useState(false);
+  const [estimated, setEstimated] = useState<Total & { test: boolean }>();
   const [carbs, setCarbs] = useState(event?.consumedCarbsG === undefined ? '' : formatNumber(event.consumedCarbsG));
   const [glucose, setGlucose] = useState(event?.value === undefined ? '' : String(event.value));
   const [units, setUnits] = useState(event?.deliveredUnits === undefined ? '' : formatNumber(event.deliveredUnits));
@@ -45,6 +49,7 @@ export function EntryForm({ personal, event, day, today: viewToday, now: viewNow
     const effectiveAt = `${date}T${time}:00+03:00`;
     let entry: Entry;
     if (type === 'meal') {
+      if (estimating) return setError('Önce tahmini forma yazın veya tahmini kapatın.');
       const amount = carbs.trim() ? parseNumber(carbs) : undefined;
       if (!mealName.trim()) return setError('Ne yendiğini yazın.');
       if (Number.isNaN(amount)) return setError('Karbonhidratı sayı olarak yazın, örneğin 45 veya 12,5. Bilmiyorsanız boş bırakın.');
@@ -82,9 +87,26 @@ export function EntryForm({ personal, event, day, today: viewToday, now: viewNow
         {type === 'meal' && (
           <>
             <div className="amount" style={{ '--mark': 'var(--meal)' } as CSSProperties}>
-              <label>Karbonhidrat (g)<input value={carbs} inputMode="decimal" autoComplete="off" aria-describedby="carbs-hint" onChange={(e) => setCarbs(e.target.value)} /></label>
+              <label>Karbonhidrat (g)<input value={carbs} inputMode="decimal" autoComplete="off" aria-describedby="carbs-hint" onChange={(e) => {
+                setCarbs(e.target.value);
+                if (!estimated?.test) setEstimated(undefined);
+              }} /></label>
               <p id="carbs-hint" className="meta">Bilmiyorsanız boş bırakın; sıfır değil "bilinmiyor" yazılır.</p>
+              {estimated && (
+                <p className="banner" role="status">
+                  {estimated.test && <strong>Test verisi, gerçek öğün değil. </strong>}
+                  Tahmin yazıldı: {estimated.low}–{estimated.high} g arası olabilir. Kaydetmeden önce kontrol edip düzeltin.
+                </p>
+              )}
             </div>
+            {estimating
+              ? <MealEstimate onClose={() => setEstimating(false)} onUse={(total, names, test) => {
+                  setCarbs(String(total.carbs));
+                  if (!mealName.trim()) setMealName(names.slice(0, 100));
+                  setEstimated({ ...total, test });
+                  setEstimating(false);
+                }} />
+              : <button type="button" className="with-icon" onClick={() => setEstimating(true)}><Icon name="camera" /> Karbonhidratı tahmin et</button>}
             <label>Ne yendi?<input value={mealName} maxLength={100} required onChange={(e) => setMealName(e.target.value)} /></label>
           </>
         )}
