@@ -22,6 +22,8 @@ class Security {
         http.formLogin(AbstractHttpConfigurer::disable).httpBasic(AbstractHttpConfigurer::disable).logout(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)));
+        // Sağlık denetimini kümenin kendisi, HTTPS olmadan yapar.
+        http.authorizeHttpRequests(a -> a.requestMatchers(HttpMethod.GET, HttpsOnly.PROBES).permitAll());
         // Yük dengeleyici HTTP'yi de kabul edecek biçimde kurulduysa şifre ve kayıtlar açık gitmesin.
         if (mode.behindProxy()) http.addFilterBefore(new HttpsOnly(), CsrfFilter.class);
         if (!mode.personal()) {
