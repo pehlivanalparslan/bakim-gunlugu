@@ -53,6 +53,60 @@
   }
 }
 
+/* Yüksek karşıtlık: Ayarlar'dan veya cihazın kendi ayarından. */
+:root[data-contrast] {
+  --background: #FFFFFF;
+  --surface: #FFFFFF;
+  --text: #000000;
+  --text-muted: #1F2D35;
+  --line: #5C6B75;
+  --accent: #003E4D;
+  --on-accent: #FFFFFF;
+  --accent-soft: #D6E9EE;
+  --glucose: #00566A;
+  --glucose-band: #CFE6EB;
+  --insulin: #3F2299;
+  --insulin-basal: #6A4BC4;
+  --insulin-soft: #E3DBFA;
+  --meal: #7A4000;
+  --meal-soft: #FBE3C6;
+  --notice-background: #FFF0CC;
+  --notice-text: #3D2700;
+  --segment-track: #C3CED5;
+  --segment-selected: #FFFFFF;
+  --range-very-low: #5E0F0B;
+  --range-low: #A81F1F;
+  --range-high: #7A5B00;
+  --range-very-high: #553700;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-contrast] {
+    --background: #000000;
+    --surface: #0B1418;
+    --text: #FFFFFF;
+    --text-muted: #D5E0E5;
+    --line: #8FA3AE;
+    --accent: #8FE6F2;
+    --on-accent: #00161B;
+    --accent-soft: #17343D;
+    --glucose: #6FD8E6;
+    --glucose-band: #10303A;
+    --insulin: #C4B7FF;
+    --insulin-basal: #9A86F0;
+    --insulin-soft: #2A2548;
+    --meal: #FFB45E;
+    --meal-soft: #3B2A15;
+    --notice-background: #2B2000;
+    --notice-text: #FFE9AE;
+    --segment-track: #0B1418;
+    --segment-selected: #33505E;
+    --range-very-low: #FFC9C2;
+    --range-low: #FF8A85;
+    --range-high: #FFCB4D;
+    --range-very-high: #FFE9A0;
+  }
+}
+
 *, ::before, ::after { box-sizing: border-box; }
 body { margin: 0; background: var(--background); color: var(--text); font: 1rem/1.4 "Figtree Variable", system-ui, sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
 h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; }
@@ -285,6 +339,29 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; } legend { padding: 0
 .history summary { min-height: 2.75rem; padding: 0; gap: .25rem; } .history ul, .log { display: grid; gap: .5rem; font-size: .9375rem; }
 .code { font-size: 1.75rem; letter-spacing: .02em; text-align: center; overflow-wrap: anywhere; user-select: all; }
 .hidden-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Sesli komut, ayarlar ve erişilebilirlik */
+.skip { position: absolute; z-index: 2; left: .75rem; top: -4rem; padding: .75rem 1rem; border-radius: .875rem; background: var(--accent); color: var(--on-accent); font-weight: 600; } .skip:focus { top: .75rem; }
+.tools { max-width: 74rem; margin: 0 auto; padding: .75rem .75rem 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; } .signin .tools { width: 100%; padding: 0; }
+.hearing { display: flex; align-items: center; justify-content: center; gap: .75rem; font-size: 1.25rem; font-weight: 600; color: var(--accent); }
+.heard { min-height: 3rem; font-size: 1.25rem; text-align: center; } .heard-note { display: grid; gap: .375rem; }
+.voice-pack, .settings { display: grid; gap: 1rem; } .settings h3 { font-size: 1.0625rem; font-weight: 600; }
+.reply { font-size: 1.125rem; font-weight: 600; } .examples { display: grid; gap: .75rem; } .examples dt { font-weight: 600; }
+.sizes { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0 .75rem; } .settings .tick .meta { display: block; } .settings .tick { font-size: 1rem; }
+.dictate { display: grid; gap: .5rem; justify-items: start; }
+dialog > .primary { width: 100%; }
+:root[data-large] :is(.segments, .filters, .panel-top, .care-row, .days, .top, .report-top, .sheet-top, .files li, .sources li) { flex-wrap: wrap; }
+:root[data-large] :is(.segments, .filters) button { flex: 1 1 auto; font-size: 1rem; padding-inline: .5rem; } :root[data-large] :is(.segments, .filters, .panel-top) button { max-width: 100%; }
+:root[data-large] :is(.parts, .sites, .choices, .add) { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; } :root[data-large] .add { position: static; background: none; border: 0; }
+:root[data-large] .care-row .end { margin-left: 0; max-width: 100%; flex: 1 1 100%; justify-items: start; text-align: left; }
+:root[data-large] .row { grid-template: "kind name" auto "kind value" auto "kind about" auto / auto minmax(0, 1fr); } :root[data-large] .row .value { max-width: none; text-align: left; }
+:root[data-large] :is(.panel-top, .advice) > * { min-width: 0; max-width: 100%; } :root[data-large] :is(.panel, .advice) { overflow-wrap: anywhere; }
+:root[data-large] .report table { display: block; overflow-x: auto; } :root[data-large] body { overflow-wrap: break-word; }
+:root[data-contrast] :is(.panel, .list, .banner, .amount, .dose) { border: 1px solid var(--line); }
+:root[data-contrast] button:is([aria-pressed="true"], [aria-current="page"]) { outline: 3px solid var(--text); outline-offset: -3px; } :root[data-contrast] a { text-decoration: underline; }
+:root[data-big] :is(button, .check, .tick, .photo, .files a, summary) { min-height: max(2.75rem, 60px); } :root[data-big] .primary { min-height: max(3.5rem, 72px); }
+:root[data-big] :is(.square, .clock button) { width: max(2.75rem, 60px); } :root[data-big] :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, .clock button) { min-height: max(3.25rem, 64px); }
+:root[data-big] :is(.tick, .check) input { width: max(1.5rem, 32px); height: max(1.5rem, 32px); }
 
 @media (min-width: 60rem) {
   main { padding: 1.5rem 2rem 3rem; gap: 1rem; }

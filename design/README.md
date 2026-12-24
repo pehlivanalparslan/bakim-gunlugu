@@ -8,6 +8,8 @@ Ekran çizimleri: <https://claude.ai/artifact/4ZbGTTGXiWUeFR5oKzGE1t>. Renk, yaz
 - **Yazı tipi:** Web'de Figtree. iOS ve Android'de sistemin yazı tipi. Rakamlar eşit genişlikte (tabular). Yazı boyutları
   kullanıcının ayarıyla büyür; büyük yazıda satırlar alta kayar, kesilmez.
 - **Tema:** Açık ve koyu, telefonun ayarını izler.
+- **Yüksek karşıtlık:** `tokens.json` içindeki `highContrast` renkleri; ayardan ya da cihazın kendi ayarından açılır. Panellere çerçeve eklenir.
+- **Büyük düğmeler:** Dokunma alanları büyür; büyük yazıda düğmeler alt alta dizilir, kesilmez.
 - **Gezinme:** Altta Canlı, "+" (Kayıt ekle), Günlük, Rapor. "+" yalnız kayıt eklenebilen uygulamada görünür.
 - **Canlı değer:** Yaş ve ölçüm saati her zaman yanındadır. 15 dakikadan eskiyse değer küçülür, `textMuted` olur, yön oku kalkar
   ve uyarı kutusu çıkar. Değer yaşının yanındaki üç nokta 5'er dakikayı gösterir ve süre geçtikçe boşalır; anlamı metinde de yazar.

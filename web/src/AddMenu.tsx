@@ -8,9 +8,10 @@ import { fetchHealth, type HealthView } from './healthApi';
 import { Icon, type IconName } from './Icon';
 import { useMay, useOwner, type Permission } from './me';
 import { SleepForm } from './SleepAndVisit';
+import type { Addable } from './voice';
 
 type Target = { entry: EntryType } | { care: FormRequest } | { measure: string } | { sleep: true };
-interface Choice { title: string; icon: IconName; target: Target; needs: Permission[]; owner?: boolean }
+interface Choice { say?: Addable; title: string; icon: IconName; target: Target; needs: Permission[]; owner?: boolean }
 
 const MAIN: Choice[] = [
   { title: 'Öğün', icon: 'meal', target: { entry: 'meal' }, needs: ['meals'] },
@@ -18,23 +19,30 @@ const MAIN: Choice[] = [
   { title: 'İnsülin', icon: 'insulin', target: { entry: 'insulin' }, needs: ['insulin'] },
 ];
 const OTHER: Choice[] = [
-  { title: 'Egzersiz', icon: 'exercise', target: { care: { kind: 'exercise' } }, needs: ['care'] },
-  { title: 'Düşük şeker belirtisi', icon: 'hypo', target: { care: { kind: 'hypo' } }, needs: ['care'] },
-  { title: 'Keton', icon: 'ketone', target: { care: { kind: 'ketone' } }, needs: ['care'] },
-  { title: 'İlaç', icon: 'medicine', target: { care: { kind: 'medicine' } }, needs: ['care'] },
-  { title: 'Set veya sensör', icon: 'change', target: { care: { kind: 'change' } }, needs: ['care'] },
-  { title: 'Uyku', icon: 'sleep', target: { sleep: true }, needs: ['care'], owner: true },
-  { title: 'Kilo', icon: 'weight', target: { measure: 'weight' }, needs: ['health'] },
-  { title: 'Tansiyon', icon: 'pressure', target: { measure: 'bloodPressure' }, needs: ['health'] },
-  { title: 'HbA1c', icon: 'lab', target: { care: { kind: 'checkup', test: 'hba1c' } }, needs: ['care'] },
-  { title: 'Not', icon: 'note', target: { care: { kind: 'note' } }, needs: ['care'], owner: true },
+  { say: 'exercise', title: 'Egzersiz', icon: 'exercise', target: { care: { kind: 'exercise' } }, needs: ['care'] },
+  { say: 'hypo', title: 'Düşük şeker belirtisi', icon: 'hypo', target: { care: { kind: 'hypo' } }, needs: ['care'] },
+  { say: 'ketone', title: 'Keton', icon: 'ketone', target: { care: { kind: 'ketone' } }, needs: ['care'] },
+  { say: 'medicine', title: 'İlaç', icon: 'medicine', target: { care: { kind: 'medicine' } }, needs: ['care'] },
+  { say: 'change', title: 'Set veya sensör', icon: 'change', target: { care: { kind: 'change' } }, needs: ['care'] },
+  { say: 'sleep', title: 'Uyku', icon: 'sleep', target: { sleep: true }, needs: ['care'], owner: true },
+  { say: 'weight', title: 'Kilo', icon: 'weight', target: { measure: 'weight' }, needs: ['health'] },
+  { say: 'pressure', title: 'Tansiyon', icon: 'pressure', target: { measure: 'bloodPressure' }, needs: ['health'] },
+  { say: 'hba1c', title: 'HbA1c', icon: 'lab', target: { care: { kind: 'checkup', test: 'hba1c' } }, needs: ['care'] },
+  { say: 'note', title: 'Not', icon: 'note', target: { care: { kind: 'note' } }, needs: ['care'], owner: true },
 ];
 
-/** Her kayıt türünü açan tek liste. Öğün, şeker ve insülin günlüğün kendi formunda, ötekiler burada açılır. */
-export function AddMenu({ personal, onEntry, onClose, onDone }: { personal: boolean; onEntry: (type: EntryType) => void; onClose: () => void; onDone: (notice: string) => void }) {
+/** Sesle istenen türü kişi ekleyebilir mi? */
+export function useAddable() {
   const may = useMay();
   const owner = useOwner();
-  const [target, setTarget] = useState<Target>();
+  return (what: Addable) => OTHER.some((c) => c.say === what && may('write', ...c.needs) && (!c.owner || owner));
+}
+
+/** Her kayıt türünü açan tek liste. Öğün, şeker ve insülin günlüğün kendi formunda, ötekiler burada açılır. */
+export function AddMenu({ personal, start, onEntry, onClose, onDone }: { personal: boolean; start?: Addable; onEntry: (type: EntryType) => void; onClose: () => void; onDone: (notice: string) => void }) {
+  const may = useMay();
+  const owner = useOwner();
+  const [target, setTarget] = useState<Target | undefined>(() => OTHER.find((c) => start && c.say === start)?.target);
   const allowed = (list: Choice[]) => list.filter((c) => may('write', ...c.needs) && (!c.owner || owner));
   const pick = ({ target }: Choice) => ('entry' in target ? onEntry(target.entry) : setTarget(target));
   if (target) return <Form target={target} personal={personal} onClose={onClose} onDone={onDone} />;

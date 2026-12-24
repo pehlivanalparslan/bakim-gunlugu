@@ -4,7 +4,7 @@ on:
   # Ücretsiz Mac sayısı az: pull request'te yalnız iPhone'u ilgilendiren değişiklikler sınanır (PR'ın tamamına bakılır).
   # Arka uç değişikliğinin iPhone'a etkisi main'de sınanır.
   pull_request:
-    paths: ['ios/**', 'contract/expected/**', 'contract/sample-events.json', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'contract/expected/**', 'contract/sample-events.json', 'contract/voice-cases.json', '.github/workflows/ios.yml']
   push:
     branches: [main]
     paths: ['ios/**', 'contract/**', 'backend-spring/**', '!backend-spring/src/test/**', '.github/workflows/ios.yml']
@@ -30,7 +30,7 @@ jobs:
             shots: gunluk-baglan kayit-formu kisisel-gunluk gunluge-kaydet aktarilan-insulin gorev gorev-bildir paylasim-onizleme katil paylasim-kisitli doz oranlar ayarlar tahmin tahmin-form hatirlatmalar internetsiz-kart
           - part: diger
             tests: -skip-testing:BakimGunluguUITests/DiaryUITests
-            shots: canli libre insulin-ozet insulin-liste kilit kilit-sonra disarida disarida-cizim disarida-koyu kaynak guncel-degil gunluk-bugun gunluk-dun gunluk-insulin gunluk-kayitlar olasi-kopya rapor rapor-grafik ogun-sonuclari bakim ekle-menusu bakim-dusuk sik-yenenler bakim-degisim bakim-egzersiz bakim-belge bakim-saglik bakim-seyahat bakim-not haberler hesaplar uyari-denemesi rapor-uyku rapor-randevu
+            shots: canli libre insulin-ozet insulin-liste kilit kilit-sonra disarida disarida-cizim disarida-koyu kaynak guncel-degil gunluk-bugun gunluk-dun gunluk-insulin gunluk-kayitlar olasi-kopya rapor rapor-grafik ogun-sonuclari bakim ekle-menusu bakim-dusuk sik-yenenler bakim-degisim bakim-egzersiz bakim-belge bakim-saglik bakim-seyahat bakim-not uyari-denemesi rapor-uyku rapor-randevu ses-form sesli-komut erisilebilirlik yuksek-karsitlik haberler hesaplar
     steps:
       - uses: actions/checkout@v7
       - name: BakimCore testleri

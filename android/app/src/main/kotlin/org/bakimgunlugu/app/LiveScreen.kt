@@ -304,7 +304,7 @@ private fun SourceSignIn(model: LiveViewModel, modifier: Modifier) {
 
 @Composable
 private fun VendorList(selected: Vendor, enabled: Boolean, onSelect: (Vendor) -> Unit) =
-    Column(Modifier.fillMaxWidth().clip(CardShape).background(Tint.surface).selectableGroup()) {
+    Column(Modifier.fillMaxWidth().clip(CardShape).background(Tint.surface).outlined(CardShape).selectableGroup()) {
         Vendor.entries.forEachIndexed { i, vendor ->
             val on = vendor == selected
             if (i > 0) HorizontalDivider(color = Tint.line)

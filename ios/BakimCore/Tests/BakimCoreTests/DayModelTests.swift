@@ -153,6 +153,25 @@ private final class Phone {
     private let phone = Phone()
     private var model: DayModel { phone.model }
 
+    @Test func soylenenDozOnaylanmadanKaydedilmez() async throws {
+        try await phone.connect()
+        guard case .entry(let said) = understand("20 dakika önce 4 ünite insülin yaptım") else { throw InvalidEntry(message: "anlaşılmadı") }
+        #expect(model.problem(adding: said) == nil)
+        model.add(said, text: "söz")
+        #expect(model.draft?.units == "4" && model.draft?.time == "18:10")
+        #expect(model.heard?.read.hasPrefix("Anlaşılan: İnsülin, 4 ünite, saat 18:10. Henüz kaydedilmedi.") == true)
+        #expect(await phone.server.entries.isEmpty)
+        model.dictate("3 ya da 5 ünite yaptım")
+        #expect(model.draft?.units == "")
+        model.dictate("lahana")
+        #expect(model.message == "\"lahana\" kayıt olarak anlaşılamadı." && model.heard == nil)
+        model.dictate("5 ünite yaptım")
+        phone.write { $0.units = "3" }
+        #expect(model.heard == nil)
+        #expect(await phone.save())
+        #expect(await phone.server.entries.values.map(\.units) == [3])
+    }
+
     @Test func baglanirVeUcTurKayitEkler() async throws {
         try await phone.connect()
         #expect(phone.store.saved == (try DiaryLogin(address: "192.168.1.20:8443", code: "ABCDEFGHJKLMNP23", password: nil)))

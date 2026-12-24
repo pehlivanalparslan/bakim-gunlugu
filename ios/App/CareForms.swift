@@ -66,6 +66,7 @@ struct CareFormSheet: View {
 
     // MARK: Alanlar
 
+    @ViewBuilder
     private func field(_ label: String, _ text: Binding<String>, _ keyboard: UIKeyboardType = .default, limit: Int = 500, tall: Bool = false) -> some View {
         InputField(label: label, focused: focus == label) {
             TextField(label, text: Binding { text.wrappedValue } set: { text.wrappedValue = String($0.prefix(limit)) }, prompt: Text(verbatim: ""), axis: tall ? .vertical : .horizontal)
@@ -76,6 +77,7 @@ struct CareFormSheet: View {
                 .submitLabel(.done)
                 .focused($focus, equals: label)
         }
+        if tall { DictateNote(text: text, limit: limit) }
     }
 
     private func hint(_ text: String) -> some View { Text(text).type(.secondary).foregroundStyle(Palette.textMuted) }
