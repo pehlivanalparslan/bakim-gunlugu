@@ -171,6 +171,34 @@ class PersonalDiaryTest {
     }
 
     @Test
+    void importsHealthDataOncePerDayAndSource(CapturedOutput output) throws Exception {
+        var today = Instant.now().atOffset(CareRules.TURKEY).toLocalDate();
+        var steps = "{\"source\":\"Gizli telefon\",\"measures\":[{\"type\":\"steps\",\"day\":\"" + today + "\",\"value\":4000}]}";
+        try (var server = start(); var browser = new Browser(server)) {
+            for (var path : new String[] {"GET health", "PUT health/imports", "GET health/documents/" + java.util.UUID.randomUUID() + "/files/" + java.util.UUID.randomUUID()}) {
+                var parts = path.split(" ");
+                assertEquals(401, browser.send(parts[0], parts[1], "GET".equals(parts[0]) ? null : "{}").statusCode(), path);
+            }
+            browser.send("POST", "account", account(output));
+            assertEquals(204, browser.send("PUT", "health/imports", steps).statusCode());
+            assertEquals(204, browser.send("PUT", "health/imports", steps.replace("4000", "9000")).statusCode());
+            assertEquals(400, browser.send("PUT", "health/imports", steps.replace("steps", "tsh")).statusCode());
+        }
+        assertFalse(new String(Files.readAllBytes(folder.resolve("alt/kisisel.db")), StandardCharsets.ISO_8859_1).contains("Gizli telefon"));
+        try (var server = start(); var browser = new Browser(server)) {
+            browser.send("POST", "session", "{\"password\":\"" + PASSWORD + "\"}");
+            var json = JsonMapper.builder().build();
+            var view = json.readTree(browser.send("GET", "health", null).body());
+            assertEquals(1, view.get("series").size());
+            assertEquals(1, view.get("series").get(0).get("values").size());
+            assertEquals(9000, view.get("series").get(0).get("values").get(0).get("value").asInt());
+            assertEquals("Gizli telefon", view.get("sources").get(0).asString());
+            assertEquals(204, browser.send("DELETE", "health/imports?source=Gizli%20telefon", null).statusCode());
+            assertEquals(0, json.readTree(browser.send("GET", "health", null).body()).get("series").size());
+        }
+    }
+
+    @Test
     void doseUsesOnlySavedSettingsAndLeavesNoRecord(CapturedOutput output) throws Exception {
         var time = Instant.now().minusSeconds(60).truncatedTo(ChronoUnit.SECONDS);
         var glucose = "{\"source\":\"A\",\"readings\":[{\"at\":\"" + CareRules.iso(time) + "\",\"mgDl\":100}]}";

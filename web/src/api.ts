@@ -160,10 +160,11 @@ export const signOut = () => send('session', 'DELETE', undefined, 'Çıkış yap
 
 /** Hata iletisi kullanıcıya gösterilir: sunucu isteği geri çevirdiyse nedeni, yoksa genel ileti. */
 export async function send(path: string, method: string, body: unknown, failure: string, prefix = ''): Promise<Response> {
+  const file = body instanceof Blob;
   const response = await fetch(`/api/v1/${path}`, {
     method,
-    headers: { ...csrf(), ...(body !== undefined && { 'Content-Type': 'application/json' }) },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: { ...csrf(), ...(body !== undefined && { 'Content-Type': file ? body.type : 'application/json' }) },
+    body: body === undefined ? undefined : file ? body : JSON.stringify(body),
   }).catch(() => undefined);
   if (response?.ok) return response;
   if (response?.status === 401) throw new SignedOut('Oturum kapandı. Bu pencereyi kapatıp yeniden giriş yapın; yazdıklarınız kaydedilmedi.');
