@@ -1,6 +1,8 @@
 -- Sunucu kopyalarının ortak durumu. Sağlık verisi içermez.
 CREATE TABLE shared_state (subject TEXT PRIMARY KEY, revision BIGINT NOT NULL);
-INSERT INTO shared_state (subject, revision) VALUES ('diary', 0), ('glucose', 0), ('account', 0);
+INSERT INTO shared_state (subject, revision) VALUES ('diary', 0), ('glucose', 0), ('account', 0), ('live-push', 0);
+-- Uzaktan güncelleme durduysa nedeni; ölçüm veya giriş bilgisi içermez.
+ALTER TABLE live_push ADD COLUMN problem TEXT;
 CREATE TABLE account_attempts (id INTEGER PRIMARY KEY CHECK (id = 1), failures INTEGER NOT NULL, blocked_until BIGINT NOT NULL);
 INSERT INTO account_attempts (id, failures, blocked_until) VALUES (1, 0, 0);
 -- Spring Session'ın tabloları; yalnız "bulut" profilinde kullanılır, evde oturumlar bellektedir.
