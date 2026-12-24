@@ -1,5 +1,6 @@
 package org.bakimgunlugu;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -32,12 +33,14 @@ class Account {
 
     private final JdbcClient db;
     private final SharedState shared;
+    private final MeterRegistry meters;
     private final Pbkdf2PasswordEncoder encoder = Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8();
     private final String setupCode;
 
-    Account(JdbcClient db, SharedState shared, Mode mode, @Value("${diary.setup-code}") String givenCode, @Value("${diary.reset-password}") boolean reset) {
+    Account(JdbcClient db, SharedState shared, MeterRegistry meters, Mode mode, @Value("${diary.setup-code}") String givenCode, @Value("${diary.reset-password}") boolean reset) {
         this.db = db;
         this.shared = shared;
+        this.meters = meters;
         if (!mode.personal()) {
             setupCode = "";
             return;
@@ -100,6 +103,8 @@ class Account {
             save(new Attempts(failures, failures >= FREE_FAILURES ? now.plus(WAIT).toEpochMilli() : 0));
             return Optional.of(new ResponseStatusException(HttpStatus.FORBIDDEN, message));
         });
+        // Şifre deneyen biri varsa metriklerde görünsün.
+        meters.counter("account.attempts", "result", problem.map(p -> p.getStatusCode().value() == 429 ? "blocked" : "wrong").orElse("ok")).increment();
         if (problem.isPresent()) throw problem.get();
     }
 
