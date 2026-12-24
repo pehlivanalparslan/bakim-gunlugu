@@ -19,7 +19,7 @@ struct BakimGunluguApp: App {
     }
 
     var body: some Scene {
-        WindowGroup { RootView() }
+        WindowGroup { RootView().environment(\.bigButtons, Ease.shared.prefs.big) }
             .onChange(of: scenePhase) {
                 if scenePhase == .background { Self.enteredBackground() }
             }
@@ -62,10 +62,15 @@ private struct RootView: View {
     @State private var export: DiaryExport
     @State private var tab: Tab
     @State private var adding = false
+    @State private var listening = false
+    @State private var settings = false
+    /// Uygulanacak sesli komut; ses penceresi kapanınca uygulanır, iki ekran üst üste açılamaz.
+    @State private var said: Said?
     /// Menüde seçilen tür; formu menü kapanınca açılır, iki ekran üst üste açılamaz.
     @State private var chosen: AddKind?
     @Environment(\.scenePhase) private var scenePhase
 
+    private struct Said { let command: VoiceCommand; let text: String }
     private struct CareKey: Equatable { let who: String?; let me: Me?; let active: Bool; let language: String }
     private struct RemoteKey: Equatable { let source: Int; let token: String?; let active: Bool; let language: String }
 
@@ -89,6 +94,7 @@ private struct RootView: View {
             .ignoresSafeArea(.keyboard)
             .background(Palette.background)
             .tint(Palette.accent)
+            .background(EaseApplier(prefs: Ease.shared.prefs))
             .task { day.load("today") }
             .environment(\.locale, Language.locale)
             // Sunucunun yazdığı metinler de yeni dilde gelsin; diğer sekmeler kendileri yeniden okur.
@@ -157,6 +163,7 @@ private struct RootView: View {
 
     private var tabs: some View {
         VStack(spacing: 0) {
+            tools
             // Sistemin sekme çubuğu ortada "+" düğmesine izin vermez; yerini TabBar alır.
             TabView(selection: $tab) {
                 LiveScreen(model: live, day: day, export: export).toolbar(.hidden, for: .tabBar).tag(Tab.live)
@@ -175,6 +182,92 @@ private struct RootView: View {
         }
     }
 
+    /// Giriş formunda da görünür: yazıyı büyütmek için önce giriş gerekmesin.
+    private var tools: some View {
+        HStack(spacing: 8) {
+            Spacer(minLength: 0)
+            ToolButton(symbol: "mic", title: tr("Sesli komut")) { listening = true }
+            ToolButton(symbol: "slider.horizontal.3", title: tr("Ayarlar")) { settings = true }
+        }
+        .frame(maxWidth: 640)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity)
+        .background(Palette.background)
+        .sheet(isPresented: $settings) { SettingsSheet { settings = false } }
+        .background {
+            // Aynı görünümde iki sheet, iOS 17'de birbirini bastırabilir.
+            Color.clear.sheet(isPresented: $listening, onDismiss: {
+                guard let next = said else { return }
+                said = nil
+                obey(next)
+            }) {
+                VoiceSheet(ask: ask, apply: {
+                    if let reason = refusal($0) { return reason }
+                    said = Said(command: $0, text: $1)
+                    listening = false
+                    return nil
+                }) { listening = false }
+            }
+        }
+    }
+
+    /// Bağlı sensör varsa onun son ölçümü, yoksa günlükteki bugün.
+    private func ask(_ question: VoiceCommand.Question) async -> String {
+        if question == .glucose, live.signedIn, let last = live.readings.last { return liveAnswer(last, now: .now) }
+        if day.signedOut { return tr("Günlüğe giriş yapılmamış. Önce giriş yapın.") }
+        if !day.may(question == .insulin ? "insulin" : question == .carbs ? "meals" : "glucose") { return notShared() }
+        guard let view = try? await day.request({ try await $0.day("today") }) else { return tr("Günlüğe ulaşılamadı. Bu, kayıt olmadığı anlamına gelmez.") }
+        return answer(question, view)
+    }
+
+    /// Komut uygulanamayacaksa nedeni.
+    private func refusal(_ command: VoiceCommand) -> String? {
+        let closed = tr("Bu bölüm sizinle paylaşılmadı.")
+        switch command {
+        case .entry(let entry): return day.problem(adding: entry)
+        case .add(let kind): return day.addKinds.contains(kind) ? nil : tr("Bu kayıt türünü ekleme izniniz yok.")
+        case .ask: return day.may("dose") ? nil : tr("\"Şimdi ne yapmalı?\" sizinle paylaşılmadı.")
+        case .go(let place):
+            switch place {
+            case .report: return shown.contains(.report) ? nil : closed
+            case .care: return shown.contains(.care) ? nil : closed
+            case .tasks: return shown.contains(.care) && day.may("tasks") ? nil : closed
+            case .sharing: return day.me != nil && day.may("sharing") ? nil : closed
+            case .previous, .next: return day.may("history") ? nil : closed
+            case .live, .diary, .today, .settings: return nil
+            }
+        case .refused(let why): return why.text
+        case .help, .unknown: return tr("Bu komut anlaşılamadı. Örneklere bakıp yeniden deneyin.")
+        }
+    }
+
+    private func obey(_ next: Said) {
+        switch next.command {
+        case .entry(let entry):
+            day.add(entry, text: next.text)
+            if let read = day.heard?.read { Talk.shared.say(read) }
+        case .add(let kind): add(kind)
+        case .ask:
+            tab = .daily
+            if !day.signedOut { day.advising = true }
+        case .go(let place):
+            switch place {
+            case .live: tab = .live
+            case .report: tab = .report
+            case .care: tab = .care
+            case .settings: settings = true
+            case .diary: tab = .daily
+            case .today: tab = .daily; day.load("today")
+            case .previous: tab = .daily; day.step(-1)
+            case .next: tab = .daily; day.step(1)
+            case .tasks: tab = .care; tasks.open()
+            case .sharing: tab = .daily; sharing.open()
+            }
+        case .refused, .help, .unknown: break
+        }
+    }
+
     /// Kişiyle paylaşılan sekmeler.
     private var shown: [Tab] {
         // Davetli kişinin izinleri sunucuya ulaşılınca öğrenilir; telefondaki kart o zamana kadar da açılabilsin.
@@ -182,7 +275,7 @@ private struct RootView: View {
         return [.live, .daily] + (day.seesReport ? [.report] : []) + (care ? [.care] : [])
     }
 
-    private var sheetOpen: Bool { adding || day.connecting || day.draft != nil || care.form != nil || tasks.opened || sharing.opened }
+    private var sheetOpen: Bool { adding || listening || settings || day.advising || day.connecting || day.draft != nil || care.form != nil || tasks.opened || sharing.opened }
 
     /// Yeni veri gelince, kaydetme açılınca, günlüğe girilince veya uygulama öne gelince aktarım yeniden başlar.
     private struct ExportKey: Equatable {
@@ -229,6 +322,7 @@ private struct TabBar: View {
     let shown: [RootView.Tab]
     /// Kayıt ekleyemeyen kişide nil; düğme görünmez.
     let add: (() -> Void)?
+    @Environment(\.bigButtons) private var big
 
     var body: some View {
         HStack(spacing: 0) {
@@ -239,7 +333,7 @@ private struct TabBar: View {
                     Image(systemName: "plus")
                         .font(.system(size: 24, weight: .semibold))
                         .foregroundStyle(Palette.onAccent)
-                        .frame(width: 58, height: 58)
+                        .frame(width: big ? 70 : 58, height: big ? 70 : 58)
                         .background(Palette.accent, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 }
                 .buttonStyle(.plain)
@@ -266,7 +360,8 @@ private struct TabBar: View {
                 Text(title).type(TypeStyle(size: 12, weight: .semibold, maxScale: 1.6))
             }
             .foregroundStyle(on ? Palette.accent : Palette.textMuted)
-            .frame(maxWidth: .infinity, minHeight: 52)
+            .frame(maxWidth: .infinity)
+            .tall(52)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

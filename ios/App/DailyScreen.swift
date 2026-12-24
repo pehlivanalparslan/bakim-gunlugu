@@ -9,7 +9,6 @@ struct DailyScreen: View {
     /// Ayrıntı ekranı kapanınca düzeltme formu açılır; iki ekran üst üste açılamaz.
     @State private var editing: CareEvent?
     @Environment(\.scenePhase) private var scenePhase
-    @State private var advising = false
     @State private var sensorOpen = false
     @State private var basalOpen = false
 
@@ -50,7 +49,7 @@ struct DailyScreen: View {
             }
         }
         .sheet(isPresented: Binding { sharing.opened } set: { if !$0 { sharing.leave() } }) { SharingSheet(model: sharing) }
-        .sheet(isPresented: $advising, onDismiss: { if !model.signedOut { model.retry() } }) { NowScreen(day: model) }
+        .sheet(isPresented: Binding { model.advising } set: { model.advising = $0 }, onDismiss: { if !model.signedOut { model.retry() } }) { NowScreen(day: model) }
     }
 
     private func failed(_ message: String) -> some View {
@@ -113,7 +112,7 @@ struct DailyScreen: View {
                 if let overview = view.overview { OverviewCard(overview: overview) }
                 if view.shares("glucose") { DayChart(view: view).card().id(view.day) }
                 if view.day == view.today, model.may("dose") {
-                    Button(tr("Şimdi ne yapmalı?")) { advising = true }.buttonStyle(SecondaryButtonStyle())
+                    Button(tr("Şimdi ne yapmalı?")) { model.advising = true }.buttonStyle(SecondaryButtonStyle())
                 }
                 if view.shares("insulin") { InsulinTotal(view: view) { open = $0 }.card() }
                 records(view).padding(.top, 16)
@@ -208,6 +207,7 @@ struct DailyScreen: View {
                     .padding(.horizontal, 12)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .background(on ? Palette.text : Palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .outlined(14)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

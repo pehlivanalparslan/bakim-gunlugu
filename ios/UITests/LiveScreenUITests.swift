@@ -63,12 +63,16 @@ final class LiveScreenUITests: XCTestCase {
     /// Dil uygulama açıkken değişir ve bir sonraki açılışta korunur. Sonunda Türkçeye dönülür ki öteki testler etkilenmesin.
     func testDilSecimi() {
         addTeardownBlock { @MainActor in
-            let turkish = XCUIApplication().buttons["Türkçe"]
-            for _ in 0..<5 where turkish.exists && !turkish.isHittable { XCUIApplication().swipeUp(velocity: .slow) }
-            if turkish.exists { turkish.tap() }
+            let app = XCUIApplication()
+            if app.buttons["Settings"].exists { app.buttons["Settings"].tap() }
+            if app.buttons["Türkçe"].waitForExistence(timeout: 5) { app.buttons["Türkçe"].tap() }
         }
         app.buttons["Canlı"].tap()
+        tap(app.buttons["Ayarlar"])
         tap(app.buttons["English"])
+        XCTAssertTrue(app.staticTexts["Accessibility"].waitForExistence(timeout: 15))
+        screenshot("ingilizce-ayarlar")
+        app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Live glucose"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.buttons["Diary"].exists)
         screenshot("ingilizce")
@@ -76,7 +80,10 @@ final class LiveScreenUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["Care"].waitForExistence(timeout: 30))
         app.buttons["Live"].tap()
+        tap(app.buttons["Settings"])
         tap(app.buttons["Türkçe"])
+        XCTAssertTrue(app.buttons["Kapat"].firstMatch.waitForExistence(timeout: 15))
+        app.buttons["Kapat"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Canlı şeker"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.buttons["Günlük"].exists)
     }

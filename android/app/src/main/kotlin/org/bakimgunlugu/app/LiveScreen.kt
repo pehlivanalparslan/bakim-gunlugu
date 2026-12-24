@@ -78,7 +78,6 @@ fun LiveScreen(model: LiveViewModel, export: GlucoseExport) {
                     Heading(tr("Sensör bağlı değil"), style = Type.question)
                     Text(tr("Şeker değerini burada görmek için verinin geleceği kaynağı seçip bağlanın."), Modifier.padding(bottom = 12.dp))
                     MainButton(tr("Kaynak seç"), onClick = model::openSignIn)
-                    LanguageSetting()
                 }
             }
         }
@@ -128,7 +127,6 @@ private fun Live(model: LiveViewModel, login: SourceLogin, export: GlucoseExport
             LinkCard(listOfNotNull(login.vendor.title, login.person).joinToString(" · "), tr("Kaynağı değiştir veya bağlantıyı kes"), model::openSignIn)
             Small(tr("Sensörün kendi alarmının yerine geçmez. Sensörün kendi uygulamasını ve takip uygulamasını açık tutun; tedavi kararı için oradaki değere bakın."),
                 Modifier.padding(horizontal = 4.dp))
-            LanguageSetting()
         }
     }
 }
@@ -307,7 +305,7 @@ private fun SourceSignIn(model: LiveViewModel, modifier: Modifier) {
 
 @Composable
 private fun VendorList(selected: Vendor, enabled: Boolean, onSelect: (Vendor) -> Unit) =
-    Column(Modifier.fillMaxWidth().clip(CardShape).background(Tint.surface).selectableGroup()) {
+    Column(Modifier.fillMaxWidth().clip(CardShape).background(Tint.surface).outlined(CardShape).selectableGroup()) {
         Vendor.entries.forEachIndexed { i, vendor ->
             val on = vendor == selected
             if (i > 0) HorizontalDivider(color = Tint.line)

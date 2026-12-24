@@ -4,6 +4,10 @@ import { Icon } from './Icon';
 import { useMay } from './me';
 import { MealEstimate } from './MealEstimate';
 import type { Total } from './meal';
+import { speak } from './speech';
+import { understand, type SpokenEntry } from './voice';
+import { Dictate } from './VoiceSheet';
+import { readBack, refusal, spokenTime } from './voiceText';
 import { When } from './When';
 import { formatNumber, formatTime, parseNumber, turkeyDay } from './format';
 import { tr } from './i18n';
@@ -12,8 +16,8 @@ const MEAL_TIMES = () => [tr('Kahvaltı'), tr('Öğle yemeği'), tr('Akşam yeme
 const TYPES = (): [EntryType, string][] => [['meal', tr('Öğün')], ['fingerstick', tr('Şeker')], ['insulin', tr('İnsülin')]];
 
 /** Yeni kayıt ekleme veya kullanıcının kendi girdiği kaydı düzeltme ve silme. */
-export function EntryForm({ personal, event, type: chosen, day, today: viewToday, now: viewNow, onClose, onSaved, onDeleted }: {
-  personal: boolean; event?: CareEvent; type?: EntryType; day: string; today: string; now: string;
+export function EntryForm({ personal, event, type: chosen, spoken, day, today: viewToday, now: viewNow, onClose, onSaved, onDeleted }: {
+  personal: boolean; event?: CareEvent; type?: EntryType; spoken?: { entry: SpokenEntry; text: string }; day: string; today: string; now: string;
   onClose: () => void; onSaved: (id: string, day: string) => void; onDeleted: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -39,6 +43,8 @@ export function EntryForm({ personal, event, type: chosen, day, today: viewToday
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string>();
+  /** Söylenen söz ve ondan anlaşılan; elle bir şey değişince kalkar. */
+  const [heard, setHeard] = useState<{ text: string; read: string }>();
 
   useEffect(() => {
     const dialog = ref.current!;
@@ -53,6 +59,33 @@ export function EntryForm({ personal, event, type: chosen, day, today: viewToday
     fetchFrequentMeals(abort.signal).then((list) => { if (!abort.signal.aborted) setFrequent(list); }, () => {});
     return () => abort.abort();
   }, [suggests]);
+
+  /** Söylenenle formu doldurur. Emin olunmayan alan boş kalır; kaydı kişi ekranda onaylar. */
+  const fill = (entry: SpokenEntry, text: string) => {
+    if (!types.some(([key]) => key === entry.type)) return setError(tr('Bu kayıt türünü ekleme izniniz yok.'));
+    const at = spokenTime(entry, now);
+    const amount = entry.amount === undefined ? '' : formatNumber(entry.amount);
+    const read = readBack(entry, now);
+    setType(entry.type);
+    setDate(at.date);
+    setTime(at.time);
+    setMealName(entry.name ?? '');
+    setCarbs(entry.type === 'meal' ? amount : '');
+    setGlucose(entry.type === 'fingerstick' ? amount : '');
+    setUnits(entry.type === 'insulin' ? amount : '');
+    setEstimated(undefined);
+    setEstimating(false);
+    setError(undefined);
+    setHeard({ text, read });
+    speak(read);
+  };
+  useEffect(() => { if (spoken) fill(spoken.entry, spoken.text); }, []);
+  const dictated = (text: string) => {
+    const command = understand(text);
+    if (command.kind === 'entry') return fill(command, text);
+    setHeard(undefined);
+    setError(command.kind === 'refused' ? refusal(command) : tr('"{0}" kayıt olarak anlaşılamadı.', text));
+  };
 
   const run = (action: Promise<unknown>, done: () => void) => {
     setBusy(true);
@@ -90,11 +123,18 @@ export function EntryForm({ personal, event, type: chosen, day, today: viewToday
         <h2 id="entry-title">{event ? tr('Kaydı düzelt') : tr('Kayıt ekle')}</h2>
       </div>
       {!personal && <p className="banner">{tr('Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.')}</p>}
-      <form onSubmit={submit}>
+      {heard && (
+        <div role="status" className="banner heard-note">
+          <p>{tr('Söylenen: "{0}"', heard.text)}</p>
+          <p><strong>{heard.read}</strong></p>
+        </div>
+      )}
+      {!event && <Dictate label={tr('Sesle doldur')} onText={dictated} />}
+      <form onSubmit={submit} onChange={() => setHeard(undefined)}>
         {!event && (
           <div className="segments" role="group" aria-label={tr('Eklenecek kayıt')}>
             {types.map(([key, label]) => (
-              <button key={key} type="button" aria-pressed={type === key} onClick={() => { setType(key); setError(undefined); }}>
+              <button key={key} type="button" aria-pressed={type === key} onClick={() => { setType(key); setError(undefined); setHeard(undefined); }}>
                 {label}
               </button>
             ))}

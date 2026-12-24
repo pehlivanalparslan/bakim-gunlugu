@@ -389,20 +389,20 @@ private fun RecordForm(model: CareViewModel, view: CareView, draft: CareDraft, m
             }
             CareKind.NOTE, CareKind.QUESTION -> {
                 val note = draft.kind == CareKind.NOTE
-                Field(if (note) tr("Bugün beni zorlayan neydi?") else tr("Ne sormak istiyorsunuz?"), draft.text, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { set(draft.copy(text = it.take(500))) }
+                NoteField(if (note) tr("Bugün beni zorlayan neydi?") else tr("Ne sormak istiyorsunuz?"), draft.text, enabled, 500) { set(draft.copy(text = it)) }
                 Tick(tr("Randevu özetine ekle"), draft.share, enabled) { set(draft.copy(share = it)) }
                 Small(tr("{0} Uygulama hiçbir yere göndermez.", (if (note) tr("Seçmezseniz not özete girmez.") else tr("Özete en çok 3 soru girer."))))
             }
             CareKind.MEDICINE -> {
                 Field(tr("İlacın adı"), draft.name, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { set(draft.copy(name = it.take(100))) }
                 if (view.medicineNames.isNotEmpty()) Chips(view.medicineNames, { it == draft.name }, { it }, enabled) { set(draft.copy(name = it)) }
-                Field(tr("Not (isteğe bağlı)"), draft.text, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { set(draft.copy(text = it.take(500))) }
+                NoteField(tr("Not (isteğe bağlı)"), draft.text, enabled, 500) { set(draft.copy(text = it)) }
                 Small(tr("İnsülini buraya değil İnsülin kaydına yazın; buradaki kayıt doz hesabına katılmaz."))
             }
             CareKind.HYPO -> {
                 Notice { NoticeText(tr("Şeker şu an düşükse kaydı sonraya bırakın, önce düşüğü düzeltin.")) }
                 Tick(tr("Bilinç kaybı veya nöbet oldu ya da başkasının yardımı gerekti"), draft.severe, enabled) { set(draft.copy(severe = it)) }
-                Field(tr("Belirtiler ve yapılanlar (isteğe bağlı)"), draft.text, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { set(draft.copy(text = it.take(500))) }
+                NoteField(tr("Belirtiler ve yapılanlar (isteğe bağlı)"), draft.text, enabled, 500) { set(draft.copy(text = it)) }
                 Small(tr("Ölçtüğünüz değeri ayrıca Şeker kaydı olarak ekleyin."))
             }
             CareKind.TRIP -> {
@@ -428,7 +428,7 @@ private fun RecordForm(model: CareViewModel, view: CareView, draft: CareDraft, m
 private fun CardForm(model: CareViewModel, card: CardDraft, modifier: Modifier) {
     val enabled = !model.busy
     @Composable
-    fun text(label: String, value: String, onChange: (String) -> Unit) = Field(label, value, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { onChange(it.take(500)) }
+    fun text(label: String, value: String, onChange: (String) -> Unit) = NoteField(label, value, enabled, 500, onChange)
     BackHandler(onBack = model::close)
     FormPage(modifier, tr("Acil durum kartı"), enabled, model::close, actions = {
         Problem(model.message)

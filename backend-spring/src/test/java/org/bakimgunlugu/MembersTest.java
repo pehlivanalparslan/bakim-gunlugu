@@ -9,6 +9,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -49,7 +51,11 @@ class MembersTest {
     void eachPersonSeesOnlyWhatIsShared() {
         try (var server = new PersonalServer(folder)) {
             var owner = server.owner();
-            var now = CareRules.iso(Instant.now().minusSeconds(60));
+            // Gece yarısından hemen sonra bir dakika öncesi dün olurdu; kayıt bugünde kalmalı.
+            var zone = ZoneId.of("Europe/Istanbul");
+            var midnight = LocalDate.now(zone).atStartOfDay(zone).toInstant();
+            var minuteAgo = Instant.now().minusSeconds(60);
+            var now = CareRules.iso(minuteAgo.isBefore(midnight) ? midnight : minuteAgo);
             var insulin = UUID.randomUUID();
             owner.ok("PUT", "entries/" + insulin, "{\"type\":\"insulin\",\"effectiveAt\":\"" + now + "\",\"units\":4}");
             owner.ok("PUT", "entries/" + UUID.randomUUID(), "{\"type\":\"fingerstick\",\"effectiveAt\":\"" + now + "\",\"glucoseMgDl\":111}");

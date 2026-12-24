@@ -76,7 +76,7 @@ private fun <T> LazyListScope.section(title: String, rows: List<T>, row: @Compos
     item { Heading(title, Modifier.padding(bottom = 10.dp), Type.section) }
     if (rows.isEmpty()) item { Small(tr("Kayıt yok")) }
     itemsIndexed(rows) { i, it ->
-        Column(Modifier.fillMaxWidth().clip(rowShape(i, rows.size)).background(Tint.surface)) {
+        Column(Modifier.fillMaxWidth().clip(rowShape(i, rows.size)).background(Tint.surface).outlined(rowShape(i, rows.size))) {
             if (i > 0) HorizontalDivider(color = Tint.line)
             Column(Modifier.padding(16.dp, 12.dp)) { row(it) }
         }

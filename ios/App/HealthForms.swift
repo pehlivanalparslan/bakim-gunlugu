@@ -254,6 +254,7 @@ private struct TextRow: View {
                 .submitLabel(.done)
                 .focused($focused)
         }
+        if limit == 500 { DictateNote(text: $text, limit: limit) }
     }
 }
 

@@ -174,4 +174,49 @@ final class DailyScreenUITests: XCTestCase {
         XCTAssertTrue(element(containing: "22 Aralık 2026, Salı").waitForExistence(timeout: 15))
         reveal(element(containing: "30,3 ünite"))
     }
+
+    private func command(_ text: String) {
+        app.buttons["Sesli komut"].tap()
+        let field = app.textFields["Söylenen veya yazılan komut"]
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        field.tap()
+        field.typeText(text)
+        app.buttons["Uygula"].tap()
+    }
+
+    func testSesliKomutVeErisilebilirlik() {
+        // Mikrofon kapalıdır, seçimler saklanmaz.
+        app.terminate()
+        app.launchEnvironment["VOICE_TEST"] = "1"
+        app.launch()
+        XCTAssertTrue(element(containing: "Bugün, 23 Aralık 2026").waitForExistence(timeout: 90))
+
+        // Komut formu doldurur, kaydetmez.
+        command("20 dakika önce 4 ünite insülin yaptım")
+        XCTAssertTrue(element(containing: "Henüz kaydedilmedi").waitForExistence(timeout: 15))
+        XCTAssertEqual(app.textFields["Verilen doz (ünite)"].value as? String, "4")
+        screenshot("ses-form")
+        app.buttons["Vazgeç"].tap()
+        XCTAssertTrue(app.buttons["Vazgeç"].waitForNonExistence(timeout: 15))
+
+        command("şekerim kaç")
+        XCTAssertTrue(element(containing: "Son şeker 176 mg/dL, sensör, saat 13:55").waitForExistence(timeout: 15))
+        screenshot("sesli-komut")
+        app.buttons["Kapat"].tap()
+        XCTAssertTrue(app.buttons["Kapat"].waitForNonExistence(timeout: 15))
+
+        command("ayarları aç")
+        XCTAssertTrue(app.buttons["Daha büyük"].waitForExistence(timeout: 15))
+        for name in ["Yüksek karşıtlık", "Büyük düğmeler"] {
+            let toggle = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+            XCTAssertEqual(toggle.value as? String, "1")
+        }
+        screenshot("erisilebilirlik")
+        app.buttons["Büyük"].tap()
+        app.buttons["Kapat"].tap()
+        XCTAssertTrue(app.buttons["Kapat"].waitForNonExistence(timeout: 15))
+        XCTAssertGreaterThan(app.buttons["Önceki gün"].frame.height, 50)
+        screenshot("yuksek-karsitlik")
+    }
 }

@@ -105,7 +105,7 @@ internal object HealthConnect {
 class HealthPrivacyActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(newBase)
-        applyOverrideConfiguration(AppLanguage.configuration())
+        applyOverrideConfiguration(AppLanguage.configuration(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

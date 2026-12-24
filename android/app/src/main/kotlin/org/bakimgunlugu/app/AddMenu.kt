@@ -71,7 +71,7 @@ internal fun AddChoices(choices: List<Adding>, onPick: (Adding) -> Unit) {
         if (main.isNotEmpty()) FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
             main.forEach {
                 Column(
-                    Modifier.weight(1f).clip(CardShape).background(Tint.surface).clickable(role = Role.Button) { onPick(it) }.heightIn(min = 96.dp).padding(12.dp),
+                    Modifier.weight(1f).clip(CardShape).background(Tint.surface).outlined(CardShape).clickable(role = Role.Button) { onPick(it) }.heightIn(min = 96.dp).padding(12.dp),
                     Arrangement.spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
                 ) {
                     KindIcon(it)
@@ -82,7 +82,7 @@ internal fun AddChoices(choices: List<Adding>, onPick: (Adding) -> Unit) {
         if (other.isNotEmpty()) FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp), maxItemsInEachRow = if (largeText()) 1 else 2) {
             other.forEach {
                 Row(
-                    Modifier.weight(1f).clip(ControlShape).background(Tint.surface).clickable(role = Role.Button) { onPick(it) }.fillMaxRowHeight().heightIn(min = 60.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                    Modifier.weight(1f).clip(ControlShape).background(Tint.surface).outlined(ControlShape).clickable(role = Role.Button) { onPick(it) }.fillMaxRowHeight().heightIn(min = 60.dp).padding(horizontal = 12.dp, vertical = 8.dp),
                     Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
                 ) {
                     KindIcon(it)

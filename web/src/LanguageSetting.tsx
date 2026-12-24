@@ -6,7 +6,7 @@ export function LanguageSetting() {
   const [failed, setFailed] = useState(false);
   const choose = (code: string) => { setFailed(false); setLanguage(code).catch(() => setFailed(true)); };
   return (
-    <fieldset>
+    <fieldset className="panel settings">
       <legend>{tr('Dil')}{language() !== 'en' && ' · Language'}</legend>
       {choices.map((choice) => (
         <label key={choice.code} className="check" lang={choice.code}>

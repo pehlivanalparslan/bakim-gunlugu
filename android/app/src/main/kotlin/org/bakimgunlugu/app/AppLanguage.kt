@@ -46,9 +46,9 @@ object AppLanguage {
         code = Language.code
     }
 
-    /** Tarih seçici gibi Android'in kendi pencereleri de seçilen dilde olsun. Türkiye bölgesi 24 saati ve pazartesiyi korur. */
-    fun configuration() = Configuration().apply {
-        fontScale = 0f
+    /** Kişinin yazı boyutu seçimi de buradan geçer; etkinliğin yapılandırması yalnız bir kez değiştirilebilir.
+     * Tarih seçici gibi Android'in kendi pencereleri de seçilen dilde olsun. Türkiye bölgesi 24 saati ve pazartesiyi korur. */
+    fun configuration(base: Context) = (Ease.configuration(base) ?: Configuration().apply { fontScale = 0f }).apply {
         setLocale(Locale.Builder().setLanguage(Language.code).setRegion("TR").build())
     }
 }

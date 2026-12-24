@@ -43,7 +43,6 @@ struct LiveScreen: View {
                 Text(tr("Şeker değerini burada görmek için verinin geleceği kaynağı seçip bağlanın."))
                     .type(.body).foregroundStyle(Palette.textMuted)
                 Button(tr("Kaynak seç")) { showSignIn = true }.buttonStyle(PrimaryButtonStyle()).padding(.top, 8)
-                LanguageSetting().padding(.top, 20)
             }
             .padding(.horizontal, 20)
             .padding(.top, 20)
@@ -75,7 +74,6 @@ struct LiveScreen: View {
                     }
                     saving(login)
                     source(login)
-                    LanguageSetting()
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 20)
@@ -178,6 +176,7 @@ struct LiveScreen: View {
             .padding(.horizontal, 16)
             .frame(minHeight: 68)
             .background(Palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .outlined(18)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

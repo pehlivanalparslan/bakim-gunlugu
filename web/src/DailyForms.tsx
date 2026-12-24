@@ -4,6 +4,7 @@ import type { FormProps } from './CareForms';
 import { Remove, useRun } from './careParts';
 import { newId } from './EntryForm';
 import { tr } from './i18n';
+import { append, Dictate } from './VoiceSheet';
 
 /** Günün zorluğu veya doktora sorulacak soru. Seçilmedikçe randevu özetine girmez; puanlanmaz. */
 export function TextForm({ kind, record, view, personal, onDone }: FormProps & { kind: 'note' | 'question'; record?: CareRecord }) {
@@ -20,6 +21,7 @@ export function TextForm({ kind, record, view, personal, onDone }: FormProps & {
     <>
       <form onSubmit={submit}>
         <label>{kind === 'note' ? tr('Bugün beni zorlayan neydi?') : tr('Ne sormak istiyorsunuz?')}<textarea rows={4} maxLength={500} required value={text} onChange={(e) => setText(e.target.value)} /></label>
+        <Dictate onText={(said) => setText((old) => append(old, said, 500))} />
         <label className="tick"><input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />{tr('Randevu özetine ekle')}</label>
         <p className="meta">{tr('{0} Uygulama hiçbir yere göndermez.', kind === 'note' ? tr('Seçmezseniz not özete girmez.') : tr('Özete en çok 3 soru girer.'))}</p>
         {error && <p role="alert" className="banner">{error}</p>}

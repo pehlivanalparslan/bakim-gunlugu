@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { fetchDay, fetchSession, setSeparate, SignedOut, signOut, type CareEvent, type DayView, type EntryType, type Session } from './api';
 import { addDays, describe, detailFields, formatAge, formatDateTime, formatDay, formatNumber, formatTime, formatUnits, gapText, glucoseText, isGlucose, itemRow, separateChoice, toItems, turkeyDay, type Filter, type Item } from './format';
-import { AddMenu } from './AddMenu';
+import { AddMenu, useAddable } from './AddMenu';
 import { Care } from './Care';
 import { DayOverview } from './DayOverview';
 import { EntryForm } from './EntryForm';
@@ -10,12 +10,14 @@ import { Icon, type IconName } from './Icon';
 import { may, MeContext, useMay, type Me } from './me';
 import { NowDialog } from './Now';
 import { ReportView } from './Report';
+import { Settings } from './Settings';
 import { Sharing } from './Sharing';
 import { SignIn } from './SignIn';
 import { Tasks } from './Tasks';
 import { useAutoRefresh } from './useAutoRefresh';
 import { language, onLanguageChange, tr } from './i18n';
-import { LanguageSetting } from './LanguageSetting';
+import type { Addable, Command, SpokenEntry } from './voice';
+import { VoiceSheet, type Spoken } from './VoiceSheet';
 
 
 const FILTERS = (): [Filter, string][] => [['all', tr('Tümü')], ['glucose', tr('Şeker')], ['meal', tr('Öğün')], ['insulin', tr('İnsülin')]];
@@ -41,6 +43,7 @@ export function App() {
   if (session && session !== 'error' && session.signedIn) return <MeContext value={session.me}><Sections personal={session.personal} me={session.me} onSignedOut={check} /></MeContext>;
   return (
     <main className="signin">
+      <div className="tools"><SettingsButton /></div>
       <h1>{tr('Bakım Günlüğü')}</h1>
       {!session && <p role="status">{tr('Yükleniyor…')}</p>}
       {session === 'error' && (
@@ -49,8 +52,17 @@ export function App() {
         </div>
       )}
       {session && session !== 'error' && <SignIn accountExists={session.accountExists} onSignedIn={check} />}
-      <LanguageSetting />
     </main>
+  );
+}
+
+function SettingsButton() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="with-icon" onClick={() => setOpen(true)}><Icon name="settings" />{tr('Ayarlar')}</button>
+      {open && <Settings onClose={() => setOpen(false)} />}
+    </>
   );
 }
 
@@ -72,8 +84,36 @@ function Sections({ personal, me, onSignedOut }: { personal: boolean; me?: Me; o
   const [chosen, setSection] = useState<Section>('diary');
   // İzin daraldıysa kişi göremediği bölümde kalmaz.
   const section = shown.some(([key]) => key === chosen) ? chosen : shown[0]?.[0];
+  const [listening, setListening] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const [spoken, setSpoken] = useState<Spoken>();
+  const addable = useAddable();
+  const allowed = useMay();
+
+  /** Komutu yerine getirir; getiremiyorsa nedenini döndürür. */
+  const obey = (next: Spoken): string | undefined => {
+    const { command } = next;
+    const place = placeOf(command);
+    if (command.kind === 'add' && !addable(command.what)) return tr('Bu kayıt türünü ekleme izniniz yok.');
+    if (command.kind === 'entry' && !allowed('write', NEEDS[command.type])) return tr('Bu kayıt türünü ekleme izniniz yok.');
+    if (command.kind === 'ask' && !allowed('dose')) return tr('"Şimdi ne yapmalı?" sizinle paylaşılmadı.');
+    if (place === 'settings') setSettings(true);
+    else if (!shown.some(([key]) => key === place)) return tr('Bu bölüm sizinle paylaşılmadı.');
+    else {
+      setSection(place);
+      setSpoken(place === 'diary' ? next : undefined);
+    }
+    setListening(false);
+  };
   return (
     <>
+      <a className="skip" href="#icerik">{tr('İçeriğe geç')}</a>
+      <div className="tools">
+        <button className="with-icon" onClick={() => setListening(true)}><Icon name="mic" />{tr('Sesli komut')}</button>
+        <button className="with-icon" onClick={() => setSettings(true)}><Icon name="settings" />{tr('Ayarlar')}</button>
+      </div>
+      {listening && <VoiceSheet onCommand={obey} onClose={() => setListening(false)} />}
+      {settings && <Settings onClose={() => setSettings(false)} />}
       <nav className="sections" aria-label={tr('Bölümler')}>
         <div className="segments">
           {shown.map(([key, label]) => (
@@ -81,27 +121,41 @@ function Sections({ personal, me, onSignedOut }: { personal: boolean; me?: Me; o
           ))}
         </div>
       </nav>
+      <div id="icerik" tabIndex={-1} />
       {me && !me.owner && <p className="meta context">{tr('{0} olarak girdiniz. Erişiminiz {1} zamanına kadar.', me.name, formatDateTime(me.until!))}</p>}
       {!section ? <main><p>{tr('Sizinle henüz bir bölüm paylaşılmadı.')}</p><button onClick={() => signOut().then(onSignedOut, () => {})}>{tr('Çıkış yap')}</button></main>
         : section === 'tasks' ? <Tasks personal={personal} onSignedOut={onSignedOut} />
         : section === 'sharing' ? <Sharing me={me} onSignedOut={onSignedOut} />
-        : section === 'care' ? <Care personal={personal} onSignedOut={onSignedOut} /> : <Diary tab={section} personal={personal} onSignedOut={onSignedOut} />}
-      <footer className="language"><LanguageSetting /></footer>
+        : section === 'care' ? <Care personal={personal} onSignedOut={onSignedOut} /> : <Diary tab={section} personal={personal} onSignedOut={onSignedOut} spoken={spoken} onSpokenTaken={() => setSpoken(undefined)} />}
     </>
   );
 }
 
-export function Diary({ tab = 'diary', personal = false, onSignedOut = () => {} }: { tab?: 'diary' | 'report'; personal?: boolean; onSignedOut?: () => void }) {
+const NEEDS = { meal: 'meals', fingerstick: 'glucose', insulin: 'insulin' } as const;
+
+/** Komutun açtığı yer. Web'de canlı ekran yoktur; son şeker günlüktedir. */
+function placeOf(command: Command): Section | 'settings' {
+  if (command.kind !== 'go') return 'diary';
+  switch (command.to) {
+    case 'live': case 'today': case 'previous': case 'next': return 'diary';
+    default: return command.to;
+  }
+}
+
+export function Diary({ tab = 'diary', personal = false, onSignedOut = () => {}, spoken, onSpokenTaken = () => {} }: {
+  tab?: 'diary' | 'report'; personal?: boolean; onSignedOut?: () => void; spoken?: Spoken; onSpokenTaken?: () => void;
+}) {
   const [requested, setRequested] = useState('today');
   const [result, setResult] = useState<{ requested: string; view?: DayView; error?: boolean }>();
   const [attempt, setAttempt] = useState(0);
   const [filter, setFilter] = useState<Filter>('all');
   const [open, setOpen] = useState<Item>();
-  const [form, setForm] = useState<{ event?: CareEvent; type?: EntryType }>();
-  const [adding, setAdding] = useState(false);
+  const [form, setForm] = useState<{ event?: CareEvent; type?: EntryType; spoken?: { entry: SpokenEntry; text: string } }>();
+  const [adding, setAdding] = useState<boolean | Addable>(false);
   const [asking, setAsking] = useState(false);
   const [notice, setNotice] = useState<{ savedId?: string; text?: string }>();
 
+  const allowed = useMay();
   const [leaveFailed, setLeaveFailed] = useState(false);
   // Geri çağrı her çizimde değişse de gün yeniden yüklenmesin.
   const signedOut = useRef(onSignedOut);
@@ -123,13 +177,33 @@ export function Diary({ tab = 'diary', personal = false, onSignedOut = () => {} 
     return () => abort.abort();
   }, [requested, attempt]);
 
-  useAutoRefresh(personal, !!open || !!form || adding || asking, () => load.current(), onSignedOut);
+  useAutoRefresh(personal, !!open || !!form || !!adding || asking, () => load.current(), onSignedOut);
 
   // Yalnız istenen güne ait yanıt gösterilir; başka günün verisi yeni tarih altında görünmez.
   const current = result?.requested === requested ? result : undefined;
 
   const go = (day: string) => { setNotice(undefined); setRequested(day); };
   const reload = () => setAttempt((n) => n + 1);
+
+  // Sesli komut gün yüklenince uygulanır; yüklenemezse sonradan beklenmedik anda açılmasın diye bırakılır.
+  useEffect(() => {
+    if (!spoken || !current) return;
+    const { command, text } = spoken;
+    const { view } = current;
+    if (view && command.kind !== 'go' && view.day !== view.today) return go('today');
+    onSpokenTaken();
+    if (!view) return;
+    if (command.kind === 'go') {
+      if (command.to === 'today') go('today');
+      if (command.to === 'previous' && allowed('history')) go(addDays(view.day, -1));
+      if (command.to === 'next' && view.day !== view.today) go(addDays(view.day, 1) === view.today ? 'today' : addDays(view.day, 1));
+      return;
+    }
+    setNotice(undefined);
+    if (command.kind === 'entry') setForm({ spoken: { entry: command, text } });
+    if (command.kind === 'add') setAdding(command.what);
+    if (command.kind === 'ask') setAsking(true);
+  }, [spoken, current]);
 
   return (
     <main className={personal ? 'diary personal' : 'diary'}>
@@ -160,11 +234,11 @@ export function Diary({ tab = 'diary', personal = false, onSignedOut = () => {} 
       )}
       {asking && <NowDialog personal={personal} onClose={() => { setAsking(false); reload(); }} />}
       {adding && (
-        <AddMenu personal={personal} onClose={() => { setAdding(false); reload(); }} onEntry={(type) => { setAdding(false); setForm({ type }); }}
+        <AddMenu personal={personal} start={adding === true ? undefined : adding} onClose={() => { setAdding(false); reload(); }} onEntry={(type) => { setAdding(false); setForm({ type }); }}
           onDone={(text) => { setAdding(false); setNotice({ text }); reload(); }} />
       )}
       {form && current?.view && (
-        <EntryForm personal={personal} event={form.event} type={form.type} day={current.view.day} today={current.view.today} now={current.view.now}
+        <EntryForm personal={personal} event={form.event} type={form.type} spoken={form.spoken} day={current.view.day} today={current.view.today} now={current.view.now}
           onClose={() => setForm(undefined)}
           onSaved={(savedId, day) => {
             setForm(undefined);

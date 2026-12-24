@@ -97,7 +97,17 @@ final class DiaryUITests: XCTestCase {
             ready = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: focused, object: field)], timeout: 12) == .completed
         }
         if !ready { screenshot("odaklanmadi") }
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20) + text)
+        let clear = String(repeating: XCUIKeyboardKey.delete.rawValue, count: max(20, text.count))
+        field.typeText(clear + text)
+        // Yavaş Mac'te son harfler alana geç ulaşır; beklenmezse sonraki dokunuş yazıyı yarıda keser. Gizli alan okunamaz.
+        // Eksik kalan yazı yeniden yazılmaz: alan gerçekten harf kaybediyorsa test düşmeli.
+        if field.elementType != .secureTextField {
+            let written = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", text), object: field)
+            if XCTWaiter().wait(for: [written], timeout: 60) != .completed {
+                screenshot("eksik-yazi")
+                XCTFail("Yazı eksik: \(String(describing: field.value)), beklenen \(text)", file: file, line: line)
+            }
+        }
     }
 
     private func screenshot(_ name: String) {

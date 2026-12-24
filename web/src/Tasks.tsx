@@ -7,6 +7,7 @@ import { Icon } from './Icon';
 import { actOnTask, createTask, fetchTasks, readTask, type ActionInput, type Task, type TaskInput, type TaskKind, type TasksView } from './shareApi';
 import { useAutoRefresh } from './useAutoRefresh';
 import { tr } from './i18n';
+import { append, Dictate } from './VoiceSheet';
 
 const KINDS = (): [TaskKind, string][] => [['insulin', tr('İnsülin')], ['glucose', tr('Şeker')], ['meal', tr('Öğün')], ['other', tr('Diğer')]];
 const OUTCOMES = () => ([['done', tr('Yapıldı')], ['partial', tr('Kısmen')], ['notDone', tr('Yapılmadı')]] as const);
@@ -165,6 +166,7 @@ function NewTask({ view, personal, onClose, onDone }: { view: TasksView; persona
           <label>{tr('Saat (isteğe bağlı)')}<input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
         </div>
         <label>{tr('Not (isteğe bağlı)')}<textarea value={note} maxLength={300} rows={3} onChange={(e) => setNote(e.target.value)} /></label>
+        <Dictate onText={(said) => setNote((old) => append(old, said, 300))} />
         <fieldset>
           <legend>{tr('Kim görecek?')}</legend>
           {view.people.map((p) => (
@@ -222,6 +224,7 @@ function Report({ task, now, onClose, onDone }: { task: Task; now: string; onClo
         )}
         {correcting && <label>{tr('Neden düzeltiyorsunuz?')}<input value={reason} required maxLength={300} onChange={(e) => setReason(e.target.value)} /></label>}
         <label>{tr('Not (isteğe bağlı)')}<textarea value={note} maxLength={300} rows={3} onChange={(e) => setNote(e.target.value)} /></label>
+        <Dictate onText={(said) => setNote((old) => append(old, said, 300))} />
         <p className="meta">{tr('Görecekler: {0}.', task.audience.join(', '))}{task.kind === 'insulin' && tr(' Bildirim insülin toplamını değiştirmez; toplama yalnız cihaz kaydı veya günlüğe eklenen doz girer.')}{correcting && tr(' İlk bildirim geçmişte kalır.')}</p>
         {error && <p role="alert" className="banner">{error}</p>}
         <button type="submit" className="primary" disabled={busy}>{tr('Bildir')}</button>
