@@ -255,7 +255,7 @@ private fun Overview(o: DayOverview) {
         }
     Panel {
         Heading("Günün özeti", style = Type.section)
-        FlowRow(Modifier.padding(top = 10.dp).fillMaxWidth(), Arrangement.spacedBy(16.dp), Arrangement.spacedBy(14.dp), maxItemsInEachRow = 2) {
+        FlowRow(Modifier.padding(top = 10.dp).fillMaxWidth(), Arrangement.spacedBy(16.dp), Arrangement.spacedBy(14.dp), maxItemsInEachRow = if (largeText()) 1 else 2) {
             o.readings?.let { count ->
                 Tile("Ortalama şeker", o.averageMgDl?.toString(), "mg/dL", "Ölçüm yok", "$count sensör ölçümü".takeIf { count > 0 })
                 Tile("En düşük – en yüksek", "${o.lowestMgDl}–${o.highestMgDl}".takeIf { count > 0 }, "mg/dL", "Ölçüm yok")

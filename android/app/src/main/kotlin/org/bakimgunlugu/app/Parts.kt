@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
@@ -67,6 +68,10 @@ internal fun Heading(text: String, modifier: Modifier = Modifier, style: TextSty
 @Composable
 internal fun Small(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier, color = Tint.muted, style = Type.secondary)
+
+/** Büyük yazıda iki sütun sığmaz. */
+@Composable
+internal fun largeText() = LocalDensity.current.fontScale >= 1.5f
 
 /** Beyaz (koyu temada koyu gri) kart. */
 @Composable

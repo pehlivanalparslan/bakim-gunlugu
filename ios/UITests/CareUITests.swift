@@ -54,6 +54,33 @@ final class CareUITests: XCTestCase {
         waitFor("Yapılacaklar")
     }
 
+    /// Günlük sekmesindeki "+" bakım ve sağlık formlarını da açar.
+    func testEklemeMenusu() {
+        app.buttons["Günlük"].tap()
+        waitFor("Günün özeti")
+        app.buttons["Kayıt ekle"].tap()
+        waitFor("Ne eklenecek?")
+        screenshot("ekle-menusu")
+        app.buttons["Düşük şeker belirtisi"].tap()
+        waitFor("önce düşüğü düzeltin")
+        tap(app.buttons["5 dakika geri"])
+        XCTAssertTrue(app.buttons["5 dakika ileri"].isEnabled)
+        screenshot("bakim-dusuk")
+        app.buttons["Vazgeç"].tap()
+        waitFor("Yapılacaklar")
+        app.buttons["Kayıt ekle"].tap()
+        tap(app.buttons["Tansiyon"])
+        waitFor("Büyük tansiyon")
+        app.buttons["Vazgeç"].tap()
+        waitFor("Yapılacaklar")
+        app.buttons["Kayıt ekle"].tap()
+        tap(app.buttons["Öğün"])
+        waitFor("Sık yenenler")
+        screenshot("sik-yenenler")
+        app.buttons["Vazgeç"].tap()
+        waitFor("Günün özeti")
+    }
+
     func testBelgeVeSaglikVerileri() {
         tap(app.buttons["Belge ekle"])
         waitFor("PDF veya dosya seç")

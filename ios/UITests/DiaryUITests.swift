@@ -103,6 +103,14 @@ final class DiaryUITests: XCTestCase {
         button?.tap()
     }
 
+    /// "+" menüsünden kayıt türü seçer.
+    private func add(_ kind: String, file: StaticString = #filePath, line: UInt = #line) {
+        app.buttons["Kayıt ekle"].tap()
+        waitFor("Ne eklenecek?", file: file, line: line)
+        tapInForm(kind, file: file, line: line)
+        XCTAssertTrue(app.buttons["Kaydet"].waitForExistence(timeout: 60), "Form açılmadı: \(kind)", file: file, line: line)
+    }
+
     private func row(containing text: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
@@ -239,8 +247,7 @@ final class DiaryUITests: XCTestCase {
 
     func testInsulinEklemeDuzeltmeVeSilme() throws {
         try connect()
-        app.buttons["Kayıt ekle"].tap()
-        tapInForm("İnsülin")
+        add("İnsülin")
         app.buttons["Kaydet"].tap()
         waitFor("Dozu sayı olarak yazın")
         write("2,5", in: app.textFields["Verilen doz (ünite)"])
@@ -266,7 +273,7 @@ final class DiaryUITests: XCTestCase {
     func testOgunCanliSekmesindenEklenir() throws {
         try connect()
         app.buttons["Canlı"].tap()
-        app.buttons["Kayıt ekle"].tap()
+        add("Öğün")
         write("22,5", in: app.textFields["Karbonhidrat (gram)"])
         write("Mercimek çorbası", in: app.textFields["Ne yendi?"])
         screenshot("kayit-formu")
@@ -279,7 +286,7 @@ final class DiaryUITests: XCTestCase {
     private func openEstimate() {
         app.buttons["Günlük"].tap()
         waitFor("Örnek veri")
-        app.buttons["Kayıt ekle"].tap()
+        add("Öğün")
         let estimate = app.buttons["Karbonhidratı tahmin et"]
         XCTAssertTrue(estimate.waitForExistence(timeout: 15))
         raiseAboveSubmit(estimate)
@@ -330,8 +337,7 @@ final class DiaryUITests: XCTestCase {
     /// Doz, kişinin girdiği değerlerden hesaplanır.
     func testKisininAyarlariylaDozHesabi() throws {
         try connect()
-        app.buttons["Kayıt ekle"].tap()
-        tapInForm("Şeker")
+        add("Şeker")
         write("112", in: app.textFields["Parmak ucu şekeri (mg/dL)"])
         app.buttons["Kaydet"].tap()
         waitFor("Kaydedildi")

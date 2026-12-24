@@ -182,3 +182,17 @@ private func careModel(_ server: CareServer, sample: CareServer = CareServer(), 
     model.change(.check(draft))
     #expect(model.advice == nil)
 }
+
+@Test func ilacVeDusukSekerBelirtisiKaydaCevrilir() throws {
+    let view = try sampleView()
+    #expect(view.medicineNames == ["Örnek vitamin"])
+    #expect(message(CareDraft(.medicine, view, now: now)) == "İlacın adını yazın.")
+    var hypo = CareDraft(.hypo, view, now: now)
+    #expect(try hypo.record(now: now) == CareRecord(kind: "hypo", at: "2026-12-23T14:00:00+03:00"))
+    hypo.severe = true
+    hypo.text = " Titreme "
+    var record = try hypo.record(now: now)
+    #expect(record.severe == true && record.text == "Titreme")
+    record.id = "h"
+    #expect(CareDraft(record, view)?.severe == true)
+}

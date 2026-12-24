@@ -62,6 +62,8 @@ public struct DayView: Decodable, Sendable {
     public let events: [CareEvent]
     /// Bu kişiyle paylaşılmayan türler: "glucose", "insulin", "meals". Eksikleri "kayıt yok" anlamına gelmez.
     public let hidden: [String]?
+    /// Eski sunucu göndermez.
+    public let overview: DayOverview?
 
     public func shares(_ kind: String) -> Bool { hidden?.contains(kind) != true }
     /// Paylaşılmayanların adları; hepsi paylaşılıyorsa nil.
@@ -70,6 +72,26 @@ public struct DayView: Decodable, Sendable {
         let names = ["glucose": "şeker değerleri", "insulin": "insülin kayıtları", "meals": "öğünler"]
         return hidden.map { names[$0] ?? $0 }.joined(separator: ", ")
     }
+}
+
+/// Günün özeti; sunucu hesaplar. Paylaşılmayan veya bilinmeyen alan nil kalır, sıfır olmaz.
+public struct DayOverview: Decodable, Equatable, Sendable {
+    public let readings, averageMgDl, lowestMgDl, highestMgDl, meals: Int?
+    public let carbsG: Double?
+    public let mealsWithoutCarbs: Int?
+
+    /// Karbonhidratı yazılmamış öğün varsa toplam en az değerdir.
+    public var carbs: String? { carbsG.map { ((mealsWithoutCarbs ?? 0) > 0 ? "en az " : "") + formatNumber($0) } }
+}
+
+/// Son 30 günde en az iki kez yenen; karbonhidrat en son yazılan miktardır.
+public struct FrequentMeal: Decodable, Equatable, Sendable {
+    public let name: String
+    public let carbsG: Double?
+    public let times: Int
+
+    /// Karbonhidratı hiç yazılmamış öğün sıfır görünmez.
+    public var label: String { "\(name), \(carbsG.map { "\(formatNumber($0)) g" } ?? "miktar yok")" }
 }
 
 public func parseDay(_ data: Data) throws -> DayView { try JSONDecoder().decode(DayView.self, from: data) }

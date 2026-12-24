@@ -74,7 +74,7 @@ internal fun AddChoices(choices: List<Adding>, onPick: (Adding) -> Unit) {
                 }
             }
         }
-        if (other.isNotEmpty()) FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp), maxItemsInEachRow = 2) {
+        if (other.isNotEmpty()) FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp), maxItemsInEachRow = if (largeText()) 1 else 2) {
             other.forEach {
                 Row(
                     Modifier.weight(1f).clip(ControlShape).background(Tint.surface).clickable(role = Role.Button) { onPick(it) }.fillMaxRowHeight().heightIn(min = 60.dp).padding(horizontal = 12.dp, vertical = 8.dp),

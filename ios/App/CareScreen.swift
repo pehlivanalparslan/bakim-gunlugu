@@ -103,6 +103,8 @@ private struct CareSections: View {
             supplies
             ketone
             exercise
+            hypos
+            medicines
             checkups
             if model.day.owner {
                 TripsSection(model: model, view: view)
@@ -208,6 +210,28 @@ private struct CareSections: View {
             }
             ForEach(Array(view.records.filter { $0.kind == "exercise" }.prefix(3)), id: \.id) { record in
                 CareRow(title: record.name ?? "", about: formatDateTime(record.at), value: "\(record.minutes ?? 0) dakika", action: edit(record.id, .exercise))
+            }
+        }
+    }
+
+    private var hypos: some View {
+        let hypos = view.records.filter { $0.kind == "hypo" }.prefix(3)
+        return CareSection(title: "Düşük şeker belirtileri", action: model.write ? "Belirti ekle" : nil, perform: { model.add(.hypo) }) {
+            if hypos.isEmpty { muted("Titreme, terleme gibi belirtileri ve yapılanları kaydedin. Ağır olanlar randevu özetinde ayrıca sayılır.") }
+            ForEach(Array(hypos), id: \.id) { record in
+                CareRow(title: record.text ?? "Belirti yazılmadı", about: formatDateTime(record.at), status: record.severe == true ? "Ağır" : nil,
+                        urgent: true, action: edit(record.id, .hypo))
+            }
+        }
+    }
+
+    private var medicines: some View {
+        let medicines = view.records.filter { $0.kind == "medicine" }.prefix(5)
+        return CareSection(title: "İlaçlar", action: model.write ? "İlaç kaydet" : nil, perform: { model.add(.medicine) }) {
+            if medicines.isEmpty { muted("Verilen ilaç ve vitaminleri saatiyle kaydedin. İnsülin günlüğe yazılır.") }
+            ForEach(Array(medicines), id: \.id) { record in
+                CareRow(title: record.name ?? "", about: [formatDateTime(record.at), record.text].compactMap { $0 }.joined(separator: " · "),
+                        action: edit(record.id, .medicine))
             }
         }
     }
