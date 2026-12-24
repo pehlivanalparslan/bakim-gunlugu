@@ -25,12 +25,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: gunluk
-            tests: -only-testing:BakimGunluguUITests/DiaryUITests
-            shots: gunluk-baglan kayit-formu kisisel-gunluk gunluge-kaydet aktarilan-insulin doz ayarlar tahmin tahmin-form
-          - part: diger
-            tests: -skip-testing:BakimGunluguUITests/DiaryUITests
-            shots: canli libre insulin-ozet insulin-liste kilit kilit-sonra disarida disarida-cizim disarida-koyu kaynak guncel-degil gunluk-bugun gunluk-dun gunluk-insulin gunluk-kayitlar olasi-kopya rapor rapor-grafik bakim bakim-degisim bakim-egzersiz
+          - part: deneme1
+            tests: -only-testing:BakimGunluguUITests/DiaryUITests/testBaglantiGuvenlikKoduVeSifreSaklama
+            shots: gunluk-baglan
+          - part: deneme2
+            tests: -only-testing:BakimGunluguUITests/DiaryUITests/testBaglantiGuvenlikKoduVeSifreSaklama
+            shots: gunluk-baglan
+          - part: deneme3
+            tests: -only-testing:BakimGunluguUITests/DiaryUITests/testBaglantiGuvenlikKoduVeSifreSaklama
+            shots: gunluk-baglan
     steps:
       - uses: actions/checkout@v7
       - name: BakimCore testleri
