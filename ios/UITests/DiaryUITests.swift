@@ -57,7 +57,11 @@ final class DiaryUITests: XCTestCase {
     }
 
     private func keepPassword(file: StaticString = #filePath, line: UInt = #line) {
-        let toggle = app.switches["Şifreyi bu telefonda sakla"]
+        turnOn("Şifreyi bu telefonda sakla", file: file, line: line)
+    }
+
+    private func turnOn(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        let toggle = app.switches[label]
         XCTAssertTrue(toggle.waitForExistence(timeout: 15), file: file, line: line)
         raiseAboveSubmit(toggle, file: file, line: line)
         // Yazıya dokunmak anahtarı çevirmez; sağdaki anahtara dokunulur.
@@ -400,8 +404,10 @@ final class DiaryUITests: XCTestCase {
         raiseAboveSubmit(app.buttons["Davet kodum var"])
         app.buttons["Davet kodum var"].tap()
         write(invite, in: app.textFields["Davet kodu"])
-        write("uzun deneme sifresi", in: app.secureTextFields["Yeni şifre (en az 12 karakter)"])
-        write("uzun deneme sifresi", in: app.secureTextFields["Yeni şifre, tekrar"])
+        turnOn("Şifreyi göster")
+        let password = app.textFields["Yeni şifre (en az 12 karakter)"]
+        write("uzun deneme sifresi", in: password)
+        XCTAssertEqual(password.value as? String, "uzun deneme sifresi")
         screenshot("katil")
         keepPassword()
         app.buttons["Katıl"].tap()
@@ -443,7 +449,9 @@ final class DiaryUITests: XCTestCase {
         screenshot("aktarilan-insulin")
         app.buttons["Canlı"].tap()
         tap(row(containing: "Kaynağı değiştir"))
-        tap(app.buttons["Bağlantıyı kes"])
+        XCTAssertTrue(app.buttons["Bağlantıyı kes"].waitForExistence(timeout: 15))
+        raiseAboveSubmit(app.buttons["Bağlantıyı kes"])
+        app.buttons["Bağlantıyı kes"].tap()
         app.buttons["Kes ve girişi sil"].firstMatch.tap()
         waitFor("Sensör bağlı değil")
         app.buttons["Günlük"].tap()

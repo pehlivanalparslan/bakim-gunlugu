@@ -17,12 +17,11 @@ struct DiarySignIn: View {
     @State private var password = ""
     @State private var joining = false
     @State private var invite = ""
-    @State private var again = ""
-    @State private var different = false
+    @State private var visible = false
     @State private var keep = false
     @FocusState private var focus: Field?
 
-    private enum Field { case address, code, name, invite, password, again }
+    private enum Field { case address, code, name, invite, password }
 
     init(model: DayModel, connecting: Bool = false, unsaved: Bool = true, closeForm: (() -> Void)? = nil) {
         self.model = model
@@ -49,7 +48,7 @@ struct DiarySignIn: View {
                     if joining { invitation } else { account }
                     Button(joining ? "Hesabım var" : "Davet kodum var") {
                         joining.toggle()
-                        (password, again, different) = ("", "", false)
+                        (password, visible) = ("", false)
                     }
                     .buttonStyle(SecondaryButtonStyle())
                     Toggle("Şifreyi bu telefonda sakla", isOn: $keep).type(.body)
@@ -63,7 +62,7 @@ struct DiarySignIn: View {
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             SubmitBar(title: model.busy ? "Bağlanılıyor…" : joining ? "Katıl" : connecting ? "Bağlan" : "Giriş yap",
-                      message: different ? "İki şifre aynı değil." : model.message, enabled: complete, action: submit)
+                      message: model.message, enabled: complete, action: submit)
         }
         .disabled(model.busy)
         .interactiveDismissDisabled(model.busy || model.draft != nil)
@@ -91,7 +90,7 @@ struct DiarySignIn: View {
             }
             Text("Günlük sahibiyseniz boş bırakabilirsiniz.").type(.secondary).foregroundStyle(Palette.textMuted)
         }
-        secret("Günlüğün şifresi", $password, .password, .go) { if complete { submit() } }
+        secret("Günlüğün şifresi")
     }
 
     @ViewBuilder
@@ -106,18 +105,25 @@ struct DiarySignIn: View {
                 .onSubmit { focus = .password }
                 .focused($focus, equals: .invite)
         }
-        secret("Yeni şifre (en az 12 karakter)", $password, .password, .next) { focus = .again }
-        secret("Yeni şifre, tekrar", $again, .again, .go) { if complete { submit() } }
+        // iOS'un güçlü şifre önerisi, ikinci gizli alana geçilince ilkini silebiliyor; tekrar yerine yazılan gösterilir.
+        secret("Yeni şifre (en az 12 karakter)")
+        Toggle("Şifreyi göster", isOn: $visible).type(.body)
     }
 
-    private func secret(_ label: String, _ text: Binding<String>, _ field: Field, _ key: SubmitLabel, _ next: @escaping () -> Void) -> some View {
-        InputField(label: label, focused: focus == field) {
-            SecureField(label, text: text, prompt: Text(verbatim: ""))
-                .accessibilityLabel(label)
-                .textContentType(.password)
-                .submitLabel(key)
-                .onSubmit(next)
-                .focused($focus, equals: field)
+    private func secret(_ label: String) -> some View {
+        InputField(label: label, focused: focus == .password) {
+            Group {
+                if visible {
+                    TextField(label, text: $password, prompt: Text(verbatim: "")).textInputAutocapitalization(.never).autocorrectionDisabled()
+                } else {
+                    SecureField(label, text: $password, prompt: Text(verbatim: ""))
+                }
+            }
+            .accessibilityLabel(label)
+            .textContentType(.password)
+            .submitLabel(.go)
+            .onSubmit { if complete { submit() } }
+            .focused($focus, equals: .password)
         }
     }
 
@@ -150,14 +156,12 @@ struct DiarySignIn: View {
     }
 
     private var complete: Bool {
-        !password.isEmpty && (!joining || !invite.isEmpty && !again.isEmpty) && (!connecting || !address.isEmpty && !code.isEmpty)
+        !password.isEmpty && (!joining || !invite.isEmpty) && (!connecting || !address.isEmpty && !code.isEmpty)
     }
 
     private func submit() {
         // Klavye kapanır; hata iletisi görünür kalır.
         focus = nil
-        different = joining && password != again
-        if different { return }
         let invite = joining ? self.invite.trimmingCharacters(in: .whitespacesAndNewlines) : nil
         Task {
             if connecting {

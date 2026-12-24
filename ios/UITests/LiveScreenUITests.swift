@@ -52,6 +52,9 @@ final class LiveScreenUITests: XCTestCase {
 
     private func disconnect() {
         tap(button(containing: "Kaynağı değiştir"))
+        // Düğme, alttaki sabit "Bağlan" düğmesinin arkasında kalmasın.
+        XCTAssertTrue(app.buttons["Bağlantıyı kes"].waitForExistence(timeout: 15))
+        app.swipeUp()
         tap(app.buttons["Bağlantıyı kes"])
         app.buttons["Kes ve girişi sil"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Kaynak seç"].waitForExistence(timeout: 15))
