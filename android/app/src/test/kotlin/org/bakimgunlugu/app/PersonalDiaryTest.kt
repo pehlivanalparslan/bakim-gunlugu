@@ -21,6 +21,7 @@ import org.bakimgunlugu.core.DiaryLogin
 import org.bakimgunlugu.core.DiaryProblem
 import org.bakimgunlugu.core.Entry
 import org.bakimgunlugu.core.FoodTable
+import org.bakimgunlugu.core.FrequentMeal
 import org.bakimgunlugu.core.Gap
 import org.bakimgunlugu.core.PhotoItem
 import org.bakimgunlugu.core.PhotoResult
@@ -77,6 +78,7 @@ private class Server {
             check()
             entries -= id
         }
+        override fun frequentMeals() = listOf(FrequentMeal("Yulaf ezmesi", 42.0, 9), FrequentMeal("Simit", null, 2))
         override fun foods(): FoodTable {
             check()
             return FoodTable(PhotoService.TEST, 0.15, 0.35, Json { ignoreUnknownKeys = true }.decodeFromString(File("../../contract/foods.json").readText()))
@@ -149,7 +151,7 @@ class PersonalDiaryTest {
         hides("Örnek veri")
         assertEquals(DiaryLogin("192.168.1.20:8443", CODE), store.load())
 
-        click("Kayıt ekle")
+        compose.add("Öğün")
         shows("18:30")
         click("Kaydet")
         shows("Ne yendiğini yazın.")
@@ -159,12 +161,10 @@ class PersonalDiaryTest {
         click("Kaydet")
         shows("Kaydedildi: 23 Aralık 18:30, Öğün: Mercimek çorbası, 22,5 g karbonhidrat.")
 
-        click("Kayıt ekle")
-        click("Şeker")
+        compose.add("Şeker")
         type("Parmak ucu", "112")
         click("Kaydet")
-        click("Kayıt ekle")
-        click("İnsülin")
+        compose.add("İnsülin")
         type("Verilen doz", "2,5")
         click("Kaydet")
         shows("Kaydedildi: 23 Aralık 18:30, Elle girilen bolus, 2,5 ünite verildi.")
@@ -176,10 +176,30 @@ class PersonalDiaryTest {
         ), server.entries.values.toList())
     }
 
+    @Test fun `sık yenen öğün ve beş dakikalık düğmeler formu doldurur`() {
+        start()
+        connect()
+        compose.add("Öğün")
+        click("Kahvaltı")
+        assertEquals("Kahvaltı", model!!.draft!!.mealName)
+        // Miktarı bilinmeyen öğün önceki miktarı bırakmaz.
+        type("Karbonhidrat", "10")
+        click("Simit, miktar yok")
+        assertEquals("", model!!.draft!!.carbs)
+        click("Yulaf ezmesi, 42 g")
+        compose.onNodeWithContentDescription("5 dakika ileri").assertIsNotEnabled()
+        click("5 dakika geri")
+        click("5 dakika geri")
+        compose.onNodeWithContentDescription("5 dakika ileri").assertIsEnabled()
+        capture("gunluk-sik-yenen.png")
+        click("Kaydet")
+        assertEquals(Entry("meal", "2026-12-23T18:20:00+03:00", mealName = "Yulaf ezmesi", carbsG = 42.0), server.entries.values.single())
+    }
+
     @Test fun `karbonhidrat tahmini formu doldurur, kaydı kullanıcı onaylar`() {
         start()
         connect()
-        click("Kayıt ekle")
+        compose.add("Öğün")
         click("Karbonhidratı tahmin et")
         shows("fotoğrafa bakılmaz")
         compose.runOnIdle { model!!.readPhoto { null } }
@@ -220,7 +240,7 @@ class PersonalDiaryTest {
     @Test fun `yanıt kaybolunca yeniden kaydetmek ikinci kayıt oluşturmaz`() {
         start()
         connect()
-        click("Kayıt ekle")
+        compose.add("Öğün")
         type("Ne yendi?", "Elma")
         server.loseReply = true
         click("Kaydet")
@@ -234,7 +254,7 @@ class PersonalDiaryTest {
     @Test fun `oturum kapanınca yazılanlar kaybolmaz`() {
         start()
         connect()
-        click("Kayıt ekle")
+        compose.add("Öğün")
         type("Ne yendi?", "Elma")
         server.sessions.clear()
         click("Kaydet")

@@ -12,6 +12,79 @@ public enum EntryType: String, CaseIterable, Sendable {
     }
 }
 
+/// Formdaki gün ve saatin kaydırılmışı; gece yarısını geçince gün de değişir. Gelecekse nil.
+public func shiftTime(_ day: String, _ time: String, minutes: Int, now: Date) -> (day: String, time: String)? {
+    let moved = date("\(day)T\(time):00+03:00").addingTimeInterval(Double(minutes) * 60)
+    return moved <= now ? (turkeyDay(moved), turkeyTime(moved)) : nil
+}
+
+/// "+" menüsündeki kayıt türleri. Öğün, şeker ve insülin günlüğün formunda, ötekiler Bakım bölümünün formlarında açılır.
+public enum AddKind: CaseIterable, Sendable {
+    case meal, fingerstick, insulin, exercise, hypo, ketone, medicine, change, sleep, weight, pressure, hba1c, note
+
+    public var title: String {
+        switch self {
+        case .meal: "Öğün"
+        case .fingerstick: "Şeker"
+        case .insulin: "İnsülin"
+        case .exercise: "Egzersiz"
+        case .hypo: "Düşük şeker belirtisi"
+        case .ketone: "Keton"
+        case .medicine: "İlaç"
+        case .change: "Set veya sensör"
+        case .sleep: "Uyku"
+        case .weight: "Kilo"
+        case .pressure: "Tansiyon"
+        case .hba1c: "HbA1c"
+        case .note: "Not"
+        }
+    }
+
+    public var entry: EntryType? {
+        switch self {
+        case .meal: .meal
+        case .fingerstick: .fingerstick
+        case .insulin: .insulin
+        default: nil
+        }
+    }
+
+    public var care: CareKind? {
+        switch self {
+        case .exercise: .exercise
+        case .hypo: .hypo
+        case .ketone: .ketone
+        case .medicine: .medicine
+        case .change: .change
+        case .sleep: .sleep
+        case .hba1c: .checkup
+        case .note: .note
+        default: nil
+        }
+    }
+
+    /// Sağlık verisi türünün kodu.
+    public var measure: String? {
+        switch self {
+        case .weight: "weight"
+        case .pressure: "bloodPressure"
+        default: nil
+        }
+    }
+
+    var permission: String {
+        switch self {
+        case .meal: "meals"
+        case .fingerstick: "glucose"
+        case .insulin: "insulin"
+        case .weight, .pressure: "health"
+        default: "care"
+        }
+    }
+
+    var ownerOnly: Bool { self == .sleep || self == .note }
+}
+
 /// Sunucuya gönderilen kayıt. Boş alan gönderilmez; bilinmeyen miktar sıfır olmaz.
 public struct Entry: Encodable, Equatable, Sendable {
     public let type: String
@@ -72,6 +145,14 @@ public struct EntryDraft: Equatable, Identifiable, Sendable {
         if mealName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             mealName = String(meal.picks.map(\.name).joined(separator: ", ").prefix(100))
         }
+    }
+
+    /// Sık yenen öğünün adını ve en son yazılan karbonhidratını doldurur; kaydetmez.
+    public mutating func fill(_ meal: FrequentMeal) {
+        mealName = meal.name
+        carbs = meal.carbsG.map(formatNumber) ?? ""
+        estimate = nil
+        testEstimate = false
     }
 
     /// Kullanıcının yazdığı sayı artık tahmin değildir; uydurma sonucun uyarısı kalır.

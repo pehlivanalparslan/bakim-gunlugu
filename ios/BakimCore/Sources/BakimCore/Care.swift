@@ -74,6 +74,13 @@ public struct CareView: Decodable, Sendable {
     public let stocks: [Stock]?
     public let trips: [Trip]?
 
+    /// Daha önce yazılan ilaç adları, en yenisi önce.
+    public var medicineNames: [String] {
+        var names: [String] = []
+        for case let name? in records.filter({ $0.kind == "medicine" }).map(\.name) where !names.contains(name) { names.append(name) }
+        return Array(names.prefix(4))
+    }
+
     public func shares(_ part: String) -> Bool { hidden?.contains(part) != true }
 
     /// Kullanıcının düzeltebileceği kayıt; örnek kayıtlar düzeltilemez.
@@ -122,6 +129,8 @@ public struct CareRecord: Codable, Equatable, Sendable {
     public var share: Bool?
     public var startsOn, endsOn: String?
     public var done: [String]?
+    /// Bilinç kaybı, nöbet veya başkasının yardımı.
+    public var severe: Bool?
 }
 
 public struct SupplyMove: Codable, Equatable, Sendable {
@@ -166,7 +175,7 @@ private let defaultDays = ["sensor": 10, "set": 3, "reservoir": 3, "battery": 14
 public func formatDate(_ day: String) -> String { String(formatDay(String(day.prefix(10))).prefix { $0 != "," }) }
 
 public enum CareKind: String, Sendable {
-    case change, ketone, exercise, checkup, supply, sleep, note, question, trip
+    case change, ketone, exercise, checkup, supply, sleep, note, question, trip, medicine, hypo
 
     public var title: String {
         switch self {
@@ -179,6 +188,8 @@ public enum CareKind: String, Sendable {
         case .note: "Beni zorlayan"
         case .question: "Doktora sorum"
         case .trip: "Seyahat"
+        case .medicine: "İlaç kaydet"
+        case .hypo: "Düşük şeker belirtisi"
         }
     }
 }
@@ -222,6 +233,7 @@ public struct CareDraft: Equatable, Sendable {
     public var place: String?
     public var text = ""
     public var share = false
+    public var severe = false
     public var startsOn, endsOn: String?
     /// Uykuda uyanma saati; uyku saatinden önceyse ertesi gündür.
     public var until: String?
@@ -267,6 +279,7 @@ public struct CareDraft: Equatable, Sendable {
         place = record.place ?? (kind == .supply ? "home" : nil)
         text = record.text ?? ""
         share = record.share == true
+        severe = record.severe == true
         startsOn = record.startsOn
         endsOn = record.endsOn
         done = record.done
@@ -324,6 +337,12 @@ public struct CareDraft: Equatable, Sendable {
             guard let text = filled(text) else { throw InvalidEntry(message: "Bir şey yazın.") }
             record.text = text
             record.share = share ? true : nil
+        case .medicine:
+            record.name = try named("İlacın adını yazın.")
+            record.text = filled(text)
+        case .hypo:
+            record.text = filled(text)
+            record.severe = severe ? true : nil
         case .trip:
             guard let startsOn, let endsOn else { throw InvalidEntry(message: "Gidiş ve dönüş gününü seçin.") }
             if endsOn < startsOn { throw InvalidEntry(message: "Dönüş günü gidiş gününden önce olamaz.") }

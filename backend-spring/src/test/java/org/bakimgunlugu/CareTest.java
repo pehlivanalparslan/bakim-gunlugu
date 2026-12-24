@@ -147,9 +147,21 @@ class CareTest {
         assertTrue(CareAdvice.card(null).getFirst().steps().getFirst().startsWith("Kilo başına 0,3 gram"));
     }
 
+    /** Ağır düşük şekerden sonra 24 saat egzersiz yapılmaz; hafif olanı uyarı çıkarmaz. */
+    @Test
+    void severeLowStopsExerciseForOneDay() {
+        assertEquals(List.of("Son 24 saatte ağır düşük şeker kaydı var; bugün egzersiz yapılmaz"), view(hypo("2026-12-22T14:01:00+03:00", true)).todos().stream().map(t -> t.text()).toList());
+        assertEquals(List.of(), view(hypo("2026-12-22T14:00:00+03:00", true)).todos());
+        assertEquals(List.of(), view(hypo("2026-12-23T13:00:00+03:00", null)).todos());
+    }
+
+    private static CareRecord hypo(String at, Boolean severe) {
+        return new CareRecord("h", "hypo", at, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, severe);
+    }
+
     @Test
     void lateLowWatchLastsOneDayAfterExercise() {
-        var exercise = new CareRecord("e", "exercise", "2026-12-22T13:30:00+03:00", null, null, null, null, null, "Koşu", 31, null, null, null, null, null, null, null, null, null, null, null, null);
+        var exercise = new CareRecord("e", "exercise", "2026-12-22T13:30:00+03:00", null, null, null, null, null, "Koşu", 31, null, null, null, null, null, null, null, null, null, null, null, null, null);
         assertEquals("2026-12-23T14:01:00+03:00", view(exercise).lowWatchUntil());
     }
 
@@ -197,7 +209,10 @@ class CareTest {
             "{\"kind\":\"change\",\"at\":\"2026-12-23T13:00:00+03:00\",\"item\":\"set\"}",
             "{\"kind\":\"change\",\"at\":\"2026-12-23T13:00:00+03:00\",\"item\":\"battery\",\"lastsDays\":10,\"site\":\"armLeft\"}",
             "{\"kind\":\"checkup\",\"at\":\"2026-12-23T13:00:00+03:00\",\"test\":\"eye\",\"everyMonths\":24,\"valuePercent\":7}",
-            "{\"kind\":\"supply\",\"at\":\"2026-12-23T13:00:00+03:00\",\"name\":\" \",\"count\":1}");
+            "{\"kind\":\"supply\",\"at\":\"2026-12-23T13:00:00+03:00\",\"name\":\" \",\"count\":1}",
+            "{\"kind\":\"medicine\",\"at\":\"2026-12-23T13:00:00+03:00\"}",
+            "{\"kind\":\"medicine\",\"at\":\"2026-12-23T13:00:00+03:00\",\"name\":\"x\",\"severe\":true}",
+            "{\"kind\":\"hypo\",\"at\":\"2026-12-23T13:00:00+03:00\",\"text\":\" \"}");
 
     private static CareView view(CareRecord... records) {
         return Care.view(List.of(records), null, List.of(), NOW);
@@ -208,16 +223,16 @@ class CareTest {
     }
 
     private static CareRecord change(String id, String item, String at, int days, String site) {
-        return new CareRecord(id, "change", at, item, days, site, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        return new CareRecord(id, "change", at, item, days, site, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     private static CareRecord supply(int count, String item, String expires) {
         return new CareRecord("s", "supply", "2026-12-15T10:00:00+03:00", item, null, null, null, null, "Set", null, null, null, null, count,
-                expires == null ? null : LocalDate.parse(expires), null, null, null, null, null, null, null);
+                expires == null ? null : LocalDate.parse(expires), null, null, null, null, null, null, null, null);
     }
 
     private static CareRecord ketone(String at, String value) {
-        return new CareRecord("k", "ketone", at, null, null, null, new BigDecimal(value), null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        return new CareRecord("k", "ketone", at, null, null, null, new BigDecimal(value), null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     private ConfigurableApplicationContext start() {

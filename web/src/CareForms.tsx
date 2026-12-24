@@ -3,12 +3,13 @@ import { checkExercise, DEFAULT_DAYS, deleteCare, ITEMS, moveSupply, PLACES, ROL
 import { Remove, Sheet, useRun } from './careParts';
 import { TextForm, TripForm } from './DailyForms';
 import { newId } from './EntryForm';
+import { When } from './When';
 import { formatNumber, formatTime, parseNumber, turkeyDay } from './format';
 
 export type FormRequest = { kind: Kind; record?: CareRecord; item?: Item; test?: string } | { kind: 'card' } | { kind: 'check' };
 
 const TITLES: Record<FormRequest['kind'], string> = {
-  change: 'Değişim kaydet', ketone: 'Keton ölçümü', exercise: 'Egzersiz kaydet', checkup: 'Kontrol kaydet', supply: 'Malzeme', card: 'Acil durum kartı', sleep: 'Uyku kaydet', note: 'Beni zorlayan', question: 'Doktora sorum', trip: 'Seyahat', check: 'Egzersiz öncesi kontrol',
+  change: 'Değişim kaydet', ketone: 'Keton ölçümü', exercise: 'Egzersiz kaydet', checkup: 'Kontrol kaydet', supply: 'Malzeme', card: 'Acil durum kartı', sleep: 'Uyku kaydet', note: 'Beni zorlayan', question: 'Doktora sorum', trip: 'Seyahat', medicine: 'İlaç kaydet', hypo: 'Düşük şeker belirtisi', check: 'Egzersiz öncesi kontrol',
 };
 
 export interface FormProps { view: CareView; personal: boolean; onClose: () => void; onDone: (notice: string) => void }
@@ -39,6 +40,8 @@ function RecordForm({ request, view, personal, onDone }: FormProps & { request: 
   const [ketone, setKetone] = useState(record?.ketoneMmolL === undefined ? '' : formatNumber(record.ketoneMmolL));
   const [vomiting, setVomiting] = useState(record?.vomiting ?? false);
   const [name, setName] = useState(record?.name ?? '');
+  const [text, setText] = useState(record?.text ?? '');
+  const [severe, setSevere] = useState(record?.severe ?? false);
   const [minutes, setMinutes] = useState(String(record?.minutes ?? ''));
   const [test, setTest] = useState(firstTest);
   const [months, setMonths] = useState(String(record?.everyMonths ?? every(firstTest)));
@@ -51,6 +54,7 @@ function RecordForm({ request, view, personal, onDone }: FormProps & { request: 
   const [date, setDate] = useState(turkeyDay(at));
   const [time, setTime] = useState(formatTime(at));
   const { busy, error, setError, run } = useRun();
+  const medicines = [...new Set(view.records.filter((r) => r.kind === 'medicine').map((r) => r.name!))].slice(0, 4);
   const onBody = item === 'sensor' || item === 'set';
 
   const submit = (e: FormEvent) => {
@@ -68,6 +72,12 @@ function RecordForm({ request, view, personal, onDone }: FormProps & { request: 
     } else if (kind === 'exercise') {
       input = { ...base, name, minutes: parseNumber(minutes) };
       notice = 'Egzersiz kaydedildi.';
+    } else if (kind === 'medicine') {
+      input = { ...base, name, text: text.trim() || undefined };
+      notice = 'İlaç kaydedildi.';
+    } else if (kind === 'hypo') {
+      input = { ...base, severe: severe || undefined, text: text.trim() || undefined };
+      notice = 'Düşük şeker belirtisi kaydedildi.';
     } else if (kind === 'checkup') {
       input = { ...base, test, everyMonths: parseNumber(months), valuePercent: test === 'hba1c' && value.trim() ? parseNumber(value) : undefined };
       notice = `${TESTS[test]} kontrolü kaydedildi.`;
@@ -118,9 +128,25 @@ function RecordForm({ request, view, personal, onDone }: FormProps & { request: 
             <label className="tick"><input type="checkbox" checked={vomiting} onChange={(e) => setVomiting(e.target.checked)} />Kusma var</label>
           </>
         )}
-        {(kind === 'exercise' || kind === 'supply') && (
-          <label>{kind === 'exercise' ? 'Ne yapıldı?' : 'Malzemenin adı'}<input value={name} maxLength={100} required onChange={(e) => setName(e.target.value)} /></label>
+        {kind === 'hypo' && (
+          <>
+            <p className="banner">Şeker şu an düşükse kaydı sonraya bırakın, önce düşüğü düzeltin.</p>
+            <label className="tick"><input type="checkbox" checked={severe} onChange={(e) => setSevere(e.target.checked)} />Bilinç kaybı veya nöbet oldu ya da başkasının yardımı gerekti</label>
+          </>
         )}
+        {(kind === 'exercise' || kind === 'supply' || kind === 'medicine') && (
+          <label>{kind === 'exercise' ? 'Ne yapıldı?' : kind === 'medicine' ? 'İlacın adı' : 'Malzemenin adı'}<input value={name} maxLength={100} required onChange={(e) => setName(e.target.value)} /></label>
+        )}
+        {kind === 'medicine' && !record && medicines.length > 0 && (
+          <div className="chips" role="group" aria-label="Önceki ilaçlar">
+            {medicines.map((m) => <button key={m} type="button" aria-pressed={name === m} onClick={() => setName(m)}>{m}</button>)}
+          </div>
+        )}
+        {(kind === 'medicine' || kind === 'hypo') && (
+          <label>{kind === 'hypo' ? 'Belirtiler ve yapılanlar (isteğe bağlı)' : 'Not (isteğe bağlı)'}<input value={text} maxLength={500} onChange={(e) => setText(e.target.value)} /></label>
+        )}
+        {kind === 'medicine' && <p className="meta">İnsülini buraya değil İnsülin kaydına yazın; buradaki kayıt doz hesabına katılmaz.</p>}
+        {kind === 'hypo' && <p className="meta">Ölçtüğünüz değeri ayrıca Şeker kaydı olarak ekleyin.</p>}
         {kind === 'exercise' && <label>Süre (dakika)<input value={minutes} inputMode="numeric" required onChange={(e) => setMinutes(e.target.value)} /></label>}
         {kind === 'checkup' && (
           <>
@@ -148,10 +174,7 @@ function RecordForm({ request, view, personal, onDone }: FormProps & { request: 
         )}
         {kind === 'supply' && item && <p className="meta">Bundan sonra kaydettiğiniz her {ITEMS[item].toLocaleLowerCase('tr')} değişimi tek bir kutudan bir adet düşer. Ev, okul ve çantadakini ayrı ayrı ekleyin; aynı kutuyu iki yere yazmayın.</p>}
         {kind !== 'supply' && (
-          <div className="when">
-            <label>Tarih<input type="date" value={date} max={turkeyDay(now)} required onChange={(e) => setDate(e.target.value)} /></label>
-            <label>{kind === 'exercise' ? 'Başlangıç saati' : 'Saat'}<input type="time" value={time} required onChange={(e) => setTime(e.target.value)} /></label>
-          </div>
+          <When date={date} time={time} now={now} label={kind === 'exercise' ? 'Başlangıç saati' : 'Saat'} onChange={(d, t) => { setDate(d); setTime(t); }} />
         )}
         {error && <p role="alert" className="banner">{error}</p>}
         <button type="submit" className="primary" disabled={busy}>Kaydet</button>

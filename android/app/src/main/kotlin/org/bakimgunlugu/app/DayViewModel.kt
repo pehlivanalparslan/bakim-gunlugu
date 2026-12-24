@@ -24,6 +24,7 @@ import org.bakimgunlugu.core.EntryDraft
 import org.bakimgunlugu.core.FoodPick
 import org.bakimgunlugu.core.EntryType
 import org.bakimgunlugu.core.FoodTable
+import org.bakimgunlugu.core.FrequentMeal
 import org.bakimgunlugu.core.InvalidEntry
 import org.bakimgunlugu.core.Me
 import org.bakimgunlugu.core.SeparateChoice
@@ -98,6 +99,9 @@ class DayViewModel(
         private set
     /** Açık formun üstündeki karbonhidrat tahmini. */
     var meal by mutableStateOf<MealEstimate?>(null)
+        private set
+    /** Son 30 günde sık yenenler; öğün formunda önerilir. */
+    var frequent by mutableStateOf<List<FrequentMeal>>(emptyList())
         private set
     /** Şu anki durum önerisi açık. */
     var advising by mutableStateOf(false)
@@ -234,6 +238,7 @@ class DayViewModel(
         me = null
         draft = null
         meal = null
+        frequent = emptyList()
         advising = false
     }
 
@@ -269,11 +274,27 @@ class DayViewModel(
     }
 
     /** Örnek kipte saat sabittir. */
-    private fun now() = if (personal) clock() else instantOf((state as DayState.Loaded).view.now)
+    internal fun now() = if (personal) clock() else (state as? DayState.Loaded)?.view?.now?.let(::instantOf) ?: clock()
 
     /** [today] doğruysa ekrandaki gün ne olursa olsun bugüne eklenir. */
-    fun add(today: Boolean = false) = openDraft { EntryDraft.new(if (today) turkeyDay(now()) else it.day, now()) }
+    fun add(today: Boolean = false, type: EntryType = EntryType.MEAL) {
+        openDraft { EntryDraft.new(if (today) turkeyDay(now()) else it.day, now()).copy(type = type) }
+        loadFrequent()
+    }
+
     fun edit(event: CareEvent) = openDraft { EntryDraft.of(event) }
+
+    /** Öneri gelmezse form onsuz da tamdır; hata gösterilmez. */
+    private fun loadFrequent() {
+        if (draft == null || !may("meals", "history")) return
+        val person = who
+        viewModelScope.launch {
+            try {
+                val list = ask { it.frequentMeals() }
+                if (who == person) frequent = list
+            } catch (_: DiaryException) {}
+        }
+    }
 
     private fun openDraft(make: (DayView) -> EntryDraft) {
         val view = (state as? DayState.Loaded)?.view ?: return

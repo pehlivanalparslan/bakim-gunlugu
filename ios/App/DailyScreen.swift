@@ -110,6 +110,7 @@ struct DailyScreen: View {
                 if let hidden = view.hiddenText {
                     Text("Sizinle paylaşılmayanlar: \(hidden).").type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 8)
                 }
+                if let overview = view.overview { OverviewCard(overview: overview) }
                 if view.shares("glucose") { DayChart(view: view).card().id(view.day) }
                 if view.day == view.today, model.may("dose") {
                     Button("Şimdi ne yapmalı?") { advising = true }.buttonStyle(SecondaryButtonStyle())
@@ -261,6 +262,59 @@ struct DailyScreen: View {
                 recordButton(item, RecordRow(kind: .insulin, title: row.title, notes: row.notes, value: row.value, muted: !row.counted))
             }
         }
+    }
+}
+
+/// Günün sensör ve öğün özeti. Sunucu hesaplar; burada yorum veya uyarı rengi yoktur.
+private struct OverviewCard: View {
+    let overview: DayOverview
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if overview.readings != nil || overview.meals != nil {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Günün özeti").sectionTitle()
+                let column = GridItem(.flexible(), spacing: 16, alignment: .topLeading)
+                LazyVGrid(columns: typeSize.isAccessibilitySize ? [column] : [column, column], alignment: .leading, spacing: 14) {
+                    if let readings = overview.readings {
+                        tile("Ortalama şeker", overview.averageMgDl.map(String.init), "mg/dL", "Ölçüm yok", readings > 0 ? "\(readings) sensör ölçümü" : nil)
+                        tile("En düşük – en yüksek", range, "mg/dL", "Ölçüm yok")
+                    }
+                    if let meals = overview.meals {
+                        tile("Karbonhidrat", overview.carbs, "g", meals > 0 ? "Bilinmiyor" : "Kayıt yok", unknown)
+                        tile("Öğün", meals > 0 ? String(meals) : nil, "kayıt", "Kayıt yok")
+                    }
+                }
+            }
+            .card()
+        }
+    }
+
+    private var range: String? {
+        guard let low = overview.lowestMgDl, let high = overview.highestMgDl else { return nil }
+        return "\(low)–\(high)"
+    }
+
+    private var unknown: String? {
+        guard let count = overview.mealsWithoutCarbs, count > 0, overview.carbs != nil else { return nil }
+        return "\(count) öğünün miktarı yazılmadı"
+    }
+
+    private func tile(_ name: String, _ value: String?, _ unit: String, _ missing: String, _ about: String? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(name).type(.secondary).foregroundStyle(Palette.textMuted)
+            if let value {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(value).type(.question)
+                    Text(unit).type(.secondary)
+                }
+            } else {
+                Text(missing).type(.section)
+            }
+            if let about { Text(about).type(.secondary).foregroundStyle(Palette.textMuted) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 

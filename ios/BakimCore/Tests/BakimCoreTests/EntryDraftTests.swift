@@ -57,3 +57,31 @@ func event(_ fields: String) throws -> CareEvent {
          "verification":"verified","editable":true,\(fields)}
         """.utf8))
 }
+
+@Test func saatBeserDakikaKayar() {
+    let shift = { (time: String, minutes: Int) in shiftTime("2026-12-24", time, minutes: minutes, now: now).map { "\($0.day) \($0.time)" } }
+    #expect(shift("00:03", -5) == "2026-12-23 23:58")
+    #expect(shift("00:25", 5) == "2026-12-24 00:30")
+    #expect(shift("00:26", 5) == nil)
+}
+
+private func expected(_ name: String) throws -> Data {
+    try Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../contract/expected/\(name).json").standardized)
+}
+
+@Test func sikYenenOgunAdiVeSonMiktariDoldurur() throws {
+    let meals = try JSONDecoder().decode([FrequentMeal].self, from: expected("frequent-meals"))
+    var draft = EntryDraft(day: "2026-12-24", now: now)
+    draft.fill(meals[0])
+    #expect([draft.mealName, draft.carbs] == ["Okul yemeği: makarna ve yoğurt", "55"])
+    // Bilinmeyen miktar sıfır olmaz, öncekinin miktarı da kalmaz.
+    let simit = FrequentMeal(name: "Simit", carbsG: nil, times: 2)
+    draft.fill(simit)
+    #expect(try draft.entry(now: now).carbsG == nil)
+    #expect(simit.label == "Simit, miktar yok" && meals[0].label == "Okul yemeği: makarna ve yoğurt, 55 g")
+}
+
+@Test func gununOzetiBilinmeyenMiktariEnAzDiyeYazar() throws {
+    let day = try #require(try parseDay(expected("day-2026-12-23")).overview)
+    #expect(day.carbs == "en az 105" && day.readings == 157)
+}

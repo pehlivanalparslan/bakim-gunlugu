@@ -42,7 +42,18 @@ data class DayView(
     val day: String, val today: String, val now: String, val summary: Summary, val events: List<CareEvent>,
     /** Kişiyle paylaşılmayan türler: glucose, insulin, meals. */
     val hidden: List<String> = emptyList(),
+    val overview: DayOverview? = null,
 )
+
+/** Günün özeti; sunucu hesaplar. Paylaşılmayan veya bilinmeyen alan null kalır, sıfır olmaz. */
+@Serializable
+data class DayOverview(
+    val readings: Int? = null, val averageMgDl: Int? = null, val lowestMgDl: Int? = null, val highestMgDl: Int? = null,
+    val meals: Int? = null, val carbsG: Double? = null, val mealsWithoutCarbs: Int? = null,
+) {
+    /** Karbonhidratı yazılmamış öğün varsa toplam en az değerdir. */
+    val carbs get() = carbsG?.let { (if ((mealsWithoutCarbs ?: 0) > 0) "en az " else "") + formatNumber(it) }
+}
 
 private val json = Json { ignoreUnknownKeys = true }
 

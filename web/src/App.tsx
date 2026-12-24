@@ -1,7 +1,9 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { fetchDay, fetchSession, setSeparate, SignedOut, signOut, type CareEvent, type DayView, type Session } from './api';
+import { fetchDay, fetchSession, setSeparate, SignedOut, signOut, type CareEvent, type DayView, type EntryType, type Session } from './api';
 import { addDays, describe, detailFields, formatAge, formatDateTime, formatDay, formatNumber, formatTime, formatUnits, gapText, glucoseText, isGlucose, itemRow, separateChoice, toItems, turkeyDay, type Filter, type Item } from './format';
+import { AddMenu } from './AddMenu';
 import { Care } from './Care';
+import { DayOverview } from './DayOverview';
 import { EntryForm } from './EntryForm';
 import { GlucoseChart } from './GlucoseChart';
 import { Icon, type IconName } from './Icon';
@@ -84,9 +86,10 @@ export function Diary({ tab = 'diary', personal = false, onSignedOut = () => {} 
   const [attempt, setAttempt] = useState(0);
   const [filter, setFilter] = useState<Filter>('all');
   const [open, setOpen] = useState<Item>();
-  const [form, setForm] = useState<{ event?: CareEvent }>();
+  const [form, setForm] = useState<{ event?: CareEvent; type?: EntryType }>();
+  const [adding, setAdding] = useState(false);
   const [asking, setAsking] = useState(false);
-  const [notice, setNotice] = useState<{ savedId?: string }>();
+  const [notice, setNotice] = useState<{ savedId?: string; text?: string }>();
 
   const [leaveFailed, setLeaveFailed] = useState(false);
   // Geri çağrı her çizimde değişse de gün yeniden yüklenmesin.
@@ -109,7 +112,7 @@ export function Diary({ tab = 'diary', personal = false, onSignedOut = () => {} 
     return () => abort.abort();
   }, [requested, attempt]);
 
-  useAutoRefresh(personal, !!open || !!form || asking, () => load.current(), onSignedOut);
+  useAutoRefresh(personal, !!open || !!form || adding || asking, () => load.current(), onSignedOut);
 
   // Yalnız istenen güne ait yanıt gösterilir; başka günün verisi yeni tarih altında görünmez.
   const current = result?.requested === requested ? result : undefined;
@@ -133,10 +136,10 @@ export function Diary({ tab = 'diary', personal = false, onSignedOut = () => {} 
           {requested !== 'today' && <button onClick={() => setRequested('today')}>Bugüne dön</button>}
         </div>
       )}
-      {current?.view && notice && <Notice saved={current.view.events.find((e) => e.id === notice.savedId)} deleted={!notice.savedId} />}
+      {current?.view && notice && <Notice saved={current.view.events.find((e) => e.id === notice.savedId)} text={notice.text} />}
       {current?.view && (
         <Day personal={personal} view={current.view} filter={filter} setFilter={setFilter} go={go} open={setOpen}
-          add={() => { setNotice(undefined); setForm({}); }} ask={() => setAsking(true)} />
+          add={() => { setNotice(undefined); setAdding(true); }} ask={() => setAsking(true)} />
       )}
       </>}
       {open && current?.view && (
@@ -145,8 +148,12 @@ export function Diary({ tab = 'diary', personal = false, onSignedOut = () => {} 
           onEdit={(event) => { setOpen(undefined); setNotice(undefined); setForm({ event }); }} />
       )}
       {asking && <NowDialog personal={personal} onClose={() => { setAsking(false); reload(); }} />}
+      {adding && (
+        <AddMenu personal={personal} onClose={() => { setAdding(false); reload(); }} onEntry={(type) => { setAdding(false); setForm({ type }); }}
+          onDone={(text) => { setAdding(false); setNotice({ text }); reload(); }} />
+      )}
       {form && current?.view && (
-        <EntryForm personal={personal} event={form.event} day={current.view.day} today={current.view.today} now={current.view.now}
+        <EntryForm personal={personal} event={form.event} type={form.type} day={current.view.day} today={current.view.today} now={current.view.now}
           onClose={() => setForm(undefined)}
           onSaved={(savedId, day) => {
             setForm(undefined);
@@ -154,14 +161,14 @@ export function Diary({ tab = 'diary', personal = false, onSignedOut = () => {} 
             setRequested(day === current.view!.today ? 'today' : day);
             reload();
           }}
-          onDeleted={() => { setForm(undefined); setNotice({}); reload(); }} />
+          onDeleted={() => { setForm(undefined); setNotice({ text: 'Kayıt silindi.' }); reload(); }} />
       )}
     </main>
   );
 }
 
-function Notice({ saved, deleted }: { saved?: CareEvent; deleted: boolean }) {
-  if (deleted) return <p role="status" className="banner">Kayıt silindi.</p>;
+function Notice({ saved, text }: { saved?: CareEvent; text?: string }) {
+  if (text) return <p role="status" className="banner">{text}</p>;
   if (!saved) return null;
   return (
     <p role="status" className="banner">
@@ -205,6 +212,7 @@ function Day({ personal, view, filter, setFilter, go, open, add, ask }: {
         {may('write') && <button className="primary" onClick={add}><Icon name="plus" />Kayıt ekle</button>}
       </div>}
 
+      {view.overview && <DayOverview overview={view.overview} />}
       <div className="columns">
         {!hidden.includes('glucose') && <section className="panel" aria-label="Şeker özeti">
           <h2>{isToday ? 'Son şeker' : 'Günün son şekeri'}</h2>

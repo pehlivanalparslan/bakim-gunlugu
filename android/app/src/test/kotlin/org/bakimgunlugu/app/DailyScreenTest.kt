@@ -2,6 +2,7 @@ package org.bakimgunlugu.app
 
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.material3.Surface
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import java.io.File
@@ -169,6 +170,15 @@ class DailyScreenTest {
 
     @Test @Config(sdk = [36], qualifiers = "w400dp-h2600dp-xhdpi", fontScale = 2.0f)
     fun `büyük yazı görüntüsü`() { start(); capture("android-buyuk-yazi.png") }
+
+    /** Alt sayfanın kendisi ayrı pencerede çizilir; görüntüsü için yalnız içeriği açılır. */
+    private fun menu(name: String) {
+        compose.setContent { AppTheme { Surface(color = Tint.background) { AddChoices(Adding.entries) {} } } }
+        listOf("Öğün", "Set veya sensör", "Not").forEach(::shows)
+        capture(name)
+    }
+    @Test @Config(sdk = [36], qualifiers = "w400dp-h700dp-xhdpi") fun `ekleme menüsü`() = menu("ekle-menusu.png")
+    @Test @Config(sdk = [36], qualifiers = "w400dp-h1700dp-night-xhdpi", fontScale = 2.0f) fun `ekleme menüsü büyük yazı ve koyu tema`() = menu("ekle-menusu-buyuk-yazi.png")
 
     private fun capture(name: String) {
         val image = compose.onRoot().captureToImage().asAndroidBitmap()

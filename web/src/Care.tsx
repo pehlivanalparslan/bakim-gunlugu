@@ -83,6 +83,8 @@ function Sections({ view, personal, ask, reload, children }: { view: CareView; p
   const edit = (r: CareRecord | undefined, otherwise: FormRequest) => write && ask(r?.editable ? { kind: r.kind, record: r } : otherwise);
   const { ketone } = view;
   const exercises = view.records.filter((r) => r.kind === 'exercise').slice(0, 3);
+  const hypos = view.records.filter((r) => r.kind === 'hypo').slice(0, 3);
+  const medicines = view.records.filter((r) => r.kind === 'medicine').slice(0, 3);
   const results = view.records.filter((r) => r.valuePercent !== undefined).slice(0, 4).reverse();
   return (
     <>
@@ -144,6 +146,20 @@ function Sections({ view, personal, ask, reload, children }: { view: CareView; p
           {view.lowWatchUntil && <p className="banner">Şeker {formatDateTime(view.lowWatchUntil)} saatine kadar geç düşebilir. Yatmadan önce ve gece kontrol edin.</p>}
           <Rows>
             {exercises.map((r) => <Row key={r.id} onClick={write && r.editable ? () => edit(r, { kind: 'exercise' }) : undefined} title={r.name!} about={formatDateTime(r.at)} value={`${r.minutes} dakika`} />)}
+          </Rows>
+        </Panel>
+
+        <Panel title="Düşük şeker belirtileri" action="Belirti ekle" onAction={() => ask({ kind: 'hypo' })}>
+          {!hypos.length && <p className="meta">Titreme, terleme gibi belirtileri ve yapılanları kaydedin. Ağır olanlar randevu özetinde ayrıca sayılır.</p>}
+          <Rows>
+            {hypos.map((r) => <Row key={r.id} onClick={write && r.editable ? () => edit(r, { kind: 'hypo' }) : undefined} title={r.text ?? 'Belirti yazılmadı'} about={formatDateTime(r.at)} status={r.severe ? 'Ağır' : undefined} urgent />)}
+          </Rows>
+        </Panel>
+
+        <Panel title="İlaçlar" action="İlaç kaydet" onAction={() => ask({ kind: 'medicine' })}>
+          {!medicines.length && <p className="meta">Verilen ilaç ve vitaminleri saatiyle kaydedin. İnsülin günlüğe yazılır.</p>}
+          <Rows>
+            {medicines.map((r) => <Row key={r.id} onClick={write && r.editable ? () => edit(r, { kind: 'medicine' }) : undefined} title={r.name!} about={[formatDateTime(r.at), r.text].filter(Boolean).join(' · ')} />)}
           </Rows>
         </Panel>
 

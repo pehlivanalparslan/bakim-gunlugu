@@ -41,12 +41,12 @@ final class CareSupplies {
 
     static CareRecord counted(CareRecord r, int count) {
         return new CareRecord(r.id(), r.kind(), r.at(), r.item(), null, null, null, null, r.name(), null, null, null, null, count, r.expires(), r.editable(), r.place(),
-                null, null, null, null, null);
+                null, null, null, null, null, null);
     }
 
     static CareRecord moved(CareRecord r, String id, Move move, Instant now) {
         return new CareRecord(id, r.kind(), CareRules.iso(now), r.item(), null, null, null, null, r.name(), null, null, null, null, move.count(), r.expires(), true,
-                move.to(), null, null, null, null, null);
+                move.to(), null, null, null, null, null, null);
     }
 
     /**

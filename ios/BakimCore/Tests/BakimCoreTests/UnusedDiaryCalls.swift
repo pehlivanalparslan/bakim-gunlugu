@@ -9,6 +9,8 @@ extension Diary {
     func savePumpEvents(_ events: PumpEvents) async throws { throw unexpected }
     func report(days: Int) async throws -> Report { throw unexpected }
     func meals(days: Int) async throws -> MealOutcomes { throw unexpected }
+    /// Öneri isteğe bağlıdır; yokluğu formu etkilemez.
+    func frequentMeals() async throws -> [FrequentMeal] { [] }
     func saveTarget(_ target: Target) async throws { throw unexpected }
     func doseSettings() async throws -> DoseSettings? { throw unexpected }
     func saveDoseSettings(_ settings: DoseSettings) async throws { throw unexpected }

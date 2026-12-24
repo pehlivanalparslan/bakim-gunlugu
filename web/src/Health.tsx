@@ -224,7 +224,7 @@ function FileRemoval({ busy, label, remove }: { busy: boolean; label: string; re
     : <button type="button" disabled={busy} aria-label={label} onClick={() => setAsking(true)}>Sil</button>;
 }
 
-function MeasureForm({ view, measure, type: first = 'weight', onDone }: { view: HealthView; measure?: Measure; type?: string; onDone: (notice: string) => void }) {
+export function MeasureForm({ view, measure, type: first = 'weight', onDone }: { view: HealthView; measure?: Measure; type?: string; onDone: (notice: string) => void }) {
   const [id] = useState(() => measure?.id ?? newId());
   const [type, setType] = useState(measure?.type ?? first);
   const { busy, error, setError, run } = useRun();

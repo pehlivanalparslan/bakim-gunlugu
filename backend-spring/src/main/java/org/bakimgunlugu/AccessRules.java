@@ -40,6 +40,7 @@ class AccessRules implements AuthorizationManager<RequestAuthorizationContext> {
             all(PUT, "/api/v1/pump-events", "Pompa kayıtları", INSULIN, WRITE),
             all(GET, "/api/v1/reports/**", "Rapor", GLUCOSE, INSULIN, MEALS, HISTORY),
             all(GET, "/api/v1/meals/**", "Rapor", GLUCOSE, INSULIN, MEALS, HISTORY),
+            all(GET, "/api/v1/frequent-meals", null, MEALS, HISTORY),
             all(PUT, "/api/v1/target", "Hedef aralık", SETTINGS),
             all(POST, "/api/v1/now", "Doz hesabı", DOSE),
             all(GET, "/api/v1/dose-settings", "Doz ayarları", DOSE),

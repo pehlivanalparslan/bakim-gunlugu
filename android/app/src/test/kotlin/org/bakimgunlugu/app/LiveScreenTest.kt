@@ -314,8 +314,7 @@ class LiveScreenTest {
         store.save(SavedSource(dexcom))
         start()
         diary.load("2026-12-22")
-        compose.onNodeWithContentDescription("Kayıt ekle").performClick()
-        compose.waitForIdle()
+        compose.add("Öğün")
         shows("Ne yendi?")
         assertEquals("2026-12-23" to "14:00", diary.draft!!.date to diary.draft!!.time)
         // Form açıkken sekmeler görünmez.
