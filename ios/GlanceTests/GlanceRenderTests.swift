@@ -19,7 +19,8 @@ final class GlanceRenderTests: XCTestCase {
             ForEach(Array(glances.enumerated()), id: \.offset) { _, glance in
                 HStack(spacing: 16) {
                     CircularGlance(glance: glance).frame(width: 58, height: 58).background(.white.opacity(0.2), in: Circle())
-                    RectangularGlance(glance: glance).frame(width: 157, height: 58).border(.white.opacity(0.3))
+                    RectangularGlance(glance: glance).padding(.horizontal, 10).frame(width: 157, height: 62)
+                        .background(.white.opacity(0.2), in: RoundedRectangle(cornerRadius: 14))
                 }
                 InlineGlance(glance: glance).font(.footnote)
             }

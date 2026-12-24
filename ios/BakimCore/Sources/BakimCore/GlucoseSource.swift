@@ -4,7 +4,8 @@ import FoundationNetworking
 #endif
 
 // Ekran yalnız bu dosyadaki tipleri bilir. Yeni sağlayıcı için: Vendor ve SourceLogin'e birer seçenek,
-// GlucoseSource'u uygulayan bir istemci ve giriş formunda alanları eklenir.
+// GlucoseSource'u uygulayan bir istemci ve giriş formunda alanları eklenir. Kaynak insülin de veriyorsa
+// istemci InsulinSource'u da uygular (Insulin.swift).
 
 public enum Vendor: String, CaseIterable, Codable, Sendable {
     case dexcom, libre, nightscout
@@ -14,6 +15,15 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
         case .dexcom: "Dexcom"
         case .libre: "FreeStyle Libre"
         case .nightscout: "Nightscout"
+        }
+    }
+
+    /// Kaynak listesinde adın altında yazan kısa açıklama.
+    public var via: String {
+        switch self {
+        case .dexcom: "G7 dahil, Dexcom hesabıyla"
+        case .libre: "LibreLinkUp hesabıyla"
+        case .nightscout: "Kendi sitenizden"
         }
     }
 
@@ -65,12 +75,12 @@ public enum SourceLogin: Codable, Equatable, Sendable {
         if case .libre(let login) = self { login.person } else { nil }
     }
 
-    /// `dexcomURL` yalnız arayüz testleri içindir.
-    public func makeSource(dexcomURL: URL? = nil) -> any GlucoseSource {
+    /// Adresler yalnız arayüz testleri içindir.
+    public func makeSource(dexcomURL: URL? = nil, nightscoutURL: URL? = nil) -> any GlucoseSource {
         switch self {
         case .dexcom(let login): DexcomShareClient(credentials: login, baseURL: dexcomURL)
         case .libre(let login): LibreLinkUpClient(login: login)
-        case .nightscout(let login): NightscoutClient(login: login)
+        case .nightscout(let login): NightscoutClient(login: login, baseURL: nightscoutURL)
         }
     }
 }
@@ -145,6 +155,19 @@ public struct GlucoseReading: Codable, Equatable, Sendable {
             }
         }
 
+        /// SF Symbols adları; hızlı değişimde iki ok yan yana durur.
+        public var symbols: [String] {
+            switch self {
+            case .doubleUp: ["arrow.up", "arrow.up"]
+            case .up: ["arrow.up"]
+            case .slightUp: ["arrow.up.right"]
+            case .flat: ["arrow.right"]
+            case .slightDown: ["arrow.down.right"]
+            case .down: ["arrow.down"]
+            case .doubleDown: ["arrow.down", "arrow.down"]
+            }
+        }
+
         public var spoken: String {
             switch self {
             case .doubleUp: "çok hızlı yükseliyor"
@@ -174,6 +197,9 @@ public struct GlucoseReading: Codable, Equatable, Sendable {
     }
 
     public func ageMinutes(now: Date) -> Int { max(0, Int(now.timeIntervalSince(time) / 60)) }
+
+    /// Dolu yaş noktası sayısı: her nokta 5 dakikadır, ölçüm eskidikçe boşalır.
+    public func freshDots(now: Date) -> Int { isStale(now: now) ? 0 : max(1, 3 - ageMinutes(now: now) / 5) }
 
     /// 15 dakikadan eski ölçüm güncel sayılmaz. Gelecekteki saat, saat ayarının yanlış olduğunu gösterir.
     public func isStale(now: Date) -> Bool {

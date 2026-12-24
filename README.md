@@ -51,8 +51,7 @@ cd backend-spring && mvn spring-boot:run -Dspring-boot.run.profiles=kisisel
 ```
 
 Örnek veri yoktur, gerçek saat kullanılır ve şifre istenir. İlk açılışta şifreyi, sunucunun yazdığı kurulum
-koduyla belirlersiniz. Web'den ve [Android'den](#androidden-kişisel-günlük)
-kullanılır; iOS uygulaması bu kipe henüz bağlanamaz.
+koduyla belirlersiniz. Web'den ve [telefondan](#telefondan-kişisel-günlük) kullanılır.
 
 - **Yedek:** `backend-spring/data/kisisel.db` ve `~/.bakim-gunlugu/gunluk.key` dosyalarının ikisi de gerekir. Anahtar
   kaybolursa kayıtlar bir daha açılamaz. İkisini ayrı yerlerde saklayın.
@@ -91,7 +90,7 @@ Kişi karbonhidrat oranını, düzeltme faktörünü, hedefini, insülin etki s�
 - Düşük şeker önerisi ADA 2026 (15 g, 15 dakika sonra yeniden ölçüm; otomatik sistemlerde 5–10 g) ve Sağlık Bakanlığı okul rehberine dayanır.
 - Hesap klinik olarak doğrulanmamıştır.
 
-### Android'den kişisel günlük
+### Telefondan kişisel günlük
 
 Önce web'den şifreyi belirleyin. Sonra sunucuyu telefon bağlantısıyla başlatın:
 
@@ -100,11 +99,12 @@ cd backend-spring && mvn spring-boot:run -Dspring-boot.run.profiles=kisisel,tele
 ```
 
 Sunucu bir adres ve 16 karakterlik güvenlik kodu yazar. Telefon aynı ağdayken uygulamada Günlük sekmesinden
-"Kişisel günlüğe bağlan"ı açıp adresi, kodu ve şifreyi girin. Bilgisayarın güvenlik duvarı sorarsa yalnız özel (ev) ağ
-için izin verin. Bilgisayarın adresi değişirse bağlantıyı kaldırıp yeni adresle bağlanın; modemden sabit adres vermek bunu önler.
+"Kişisel günlüğe bağlan"ı açıp adresi, kodu ve şifreyi girin. iPhone yerel ağ izni isterse izin
+verin. Bilgisayarın güvenlik duvarı sorarsa yalnız özel (ev) ağ için izin verin. Bilgisayarın adresi değişirse bağlantıyı kaldırıp yeni adresle bağlanın; modemden sabit adres vermek bunu önler.
 
 - **Korunan:** Ağa yalnız HTTPS kapısı (8443) açılır, kayıtlar şifre ister. Kod sunucunun sertifikasını tanıtır; uyuşmazsa
-  telefon şifreyi göndermez. Şifre, siz isterseniz telefonda Android Keystore anahtarıyla şifrelenip saklanır.
+  telefon şifreyi göndermez. Şifre, siz isterseniz telefonda saklanır: iPhone'da anahtar zincirinde, Android'de
+  Android Keystore anahtarıyla şifrelenmiş olarak.
 - **Korunmayan:** Aynı ağdaki biri yanlış şifre deneyerek girişi geçici olarak kilitleyebilir, ama kayıtları göremez. Bu yüzden
   `telefon` profilini yalnız güvendiğiniz ağda açın ve modemden internete kapı yönlendirmeyin.
 - Bilgisayar kapalıyken veya telefon ev dışındayken kayıt eklenemez; telefon kayıtları biriktirmez. Bu sırada alınan sensör
@@ -162,7 +162,7 @@ Alarm değildir. Wear OS saat uygulaması yoktur; süregelen bildirimler saate a
 | FreeStyle Libre | LibreLinkUp (takip uygulaması) hesabı. Şifre saklanmaz, yalnız oturum anahtarı saklanır. Son 12 saat görünür. Resmi ve belgelenmiş bir API değildir, haber verilmeden kapanabilir |
 | Nightscout | Kullanıcının kendi sitesi, belgelenmiş API |
 
-Android'de Nightscout seçildiyse "Canlı" sekmesi son 24 saatin boluslarını ve geçici bazallarını da gösterir. Kayıtlar yalnız
+Nightscout seçildiyse "Canlı" sekmesi son 24 saatin boluslarını ve geçici bazallarını da gösterir. Kayıtlar yalnız
 okunur ve telefona yazılmaz. Toplam hesaplanmaz; eksik miktar "bilinmiyor" görünür, sıfır sayılmaz. Bazal hızı
 verilmiş miktar gibi gösterilmez. Dexcom ve Libre insülin vermez.
 
@@ -176,7 +176,7 @@ Yeni kaynak eklemek için iOS'ta `ios/BakimCore/Sources/BakimCore/GlucoseSource.
 
 ## Gerçek telefon
 
-Kişisel günlük için [Android'den kişisel günlük](#androidden-kişisel-günlük) bölümüne bakın. Aşağıdaki yalnız örnek kip içindir.
+Kişisel günlük için [Telefondan kişisel günlük](#telefondan-kişisel-günlük) bölümüne bakın. Aşağıdaki yalnız örnek kip içindir.
 
 Arka uç yalnız `127.0.0.1` dinler. Telefondan denemek için sunucuyu ağa açmanız ve istemcide adresi
 değiştirmeniz gerekir (Android: `-PapiUrl=...`, iOS: `API_URL`). Kimlik doğrulama olmadığı için bunu
@@ -213,4 +213,4 @@ GitHub Actions'taki `iOS` işinde çalışır.
 | Spring | Sözleşme testleri; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; doz hesabı ve rakam verilmeyen durumlar | Yük, bağımsız güvenlik denetimi |
 | Web | Birim testleri; Chromium'da arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
 | Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker ve kişisel günlük sahte kaynakla); arka planda yenileme, bildirim ve bileşen sahte kaynakla; günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, uyuyan telefonda yenileme, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
-| iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 6 arayüz testi (gün değiştirme, filtreler, kayıt açma, bekleyen bolus, sahte Dexcom ve LibreLinkUp sunucusuyla canlı şeker); kilit ekranı görünümlerinin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, kilit ekranında çalışma ve yenilenme sıklığı, gerçek cihaz, VoiceOver, grafiğe dokunma |
+| iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 13 arayüz testi (gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme ve yanlış güvenlik kodu; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm); kilit ekranı görünümlerinin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, kilit ekranında çalışma ve yenilenme sıklığı, gerçek cihaz, yerel ağ izni, VoiceOver, grafiğe dokunma |

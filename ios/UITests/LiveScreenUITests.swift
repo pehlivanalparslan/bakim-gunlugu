@@ -10,11 +10,26 @@ final class LiveScreenUITests: XCTestCase {
         app = XCUIApplication()
         app.launchEnvironment["DEXCOM_URL"] = "http://localhost:8090"
         app.launchEnvironment["LIBRE_URL"] = "http://localhost:8090"
+        app.launchEnvironment["NIGHTSCOUT_URL"] = "http://localhost:8090"
         app.launch()
     }
 
     private func element(containing text: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    /// Satır yüklenip görünene kadar yavaşça kaydırır. Bulunamazsa ekranı hataya yazar.
+    @discardableResult
+    private func reveal(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        for _ in 0..<10 {
+            if element.waitForExistence(timeout: 3) && element.isHittable { return element }
+            app.swipeUp(velocity: .slow)
+        }
+        screenshot("bulunamadi")
+        // Tek satır yazılır; iş günlüğü yalnız hata satırını süzer.
+        let screen = app.debugDescription.replacingOccurrences(of: "\n", with: " | ")
+        XCTFail("Öğe bulunamadı. Ekran: \(screen)", file: file, line: line)
+        return element
     }
 
     private func screenshot(_ name: String) {
@@ -24,35 +39,40 @@ final class LiveScreenUITests: XCTestCase {
         add(attachment)
     }
 
+    /// Klavyenin veya alttaki düğmenin arkasında kalan öğeye kaydırarak ulaşır.
+    private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element.waitForExistence(timeout: 15), file: file, line: line)
+        for _ in 0..<10 where !element.isHittable { app.swipeUp(velocity: .slow) }
+        element.tap()
+    }
+
+    private func button(containing text: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
     private func disconnect() {
-        let signOut = app.buttons["Bağlantıyı kes"]
-        for _ in 0..<10 where !signOut.isHittable { app.swipeUp(velocity: .slow) }
-        signOut.tap()
+        tap(button(containing: "Kaynağı değiştir"))
+        tap(app.buttons["Bağlantıyı kes"])
         app.buttons["Kes ve girişi sil"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Kaynak seç"].waitForExistence(timeout: 15))
     }
 
     func testLibreKisiSecimiVeOlcum() {
-        app.tabBars.buttons["Canlı"].tap()
+        app.buttons["Canlı"].tap()
         app.buttons["Kaynak seç"].tap()
-        let picker = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dexcom'")).firstMatch
-        XCTAssertTrue(picker.waitForExistence(timeout: 15))
-        picker.tap()
-        app.buttons["FreeStyle Libre"].firstMatch.tap()
+        tap(button(containing: "FreeStyle Libre"))
 
         let email = app.textFields["LibreLinkUp e-postası"]
-        XCTAssertTrue(email.waitForExistence(timeout: 15))
-        email.tap()
+        tap(email)
         email.typeText("ornek@example.com")
         let password = app.secureTextFields["LibreLinkUp şifresi"]
-        password.tap()
+        tap(password)
         password.typeText("dogru")
-        app.buttons["Bağlan"].tap()
+        tap(app.buttons["Bağlan"])
 
         // Hesap iki kişiyi takip ediyor; seçim yapılmadan değer gösterilmez.
         let person = app.buttons["Deniz Örnek"]
-        XCTAssertTrue(person.waitForExistence(timeout: 15))
-        person.tap()
+        tap(person)
         XCTAssertTrue(element(containing: "187 mg/dL").waitForExistence(timeout: 15))
         XCTAssertTrue(element(containing: "FreeStyle Libre · Deniz Örnek").exists)
         XCTAssertTrue(app.staticTexts["Son 12 saat"].exists)
@@ -64,23 +84,57 @@ final class LiveScreenUITests: XCTestCase {
         disconnect()
     }
 
-    func testGirisOlcumYenidenAcmaVeCikis() {
-        app.tabBars.buttons["Canlı"].tap()
+    func testNightscoutInsulinKayitlari() {
+        app.buttons["Canlı"].tap()
         app.buttons["Kaynak seç"].tap()
+        tap(button(containing: "Nightscout"))
+
+        let site = app.textFields["Site adresi (https://…)"]
+        tap(site)
+        site.typeText("ornek.example")
+        let token = app.secureTextFields["Erişim anahtarı (gerekiyorsa)"]
+        tap(token)
+        token.typeText("dogru")
+        tap(app.buttons["Bağlan"])
+        XCTAssertTrue(element(containing: "141 mg/dL").waitForExistence(timeout: 15))
+
+        // iOS'un "Şifre kaydedilsin mi?" penceresi ekranı örtüp kaydırmayı engeller; yeniden açılınca kalkar.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(element(containing: "141 mg/dL").waitForExistence(timeout: 15))
+
+        // İnsülin şekerden sonra yüklenir; satırlar yukarıdan aşağıya sırayla aranır.
+        reveal(element(containing: "0,15 ünite"))
+        reveal(element(containing: "1,25 ünite/saat"))
+        let history = reveal(app.buttons["Son 24 saatin insülin kayıtları"])
+        screenshot("insulin-ozet")
+        history.tap()
+        XCTAssertTrue(element(containing: "1,8 ünite (5 ünite istenmişti)").waitForExistence(timeout: 15))
+        XCTAssertTrue(element(containing: "Verilen miktar bilinmiyor (3 ünite istenmişti)").exists)
+        screenshot("insulin-liste")
+
+        app.navigationBars.buttons.firstMatch.tap()
+        disconnect()
+    }
+
+    func testGirisOlcumYenidenAcmaVeCikis() {
+        app.buttons["Canlı"].tap()
+        app.buttons["Kaynak seç"].tap()
+        XCTAssertTrue(app.buttons["Bağlan"].waitForExistence(timeout: 15))
+        screenshot("kaynak")
 
         let user = app.textFields["E-posta veya kullanıcı adı"]
-        XCTAssertTrue(user.waitForExistence(timeout: 15))
-        user.tap()
+        tap(user)
         user.typeText("ornek")
         let password = app.secureTextFields["Dexcom şifresi"]
-        password.tap()
+        tap(password)
         password.typeText("yanlis")
-        app.buttons["Bağlan"].tap()
+        tap(app.buttons["Bağlan"])
         XCTAssertTrue(element(containing: "Dexcom girişi kabul etmedi").waitForExistence(timeout: 15))
 
-        password.tap()
+        tap(password)
         password.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10) + "dogru")
-        app.buttons["Bağlan"].tap()
+        tap(app.buttons["Bağlan"])
         XCTAssertTrue(element(containing: "123 mg/dL").waitForExistence(timeout: 15))
         XCTAssertTrue(element(containing: "yükseliyor").exists)
         screenshot("canli")
@@ -93,7 +147,28 @@ final class LiveScreenUITests: XCTestCase {
         disconnect()
         app.terminate()
         app.launch()
-        app.tabBars.buttons["Canlı"].tap()
+        app.buttons["Canlı"].tap()
         XCTAssertTrue(app.buttons["Kaynak seç"].waitForExistence(timeout: 15))
+    }
+
+    func testEskiOlcumGuncelDegilYazar() {
+        app.buttons["Canlı"].tap()
+        app.buttons["Kaynak seç"].tap()
+        let user = app.textFields["E-posta veya kullanıcı adı"]
+        tap(user)
+        // Sahte sunucu bu hesaba 22 dakika önce kesilen veri verir.
+        user.typeText("eski")
+        let password = app.secureTextFields["Dexcom şifresi"]
+        tap(password)
+        password.typeText("dogru")
+        tap(app.buttons["Bağlan"])
+        XCTAssertTrue(element(containing: "Güncel değil, 123 mg/dL").waitForExistence(timeout: 15))
+        XCTAssertTrue(element(containing: "yeni ölçüm gelmedi").exists)
+        XCTAssertFalse(element(containing: "yükseliyor").exists)
+        screenshot("guncel-degil")
+        // iOS'un "Şifre kaydedilsin mi?" penceresi ekranı örter; yeniden açılınca kalkar.
+        app.terminate()
+        app.launch()
+        disconnect()
     }
 }

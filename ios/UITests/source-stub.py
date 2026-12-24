@@ -1,10 +1,12 @@
-"""Arayüz testleri için sahte Dexcom Share ve LibreLinkUp. Şifre "dogru" ise sentetik ölçüm verir."""
+"""Arayüz testleri için sahte Dexcom Share, LibreLinkUp ve Nightscout. Şifre veya anahtar "dogru" ise sentetik ölçüm verir."""
 
 import json
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import parse_qs, urlparse
 
 ID = "11111111-1111-1111-1111-111111111111"
+OLD = "33333333-3333-3333-3333-333333333333"
 PEOPLE = {ID: ("Ada", 104), "22222222-2222-2222-2222-222222222222": ("Deniz", 187)}
 
 
@@ -13,8 +15,30 @@ def libre_item(seconds, value):
     return {"FactoryTimestamp": clock, "Timestamp": clock, "ValueInMgPerDl": value, "isHigh": False, "isLow": False}
 
 
+def treatment(minutes_ago, kind, **fields):
+    clock = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() - minutes_ago * 60))
+    return {"_id": f"{kind}-{minutes_ago}", "eventType": kind, "created_at": clock, "enteredBy": "Loop (sahte)"} | fields
+
+
+def nightscout(path):
+    if path.endswith("/entries/sgv.json"):
+        now = int(time.time() * 1000)
+        return [{"sgv": 141 + i % 30, "date": now - i * 300_000, "direction": "Flat"} for i in range(288)]
+    return [
+        treatment(4, "Temp Basal", absolute=1.25, duration=30),
+        treatment(6, "Correction Bolus", insulin=0.15, automatic=True),
+        treatment(40, "Temp Basal", absolute=0, duration=30),
+        treatment(65, "Correction Bolus", insulin=1.8, programmed=5),
+        treatment(180, "Meal Bolus", insulin=None, programmed=3, carbs=30),
+    ]
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        url = urlparse(self.path)
+        if url.path.startswith("/api/v1/"):
+            right = parse_qs(url.query).get("token") == ["dogru"]
+            return self.reply(nightscout(url.path), 200) if right else self.reply({"status": 401}, 401)
         if self.headers.get("Authorization") != "Bearer sahte" or not self.headers.get("Account-Id"):
             return self.reply({"message": "x"}, 401)
         if self.path == "/llu/connections":
@@ -37,10 +61,10 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.reply({"status": 2, "error": {"message": "notAuthenticated"}})
         elif "ReadPublisherLatestGlucoseValues" in self.path:
-            now = int(time.time() * 1000)
+            now = int(time.time() * 1000) - (22 * 60_000 if OLD in self.path else 0)
             self.reply([{"WT": f"Date({now - i * 300_000})", "Value": 123 + i % 40, "Trend": "FortyFiveUp"} for i in range(288)])
         elif right:
-            self.reply(ID)
+            self.reply(OLD if body.get("accountName") == "eski" or body.get("accountId") == OLD else ID)
         else:
             self.reply({"Code": "AccountPasswordInvalid", "Message": "x"}, 500)
 

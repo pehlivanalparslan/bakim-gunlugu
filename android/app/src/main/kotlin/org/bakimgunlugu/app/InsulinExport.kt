@@ -4,7 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.time.Duration
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DiaryProblem
@@ -38,7 +37,7 @@ class InsulinExport(private val live: LiveViewModel, private val diary: DayViewM
             while (from < latest.from) {
                 val to = minOf(from.plus(Duration.ofDays(1)), latest.from)
                 // Eksik okunan eski gün atlanır; bir bozuk kayıt sonraki günleri engellemesin.
-                withContext(Dispatchers.IO) { source.insulin(from, to) }.forDiary(name)?.let { day -> diary.request { it.savePumpEvents(day) } }
+                withContext(live.io) { source.insulin(from, to) }.forDiary(name)?.let { day -> diary.request { it.savePumpEvents(day) } }
                 live.markInsulinSent(to)
                 from = to
             }

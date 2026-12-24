@@ -1,12 +1,10 @@
 import BakimCore
-import Charts
 import SwiftUI
 
 struct LiveScreen: View {
     @Bindable var model: LiveModel
     @State private var showSignIn = false
-    @State private var confirmSignOut = false
-    @State private var signOutFailed = false
+    @State private var refreshing = false
     @Environment(\.scenePhase) private var scenePhase
 
     /// Kaynak değişince veya uygulama öne gelince sorgulama yeniden başlar.
@@ -17,7 +15,7 @@ struct LiveScreen: View {
             Group {
                 if let login = model.login { live(login) } else { welcome }
             }
-            .navigationTitle("Canlı şeker")
+            .toolbar(.hidden, for: .navigationBar)
         }
         .task(id: PollKey(connection: model.connection, active: scenePhase == .active)) {
             if scenePhase == .active { await model.poll() }
@@ -25,48 +23,68 @@ struct LiveScreen: View {
         .sheet(isPresented: $showSignIn) { SourceSignIn(model: model) }
     }
 
+    private var title: some View { Text("Canlı şeker").type(.title).accessibilityAddTraits(.isHeader) }
+
     private var welcome: some View {
-        ContentUnavailableView {
-            Label("Sensör bağlı değil", systemImage: "sensor.tag.radiowaves.forward")
-        } description: {
-            Text("Şeker değerini burada görmek için verinin geleceği kaynağı seçip bağlanın.")
-        } actions: {
-            Button("Kaynak seç") { showSignIn = true }.buttonStyle(.borderedProminent)
+        Page {
+            VStack(alignment: .leading, spacing: 20) {
+                title.frame(minHeight: 44)
+                Image(systemName: "sensor.tag.radiowaves.forward")
+                    .font(.system(size: 34)).foregroundStyle(Palette.accent)
+                    .frame(width: 76, height: 76)
+                    .background(Palette.accentSoft, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .padding(.top, 60)
+                    .accessibilityHidden(true)
+                Text("Sensör bağlı değil").type(.question).accessibilityAddTraits(.isHeader)
+                Text("Şeker değerini burada görmek için verinin geleceği kaynağı seçip bağlanın.")
+                    .type(.body).foregroundStyle(Palette.textMuted)
+                Button("Kaynak seç") { showSignIn = true }.buttonStyle(PrimaryButtonStyle()).padding(.top, 8)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 20)
         }
     }
 
     private func live(_ login: SourceLogin) -> some View {
         // Ölçümün yaşı, yeni veri gelmese de ilerler.
         TimelineView(.periodic(from: .now, by: 15)) { context in
-            List {
-                if let error = model.error {
-                    Section {
-                        Label(error.text(login.vendor), systemImage: "exclamationmark.triangle")
-                        if error.needsSignIn { Button("Yeniden giriş yap") { showSignIn = true } }
-                    }
-                }
-                Section { latest(login, now: context.date) } header: { Text("Son ölçüm").textCase(nil) }
-                if !model.readings.isEmpty {
-                    Section { LiveChart(readings: model.readings, now: context.date, hours: login.vendor.historyHours) } header: {
-                        Text("Son \(login.vendor.historyHours) saat").textCase(nil)
-                    }
-                }
-                Section {
-                    Text("Alarm vermez. Sensörün kendi uygulamasını ve takip uygulamasını açık tutun; tedavi kararı için oradaki değere bakın.")
-                        .font(.footnote)
-                    LabeledContent("Kaynak", value: login.vendor.title)
-                    LabeledContent("Hesap", value: login.account)
-                    Button("Kaynağı değiştir") { showSignIn = true }
-                    Button("Bağlantıyı kes", role: .destructive) { confirmSignOut = true }
-                        .confirmationDialog("Bağlantı kesilsin mi?", isPresented: $confirmSignOut, titleVisibility: .visible) {
-                            Button("Kes ve girişi sil", role: .destructive) {
-                                do { try model.signOut() } catch { signOutFailed = true }
+            Page {
+                VStack(alignment: .leading, spacing: 28) {
+                    HStack {
+                        title
+                        Spacer()
+                        SquareButton(symbol: "arrow.clockwise", label: "Yenile") {
+                            refreshing = true
+                            Task {
+                                await model.refresh()
+                                refreshing = false
                             }
                         }
-                        .alert("Giriş bilgisi silinemedi. Yeniden deneyin.", isPresented: $signOutFailed) {}
+                        .disabled(refreshing)
+                    }
+                    latest(login, now: context.date)
+                    if let error = model.error { problem(error, login.vendor) }
+                    if !model.readings.isEmpty { chart(login.vendor, now: context.date) }
+                    if model.readsInsulin {
+                        InsulinSummary(model: model, vendor: login.vendor, now: context.date)
+                    }
+                    source(login)
                 }
+                .padding(.horizontal, 20)
+                .padding(.top, 20)
             }
             .refreshable { await model.refresh() }
+        }
+    }
+
+    private func problem(_ error: SourceError, _ vendor: Vendor) -> some View {
+        Notice {
+            VStack(alignment: .leading, spacing: 12) {
+                WarningText(error.text(vendor))
+                if error.needsSignIn {
+                    Button("Yeniden giriş yap") { showSignIn = true }.buttonStyle(PrimaryButtonStyle())
+                }
+            }
         }
     }
 
@@ -74,189 +92,135 @@ struct LiveScreen: View {
     private func latest(_ login: SourceLogin, now: Date) -> some View {
         if let last = model.readings.last {
             let stale = last.isStale(now: now)
-            VStack(alignment: .leading) {
-                HStack {
-                    Text(last.valueText)
-                    // Eski ölçümün yönü bugünkü gidişi göstermez.
-                    if !stale, let trend = last.trend { Text(trend.arrow).accessibilityLabel(trend.spoken) }
+            VStack(alignment: .leading, spacing: 20) {
+                LatestValue(reading: last, stale: stale, now: now)
+                // Hesap birden çok kişiyi takip edebilir; değerin kime ait olduğu yanında yazar.
+                if let person = login.person {
+                    Text("\(login.vendor.title) · \(person)").type(.bodyStrong)
                 }
-                .font(.largeTitle.bold())
-                .foregroundStyle(stale ? .secondary : .primary)
-                Text(formatAge(last.ageMinutes(now: now)) + (stale ? " · Güncel değil" : ""))
-                Text((["Kaynak: \(login.vendor.title)"] + [login.person].compactMap { $0 }).joined(separator: " · "))
-                    .font(.footnote).foregroundStyle(.secondary)
+                if stale { staleNotice(last.ageMinutes(now: now)) }
             }
-            .accessibilityElement(children: .combine)
         } else if model.loaded {
-            Text("Son \(login.vendor.historyHours) saatte ölçüm yok. \(login.vendor.emptyNote)")
+            Text("Son \(login.vendor.historyHours) saatte ölçüm yok. \(login.vendor.emptyNote)").type(.body)
         } else if model.error == nil {
             ProgressView("Yükleniyor…")
         } else {
-            Text("Veri yok")
+            Text("Veri yok").type(.question)
+        }
+    }
+
+    private func staleNotice(_ age: Int) -> some View {
+        Notice {
+            WarningText(age > 0
+                ? "\(formatDuration(age)) yeni ölçüm gelmedi. Şu anki değer için sensörün kendi uygulamasına bakın."
+                : "Ölçümün saati telefonun saatinden ileride. Telefonun saatini kontrol edin; şu anki değer için sensörün kendi uygulamasına bakın.")
+        }
+    }
+
+    private func chart(_ vendor: Vendor, now: Date) -> some View {
+        // Bitiş 5 dakikaya yuvarlanır; eksen her yenilemede kıpırdamaz.
+        let end = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 300).rounded(.up) * 300)
+        let points = model.readings.map {
+            GlucoseChart.Point(id: "\($0.time.timeIntervalSince1970)", time: $0.time, value: $0.mgdl, text: $0.valueText, sensor: true)
+        }
+        return GlucoseChart(title: "Son \(vendor.historyHours) saat", idle: "", points: points,
+                            marksLatest: model.readings.last?.isStale(now: now) == false,
+                            start: end.addingTimeInterval(-Double(vendor.historyHours) * 3600), end: end, zone: .current)
+            // Kaynak değişince grafik yeniden en yeni ölçümde açılır.
+            .id(model.connection)
+    }
+
+    private func source(_ login: SourceLogin) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Button { showSignIn = true } label: {
+                HStack(spacing: 14) {
+                    Image(systemName: "link").font(.system(size: 18, weight: .semibold)).foregroundStyle(Palette.accent)
+                    VStack(alignment: .leading) {
+                        Text(login.vendor.title).type(.bodyStrong)
+                        Text("Kaynağı değiştir veya bağlantıyı kes").type(.secondary).foregroundStyle(Palette.textMuted)
+                    }
+                    .multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.textMuted)
+                }
+                .padding(.vertical, 12)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 68)
+                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Text("Alarm vermez. Sensörün kendi uygulamasını ve takip uygulamasını açık tutun; tedavi kararı için oradaki değere bakın.")
+                .type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 4)
         }
     }
 }
 
-private struct LiveChart: View {
-    let readings: [GlucoseReading]
+/// Büyük değer, yönü ve yaşı. Eski ölçüm küçülür, soluklaşır ve yön oku kalkar.
+private struct LatestValue: View {
+    let reading: GlucoseReading
+    let stale: Bool
     let now: Date
-    let hours: Int
-    @State private var position: Date
 
-    init(readings: [GlucoseReading], now: Date, hours: Int) {
-        self.readings = readings
-        self.now = now
-        self.hours = hours
-        _position = State(initialValue: Self.newest(now))
-    }
-
-    /// Son nokta kenara yapışmasın diye sağda 10 dakika pay kalır.
-    private static func end(_ now: Date) -> Date { now.addingTimeInterval(600) }
-    private static func newest(_ now: Date) -> Date { end(now).addingTimeInterval(-visibleChartSeconds) }
+    private var measurable: Bool { (40...400).contains(reading.mgdl) }
+    private var trend: GlucoseReading.Trend? { stale ? nil : reading.trend }
 
     var body: some View {
-        Chart(Array(zip(readings, chartSegments(readings.map(\.time)))), id: \.0.time) { reading, segment in
-            SensorMarks(time: reading.time, value: reading.mgdl, segment: segment, valueText: reading.valueText)
-        }
-        .chartXScale(domain: now.addingTimeInterval(-Double(hours) * 3600)...Self.end(now))
-        .chartYScale(domain: 0...420)
-        .chartXAxis {
-            AxisMarks(values: .stride(by: .hour)) { mark in
-                AxisGridLine()
-                AxisValueLabel(anchor: .top) { if let time = mark.as(Date.self) { Text(formatClock(time)) } }
+        VStack(alignment: .leading, spacing: 20) {
+            HStack(alignment: .bottom, spacing: 18) {
+                Text(measurable ? "\(reading.mgdl)" : reading.mgdl < 40 ? "DÜŞÜK" : "YÜKSEK")
+                    .type(stale || !measurable ? .liveValueStale : .liveValue)
+                    .tracking(stale || !measurable ? -2 : -5)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .foregroundStyle(stale ? Palette.textMuted : Palette.text)
+                VStack(alignment: .leading, spacing: 8) {
+                    if let trend { arrow(trend) }
+                    Text(unit).type(TypeStyle(size: 17)).foregroundStyle(Palette.textMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.bottom, stale || !measurable ? 14 : 22)
+                .layoutPriority(1)
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { age }
+                VStack(alignment: .leading, spacing: 6) { age }
             }
         }
-        .chartScrollableAxes(.horizontal)
-        .chartXVisibleDomain(length: visibleChartSeconds)
-        .chartScrollPosition(x: $position)
-        // Kişi geçmişe kaydırmadıysa grafik zamanla birlikte ilerler.
-        .onChange(of: now) { old, new in
-            if position >= Self.newest(old).addingTimeInterval(-600) { position = Self.newest(new) }
-        }
-        .frame(height: 200)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
     }
-}
 
-private struct SourceSignIn: View {
-    let model: LiveModel
-    @Environment(\.dismiss) private var dismiss
-    @State private var vendor = Vendor.dexcom
-    @State private var username = ""
-    @State private var region = DexcomRegion.outsideUS
-    @State private var site = ""
-    @State private var secret = ""
-    /// Libre hesabı birden çok kişiyi takip ediyorsa seçim için gösterilir.
-    @State private var people: [LibreLogin] = []
-    @State private var busy = false
-    @State private var message: String?
+    private var unit: String {
+        let base = measurable ? "mg/dL" : reading.mgdl < 40 ? "40 mg/dL altı" : "400 mg/dL üstü"
+        return base + (trend.map { ",\n\($0.spoken)" } ?? "")
+    }
 
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Picker("Kaynak", selection: $vendor) {
-                        ForEach(Vendor.allCases, id: \.self) { Text($0.title) }
-                    }
-                }
-                Section { fields } footer: { Text(vendor.loginNote) }
-                if let message {
-                    Section { Label(message, systemImage: "exclamationmark.triangle") }
-                }
-                if !people.isEmpty {
-                    Section("Kimin değeri gösterilsin?") {
-                        ForEach(people) { person in Button(person.person) { connect { .libre(person) } } }
-                    }
-                }
-                Section {
-                    Button(busy ? "Bağlanılıyor…" : "Bağlan") { signIn() }.disabled(busy || !complete)
-                } footer: {
-                    Text("Giriş bilgisi yalnız bu telefonun anahtar zincirinde saklanır ve yalnız seçtiğiniz kaynağa gönderilir.")
-                }
-            }
-            .disabled(busy)
-            .navigationTitle("Kaynağa bağlan")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() }.disabled(busy) }
-            }
-            .interactiveDismissDisabled(busy)
-            .onChange(of: vendor) {
-                // Bir kaynağın şifresi yanlışlıkla ötekine gönderilmesin.
-                secret = ""
-                message = nil
-            }
-            // Liste, girilen hesaba aittir; bilgi değişince geçersizdir.
-            .onChange(of: [vendor.rawValue, username, secret]) { people = [] }
-        }
-        .onAppear { if let current = model.login { vendor = current.vendor } }
+    private func arrow(_ trend: GlucoseReading.Trend) -> some View {
+        HStack(spacing: 0) { ForEach(Array(trend.symbols.enumerated()), id: \.offset) { Image(systemName: $1) } }
+            .font(.system(size: trend.symbols.count > 1 ? 19 : 25, weight: .bold))
+            .foregroundStyle(Palette.onAccent)
+            .frame(width: 52, height: 52)
+            .background(Palette.accent, in: Circle())
     }
 
     @ViewBuilder
-    private var fields: some View {
-        switch vendor {
-        case .dexcom:
-            TextField("E-posta veya kullanıcı adı", text: $username)
-                .textContentType(.username).keyboardType(.emailAddress)
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-            SecureField("Dexcom şifresi", text: $secret).textContentType(.password)
-            Picker("Bölge", selection: $region) {
-                ForEach(DexcomRegion.allCases, id: \.self) { Text($0.title) }
+    private var age: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<3, id: \.self) { index in
+                let full = index < reading.freshDots(now: now)
+                Circle().fill(full ? Palette.glucose : .clear)
+                    .strokeBorder(stale ? Palette.textMuted : Palette.glucose, lineWidth: 2)
+                    .frame(width: 9, height: 9)
             }
-        case .libre:
-            TextField("LibreLinkUp e-postası", text: $username)
-                .textContentType(.username).keyboardType(.emailAddress)
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-            SecureField("LibreLinkUp şifresi", text: $secret).textContentType(.password)
-        case .nightscout:
-            TextField("Site adresi (https://…)", text: $site)
-                .textContentType(.URL).keyboardType(.URL)
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-            SecureField("Erişim anahtarı (gerekiyorsa)", text: $secret)
         }
+        let passed = formatAge(reading.ageMinutes(now: now)), clock = formatClock(reading.time)
+        Text(stale ? "Güncel değil" : passed).type(.bodyStrong)
+        Text(stale ? "\(clock) · \(passed)" : "Ölçüm \(clock)").type(.body).foregroundStyle(Palette.textMuted)
     }
 
-    private var complete: Bool {
-        switch vendor {
-        case .dexcom, .libre: !username.isEmpty && !secret.isEmpty
-        case .nightscout: !site.isEmpty
-        }
-    }
-
-    private func signIn() {
-        let account = username.trimmingCharacters(in: .whitespacesAndNewlines)
-        switch vendor {
-        case .dexcom:
-            connect { .dexcom(DexcomCredentials(username: account, password: secret, region: region)) }
-        case .libre:
-            connect {
-                let found = try await LiveModel.librePeople(email: account, password: secret)
-                if found.count == 1 { return .libre(found[0]) }
-                people = found
-                return nil
-            }
-        case .nightscout:
-            guard let login = NightscoutLogin(site: site, token: secret) else {
-                message = "Site adresi geçerli değil. Adres https:// ile başlamalı."
-                return
-            }
-            connect { .nightscout(login) }
-        }
-    }
-
-    /// `login` nil dönerse kişinin önce bir seçim yapması gerekir.
-    private func connect(_ login: @escaping @MainActor () async throws -> SourceLogin?) {
-        busy = true
-        message = nil
-        Task {
-            defer { busy = false }
-            do {
-                guard let login = try await login() else { return }
-                try await model.signIn(login)
-                dismiss()
-            } catch let error as SourceError {
-                message = error.text(vendor)
-            } catch {
-                message = "Giriş bu telefona kaydedilemedi. Yeniden deneyin."
-            }
-        }
+    private var spoken: String {
+        [stale ? "Güncel değil" : nil, reading.valueText, trend?.spoken, formatAge(reading.ageMinutes(now: now)),
+         "ölçüm saati \(formatClock(reading.time))"].compactMap { $0 }.joined(separator: ", ")
     }
 }

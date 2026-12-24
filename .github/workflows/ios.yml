@@ -19,7 +19,7 @@ jobs:
   build:
     # Apple işlemcili ücretsiz Mac'ler sırada bekleyip iptal oluyor; Intel olanlar hemen açılıyor.
     runs-on: macos-15-intel
-    timeout-minutes: 60
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v7
       - name: BakimCore testleri
@@ -48,6 +48,23 @@ jobs:
           nohup java -jar backend-spring/target/backend-spring-0.1.0.jar > backend.log 2>&1 &
           nohup python3 ios/UITests/source-stub.py > source-stub.log 2>&1 &
           curl --fail --silent --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:8080/api/v1/days/today
+      - name: Kişisel günlüğü telefon bağlantısıyla başlat (boş, yalnız bu iş için)
+        run: |
+          mkdir -p kisisel && cd kisisel
+          nohup java -jar ../backend-spring/target/backend-spring-0.1.0.jar --spring.profiles.active=kisisel,telefon --server.port=8081 \
+            --diary.key-file=anahtar/gunluk.key --diary.phone-certificate=anahtar/telefon.p12 > ../diary.log 2>&1 &
+          api=http://127.0.0.1:8081/api/v1
+          curl --fail --silent --retry 60 --retry-delay 1 --retry-connrefused -c cookies -o /dev/null $api/session
+          password=$(uuidgen)
+          setup=$(sed -n 's/.*Kurulum kodu: //p' ../diary.log)
+          curl --fail --silent -b cookies -H "X-XSRF-TOKEN: $(awk '/XSRF-TOKEN/ {print $7}' cookies)" -H 'Content-Type: application/json' \
+            -d "{\"setupCode\":\"$setup\",\"password\":\"$password\"}" $api/account
+          # TEST_RUNNER_ ile başlayanlar arayüz testine geçer. Adres, gerçek telefondaki gibi bilgisayarın ağ adresidir.
+          {
+            echo "TEST_RUNNER_DIARY_ADDRESS=$(ipconfig getifaddr en0):8443"
+            echo "TEST_RUNNER_DIARY_CODE=$(sed -n 's/.*güvenlik kodu: //p' ../diary.log)"
+            echo "TEST_RUNNER_DIARY_PASSWORD=$password"
+          } >> "$GITHUB_ENV"
       - name: Arayüz testleri
         working-directory: ios
         run: |
@@ -64,7 +81,7 @@ jobs:
         if: failure()
         run: |
           xcrun xcresulttool export attachments --path uitest.xcresult --output-path hata || exit 0
-          find hata -name '*.png' -o -name '*.jpeg' -o -name '*.heic' | head -12 | while read -r f; do
+          find hata -name '*.png' -o -name '*.jpeg' -o -name '*.heic' | head -24 | while read -r f; do
             sips -Z 900 -s format jpeg -s formatOptions 60 "$f" --out small.jpg > /dev/null || continue
             echo "SHOT-BEGIN hata-$(basename "$f")"
             base64 -i small.jpg | fold -w 200
@@ -86,6 +103,8 @@ jobs:
           }
           shot ios large
           shot ios-buyuk-yazi accessibility-large
+          xcrun simctl ui "$UDID" appearance dark
+          shot ios-koyu large
           # Grafik ve zaman çizelgesi de görünsün diye büyük ekran.
           xcrun simctl shutdown "$UDID"
           UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPad Pro"))] | last | .udid')
@@ -95,7 +114,7 @@ jobs:
           shot ipad large
           # Canlı ekran ve kilit ekranı görüntüleri testlerden gelir (sahte veri).
           xcrun xcresulttool export attachments --path uitest.xcresult --output-path attachments
-          for name in canli libre kilit; do
+          for name in canli libre insulin-ozet insulin-liste kilit kaynak guncel-degil gunluk-bugun gunluk-dun gunluk-insulin gunluk-kayitlar olasi-kopya gunluk-baglan kayit-formu kisisel-gunluk; do
             cp "attachments/$(jq -r --arg n "$name" '[.[].attachments[] | select(.suggestedHumanReadableName | startswith($n))][0].exportedFileName' attachments/manifest.json)" "shots/$name.png"
           done
       - uses: actions/upload-artifact@v7
