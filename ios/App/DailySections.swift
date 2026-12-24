@@ -6,24 +6,24 @@ struct TripsSection: View {
     let view: CareView
 
     var body: some View {
-        CareSection(title: "Seyahat hazırlığı", action: "Seyahat ekle", perform: { model.add(.trip) }) {
+        CareSection(title: tr("Seyahat hazırlığı"), action: tr("Seyahat ekle"), perform: { model.add(.trip) }) {
             let trips = view.trips ?? []
-            if trips.isEmpty { muted("Gidiş ve dönüş gününü yazın; gereken set ve sensör sayısı iki katıyla hesaplanır.") }
+            if trips.isEmpty { muted(tr("Gidiş ve dönüş gününü yazın; gereken set ve sensör sayısı iki katıyla hesaplanır.")) }
             ForEach(trips, id: \.recordId) { trip in
                 let own = view.editable(trip.recordId) != nil
                 Text(trip.name).type(.bodyStrong)
-                muted("\(formatDayMonth(trip.startsOn)) – \(formatDayMonth(trip.endsOn)), \(trip.days) gün. \(trip.items.filter(\.done).count)/\(trip.items.count) hazır.")
+                muted(tr("{0} – {1}, {2} gün. {3}/{4} hazır.", formatDayMonth(trip.startsOn), formatDayMonth(trip.endsOn), trip.days, trip.items.filter(\.done).count, trip.items.count))
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(trip.items, id: \.code) { item in
                         Button { Task { await model.toggle(trip: trip.recordId, item.code) } } label: { row(item) }
                             .buttonStyle(.plain)
-                            .accessibilityValue(item.done ? "Hazır" : "Hazır değil")
+                            .accessibilityValue(item.done ? tr("Hazır") : tr("Hazır değil"))
                             .disabled(!own || model.busy)
                     }
                 }
                 if own {
-                    Button("Seyahati düzenle") { model.edit(trip.recordId, orAdd: .trip) }.buttonStyle(SecondaryButtonStyle())
-                } else { muted("Örnek seyahat; işaretlenemez.") }
+                    Button(tr("Seyahati düzenle")) { model.edit(trip.recordId, orAdd: .trip) }.buttonStyle(SecondaryButtonStyle())
+                } else { muted(tr("Örnek seyahat; işaretlenemez.")) }
             }
         }
     }
@@ -46,19 +46,19 @@ struct NotesSection: View {
     let view: CareView
 
     var body: some View {
-        CareSection(title: "Notlar ve sorular", action: "Soru ekle", perform: { model.add(.question) }) {
-            Text("Doktora sorularım").type(.bodyStrong)
+        CareSection(title: tr("Notlar ve sorular"), action: tr("Soru ekle"), perform: { model.add(.question) }) {
+            Text(tr("Doktora sorularım")).type(.bodyStrong)
             rows(.question)
-            Text("Bugün beni zorlayan neydi?").type(.bodyStrong).padding(.top, 8)
+            Text(tr("Bugün beni zorlayan neydi?")).type(.bodyStrong).padding(.top, 8)
             rows(.note)
-            Button("Not ekle") { model.add(.note) }.buttonStyle(SecondaryButtonStyle())
-            muted("İsteğe bağlıdır. Randevu özetine yalnız seçtikleriniz girer; özet Rapor sekmesindeki Randevu bölümündedir.")
+            Button(tr("Not ekle")) { model.add(.note) }.buttonStyle(SecondaryButtonStyle())
+            muted(tr("İsteğe bağlıdır. Randevu özetine yalnız seçtikleriniz girer; özet Rapor sekmesindeki Randevu bölümündedir."))
         }
     }
 
     private func rows(_ kind: CareKind) -> some View {
         ForEach(Array(view.records.filter { $0.kind == kind.rawValue }.prefix(5)), id: \.id) { record in
-            CareRow(title: record.text ?? "", about: formatDayMonth(String(record.at.prefix(10))), status: record.share == true ? "Özete girecek" : "Yalnız burada",
+            CareRow(title: record.text ?? "", about: formatDayMonth(String(record.at.prefix(10))), status: record.share == true ? tr("Özete girecek") : tr("Yalnız burada"),
                     action: view.editable(record.id) == nil ? nil : { model.edit(record.id, orAdd: kind) })
         }
     }
@@ -70,10 +70,10 @@ struct SleepSection: View {
     let view: CareView
 
     var body: some View {
-        CareSection(title: "Uyku", action: "Uyku kaydet", perform: { model.add(.sleep) }) {
-            muted("Vardiyalı veya düzensiz uyuyorsanız kaydedin; Rapor sekmesindeki Uyku bölümü şekeri kendi uykunuza göre ayırır.")
+        CareSection(title: tr("Uyku"), action: tr("Uyku kaydet"), perform: { model.add(.sleep) }) {
+            muted(tr("Vardiyalı veya düzensiz uyuyorsanız kaydedin; Rapor sekmesindeki Uyku bölümü şekeri kendi uykunuza göre ayırır."))
             ForEach(Array(view.records.filter { $0.kind == "sleep" }.prefix(3)), id: \.id) { record in
-                CareRow(title: formatDateTime(record.at), about: "Uykunun başı", value: formatLength(record.minutes ?? 0),
+                CareRow(title: formatDateTime(record.at), about: tr("Uykunun başı"), value: formatLength(record.minutes ?? 0),
                         action: view.editable(record.id) == nil ? nil : { model.edit(record.id, orAdd: .sleep) })
             }
         }
@@ -87,22 +87,22 @@ struct SleepContent: View {
     let reload: () -> Void
 
     var body: some View {
-        muted("\(formatDayMonth(report.from)) – \(formatDayMonth(report.to)). Gece yarısını aşan uyku tek uyku sayılır.\(model.personal ? "" : " Örnek veri.")")
+        muted(tr("{0} – {1}. Gece yarısını aşan uyku tek uyku sayılır.{2}", formatDayMonth(report.from), formatDayMonth(report.to), model.personal ? "" : tr(" Örnek veri.")))
             .padding(.horizontal, 8)
         ForEach(report.notes, id: \.self) { note in Notice { WarningText(note) } }
         if !report.groups.isEmpty { groups.card() }
         HoursForm(usual: report.usual, model: model, saved: reload).card()
         VStack(alignment: .leading, spacing: 10) {
-            Text("Uykular").sectionTitle()
-            ForEach(report.sleeps, id: \.start) { CareRow(title: $0.title, about: $0.text, status: $0.recordId == nil ? "Alışılmış saat" : "Kaydınız") }
-            muted("Uykuyu Bakım sekmesinden kaydedebilir, düzeltebilir ve silebilirsiniz.")
+            Text(tr("Uykular")).sectionTitle()
+            ForEach(report.sleeps, id: \.start) { CareRow(title: $0.title, about: $0.text, status: $0.recordId == nil ? tr("Alışılmış saat") : tr("Kaydınız")) }
+            muted(tr("Uykuyu Bakım sekmesinden kaydedebilir, düzeltebilir ve silebilirsiniz."))
         }
         .card()
     }
 
     private var groups: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Uykuda ve uyanıkken").sectionTitle()
+            Text(tr("Uykuda ve uyanıkken")).sectionTitle()
             ForEach(report.groups, id: \.code) { group in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(group.title).type(.bodyStrong)
@@ -111,7 +111,7 @@ struct SleepContent: View {
                 }
                 .accessibilityElement(children: .combine)
             }
-            muted("Hedef \(report.target.lowMgDl)–\(report.target.highMgDl) mg/dL. Her ölçüm tek dönemde sayılır.")
+            muted(tr("Hedef {0}–{1} mg/dL. Her ölçüm tek dönemde sayılır.", report.target.lowMgDl, report.target.highMgDl))
         }
     }
 }
@@ -128,20 +128,20 @@ private struct HoursForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Alışılmış uyku saati").sectionTitle()
-            muted("Uyku kaydı olmayan günlerde kullanılır. Vardiya değişen günlerde uykuyu ayrıca kaydedin.")
+            Text(tr("Alışılmış uyku saati")).sectionTitle()
+            muted(tr("Uyku kaydı olmayan günlerde kullanılır. Vardiya değişen günlerde uykuyu ayrıca kaydedin."))
             if open {
                 VStack(spacing: 0) {
-                    picker("Uyku", $sleepAt)
-                    picker("Uyanma", $wakeAt)
+                    picker(tr("Uyku"), $sleepAt)
+                    picker(tr("Uyanma"), $wakeAt)
                 }
                 .turkishPicker()
                 if let error { Notice { WarningText(error) } }
-                Button("Saatleri kaydet") { save() }.buttonStyle(PrimaryButtonStyle())
-                Button("Vazgeç") { open = false }.buttonStyle(SecondaryButtonStyle())
+                Button(tr("Saatleri kaydet")) { save() }.buttonStyle(PrimaryButtonStyle())
+                Button(tr("Vazgeç")) { open = false }.buttonStyle(SecondaryButtonStyle())
             } else {
-                Text(usual.map { "\($0.sleepAt) – \($0.wakeAt)" } ?? "Yazılmadı").type(.bodyStrong)
-                Button(usual == nil ? "Uyku saatini yaz" : "Uyku saatini değiştir") {
+                Text(usual.map { "\($0.sleepAt) – \($0.wakeAt)" } ?? tr("Yazılmadı")).type(.bodyStrong)
+                Button(usual == nil ? tr("Uyku saatini yaz") : tr("Uyku saatini değiştir")) {
                     if let usual { (sleepAt, wakeAt) = (usual.sleepAt, usual.wakeAt) }
                     error = nil
                     open = true
@@ -180,18 +180,18 @@ struct VisitContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Randevu özeti").sectionTitle()
-            muted([summary.name, "\(formatDayMonth(summary.from)) – \(formatDayMonth(summary.to))", "\(formatDateTime(summary.now)) durumudur",
-                   personal ? nil : "Örnek veri"].compactMap { $0 }.joined(separator: ". ") + ".")
-            title("Sorularım")
-            if summary.questions.isEmpty { muted("Soru seçilmedi. Bakım sekmesindeki Notlar ve sorular bölümünden en çok 3 soru ekleyebilirsiniz.") }
+            Text(tr("Randevu özeti")).sectionTitle()
+            muted([summary.name, "\(formatDayMonth(summary.from)) – \(formatDayMonth(summary.to))", tr("{0} durumudur", formatDateTime(summary.now)),
+                   personal ? nil : tr("Örnek veri")].compactMap { $0 }.joined(separator: ". ") + ".")
+            title(tr("Sorularım"))
+            if summary.questions.isEmpty { muted(tr("Soru seçilmedi. Bakım sekmesindeki Notlar ve sorular bölümünden en çok 3 soru ekleyebilirsiniz.")) }
             ForEach(Array(summary.questions.enumerated()), id: \.offset) { index, question in Text("\(index + 1). \(question)").type(.body) }
             ForEach(summary.sections, id: \.title) { section in
                 title(section.title)
                 ForEach(section.lines, id: \.self) { Text("• \($0)").type(.body) }
             }
-            muted("Kayıtlardan kendiliğinden hazırlandı; tıbbi değerlendirme değildir. Raporlar, belgeler ve seçilmeyen notlar eklenmedi. Tek sayfa çıktı için web ekranını kullanın.")
-            ShareLink(item: summary.shareText) { Text("Metni paylaş") }.buttonStyle(SecondaryButtonStyle())
+            muted(tr("Kayıtlardan kendiliğinden hazırlandı; tıbbi değerlendirme değildir. Raporlar, belgeler ve seçilmeyen notlar eklenmedi. Tek sayfa çıktı için web ekranını kullanın."))
+            ShareLink(item: summary.shareText) { Text(tr("Metni paylaş")) }.buttonStyle(SecondaryButtonStyle())
         }
         .card()
     }

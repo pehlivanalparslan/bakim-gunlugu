@@ -47,7 +47,8 @@ const openForm = async () => {
 
 test('ondalık virgül ve nokta aynı okunur, belirsiz yazım reddedilir', () => {
   expect([parseNumber('2,5'), parseNumber(' 2.5 '), parseNumber('45')]).toEqual([2.5, 2.5, 45]);
-  for (const bad of ['', '2,', ',5', '-1', '1e2', '1.000,5', '2 5']) expect(parseNumber(bad)).toBeNaN();
+  for (const bad of ['', '2,', ',5', '-1', '1e2', '1.000,5', '2 5', '1,500', '1.500', '12,000']) expect(parseNumber(bad)).toBeNaN();
+  expect([parseNumber('0,125'), parseNumber('1.253', 3)]).toEqual([0.125, 1.253]);
 });
 
 test('karbonhidratı bilinmeyen öğün eklenir', async () => {

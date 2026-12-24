@@ -1,11 +1,16 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.tr;
+import static org.bakimgunlugu.Texts.trKey;
+import static org.bakimgunlugu.Texts.trOf;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -32,7 +37,7 @@ class Members {
     private static final String SHARED = "members";
     private static final String OWNER_LOGIN = "sahip";
     private static final String MEMBER_LOGIN = "uye:";
-    private static final String DEFAULT_OWNER_NAME = "Günlük sahibi";
+    private static final String DEFAULT_OWNER_NAME = trKey("Günlük sahibi");
     private static final int CODE = 16;
     private static final int MAX_NAME = 40;
     private static final int MAX_MEMBERS = 50;
@@ -101,7 +106,7 @@ class Members {
     }
 
     Person owner() {
-        return Person.owner(settings.ownerName().orElse(DEFAULT_OWNER_NAME));
+        return Person.owner(settings.ownerName().orElseGet(() -> trOf(DEFAULT_OWNER_NAME)));
     }
 
     /** Oturumdaki kimlik hâlâ geçerliyse kişi; erişim bittiyse boş. */
@@ -128,7 +133,7 @@ class Members {
             if (!right || !((Member) row.get()[0]).open(now)) return false;
             login[0] = principal((Member) row.get()[0]);
             return true;
-        }, "Ad veya şifre yanlış ya da erişiminiz sona erdi");
+        }, tr("Ad veya şifre yanlış ya da erişiminiz sona erdi"));
         return login[0];
     }
 
@@ -143,12 +148,12 @@ class Members {
                     .query((r, n) -> open(r.getString("id"), r.getBytes("payload"))).optional()
                     .filter(m -> m.open(now) && m.invitedUntil() != null && now.isBefore(CareRules.instant(m.invitedUntil()))).orElse(null);
             return found[0] != null;
-        }, "Davet kodu yanlış, kullanılmış veya süresi dolmuş");
+        }, tr("Davet kodu yanlış, kullanılmış veya süresi dolmuş"));
         var member = found[0].joined(now);
         var used = db.sql("UPDATE sealed_member SET password_hash = :hash, invite = NULL, payload = :payload WHERE id = :id AND invite = :invite")
                 .param("hash", guard.hash(password)).param("payload", close(member)).param("id", member.id()).param("invite", invite).update();
-        if (used == 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "Davet kodu az önce kullanıldı");
-        log.event(member.person(), "Daveti kabul edip katıldı");
+        if (used == 0) throw new ResponseStatusException(HttpStatus.CONFLICT, tr("Davet kodu az önce kullanıldı"));
+        log.event(member.person(), trKey("Daveti kabul edip katıldı"));
         return principal(member);
     }
 
@@ -164,7 +169,7 @@ class Members {
         var status = m.withdrawnAt() != null ? "withdrawn" : !now.isBefore(end) ? "ended"
                 : m.joinedAt() == null ? m.invitedUntil() != null && now.isBefore(CareRules.instant(m.invitedUntil())) ? "invited" : "new"
                 : now.isAfter(end.minus(ENDING)) && m.role() != Role.CARER ? "ending" : "active";
-        return new View(m.id(), m.name(), m.role(), m.role().title, m.permissions(), m.until(), status, m.invitedUntil(), mayEdit(viewer, m));
+        return new View(m.id(), m.name(), m.role(), trOf(m.role().title), m.permissions(), m.until(), status, m.invitedUntil(), mayEdit(viewer, m));
     }
 
     /** Aynı kimlik yeniden gelirse kişi düzeltilir. İzin değişikliği kişinin ilk isteğinde geçerli olur. */
@@ -173,18 +178,18 @@ class Members {
         check(editor, input, now);
         shared.change(SHARED, previous -> {
             var old = find(uuid.toString()).orElse(null);
-            if (old == null && all().size() >= MAX_MEMBERS) throw problem(HttpStatus.CONFLICT, "En çok " + MAX_MEMBERS + " kişi eklenebilir");
+            if (old == null && all().size() >= MAX_MEMBERS) throw problem(HttpStatus.CONFLICT, tr("En çok {0} kişi eklenebilir", MAX_MEMBERS));
             if (old != null) requireEdit(editor, old);
             var name = input.name().strip();
             if (normal(name).equals(normal(owner().name())) || all().stream().anyMatch(m -> !m.id().equals(uuid.toString()) && m.withdrawnAt() == null && normal(m.name()).equals(normal(name)))) {
-                throw problem(HttpStatus.CONFLICT, "Bu adda biri var. Girişte ad kullanıldığı için başka bir ad yazın");
+                throw problem(HttpStatus.CONFLICT, tr("Bu adda biri var. Girişte ad kullanıldığı için başka bir ad yazın"));
             }
             var member = new Member(uuid.toString(), name, input.role(), input.permissions().stream().distinct().sorted().toList(), CareRules.iso(input.until().toInstant()),
                     old == null ? null : old.invitedUntil(), old == null ? null : old.joinedAt(), old == null ? null : old.withdrawnAt(), old == null ? 0 : old.epoch());
             db.sql("INSERT INTO sealed_member (id, login, payload) VALUES (:id, :login, :payload) ON CONFLICT (id) DO UPDATE SET login = excluded.login, payload = excluded.payload")
                     .param("id", member.id()).param("login", member.withdrawnAt() == null ? login(name) : null).param("payload", close(member)).update();
-            if (old == null) log.event(editor, name + " eklendi. " + summary(member));
-            else if (!summary(old).equals(summary(member))) log.event(editor, name + " için paylaşım değişti. " + summary(member));
+            if (old == null) log.event(editor, trKey("{0} eklendi. {1}, bitiş {2}. İzinler: {3}"), summary(name, member));
+            else if (!Arrays.equals(summary(name, old), summary(name, member))) log.event(editor, trKey("{0} için paylaşım değişti. {1}, bitiş {2}. İzinler: {3}"), summary(name, member));
             return null;
         });
     }
@@ -197,16 +202,16 @@ class Members {
             var old = require(id);
             requireEdit(editor, old);
             // Kodu alan kişinin yerine girebilir; kendisinde olmayan yetkiye böyle ulaşamasın.
-            if (!editor.permissions().containsAll(old.permissions())) throw problem(HttpStatus.FORBIDDEN, "Sizde olmayan izinleri var; yalnız günlük sahibi davet edebilir");
-            if (!now.isBefore(CareRules.instant(old.until()))) throw problem(HttpStatus.CONFLICT, "Erişim süresi dolmuş. Önce bitiş tarihini ileri alın");
+            if (!editor.permissions().containsAll(old.permissions())) throw problem(HttpStatus.FORBIDDEN, tr("Sizde olmayan izinleri var; yalnız günlük sahibi davet edebilir"));
+            if (!now.isBefore(CareRules.instant(old.until()))) throw problem(HttpStatus.CONFLICT, tr("Erişim süresi dolmuş. Önce bitiş tarihini ileri alın"));
             if (old.withdrawnAt() != null && all().stream().anyMatch(m -> m.withdrawnAt() == null && normal(m.name()).equals(normal(old.name())))) {
-                throw problem(HttpStatus.CONFLICT, "Bu adda başka biri var. Önce adı değiştirin");
+                throw problem(HttpStatus.CONFLICT, tr("Bu adda başka biri var. Önce adı değiştirin"));
             }
             var end = CareRules.instant(old.until());
             var member = old.invited(now.plus(INVITE).isBefore(end) ? now.plus(INVITE) : end);
             db.sql("UPDATE sealed_member SET login = :login, password_hash = NULL, invite = :invite, payload = :payload WHERE id = :id")
                     .param("login", login(member.name())).param("invite", invite(code)).param("payload", close(member)).param("id", member.id()).update();
-            log.event(editor, member.name() + " davet edildi");
+            log.event(editor, trKey("{0} davet edildi"), member.name());
             return new Invite(code.replaceAll("(.{4})(?!$)", "$1-"), member.invitedUntil());
         });
     }
@@ -219,7 +224,7 @@ class Members {
             if (old.withdrawnAt() != null) return null;
             db.sql("UPDATE sealed_member SET login = NULL, password_hash = NULL, invite = NULL, payload = :payload WHERE id = :id")
                     .param("payload", close(old.withdrawn(clock.instant()))).param("id", old.id()).update();
-            log.event(editor, old.name() + " için erişim bitirildi");
+            log.event(editor, trKey("{0} için erişim bitirildi"), old.name());
             return null;
         });
     }
@@ -227,7 +232,7 @@ class Members {
     void nameOwner(String name) {
         checkName(name);
         shared.change(SHARED, previous -> {
-            if (all().stream().anyMatch(m -> m.withdrawnAt() == null && normal(m.name()).equals(normal(name)))) throw problem(HttpStatus.CONFLICT, "Bu adda biri var");
+            if (all().stream().anyMatch(m -> m.withdrawnAt() == null && normal(m.name()).equals(normal(name)))) throw problem(HttpStatus.CONFLICT, tr("Bu adda biri var"));
             settings.saveOwnerName(name.strip());
             return null;
         });
@@ -242,18 +247,18 @@ class Members {
 
     void check(Person editor, Input input, Instant now) {
         checkName(input.name());
-        require(input.role() != null, "Rol seçilmeli");
-        require(input.permissions() != null && !input.permissions().isEmpty() && !input.permissions().contains(null), "En az bir izin seçilmeli");
+        require(input.role() != null, tr("Rol seçilmeli"));
+        require(input.permissions() != null && !input.permissions().isEmpty() && !input.permissions().contains(null), tr("En az bir izin seçilmeli"));
         for (var p : input.permissions()) {
-            require(input.permissions().containsAll(p.needs), "\"" + p.title + "\" izni şunları da ister: " + titles(p.needs));
+            require(input.permissions().containsAll(p.needs), tr("\"{0}\" izni şunları da ister: {1}", trOf(p.title), titles(p.needs)));
         }
-        require(input.until() != null && input.until().toInstant().isAfter(now), "Bitiş zamanı gelecekte olmalı");
-        require(!input.until().toInstant().isAfter(now.plus(input.role().maxDays, ChronoUnit.DAYS)), input.role().title + " erişimi en çok " + input.role().maxDays + " gün olabilir");
+        require(input.until() != null && input.until().toInstant().isAfter(now), tr("Bitiş zamanı gelecekte olmalı"));
+        require(!input.until().toInstant().isAfter(now.plus(input.role().maxDays, ChronoUnit.DAYS)), tr("{0} erişimi en çok {1} gün olabilir", trOf(input.role().title), input.role().maxDays));
         if (editor.isOwner()) return;
         // Paylaşımı yöneten kişi kendisinde olmayan bir yetkiyi veremez ve yöneten kişi sayısını artıramaz.
         var tooMany = input.permissions().stream().filter(p -> p == Permission.SHARING || !editor.may(p)).toList();
-        if (!tooMany.isEmpty()) throw problem(HttpStatus.FORBIDDEN, "Bu izinleri yalnız günlük sahibi verebilir: " + titles(tooMany));
-        if (input.until().toInstant().isAfter(CareRules.instant(editor.until()))) throw problem(HttpStatus.FORBIDDEN, "Kendi erişiminizin bitişinden sonrasını veremezsiniz");
+        if (!tooMany.isEmpty()) throw problem(HttpStatus.FORBIDDEN, tr("Bu izinleri yalnız günlük sahibi verebilir: {0}", titles(tooMany)));
+        if (input.until().toInstant().isAfter(CareRules.instant(editor.until()))) throw problem(HttpStatus.FORBIDDEN, tr("Kendi erişiminizin bitişinden sonrasını veremezsiniz"));
     }
 
     private static boolean mayEdit(Person editor, Member member) {
@@ -261,19 +266,21 @@ class Members {
     }
 
     private static void requireEdit(Person editor, Member member) {
-        if (!mayEdit(editor, member)) throw problem(HttpStatus.FORBIDDEN, "Bu kişinin paylaşımını yalnız günlük sahibi değiştirebilir");
+        if (!mayEdit(editor, member)) throw problem(HttpStatus.FORBIDDEN, tr("Bu kişinin paylaşımını yalnız günlük sahibi değiştirebilir"));
     }
 
     private static void checkName(String name) {
-        require(name != null && !name.isBlank() && name.strip().length() <= MAX_NAME, "Ad 1 ile 40 karakter arasında olmalı");
+        require(name != null && !name.isBlank() && name.strip().length() <= MAX_NAME, tr("Ad 1 ile 40 karakter arasında olmalı"));
     }
 
     static String titles(Collection<Permission> permissions) {
-        return permissions.stream().sorted().map(p -> p.title).collect(Collectors.joining(", "));
+        return permissions.stream().sorted().map(p -> trOf(p.title)).collect(Collectors.joining(", "));
     }
 
-    private static String summary(Member m) {
-        return m.role().title + ", bitiş " + m.until().substring(0, 16).replace('T', ' ') + ". İzinler: " + titles(m.permissions());
+    /** Erişim geçmişinde anahtar olarak saklanır; okuyan kişinin dilinde yazılır. */
+    private static String[] summary(String name, Member m) {
+        return new String[] {name, m.role().title, m.until().substring(0, 16).replace('T', ' '),
+                m.permissions().stream().sorted().map(p -> p.title).collect(Collectors.joining(AccessLog.LIST))};
     }
 
     // Saklama
@@ -287,7 +294,7 @@ class Members {
     }
 
     private Member require(UUID id) {
-        return find(id.toString()).orElseThrow(() -> problem(HttpStatus.NOT_FOUND, "Kişi yok"));
+        return find(id.toString()).orElseThrow(() -> problem(HttpStatus.NOT_FOUND, tr("Kişi yok")));
     }
 
     private Member open(String id, byte[] sealed) {

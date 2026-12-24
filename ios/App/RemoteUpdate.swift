@@ -11,6 +11,8 @@ final class RemoteUpdate {
     private struct Sent: Codable {
         let request: LivePushRequest
         let channel: String
+        /// Sunucu kilit ekranındaki metni bu dilde yazar. Eski kayıtta yoktur.
+        var language: String?
     }
 
     static let shared = RemoteUpdate()
@@ -48,7 +50,7 @@ final class RemoteUpdate {
         let sent = Self.item.load()
         // Anahtar henüz gelmediyse öncekiyle sürer.
         let wanted = isOn ? live.login.map { LivePushRequest($0, startToken: startToken ?? sent?.request.startToken) } : nil
-        guard wanted != sent?.request else {
+        guard wanted != sent?.request || wanted != nil && Language.code != sent?.language ?? "tr" else {
             problem = nil
             return
         }
@@ -56,13 +58,13 @@ final class RemoteUpdate {
         defer { busy = false }
         do {
             let channel = try await day.livePush(wanted)
-            if let wanted, let channel { try Self.item.save(Sent(request: wanted, channel: channel)) } else { try Self.item.delete() }
+            if let wanted, let channel { try Self.item.save(Sent(request: wanted, channel: channel, language: Language.code)) } else { try Self.item.delete() }
             problem = nil
             if channel != sent?.channel { await live.present(restart: true) }
         } catch let error as DiaryError {
-            problem = wanted == nil ? "Sunucudaki güncelleme kapatılamadı. \(error.message)" : error.message
+            problem = wanted == nil ? tr("Sunucudaki güncelleme kapatılamadı. {0}", error.message) : error.message
         } catch {
-            problem = "Ayar bu telefona kaydedilemedi. Yeniden deneyin."
+            problem = tr("Ayar bu telefona kaydedilemedi. Yeniden deneyin.")
         }
     }
 }

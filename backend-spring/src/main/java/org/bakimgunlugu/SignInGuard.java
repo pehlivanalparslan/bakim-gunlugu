@@ -1,5 +1,7 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.tr;
+
 import io.micrometer.core.instrument.MeterRegistry;
 import java.security.SecureRandom;
 import java.time.Duration;
@@ -52,7 +54,7 @@ class SignInGuard {
 
     static void checkNew(String password) {
         if (password == null || password.length() < MIN_PASSWORD || password.length() > MAX_PASSWORD) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Şifre en az 12 karakter olmalı");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, tr("Şifre en az 12 karakter olmalı"));
         }
     }
 
@@ -71,7 +73,7 @@ class SignInGuard {
                     .query((row, n) -> new Attempts(row.getInt("failures"), row.getLong("blocked_until"))).single();
             var now = Instant.now();
             if (now.toEpochMilli() < attempts.blockedUntil()) {
-                return Optional.of(new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Çok fazla yanlış deneme. 30 saniye sonra yeniden deneyin"));
+                return Optional.of(new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, tr("Çok fazla yanlış deneme. 30 saniye sonra yeniden deneyin")));
             }
             if (test.getAsBoolean()) {
                 save(counter, new Attempts(0, 0));

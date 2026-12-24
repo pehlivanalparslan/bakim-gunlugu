@@ -58,6 +58,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.bakimgunlugu.core.tr
 
 internal val gap = Arrangement.spacedBy(12.dp)
 
@@ -127,7 +128,7 @@ internal fun SecondButton(label: String, enabled: Boolean = true, onClick: () ->
 /** Hızlı ve uzun etkili insülin hesaplarda ayrı sayılır; kişi her dozda hangisi olduğunu görür. */
 @Composable
 internal fun InsulinChoice(longActing: Boolean, enabled: Boolean, onSelect: (Boolean) -> Unit) =
-    Choice(listOf(false, true), longActing, { if (it) "Uzun etkili" else "Hızlı etkili" }, enabled = enabled, onSelect = onSelect)
+    Choice(listOf(false, true), longActing, { if (it) tr("Uzun etkili") else tr("Hızlı etkili") }, enabled = enabled, onSelect = onSelect)
 
 /** Seçeneklerden biri seçilir. [track] varsa bölmeli seçim, yoksa ayrı düğmeler. Büyük yazıda alt satıra kayar. */
 @Composable
@@ -214,7 +215,7 @@ internal fun LinkCard(title: String, note: String, onClick: () -> Unit) = Row(
 
 /** Üstte kapatma düğmesi ve başlık. [onClose] yoksa yalnız başlık görünür. */
 @Composable
-internal fun TopBar(title: String, icon: ImageVector = Icons.back, label: String = "Geri", enabled: Boolean = true, onClose: (() -> Unit)? = null) = Row(
+internal fun TopBar(title: String, icon: ImageVector = Icons.back, label: String = tr("Geri"), enabled: Boolean = true, onClose: (() -> Unit)? = null) = Row(
     Modifier.fillMaxWidth().padding(start = 18.dp, end = 20.dp, top = 12.dp, bottom = 8.dp).heightIn(min = 48.dp),
     gap, Alignment.CenterVertically,
 ) {
@@ -228,7 +229,7 @@ internal fun FormPage(
     modifier: Modifier, title: String, enabled: Boolean, onClose: (() -> Unit)?,
     actions: @Composable ColumnScope.() -> Unit, content: @Composable ColumnScope.() -> Unit,
 ) = Column(modifier.fillMaxSize().imePadding()) {
-    TopBar(title, Icons.close, "Vazgeç", enabled, onClose)
+    TopBar(title, Icons.close, tr("Vazgeç"), enabled, onClose)
     Column(
         Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 10.dp),
         Arrangement.spacedBy(18.dp), content = content,

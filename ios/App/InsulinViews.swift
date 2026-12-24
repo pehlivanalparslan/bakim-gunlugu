@@ -9,23 +9,23 @@ struct InsulinSummary: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("İnsülin").sectionTitle()
+            Text(tr("İnsülin")).sectionTitle()
             if let error = model.insulinError { Notice { WarningText(errorText(error)) } }
             if let log = model.insulin {
                 VStack(spacing: 0) {
                     if let last = log.boluses.first {
-                        BolusRow(bolus: last, label: "Son bolus")
+                        BolusRow(bolus: last, label: tr("Son bolus"))
                     } else {
-                        note("Son 24 saatte bolus kaydı yok. Kaynağa yazılmamış bir doz burada görünmez.")
+                        note(tr("Son 24 saatte bolus kaydı yok. Kaynağa yazılmamış bir doz burada görünmez."))
                     }
                     if let basal = log.currentBasal(now: now) {
-                        BasalRow(basal: basal, label: "Süren bazal")
+                        BasalRow(basal: basal, label: tr("Süren bazal"))
                     } else {
-                        note("Süren geçici bazal kaydı yok. Programlı bazal burada görünmez.")
+                        note(tr("Süren geçici bazal kaydı yok. Programlı bazal burada görünmez."))
                     }
                     NavigationLink { InsulinHistory(log: log) } label: {
                         HStack {
-                            Text("Son 24 saatin insülin kayıtları").type(.bodyStrong).foregroundStyle(Palette.accent)
+                            Text(tr("Son 24 saatin insülin kayıtları")).type(.bodyStrong).foregroundStyle(Palette.accent)
                                 .multilineTextAlignment(.leading)
                             Spacer(minLength: 12)
                             Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold))
@@ -37,14 +37,14 @@ struct InsulinSummary: View {
                         .rowLine()
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Son 24 saatin insülin kayıtları")
+                    .accessibilityLabel(tr("Son 24 saatin insülin kayıtları"))
                 }
                 .rowCard()
                 if let readAt = model.insulinReadAt {
-                    Text("\(vendor.title) \(formatClock(readAt)) saatinde okundu").type(.secondary).foregroundStyle(Palette.textMuted)
+                    Text(tr("{0} {1} saatinde okundu", vendor.title, formatClock(readAt))).type(.secondary).foregroundStyle(Palette.textMuted)
                 }
             } else if model.insulinError == nil {
-                ProgressView("Yükleniyor…")
+                ProgressView(tr("Yükleniyor…"))
             }
         }
     }
@@ -58,8 +58,8 @@ struct InsulinSummary: View {
 
     private func errorText(_ error: SourceError) -> String {
         error == .badLogin
-            ? "\(vendor.title) insülin kayıtlarını okuma izni vermedi. Erişim anahtarının yetkisini kontrol edin."
-            : "İnsülin kayıtları okunamadı. \(error.text(vendor))"
+            ? tr("{0} insülin kayıtlarını okuma izni vermedi. Erişim anahtarının yetkisini kontrol edin.", vendor.title)
+            : tr("İnsülin kayıtları okunamadı. {0}", error.text(vendor))
     }
 }
 
@@ -69,30 +69,30 @@ private struct InsulinHistory: View {
     var body: some View {
         Page {
             VStack(alignment: .leading, spacing: 20) {
-                Text("Kayıtlar kaynaktaki gibi gösterilir; toplam hesaplanmaz. Süren veya yarıda kesilen bolusun miktarı sonradan düzelebilir. Aynı dozu iki uygulama yazdıysa iki kez görünür.")
+                Text(tr("Kayıtlar kaynaktaki gibi gösterilir; toplam hesaplanmaz. Süren veya yarıda kesilen bolusun miktarı sonradan düzelebilir. Aynı dozu iki uygulama yazdıysa iki kez görünür."))
                     .type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 8)
-                if log.incomplete { Notice { WarningText("Bazı kayıtlar alınamadı. Liste eksik.") } }
-                section("Boluslar", isEmpty: log.boluses.isEmpty) {
+                if log.incomplete { Notice { WarningText(tr("Bazı kayıtlar alınamadı. Liste eksik.")) } }
+                section(tr("Boluslar"), isEmpty: log.boluses.isEmpty) {
                     ForEach(log.boluses) { BolusRow(bolus: $0, label: $0.title) }
                 }
-                section("Geçici bazallar", isEmpty: log.basals.isEmpty) {
-                    ForEach(log.basals) { BasalRow(basal: $0, label: "Geçici bazal") }
+                section(tr("Geçici bazallar"), isEmpty: log.basals.isEmpty) {
+                    ForEach(log.basals) { BasalRow(basal: $0, label: tr("Geçici bazal")) }
                 }
-                Text("Hız, verilen miktar değildir. Programlı bazal burada görünmez.")
+                Text(tr("Hız, verilen miktar değildir. Programlı bazal burada görünmez."))
                     .type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 8)
             }
             .padding(.horizontal, 12)
             .padding(.top, 12)
         }
         .toolbar(.visible, for: .navigationBar)
-        .navigationTitle("İnsülin kayıtları")
+        .navigationTitle(tr("İnsülin kayıtları"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
     private func section(_ title: String, isEmpty: Bool, @ViewBuilder rows: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title).sectionTitle().padding(.horizontal, 8)
-            if isEmpty { Text("Kayıt yok").type(.body).card() } else { VStack(spacing: 0) { rows() }.rowCard() }
+            if isEmpty { Text(tr("Kayıt yok")).type(.body).card() } else { VStack(spacing: 0) { rows() }.rowCard() }
         }
     }
 }
@@ -114,7 +114,7 @@ private struct BasalRow: View {
 
     var body: some View {
         RecordRow(kind: .insulin, title: basal.rateText,
-                  notes: ["\(formatClock(basal.start))–\(basal.end.map { formatClock($0) } ?? "sürüyor") · \(label)"])
+                  notes: ["\(formatClock(basal.start))–\(basal.end.map { formatClock($0) } ?? tr("sürüyor")) · \(label)"])
             .accessibilityElement(children: .combine)
     }
 }

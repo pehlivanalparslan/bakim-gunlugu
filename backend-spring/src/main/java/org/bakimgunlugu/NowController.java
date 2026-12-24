@@ -1,5 +1,7 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.tr;
+
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -84,7 +86,7 @@ class NowController {
     /** Oranları son değişiklikten öncekine döndürür; öteki ayarlar kalır. */
     @DeleteMapping("/api/v1/dose-estimate/applied")
     DoseSettings restorePrevious() {
-        var previous = settings.previousDose().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Önceki değer yok"));
+        var previous = settings.previousDose().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, tr("Önceki değer yok")));
         var next = settings.dose().orElseThrow().with(previous.periods());
         saveDoseSettings(next);
         return next;

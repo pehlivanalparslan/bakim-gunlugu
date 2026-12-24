@@ -46,7 +46,7 @@ public final class DiaryExport {
 
     private static let day: TimeInterval = 86_400
     private static let historyDays = 90
-    private static let needsSignIn = "Kaydedilemiyor. Günlük sekmesinden giriş yapın."
+    private static var needsSignIn: String { tr("Kaydedilemiyor. Günlük sekmesinden giriş yapın.") }
 
     private let diary: DayModel
     private var problem: String?
@@ -63,12 +63,12 @@ public final class DiaryExport {
     public func isOn(_ state: ExportState) -> Bool { possible && state.on }
 
     public func status(_ state: ExportState) -> String {
-        if diary.personal, !possible { return "Günlüğe ölçüm ekleme izniniz yok." }
-        if !possible { return "Raporlar için gerekir. Önce Günlük sekmesinden kişisel günlüğe bağlanın." }
-        if !state.on { return "Raporlar bu kayıtlardan çıkar. Yalnız ölçümler günlüğün sahibine aitse açın." }
+        if diary.personal, !possible { return tr("Günlüğe ölçüm ekleme izniniz yok.") }
+        if !possible { return tr("Raporlar için gerekir. Önce Günlük sekmesinden kişisel günlüğe bağlanın.") }
+        if !state.on { return tr("Raporlar bu kayıtlardan çıkar. Yalnız ölçümler günlüğün sahibine aitse açın.") }
         if let problem { return problem }
-        guard let sentAt else { return "Açık. Yeni ölçüm gelince kaydedilir." }
-        return "Son kayıt \(formatClock(sentAt)). Uygulama açıkken kaydeder; günde en az iki kez ev ağındayken açın."
+        guard let sentAt else { return tr("Açık. Yeni ölçüm gelince kaydedilir.") }
+        return tr("Son kayıt {0}. Uygulama açıkken kaydeder; günde en az iki kez ev ağındayken açın.", formatClock(sentAt))
     }
 
     /// Ölçümler kaydedilirken insülin takılabilir; ayrı gösterilir.
@@ -106,7 +106,7 @@ public final class DiaryExport {
         } catch let error as DiaryError where !Task.isCancelled {
             problem = error.problem == .other ? error.message : Self.needsSignIn
         } catch is SourceError where !Task.isCancelled {
-            problem = "Eski ölçümler \(login.vendor.title) kaynağından alınamadı; yeniden denenecek."
+            problem = tr("Eski ölçümler {0} kaynağından alınamadı; yeniden denenecek.", login.vendor.title)
         } catch {}
     }
 
@@ -119,7 +119,7 @@ public final class DiaryExport {
         guard isOn(state), diary.may("insulin"), !diary.signedOut else { return }
         let name = login.vendor.title
         guard let events = latest.forDiary(name) else {
-            insulinError = "İnsülin kaydedilemiyor: \(name) bazı kayıtları eksik gönderdi."
+            insulinError = tr("İnsülin kaydedilemiyor: {0} bazı kayıtları eksik gönderdi.", name)
             return
         }
         do {
@@ -141,9 +141,9 @@ public final class DiaryExport {
             try Task.checkCancellation()
             update { $0.insulinSentTo = latest.to }
         } catch let error as DiaryError where !Task.isCancelled {
-            insulinError = error.problem == .other ? "İnsülin: \(error.message)" : nil
+            insulinError = error.problem == .other ? tr("İnsülin: {0}", error.message) : nil
         } catch is SourceError where !Task.isCancelled {
-            insulinError = "Eski insülin kayıtları \(name) kaynağından alınamadı; yeniden denenecek."
+            insulinError = tr("Eski insülin kayıtları {0} kaynağından alınamadı; yeniden denenecek.", name)
         } catch {}
     }
 }

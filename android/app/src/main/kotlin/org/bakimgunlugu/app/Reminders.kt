@@ -31,6 +31,7 @@ import java.time.Instant
 import org.bakimgunlugu.core.CareView
 import org.bakimgunlugu.core.SavedReminders
 import org.bakimgunlugu.core.formatDateTime
+import org.bakimgunlugu.core.tr
 
 internal const val REMINDER_ID = 5
 internal const val REMINDER_CHANNEL = "reminders"
@@ -78,8 +79,8 @@ object Reminders {
             createChannel(context)
             val hidden = isHidden(context)
             due.forEach {
-                val title = if (hidden) "Bakım zamanı" else it.title
-                val text = if (hidden) "Ayrıntı için uygulamayı açın." else it.text
+                val title = if (hidden) tr("Bakım zamanı") else it.title
+                val text = if (hidden) tr("Ayrıntı için uygulamayı açın.") else it.text
                 post(context, REMINDER_ID, NotificationCompat.Builder(context, REMINDER_CHANNEL).setSmallIcon(R.drawable.ic_drop)
                     .setContentTitle(title).setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
                     .setCategory(NotificationCompat.CATEGORY_REMINDER).setAutoCancel(true).setContentIntent(openApp(context)).build(), tag = it.id)
@@ -104,8 +105,8 @@ object Reminders {
     )
 
     internal fun createChannel(context: Context) = NotificationManagerCompat.from(context).createNotificationChannel(
-        NotificationChannelCompat.Builder(REMINDER_CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT).setName("Bakım hatırlatmaları")
-            .setDescription("Set, sensör, keton, malzeme ve kontrol zamanı gelince gösterilir.").build(),
+        NotificationChannelCompat.Builder(REMINDER_CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT).setName(tr("Bakım hatırlatmaları"))
+            .setDescription(tr("Set, sensör, keton, malzeme ve kontrol zamanı gelince gösterilir.")).build(),
     )
 }
 
@@ -133,21 +134,21 @@ internal fun RemindersCard(address: String?, view: CareView) {
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { turn(true) }
     Panel {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Heading("Telefon hatırlatmaları", style = Type.section)
-            Small("Set ve sensör değişimi, keton tekrarı, azalan malzeme, son kullanma ve kontrol zamanı gelince bildirim gelir.")
+            Heading(tr("Telefon hatırlatmaları"), style = Type.section)
+            Small(tr("Set ve sensör değişimi, keton tekrarı, azalan malzeme, son kullanma ve kontrol zamanı gelince bildirim gelir."))
             view.reminders.take(3).forEach { Text("${formatDateTime(it.at)}: ${it.title}") }
             when {
-                address == null -> Small("Örnek veriler için bildirim kurulmaz. Önce Günlük sekmesinden kişisel günlüğe bağlanın.")
+                address == null -> Small(tr("Örnek veriler için bildirim kurulmaz. Önce Günlük sekmesinden kişisel günlüğe bağlanın."))
                 on -> {
                     if (!allowed) Notice {
-                        NoticeText("Bildirim izni kapalı; hatırlatma gelmez.")
-                        TextButton({ openNotificationSettings(context) }, contentPadding = PaddingValues()) { Text("İzin ver", color = Tint.noticeText) }
+                        NoticeText(tr("Bildirim izni kapalı; hatırlatma gelmez."))
+                        TextButton({ openNotificationSettings(context) }, contentPadding = PaddingValues()) { Text(tr("İzin ver"), color = Tint.noticeText) }
                     }
-                    Small("Açık. Başka cihazda yapılan değişiklik, bu telefonda uygulama açılınca hatırlatmalara yansır.")
-                    Tick("Bildirimde ayrıntıyı gizle, yalnız \"Bakım zamanı\" yaz", hidden, true) { hidden = it; Reminders.setHidden(context, it) }
-                    SecondButton("Hatırlatmaları kapat") { turn(false) }
+                    Small(tr("Açık. Başka cihazda yapılan değişiklik, bu telefonda uygulama açılınca hatırlatmalara yansır."))
+                    Tick(tr("Bildirimde ayrıntıyı gizle, yalnız \"Bakım zamanı\" yaz"), hidden, true) { hidden = it; Reminders.setHidden(context, it) }
+                    SecondButton(tr("Hatırlatmaları kapat")) { turn(false) }
                 }
-                else -> SecondButton("Hatırlatmaları aç") {
+                else -> SecondButton(tr("Hatırlatmaları aç")) {
                     if (Build.VERSION.SDK_INT >= 33 && !allowed) permission.launch(Manifest.permission.POST_NOTIFICATIONS) else turn(true)
                 }
             }

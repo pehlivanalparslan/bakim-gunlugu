@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import XCTest
 @testable import BakimCore
 
@@ -20,6 +21,25 @@ final class LanguageTests: XCTestCase {
         XCTAssertEqual([Language.code, Language.decimal, tr("Dil"), Language.header], ["en", ".", "Language", "en"])
         use("xx")
         XCTAssertEqual(Language.code, "tr")
+    }
+
+    /// Metni okuyan ekran, dil değişince kendiliğinden yeniden çizilir.
+    func testReadersAreToldWhenTheLanguageChanges() {
+        let told = expectation(description: "haber")
+        XCTAssertEqual(withObservationTracking { tr("Dil") } onChange: { told.fulfill() }, "Dil")
+        use("en")
+        wait(for: [told], timeout: 1)
+        XCTAssertEqual(tr("Dil"), "Language")
+    }
+
+    /// Virgül İngilizcede binlik ayırıcıdır; 1,500 yazan kişinin 1,5 yazmış sayılması doz hatası olur.
+    func testBothMarksAreDecimalAndThousandsAreRefused() {
+        for code in ["tr", "en"] {
+            use(code)
+            XCTAssertEqual(["2,5", " 2.5 ", "45", "0,125"].map { parseNumber($0) }, [2.5, 2.5, 45, 0.125])
+            XCTAssertEqual(parseNumber("1.253", decimals: 3), 1.253)
+            for bad in ["", "2,", ",5", "-1", "1e2", "1.000,5", "1,500", "1.500", "12,000"] { XCTAssertNil(parseNumber(bad), bad) }
+        }
     }
 
     func testMissingTranslationStaysWhollyTurkish() {

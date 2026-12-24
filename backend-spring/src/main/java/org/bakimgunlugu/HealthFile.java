@@ -1,5 +1,9 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.tr;
+import static org.bakimgunlugu.Texts.trKey;
+import static org.bakimgunlugu.Texts.trOf;
+
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -53,37 +57,37 @@ class HealthFile {
      * ilaç ve malzeme raporlarının süresi rapordan okunur, uygulama süre varsaymaz.
      */
     static final Map<String, DocumentType> DOCUMENTS = index(List.of(
-            new DocumentType("cozger", "ÇÖZGER raporu", 90,
-                    "Süreli raporun bitmesine 6 aydan az kalınca yenisi istenebilir. Süreli ve sürekli rapor 18 yaş dolunca geçersiz olur."),
-            new DocumentType("medicationReport", "İlaç kullanım raporu", 30, "Bitiş tarihini raporun üstünden yazın; bitmeden önce burada uyarı çıkar."),
-            new DocumentType("deviceReport", "Sensör, pompa veya malzeme raporu", 30, "Sensör ve pompanın ayrı raporu varsa ayrı adla ekleyin."),
-            new DocumentType("disabilityReport", "Engelli sağlık kurulu raporu", 90, null),
-            new DocumentType("labResult", "Tahlil sonucu", null, "İzlemek istediğiniz değerleri Sağlık verileri bölümüne ayrıca yazın; belge okunmaz."),
-            new DocumentType("epicrisis", "Epikriz veya muayene notu", null, null),
-            new DocumentType("prescription", "Reçete", 7, null),
-            new DocumentType("treatmentPlan", "Okul veya tedavi planı", 30, null),
-            new DocumentType("vaccination", "Aşı kaydı", null, null),
-            new DocumentType("other", "Diğer belge", 30, null)), DocumentType::code);
+            new DocumentType("cozger", trKey("ÇÖZGER raporu"), 90,
+                    trKey("Süreli raporun bitmesine 6 aydan az kalınca yenisi istenebilir. Süreli ve sürekli rapor 18 yaş dolunca geçersiz olur.")),
+            new DocumentType("medicationReport", trKey("İlaç kullanım raporu"), 30, trKey("Bitiş tarihini raporun üstünden yazın; bitmeden önce burada uyarı çıkar.")),
+            new DocumentType("deviceReport", trKey("Sensör, pompa veya malzeme raporu"), 30, trKey("Sensör ve pompanın ayrı raporu varsa ayrı adla ekleyin.")),
+            new DocumentType("disabilityReport", trKey("Engelli sağlık kurulu raporu"), 90, null),
+            new DocumentType("labResult", trKey("Tahlil sonucu"), null, trKey("İzlemek istediğiniz değerleri Sağlık verileri bölümüne ayrıca yazın; belge okunmaz.")),
+            new DocumentType("epicrisis", trKey("Epikriz veya muayene notu"), null, null),
+            new DocumentType("prescription", trKey("Reçete"), 7, null),
+            new DocumentType("treatmentPlan", trKey("Okul veya tedavi planı"), 30, null),
+            new DocumentType("vaccination", trKey("Aşı kaydı"), null, null),
+            new DocumentType("other", trKey("Diğer belge"), 30, null)), DocumentType::code);
 
     static final Map<String, MeasureType> MEASURES = index(List.of(
-            type(WEIGHT, "Kilo", "kg", "growth", 1, "1", "300"),
-            type("height", "Boy", "cm", "growth", 1, "30", "250"),
-            type(PRESSURE, "Tansiyon", "mmHg", "vital", 0, "40", "300"),
-            type("restingHeartRate", "Dinlenme nabzı", "atım/dk", "vital", 0, "20", "250"),
+            type(WEIGHT, trKey("Kilo"), "kg", "growth", 1, "1", "300"),
+            type("height", trKey("Boy"), "cm", "growth", 1, "30", "250"),
+            type(PRESSURE, trKey("Tansiyon"), "mmHg", "vital", 0, "40", "300"),
+            type("restingHeartRate", trKey("Dinlenme nabzı"), trKey("atım/dk"), "vital", 0, "20", "250"),
             type("tsh", "TSH", "mIU/L", "lab", 3, "0", "1000"),
-            type("freeT4", "Serbest T4", "ng/dL", "lab", 2, "0", "50"),
-            type("ttgIga", "Doku transglutaminaz IgA (çölyak)", "U/mL", "lab", 2, "0", "100000"),
-            type("urineAcr", "İdrar albümin/kreatinin", "mg/g", "lab", 2, "0", "100000"),
-            type("creatinine", "Kreatinin", "mg/dL", "lab", 2, "0", "50"),
-            type("ldl", "LDL kolesterol", "mg/dL", "lab", 1, "0", "2000"),
-            type("hdl", "HDL kolesterol", "mg/dL", "lab", 1, "0", "500"),
-            type("triglycerides", "Trigliserit", "mg/dL", "lab", 1, "0", "20000"),
-            type("vitaminD", "D vitamini", "ng/mL", "lab", 1, "0", "1000"),
-            type("cPeptide", "C-peptit", "ng/mL", "lab", 3, "0", "100"),
-            type(OTHER_LAB, "Diğer tahlil", "", "lab", 3, "0", "1000000"),
-            type("steps", "Adım", "adım", "daily", 0, "0", "200000"),
-            type("activeMinutes", "Hareketli süre", "dakika", "daily", 0, "0", "1440"),
-            type("sleepHours", "Uyku", "saat", "daily", 1, "0", "24")), MeasureType::code);
+            type("freeT4", trKey("Serbest T4"), "ng/dL", "lab", 2, "0", "50"),
+            type("ttgIga", trKey("Doku transglutaminaz IgA (çölyak)"), "U/mL", "lab", 2, "0", "100000"),
+            type("urineAcr", trKey("İdrar albümin/kreatinin"), "mg/g", "lab", 2, "0", "100000"),
+            type("creatinine", trKey("Kreatinin"), "mg/dL", "lab", 2, "0", "50"),
+            type("ldl", trKey("LDL kolesterol"), "mg/dL", "lab", 1, "0", "2000"),
+            type("hdl", trKey("HDL kolesterol"), "mg/dL", "lab", 1, "0", "500"),
+            type("triglycerides", trKey("Trigliserit"), "mg/dL", "lab", 1, "0", "20000"),
+            type("vitaminD", trKey("D vitamini"), "ng/mL", "lab", 1, "0", "1000"),
+            type("cPeptide", trKey("C-peptit"), "ng/mL", "lab", 3, "0", "100"),
+            type(OTHER_LAB, trKey("Diğer tahlil"), "", "lab", 3, "0", "1000000"),
+            type("steps", trKey("Adım"), trKey("adım"), "daily", 0, "0", "200000"),
+            type("activeMinutes", trKey("Hareketli süre"), trKey("dakika"), "daily", 0, "0", "1440"),
+            type("sleepHours", trKey("Uyku"), trKey("saat"), "daily", 1, "0", "24")), MeasureType::code);
 
     /** Silinen belgeye başka kopyadan dosya eklenmesin, dosya sınırı aşılmasın diye değişiklikler sırayla yapılır. */
     private static final String SHARED = "health";
@@ -232,13 +236,13 @@ class HealthFile {
     /** HbA1c iki yerde sorulmasın diye Bakım'daki düzenli kontrollerden alınır. */
     HealthView view(LocalDate today, List<CareRecord> care) {
         var hba1c = care.stream().filter(r -> r.valuePercent() != null).map(r -> new Measure(r.id(), HBA1C, CareRules.day(r.at()), r.valuePercent(), null, null, null,
-                null, null, "Düzenli kontroller", null));
+                null, null, tr("Düzenli kontroller"), null));
         return view(today, documents(), Stream.concat(hba1c, measures().stream()).toList());
     }
 
     static HealthView view(LocalDate today, List<Document> documents, List<Measure> measures) {
         var sources = measures.stream().filter(m -> !m.type().equals(HBA1C)).map(Measure::source).filter(Objects::nonNull).distinct().sorted().toList();
-        return new HealthView(today, List.copyOf(DOCUMENTS.values()), List.copyOf(MEASURES.values()), dated(documents, today), series(measures, today), sources);
+        return new HealthView(today, DOCUMENTS.values().stream().map(DocumentType::translated).toList(), MEASURES.values().stream().map(MeasureType::translated).toList(), dated(documents, today), series(measures, today), sources);
     }
 
     /** Yakında dolanlar önce, sonra yeniden eskiye. */
@@ -257,12 +261,16 @@ class HealthFile {
 
     /** Aynı ad ve türde, daha sonra biten veya daha yeni tarihli süresiz belge eskisinin yerine geçer. */
     private static boolean replaces(Document newer, Document older) {
-        if (newer == older || !newer.type().equals(older.type()) || !fold(title(newer)).equals(fold(title(older)))) return false;
+        if (newer == older || !newer.type().equals(older.type()) || !fold(titleKey(newer)).equals(fold(titleKey(older)))) return false;
         if (newer.validUntil() != null) return newer.validUntil().isAfter(older.validUntil());
         return newer.issued() != null && older.issued() != null && newer.issued().isAfter(older.issued());
     }
 
     private static String title(Document d) {
+        return d.title() == null ? trOf(titleKey(d)) : d.title();
+    }
+
+    private static String titleKey(Document d) {
         return d.title() == null ? DOCUMENTS.get(d.type()).name() : d.title();
     }
 
@@ -276,8 +284,8 @@ class HealthFile {
         return groups.values().stream().map(values -> {
             var last = values.getFirst();
             var type = MEASURES.get(last.type());
-            return new Series(last.type(), type == null ? "HbA1c" : last.name() == null ? type.name() : last.name(),
-                    type == null ? "%" : last.unit() == null ? type.unit() : last.unit(), type == null ? "lab" : type.group(),
+            return new Series(last.type(), type == null ? "HbA1c" : last.name() == null ? trOf(type.name()) : last.name(),
+                    type == null ? "%" : last.unit() == null ? trOf(type.unit()) : last.unit(), type == null ? "lab" : type.group(),
                     type != null && type.group().equals("daily") ? average(values, today, type.decimals()) : null, range(last),
                     values.stream().limit(MAX_VALUES).toList());
         }).toList();
@@ -308,17 +316,17 @@ class HealthFile {
     static List<Todo> todos(HealthView view, BigDecimal cardWeight) {
         var todos = new ArrayList<Todo>();
         for (var d : view.documents()) {
-            if (d.status().equals("expired")) todos.add(new Todo("stop", d.title() + ": süresi doldu"));
-            if (d.status().equals("soon")) todos.add(new Todo("caution", d.title() + (d.daysLeft() == 0 ? ": süresi bugün doluyor" : ": süresinin dolmasına " + d.daysLeft() + " gün kaldı")));
+            if (d.status().equals("expired")) todos.add(new Todo("stop", tr("{0}: süresi doldu", d.title())));
+            if (d.status().equals("soon")) todos.add(new Todo("caution", d.title() + (d.daysLeft() == 0 ? tr(": süresi bugün doluyor") : tr(": süresinin dolmasına {0} gün kaldı", d.daysLeft()))));
         }
         view.series().stream().filter(s -> s.type().equals(WEIGHT)).map(s -> s.values().getFirst().value()).findFirst()
                 .filter(weight -> cardWeight != null && weight.subtract(cardWeight).abs().compareTo(cardWeight.multiply(WEIGHT_DRIFT)) >= 0)
-                .ifPresent(weight -> todos.add(new Todo("caution", "Acil durum kartında kilo %s kg, son ölçüm %s kg; kartı güncelleyin".formatted(number(cardWeight), number(weight)))));
+                .ifPresent(weight -> todos.add(new Todo("caution", tr("Acil durum kartında kilo {0} kg, son ölçüm {1} kg; kartı güncelleyin", number(cardWeight), number(weight)))));
         return todos;
     }
 
     static String number(BigDecimal value) {
-        return value.stripTrailingZeros().toPlainString().replace('.', ',');
+        return value.stripTrailingZeros().toPlainString().replace(".", Texts.decimal());
     }
 
     private static String text(String value) {

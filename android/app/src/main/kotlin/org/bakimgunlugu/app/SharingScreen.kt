@@ -38,6 +38,7 @@ import org.bakimgunlugu.core.PermissionInfo
 import org.bakimgunlugu.core.SharePreview
 import org.bakimgunlugu.core.formatDateTime
 import org.bakimgunlugu.core.memberStatus
+import org.bakimgunlugu.core.tr
 
 /** Kişiler, izinler, davet ve erişim geçmişi. */
 @Composable
@@ -55,13 +56,13 @@ internal fun SharingScreen(model: SharingViewModel, modifier: Modifier) {
         else -> {
             BackHandler(onBack = model::leave)
             Column(modifier.verticalScroll(rememberScrollState())) {
-                TopBar("Paylaşım", onClose = model::leave)
+                TopBar(tr("Paylaşım"), onClose = model::leave)
                 Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 24.dp), gap) {
                     model.message?.let {
                         Problem(it)
-                        SecondButton("Yeniden dene", onClick = model::load)
+                        SecondButton(tr("Yeniden dene"), onClick = model::load)
                     }
-                    if (view != null) People(model, view) else if (model.message == null) Text("Yükleniyor…", Modifier.padding(8.dp), color = Tint.muted)
+                    if (view != null) People(model, view) else if (model.message == null) Text(tr("Yükleniyor…"), Modifier.padding(8.dp), color = Tint.muted)
                 }
             }
         }
@@ -71,17 +72,17 @@ internal fun SharingScreen(model: SharingViewModel, modifier: Modifier) {
 @Composable
 private fun People(model: SharingViewModel, view: MembersView) {
     Panel {
-        Heading("Kişiler", style = Type.section)
-        PersonRow(view.ownerName, "Günlük sahibi, her şeyi görür", if (model.day.me?.owner == true) model::editName else null)
+        Heading(tr("Kişiler"), style = Type.section)
+        PersonRow(view.ownerName, tr("Günlük sahibi, her şeyi görür"), if (model.day.me?.owner == true) model::editName else null)
         view.members.forEach { m ->
             HorizontalDivider(color = Tint.line)
             PersonRow(m.name, about(m), if (m.editable) ({ model.edit(m) }) else null)
         }
-        Small("Her kişi kendi şifresini belirler. İzinler yaşa göre kendiliğinden genişlemez; süre dolunca yeniden değerlendirirsiniz.", Modifier.padding(top = 8.dp))
+        Small(tr("Her kişi kendi şifresini belirler. İzinler yaşa göre kendiliğinden genişlemez; süre dolunca yeniden değerlendirirsiniz."), Modifier.padding(top = 8.dp))
     }
-    MainButton("Kişi ekle", onClick = model::add)
+    MainButton(tr("Kişi ekle"), onClick = model::add)
     Panel {
-        Heading("Erişim geçmişi", style = Type.section)
+        Heading(tr("Erişim geçmişi"), style = Type.section)
         val history = model.history
         if (history != null) Column(Modifier.padding(vertical = 10.dp), gap) {
             history.lines.forEach {
@@ -90,18 +91,18 @@ private fun People(model: SharingViewModel, view: MembersView) {
                     Small(formatDateTime(it.at))
                 }
             }
-            Small("Aynı saat içindeki tekrarlar tek satırdır. Satırlar ${history.days} gün saklanır, şeker veya doz değeri içermez.")
+            Small(tr("Aynı saat içindeki tekrarlar tek satırdır. Satırlar {0} gün saklanır, şeker veya doz değeri içermez.", history.days))
         }
-        Column(Modifier.padding(top = 10.dp)) { SecondButton(if (history == null) "Göster" else "Yenile", !model.busy, model::loadHistory) }
+        Column(Modifier.padding(top = 10.dp)) { SecondButton(if (history == null) tr("Göster") else tr("Yenile"), !model.busy, model::loadHistory) }
     }
 }
 
 private fun about(m: Member) = m.roleName + " · " + if (m.status == "withdrawn") memberStatus[m.status]
-    else "${formatDateTime(m.until)} zamanına kadar\n${memberStatus[m.status].orEmpty()}"
+    else tr("{0} zamanına kadar\n{1}", formatDateTime(m.until), memberStatus[m.status].orEmpty())
 
 @Composable
 private fun PersonRow(name: String, note: String, onClick: (() -> Unit)?) = Row(
-    Modifier.fillMaxWidth().then(onClick?.let { Modifier.clickable(onClickLabel = "Değiştir", role = Role.Button, onClick = it) } ?: Modifier).heightIn(min = 56.dp).padding(vertical = 8.dp),
+    Modifier.fillMaxWidth().then(onClick?.let { Modifier.clickable(onClickLabel = tr("Değiştir"), role = Role.Button, onClick = it) } ?: Modifier).heightIn(min = 56.dp).padding(vertical = 8.dp),
     gap, Alignment.CenterVertically,
 ) {
     Column(Modifier.weight(1f)) {
@@ -117,34 +118,34 @@ private fun MemberForm(model: SharingViewModel, view: MembersView, draft: Member
     val enabled = !model.busy
     val role = view.roles.firstOrNull { it.code == draft.role }
     BackHandler(onBack = model::back)
-    FormPage(modifier, draft.saved?.name ?: "Kişi ekle", enabled, model::back, actions = {
+    FormPage(modifier, draft.saved?.name ?: tr("Kişi ekle"), enabled, model::back, actions = {
         Problem(model.message)
-        MainButton(if (model.busy) "Gönderiliyor…" else "Önizle", enabled, model::showPreview)
+        MainButton(if (model.busy) tr("Gönderiliyor…") else tr("Önizle"), enabled, model::showPreview)
     }) {
-        Text("Rol", style = Type.label)
+        Text(tr("Rol"), style = Type.label)
         Choice(view.roles, role, { it!!.name }, track = false, enabled = enabled, perRow = 2) { model.change(draft.withRole(it!!, view)) }
-        Field("Ad (girişte kullanacak)", draft.name, enabled, KeyboardType.Text, KeyboardCapitalization.Words) { model.change(draft.copy(name = it.take(40))) }
+        Field(tr("Ad (girişte kullanacak)"), draft.name, enabled, KeyboardType.Text, KeyboardCapitalization.Words) { model.change(draft.copy(name = it.take(40))) }
         if (role != null) {
-            Permissions("Görebilecekleri", view, draft, enabled, false, model::change)
-            Permissions("Yapabilecekleri", view, draft, enabled, true, model::change)
+            Permissions(tr("Görebilecekleri"), view, draft, enabled, false, model::change)
+            Permissions(tr("Yapabilecekleri"), view, draft, enabled, true, model::change)
             Column {
-                Heading("Erişimin bitişi", Modifier.padding(bottom = 6.dp), Type.section)
+                Heading(tr("Erişimin bitişi"), Modifier.padding(bottom = 6.dp), Type.section)
                 WhenFields(draft.date, draft.time, enabled, { model.change(draft.copy(date = it)) }) { model.change(draft.copy(time = it)) }
             }
-            Small("${role.name} erişimi en çok ${role.maxDays} gün olabilir. Süre dolunca erişim kendiliğinden kesilir.")
+            Small(tr("{0} erişimi en çok {1} gün olabilir. Süre dolunca erişim kendiliğinden kesilir.", role.name, role.maxDays))
         }
         draft.saved?.let { saved ->
-            SecondButton(if (draft.fresh) "Davet kodu al" else "Yeni davet kodu al", enabled, model::invite)
-            if (!draft.fresh) Small("Yeni kod, kişinin eski şifresini ve açık oturumlarını geçersiz kılar.")
-            if (saved.status != "withdrawn") SecondButton("Erişimi bitir", enabled) { ending = true }
+            SecondButton(if (draft.fresh) tr("Davet kodu al") else tr("Yeni davet kodu al"), enabled, model::invite)
+            if (!draft.fresh) Small(tr("Yeni kod, kişinin eski şifresini ve açık oturumlarını geçersiz kılar."))
+            if (saved.status != "withdrawn") SecondButton(tr("Erişimi bitir"), enabled) { ending = true }
         }
     }
     if (ending) AlertDialog(
         onDismissRequest = { ending = false },
-        title = { Text("Erişim bitirilsin mi?") },
-        text = { Text("${draft.saved?.name} ilk isteğinde günlükten çıkar. Daha önce gördükleri geri alınamaz.") },
-        confirmButton = { TextButton(onClick = { ending = false; model.withdraw() }) { Text("Evet, bitir") } },
-        dismissButton = { TextButton(onClick = { ending = false }) { Text("Vazgeç") } },
+        title = { Text(tr("Erişim bitirilsin mi?")) },
+        text = { Text(tr("{0} ilk isteğinde günlükten çıkar. Daha önce gördükleri geri alınamaz.", draft.saved?.name)) },
+        confirmButton = { TextButton(onClick = { ending = false; model.withdraw() }) { Text(tr("Evet, bitir")) } },
+        dismissButton = { TextButton(onClick = { ending = false }) { Text(tr("Vazgeç")) } },
     )
 }
 
@@ -174,10 +175,10 @@ private fun PermissionRow(permission: PermissionInfo, on: Boolean, enabled: Bool
 private fun PreviewPage(model: SharingViewModel, draft: MemberDraft, input: MemberInput, preview: SharePreview, modifier: Modifier) {
     val enabled = !model.busy
     BackHandler(onBack = model::back)
-    FormPage(modifier, "${input.name} ne görecek?", enabled, model::back, actions = {
+    FormPage(modifier, tr("{0} ne görecek?", input.name), enabled, model::back, actions = {
         Problem(model.message)
-        MainButton(if (model.busy) "Gönderiliyor…" else if (draft.fresh) "Kaydet ve davet kodu al" else "Kaydet", enabled, model::save)
-        SecondButton("Geri dön, değiştir", enabled, model::back)
+        MainButton(if (model.busy) tr("Gönderiliyor…") else if (draft.fresh) tr("Kaydet ve davet kodu al") else tr("Kaydet"), enabled, model::save)
+        SecondButton(tr("Geri dön, değiştir"), enabled, model::back)
     }) {
         Text(preview.text)
         preview.lines.forEach { Mark(if (it.shared) "done" else "off", "${it.title}: ${it.answer}", it.text.takeIf { _ -> it.shared }) }
@@ -187,11 +188,11 @@ private fun PreviewPage(model: SharingViewModel, draft: MemberDraft, input: Memb
 @Composable
 private fun InvitePage(model: SharingViewModel, name: String, invite: Invite, modifier: Modifier) {
     BackHandler(onBack = model::back)
-    FormPage(modifier, "$name için davet kodu", true, model::back, actions = { MainButton("Tamam", onClick = model::back) }) {
+    FormPage(modifier, tr("{0} için davet kodu", name), true, model::back, actions = { MainButton(tr("Tamam"), onClick = model::back) }) {
         SelectionContainer { Text(invite.code, style = Type.question) }
-        Text("Bu kodu yalnız $name ile paylaşın. ${formatDateTime(invite.validUntil)} zamanına kadar, bir kez kullanılır ve bir daha gösterilmez.")
-        Text("Giriş ekranında “Davet kodum var”ı seçip kodu ve kendi belirleyeceği şifreyi yazacak. Sonraki girişlerde adını ($name) ve şifresini kullanacak.")
-        Small("Telefondan bağlanacaksa sunucunun adresini ve güvenlik kodunu da verin. Sunucu evdeki bilgisayardaysa kişi yalnız aynı ağdayken bağlanabilir.")
+        Text(tr("Bu kodu yalnız {0} ile paylaşın. {1} zamanına kadar, bir kez kullanılır ve bir daha gösterilmez.", name, formatDateTime(invite.validUntil)))
+        Text(tr("Giriş ekranında “Davet kodum var”ı seçip kodu ve kendi belirleyeceği şifreyi yazacak. Sonraki girişlerde adını ({0}) ve şifresini kullanacak.", name))
+        Small(tr("Telefondan bağlanacaksa sunucunun adresini ve güvenlik kodunu da verin. Sunucu evdeki bilgisayardaysa kişi yalnız aynı ağdayken bağlanabilir."))
     }
 }
 
@@ -199,11 +200,11 @@ private fun InvitePage(model: SharingViewModel, name: String, invite: Invite, mo
 private fun OwnerName(model: SharingViewModel, name: String, modifier: Modifier) {
     val enabled = !model.busy
     BackHandler(onBack = model::back)
-    FormPage(modifier, "Görünen adınız", enabled, model::back, actions = {
+    FormPage(modifier, tr("Görünen adınız"), enabled, model::back, actions = {
         Problem(model.message)
-        MainButton(if (model.busy) "Gönderiliyor…" else "Kaydet", enabled, model::saveName)
+        MainButton(if (model.busy) tr("Gönderiliyor…") else tr("Kaydet"), enabled, model::saveName)
     }) {
-        Field("Ad", name, enabled, KeyboardType.Text, KeyboardCapitalization.Words) { model.changeName(it.take(40)) }
-        Small("Bakım görevlerinde ve erişim geçmişinde bu ad görünür.")
+        Field(tr("Ad"), name, enabled, KeyboardType.Text, KeyboardCapitalization.Words) { model.changeName(it.take(40)) }
+        Small(tr("Bakım görevlerinde ve erişim geçmişinde bu ad görünür."))
     }
 }

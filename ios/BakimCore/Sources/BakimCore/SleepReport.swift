@@ -13,7 +13,7 @@ public struct SleepHours: Codable, Equatable, Sendable {
 /// "9 saat 5 dakika"
 public func formatLength(_ minutes: Int) -> String {
     let (hours, rest) = minutes.quotientAndRemainder(dividingBy: 60)
-    return [hours > 0 ? "\(hours) saat" : nil, rest > 0 || hours == 0 ? "\(rest) dakika" : nil].compactMap { $0 }.joined(separator: " ")
+    return [hours > 0 ? tr("{0} saat", hours) : nil, rest > 0 || hours == 0 ? tr("{0} dakika", rest) : nil].compactMap { $0 }.joined(separator: " ")
 }
 
 /// contract/openapi.yaml, SleepReport. Dönemleri ve metinleri sunucu hazırlar.
@@ -25,10 +25,10 @@ public struct SleepReport: Decodable, Sendable {
         public var belowPercent, inRangePercent, abovePercent: Double?
 
         public var text: String {
-            guard averageMgDl != nil, let belowPercent, let inRangePercent, let abovePercent else { return "Ölçüm yok" }
-            return "Hedefte \(formatPercent(inRangePercent)), altında \(formatPercent(belowPercent)), üstünde \(formatPercent(abovePercent))"
+            guard averageMgDl != nil, let belowPercent, let inRangePercent, let abovePercent else { return tr("Ölçüm yok") }
+            return tr("Hedefte {0}, altında {1}, üstünde {2}", formatPercent(inRangePercent), formatPercent(belowPercent), formatPercent(abovePercent))
         }
-        public var about: String? { averageMgDl.map { "Ortalama \($0) mg/dL, \(formatLength(measuredMinutes)) ölçüm" } }
+        public var about: String? { averageMgDl.map { tr("Ortalama {0} mg/dL, {1} ölçüm", $0, formatLength(measuredMinutes)) } }
     }
     /// recordId yalnız elle yazılan uykuda vardır.
     public struct Sleep: Decodable, Sendable {
@@ -40,8 +40,8 @@ public struct SleepReport: Decodable, Sendable {
 
         public var title: String { "\(formatDateTime(start)) – \(formatTime(end))" }
         public var text: String {
-            guard let lowestMgDl else { return "Bu uykuda ölçüm yok" }
-            return "En düşük \(lowestMgDl) mg/dL" + (lowMinutes > 0 ? ", \(formatLength(lowMinutes)) 70 altında" : "")
+            guard let lowestMgDl else { return tr("Bu uykuda ölçüm yok") }
+            return tr("En düşük {0} mg/dL{1}", lowestMgDl, (lowMinutes > 0 ? tr(", {0} 70 altında", formatLength(lowMinutes)) : ""))
         }
     }
 
@@ -66,10 +66,10 @@ public struct VisitSummary: Decodable, Sendable {
 
     /// Kişinin kendi seçtiği uygulamayla paylaşacağı düz metin.
     public var shareText: String {
-        var lines = ["Randevu özeti: \(formatDate(from)) – \(formatDate(to))"]
+        var lines = [tr("Randevu özeti: {0} – {1}", formatDate(from), formatDate(to))]
         if let name { lines.append(name) }
-        if !questions.isEmpty { lines += ["", "Sorularım"] + questions.enumerated().map { "\($0 + 1). \($1)" } }
+        if !questions.isEmpty { lines += ["", tr("Sorularım")] + questions.enumerated().map { "\($0 + 1). \($1)" } }
         for section in sections { lines += ["", section.title] + section.lines.map { "• \($0)" } }
-        return (lines + ["", "Kayıtlardan kendiliğinden hazırlandı; tıbbi değerlendirme değildir."]).joined(separator: "\n")
+        return (lines + ["", tr("Kayıtlardan kendiliğinden hazırlandı; tıbbi değerlendirme değildir.")]).joined(separator: "\n")
     }
 }

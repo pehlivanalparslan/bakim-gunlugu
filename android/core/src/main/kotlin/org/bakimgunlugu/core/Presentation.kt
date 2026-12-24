@@ -12,8 +12,8 @@ import java.util.Locale
 import kotlin.math.roundToLong
 
 private val turkey: ZoneOffset = ZoneOffset.ofHours(3)
-private val months = listOf("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
-private val weekdays = listOf("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
+private val months get() = listOf(tr("Ocak"), tr("Şubat"), tr("Mart"), tr("Nisan"), tr("Mayıs"), tr("Haziran"), tr("Temmuz"), tr("Ağustos"), tr("Eylül"), tr("Ekim"), tr("Kasım"), tr("Aralık"))
+private val weekdays get() = listOf(tr("Pazartesi"), tr("Salı"), tr("Çarşamba"), tr("Perşembe"), tr("Cuma"), tr("Cumartesi"), tr("Pazar"))
 private val clock = DateTimeFormatter.ofPattern("HH:mm")
 
 private fun local(iso: String) = OffsetDateTime.parse(iso).withOffsetSameInstant(turkey)
@@ -44,44 +44,44 @@ fun ageMinutes(iso: String, now: String) = Duration.between(local(iso), local(no
 fun dayFraction(iso: String) = local(iso).toLocalTime().toSecondOfDay() / 86_400f
 
 fun formatAge(minutes: Long) =
-    if (minutes < 60) "$minutes dakika önce" else "${minutes / 60} saat ${minutes % 60} dakika önce"
+    if (minutes < 60) tr("{0} dakika önce", minutes) else tr("{0} saat {1} dakika önce", minutes / 60, minutes % 60)
 
 fun formatNumber(n: Double): String {
     val rounded = (n * 1000).roundToLong() / 1000.0
     val text = if (rounded == rounded.toLong().toDouble()) rounded.toLong().toString() else rounded.toString()
-    return text.replace('.', ',')
+    return text.replace(".", Language.decimal)
 }
 
-fun formatUnits(n: Double?) = if (n == null) "bilinmiyor" else "${formatNumber(n)} ünite"
+fun formatUnits(n: Double?) = if (n == null) tr("bilinmiyor") else tr("{0} ünite", formatNumber(n))
 
-private val statuses = mapOf(
-    "recommended" to "Önerildi, uygulanmadı", "started" to "Başlatıldı, teyit bekliyor", "completed" to "Tamamlandı",
-    "partial" to "Kısmen uygulandı", "cancelled" to "İptal edildi",
+private val statuses get() = mapOf(
+    "recommended" to tr("Önerildi, uygulanmadı"), "started" to tr("Başlatıldı, teyit bekliyor"), "completed" to tr("Tamamlandı"),
+    "partial" to tr("Kısmen uygulandı"), "cancelled" to tr("İptal edildi"),
 )
-private val deliveries = mapOf("bolus" to "Pompa bolusu", "microbolus" to "Otomatik mikrobolus", "basal" to "Bazal", LONG_ACTING to "Uzun etkili insülin")
-private val verifications = mapOf(
-    "verified" to "Doğrulandı", "unverified" to "Doğrulanmadı", "conflict" to "Çelişkili: kaynaklar farklı bilgi veriyor",
+private val deliveries get() = mapOf("bolus" to tr("Pompa bolusu"), "microbolus" to tr("Otomatik mikrobolus"), "basal" to tr("Bazal"), LONG_ACTING to tr("Uzun etkili insülin"))
+private val verifications get() = mapOf(
+    "verified" to tr("Doğrulandı"), "unverified" to tr("Doğrulanmadı"), "conflict" to tr("Çelişkili: kaynaklar farklı bilgi veriyor"),
 )
 
 fun gapText(gap: Gap) = when (gap.code) {
-    "PENDING" -> "${gap.count} uygulama teyit bekliyor"
-    "UNKNOWN_AMOUNT" -> "${gap.count} kayıtta verilen miktar bilinmiyor"
-    "CONFLICT" -> "${gap.count} kayıtta kaynaklar çelişiyor"
-    "POSSIBLE_DUPLICATE" -> "${gap.count} kayıt başka bir kaydın kopyası olabilir"
-    "CANCELLED_AMOUNT" -> "${gap.count} iptal kaydında bildirilen miktar toplama katılmadı"
-    "BASAL_UNFINISHED" -> "${gap.count} bazal dilimi henüz bitmedi, miktarı sayılmadı"
-    "BASAL_UNSPLIT" -> "${gap.count} kısmi bazal dilimi günlere bölünemedi, sayılmadı"
-    "BASAL_HOLE" -> "Bazal verisinde boşluk var"
-    else -> "Bilinmeyen eksik: ${gap.code}"
+    "PENDING" -> tr("{0} uygulama teyit bekliyor", gap.count)
+    "UNKNOWN_AMOUNT" -> tr("{0} kayıtta verilen miktar bilinmiyor", gap.count)
+    "CONFLICT" -> tr("{0} kayıtta kaynaklar çelişiyor", gap.count)
+    "POSSIBLE_DUPLICATE" -> tr("{0} kayıt başka bir kaydın kopyası olabilir", gap.count)
+    "CANCELLED_AMOUNT" -> tr("{0} iptal kaydında bildirilen miktar toplama katılmadı", gap.count)
+    "BASAL_UNFINISHED" -> tr("{0} bazal dilimi henüz bitmedi, miktarı sayılmadı", gap.count)
+    "BASAL_UNSPLIT" -> tr("{0} kısmi bazal dilimi günlere bölünemedi, sayılmadı", gap.count)
+    "BASAL_HOLE" -> tr("Bazal verisinde boşluk var")
+    else -> tr("Bilinmeyen eksik: {0}", gap.code)
 }
 
-private val countWords = listOf("bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz")
+private val countWords get() = listOf(tr("bir"), tr("iki"), tr("üç"), tr("dört"), tr("beş"), tr("altı"), tr("yedi"), tr("sekiz"), tr("dokuz"))
 
-fun gapTitle(gaps: List<Gap>) = "Toplam kısmi, ${countWords.getOrElse(gaps.size - 1) { "${gaps.size}" }} eksik var"
+fun gapTitle(gaps: List<Gap>) = tr("Toplam kısmi, {0} eksik var", countWords.getOrElse(gaps.size - 1) { "${gaps.size}" })
 
 /** Toplama katılmayan olası kopyaların bildirilen miktarı. */
 fun duplicateText(events: List<CareEvent>) =
-    "${formatUnits(events.mapNotNull { it.deliveredUnits }.takeIf { it.isNotEmpty() }?.sum())} toplama katılmadı. İnceleyin."
+    tr("{0} toplama katılmadı. İnceleyin.", formatUnits(events.mapNotNull { it.deliveredUnits }.takeIf { it.isNotEmpty() }?.sum()))
 
 /** Listede görünen kısa satır. [counted] yanlışsa miktar soluk yazılır; [more] bunu metinle de söyler. */
 data class Line(val title: String, val amount: String, val note: String, val more: String? = null, val counted: Boolean = true)
@@ -93,50 +93,50 @@ data class Row(val time: String, val title: String, val value: String, val statu
 
 /** Sensör 40–400 dışında sayı vermez; kaynaklar bu durumda 39 ve 401 gönderir. */
 fun glucoseText(e: CareEvent): String {
-    val value = e.value ?: return "bilinmiyor"
-    return if (e.type == "sensor" && value < 40) "40 mg/dL altı" else if (e.type == "sensor" && value > 400) "400 mg/dL üstü" else "$value mg/dL"
+    val value = e.value ?: return tr("bilinmiyor")
+    return if (e.type == "sensor" && value < 40) tr("40 mg/dL altı") else if (e.type == "sensor" && value > 400) tr("400 mg/dL üstü") else "$value mg/dL"
 }
 
 private fun insulinTitle(e: CareEvent) = when {
-    e.status == "recommended" -> "Bolus önerisi"
-    e.delivery == "bolus" && e.source.kind == "manual" -> "Elle girilen bolus"
+    e.status == "recommended" -> tr("Bolus önerisi")
+    e.delivery == "bolus" && e.source.kind == "manual" -> tr("Elle girilen bolus")
     else -> deliveries[e.delivery].orEmpty()
 }
 
 /** Kaydetme sonrası gösterilen cümle; kaydın sunucuda durduğu gibi. */
-fun savedText(e: CareEvent) = describe(e).let { "Kaydedildi: ${formatDateTime(e.effectiveAt)}, ${it.title}, ${it.value}." } +
-    if (e.possibleDuplicateOf != null) " Başka bir dozun kopyası olabileceği için toplama katılmadı. Ayrı bir dozsa listeden kaydı açıp onaylayın." else ""
+fun savedText(e: CareEvent) = describe(e).let { tr("Kaydedildi: {0}, {1}, {2}.", formatDateTime(e.effectiveAt), it.title, it.value) } +
+    if (e.possibleDuplicateOf != null) tr(" Başka bir dozun kopyası olabileceği için toplama katılmadı. Ayrı bir dozsa listeden kaydı açıp onaylayın.") else ""
 
 private fun describe(e: CareEvent): Row {
     val time = if (e.carriedOver == true) formatDateTime(e.effectiveAt) else formatTime(e.effectiveAt)
     return when (e.type) {
-        "meal" -> Row(time, "Öğün: ${e.name}",
-            e.consumedCarbsG?.let { "${formatNumber(it)} g karbonhidrat" } ?: "Karbonhidrat bilinmiyor", null, e.source.name,
-            Line(e.name.orEmpty(), e.consumedCarbsG?.let { "${formatNumber(it)} g" } ?: "? g", "Öğün",
-                if (e.consumedCarbsG == null) "Karbonhidrat bilinmiyor" else null))
-        "sensor", "fingerstick" -> Row(time, if (e.type == "sensor") "Sensör ölçümü" else "Parmak ucu ölçümü",
+        "meal" -> Row(time, tr("Öğün: {0}", e.name),
+            e.consumedCarbsG?.let { tr("{0} g karbonhidrat", formatNumber(it)) } ?: tr("Karbonhidrat bilinmiyor"), null, e.source.name,
+            Line(e.name.orEmpty(), e.consumedCarbsG?.let { "${formatNumber(it)} g" } ?: "? g", tr("Öğün"),
+                if (e.consumedCarbsG == null) tr("Karbonhidrat bilinmiyor") else null))
+        "sensor", "fingerstick" -> Row(time, if (e.type == "sensor") tr("Sensör ölçümü") else tr("Parmak ucu ölçümü"),
             glucoseText(e), null, e.source.name,
-            Line(if (e.type == "sensor") "Sensör" else "Parmak ucu", glucoseText(e).removeSuffix(" mg/dL"), if (glucoseText(e).endsWith("dL")) "mg/dL" else "Ölçüm sınırı dışında"))
+            Line(if (e.type == "sensor") tr("Sensör") else tr("Parmak ucu"), glucoseText(e).removeSuffix(" mg/dL"), if (glucoseText(e).endsWith("dL")) "mg/dL" else tr("Ölçüm sınırı dışında")))
         else -> {
             val status = when {
-                e.verification == "conflict" -> "Çelişkili kayıt"
-                e.possibleDuplicateOf != null -> "Olası kopya"
-                else -> (statuses[e.status] ?: e.status.orEmpty()) + if (e.separateFrom != null) " · Ayrı doz olarak onaylandı" else ""
+                e.verification == "conflict" -> tr("Çelişkili kayıt")
+                e.possibleDuplicateOf != null -> tr("Olası kopya")
+                else -> (statuses[e.status] ?: e.status.orEmpty()) + if (e.separateFrom != null) tr(" · Ayrı doz olarak onaylandı") else ""
             }
             var value = when {
                 e.countedUnits != null ->
-                    "${formatUnits(e.countedUnits)} ${if (e.splitEstimate == true) "bu güne düşen tahmini pay" else "verildi"}"
-                e.verification == "conflict" -> "Verilen miktar belirsiz"
-                e.possibleDuplicateOf != null -> "${formatUnits(e.deliveredUnits)} bildirildi"
-                e.status == "recommended" -> "${formatUnits(e.requestedUnits)} öneri"
-                e.status == "started" -> "${formatUnits(e.requestedUnits)} istendi"
-                e.status == "cancelled" && (e.deliveredUnits ?: 0.0) > 0 -> "${formatUnits(e.deliveredUnits)} bildirildi"
-                e.status == "cancelled" -> "${formatUnits(e.requestedUnits)} istenmişti"
-                else -> "Verilen miktar bilinmiyor"
+                    if (e.splitEstimate == true) tr("{0} bu güne düşen tahmini pay", formatUnits(e.countedUnits)) else tr("{0} verildi", formatUnits(e.countedUnits))
+                e.verification == "conflict" -> tr("Verilen miktar belirsiz")
+                e.possibleDuplicateOf != null -> tr("{0} bildirildi", formatUnits(e.deliveredUnits))
+                e.status == "recommended" -> tr("{0} öneri", formatUnits(e.requestedUnits))
+                e.status == "started" -> tr("{0} istendi", formatUnits(e.requestedUnits))
+                e.status == "cancelled" && (e.deliveredUnits ?: 0.0) > 0 -> tr("{0} bildirildi", formatUnits(e.deliveredUnits))
+                e.status == "cancelled" -> tr("{0} istenmişti", formatUnits(e.requestedUnits))
+                else -> tr("Verilen miktar bilinmiyor")
             }
-            if (e.delivery == "basal" && e.rateUnitsPerHour != null) value += " · hız ${formatNumber(e.rateUnitsPerHour)} ünite/saat"
+            if (e.delivery == "basal" && e.rateUnitsPerHour != null) value += tr(" · hız {0} ünite/saat", formatNumber(e.rateUnitsPerHour))
             Row(time, insulinTitle(e), value,
-                if (e.countedUnits == null) "$status. Toplama katılmadı" else status, e.source.name, insulinLine(e))
+                if (e.countedUnits == null) tr("{0}. Toplama katılmadı", status) else status, e.source.name, insulinLine(e))
         }
     }
 }
@@ -145,56 +145,55 @@ private fun insulinLine(e: CareEvent): Line {
     val conflict = e.verification == "conflict"
     val amount = if (conflict) null else e.countedUnits ?: e.deliveredUnits ?: e.requestedUnits
     return Line(
-        insulinTitle(e), amount?.let(::formatUnits) ?: "? ünite",
+        insulinTitle(e), amount?.let(::formatUnits) ?: tr("? ünite"),
         when {
-            conflict -> "Çelişkili kayıt"
-            e.possibleDuplicateOf != null -> "Olası kopya"
-            e.status == "started" -> "Teyit bekliyor"
-            e.status == "completed" && e.countedUnits != null -> "Verildi"
+            conflict -> tr("Çelişkili kayıt")
+            e.possibleDuplicateOf != null -> tr("Olası kopya")
+            e.status == "started" -> tr("Teyit bekliyor")
+            e.status == "completed" && e.countedUnits != null -> tr("Verildi")
             else -> statuses[e.status] ?: e.status.orEmpty()
         },
         listOfNotNull(
-            "Toplama katılmadı".takeIf { e.countedUnits == null },
-            "Verilen miktar bilinmiyor".takeIf { !conflict && e.deliveredUnits == null && (e.status == "completed" || e.status == "partial") },
-            "${formatUnits(e.requestedUnits)} istendi".takeIf { e.status == "partial" && e.requestedUnits != null },
-            "Bu güne düşen tahmini pay".takeIf { e.splitEstimate == true },
-            "Hız ${formatNumber(e.rateUnitsPerHour ?: 0.0)} ünite/saat".takeIf { e.delivery == "basal" && e.rateUnitsPerHour != null },
-            "Ayrı doz olarak onaylandı".takeIf { e.separateFrom != null },
+            tr("Toplama katılmadı").takeIf { e.countedUnits == null },
+            tr("Verilen miktar bilinmiyor").takeIf { !conflict && e.deliveredUnits == null && (e.status == "completed" || e.status == "partial") },
+            tr("{0} istendi", formatUnits(e.requestedUnits)).takeIf { e.status == "partial" && e.requestedUnits != null },
+            tr("Bu güne düşen tahmini pay").takeIf { e.splitEstimate == true },
+            tr("Hız {0} ünite/saat", formatNumber(e.rateUnitsPerHour ?: 0.0)).takeIf { e.delivery == "basal" && e.rateUnitsPerHour != null },
+            tr("Ayrı doz olarak onaylandı").takeIf { e.separateFrom != null },
         ).joinToString(" · ").ifEmpty { null },
         counted = e.countedUnits != null,
     )
 }
 
 fun detailFields(e: CareEvent): List<Pair<String, String>> = buildList {
-    add(when (e.type) { "insulin" -> "Uygulama zamanı"; "meal" -> "Tüketim zamanı"; else -> "Ölçüm zamanı" } to formatDateTime(e.effectiveAt))
-    add("Sisteme ulaştı" to formatDateTime(e.receivedAt))
-    add("Kaynak" to e.source.name)
-    add("Kaynak olay kimliği" to e.sourceEventId)
-    add("Doğrulama" to (verifications[e.verification] ?: e.verification))
+    add(when (e.type) { "insulin" -> tr("Uygulama zamanı"); "meal" -> tr("Tüketim zamanı"); else -> tr("Ölçüm zamanı") } to formatDateTime(e.effectiveAt))
+    add(tr("Sisteme ulaştı") to formatDateTime(e.receivedAt))
+    add(tr("Kaynak") to e.source.name)
+    add(tr("Kaynak olay kimliği") to e.sourceEventId)
+    add(tr("Doğrulama") to (verifications[e.verification] ?: e.verification))
     when (e.type) {
-        "meal" -> add("Tüketilen karbonhidrat" to (e.consumedCarbsG?.let { "${formatNumber(it)} g" } ?: "bilinmiyor"))
+        "meal" -> add(tr("Tüketilen karbonhidrat") to (e.consumedCarbsG?.let { "${formatNumber(it)} g" } ?: tr("bilinmiyor")))
         "insulin" -> {
-            add("Durum" to (statuses[e.status] ?: e.status.orEmpty()))
-            add("İstenen veya önerilen" to formatUnits(e.requestedUnits))
-            add("Verildiği bildirilen" to formatUnits(e.deliveredUnits))
-            add("Teslim toplamına katılan" to (e.countedUnits?.let {
-                formatUnits(it) + if (e.splitEstimate == true) " (süreye göre tahmin)" else ""
-            } ?: "katılmadı"))
-            add("Birim" to "ünite (U)")
+            add(tr("Durum") to (statuses[e.status] ?: e.status.orEmpty()))
+            add(tr("İstenen veya önerilen") to formatUnits(e.requestedUnits))
+            add(tr("Verildiği bildirilen") to formatUnits(e.deliveredUnits))
+            add(tr("Teslim toplamına katılan") to (e.countedUnits?.let {
+                formatUnits(it) + if (e.splitEstimate == true) tr(" (süreye göre tahmin)") else ""
+            } ?: tr("katılmadı")))
+            add(tr("Birim") to tr("ünite (U)"))
             if (e.delivery == "basal") {
-                add("Bazal hız" to (e.rateUnitsPerHour?.let { "${formatNumber(it)} ünite/saat" } ?: "bilinmiyor"))
-                add("Dilim bitişi" to (e.endsAt?.let(::formatDateTime) ?: "bilinmiyor"))
+                add(tr("Bazal hız") to (e.rateUnitsPerHour?.let { tr("{0} ünite/saat", formatNumber(it)) } ?: tr("bilinmiyor")))
+                add(tr("Dilim bitişi") to (e.endsAt?.let(::formatDateTime) ?: tr("bilinmiyor")))
             }
-            e.possibleDuplicateOf?.let { add("Olası kopyası olduğu kayıt" to it) }
-            e.separateFrom?.let { add("Ayrı doz olarak onaylandığı kayıt" to it) }
+            e.possibleDuplicateOf?.let { add(tr("Olası kopyası olduğu kayıt") to it) }
+            e.separateFrom?.let { add(tr("Ayrı doz olarak onaylandığı kayıt") to it) }
             e.mergedFrom.forEach {
-                add("Eşleşen kopya" to "${it.source.name} (${it.sourceEventId}), ${statuses[it.status]?.lowercase(Locale.forLanguageTag("tr"))}, " +
-                    "verilen: ${formatUnits(it.deliveredUnits)}, ulaştı: ${formatDateTime(it.receivedAt)}")
+                add(tr("Eşleşen kopya") to tr("{0} ({1}), {2}, verilen: {3}, ulaştı: {4}", it.source.name, it.sourceEventId, statuses[it.status]?.lowercase(Locale.forLanguageTag(Language.code)), formatUnits(it.deliveredUnits), formatDateTime(it.receivedAt)))
             }
         }
         else -> {
-            add("Değer" to "${e.value}")
-            add("Birim" to (e.unit ?: "mg/dL"))
+            add(tr("Değer") to "${e.value}")
+            add(tr("Birim") to (e.unit ?: "mg/dL"))
         }
     }
 }
@@ -208,20 +207,24 @@ fun separateChoice(e: CareEvent, events: List<CareEvent>): SeparateChoice? {
     val units = formatUnits(e.deliveredUnits)
     return SeparateChoice(
         otherId, events.firstOrNull { it.id == otherId }, separate,
-        if (separate) "Yalnız iki doz da gerçekten verildiyse onaylayın. Onaylarsanız $units toplama eklenir."
-        else "İki doz ayrı sayılıyor. Onayı geri alırsanız $units toplamdan çıkar.",
-        if (separate) "Ayrı doz olarak onayla" else "Onayı geri al",
+        if (separate) tr("Yalnız iki doz da gerçekten verildiyse onaylayın. Onaylarsanız {0} toplama eklenir.", units)
+        else tr("İki doz ayrı sayılıyor. Onayı geri alırsanız {0} toplamdan çıkar.", units),
+        if (separate) tr("Ayrı doz olarak onayla") else tr("Onayı geri al"),
     )
 }
 
 /** Karşılaştırılan iki dozdan birinin toplama katılıp katılmadığı. */
 fun countedText(e: CareEvent) = when {
-    e.countedUnits == null -> "Toplama katılmadı"
-    e.separateFrom != null -> "Ayrı doz olarak onaylandı"
-    else -> "Toplama katıldı"
+    e.countedUnits == null -> tr("Toplama katılmadı")
+    e.separateFrom != null -> tr("Ayrı doz olarak onaylandı")
+    else -> tr("Toplama katıldı")
 }
 
-enum class Filter(val label: String) { ALL("Tümü"), GLUCOSE("Şeker"), MEAL("Öğün"), INSULIN("İnsülin") }
+enum class Filter(private val labelKey: String) {
+    ALL(trKey("Tümü")), GLUCOSE(trKey("Şeker")), MEAL(trKey("Öğün")), INSULIN(trKey("İnsülin"));
+
+    val label get() = trOf(labelKey)
+}
 
 /** Liste satırı: tek kayıt ya da bir saatin sensör ölçümleri. */
 data class Item(val key: String, val events: List<CareEvent>) {
@@ -231,7 +234,7 @@ data class Item(val key: String, val events: List<CareEvent>) {
             if (first.type != "sensor") return describe(first)
             val values = events.mapNotNull { it.value }
             val hour = "${formatTime(first.effectiveAt).take(2)}:00"
-            val title = "Sensör · ${values.size} ölçüm"
+            val title = tr("Sensör · {0} ölçüm", values.size)
             val range = "${values.min()}–${values.max()}"
             return Row(hour, title, "$range mg/dL", null, first.source.name, Line(title, range, "mg/dL"))
         }
@@ -256,14 +259,14 @@ fun folds(view: DayView, filter: Filter): List<Fold> = buildList {
     val sensor = view.events.filter { it.type == "sensor" }
     val values = sensor.mapNotNull { it.value }
     if (values.isNotEmpty() && (filter == Filter.ALL || filter == Filter.GLUCOSE)) add(Fold(
-        true, "Sensör ölçümleri", "${values.min()}–${values.max()}", "${values.size} ölçüm, mg/dL",
+        true, tr("Sensör ölçümleri"), "${values.min()}–${values.max()}", tr("{0} ölçüm, mg/dL", values.size),
         newestFirst(sensor.groupBy { formatTime(it.effectiveAt).take(2) }.map { (hour, list) -> Item("sensor-$hour", list) }),
     ))
     val basal = view.events.filter { it.delivery == "basal" }
     if (basal.isNotEmpty() && (filter == Filter.ALL || filter == Filter.INSULIN)) {
         val uncounted = basal.count { it.countedUnits == null }
-        add(Fold(false, "Bazal", view.summary.basal?.let(::formatUnits) ?: "? ünite",
-            "${basal.size} dilim" + if (uncounted > 0) ", $uncounted dilim toplama katılmadı" else "",
+        add(Fold(false, tr("Bazal"), view.summary.basal?.let(::formatUnits) ?: tr("? ünite"),
+            tr("{0} dilim", basal.size) + if (uncounted > 0) tr(", {0} dilim toplama katılmadı", uncounted) else "",
             newestFirst(basal.map { Item(it.id, listOf(it)) })))
     }
 }

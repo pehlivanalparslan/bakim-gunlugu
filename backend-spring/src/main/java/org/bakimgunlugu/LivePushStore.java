@@ -11,7 +11,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Repository
 class LivePushStore {
     /** Şifreli saklanan içerik. */
-    record Saved(LiveSource.Login login, String person, String startToken, String channel, long startedAt) {}
+    record Saved(LiveSource.Login login, String person, String startToken, String channel, long startedAt, String language) {}
 
     record State(boolean on, String problem) {}
 

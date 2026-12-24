@@ -26,9 +26,9 @@ data class Member(
 @Serializable data class HistoryLine(val at: String, val person: String, val text: String)
 @Serializable data class AccessHistory(val days: Int, val lines: List<HistoryLine>)
 
-val memberStatus = mapOf(
-    "new" to "Davet edilmedi", "invited" to "Davet bekliyor", "active" to "Erişimi var", "ending" to "Yakında bitiyor, izinleri gözden geçirin",
-    "ended" to "Süresi doldu, erişim yok", "withdrawn" to "Erişim bitirildi",
+val memberStatus get() = mapOf(
+    "new" to tr("Davet edilmedi"), "invited" to tr("Davet bekliyor"), "active" to tr("Erişimi var"), "ending" to tr("Yakında bitiyor, izinleri gözden geçirin"),
+    "ended" to tr("Süresi doldu, erişim yok"), "withdrawn" to tr("Erişim bitirildi"),
 )
 
 /** Kişi formu. [id] form açılınca bir kez üretilir. Seçenekler, roller ve süre sınırları sunucudan gelir. */
@@ -51,9 +51,9 @@ data class MemberDraft(
     )
 
     fun toInput(): MemberInput {
-        val role = role ?: throw InvalidEntry("Rol seçin.")
-        if (name.isBlank()) throw InvalidEntry("Kişinin adını yazın.")
-        if (permissions.isEmpty()) throw InvalidEntry("En az bir izin seçin.")
+        val role = role ?: throw InvalidEntry(tr("Rol seçin."))
+        if (name.isBlank()) throw InvalidEntry(tr("Kişinin adını yazın."))
+        if (permissions.isEmpty()) throw InvalidEntry(tr("En az bir izin seçin."))
         return MemberInput(name.trim(), role, permissions, "${date}T$time:00+03:00")
     }
 

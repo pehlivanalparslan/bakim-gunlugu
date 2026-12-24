@@ -18,6 +18,7 @@ import org.bakimgunlugu.core.TaskAction
 import org.bakimgunlugu.core.TaskDraft
 import org.bakimgunlugu.core.TasksView
 import org.bakimgunlugu.core.instantOf
+import org.bakimgunlugu.core.tr
 
 data class CancelDraft(val task: CareTask, val reason: String = "")
 
@@ -136,15 +137,15 @@ class TaskViewModel(val day: DayViewModel, private val clock: () -> Instant = In
         draft?.let { draft ->
             val input = draft.toInput()
             day.request { it.createTask(draft.id, input) }
-            done("Görev eklendi.")
+            done(tr("Görev eklendi."))
         }
         report?.let { form ->
             send(form.task, form.toAction())
-            done("Bildirildi.")
+            done(tr("Bildirildi."))
         }
         cancel?.let { form ->
             send(form.task, TaskAction("cancel", form.task.version, reason = form.reason.trim().ifEmpty { null }))
-            done("Görev iptal edildi.")
+            done(tr("Görev iptal edildi."))
         }
     }
 

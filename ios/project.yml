@@ -25,9 +25,9 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Bakım Günlüğü
-        # Sistem düğmeleri ("Geri" gibi) de Türkçe olsun.
+        # Sistem düğmeleri ("Geri" gibi) uygulamanın dilinde olsun; İngilizce izin metinleri App/en.lproj içindedir.
         CFBundleDevelopmentRegion: tr
-        CFBundleLocalizations: [tr]
+        CFBundleLocalizations: [tr, en]
         UILaunchScreen: {}
         # Uygulama simgesine basılı tutunca kart iki dokunuşta açılır.
         UIApplicationShortcutItems:
@@ -74,7 +74,7 @@ targets:
       properties:
         CFBundleDisplayName: Canlı şeker
         CFBundleDevelopmentRegion: tr
-        CFBundleLocalizations: [tr]
+        CFBundleLocalizations: [tr, en]
         NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
     settings:
       base:

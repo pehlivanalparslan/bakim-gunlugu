@@ -7,8 +7,10 @@ private struct AgeText: View {
     let time: Date
 
     var body: some View {
-        Text("\(Text(time, style: .relative)) önce")
-            .environment(\.locale, Locale(identifier: "tr_TR"))
+        // Sayacı iOS ilerletir; metne çevrilemediği için cümlenin arasına konur.
+        let around = tr("{0} önce", "|").split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+        Text("\(Text(verbatim: around[0]))\(Text(time, style: .relative))\(Text(verbatim: around[1]))")
+            .environment(\.locale, Language.locale)
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.7)
@@ -25,13 +27,13 @@ struct GlanceChart: View {
         let end = readings.last?.time ?? .now, start = end.addingTimeInterval(Double(-LiveState.historyMinutes) * 60)
         let range = chartValueRange(readings.map(\.mgdl))
         Chart {
-            RectangleMark(xStart: .value("Başlangıç", start), xEnd: .value("Bitiş", end),
-                          yStart: .value("Alt", generalRange.lowerBound), yEnd: .value("Üst", generalRange.upperBound))
+            RectangleMark(xStart: .value(tr("Başlangıç"), start), xEnd: .value(tr("Bitiş"), end),
+                          yStart: .value(tr("Alt"), generalRange.lowerBound), yEnd: .value(tr("Üst"), generalRange.upperBound))
                 .foregroundStyle(Palette.glucose.opacity(0.16))
             ForEach(Array(readings.enumerated()), id: \.offset) { index, reading in
-                LineMark(x: .value("Saat", reading.time), y: .value("mg/dL", reading.mgdl), series: .value("Parça", segments[index]))
+                LineMark(x: .value(tr("Saat"), reading.time), y: .value("mg/dL", reading.mgdl), series: .value(tr("Parça"), segments[index]))
                     .lineStyle(StrokeStyle(lineWidth: 1))
-                PointMark(x: .value("Saat", reading.time), y: .value("mg/dL", reading.mgdl))
+                PointMark(x: .value(tr("Saat"), reading.time), y: .value("mg/dL", reading.mgdl))
                     .symbolSize(index == readings.count - 1 && !stale ? 40 : 7)
             }
             .foregroundStyle(Palette.glucose)
@@ -57,10 +59,10 @@ private struct ValueBlock: View {
             if let person { Text(person).font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
             switch glance {
             case .needsApp:
-                Text("Bağlantı gerekli").font(.headline)
-                Text("Bakım Günlüğü'nü açın").font(.caption)
+                Text(tr("Bağlantı gerekli")).font(.headline)
+                Text(tr("Bakım Günlüğü'nü açın")).font(.caption)
             case .noData:
-                Text("Veri yok").font(.headline)
+                Text(tr("Veri yok")).font(.headline)
             case .current(let r):
                 HStack(spacing: 6) {
                     Text(short(r)).font(.system(size: size, weight: .semibold)).monospacedDigit().layoutPriority(1)
@@ -68,11 +70,11 @@ private struct ValueBlock: View {
                     // Sınır dışı değer geniştir; birim onu kısaltmasın.
                     if (40...400).contains(r.mgdl) { Text("mg/dL").font(.caption2).foregroundStyle(.secondary).fixedSize() }
                 }
-                Text("Ölçüm \(clock(r))").font(.caption)
+                Text(tr("Ölçüm {0}", clock(r))).font(.caption)
                 AgeText(time: r.time).font(.caption).foregroundStyle(.secondary)
             case .stale(let r):
-                Text("Güncel değil").font(.headline)
-                Text("Son: \(short(r)) mg/dL, \(clock(r))").font(.caption)
+                Text(tr("Güncel değil")).font(.headline)
+                Text(tr("Son: {0} mg/dL, {1}", short(r), clock(r))).font(.caption)
                 AgeText(time: r.time).font(.caption).foregroundStyle(.secondary)
             }
         }

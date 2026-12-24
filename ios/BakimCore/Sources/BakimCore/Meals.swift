@@ -8,8 +8,9 @@ public struct MealOutcome: Decodable, Identifiable, Sendable {
         public let minutesBefore: Int
 
         public var text: String {
-            let when = minutesBefore == 0 ? "yemekle birlikte" : "yemekten \(abs(minutesBefore)) dakika \(minutesBefore > 0 ? "önce" : "sonra")"
-            return "Bolus \(formatUnits(units)), \(when)"
+            if minutesBefore == 0 { return tr("Bolus {0}, yemekle birlikte", formatUnits(units)) }
+            return minutesBefore > 0 ? tr("Bolus {0}, yemekten {1} dakika önce", formatUnits(units), minutesBefore)
+                : tr("Bolus {0}, yemekten {1} dakika sonra", formatUnits(units), abs(minutesBefore))
         }
     }
     public struct Point: Decodable, Equatable, Sendable { public let minute: Int; public let mgDl: Int }
@@ -42,13 +43,13 @@ public struct SimilarMeals: Decodable, Sendable {
     public let lows, withEvents: Int
 
     public var text: String {
-        ["\(meals) öğün, \(measured) ölçülen", lows > 0 ? "\(lows) öğünden sonra düşük" : nil,
-         withEvents > 0 ? "\(withEvents) öğün egzersiz veya hastalıkla aynı zamanda" : nil].compactMap { $0 }.joined(separator: ". ")
+        [tr("{0} öğün, {1} ölçülen", meals, measured), lows > 0 ? tr("{0} öğünden sonra düşük", lows) : nil,
+         withEvents > 0 ? tr("{0} öğün egzersiz veya hastalıkla aynı zamanda", withEvents) : nil].compactMap { $0 }.joined(separator: ". ")
     }
-    public var rise: String { medianRiseMgDl.map { "ortanca +\($0) mg/dL" } ?? "veri yetersiz" }
+    public var rise: String { medianRiseMgDl.map { tr("ortanca +{0} mg/dL", $0) } ?? tr("veri yetersiz") }
     public var range: String? {
         guard let lowestRiseMgDl, let highestRiseMgDl else { return nil }
-        return "+\(lowestRiseMgDl) ile +\(highestRiseMgDl) arası"
+        return tr("+{0} ile +{1} arası", lowestRiseMgDl, highestRiseMgDl)
     }
 }
 

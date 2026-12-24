@@ -1,5 +1,5 @@
 // contract/openapi.yaml ile aynı tipler.
-import { languageHeader } from './i18n';
+import { languageHeader, tr } from './i18n';
 import type { Me } from './me';
 
 export interface Source { kind: 'sensor' | 'meter' | 'pump' | 'loop' | 'manual'; name: string }
@@ -157,7 +157,7 @@ async function read<T>(path: string, signal?: AbortSignal): Promise<T> {
 export const fetchSleep = (days: number, signal?: AbortSignal) => read<SleepReport>(`sleep-report/${days}`, signal);
 export const fetchVisit = (days: number, signal?: AbortSignal) => read<VisitSummary>(`visit-summary/${days}`, signal);
 export const saveSleepHours = (hours: SleepHours) =>
-  send('sleep-hours', 'PUT', hours, 'Kaydedildiği doğrulanamadı. Yeniden deneyin.', 'Kaydedilmedi: ');
+  send('sleep-hours', 'PUT', hours, tr('Kaydedildiği doğrulanamadı. Yeniden deneyin.'), tr('Kaydedilmedi: '));
 
 export const fetchFrequentMeals = (signal?: AbortSignal) => read<FrequentMeal[]>('frequent-meals', signal);
 export const fetchMeals = (days: number, signal?: AbortSignal) => read<MealOutcomes>(`meals/${days}`, signal);
@@ -186,12 +186,12 @@ export interface NowAdvice {
 }
 
 export async function fetchDoseSettings(): Promise<DoseSettings | undefined> {
-  const response = await send('dose-settings', 'GET', undefined, 'Doz ayarları alınamadı. Yeniden deneyin.');
+  const response = await send('dose-settings', 'GET', undefined, tr('Doz ayarları alınamadı. Yeniden deneyin.'));
   return response.status === 204 ? undefined : response.json();
 }
 
 export const saveDoseSettings = (settings: DoseSettings) =>
-  send('dose-settings', 'PUT', settings, 'Kaydedildiği doğrulanamadı. Yeniden deneyin.', 'Kaydedilmedi: ');
+  send('dose-settings', 'PUT', settings, tr('Kaydedildiği doğrulanamadı. Yeniden deneyin.'), tr('Kaydedilmedi: '));
 
 /** Oranların kayıtlardan tahmini. offer: bir seferde uygulanabilecek değer; yoksa nedeni text içindedir. */
 export interface EstimateRow {
@@ -220,19 +220,19 @@ export interface DoseEstimate {
   previous?: { at: string; periods: DoseSettings['periods'] };
 }
 export const fetchEstimate = async (): Promise<DoseEstimate> =>
-  (await send('dose-estimate', 'GET', undefined, 'Hesap alınamadı. Yeniden deneyin.')).json();
+  (await send('dose-estimate', 'GET', undefined, tr('Hesap alınamadı. Yeniden deneyin.'))).json();
 
 /** Yalnız seçilen satırları uygular; ekrandaki değer artık geçerli değilse sunucu reddeder. */
 export const applyEstimate = async (rows: EstimateRow[]): Promise<DoseSettings> =>
   (await send('dose-estimate/applied', 'PUT', { changes: rows.map((r) => ({ id: r.id, from: r.current, to: r.offer })) },
-    'Uygulandığı doğrulanamadı. Yeniden deneyin.', 'Uygulanmadı: ')).json();
+    tr('Uygulandığı doğrulanamadı. Yeniden deneyin.'), tr('Uygulanmadı: '))).json();
 
 export const restoreRatios = async (): Promise<DoseSettings> =>
-  (await send('dose-estimate/applied', 'DELETE', undefined, 'Geri alındığı doğrulanamadı. Yeniden deneyin.', 'Geri alınmadı: ')).json();
+  (await send('dose-estimate/applied', 'DELETE', undefined, tr('Geri alındığı doğrulanamadı. Yeniden deneyin.'), tr('Geri alınmadı: '))).json();
 
 /** Şu anki duruma göre öneri; sunucuda kayıt oluşturmaz. */
 export const askNow = async (question: NowQuestion): Promise<NowAdvice> =>
-  (await send('now', 'POST', question, 'Öneri alınamadı. Yeniden deneyin.')).json();
+  (await send('now', 'POST', question, tr('Öneri alınamadı. Yeniden deneyin.'))).json();
 
 /** Kullanıcının "ayrı doz" onayını kaydeder veya geri alır. */
 export async function setSeparate(id: string, otherId: string, separate: boolean): Promise<void> {
@@ -248,24 +248,24 @@ export interface Entry { type: EntryType; effectiveAt: string; glucoseMgDl?: num
 
 /** Kaydı ekler veya aynı kimlikli kaydı düzeltir; yinelenen istek ikinci kayıt oluşturmaz. */
 export const saveEntry = (id: string, entry: Entry) =>
-  send(`entries/${id}`, 'PUT', entry, 'Kaydedildiği doğrulanamadı. Yeniden Kaydet\'e basın; kayıt iki kez eklenmez.', 'Kaydedilmedi: ');
+  send(`entries/${id}`, 'PUT', entry, tr('Kaydedildiği doğrulanamadı. Yeniden Kaydet\'e basın; kayıt iki kez eklenmez.'), tr('Kaydedilmedi: '));
 
 export const deleteEntry = (id: string) =>
-  send(`entries/${id}`, 'DELETE', undefined, 'Silindiği doğrulanamadı. Yeniden deneyin.', 'Silinmedi: ');
+  send(`entries/${id}`, 'DELETE', undefined, tr('Silindiği doğrulanamadı. Yeniden deneyin.'), tr('Silinmedi: '));
 
 export const saveTarget = (target: Target) =>
-  send('target', 'PUT', target, 'Kaydedildiği doğrulanamadı. Yeniden deneyin.', 'Kaydedilmedi: ');
+  send('target', 'PUT', target, tr('Kaydedildiği doğrulanamadı. Yeniden deneyin.'), tr('Kaydedilmedi: '));
 
 /** Kaynaktan aktarılmış bütün ölçümleri siler. */
 export const deleteGlucoseSource = (name: string) =>
-  send(`glucose?source=${encodeURIComponent(name)}`, 'DELETE', undefined, 'Silindiği doğrulanamadı. Yeniden deneyin.', 'Silinmedi: ');
+  send(`glucose?source=${encodeURIComponent(name)}`, 'DELETE', undefined, tr('Silindiği doğrulanamadı. Yeniden deneyin.'), tr('Silinmedi: '));
 
-const OFFLINE = 'Sunucuya ulaşılamadı. Çalıştığını kontrol edip yeniden deneyin.';
+const OFFLINE = () => tr('Sunucuya ulaşılamadı. Çalıştığını kontrol edip yeniden deneyin.');
 /** Ad boşsa günlük sahibi girer. */
-export const signIn = (name: string, password: string) => send('session', 'POST', { name: name.trim() || undefined, password }, OFFLINE);
-export const join = (code: string, password: string) => send('join', 'POST', { code, password }, OFFLINE);
-export const createAccount = (setupCode: string, password: string) => send('account', 'POST', { setupCode, password }, OFFLINE);
-export const signOut = () => send('session', 'DELETE', undefined, 'Çıkış yapılamadı. Yeniden deneyin.');
+export const signIn = (name: string, password: string) => send('session', 'POST', { name: name.trim() || undefined, password }, OFFLINE());
+export const join = (code: string, password: string) => send('join', 'POST', { code, password }, OFFLINE());
+export const createAccount = (setupCode: string, password: string) => send('account', 'POST', { setupCode, password }, OFFLINE());
+export const signOut = () => send('session', 'DELETE', undefined, tr('Çıkış yapılamadı. Yeniden deneyin.'));
 
 /** Hata iletisi kullanıcıya gösterilir: sunucu isteği geri çevirdiyse nedeni, yoksa genel ileti. */
 export async function send(path: string, method: string, body: unknown, failure: string, prefix = ''): Promise<Response> {
@@ -276,7 +276,7 @@ export async function send(path: string, method: string, body: unknown, failure:
     body: body === undefined ? undefined : file ? body : JSON.stringify(body),
   }).catch(() => undefined);
   if (response?.ok) return response;
-  if (response?.status === 401) throw new SignedOut('Oturum kapandı. Bu pencereyi kapatıp yeniden giriş yapın; yazdıklarınız kaydedilmedi.');
+  if (response?.status === 401) throw new SignedOut(tr('Oturum kapandı. Bu pencereyi kapatıp yeniden giriş yapın; yazdıklarınız kaydedilmedi.'));
   const problem = response && response.status < 500 ? await response.json().catch(() => undefined) : undefined;
   throw new Error(problem?.detail ? `${prefix}${problem.detail}.` : failure);
 }
@@ -285,12 +285,12 @@ export interface Food { id: string; name: string; carbsPer100g: number; margin: 
 export interface FoodTable { photo: 'none' | 'test' | 'claude'; weighedMargin: number; photoMargin: number; foods: Food[] }
 export interface PhotoItem { food?: string; name: string; grams: number; carbsPer100g: number; margin: number }
 
-const SIGNED_OUT = 'Oturum kapandı. Bu pencereyi kapatıp yeniden giriş yapın.';
+const SIGNED_OUT = () => tr('Oturum kapandı. Bu pencereyi kapatıp yeniden giriş yapın.');
 
 export async function fetchFoods(): Promise<FoodTable> {
   const response = await fetch('/api/v1/foods', { headers: languageHeader() }).catch(() => undefined);
-  if (response?.status === 401) throw new SignedOut(SIGNED_OUT);
-  if (!response?.ok) throw new Error('Yiyecek listesi alınamadı. Pencereyi kapatıp yeniden deneyin.');
+  if (response?.status === 401) throw new SignedOut(SIGNED_OUT());
+  if (!response?.ok) throw new Error(tr('Yiyecek listesi alınamadı. Pencereyi kapatıp yeniden deneyin.'));
   return response.json();
 }
 
@@ -298,7 +298,7 @@ export async function fetchFoods(): Promise<FoodTable> {
 export async function readPhoto(jpeg: Blob): Promise<{ test: boolean; items: PhotoItem[] }> {
   const response = await fetch('/api/v1/meal-photo', { method: 'POST', headers: { ...csrf(), ...languageHeader(), 'Content-Type': 'image/jpeg' }, body: jpeg })
     .catch(() => undefined);
-  if (response?.status === 401) throw new SignedOut(SIGNED_OUT);
-  if (!response?.ok) throw new Error('Fotoğraf incelenemedi. Yeniden deneyin veya yiyecekleri listeden seçin.');
+  if (response?.status === 401) throw new SignedOut(SIGNED_OUT());
+  if (!response?.ok) throw new Error(tr('Fotoğraf incelenemedi. Yeniden deneyin veya yiyecekleri listeden seçin.'));
   return response.json();
 }

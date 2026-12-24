@@ -1,6 +1,7 @@
 package org.bakimgunlugu;
 
 import static org.bakimgunlugu.Permission.*;
+import static org.bakimgunlugu.Texts.trKey;
 import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
@@ -27,7 +28,7 @@ class AccessRules implements AuthorizationManager<RequestAuthorizationContext> {
     /** area: erişim geçmişindeki adı; null ise geçmişe yazılmaz. */
     private record Rule(PathPatternRequestMatcher path, HttpMethod method, Predicate<Person> allowed, String area) {}
 
-    private static final String DIARY = "Günlük", CARE_AREA = "Bakım", HEALTH_AREA = "Belgeler ve sağlık verileri", SHARING_AREA = "Paylaşım";
+    private static final String DIARY = trKey("Günlük"), CARE_AREA = trKey("Bakım"), HEALTH_AREA = trKey("Belgeler ve sağlık verileri"), SHARING_AREA = trKey("Paylaşım");
 
     private static final List<Rule> RULES = List.of(
             any(GET, "/api/v1/days/*", DIARY, GLUCOSE, INSULIN, MEALS),
@@ -35,24 +36,24 @@ class AccessRules implements AuthorizationManager<RequestAuthorizationContext> {
             all(DELETE, "/api/v1/entries/*", DIARY, WRITE),
             all(PUT, "/api/v1/insulin/*/separate-from/*", DIARY, INSULIN, WRITE),
             all(DELETE, "/api/v1/insulin/*/separate-from/*", DIARY, INSULIN, WRITE),
-            all(PUT, "/api/v1/glucose", "Sensör ölçümleri", GLUCOSE, WRITE),
-            all(DELETE, "/api/v1/glucose", "Sensör ölçümleri", GLUCOSE, HISTORY, WRITE),
-            all(PUT, "/api/v1/pump-events", "Pompa kayıtları", INSULIN, WRITE),
-            all(GET, "/api/v1/reports/**", "Rapor", GLUCOSE, INSULIN, MEALS, HISTORY),
-            all(GET, "/api/v1/meals/**", "Rapor", GLUCOSE, INSULIN, MEALS, HISTORY),
+            all(PUT, "/api/v1/glucose", trKey("Sensör ölçümleri"), GLUCOSE, WRITE),
+            all(DELETE, "/api/v1/glucose", trKey("Sensör ölçümleri"), GLUCOSE, HISTORY, WRITE),
+            all(PUT, "/api/v1/pump-events", trKey("Pompa kayıtları"), INSULIN, WRITE),
+            all(GET, "/api/v1/reports/**", trKey("Rapor"), GLUCOSE, INSULIN, MEALS, HISTORY),
+            all(GET, "/api/v1/meals/**", trKey("Rapor"), GLUCOSE, INSULIN, MEALS, HISTORY),
             all(GET, "/api/v1/frequent-meals", null, MEALS, HISTORY),
-            all(PUT, "/api/v1/target", "Hedef aralık", SETTINGS),
-            all(POST, "/api/v1/now", "Doz hesabı", DOSE),
-            all(GET, "/api/v1/dose-settings", "Doz ayarları", DOSE),
-            all(PUT, "/api/v1/dose-settings", "Doz ayarları", SETTINGS),
-            all(GET, "/api/v1/dose-estimate", "Doz ayarları", DOSE, HISTORY),
-            all(PUT, "/api/v1/dose-estimate/applied", "Doz ayarları", SETTINGS, HISTORY),
-            all(DELETE, "/api/v1/dose-estimate/applied", "Doz ayarları", SETTINGS),
+            all(PUT, "/api/v1/target", trKey("Hedef aralık"), SETTINGS),
+            all(POST, "/api/v1/now", trKey("Doz hesabı"), DOSE),
+            all(GET, "/api/v1/dose-settings", trKey("Doz ayarları"), DOSE),
+            all(PUT, "/api/v1/dose-settings", trKey("Doz ayarları"), SETTINGS),
+            all(GET, "/api/v1/dose-estimate", trKey("Doz ayarları"), DOSE, HISTORY),
+            all(PUT, "/api/v1/dose-estimate/applied", trKey("Doz ayarları"), SETTINGS, HISTORY),
+            all(DELETE, "/api/v1/dose-estimate/applied", trKey("Doz ayarları"), SETTINGS),
             all(GET, "/api/v1/foods", null),
             all(GET, "/api/v1/news", null),
             all(POST, "/api/v1/meal-photo", null, MEALS, WRITE),
             any(GET, "/api/v1/care", CARE_AREA, CARD, CARE, HEALTH),
-            all(PUT, "/api/v1/care/card", "Okul ve acil durum kartı", CARD, WRITE),
+            all(PUT, "/api/v1/care/card", trKey("Okul ve acil durum kartı"), CARD, WRITE),
             all(PUT, "/api/v1/care/records/*", CARE_AREA, CARE, WRITE),
             all(DELETE, "/api/v1/care/records/*", CARE_AREA, CARE, WRITE),
             all(POST, "/api/v1/care/supplies/*/move", CARE_AREA, CARE, WRITE),
@@ -60,8 +61,8 @@ class AccessRules implements AuthorizationManager<RequestAuthorizationContext> {
             all(GET, "/api/v1/health/**", HEALTH_AREA, HEALTH),
             all(PUT, "/api/v1/health/**", HEALTH_AREA, HEALTH, WRITE),
             all(DELETE, "/api/v1/health/**", HEALTH_AREA, HEALTH, WRITE),
-            all(GET, "/api/v1/tasks", "Bakım görevleri", TASKS),
-            all(PUT, "/api/v1/tasks/**", "Bakım görevleri", TASKS),
+            all(GET, "/api/v1/tasks", trKey("Bakım görevleri"), TASKS),
+            all(PUT, "/api/v1/tasks/**", trKey("Bakım görevleri"), TASKS),
             // Yapılan her değişikliği Members kendi satırıyla yazar.
             all(GET, "/api/v1/members", SHARING_AREA, SHARING),
             all(GET, "/api/v1/members/log", null, SHARING),

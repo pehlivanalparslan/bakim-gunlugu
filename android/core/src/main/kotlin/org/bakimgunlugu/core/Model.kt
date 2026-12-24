@@ -54,7 +54,7 @@ data class DayOverview(
     val meals: Int? = null, val carbsG: Double? = null, val mealsWithoutCarbs: Int? = null,
 ) {
     /** Karbonhidratı yazılmamış öğün varsa toplam en az değerdir. */
-    val carbs get() = carbsG?.let { (if ((mealsWithoutCarbs ?: 0) > 0) "en az " else "") + formatNumber(it) }
+    val carbs get() = carbsG?.let { if ((mealsWithoutCarbs ?: 0) > 0) tr("en az {0}", formatNumber(it)) else formatNumber(it) }
 }
 
 private val json = Json { ignoreUnknownKeys = true }

@@ -15,14 +15,14 @@ struct EstimateScreen: View {
     var body: some View {
         Page {
             VStack(alignment: .leading, spacing: 18) {
-                SheetHeader(title: "Kayıtlardan K/İ ve İDF", closeLabel: "Geri") { dismiss() }
+                SheetHeader(title: tr("Kayıtlardan K/İ ve İDF"), closeLabel: tr("Geri")) { dismiss() }
                 VStack(alignment: .leading, spacing: 18) {
                     if let done = model.done { Notice { Text(done) } }
                     if let estimate = model.estimate {
                         if let blocked = estimate.blocked { Notice { WarningText(blocked) } } else { results(estimate) }
                         if let previous = estimate.previous, model.editable { restore(previous) }
                     } else if model.busy {
-                        ProgressView("Hesaplanıyor…").frame(maxWidth: .infinity).padding(.top, 60)
+                        ProgressView(tr("Hesaplanıyor…")).frame(maxWidth: .infinity).padding(.top, 60)
                     }
                 }
                 .padding(.horizontal, 20)
@@ -37,12 +37,12 @@ struct EstimateScreen: View {
     private var submit: some View {
         let count = model.selected.count
         if model.estimate == nil, !model.busy {
-            SubmitBar(title: "Yeniden dene", message: model.error, enabled: true) { Task { await model.load() } }
+            SubmitBar(title: tr("Yeniden dene"), message: model.error, enabled: true) { Task { await model.load() } }
         } else if model.editable, !model.offers.isEmpty {
-            SubmitBar(title: count == 0 ? "Uygulamak istediklerinizi seçin" : "Seçilenleri uygula (\(count))", message: model.error,
+            SubmitBar(title: count == 0 ? tr("Uygulamak istediklerinizi seçin") : tr("Seçilenleri uygula ({0})", count), message: model.error,
                       enabled: count > 0 && !model.busy) { Task { await model.apply() } }
         } else if model.editable, let draft = model.estimate?.draft {
-            SubmitBar(title: "Bu değerlerle doz ayarlarımı doldur", message: model.error, enabled: !model.busy) {
+            SubmitBar(title: tr("Bu değerlerle doz ayarlarımı doldur"), message: model.error, enabled: !model.busy) {
                 onDraft(draft)
                 dismiss()
             }
@@ -54,18 +54,18 @@ struct EstimateScreen: View {
     @ViewBuilder
     private func results(_ estimate: DoseEstimate) -> some View {
         let empty = estimate.rows.filter(\.isEmpty)
-        Text("Son \(estimate.days) günde yazdığınız öğün, doz ve sensör değerlerinden hesaplandı. Uygulayıp uygulamamak size kalmış.").type(.body)
+        Text(tr("Son {0} günde yazdığınız öğün, doz ve sensör değerlerinden hesaplandı. Uygulayıp uygulamamak size kalmış.", estimate.days)).type(.body)
         ForEach(estimate.rows.filter { !$0.isEmpty }) { card($0) }
         if !empty.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Henüz hesaplanamayanlar").sectionTitle()
+                Text(tr("Henüz hesaplanamayanlar")).sectionTitle()
                 ForEach(empty) { Text("\($0.title): \($0.text)").type(.body) }
             }
             .card()
         }
-        if !model.offers.isEmpty, !model.editable { muted("Bu ayarları değiştirme izniniz yok.") }
+        if !model.offers.isEmpty, !model.editable { muted(tr("Bu ayarları değiştirme izniniz yok.")) }
         if !estimate.skipped.isEmpty {
-            DisclosureGroup("Kullanılmayan kayıtlar (\(estimate.skipped.reduce(0) { $0 + $1.count }))") {
+            DisclosureGroup(tr("Kullanılmayan kayıtlar ({0})", estimate.skipped.reduce(0) { $0 + $1.count })) {
                 lines(estimate.skipped.map { "\($0.text): \($0.count)" })
             }
             .type(.bodyStrong)
@@ -77,21 +77,21 @@ struct EstimateScreen: View {
     private func card(_ row: DoseEstimate.Row) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(row.title).sectionTitle()
-            if let current = row.current { Text("Ayarınız: \(row.amount(current))").type(.bodyStrong) }
-            if let value = row.value { Text("Kayıtlardan çıkan: \(row.amount(value))").type(.bodyStrong) }
+            if let current = row.current { Text(tr("Ayarınız: {0}", row.amount(current))).type(.bodyStrong) }
+            if let value = row.value { Text(tr("Kayıtlardan çıkan: {0}", row.amount(value))).type(.bodyStrong) }
             Text(row.text).type(.body)
             if let offer = row.offer, let current = row.current {
                 if model.editable {
-                    Toggle("\(formatNumber(current)) yerine \(row.amount(offer)) kullan",
+                    Toggle(tr("{0} yerine {1} kullan", formatNumber(current), row.amount(offer)),
                            isOn: Binding { model.chosen.contains(row.id) } set: { _ in model.toggle(row.id) })
                         .type(.bodyStrong)
                         .disabled(model.busy)
                 } else {
-                    Text("Önerilen: \(row.amount(offer))").type(.bodyStrong)
+                    Text(tr("Önerilen: {0}", row.amount(offer))).type(.bodyStrong)
                 }
             }
             if !row.records.isEmpty {
-                DisclosureGroup("Dayandığı kayıtlar (\(row.records.count))") { lines(row.records.map(row.line)) }.type(.bodyStrong)
+                DisclosureGroup(tr("Dayandığı kayıtlar ({0})", row.records.count)) { lines(row.records.map(row.line)) }.type(.bodyStrong)
             }
         }
         .card()
@@ -99,12 +99,12 @@ struct EstimateScreen: View {
 
     private func restore(_ previous: DoseEstimate.Previous) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Önceki değerler").sectionTitle()
-            muted("\(formatDateTime(previous.at)) tarihine kadar")
+            Text(tr("Önceki değerler")).sectionTitle()
+            muted(tr("{0} tarihine kadar", formatDateTime(previous.at)))
             ForEach(previous.periods, id: \.from) {
-                Text("\($0.from): K/İ \(formatNumber($0.gramsPerUnit)) g, İDF \(formatNumber($0.mgDlPerUnit)) mg/dL").type(.body)
+                Text(tr("{0}: K/İ {1} g, İDF {2} mg/dL", $0.from, formatNumber($0.gramsPerUnit), formatNumber($0.mgDlPerUnit))).type(.body)
             }
-            Button("Önceki değerlere dön") { Task { await model.restore() } }.buttonStyle(SecondaryButtonStyle()).disabled(model.busy)
+            Button(tr("Önceki değerlere dön")) { Task { await model.restore() } }.buttonStyle(SecondaryButtonStyle()).disabled(model.busy)
         }
         .card()
     }

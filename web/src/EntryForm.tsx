@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { deleteEntry, fetchFrequentMeals, saveEntry, type CareEvent, type Entry, type EntryType, type FrequentMeal, type InsulinKind } from './api';
-import { tr } from './i18n';
 import { Icon } from './Icon';
 import { useMay } from './me';
 import { MealEstimate } from './MealEstimate';
@@ -11,10 +10,11 @@ import { Dictate } from './VoiceSheet';
 import { readBack, refusal, spokenTime } from './voiceText';
 import { When } from './When';
 import { formatNumber, formatTime, parseNumber, turkeyDay } from './format';
+import { tr } from './i18n';
 
-const MEAL_TIMES = ['Kahvaltı', 'Öğle yemeği', 'Akşam yemeği', 'Ara öğün'];
-const TYPES: [EntryType, string][] = [['meal', 'Öğün'], ['fingerstick', 'Şeker'], ['insulin', 'İnsülin']];
-export const INSULIN_KINDS: [InsulinKind, string][] = [['bolus', 'Hızlı etkili'], ['longActing', 'Uzun etkili']];
+const MEAL_TIMES = () => [tr('Kahvaltı'), tr('Öğle yemeği'), tr('Akşam yemeği'), tr('Ara öğün')];
+const TYPES = (): [EntryType, string][] => [['meal', tr('Öğün')], ['fingerstick', tr('Şeker')], ['insulin', tr('İnsülin')]];
+const INSULIN_KINDS = (): [InsulinKind, string][] => [['bolus', tr('Hızlı etkili')], ['longActing', tr('Uzun etkili')]];
 
 /** Yeni kayıt ekleme veya kullanıcının kendi girdiği kaydı düzeltme ve silme. */
 export function EntryForm({ personal, event, type: chosen, spoken, day, today: viewToday, now: viewNow, onClose, onSaved, onDeleted }: {
@@ -28,7 +28,7 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
   // Kimlik form açılınca bir kez üretilir: yanıt kaybolup yeniden kaydedilirse ikinci kayıt oluşmaz.
   const [id] = useState(() => event?.id ?? newId());
   const may = useMay();
-  const types = TYPES.filter(([key]) => may(key === 'meal' ? 'meals' : key === 'insulin' ? 'insulin' : 'glucose'));
+  const types = TYPES().filter(([key]) => may(key === 'meal' ? 'meals' : key === 'insulin' ? 'insulin' : 'glucose'));
   const [type, setType] = useState<EntryType>(event ? (event.type as EntryType) : chosen ?? types[0]?.[0] ?? 'meal');
   const [frequent, setFrequent] = useState<FrequentMeal[]>([]);
   const suggests = !event && type === 'meal' && may('history');
@@ -100,31 +100,31 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
     const effectiveAt = `${date}T${time}:00+03:00`;
     let entry: Entry;
     if (type === 'meal') {
-      if (estimating) return setError('Önce tahmini forma yazın veya tahmini kapatın.');
+      if (estimating) return setError(tr('Önce tahmini forma yazın veya tahmini kapatın.'));
       const amount = carbs.trim() ? parseNumber(carbs) : undefined;
-      if (!mealName.trim()) return setError('Ne yendiğini yazın.');
-      if (Number.isNaN(amount)) return setError('Karbonhidratı sayı olarak yazın, örneğin 45 veya 12,5. Bilmiyorsanız boş bırakın.');
+      if (!mealName.trim()) return setError(tr('Ne yendiğini yazın.'));
+      if (Number.isNaN(amount)) return setError(tr('Karbonhidratı sayı olarak yazın, örneğin 45 veya 12,5. Bilmiyorsanız boş bırakın.'));
       entry = { type, effectiveAt, mealName, carbsG: amount };
     } else if (type === 'fingerstick') {
       const amount = parseNumber(glucose);
-      if (Number.isNaN(amount)) return setError('Şekeri sayı olarak yazın, örneğin 112.');
+      if (Number.isNaN(amount)) return setError(tr('Şekeri sayı olarak yazın, örneğin 112.'));
       entry = { type, effectiveAt, glucoseMgDl: amount };
     } else {
       const amount = parseNumber(units);
-      if (Number.isNaN(amount)) return setError('Dozu sayı olarak yazın, örneğin 2,5.');
+      if (Number.isNaN(amount)) return setError(tr('Dozu sayı olarak yazın, örneğin 2,5.'));
       entry = { type, effectiveAt, units: amount, delivery: delivery === 'bolus' ? undefined : delivery };
     }
-    if (Date.parse(effectiveAt) > Date.parse(now)) return setError(`Kayıt zamanı ${personal ? 'şu andan' : 'örnek saatten'} (${formatTime(now)}) sonra olamaz.`);
+    if (Date.parse(effectiveAt) > Date.parse(now)) return setError(tr('Kayıt zamanı {0} ({1}) sonra olamaz.', personal ? tr('şu andan') : tr('örnek saatten'), formatTime(now)));
     run(saveEntry(id, entry), () => onSaved(id, date));
   };
 
   return (
     <dialog ref={ref} onClose={onClose} aria-labelledby="entry-title">
       <div className="sheet-top">
-        <button type="button" className="square" aria-label="Vazgeç" onClick={onClose}><Icon name="close" /></button>
-        <h2 id="entry-title">{event ? 'Kaydı düzelt' : 'Kayıt ekle'}</h2>
+        <button type="button" className="square" aria-label={tr('Vazgeç')} onClick={onClose}><Icon name="close" /></button>
+        <h2 id="entry-title">{event ? tr('Kaydı düzelt') : tr('Kayıt ekle')}</h2>
       </div>
-      {!personal && <p className="banner">Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.</p>}
+      {!personal && <p className="banner">{tr('Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.')}</p>}
       {heard && (
         <div role="status" className="banner heard-note">
           <p>{tr('Söylenen: "{0}"', heard.text)}</p>
@@ -134,7 +134,7 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
       {!event && <Dictate label={tr('Sesle doldur')} onText={dictated} />}
       <form onSubmit={submit} onChange={() => setHeard(undefined)}>
         {!event && (
-          <div className="segments" role="group" aria-label="Eklenecek kayıt">
+          <div className="segments" role="group" aria-label={tr('Eklenecek kayıt')}>
             {types.map(([key, label]) => (
               <button key={key} type="button" aria-pressed={type === key} onClick={() => { setType(key); setError(undefined); setHeard(undefined); }}>
                 {label}
@@ -145,15 +145,15 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
         {type === 'meal' && (
           <>
             <div className="amount" style={{ '--mark': 'var(--meal)' } as CSSProperties}>
-              <label>Karbonhidrat (g)<input value={carbs} inputMode="decimal" autoComplete="off" aria-describedby="carbs-hint" onChange={(e) => {
+              <label>{tr('Karbonhidrat (g)')}<input value={carbs} inputMode="decimal" autoComplete="off" aria-describedby="carbs-hint" onChange={(e) => {
                 setCarbs(e.target.value);
                 if (!estimated?.test) setEstimated(undefined);
               }} /></label>
-              <p id="carbs-hint" className="meta">Bilmiyorsanız boş bırakın; sıfır değil "bilinmiyor" yazılır.</p>
+              <p id="carbs-hint" className="meta">{tr('Bilmiyorsanız boş bırakın; sıfır değil "bilinmiyor" yazılır.')}</p>
               {estimated && (
                 <p className="banner" role="status">
-                  {estimated.test && <strong>Test verisi, gerçek öğün değil. </strong>}
-                  Tahmin yazıldı: {estimated.low}–{estimated.high} g arası olabilir. Kaydetmeden önce kontrol edip düzeltin.
+                  {estimated.test && <strong>{tr('Test verisi, gerçek öğün değil.')}{' '}</strong>}
+                  {tr('Tahmin yazıldı: {0}–{1} g arası olabilir. Kaydetmeden önce kontrol edip düzeltin.', estimated.low, estimated.high)}
                 </p>
               )}
             </div>
@@ -164,17 +164,17 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
                   setEstimated({ ...total, test });
                   setEstimating(false);
                 }} />
-              : <button type="button" className="with-icon" onClick={() => setEstimating(true)}><Icon name="camera" /> Karbonhidratı tahmin et</button>}
-            <label>Ne yendi?<input value={mealName} maxLength={100} required onChange={(e) => setMealName(e.target.value)} /></label>
+              : <button type="button" className="with-icon" onClick={() => setEstimating(true)}><Icon name="camera" />{' '}{tr('Karbonhidratı tahmin et')}</button>}
+            <label>{tr('Ne yendi?')}<input value={mealName} maxLength={100} required onChange={(e) => setMealName(e.target.value)} /></label>
             {!event && (
-              <div className="chips" role="group" aria-label="Öğün adı">
-                {MEAL_TIMES.map((name) => <button key={name} type="button" aria-pressed={mealName === name} onClick={() => setMealName(name)}>{name}</button>)}
+              <div className="chips" role="group" aria-label={tr('Öğün adı')}>
+                {MEAL_TIMES().map((name) => <button key={name} type="button" aria-pressed={mealName === name} onClick={() => setMealName(name)}>{name}</button>)}
               </div>
             )}
             {suggests && frequent.length > 0 && (
               <div className="frequent">
-                <h3>Sık yenenler</h3>
-                <p className="meta">Dokununca adı ve en son yazdığınız karbonhidrat dolar. Bugünkü miktar farklıysa düzeltin.</p>
+                <h3>{tr('Sık yenenler')}</h3>
+                <p className="meta">{tr('Dokununca adı ve en son yazdığınız karbonhidrat dolar. Bugünkü miktar farklıysa düzeltin.')}</p>
                 <div className="chips">
                   {frequent.map((m) => (
                     <button key={m.name} type="button" aria-pressed={mealName === m.name} onClick={() => {
@@ -182,7 +182,7 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
                       setCarbs(m.carbsG === undefined ? '' : formatNumber(m.carbsG));
                       setEstimated(undefined);
                       setEstimating(false);
-                    }}>{m.name} <span className="meta">{m.carbsG === undefined ? 'miktar yok' : `${formatNumber(m.carbsG)} g`}</span></button>
+                    }}>{m.name} <span className="meta">{m.carbsG === undefined ? tr('miktar yok') : `${formatNumber(m.carbsG)} g`}</span></button>
                   ))}
                 </div>
               </div>
@@ -191,34 +191,34 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
         )}
         {type === 'fingerstick' && (
           <div className="amount" style={{ '--mark': 'var(--glucose)' } as CSSProperties}>
-            <label>Parmak ucu şekeri (mg/dL)<input value={glucose} inputMode="numeric" autoComplete="off" required onChange={(e) => setGlucose(e.target.value)} /></label>
+            <label>{tr('Parmak ucu şekeri (mg/dL)')}<input value={glucose} inputMode="numeric" autoComplete="off" required onChange={(e) => setGlucose(e.target.value)} /></label>
           </div>
         )}
         {type === 'insulin' && (
           <>
-          <div className="segments" role="group" aria-label="İnsülin türü">
-            {INSULIN_KINDS.map(([key, label]) => <button key={key} type="button" aria-pressed={delivery === key} onClick={() => setDelivery(key)}>{label}</button>)}
+          <div className="segments" role="group" aria-label={tr('İnsülin türü')}>
+            {INSULIN_KINDS().map(([key, label]) => <button key={key} type="button" aria-pressed={delivery === key} onClick={() => setDelivery(key)}>{label}</button>)}
           </div>
           <div className="amount" style={{ '--mark': delivery === 'bolus' ? 'var(--insulin)' : 'var(--insulin-basal)' } as CSSProperties}>
-            <label>Verilen doz (ünite)<input value={units} inputMode="decimal" autoComplete="off" required aria-describedby="units-hint" onChange={(e) => setUnits(e.target.value)} /></label>
+            <label>{tr('Verilen doz (ünite)')}<input value={units} inputMode="decimal" autoComplete="off" required aria-describedby="units-hint" onChange={(e) => setUnits(e.target.value)} /></label>
             <p id="units-hint" className="meta">
-              {delivery === 'bolus' ? 'Öğün veya düzeltme için kalemle ya da enjektörle verilen doz. Pompanın verdiği dozu yazmayın.'
-                : 'Günde bir veya iki kez yapılan bazal insülin. Günün toplamına girer; doz hesabında etkisi süren insülin sayılmaz.'}
+              {delivery === 'bolus' ? tr('Öğün veya düzeltme için kalemle ya da enjektörle verilen doz. Pompanın verdiği dozu yazmayın.')
+                : tr('Günde bir veya iki kez yapılan bazal insülin. Günün toplamına girer; doz hesabında etkisi süren insülin sayılmaz.')}
             </p>
           </div>
           </>
         )}
         <When date={date} time={time} now={now} onChange={(d, t) => { setDate(d); setTime(t); }} />
         {error && <p role="alert" className="banner">{error}</p>}
-        <button type="submit" className="primary" disabled={busy}>Kaydet</button>
+        <button type="submit" className="primary" disabled={busy}>{tr('Kaydet')}</button>
       </form>
       {event && (asking ? (
-        <section className="banner" aria-label="Silme onayı">
-          <p>Bu kayıt kalıcı olarak silinir ve geri alınamaz.</p>
-          <button disabled={busy} onClick={() => run(deleteEntry(id), onDeleted)}>Evet, sil</button>{' '}
-          <button disabled={busy} onClick={() => setAsking(false)}>Hayır, kalsın</button>
+        <section className="banner" aria-label={tr('Silme onayı')}>
+          <p>{tr('Bu kayıt kalıcı olarak silinir ve geri alınamaz.')}</p>
+          <button disabled={busy} onClick={() => run(deleteEntry(id), onDeleted)}>{tr('Evet, sil')}</button>{' '}
+          <button disabled={busy} onClick={() => setAsking(false)}>{tr('Hayır, kalsın')}</button>
         </section>
-      ) : <button disabled={busy} onClick={() => setAsking(true)}>Kaydı sil</button>)}
+      ) : <button disabled={busy} onClick={() => setAsking(true)}>{tr('Kaydı sil')}</button>)}
     </dialog>
   );
 }

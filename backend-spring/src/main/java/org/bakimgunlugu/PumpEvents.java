@@ -1,5 +1,7 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.tr;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -36,15 +38,15 @@ class PumpEvents {
         private static final int MAX_EVENTS = 10_000;
 
         void check(Instant now) {
-            require(source != null && source.kind() != null && List.of("pump", "loop").contains(source.kind()), "Kaynak türü pump veya loop olmalı");
-            require(isText(source.name(), 50), "Kaynak adı 1 ile 50 karakter arasında olmalı");
-            require(from != null && to != null && from.isBefore(to), "from ve to gerekli; from daha önce olmalı");
-            require(Duration.between(from, to).compareTo(MAX_LENGTH) <= 0, "Aralık en çok 8 gün olabilir");
-            require(!to.toInstant().isAfter(now.plus(CLOCK_SKEW)), "Aralık gelecekte bitemez");
-            require(events != null && events.size() <= MAX_EVENTS, "Kayıt listesi gerekli, en çok 10000 kayıt olabilir");
+            require(source != null && source.kind() != null && List.of("pump", "loop").contains(source.kind()), tr("Kaynak türü pump veya loop olmalı"));
+            require(isText(source.name(), 50), tr("Kaynak adı 1 ile 50 karakter arasında olmalı"));
+            require(from != null && to != null && from.isBefore(to), tr("from ve to gerekli; from daha önce olmalı"));
+            require(Duration.between(from, to).compareTo(MAX_LENGTH) <= 0, tr("Aralık en çok 8 gün olabilir"));
+            require(!to.toInstant().isAfter(now.plus(CLOCK_SKEW)), tr("Aralık gelecekte bitemez"));
+            require(events != null && events.size() <= MAX_EVENTS, tr("Kayıt listesi gerekli, en çok 10000 kayıt olabilir"));
             var ids = new HashSet<String>();
             for (var e : events) {
-                require(e != null && isText(e.id, 200) && ids.add(e.id), "Her kaydın ayrı bir kimliği olmalı");
+                require(e != null && isText(e.id, 200) && ids.add(e.id), tr("Her kaydın ayrı bir kimliği olmalı"));
                 e.check(from, to);
             }
         }
@@ -53,13 +55,13 @@ class PumpEvents {
     /** Gönderilen kayıt. Bilinmeyen miktar gönderilmez; sıfır, "hiç verilmedi" demektir. */
     record Item(String id, String delivery, OffsetDateTime at, OffsetDateTime endsAt, Double requestedUnits, Double deliveredUnits, Double rateUnitsPerHour) {
         private void check(OffsetDateTime from, OffsetDateTime to) {
-            require(at != null && !at.isBefore(from) && at.isBefore(to), "Kayıt zamanı from ile to arasında olmalı");
-            require(delivery != null && List.of("bolus", "microbolus", "basal").contains(delivery), "delivery bolus, microbolus veya basal olmalı");
-            require(inRange(requestedUnits) && inRange(deliveredUnits) && inRange(rateUnitsPerHour), "Miktar 0 ile 100 arasında olmalı");
+            require(at != null && !at.isBefore(from) && at.isBefore(to), tr("Kayıt zamanı from ile to arasında olmalı"));
+            require(delivery != null && List.of("bolus", "microbolus", "basal").contains(delivery), tr("delivery bolus, microbolus veya basal olmalı"));
+            require(inRange(requestedUnits) && inRange(deliveredUnits) && inRange(rateUnitsPerHour), tr("Miktar 0 ile 100 arasında olmalı"));
             var basal = "basal".equals(delivery);
-            require(basal || endsAt == null && rateUnitsPerHour == null, "Bitiş ve hız yalnız bazalda olur");
+            require(basal || endsAt == null && rateUnitsPerHour == null, tr("Bitiş ve hız yalnız bazalda olur"));
             require(endsAt == null || !endsAt.isBefore(at) && Duration.between(at, endsAt).compareTo(Duration.ofDays(1)) <= 0,
-                    "Bazal başladıktan sonra, en çok 24 saat içinde bitmeli");
+                    tr("Bazal başladıktan sonra, en çok 24 saat içinde bitmeli"));
         }
 
         private static boolean inRange(Double value) {

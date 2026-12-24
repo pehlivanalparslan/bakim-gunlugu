@@ -5,9 +5,9 @@ public enum EntryType: String, CaseIterable, Sendable {
 
     public var label: String {
         switch self {
-        case .meal: "Öğün"
-        case .fingerstick: "Şeker"
-        case .insulin: "İnsülin"
+        case .meal: tr("Öğün")
+        case .fingerstick: tr("Şeker")
+        case .insulin: tr("İnsülin")
         }
     }
 }
@@ -24,19 +24,19 @@ public enum AddKind: String, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .meal: "Öğün"
-        case .fingerstick: "Şeker"
-        case .insulin: "İnsülin"
-        case .exercise: "Egzersiz"
-        case .hypo: "Düşük şeker belirtisi"
-        case .ketone: "Keton"
-        case .medicine: "İlaç"
-        case .change: "Set veya sensör"
-        case .sleep: "Uyku"
-        case .weight: "Kilo"
-        case .pressure: "Tansiyon"
+        case .meal: tr("Öğün")
+        case .fingerstick: tr("Şeker")
+        case .insulin: tr("İnsülin")
+        case .exercise: tr("Egzersiz")
+        case .hypo: tr("Düşük şeker belirtisi")
+        case .ketone: tr("Keton")
+        case .medicine: tr("İlaç")
+        case .change: tr("Set veya sensör")
+        case .sleep: tr("Uyku")
+        case .weight: tr("Kilo")
+        case .pressure: tr("Tansiyon")
         case .hba1c: "HbA1c"
-        case .note: "Not"
+        case .note: tr("Not")
         }
     }
 
@@ -176,25 +176,25 @@ public struct EntryDraft: Equatable, Identifiable, Sendable {
 
     /// Eksik veya hatalıysa InvalidEntry fırlatır. Değer sınırlarını sunucu denetler.
     public func entry(now: Date) throws -> Entry {
-        guard let time else { throw InvalidEntry(message: "Saati seçin.") }
+        guard let time else { throw InvalidEntry(message: tr("Saati seçin.")) }
         let effectiveAt = "\(date)T\(time):00+03:00"
         var entry = Entry(type: type.rawValue, effectiveAt: effectiveAt)
         switch type {
         case .meal:
             let name = mealName.trimmingCharacters(in: .whitespacesAndNewlines)
-            if name.isEmpty { throw InvalidEntry(message: "Ne yendiğini yazın.") }
+            if name.isEmpty { throw InvalidEntry(message: tr("Ne yendiğini yazın.")) }
             entry.mealName = name
             if !carbs.trimmingCharacters(in: .whitespaces).isEmpty {
-                entry.carbsG = try number(carbs, "Karbonhidratı sayı olarak yazın, örneğin 45 veya 12,5. Bilmiyorsanız boş bırakın.")
+                entry.carbsG = try number(carbs, tr("Karbonhidratı sayı olarak yazın, örneğin 45 veya 12,5. Bilmiyorsanız boş bırakın."))
             }
         case .fingerstick:
-            entry.glucoseMgDl = try number(glucose, "Şekeri sayı olarak yazın, örneğin 112.")
+            entry.glucoseMgDl = try number(glucose, tr("Şekeri sayı olarak yazın, örneğin 112."))
         case .insulin:
-            entry.units = try number(units, "Dozu sayı olarak yazın, örneğin 2,5.")
+            entry.units = try number(units, tr("Dozu sayı olarak yazın, örneğin 2,5."))
             entry.delivery = isLongActing ? longActing : nil
         }
         if BakimCore.date(effectiveAt) > now {
-            throw InvalidEntry(message: "Kayıt zamanı \(turkeyTime(now)) saatinden sonra olamaz.")
+            throw InvalidEntry(message: tr("Kayıt zamanı {0} saatinden sonra olamaz.", turkeyTime(now)))
         }
         return entry
     }

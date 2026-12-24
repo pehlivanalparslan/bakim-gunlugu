@@ -1,5 +1,7 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.tr;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
@@ -41,15 +43,15 @@ class MealController {
     @PostMapping(path = "/api/v1/meal-photo", consumes = MediaType.IMAGE_JPEG_VALUE)
     PhotoResult look(InputStream body) throws IOException {
         var jpeg = body.readNBytes(MAX_BYTES + 1);
-        if (jpeg.length > MAX_BYTES) throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE, "Fotoğraf çok büyük");
+        if (jpeg.length > MAX_BYTES) throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE, tr("Fotoğraf çok büyük"));
         if (jpeg.length < 3 || (jpeg[0] & 0xff) != 0xff || (jpeg[1] & 0xff) != 0xd8 || (jpeg[2] & 0xff) != 0xff) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Fotoğraf JPEG biçiminde olmalı");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, tr("Fotoğraf JPEG biçiminde olmalı"));
         }
         try {
             return new PhotoResult(photo.kind() == MealPhoto.Kind.test, photo.look(jpeg));
         } catch (MealPhoto.Unavailable e) {
             LoggerFactory.getLogger(MealController.class).warn("Fotoğraf incelenemedi: {}", e.getMessage(), e.getCause());
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Fotoğraf incelenemedi");
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, tr("Fotoğraf incelenemedi"));
         }
     }
 }

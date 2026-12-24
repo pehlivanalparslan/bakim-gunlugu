@@ -48,16 +48,17 @@ import org.bakimgunlugu.core.formatDateTime
 import org.bakimgunlugu.core.formatNumber
 import org.bakimgunlugu.core.formatUnits
 import org.bakimgunlugu.core.taskKind
+import org.bakimgunlugu.core.tr
 
 /** Bakım sekmesindeki giriş kartı; açık görev sayısı sekmeye bakınca görülür. */
 @Composable
 internal fun TasksCard(model: TaskViewModel) {
     val open = model.view?.tasks?.count { !it.closed }
-    LinkCard("Kim ilgileniyor?", when {
-        model.failure != null -> "Görevler alınamadı"
-        open == null -> "Bakım görevleri ve devri"
-        open == 0 -> "Açık görev yok"
-        else -> "$open açık görev"
+    LinkCard(tr("Kim ilgileniyor?"), when {
+        model.failure != null -> tr("Görevler alınamadı")
+        open == null -> tr("Bakım görevleri ve devri")
+        open == 0 -> tr("Açık görev yok")
+        else -> tr("{0} açık görev", open)
     }, model::open)
 }
 
@@ -75,19 +76,19 @@ internal fun TaskScreen(model: TaskViewModel, modifier: Modifier) {
         else -> {
             BackHandler(onBack = model::leave)
             Column(modifier.verticalScroll(rememberScrollState())) {
-                TopBar("Kim ilgileniyor?", onClose = model::leave)
+                TopBar(tr("Kim ilgileniyor?"), onClose = model::leave)
                 Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 24.dp), gap) {
-                    if (!model.day.personal) Small("Örnek kip. Gerçek sağlık verisi girmeyin.", Modifier.padding(horizontal = 8.dp))
+                    if (!model.day.personal) Small(tr("Örnek kip. Gerçek sağlık verisi girmeyin."), Modifier.padding(horizontal = 8.dp))
                     model.failure?.let {
                         Notice {
-                            NoticeText("Görevler alınamadı.${view?.let { v -> " Aşağıdakiler ${formatDateTime(v.now)} durumudur; başkası bu arada üstlenmiş olabilir." }.orEmpty()}", strong = true)
+                            NoticeText(tr("Görevler alınamadı.{0}", view?.let { v -> tr(" Aşağıdakiler {0} durumudur; başkası bu arada üstlenmiş olabilir.", formatDateTime(v.now)) }.orEmpty()), strong = true)
                             NoticeText(it)
                         }
-                        SecondButton("Yeniden dene", onClick = model::load)
+                        SecondButton(tr("Yeniden dene"), onClick = model::load)
                     }
                     model.notice?.let { Notice { NoticeText(it) } }
                     if (view == null) {
-                        if (model.failure == null) Text("Yükleniyor…", Modifier.padding(8.dp), color = Tint.muted)
+                        if (model.failure == null) Text(tr("Yükleniyor…"), Modifier.padding(8.dp), color = Tint.muted)
                     } else List(model, view)
                 }
             }
@@ -98,14 +99,14 @@ internal fun TaskScreen(model: TaskViewModel, modifier: Modifier) {
 @Composable
 private fun List(model: TaskViewModel, view: TasksView) {
     val (closed, open) = view.tasks.partition { it.closed }
-    MainButton("Görev ekle", onClick = model::add)
-    if (open.isEmpty()) Small("Açık görev yok.", Modifier.padding(horizontal = 8.dp))
+    MainButton(tr("Görev ekle"), onClick = model::add)
+    if (open.isEmpty()) Small(tr("Açık görev yok."), Modifier.padding(horizontal = 8.dp))
     open.forEach { TaskCard(model, it) }
     if (closed.isNotEmpty()) {
-        Heading("Son 7 günde kapananlar", Modifier.padding(start = 8.dp, top = 12.dp), Type.section)
+        Heading(tr("Son 7 günde kapananlar"), Modifier.padding(start = 8.dp, top = 12.dp), Type.section)
         closed.forEach { TaskCard(model, it) }
     }
-    Small("Bu ekran telefona bildirim göndermez; yeni görevi görmek için ekranı açmak gerekir. Acil durumda telefonla arayın.", Modifier.padding(horizontal = 8.dp))
+    Small(tr("Bu ekran telefona bildirim göndermez; yeni görevi görmek için ekranı açmak gerekir. Acil durumda telefonla arayın."), Modifier.padding(horizontal = 8.dp))
 }
 
 @Composable
@@ -113,8 +114,8 @@ private fun TaskCard(model: TaskViewModel, task: CareTask) {
     val open = model.expanded == task.id
     Column(Modifier.fillMaxWidth().clip(CardShape).background(Tint.surface).outlined(CardShape)) {
         Row(
-            Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Kapat" else "Aç", role = Role.Button) { model.expand(task) }
-                .semantics { stateDescription = if (open) "Ayrıntı açık" else "Ayrıntı kapalı" }
+            Modifier.fillMaxWidth().clickable(onClickLabel = if (open) tr("Kapat") else tr("Aç"), role = Role.Button) { model.expand(task) }
+                .semantics { stateDescription = if (open) tr("Ayrıntı açık") else tr("Ayrıntı kapalı") }
                 .heightIn(min = 66.dp).padding(horizontal = 16.dp, vertical = 12.dp),
             gap, Alignment.CenterVertically,
         ) {
@@ -123,7 +124,7 @@ private fun TaskCard(model: TaskViewModel, task: CareTask) {
                 Small(listOfNotNull(taskKind(task.kind).title, task.dueAt?.let(::formatDateTime)).joinToString(" · "))
                 Text(task.statusText)
             }
-            if (task.late) Tag("Gecikti")
+            if (task.late) Tag(tr("Gecikti"))
             Icon(Icons.forward, null, Modifier.size(18.dp).rotate(if (open) 90f else 0f), Tint.muted)
         }
         if (open) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), gap) { Body(model, task) }
@@ -138,10 +139,10 @@ internal fun Tag(text: String) =
 @Composable
 internal fun Mark(state: String, title: String, text: String?) {
     val (sign, spoken) = when (state) {
-        "done" -> "✓" to "Tamam"
-        "review" -> "!" to "İnceleme gerekir"
-        "off" -> "–" to "Yok"
-        else -> "" to "Bekliyor"
+        "done" -> "✓" to tr("Tamam")
+        "review" -> "!" to tr("İnceleme gerekir")
+        "off" -> "–" to tr("Yok")
+        else -> "" to tr("Bekliyor")
     }
     val (back, front) = when (state) {
         "done" -> Tint.accent to Tint.onAccent
@@ -168,31 +169,31 @@ private fun ColumnScope.Body(model: TaskViewModel, task: CareTask) {
 
     task.plannedUnits?.let {
         Column {
-            Text("Yazılan miktar: ${formatUnits(it)}", style = Type.bodyStrong)
-            Small("${task.createdBy} yazdı, uygulama hesaplamadı")
+            Text(tr("Yazılan miktar: {0}", formatUnits(it)), style = Type.bodyStrong)
+            Small(tr("{0} yazdı, uygulama hesaplamadı", task.createdBy))
         }
     }
     task.note?.let { Text(it) }
     task.stages.forEach { Mark(it.state, it.name, it.text) }
     if (task.candidates.isNotEmpty() && task.can("link")) Notice {
-        NoticeText("Yakın saatte doz kaydı var. Bildirilen dozla aynı mı?", strong = true)
+        NoticeText(tr("Yakın saatte doz kaydı var. Bildirilen dozla aynı mı?"), strong = true)
         task.candidates.forEach { c ->
-            NoticeText("${formatDateTime(c.at)}, ${formatUnits(c.units)}, ${c.source}${if (c.device) "" else " (elle girilmiş)"}")
-            SecondButton("Aynı doz, eşleştir", enabled) { act("link", eventId = c.eventId) }
+            NoticeText("${formatDateTime(c.at)}, ${formatUnits(c.units)}, ${c.source}${if (c.device) "" else tr(" (elle girilmiş)")}")
+            SecondButton(tr("Aynı doz, eşleştir"), enabled) { act("link", eventId = c.eventId) }
         }
     }
     Problem(model.message)
-    if (task.can("take")) MainButton(if (task.taken) "Görevi devral" else "Ben ilgileniyorum", enabled) { act("take", replace = true.takeIf { task.taken }) }
+    if (task.can("take")) MainButton(if (task.taken) tr("Görevi devral") else tr("Ben ilgileniyorum"), enabled) { act("take", replace = true.takeIf { task.taken }) }
     if (task.can("report")) {
-        val label = if (task.closed || task.status == "review") "Bildirimi düzelt" else "Sonucu bildir"
+        val label = if (task.closed || task.status == "review") tr("Bildirimi düzelt") else tr("Sonucu bildir")
         if (task.can("take")) SecondButton(label, enabled) { model.report(task) } else MainButton(label, enabled) { model.report(task) }
     }
-    if (task.can("record")) SecondButton(if (task.candidates.isEmpty()) "Dozu günlüğe ekle" else "Ayrı doz, günlüğe ekle", enabled) { act("record", separate = true.takeIf { task.candidates.isNotEmpty() }) }
-    if (task.can("unlink")) SecondButton("Eşleştirmeyi kaldır", enabled) { act("unlink") }
-    if (task.can("release")) SecondButton("Görevi bırak", enabled) { act("release") }
-    if (task.can("cancel")) SecondButton("Görevi iptal et", enabled) { model.cancel(task) }
-    Small("Görebilenler: ${task.audience.joinToString()}")
-    SecondButton(if (history) "Geçmişi gizle" else "Geçmişi göster") { history = !history }
+    if (task.can("record")) SecondButton(if (task.candidates.isEmpty()) tr("Dozu günlüğe ekle") else tr("Ayrı doz, günlüğe ekle"), enabled) { act("record", separate = true.takeIf { task.candidates.isNotEmpty() }) }
+    if (task.can("unlink")) SecondButton(tr("Eşleştirmeyi kaldır"), enabled) { act("unlink") }
+    if (task.can("release")) SecondButton(tr("Görevi bırak"), enabled) { act("release") }
+    if (task.can("cancel")) SecondButton(tr("Görevi iptal et"), enabled) { model.cancel(task) }
+    Small(tr("Görebilenler: {0}", task.audience.joinToString()))
+    SecondButton(if (history) tr("Geçmişi gizle") else tr("Geçmişi göster")) { history = !history }
     if (history) task.history.forEach { Small("${formatDateTime(it.at)}: ${it.person} ${it.text}") }
 }
 
@@ -200,23 +201,23 @@ private fun ColumnScope.Body(model: TaskViewModel, task: CareTask) {
 private fun NewTask(model: TaskViewModel, view: TasksView, draft: TaskDraft, modifier: Modifier) {
     val enabled = !model.busy
     BackHandler(onBack = model::close)
-    FormPage(modifier, "Görev ekle", enabled, model::close, actions = {
+    FormPage(modifier, tr("Görev ekle"), enabled, model::close, actions = {
         Problem(model.message)
-        MainButton(if (model.busy) "Gönderiliyor…" else "Kaydet", enabled, model::save)
+        MainButton(if (model.busy) tr("Gönderiliyor…") else tr("Kaydet"), enabled, model::save)
     }) {
-        if (!model.day.personal) Small("Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.")
+        if (!model.day.personal) Small(tr("Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin."))
         Choice(TaskKind.main, if (draft.kind.isInsulin) TaskKind.INSULIN else draft.kind, { it.title }, enabled = enabled) { model.change(draft.copy(kind = it)) }
         if (draft.kind.isInsulin) InsulinChoice(draft.kind == TaskKind.LONG_INSULIN, enabled) { model.change(draft.copy(kind = if (it) TaskKind.LONG_INSULIN else TaskKind.INSULIN)) }
-        Field("Ne yapılacak?", draft.title, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences, "Öğle dozu") { model.change(draft.copy(title = it.take(80))) }
+        Field(tr("Ne yapılacak?"), draft.title, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences, tr("Öğle dozu")) { model.change(draft.copy(title = it.take(80))) }
         if (draft.kind.isInsulin) Column {
-            Field("Miktar (ünite)", draft.units, enabled, KeyboardType.Decimal) { model.change(draft.copy(units = it)) }
-            Small("Yazdığınız miktar aynen gösterilir; uygulama hesaplamaz. Bilmiyorsanız boş bırakın.")
+            Field(tr("Miktar (ünite)"), draft.units, enabled, KeyboardType.Decimal) { model.change(draft.copy(units = it)) }
+            Small(tr("Yazdığınız miktar aynen gösterilir; uygulama hesaplamaz. Bilmiyorsanız boş bırakın."))
         }
         WhenFields(draft.date, draft.time, enabled, { model.change(draft.copy(date = it)) }) { model.change(draft.copy(time = it)) }
-        if (draft.time == null) Small("Saat isteğe bağlıdır.") else SecondButton("Saati kaldır", enabled) { model.change(draft.copy(time = null)) }
-        NoteField("Not (isteğe bağlı)", draft.note, enabled, 300) { model.change(draft.copy(note = it)) }
+        if (draft.time == null) Small(tr("Saat isteğe bağlıdır.")) else SecondButton(tr("Saati kaldır"), enabled) { model.change(draft.copy(time = null)) }
+        NoteField(tr("Not (isteğe bağlı)"), draft.note, enabled, 300) { model.change(draft.copy(note = it)) }
         Column {
-            Heading("Kim görecek?", style = Type.label)
+            Heading(tr("Kim görecek?"), style = Type.label)
             view.people.forEach { p ->
                 // Günlük sahibi her görevi görür.
                 val owner = p.id == "owner"
@@ -225,7 +226,7 @@ private fun NewTask(model: TaskViewModel, view: TasksView, draft: TaskDraft, mod
                 }
             }
         }
-        Small("Görevi, notu ve yapılan işlemleri görecekler: ${view.people.filter { it.id == "owner" || it.id in draft.audience }.joinToString { it.name }}. Görevi siz de görürsünüz.")
+        Small(tr("Görevi, notu ve yapılan işlemleri görecekler: {0}. Görevi siz de görürsünüz.", view.people.filter { it.id == "owner" || it.id in draft.audience }.joinToString { it.name }))
     }
 }
 
@@ -235,24 +236,23 @@ private fun ReportForm(model: TaskViewModel, form: ReportDraft, modifier: Modifi
     val task = form.task
     val insulin = taskKind(task.kind).isInsulin
     BackHandler(onBack = model::close)
-    FormPage(modifier, if (task.correcting) "Bildirimi düzelt" else "Sonucu bildir", enabled, model::close, actions = {
+    FormPage(modifier, if (task.correcting) tr("Bildirimi düzelt") else tr("Sonucu bildir"), enabled, model::close, actions = {
         Problem(model.message)
-        MainButton(if (model.busy) "Gönderiliyor…" else "Bildir", enabled, model::save)
+        MainButton(if (model.busy) tr("Gönderiliyor…") else tr("Bildir"), enabled, model::save)
     }) {
-        Text(task.title + task.plannedUnits?.let { " · yazılan miktar ${formatNumber(it)} ünite" }.orEmpty(), style = Type.bodyStrong)
+        Text(task.title + task.plannedUnits?.let { tr(" · yazılan miktar {0} ünite", formatNumber(it)) }.orEmpty(), style = Type.bodyStrong)
         Choice(Outcome.entries, form.outcome, { it!!.title }, enabled = enabled) { model.change(form.copy(outcome = it)) }
         if (form.outcome != null && form.outcome != Outcome.NOT_DONE) {
             if (insulin) Column {
-                Field("Gerçekte verilen miktar (ünite)", form.units, enabled, KeyboardType.Decimal) { model.change(form.copy(units = it)) }
-                Small("Bilmiyorsanız boş bırakın; sıfır değil “bilinmiyor” sayılır.")
+                Field(tr("Gerçekte verilen miktar (ünite)"), form.units, enabled, KeyboardType.Decimal) { model.change(form.copy(units = it)) }
+                Small(tr("Bilmiyorsanız boş bırakın; sıfır değil “bilinmiyor” sayılır."))
             }
             WhenFields(form.date, form.time, enabled, { model.change(form.copy(date = it)) }) { model.change(form.copy(time = it)) }
         }
-        if (task.correcting) NoteField("Neden düzeltiyorsunuz?", form.reason, enabled, 300) { model.change(form.copy(reason = it)) }
-        NoteField("Not (isteğe bağlı)", form.note, enabled, 300) { model.change(form.copy(note = it)) }
-        Small("Görecekler: ${task.audience.joinToString()}." +
-            (if (insulin) " Bildirim insülin toplamını değiştirmez; toplama yalnız cihaz kaydı veya günlüğe eklenen doz girer." else "") +
-            if (task.correcting) " İlk bildirim geçmişte kalır." else "")
+        if (task.correcting) NoteField(tr("Neden düzeltiyorsunuz?"), form.reason, enabled, 300) { model.change(form.copy(reason = it)) }
+        NoteField(tr("Not (isteğe bağlı)"), form.note, enabled, 300) { model.change(form.copy(note = it)) }
+        Small(tr("Görecekler: {0}.{1}", task.audience.joinToString(), (if (insulin) tr(" Bildirim insülin toplamını değiştirmez; toplama yalnız cihaz kaydı veya günlüğe eklenen doz girer.") else "")) +
+            if (task.correcting) tr(" İlk bildirim geçmişte kalır.") else "")
     }
 }
 
@@ -260,13 +260,13 @@ private fun ReportForm(model: TaskViewModel, form: ReportDraft, modifier: Modifi
 private fun CancelForm(model: TaskViewModel, form: CancelDraft, modifier: Modifier) {
     val enabled = !model.busy
     BackHandler(onBack = model::close)
-    FormPage(modifier, "Görevi iptal et", enabled, model::close, actions = {
+    FormPage(modifier, tr("Görevi iptal et"), enabled, model::close, actions = {
         Problem(model.message)
-        MainButton(if (model.busy) "Gönderiliyor…" else "İptal et", enabled, model::save)
+        MainButton(if (model.busy) tr("Gönderiliyor…") else tr("İptal et"), enabled, model::save)
     }) {
         Text(form.task.title, style = Type.bodyStrong)
-        if (form.task.taken) Text("${form.task.statusText}; iptal ettiğinizi ayrıca haber verin.")
-        Text("Uygulanmış olabilirse sonucu yine de bildirilebilir.")
-        NoteField("Neden (isteğe bağlı)", form.reason, enabled, 300) { model.change(form.copy(reason = it)) }
+        if (form.task.taken) Text(tr("{0}; iptal ettiğinizi ayrıca haber verin.", form.task.statusText))
+        Text(tr("Uygulanmış olabilirse sonucu yine de bildirilebilir."))
+        NoteField(tr("Neden (isteğe bağlı)"), form.reason, enabled, 300) { model.change(form.copy(reason = it)) }
     }
 }

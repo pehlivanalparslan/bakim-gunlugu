@@ -113,13 +113,13 @@ public final class TaskModel {
             case .new(let draft):
                 let input = try draft.input()
                 try await day.request { try await $0.createTask(id: draft.id, input) }
-                done("Görev eklendi.")
+                done(tr("Görev eklendi."))
             case .report(let draft):
                 try await send(draft.task, draft.action())
-                done("Bildirildi.")
+                done(tr("Bildirildi."))
             case .cancel(let draft):
                 try await send(draft.task, draft.action())
-                done("Görev iptal edildi.")
+                done(tr("Görev iptal edildi."))
             }
         }
     }

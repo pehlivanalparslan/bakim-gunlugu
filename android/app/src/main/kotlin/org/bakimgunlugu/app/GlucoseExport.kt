@@ -13,6 +13,7 @@ import org.bakimgunlugu.core.SourceException
 import org.bakimgunlugu.core.Vendor
 import org.bakimgunlugu.core.canBeStored
 import org.bakimgunlugu.core.formatClock
+import org.bakimgunlugu.core.tr
 
 private const val HISTORY_MINUTES = 90 * 1440
 
@@ -32,12 +33,12 @@ class GlucoseExport(private val live: LiveViewModel, private val diary: DayViewM
 
     val status: String
         get() = when {
-            diary.personal && !possible -> "Günlüğe ölçüm ekleme izniniz yok."
-            !possible -> "Raporlar için gerekir. Önce Günlük sekmesinden kişisel günlüğe bağlanın."
-            !on -> "Raporlar bu kayıtlardan çıkar. Yalnız ölçümler günlüğün sahibine aitse açın."
+            diary.personal && !possible -> tr("Günlüğe ölçüm ekleme izniniz yok.")
+            !possible -> tr("Raporlar için gerekir. Önce Günlük sekmesinden kişisel günlüğe bağlanın.")
+            !on -> tr("Raporlar bu kayıtlardan çıkar. Yalnız ölçümler günlüğün sahibine aitse açın.")
             problem != null -> problem!!
-            sentAt != null -> "Son kayıt $sentAt. Uygulama açıkken kaydeder; günde en az iki kez ev ağındayken açın."
-            else -> "Açık. Yeni ölçüm gelince kaydedilir."
+            sentAt != null -> tr("Son kayıt {0}. Uygulama açıkken kaydeder; günde en az iki kez ev ağındayken açın.", sentAt)
+            else -> tr("Açık. Yeni ölçüm gelince kaydedilir.")
         }
 
     /** İnsülin ayrıca gönderilir; ölçümler kaydedilirken insülin takılabilir. */
@@ -62,7 +63,7 @@ class GlucoseExport(private val live: LiveViewModel, private val diary: DayViewM
         }
         if (!on || live.readings.isEmpty()) return
         if (diary.state is DayState.SignedOut) {
-            problem = "Kaydedilemiyor. Günlük sekmesinden giriş yapın."
+            problem = tr("Kaydedilemiyor. Günlük sekmesinden giriş yapın.")
             return
         }
         try {
@@ -76,9 +77,9 @@ class GlucoseExport(private val live: LiveViewModel, private val diary: DayViewM
             problem = null
             sentAt = all.lastOrNull()?.let { formatClock(it.time) }
         } catch (e: DiaryException) {
-            problem = if (e.problem == DiaryProblem.OTHER) e.message else "Kaydedilemiyor. Günlük sekmesinden giriş yapın."
+            problem = if (e.problem == DiaryProblem.OTHER) e.message else tr("Kaydedilemiyor. Günlük sekmesinden giriş yapın.")
         } catch (e: SourceException) {
-            problem = "Eski ölçümler ${login.vendor.title} kaynağından alınamadı; yeniden denenecek."
+            problem = tr("Eski ölçümler {0} kaynağından alınamadı; yeniden denenecek.", login.vendor.title)
         }
     }
 }

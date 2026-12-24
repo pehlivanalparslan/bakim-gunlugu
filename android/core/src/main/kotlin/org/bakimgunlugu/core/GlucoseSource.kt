@@ -23,33 +23,37 @@ import kotlinx.serialization.json.Json
 enum class Vendor(
     val title: String,
     /** Seçim listesinde adın altındaki açıklama. */
-    val via: String,
-    val loginNote: String,
-    val emptyNote: String,
+    private val viaKey: String,
+    private val loginNoteKey: String,
+    private val emptyNoteKey: String,
     /** Kaynağın verdiği ve ekranda gösterilen geçmiş. */
     val historyHours: Int,
 ) {
     DEXCOM(
         "Dexcom",
-        "G7 dahil, Dexcom hesabıyla",
-        "Follow hesabıyla değil, sensörü takan kişinin hesabıyla girin. Telefon numarasıyla açılan hesapta numarayı ülke koduyla yazın (+90…). Bu, Dexcom'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.",
-        "Dexcom uygulamasında Paylaşım'ın açık ve en az bir takipçi ekli olduğunu kontrol edin.",
+        trKey("G7 dahil, Dexcom hesabıyla"),
+        trKey("Follow hesabıyla değil, sensörü takan kişinin hesabıyla girin. Telefon numarasıyla açılan hesapta numarayı ülke koduyla yazın (+90…). Bu, Dexcom'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir."),
+        trKey("Dexcom uygulamasında Paylaşım'ın açık ve en az bir takipçi ekli olduğunu kontrol edin."),
         24,
     ),
     LIBRE(
         "FreeStyle Libre",
-        "LibreLinkUp hesabıyla",
-        "Takip uygulaması LibreLinkUp'ın hesabıyla girin. Sensörü takan kişi, Libre uygulamasından bu hesaba davet göndermiş ve davet kabul edilmiş olmalı. Şifreniz saklanmaz. Bu, Abbott'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.",
-        "Sensörü takan kişinin telefonunun internete bağlı olduğunu ve LibreLinkUp uygulamasında değerin göründüğünü kontrol edin.",
+        trKey("LibreLinkUp hesabıyla"),
+        trKey("Takip uygulaması LibreLinkUp'ın hesabıyla girin. Sensörü takan kişi, Libre uygulamasından bu hesaba davet göndermiş ve davet kabul edilmiş olmalı. Şifreniz saklanmaz. Bu, Abbott'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir."),
+        trKey("Sensörü takan kişinin telefonunun internete bağlı olduğunu ve LibreLinkUp uygulamasında değerin göründüğünü kontrol edin."),
         12,
     ),
     NIGHTSCOUT(
         "Nightscout",
-        "Kendi sitenizden",
-        "Kendi Nightscout sitenizin adresini yazın. Site herkese açık değilse okuma yetkili (readable) bir erişim anahtarı gerekir.",
-        "Nightscout sitenize veri gelip gelmediğini kontrol edin.",
+        trKey("Kendi sitenizden"),
+        trKey("Kendi Nightscout sitenizin adresini yazın. Site herkese açık değilse okuma yetkili (readable) bir erişim anahtarı gerekir."),
+        trKey("Nightscout sitenize veri gelip gelmediğini kontrol edin."),
         24,
-    ),
+    );
+
+    val via get() = trOf(viaKey)
+    val loginNote get() = trOf(loginNoteKey)
+    val emptyNote get() = trOf(emptyNoteKey)
 }
 
 /** Kullanıcının seçtiği kaynak ve giriş bilgisi. Yalnız telefonda, şifrelenmiş olarak saklanır. */
@@ -118,25 +122,27 @@ enum class SourceError(val needsSignIn: Boolean) {
     SERVICE_CHANGED(false);
 
     fun text(vendor: Vendor) = when (this) {
-        BAD_LOGIN -> "${vendor.title} girişi kabul etmedi. Bilgileri kontrol edin."
-        LOCKED -> "Çok fazla hatalı deneme yapıldı. ${vendor.title} girişi bir süre kapattı; daha sonra yeniden deneyin."
-        SESSION_ENDED -> "${vendor.title} oturumu sona erdi. Yeniden giriş yapın."
-        ACTION_NEEDED -> "Hesabınızda bekleyen bir onay var. LibreLinkUp uygulamasını açıp onaylayın, sonra yeniden giriş yapın."
-        NO_PERSON -> "Bu hesap henüz kimseyi takip etmiyor. Sensörü takan kişi LibreLinkUp daveti göndermeli, siz de daveti kabul etmelisiniz."
-        OFFLINE -> "${vendor.title} sunucusuna ulaşılamıyor. İnternet bağlantısını kontrol edin."
-        SERVICE_CHANGED -> "${vendor.title} beklenmeyen bir yanıt verdi. Güncel değer için sensörün kendi uygulamasına bakın."
+        BAD_LOGIN -> tr("{0} girişi kabul etmedi. Bilgileri kontrol edin.", vendor.title)
+        LOCKED -> tr("Çok fazla hatalı deneme yapıldı. {0} girişi bir süre kapattı; daha sonra yeniden deneyin.", vendor.title)
+        SESSION_ENDED -> tr("{0} oturumu sona erdi. Yeniden giriş yapın.", vendor.title)
+        ACTION_NEEDED -> tr("Hesabınızda bekleyen bir onay var. LibreLinkUp uygulamasını açıp onaylayın, sonra yeniden giriş yapın.")
+        NO_PERSON -> tr("Bu hesap henüz kimseyi takip etmiyor. Sensörü takan kişi LibreLinkUp daveti göndermeli, siz de daveti kabul etmelisiniz.")
+        OFFLINE -> tr("{0} sunucusuna ulaşılamıyor. İnternet bağlantısını kontrol edin.", vendor.title)
+        SERVICE_CHANGED -> tr("{0} beklenmeyen bir yanıt verdi. Güncel değer için sensörün kendi uygulamasına bakın.", vendor.title)
     }
 }
 
 /** [wireName]: Dexcom ve Nightscout aynı yön adlarını kullanır. Hesaplanamayan yön null olur. */
-enum class Trend(val wireName: String, val spoken: String, val arrow: String) {
-    DOUBLE_UP("DoubleUp", "çok hızlı yükseliyor", "↑↑"),
-    UP("SingleUp", "hızlı yükseliyor", "↑"),
-    SLIGHT_UP("FortyFiveUp", "yükseliyor", "↗"),
-    FLAT("Flat", "sabit", "→"),
-    SLIGHT_DOWN("FortyFiveDown", "düşüyor", "↘"),
-    DOWN("SingleDown", "hızlı düşüyor", "↓"),
-    DOUBLE_DOWN("DoubleDown", "çok hızlı düşüyor", "↓↓");
+enum class Trend(val wireName: String, private val spokenKey: String, val arrow: String) {
+    DOUBLE_UP("DoubleUp", trKey("çok hızlı yükseliyor"), "↑↑"),
+    UP("SingleUp", trKey("hızlı yükseliyor"), "↑"),
+    SLIGHT_UP("FortyFiveUp", trKey("yükseliyor"), "↗"),
+    FLAT("Flat", trKey("sabit"), "→"),
+    SLIGHT_DOWN("FortyFiveDown", trKey("düşüyor"), "↘"),
+    DOWN("SingleDown", trKey("hızlı düşüyor"), "↓"),
+    DOUBLE_DOWN("DoubleDown", trKey("çok hızlı düşüyor"), "↓↓");
+
+    val spoken get() = trOf(spokenKey)
 
     companion object {
         fun named(name: String?) = entries.firstOrNull { it.wireName == name }
@@ -148,9 +154,9 @@ data class GlucoseReading(@Serializable(InstantMillis::class) val time: Instant,
     /** Sensör 40–400 dışında sayı vermez; kaynaklar bu durumda 39 ve 401 gönderir. */
     val valueText get() = if (inRange) "$mgdl mg/dL" else "$shortText ($rangeText)"
     /** Büyük yazılan kısım; sensörün ölçebildiği aralığın dışında sayı yerine sözcüktür. */
-    val shortText get() = if (mgdl < 40) "DÜŞÜK" else if (mgdl > 400) "YÜKSEK" else "$mgdl"
+    val shortText get() = if (mgdl < 40) tr("DÜŞÜK") else if (mgdl > 400) tr("YÜKSEK") else "$mgdl"
     /** Büyük değerin yanındaki birim veya ölçüm sınırı. */
-    val rangeText get() = if (mgdl < 40) "40 altı" else if (mgdl > 400) "400 üstü" else "mg/dL"
+    val rangeText get() = if (mgdl < 40) tr("40 altı") else if (mgdl > 400) tr("400 üstü") else "mg/dL"
     /** Dar alan (durum çubuğu, bildirim simgesi) için kısa değer. */
     val compactText get() = if (mgdl < 40) "<40" else if (mgdl > 400) ">400" else "$mgdl"
     private val inRange get() = mgdl in 40..400

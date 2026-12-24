@@ -18,14 +18,14 @@ struct DetailSheet: View {
     var body: some View {
         Page {
             VStack(alignment: .leading, spacing: 20) {
-                SheetHeader(title: item.events.contains { $0.possibleDuplicateOf != nil } ? "Olası kopya" : item.row.title,
-                            closeLabel: "Kapat") { dismiss() }
+                SheetHeader(title: item.events.contains { $0.possibleDuplicateOf != nil } ? tr("Olası kopya") : item.row.title,
+                            closeLabel: tr("Kapat")) { dismiss() }
                 VStack(alignment: .leading, spacing: 20) {
                     ForEach(item.events) { event in
                         if write, let choice = separateChoice(event, in: events) { decision(event, choice) }
                         fields(event)
                         if write, event.editable == true {
-                            Button("Düzelt veya sil") { edit(event) }.buttonStyle(SecondaryButtonStyle())
+                            Button(tr("Düzelt veya sil")) { edit(event) }.buttonStyle(SecondaryButtonStyle())
                         }
                     }
                 }
@@ -54,7 +54,7 @@ struct DetailSheet: View {
     private func decision(_ event: CareEvent, _ choice: SeparateChoice) -> some View {
         VStack(alignment: .leading, spacing: 20) {
             if let pair = DosePair(event, in: events) {
-                Text(choice.separate ? "Bu iki kayıt aynı doz mu, yoksa ikisi de verildi mi?" : "Bu iki kayıt ayrı doz olarak onaylandı.")
+                Text(choice.separate ? tr("Bu iki kayıt aynı doz mu, yoksa ikisi de verildi mi?") : tr("Bu iki kayıt ayrı doz olarak onaylandı."))
                     .type(.question).accessibilityAddTraits(.isHeader)
                 VStack(alignment: .leading, spacing: 8) {
                     dose(pair.first)
@@ -67,7 +67,7 @@ struct DetailSheet: View {
             VStack(spacing: 12) {
                 if failed {
                     Notice {
-                        WarningText("İşlem tamamlanamadı. Kapatıp günü yenileyin ve kaydın durumunu kontrol edin.")
+                        WarningText(tr("İşlem tamamlanamadı. Kapatıp günü yenileyin ve kaydın durumunu kontrol edin."))
                     }
                 }
                 Button(choice.button) {
@@ -80,16 +80,16 @@ struct DetailSheet: View {
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(saving)
-                Button(choice.separate ? "Şimdilik böyle kalsın" : "Günlüğe dön") { dismiss() }
+                Button(choice.separate ? tr("Şimdilik böyle kalsın") : tr("Günlüğe dön")) { dismiss() }
                     .buttonStyle(SecondaryButtonStyle())
             }
-            Text("Kayıt ayrıntıları").sectionTitle()
+            Text(tr("Kayıt ayrıntıları")).sectionTitle()
         }
     }
 
     private func dose(_ event: CareEvent) -> some View {
-        let state = event.countedUnits == nil ? "Toplama katılmadı"
-            : event.separateFrom != nil ? "Ayrı doz olarak onaylandı" : "Toplama katıldı"
+        let state = event.countedUnits == nil ? tr("Toplama katılmadı")
+            : event.separateFrom != nil ? tr("Ayrı doz olarak onaylandı") : tr("Toplama katıldı")
         let row = shortRow(event)
         return RecordRow(kind: .insulin, title: "\(formatTime(event.effectiveAt)) · \(row.title)",
                          notes: [event.source.name, state], value: row.value)
@@ -102,9 +102,9 @@ struct DetailSheet: View {
     private func totals(_ event: CareEvent, _ choice: SeparateChoice) -> some View {
         if let total = view?.summary.total {
             HStack(alignment: .top, spacing: 16) {
-                figure("Şu anki toplam", total, Palette.text)
+                figure(tr("Şu anki toplam"), total, Palette.text)
                 if choice.separate, let units = event.deliveredUnits {
-                    figure("Onaylarsanız", total + units, Palette.insulin)
+                    figure(tr("Onaylarsanız"), total + units, Palette.insulin)
                 }
             }
             .padding(.top, 20)
@@ -116,7 +116,7 @@ struct DetailSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(label).type(.secondary).foregroundStyle(Palette.textMuted)
             Text(formatNumber(units)).type(TypeStyle(size: 32, weight: .semibold, maxScale: 1.5)).foregroundStyle(color)
-            Text("ünite").type(.secondary).foregroundStyle(Palette.textMuted)
+            Text(tr("ünite")).type(.secondary).foregroundStyle(Palette.textMuted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)

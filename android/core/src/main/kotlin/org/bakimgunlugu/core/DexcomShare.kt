@@ -15,10 +15,12 @@ import kotlinx.serialization.json.intOrNull
 // Dexcom Share: Follow'un da veri aldığı, belgelenmemiş hizmet. Dexcom haber vermeden değiştirebilir.
 // Uç noktalar ve uygulama kimlikleri açık kaynaklı pydexcom ile aynıdır.
 
-enum class DexcomRegion(val title: String, internal val baseUrl: String, internal val applicationId: String) {
-    OUTSIDE_US("Türkiye ve ABD dışı", "https://shareous1.dexcom.com/ShareWebServices/Services", "d89443d2-327c-4a6f-89e5-496bbb0317db"),
-    US("ABD", "https://share2.dexcom.com/ShareWebServices/Services", "d89443d2-327c-4a6f-89e5-496bbb0317db"),
-    JAPAN("Japonya", "https://share.dexcom.jp/ShareWebServices/Services", "d8665ade-9673-4e27-9ff6-92db4ce13d13"),
+enum class DexcomRegion(private val titleKey: String, internal val baseUrl: String, internal val applicationId: String) {
+    OUTSIDE_US(trKey("Türkiye ve ABD dışı"), "https://shareous1.dexcom.com/ShareWebServices/Services", "d89443d2-327c-4a6f-89e5-496bbb0317db"),
+    US(trKey("ABD"), "https://share2.dexcom.com/ShareWebServices/Services", "d89443d2-327c-4a6f-89e5-496bbb0317db"),
+    JAPAN(trKey("Japonya"), "https://share.dexcom.jp/ShareWebServices/Services", "d8665ade-9673-4e27-9ff6-92db4ce13d13");
+
+    val title get() = trOf(titleKey)
 }
 
 /** Sensörü takan kişinin Dexcom hesabı; Follow hesabı değil. */

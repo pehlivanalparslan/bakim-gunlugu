@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { fetchDay } from './api';
 import { Sheet } from './careParts';
-import { tr } from './i18n';
+import { language, tr } from './i18n';
 import { Icon } from './Icon';
 import { quiet, speak, useSpeech } from './speech';
 import { understand, type Command } from './voice';
@@ -61,6 +61,7 @@ export function VoiceSheet({ onCommand, onClose }: { onCommand: (spoken: Spoken)
   const submit = (e: FormEvent) => { e.preventDefault(); if (text.trim()) run(text); };
   return (
     <Sheet title={tr('Sesli komut')} onClose={onClose}>
+      {language() !== 'tr' && <p className="banner">{tr('Sesli komutlar şimdilik yalnız Türkçe anlaşılır.')}</p>}
       {state === 'listening' ? (
         <>
           <p role="status" className="hearing"><Icon name="mic" size={28} />{tr('Dinleniyor…')}</p>

@@ -330,7 +330,7 @@ struct InsulinSegments: View {
     @Binding var longActing: Bool
 
     var body: some View {
-        Segments(label: "İnsülin türü", options: [(false, "Hızlı etkili"), (true, "Uzun etkili")], selection: $longActing)
+        Segments(label: tr("İnsülin türü"), options: [(false, tr("Hızlı etkili")), (true, tr("Uzun etkili"))], selection: $longActing)
     }
 }
 

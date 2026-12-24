@@ -1,5 +1,7 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.trOf;
+
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.io.IOException;
 import java.util.List;
@@ -29,10 +31,15 @@ class Foods {
     }
 
     List<Food> all() {
-        return all;
+        return all.stream().map(Foods::translated).toList();
     }
 
     Optional<Food> find(String id) {
-        return all.stream().filter(f -> f.id().equals(id)).findFirst();
+        return all.stream().filter(f -> f.id().equals(id)).findFirst().map(Foods::translated);
+    }
+
+    /** Yiyecek ve porsiyon adları da contract/i18n içindedir. */
+    private static Food translated(Food f) {
+        return new Food(f.id(), trOf(f.name()), f.photo(), f.carbsPer100g(), f.margin(), f.portions().stream().map(p -> new Portion(trOf(p.label()), p.grams())).toList());
     }
 }

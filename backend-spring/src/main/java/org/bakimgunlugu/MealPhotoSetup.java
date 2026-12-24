@@ -1,5 +1,7 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.tr;
+
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import java.time.Duration;
 import java.util.List;
@@ -32,7 +34,7 @@ class MealPhotoSetup {
 
         @Override
         public List<Item> look(byte[] jpeg) throws Unavailable {
-            throw new Unavailable("Fotoğraf servisi bağlı değil", null);
+            throw new Unavailable(tr("Fotoğraf servisi bağlı değil"), null);
         }
     }
 }

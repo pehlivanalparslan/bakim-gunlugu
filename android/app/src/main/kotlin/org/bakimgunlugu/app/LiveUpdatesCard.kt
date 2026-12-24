@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import org.bakimgunlugu.core.tr
 
 private data class Access(val on: Boolean, val alerts: Boolean, val notifications: Boolean, val battery: Boolean) {
     constructor(context: Context) : this(
@@ -77,22 +78,22 @@ internal fun LiveUpdatesCards() {
 
     Panel {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Heading("Kilit ekranında göster", style = Type.section)
+            Heading(tr("Kilit ekranında göster"), style = Type.section)
             if (!access.on) {
-                Small("Son ölçüm kilit ekranında, bildirimde ve ana ekran bileşeninde görünür; uygulama kapalıyken de her ölçümde kendiliğinden yenilenir. Telefona bakan herkes değeri görebilir.")
-                SecondButton("Göstermeyi aç") { askThen(::turn) }
+                Small(tr("Son ölçüm kilit ekranında, bildirimde ve ana ekran bileşeninde görünür; uygulama kapalıyken de her ölçümde kendiliğinden yenilenir. Telefona bakan herkes değeri görebilir."))
+                SecondButton(tr("Göstermeyi aç")) { askThen(::turn) }
             } else {
-                Small("Açık. Uygulama kapalıyken de her ölçümde yenilenir.")
+                Small(tr("Açık. Uygulama kapalıyken de her ölçümde yenilenir."))
                 if (!access.notifications) Notice {
-                    NoticeText("Bildirim izni kapalı; değer kilit ekranında görünmez.")
-                    TextButton({ openNotificationSettings(context) }, contentPadding = PaddingValues()) { Text("İzin ver", color = Tint.noticeText) }
+                    NoticeText(tr("Bildirim izni kapalı; değer kilit ekranında görünmez."))
+                    TextButton({ openNotificationSettings(context) }, contentPadding = PaddingValues()) { Text(tr("İzin ver"), color = Tint.noticeText) }
                 }
                 if (!access.battery) Notice {
-                    NoticeText("Pil kısıtlaması açık; telefon uyurken ölçüm 9 dakika veya daha çok gecikebilir.")
-                    TextButton({ askBattery(context) }, contentPadding = PaddingValues()) { Text("Kısıtlamayı kaldır", color = Tint.noticeText) }
+                    NoticeText(tr("Pil kısıtlaması açık; telefon uyurken ölçüm 9 dakika veya daha çok gecikebilir."))
+                    TextButton({ askBattery(context) }, contentPadding = PaddingValues()) { Text(tr("Kısıtlamayı kaldır"), color = Tint.noticeText) }
                 }
-                if (access.alerts) Small("Kapatırsanız düşük şeker uyarıları da kapanır.")
-                SecondButton("Göstermeyi kapat") { turn(false) }
+                if (access.alerts) Small(tr("Kapatırsanız düşük şeker uyarıları da kapanır."))
+                SecondButton(tr("Göstermeyi kapat")) { turn(false) }
             }
         }
     }

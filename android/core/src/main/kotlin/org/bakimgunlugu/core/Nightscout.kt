@@ -114,7 +114,7 @@ private class Treatment(private val fields: JsonObject) {
     private val isTempBasal = "Temp Basal" in eventType
     // Yalnız karbonhidrat içeren "Meal Bolus" bir öğün kaydıdır.
     val isBolus = !isTempBasal && (insulin != null || programmed != null ||
-        ("Bolus" in eventType || eventType == "SMB") && (number("carbs") ?: 0.0) == 0.0)
+        (tr("Bolus") in eventType || eventType == "SMB") && (number("carbs") ?: 0.0) == 0.0)
     val isInsulin = isBolus || isTempBasal || isSuspend || isResume
 }
 

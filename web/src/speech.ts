@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { tr } from './i18n';
+import { language, tr } from './i18n';
 import { prefs } from './prefs';
 
 // TypeScript'in DOM tiplerinde cihazda tanıma henüz yok.
@@ -107,4 +107,4 @@ export function speak(text: string) {
   speechSynthesis.speak(said);
 }
 export const quiet = () => { if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); };
-export const localVoice = () => typeof speechSynthesis === 'undefined' ? undefined : speechSynthesis.getVoices().find((v) => v.localService && v.lang.toLowerCase().startsWith('tr'));
+export const localVoice = () => typeof speechSynthesis === 'undefined' ? undefined : speechSynthesis.getVoices().find((v) => v.localService && v.lang.toLowerCase().startsWith(language()));

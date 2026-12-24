@@ -1,5 +1,7 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.tr;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -14,25 +16,25 @@ record EntryInput(String type, OffsetDateTime effectiveAt, BigDecimal glucoseMgD
 
     /** Sınırlar yalnız yazım hatasını yakalar; değerin tıbben uygun olduğunu göstermez. */
     void check(Instant now) {
-        require(effectiveAt != null, "Tarih ve saat gerekli");
-        require(!effectiveAt.toInstant().isAfter(now), "Kayıt zamanı gelecekte olamaz");
-        require(!effectiveAt.toInstant().isBefore(EARLIEST), "Kayıt tarihi çok eski");
-        require(delivery == null || "insulin".equals(type) && List.of("bolus", CareRules.LONG_ACTING).contains(delivery), "delivery yalnız insülinde bolus veya longActing olabilir");
+        require(effectiveAt != null, tr("Tarih ve saat gerekli"));
+        require(!effectiveAt.toInstant().isAfter(now), tr("Kayıt zamanı gelecekte olamaz"));
+        require(!effectiveAt.toInstant().isBefore(EARLIEST), tr("Kayıt tarihi çok eski"));
+        require(delivery == null || "insulin".equals(type) && List.of("bolus", CareRules.LONG_ACTING).contains(delivery), tr("delivery yalnız insülinde bolus veya longActing olabilir"));
         switch (type == null ? "" : type) {
             case "fingerstick" -> {
-                require(between(glucoseMgDl, "20", "600", 0), "Şeker 20 ile 600 mg/dL arasında tam sayı olmalı");
-                require(mealName == null && carbsG == null && units == null, "Şeker kaydında başka alan olamaz");
+                require(between(glucoseMgDl, "20", "600", 0), tr("Şeker 20 ile 600 mg/dL arasında tam sayı olmalı"));
+                require(mealName == null && carbsG == null && units == null, tr("Şeker kaydında başka alan olamaz"));
             }
             case "meal" -> {
-                require(mealName != null && !mealName.isBlank() && mealName.strip().length() <= MAX_NAME, "Öğün adı 1 ile 100 karakter arasında olmalı");
-                require(carbsG == null || between(carbsG, "0", "500", 1), "Karbonhidrat 0 ile 500 g arasında, en çok bir ondalıklı olmalı");
-                require(glucoseMgDl == null && units == null, "Öğün kaydında başka alan olamaz");
+                require(mealName != null && !mealName.isBlank() && mealName.strip().length() <= MAX_NAME, tr("Öğün adı 1 ile 100 karakter arasında olmalı"));
+                require(carbsG == null || between(carbsG, "0", "500", 1), tr("Karbonhidrat 0 ile 500 g arasında, en çok bir ondalıklı olmalı"));
+                require(glucoseMgDl == null && units == null, tr("Öğün kaydında başka alan olamaz"));
             }
             case "insulin" -> {
-                require(between(units, "0.01", "100", 2), "Doz 0,01 ile 100 ünite arasında, en çok iki ondalıklı olmalı");
-                require(glucoseMgDl == null && mealName == null && carbsG == null, "İnsülin kaydında başka alan olamaz");
+                require(between(units, "0.01", "100", 2), tr("Doz 0,01 ile 100 ünite arasında, en çok iki ondalıklı olmalı"));
+                require(glucoseMgDl == null && mealName == null && carbsG == null, tr("İnsülin kaydında başka alan olamaz"));
             }
-            default -> require(false, "Kayıt türü fingerstick, meal veya insulin olmalı");
+            default -> require(false, tr("Kayıt türü fingerstick, meal veya insulin olmalı"));
         }
     }
 

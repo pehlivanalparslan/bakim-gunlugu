@@ -39,12 +39,12 @@ public struct Bolus: Equatable, Identifiable, Sendable {
     /// Kaydı Nightscout'a yazan uygulama.
     public let enteredBy: String?
 
-    public var title: String { automatic ? "Otomatik bolus" : extended ? "Yayma bolus" : "Bolus" }
+    public var title: String { automatic ? tr("Otomatik bolus") : extended ? tr("Yayma bolus") : tr("Bolus") }
 
     public var amountText: String {
-        var text = units.map { "\(formatNumber($0)) ünite" } ?? "Verilen miktar bilinmiyor"
-        if let requested, requested != units { text += " (\(formatNumber(requested)) ünite istenmişti)" }
-        if extended { text += " · yayılan kısım dahil olmayabilir" }
+        var text = units.map { tr("{0} ünite", formatNumber($0)) } ?? tr("Verilen miktar bilinmiyor")
+        if let requested, requested != units { text += tr(" ({0} ünite istenmişti)", formatNumber(requested)) }
+        if extended { text += tr(" · yayılan kısım dahil olmayabilir") }
         return text
     }
 }
@@ -67,10 +67,10 @@ public struct Basal: Equatable, Identifiable, Sendable {
     /// Hız, verilmiş miktar değildir; bu yüzden üniteye çevrilmez.
     public var rateText: String {
         switch rate {
-        case .unitsPerHour(let rate): "\(formatNumber(rate)) ünite/saat"
-        case .percent(let change): "programlı bazalın %\(formatNumber(100 + change)) kadarı"
-        case .suspended: "Pompa durduruldu"
-        case .unknown: "Hız bilinmiyor"
+        case .unitsPerHour(let rate): tr("{0} ünite/saat", formatNumber(rate))
+        case .percent(let change): tr("programlı bazalın %{0} kadarı", formatNumber(100 + change))
+        case .suspended: tr("Pompa durduruldu")
+        case .unknown: tr("Hız bilinmiyor")
         }
     }
 }

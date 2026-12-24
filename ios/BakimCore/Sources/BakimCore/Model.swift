@@ -71,7 +71,7 @@ public struct DayView: Decodable, Sendable {
     /// Paylaşılmayanların adları; hepsi paylaşılıyorsa nil.
     public var hiddenText: String? {
         guard let hidden, !hidden.isEmpty else { return nil }
-        let names = ["glucose": "şeker değerleri", "insulin": "insülin kayıtları", "meals": "öğünler"]
+        let names = ["glucose": tr("şeker değerleri"), "insulin": tr("insülin kayıtları"), "meals": tr("öğünler")]
         return hidden.map { names[$0] ?? $0 }.joined(separator: ", ")
     }
 }
@@ -83,7 +83,7 @@ public struct DayOverview: Decodable, Equatable, Sendable {
     public let mealsWithoutCarbs: Int?
 
     /// Karbonhidratı yazılmamış öğün varsa toplam en az değerdir.
-    public var carbs: String? { carbsG.map { ((mealsWithoutCarbs ?? 0) > 0 ? "en az " : "") + formatNumber($0) } }
+    public var carbs: String? { carbsG.map { (mealsWithoutCarbs ?? 0) > 0 ? tr("en az {0}", formatNumber($0)) : formatNumber($0) } }
 }
 
 /// Son 30 günde en az iki kez yenen; karbonhidrat en son yazılan miktardır.
@@ -93,7 +93,7 @@ public struct FrequentMeal: Decodable, Equatable, Sendable {
     public let times: Int
 
     /// Karbonhidratı hiç yazılmamış öğün sıfır görünmez.
-    public var label: String { "\(name), \(carbsG.map { "\(formatNumber($0)) g" } ?? "miktar yok")" }
+    public var label: String { "\(name), \(carbsG.map { "\(formatNumber($0)) g" } ?? tr("miktar yok"))" }
 }
 
 public func parseDay(_ data: Data) throws -> DayView { try JSONDecoder().decode(DayView.self, from: data) }

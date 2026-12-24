@@ -124,7 +124,7 @@ class DayViewModel(
     private var savedId by mutableStateOf<String?>(null)
     private var deleted by mutableStateOf(false)
     val noticeText: String?
-        get() = if (deleted) "Kayıt silindi." else (state as? DayState.Loaded)?.view?.events?.firstOrNull { it.id == savedId }?.let(::savedText)
+        get() = if (deleted) tr("Kayıt silindi.") else (state as? DayState.Loaded)?.view?.events?.firstOrNull { it.id == savedId }?.let(::savedText)
 
     init { load("today") }
 
@@ -245,7 +245,7 @@ class DayViewModel(
         try {
             store.save(newLogin)
         } catch (e: Exception) {
-            message = "Bağlantı bu telefona kaydedilemedi. Yeniden deneyin."
+            message = tr("Bağlantı bu telefona kaydedilemedi. Yeniden deneyin.")
             return
         }
         this.login = newLogin
@@ -395,13 +395,13 @@ class DayViewModel(
     fun readPhoto(load: () -> ByteArray?) = submit {
         val jpeg = withContext(io) { load() }
         if (jpeg == null) {
-            message = "Fotoğraf açılamadı. Başka bir fotoğraf deneyin."
+            message = tr("Fotoğraf açılamadı. Başka bir fotoğraf deneyin.")
             return@submit
         }
         meal = meal?.copy(photo = jpeg, picks = meal?.picks.orEmpty().filterNot { it.seen })
         val result = ask { it.readPhoto(jpeg) }
         meal = meal?.let { m -> m.copy(picks = m.picks + result.items.map { FoodPick.of(it, m.table, result.test) }) }
-        if (result.items.isEmpty()) message = "Fotoğrafta yiyecek bulunamadı. Listeden seçebilirsiniz."
+        if (result.items.isEmpty()) message = tr("Fotoğrafta yiyecek bulunamadı. Listeden seçebilirsiniz.")
     }
 
     /** Tahmini forma yazar; kaydı kullanıcı ayrıca onaylar. */

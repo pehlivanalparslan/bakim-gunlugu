@@ -6,10 +6,10 @@ public enum Heard: String, Codable, CaseIterable, Sendable {
 
     public var label: String {
         switch self {
-        case .sound: "Kilitliyken sesini duydum"
-        case .vibration: "Yalnız titreşimi fark ettim"
-        case .seen: "Yalnız ekranda gördüm"
-        case .nothing: "Gelmedi"
+        case .sound: tr("Kilitliyken sesini duydum")
+        case .vibration: tr("Yalnız titreşimi fark ettim")
+        case .seen: tr("Yalnız ekranda gördüm")
+        case .nothing: tr("Gelmedi")
         }
     }
 }
@@ -48,24 +48,24 @@ private let repeatAfter: TimeInterval = 30 * 86_400
 
 /// Yalnız kişi, kilitli telefonda gelen denemenin sesini duyduğunu söylediyse ve o günden beri bir şey değişmediyse passed olur.
 public func alertResult(_ trial: AlertTrial?, system: String, output: String, now: Date) -> AlertResult {
-    guard let trial else { return AlertResult(.never, "Henüz denenmedi. Bildirimin gerçekten duyulduğu bilinmiyor.") }
+    guard let trial else { return AlertResult(.never, tr("Henüz denenmedi. Bildirimin gerçekten duyulduğu bilinmiyor.")) }
     let age = now.timeIntervalSince(trial.startedAt)
-    if age < 0 { return AlertResult(.again, "Telefonun saati son denemeden sonra değişti. Yeniden deneyin.") }
-    if trial.inApp { return AlertResult(.again, "Bildirim uygulama açıkken geldi. Düğmeye basar basmaz telefonu kilitleyip yeniden deneyin.") }
+    if age < 0 { return AlertResult(.again, tr("Telefonun saati son denemeden sonra değişti. Yeniden deneyin.")) }
+    if trial.inApp { return AlertResult(.again, tr("Bildirim uygulama açıkken geldi. Düğmeye basar basmaz telefonu kilitleyip yeniden deneyin.")) }
     switch trial.heard {
     case nil:
         return age < AlertTrial.wait + 3
-            ? AlertResult(.waiting, "Telefonu şimdi kilitleyin. Deneme bildirimi birkaç saniye içinde gelecek.")
-            : AlertResult(.ask, "Deneme bildiriminin zamanı geçti. Nasıl fark ettiniz?")
-    case .nothing: return AlertResult(.failed, "Son denemede bildirim fark edilmedi. Aşağıdaki ayarları kontrol edip yeniden deneyin.")
-    case .seen: return AlertResult(.failed, "Son denemede ses duyulmadı. Sessiz düğmesini, zil sesini ve Odak ayarını kontrol edip yeniden deneyin.")
+            ? AlertResult(.waiting, tr("Telefonu şimdi kilitleyin. Deneme bildirimi birkaç saniye içinde gelecek."))
+            : AlertResult(.ask, tr("Deneme bildiriminin zamanı geçti. Nasıl fark ettiniz?"))
+    case .nothing: return AlertResult(.failed, tr("Son denemede bildirim fark edilmedi. Aşağıdaki ayarları kontrol edip yeniden deneyin."))
+    case .seen: return AlertResult(.failed, tr("Son denemede ses duyulmadı. Sessiz düğmesini, zil sesini ve Odak ayarını kontrol edip yeniden deneyin."))
     case .sound, .vibration:
-        if trial.system != system { return AlertResult(.again, "Telefonun yazılımı son denemeden sonra değişti. Yeniden deneyin.") }
-        if trial.output != output { return AlertResult(.again, "Son deneme başka ses çıkışıyla yapıldı (\(trial.output)). Şu an: \(output). Yeniden deneyin.") }
-        if age >= repeatAfter { return AlertResult(.again, "Son denemenin üzerinden 30 gün geçti. Yeniden deneyin.") }
+        if trial.system != system { return AlertResult(.again, tr("Telefonun yazılımı son denemeden sonra değişti. Yeniden deneyin.")) }
+        if trial.output != output { return AlertResult(.again, tr("Son deneme başka ses çıkışıyla yapıldı ({0}). Şu an: {1}. Yeniden deneyin.", trial.output, output)) }
+        if age >= repeatAfter { return AlertResult(.again, tr("Son denemenin üzerinden 30 gün geçti. Yeniden deneyin.")) }
         if trial.heard == .vibration {
-            return AlertResult(.again, "Son denemede yalnız titreşim fark edildi. Uykuda uyandırmayabilir; sesi açıp yeniden deneyin.")
+            return AlertResult(.again, tr("Son denemede yalnız titreşim fark edildi. Uykuda uyandırmayabilir; sesi açıp yeniden deneyin."))
         }
-        return AlertResult(.passed, "Son denemede sesi duyduğunuzu yazdınız. Bu yalnız o deneme için geçerlidir; her bildirimin duyulacağını garanti etmez.")
+        return AlertResult(.passed, tr("Son denemede sesi duyduğunuzu yazdınız. Bu yalnız o deneme için geçerlidir; her bildirimin duyulacağını garanti etmez."))
     }
 }

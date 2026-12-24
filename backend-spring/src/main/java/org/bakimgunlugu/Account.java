@@ -1,5 +1,7 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.tr;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Locale;
@@ -55,16 +57,16 @@ class Account {
     }
 
     void create(String code, String password) {
-        if (exists()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Şifre zaten belirlenmiş");
-        guard.check(Counter.OWNER, () -> code != null && MessageDigest.isEqual(bytes(setupCode), bytes(code.strip().toUpperCase(Locale.ROOT))), "Kurulum kodu yanlış");
+        if (exists()) throw new ResponseStatusException(HttpStatus.CONFLICT, tr("Şifre zaten belirlenmiş"));
+        guard.check(Counter.OWNER, () -> code != null && MessageDigest.isEqual(bytes(setupCode), bytes(code.strip().toUpperCase(Locale.ROOT))), tr("Kurulum kodu yanlış"));
         SignInGuard.checkNew(password);
         var added = db.sql("INSERT INTO account (id, password_hash) VALUES (1, :hash) ON CONFLICT (id) DO NOTHING")
                 .param("hash", guard.hash(password)).update();
-        if (added == 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "Şifre zaten belirlenmiş");
+        if (added == 0) throw new ResponseStatusException(HttpStatus.CONFLICT, tr("Şifre zaten belirlenmiş"));
     }
 
     void verify(String password) {
-        guard.check(Counter.OWNER, () -> hash().filter(h -> guard.matches(password, h)).isPresent(), "Şifre yanlış");
+        guard.check(Counter.OWNER, () -> hash().filter(h -> guard.matches(password, h)).isPresent(), tr("Şifre yanlış"));
     }
 
     private static byte[] bytes(String text) {

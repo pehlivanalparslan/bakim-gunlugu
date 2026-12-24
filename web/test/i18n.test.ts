@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
 import { decimalMark, language, languageHeader, onLanguageChange, restoreLanguage, setLanguage, tr } from '../src/i18n';
@@ -17,10 +17,10 @@ const unescape = (text: string) =>
   text.slice(1, -1).replace(/\\(?:u\{?([0-9a-fA-F]+)\}?|(.))/g, (_, code?: string, char?: string) =>
     code ? String.fromCodePoint(parseInt(code, 16)) : char === 'n' ? '\n' : char === 't' ? '\t' : char!);
 
-/** Kaynaktaki çeviri anahtarları; "a" + "b" birleştirilir. Anahtarı kodda yazmayan çağrı hatadır. */
+/** Kaynaktaki çeviri anahtarları; trKey ile işaretlenen sabitler de sayılır, "a" + "b" birleştirilir. Anahtarı kodda yazmayan çağrı hatadır. */
 function keysIn(file: string, source: string): string[] {
   const code = source.replace(/^\s*(\/\/|\/?\*).*$/gm, '');
-  return [...code.matchAll(/(?<![\w.])tr\(\s*/g)].map((call) => {
+  return [...code.matchAll(/(?<![\w.])tr(?:Key)?\(\s*/g)].map((call) => {
     const rest = code.slice(call.index + call[0].length);
     const found = new RegExp(`^(?:${literal})(?:\\s*\\+\\s*(?:${literal}))*(?=\\s*[,)])`).exec(rest);
     if (!found) throw new Error(`${file}: tr() içine metnin kendisi yazılmalı: ${rest.slice(0, 80)}`);
@@ -28,17 +28,23 @@ function keysIn(file: string, source: string): string[] {
   });
 }
 
-const used = new Set(SOURCES.flatMap((folder) =>
+/** Yiyecek ve porsiyon adları kodda değil, yiyecek tablosundadır. */
+const foods: { name: string; portions: { label: string }[] }[] = JSON.parse(readFileSync(resolve(root, 'contract/foods.json'), 'utf8'));
+
+const used = new Set([...foods.flatMap((f) => [f.name, ...f.portions.map((p) => p.label)]), ...SOURCES.flatMap((folder) =>
   readdirSync(resolve(root, folder), { recursive: true, encoding: 'utf8' })
     .map((name) => `${folder}/${name}`)
     .filter((name) => /\.(tsx?|java|kt|swift)$/.test(name) && !DEFINITIONS.test(name))
-    .flatMap((name) => keysIn(name, readFileSync(resolve(root, name), 'utf8')))));
+    .flatMap((name) => keysIn(name, readFileSync(resolve(root, name), 'utf8'))))]);
 
 const places = (text: string) => [...new Set([...text.matchAll(/\{(\d+)/g)].map((m) => m[1]))].sort();
 /** Eşikler, gramlar ve telefon numaraları çeviride değişmemelidir. */
 const numbers = (text: string) => (text.replace(/\{[^}]*\}/g, ' ').match(/\d+(?:[.,:]\d+)*/g) ?? []).map((n) => n.replace(',', '.')).sort();
 
 afterEach(() => setLanguage('tr'));
+
+/** Kullanılan bütün metinleri listelemek için: METINLER=/tmp/metinler.json npx vitest run test/i18n.test.ts */
+if (process.env.METINLER) writeFileSync(process.env.METINLER, JSON.stringify([...used].sort(), null, 1));
 
 test('kaynak okuyucu birleştirilen ve kaçışlı metni tanır', () => {
   expect(keysIn('a', `tr("112'yi " + \n "ara") + tr('Taşı\\'ya bas', 1); str("x"); a.tr("y")`)).toEqual(["112'yi ara", "Taşı'ya bas"]);

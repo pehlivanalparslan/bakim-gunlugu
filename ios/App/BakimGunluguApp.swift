@@ -11,6 +11,7 @@ struct BakimGunluguApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        AppLanguage.restore()
         // iOS uygulamayı sensör için arka planda ekransız açtığında da çalışır.
         SensorWake.shared.start()
         RemoteUpdate.shared.start()
@@ -71,8 +72,8 @@ private struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     private struct Said { let command: VoiceCommand; let text: String }
-    private struct CareKey: Equatable { let who: String?; let me: Me?; let active: Bool }
-    private struct RemoteKey: Equatable { let source: Int; let token: String?; let active: Bool }
+    private struct CareKey: Equatable { let who: String?; let me: Me?; let active: Bool; let language: String }
+    private struct RemoteKey: Equatable { let source: Int; let token: String?; let active: Bool; let language: String }
 
     init() {
         let model = LiveModel.shared
@@ -97,6 +98,9 @@ private struct RootView: View {
             .tint(Palette.accent)
             .background(EaseApplier(prefs: Ease.shared.prefs))
             .task { day.load("today") }
+            .environment(\.locale, Language.locale)
+            // Sunucunun yazdığı metinler de yeni dilde gelsin; diğer sekmeler kendileri yeniden okur.
+            .onChange(of: Language.code) { if !day.signedOut { day.retry() } }
             // İzin daraldıysa kişi göremediği sekmede kalmaz.
             .onChange(of: shown) { if !shown.contains(tab) { tab = .daily } }
             // Başka uygulamadan paylaşılan belge. Açık bir form varsa kapanınca açılır.
@@ -122,11 +126,11 @@ private struct RootView: View {
                 await export.sendInsulin(insulin, from: source, login, live.export) { live.updateExport(login, $0) }
             }
             // Kaynak değişince, telefonun bildirim anahtarı yenilenince ve uygulama öne gelince sunucu da güncellenir.
-            .task(id: RemoteKey(source: live.connection, token: RemoteUpdate.shared.startToken, active: scenePhase == .active)) {
+            .task(id: RemoteKey(source: live.connection, token: RemoteUpdate.shared.startToken, active: scenePhase == .active, language: Language.code)) {
                 if scenePhase == .active { await RemoteUpdate.shared.sync(live, day) }
             }
             // Başka cihazda yapılan değişiklik de hatırlatmalara yansısın diye uygulama her açıldığında Bakım bölümü okunur.
-            .task(id: CareKey(who: day.signedOut ? nil : day.who, me: day.me, active: scenePhase == .active)) {
+            .task(id: CareKey(who: day.signedOut ? nil : day.who, me: day.me, active: scenePhase == .active, language: Language.code)) {
                 if Reminders.shared.on || OfflineCards.shared.on, scenePhase == .active, day.personal, !day.signedOut { await care.load() }
             }
             .task(id: care.view?.now) {
@@ -329,8 +333,8 @@ private struct TabBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            item(.live, "Canlı", "waveform.path.ecg")
-            item(.daily, "Günlük", "list.bullet.rectangle.portrait")
+            item(.live, tr("Canlı"), "waveform.path.ecg")
+            item(.daily, tr("Günlük"), "list.bullet.rectangle.portrait")
             if let add {
                 Button(action: add) {
                     Image(systemName: "plus")
@@ -340,10 +344,10 @@ private struct TabBar: View {
                         .background(Palette.accent, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Kayıt ekle")
+                .accessibilityLabel(tr("Kayıt ekle"))
             }
-            if shown.contains(.report) { item(.report, "Rapor", "chart.bar") }
-            if shown.contains(.care) { item(.care, "Bakım", "cross.case") }
+            if shown.contains(.report) { item(.report, tr("Rapor"), "chart.bar") }
+            if shown.contains(.care) { item(.care, tr("Bakım"), "cross.case") }
         }
         .frame(maxWidth: 640)
         .padding(.horizontal, 20)
@@ -352,7 +356,7 @@ private struct TabBar: View {
         .background(Palette.background)
         .rowLine()
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Ana gezinme")
+        .accessibilityLabel(tr("Ana gezinme"))
     }
 
     private func item(_ value: RootView.Tab, _ title: String, _ symbol: String) -> some View {

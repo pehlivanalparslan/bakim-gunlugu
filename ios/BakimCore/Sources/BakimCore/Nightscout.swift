@@ -137,7 +137,7 @@ private struct Treatment: Decodable {
         if isTempBasal { return false }
         if insulin ?? 0 > 0 || programmed != nil { return true }
         // Yalnız karbonhidrat içeren "Meal Bolus" bir öğün kaydıdır.
-        return (eventType.contains("Bolus") || eventType == "SMB") && carbs ?? 0 == 0
+        return (eventType.contains(tr("Bolus")) || eventType == "SMB") && carbs ?? 0 == 0
     }
 }
 

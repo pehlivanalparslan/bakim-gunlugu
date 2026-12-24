@@ -1,5 +1,7 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.trOf;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -11,10 +13,18 @@ final class HealthModel {
 
     /** noticeDays: süre dolmadan kaç gün önce uyarılacağı; süresi olmayan türde yoktur. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record DocumentType(String code, String name, Integer noticeDays, String hint) {}
+    record DocumentType(String code, String name, Integer noticeDays, String hint) {
+        DocumentType translated() {
+            return new DocumentType(code, trOf(name), noticeDays, hint == null ? null : trOf(hint));
+        }
+    }
 
     /** group: growth, vital, lab veya daily. daily günün toplamıdır; lab için rapordaki referans aralığı yazılabilir. */
-    record MeasureType(String code, String name, String unit, String group, int decimals, BigDecimal min, BigDecimal max) {}
+    record MeasureType(String code, String name, String unit, String group, int decimals, BigDecimal min, BigDecimal max) {
+        MeasureType translated() {
+            return new MeasureType(code, trOf(name), trOf(unit), group, decimals, min, max);
+        }
+    }
 
     record FileInfo(String id, String type, int bytes, String addedAt) {}
 

@@ -20,8 +20,8 @@ public struct DoseEstimate: Decodable, Sendable {
 
         public func line(_ used: Used) -> String {
             let parts = [formatDateTime(used.at), used.name, used.carbsG.map { "\(formatNumber($0)) g" }, formatUnits(used.units),
-                         "şeker \(used.startMgDl) → \(used.endMgDl)"].compactMap { $0 }
-            return parts.joined(separator: ", ") + (used.value.map { "; tek başına \(amount($0))" } ?? "")
+                         tr("şeker {0} → {1}", used.startMgDl, used.endMgDl)].compactMap { $0 }
+            return parts.joined(separator: ", ") + (used.value.map { tr("; tek başına {0}", amount($0)) } ?? "")
         }
     }
 
@@ -110,10 +110,10 @@ public final class EstimateModel {
             return .init(id: row.id, from: from, to: to)
         })
         guard !changes.changes.isEmpty else { return }
-        await change("Seçtiğiniz değerler doz ayarlarınıza yazıldı.") { try await $0.applyEstimate(changes) }
+        await change(tr("Seçtiğiniz değerler doz ayarlarınıza yazıldı.")) { try await $0.applyEstimate(changes) }
     }
 
-    public func restore() async { await change("Önceki değerlere dönüldü.") { try await $0.restoreRatios() } }
+    public func restore() async { await change(tr("Önceki değerlere dönüldü.")) { try await $0.restoreRatios() } }
 
     private func change(_ message: String, _ work: @Sendable (any Diary) async throws -> DoseSettings) async {
         guard !busy else { return }
@@ -124,7 +124,7 @@ public final class EstimateModel {
             changed(try await day.request(work))
             done = message
         } catch {
-            self.error = (error as? DiaryError)?.message ?? "Uygulandığı doğrulanamadı. Yeniden deneyin."
+            self.error = (error as? DiaryError)?.message ?? tr("Uygulandığı doğrulanamadı. Yeniden deneyin.")
         }
         // Reddedildiyse de ekrandaki değerler eskimiştir.
         await reload()
@@ -138,7 +138,7 @@ public final class EstimateModel {
         } catch {
             estimate = nil
             // Uygulama hatası varsa o görünür kalır.
-            self.error = self.error ?? (error as? DiaryError)?.message ?? "Hesap alınamadı. Yeniden deneyin."
+            self.error = self.error ?? (error as? DiaryError)?.message ?? tr("Hesap alınamadı. Yeniden deneyin.")
         }
     }
 }

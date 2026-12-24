@@ -122,7 +122,7 @@ public final class SharingModel {
         guard case .ownerName(let text) = page else { return }
         await submit {
             let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            if name.isEmpty { throw InvalidEntry(message: "Adınızı yazın.") }
+            if name.isEmpty { throw InvalidEntry(message: tr("Adınızı yazın.")) }
             try await day.request { try await $0.nameOwner(name) }
             day.ownerRenamed()
             openedBy = day.who

@@ -53,6 +53,7 @@ import org.bakimgunlugu.core.formatNumber
 import org.bakimgunlugu.core.range
 import org.bakimgunlugu.core.search
 import org.bakimgunlugu.core.total
+import org.bakimgunlugu.core.tr
 
 /** Fotoğraftan veya listeden karbonhidrat tahmini. Kayıt eklemez; sonucu forma yazar. */
 @Composable
@@ -61,25 +62,25 @@ internal fun MealScreen(model: DayViewModel, meal: MealEstimate, modifier: Modif
     val sum = meal.picks.total(meal.table)
     var query by rememberSaveable { mutableStateOf("") }
     BackHandler(onBack = model::closeMeal)
-    FormPage(modifier, "Karbonhidrat tahmini", enabled, model::closeMeal, actions = {
+    FormPage(modifier, tr("Karbonhidrat tahmini"), enabled, model::closeMeal, actions = {
         Problem(model.message)
-        sum?.let { Text("≈ ${it.carbs.roundToInt()} g, ${it.range} g arası olabilir", style = Type.title) }
-        MainButton("Tahmini forma yaz", enabled && sum != null, model::useMeal)
+        sum?.let { Text(tr("≈ {0} g, {1} g arası olabilir", it.carbs.roundToInt(), it.range), style = Type.title) }
+        MainButton(tr("Tahmini forma yaz"), enabled && sum != null, model::useMeal)
     }) {
         if (meal.table.photo != PhotoService.NONE) PhotoButtons(model, meal, enabled)
         if (meal.picks.any { it.test }) Notice {
-            NoticeText("Test verisi.", strong = true)
-            NoticeText("Fotoğraf sonucu uydurmadır, fotoğrafınıza bakılmadı. Bu sayıyla insülin yapmayın.")
+            NoticeText(tr("Test verisi."), strong = true)
+            NoticeText(tr("Fotoğraf sonucu uydurmadır, fotoğrafınıza bakılmadı. Bu sayıyla insülin yapmayın."))
         }
         meal.picks.forEachIndexed { index, pick ->
-            PickCard(pick, pick.estimate(meal.table)?.let { "${it.carbs.roundToInt()} g karbonhidrat (${it.range} g)" }, enabled,
+            PickCard(pick, pick.estimate(meal.table)?.let { tr("{0} g karbonhidrat ({1} g)", it.carbs.roundToInt(), it.range) }, enabled,
                 onRemove = { model.changeMeal(meal.copy(picks = meal.picks.filterIndexed { i, _ -> i != index })) },
             ) { next -> model.changeMeal(meal.copy(picks = meal.picks.mapIndexed { i, old -> if (i == index) next else old })) }
         }
-        Field("Listeden yiyecek ekle", query, enabled, KeyboardType.Text, hint = "Örneğin pilav") { query = it }
+        Field(tr("Listeden yiyecek ekle"), query, enabled, KeyboardType.Text, hint = tr("Örneğin pilav")) { query = it }
         if (query.isNotBlank()) {
             val found = meal.table.search(query)
-            if (found.isEmpty()) Small("Listede yok. Karbonhidratı paketinden veya bir besin tablosundan forma yazabilirsiniz.")
+            if (found.isEmpty()) Small(tr("Listede yok. Karbonhidratı paketinden veya bir besin tablosundan forma yazabilirsiniz."))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 found.forEach { food ->
                     OutlinedButton({
@@ -90,7 +91,7 @@ internal fun MealScreen(model: DayViewModel, meal: MealEstimate, modifier: Modif
             }
         }
         if (meal.picks.isNotEmpty()) {
-            Small("Yağ, sos ve tarif farkı fotoğrafta görünmez. Mutfak terazisiyle tartmak aralığı en çok daraltan adımdır. Buradan insülin dozu hesaplanmaz.")
+            Small(tr("Yağ, sos ve tarif farkı fotoğrafta görünmez. Mutfak terazisiyle tartmak aralığı en çok daraltan adımdır. Buradan insülin dozu hesaplanmaz."))
         }
     }
 }
@@ -106,7 +107,7 @@ private fun PhotoButtons(model: DayViewModel, meal: MealEstimate, enabled: Boole
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) model.readPhoto { smallJpeg(context, uri) }
     }
-    MainButton(if (enabled) "Fotoğraf çek" else "Fotoğraf inceleniyor…", enabled) {
+    MainButton(if (enabled) tr("Fotoğraf çek") else tr("Fotoğraf inceleniyor…"), enabled) {
         val file = photoFile(context).apply { parentFile!!.mkdirs() }
         try {
             camera.launch(FileProvider.getUriForFile(context, "${context.packageName}.photo", file))
@@ -114,26 +115,25 @@ private fun PhotoButtons(model: DayViewModel, meal: MealEstimate, enabled: Boole
             noCamera = true
         }
     }
-    if (noCamera) Problem("Bu telefonda kamera uygulaması bulunamadı. Galeriden seçebilirsiniz.")
-    SecondButton("Galeriden seç", enabled) { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-    Small((if (meal.table.photo == PhotoService.TEST) "Fotoğraf tanıma servisi henüz bağlı değil; fotoğrafa bakılmaz, uydurma test sonucu gelir."
-        else "Fotoğraf incelenmek için Anthropic'in Claude servisine gönderilir; günlükte saklanmaz.") +
-        " Tabağın tamamını, yanında çatal veya kaşıkla çekin.")
+    if (noCamera) Problem(tr("Bu telefonda kamera uygulaması bulunamadı. Galeriden seçebilirsiniz."))
+    SecondButton(tr("Galeriden seç"), enabled) { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+    Small(tr("{0} Tabağın tamamını, yanında çatal veya kaşıkla çekin.", (if (meal.table.photo == PhotoService.TEST) tr("Fotoğraf tanıma servisi henüz bağlı değil; fotoğrafa bakılmaz, uydurma test sonucu gelir.")
+        else tr("Fotoğraf incelenmek için Anthropic'in Claude servisine gönderilir; günlükte saklanmaz."))))
     val picture = remember(meal.photo) { meal.photo?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap() }
-    if (picture != null) Image(picture, "Seçilen öğün fotoğrafı", Modifier.fillMaxWidth().heightIn(max = 220.dp).clip(CardShape), contentScale = ContentScale.Crop)
+    if (picture != null) Image(picture, tr("Seçilen öğün fotoğrafı"), Modifier.fillMaxWidth().heightIn(max = 220.dp).clip(CardShape), contentScale = ContentScale.Crop)
 }
 
 @Composable
 private fun PickCard(pick: FoodPick, result: String?, enabled: Boolean, onRemove: () -> Unit, onChange: (FoodPick) -> Unit) = Panel {
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Text(pick.name, Modifier.weight(1f), style = Type.section)
-        SquareButton(Icons.close, "${pick.name}: çıkar", enabled, onRemove)
+        SquareButton(Icons.close, tr("{0}: çıkar", pick.name), enabled, onRemove)
     }
     Row(Modifier.padding(vertical = 10.dp), gap) {
-        Box(Modifier.weight(1f)) { Field("Miktar", pick.amount, enabled, KeyboardType.Decimal) { onChange(pick.copy(amount = it)) } }
+        Box(Modifier.weight(1f)) { Field(tr("Miktar"), pick.amount, enabled, KeyboardType.Decimal) { onChange(pick.copy(amount = it)) } }
         Box(Modifier.weight(2f)) {
             var open by remember { mutableStateOf(false) }
-            PickField("Birim", pick.unit.label, enabled, Modifier.fillMaxWidth()) { open = true }
+            PickField(tr("Birim"), pick.unit.label, enabled, Modifier.fillMaxWidth()) { open = true }
             DropdownMenu(open, { open = false }) {
                 (pick.portions.map(AmountUnit::Of) + AmountUnit.Weighed).forEach { unit ->
                     DropdownMenuItem({ Text(unit.label) }, onClick = {
@@ -144,12 +144,12 @@ private fun PickCard(pick: FoodPick, result: String?, enabled: Boolean, onRemove
             }
         }
     }
-    Small(result ?: "Miktarı sayı olarak yazın.")
+    Small(result ?: tr("Miktarı sayı olarak yazın."))
 }
 
 private val AmountUnit.label get() = when (this) {
-    AmountUnit.Photo -> "gram, tahmin"
-    AmountUnit.Weighed -> "gram, tartıldı"
+    AmountUnit.Photo -> tr("gram, tahmin")
+    AmountUnit.Weighed -> tr("gram, tartıldı")
     is AmountUnit.Of -> "${portion.label} (${formatNumber(portion.grams)} g)"
 }
 
@@ -165,7 +165,7 @@ internal fun smallJpeg(context: Context, uri: Uri, longEdge: Int = 1280): ByteAr
         }
     } else {
         // Eski Android fotoğrafı yan gösterebilir; yiyeceği tanımayı etkilemez.
-        fun open() = context.contentResolver.openInputStream(uri) ?: throw IOException("Fotoğraf yok")
+        fun open() = context.contentResolver.openInputStream(uri) ?: throw IOException(tr("Fotoğraf yok"))
         val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         open().use { BitmapFactory.decodeStream(it, null, size) }
         val options = BitmapFactory.Options().apply { inSampleSize = max(1, max(size.outWidth, size.outHeight) / longEdge) }

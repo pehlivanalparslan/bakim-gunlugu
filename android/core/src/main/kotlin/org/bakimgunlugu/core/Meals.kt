@@ -25,10 +25,10 @@ data class SimilarMeals(
     val lows: Int, val withEvents: Int, val mealIds: List<String> = emptyList(),
 ) {
     val text get() = listOfNotNull(
-        "$meals öğün, $measured ölçülen", "$lows öğünden sonra düşük".takeIf { lows > 0 }, "$withEvents öğün egzersiz veya hastalıkla aynı zamanda".takeIf { withEvents > 0 },
+        tr("{0} öğün, {1} ölçülen", meals, measured), tr("{0} öğünden sonra düşük", lows).takeIf { lows > 0 }, tr("{0} öğün egzersiz veya hastalıkla aynı zamanda", withEvents).takeIf { withEvents > 0 },
     ).joinToString(". ")
-    val rise get() = medianRiseMgDl?.let { "ortanca +$it mg/dL" } ?: "veri yetersiz"
-    val range get() = if (lowestRiseMgDl != null && highestRiseMgDl != null) "+$lowestRiseMgDl ile +$highestRiseMgDl arası" else null
+    val rise get() = medianRiseMgDl?.let { tr("ortanca +{0} mg/dL", it) } ?: tr("veri yetersiz")
+    val range get() = if (lowestRiseMgDl != null && highestRiseMgDl != null) tr("+{0} ile +{1} arası", lowestRiseMgDl, highestRiseMgDl) else null
 }
 
 /** Son 30 günde en az iki kez yenen; karbonhidrat en son yazılan miktardır. */
@@ -44,9 +44,10 @@ data class MealOutcomes(
     val highestFirst get() = meals.filter { it.riseMgDl != null }.sortedByDescending { it.riseMgDl }
 }
 
-fun bolusText(bolus: MealBolus) = "Bolus ${formatUnits(bolus.units)}, " + when {
-    bolus.minutesBefore == 0 -> "yemekle birlikte"
-    else -> "yemekten ${abs(bolus.minutesBefore)} dakika ${if (bolus.minutesBefore > 0) "önce" else "sonra"}"
+fun bolusText(bolus: MealBolus) = when {
+    bolus.minutesBefore == 0 -> tr("Bolus {0}, yemekle birlikte", formatUnits(bolus.units))
+    bolus.minutesBefore > 0 -> tr("Bolus {0}, yemekten {1} dakika önce", formatUnits(bolus.units), bolus.minutesBefore)
+    else -> tr("Bolus {0}, yemekten {1} dakika sonra", formatUnits(bolus.units), abs(bolus.minutesBefore))
 }
 
 /** Yarım saatten uzun boşlukta çizgi kesilsin diye ayrılmış parçalar. */

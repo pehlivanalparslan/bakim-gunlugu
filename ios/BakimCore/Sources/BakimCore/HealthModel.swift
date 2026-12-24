@@ -71,7 +71,7 @@ public final class HealthModel {
         let files = waiting
         waiting = []
         guard write else {
-            notice = "Belge ekleme izniniz yok. Paylaşılan dosya gönderilmedi."
+            notice = tr("Belge ekleme izniniz yok. Paylaşılan dosya gönderilmedi.")
             return
         }
         // Yazılmakta olan belge kaybolmasın; dosya ona eklenir.
@@ -130,12 +130,12 @@ public final class HealthModel {
                     draft.uploaded(file)
                     opened = (address, .document(draft))
                 }
-                done("Belge kaydedildi.")
+                done(tr("Belge kaydedildi."))
             case .measure(let draft):
                 guard let kind = view?.measureType(draft.type) else { return }
                 let input = try draft.input(kind)
                 try await day.request { try await $0.saveMeasure(id: draft.id, input) }
-                done("\(input.name ?? kind.name) kaydedildi.")
+                done(tr("{0} kaydedildi.", input.name ?? kind.name))
             case .series: break
             }
         }
@@ -147,10 +147,10 @@ public final class HealthModel {
             switch form {
             case .document(let draft):
                 try await day.request { try await $0.deleteDocument(id: draft.id) }
-                done("Belge ve dosyaları silindi.")
+                done(tr("Belge ve dosyaları silindi."))
             case .measure(let draft):
                 try await day.request { try await $0.deleteMeasure(id: draft.id) }
-                done("Kayıt silindi.")
+                done(tr("Kayıt silindi."))
             case .series: break
             }
         }
@@ -180,14 +180,14 @@ public final class HealthModel {
     public func importFrom(_ source: String, days: Int, _ read: () async -> [DailyValue]?) async {
         notice = nil
         await submit {
-            guard let raw = await read() else { throw InvalidEntry(message: "\(source) okunamadı. Yeniden deneyin.") }
+            guard let raw = await read() else { throw InvalidEntry(message: tr("{0} okunamadı. Yeniden deneyin.", source)) }
             guard let view else { return }
             let values = importable(raw, view)
             guard !values.isEmpty else {
-                throw InvalidEntry(message: "Son \(days) günde aktarılacak veri bulunamadı. İzin vermediyseniz Sağlık uygulamasında Paylaşım > Uygulamalar bölümünden açabilirsiniz.")
+                throw InvalidEntry(message: tr("Son {0} günde aktarılacak veri bulunamadı. İzin vermediyseniz Sağlık uygulamasında Paylaşım > Uygulamalar bölümünden açabilirsiniz.", days))
             }
             try await day.request { try await $0.importHealth(HealthImport(source: source, measures: values)) }
-            done("\(source): \(values.count) günlük değer aktarıldı.")
+            done(tr("{0}: {1} günlük değer aktarıldı.", source, values.count))
         }
         await load()
     }
@@ -195,7 +195,7 @@ public final class HealthModel {
     public func deleteImported(_ source: String) async {
         await submit {
             try await day.request { try await $0.deleteImported(source: source) }
-            done("Aktarılan veriler silindi.")
+            done(tr("Aktarılan veriler silindi."))
         }
         await load()
     }

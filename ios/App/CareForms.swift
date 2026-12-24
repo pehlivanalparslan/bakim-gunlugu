@@ -21,7 +21,7 @@ struct CareFormSheet: View {
     private func page(_ form: CareForm) -> some View {
         Page {
             VStack(alignment: .leading, spacing: 20) {
-                SheetHeader(title: title(form), closeLabel: "Vazgeç") { model.close() }
+                SheetHeader(title: title(form), closeLabel: tr("Vazgeç")) { model.close() }
                 VStack(alignment: .leading, spacing: 20) {
                     switch form {
                     case .record(let draft): sample; record(draft)
@@ -45,23 +45,23 @@ struct CareFormSheet: View {
 
     @ViewBuilder
     private var sample: some View {
-        if !model.day.personal { Notice { WarningText("Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.") } }
+        if !model.day.personal { Notice { WarningText(tr("Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.")) } }
     }
 
     private func title(_ form: CareForm) -> String {
         switch form {
-        case .record(let draft): draft.editing ? "Kaydı düzelt" : draft.kind.title
-        case .card: "Acil durum kartı"
-        case .check: "Egzersiz öncesi kontrol"
-        case .move: "Başka yere taşı"
+        case .record(let draft): draft.editing ? tr("Kaydı düzelt") : draft.kind.title
+        case .card: tr("Acil durum kartı")
+        case .check: tr("Egzersiz öncesi kontrol")
+        case .move: tr("Başka yere taşı")
         }
     }
 
     private func submitTitle(_ form: CareForm) -> String {
-        if case .check = form { return model.busy ? "Kontrol ediliyor…" : "Kontrol et" }
-        if model.busy { return "Gönderiliyor…" }
-        if case .move = form { return "Taşı" }
-        return "Kaydet"
+        if case .check = form { return model.busy ? tr("Kontrol ediliyor…") : tr("Kontrol et") }
+        if model.busy { return tr("Gönderiliyor…") }
+        if case .move = form { return tr("Taşı") }
+        return tr("Kaydet")
     }
 
     // MARK: Alanlar
@@ -103,62 +103,62 @@ struct CareFormSheet: View {
     private func record(_ draft: CareDraft) -> some View {
         switch draft.kind {
         case .change:
-            choice("Değişen parça", careItems, Binding { draft.item } set: { item in choose { $0.choose(item: item, $1) } })
+            choice(tr("Değişen parça"), careItems, Binding { draft.item } set: { item in choose { $0.choose(item: item, $1) } })
             if draft.onBody {
-                choice("Takıldığı yer", careSites, none: "Yazılmadı", bind(draft, \.site))
-                if let next = model.view?.nextSite { hint("En uzun süredir dinlenen: \(careSites[next])") }
+                choice(tr("Takıldığı yer"), careSites, none: tr("Yazılmadı"), bind(draft, \.site))
+                if let next = model.view?.nextSite { hint(tr("En uzun süredir dinlenen: {0}", careSites[next])) }
             }
-            field("Kaç gün kullanılacak?", bind(draft, \.days), .numberPad)
-            hint("Cihazın kılavuzundaki süreyi yazın; model değişirse süre de değişir.")
+            field(tr("Kaç gün kullanılacak?"), bind(draft, \.days), .numberPad)
+            hint(tr("Cihazın kılavuzundaki süreyi yazın; model değişirse süre de değişir."))
             if let supplies = model.view?.supplies, supplies.contains(where: { $0.item == draft.item }) {
-                choice("Nereden alındı?", carePlaces, none: "Yazılmadı", bind(draft, \.place))
-                hint("Seçmezseniz önce evdekinden düşer.")
+                choice(tr("Nereden alındı?"), carePlaces, none: tr("Yazılmadı"), bind(draft, \.place))
+                hint(tr("Seçmezseniz önce evdekinden düşer."))
             }
         case .ketone:
-            field("Kandaki keton (mmol/L)", bind(draft, \.ketone), .decimalPad)
-            Toggle("Kusma var", isOn: bind(draft, \.vomiting)).type(.body)
+            field(tr("Kandaki keton (mmol/L)"), bind(draft, \.ketone), .decimalPad)
+            Toggle(tr("Kusma var"), isOn: bind(draft, \.vomiting)).type(.body)
         case .exercise:
-            field("Ne yapıldı?", bind(draft, \.name), limit: 100)
-            field("Süre (dakika)", bind(draft, \.minutes), .numberPad)
+            field(tr("Ne yapıldı?"), bind(draft, \.name), limit: 100)
+            field(tr("Süre (dakika)"), bind(draft, \.minutes), .numberPad)
         case .checkup:
-            choice("Kontrol", careTests, Binding { draft.test } set: { test in choose { if let test { $0.choose(test: test, $1) } } })
-            if draft.test == "hba1c" { field("Sonuç (%)", bind(draft, \.value), .decimalPad) }
-            field("Kaç ayda bir?", bind(draft, \.months), .numberPad)
+            choice(tr("Kontrol"), careTests, Binding { draft.test } set: { test in choose { if let test { $0.choose(test: test, $1) } } })
+            if draft.test == "hba1c" { field(tr("Sonuç (%)"), bind(draft, \.value), .decimalPad) }
+            field(tr("Kaç ayda bir?"), bind(draft, \.months), .numberPad)
         case .supply:
-            field("Malzemenin adı", bind(draft, \.name), limit: 100)
-            choice("Hangi parçanın stoğu?", careItems, none: "Diğer", Binding { draft.item } set: { item in choose { $0.choose(item: item, $1) } })
-            hint(draft.item == nil ? "Diğer malzemeler elle sayılır." : "Bundan sonra kaydettiğiniz her değişim tek bir kutudan bir adet düşer. Ev, okul ve çantadakini ayrı ayrı ekleyin; aynı kutuyu iki yere yazmayın.")
-            choice("Nerede duruyor?", carePlaces, bind(draft, \.place))
-            field("Şu an kaç adet var?", bind(draft, \.count), .numberPad)
-            optionalDay("Son kullanma tarihi", bind(draft, \.expires))
-            if draft.editing { Button("Başka yere taşı") { model.openMove() }.buttonStyle(SecondaryButtonStyle()) }
+            field(tr("Malzemenin adı"), bind(draft, \.name), limit: 100)
+            choice(tr("Hangi parçanın stoğu?"), careItems, none: tr("Diğer"), Binding { draft.item } set: { item in choose { $0.choose(item: item, $1) } })
+            hint(draft.item == nil ? tr("Diğer malzemeler elle sayılır.") : tr("Bundan sonra kaydettiğiniz her değişim tek bir kutudan bir adet düşer. Ev, okul ve çantadakini ayrı ayrı ekleyin; aynı kutuyu iki yere yazmayın."))
+            choice(tr("Nerede duruyor?"), carePlaces, bind(draft, \.place))
+            field(tr("Şu an kaç adet var?"), bind(draft, \.count), .numberPad)
+            optionalDay(tr("Son kullanma tarihi"), bind(draft, \.expires))
+            if draft.editing { Button(tr("Başka yere taşı")) { model.openMove() }.buttonStyle(SecondaryButtonStyle()) }
         case .sleep:
-            hint("Uyuduğunuz günü ve saati, sonra uyandığınız saati yazın. Uyanma saati küçükse ertesi gün sayılır.")
+            hint(tr("Uyuduğunuz günü ve saati, sonra uyandığınız saati yazın. Uyanma saati küçükse ertesi gün sayılır."))
         case .note:
-            field("Bugün beni zorlayan neydi?", bind(draft, \.text), tall: true)
-            Toggle("Randevu özetine ekle", isOn: bind(draft, \.share)).type(.body)
-            hint("Seçmezseniz not özete girmez. Uygulama hiçbir yere göndermez.")
+            field(tr("Bugün beni zorlayan neydi?"), bind(draft, \.text), tall: true)
+            Toggle(tr("Randevu özetine ekle"), isOn: bind(draft, \.share)).type(.body)
+            hint(tr("Seçmezseniz not özete girmez. Uygulama hiçbir yere göndermez."))
         case .question:
-            field("Ne sormak istiyorsunuz?", bind(draft, \.text), tall: true)
-            Toggle("Randevu özetine ekle", isOn: bind(draft, \.share)).type(.body)
-            hint("Özete en çok 3 soru girer. Uygulama hiçbir yere göndermez.")
+            field(tr("Ne sormak istiyorsunuz?"), bind(draft, \.text), tall: true)
+            Toggle(tr("Randevu özetine ekle"), isOn: bind(draft, \.share)).type(.body)
+            hint(tr("Özete en çok 3 soru girer. Uygulama hiçbir yere göndermez."))
         case .medicine:
-            field("İlacın adı", bind(draft, \.name), limit: 100)
+            field(tr("İlacın adı"), bind(draft, \.name), limit: 100)
             if let names = model.view?.medicineNames, !names.isEmpty {
                 Chips(options: names, chosen: names.firstIndex(of: draft.name)) { bind(draft, \.name).wrappedValue = names[$0] }
             }
-            field("Not (isteğe bağlı)", bind(draft, \.text))
-            hint("İnsülini buraya değil İnsülin kaydına yazın; buradaki kayıt doz hesabına katılmaz.")
+            field(tr("Not (isteğe bağlı)"), bind(draft, \.text))
+            hint(tr("İnsülini buraya değil İnsülin kaydına yazın; buradaki kayıt doz hesabına katılmaz."))
         case .hypo:
-            Notice { WarningText("Şeker şu an düşükse kaydı sonraya bırakın, önce düşüğü düzeltin.") }
-            Toggle("Bilinç kaybı veya nöbet oldu ya da başkasının yardımı gerekti", isOn: bind(draft, \.severe)).type(.body)
-            field("Belirtiler ve yapılanlar (isteğe bağlı)", bind(draft, \.text), tall: true)
-            hint("Ölçtüğünüz değeri ayrıca Şeker kaydı olarak ekleyin.")
+            Notice { WarningText(tr("Şeker şu an düşükse kaydı sonraya bırakın, önce düşüğü düzeltin.")) }
+            Toggle(tr("Bilinç kaybı veya nöbet oldu ya da başkasının yardımı gerekti"), isOn: bind(draft, \.severe)).type(.body)
+            field(tr("Belirtiler ve yapılanlar (isteğe bağlı)"), bind(draft, \.text), tall: true)
+            hint(tr("Ölçtüğünüz değeri ayrıca Şeker kaydı olarak ekleyin."))
         case .trip:
-            field("Seyahatin adı", bind(draft, \.name), limit: 100)
+            field(tr("Seyahatin adı"), bind(draft, \.name), limit: 100)
             VStack(spacing: 0) {
-                dayPicker("Gidiş", bind(draft, \.startsOn))
-                dayPicker("Dönüş", bind(draft, \.endsOn))
+                dayPicker(tr("Gidiş"), bind(draft, \.startsOn))
+                dayPicker(tr("Dönüş"), bind(draft, \.endsOn))
             }
             .turkishPicker()
         }
@@ -178,11 +178,11 @@ struct CareFormSheet: View {
 
     private func moment(_ draft: CareDraft) -> some View {
         VStack(spacing: 0) {
-            DatePicker("Tarih", selection: Binding { date("\(draft.date)T12:00:00+03:00") } set: { bind(draft, \.date).wrappedValue = turkeyDay($0) },
+            DatePicker(tr("Tarih"), selection: Binding { date("\(draft.date)T12:00:00+03:00") } set: { bind(draft, \.date).wrappedValue = turkeyDay($0) },
                        in: ...date("\(turkeyDay(model.now))T23:59:59+03:00"), displayedComponents: .date)
                 .pickerRow()
             HStack(spacing: 8) {
-                DatePicker("Saat", selection: Binding { date("\(draft.date)T\(draft.time):00+03:00") } set: { bind(draft, \.time).wrappedValue = turkeyTime($0) },
+                DatePicker(tr("Saat"), selection: Binding { date("\(draft.date)T\(draft.time):00+03:00") } set: { bind(draft, \.time).wrappedValue = turkeyTime($0) },
                            displayedComponents: .hourAndMinute)
                 MinuteButtons(day: draft.date, time: draft.time, now: model.now) { day, time in
                     choose { next, _ in (next.date, next.time) = (day, time) }
@@ -190,7 +190,7 @@ struct CareFormSheet: View {
             }
             .pickerRow()
             if let until = draft.until {
-                DatePicker("Uyanma saati", selection: Binding { date("\(draft.date)T\(until):00+03:00") } set: { bind(draft, \.until).wrappedValue = turkeyTime($0) },
+                DatePicker(tr("Uyanma saati"), selection: Binding { date("\(draft.date)T\(until):00+03:00") } set: { bind(draft, \.until).wrappedValue = turkeyTime($0) },
                            displayedComponents: .hourAndMinute)
                     .pickerRow()
             }
@@ -215,13 +215,13 @@ struct CareFormSheet: View {
     }
 
     private var deleteButton: some View {
-        Button("Kaydı sil") { asking = true }
+        Button(tr("Kaydı sil")) { asking = true }
             .buttonStyle(SecondaryButtonStyle())
-            .confirmationDialog("Kayıt silinsin mi?", isPresented: $asking, titleVisibility: .visible) {
-                Button("Evet, sil", role: .destructive) { Task { await model.delete() } }
-                Button("Hayır, kalsın", role: .cancel) {}
+            .confirmationDialog(tr("Kayıt silinsin mi?"), isPresented: $asking, titleVisibility: .visible) {
+                Button(tr("Evet, sil"), role: .destructive) { Task { await model.delete() } }
+                Button(tr("Hayır, kalsın"), role: .cancel) {}
             } message: {
-                Text("Bu kayıt kalıcı olarak silinir ve geri alınamaz.")
+                Text(tr("Bu kayıt kalıcı olarak silinir ve geri alınamaz."))
             }
     }
 
@@ -229,24 +229,24 @@ struct CareFormSheet: View {
 
     @ViewBuilder
     private func card(_ draft: CardDraft) -> some View {
-        field("Çocuğun adı", bind(draft, \.name), limit: 100)
-        field("Kilo (kg)", bind(draft, \.weight), .decimalPad)
-        hint("Düşük şekerde verilecek şeker miktarı buna göre yazılır. Kilo değişince güncelleyin.")
-        field("Üzerindeki cihazlar", bind(draft, \.devices))
-        field("Glukagon nerede, ne kadar?", bind(draft, \.glucagon))
-        field("Malzeme nerede?", bind(draft, \.supplies))
+        field(tr("Çocuğun adı"), bind(draft, \.name), limit: 100)
+        field(tr("Kilo (kg)"), bind(draft, \.weight), .decimalPad)
+        hint(tr("Düşük şekerde verilecek şeker miktarı buna göre yazılır. Kilo değişince güncelleyin."))
+        field(tr("Üzerindeki cihazlar"), bind(draft, \.devices))
+        field(tr("Glukagon nerede, ne kadar?"), bind(draft, \.glucagon))
+        field(tr("Malzeme nerede?"), bind(draft, \.supplies))
         ForEach(draft.contacts.indices, id: \.self) { index in
-            field("\(index + 1). aranacak kişi", contact(draft, index, \.name), limit: 100)
-            field("\(index + 1). kişinin telefonu", contact(draft, index, \.phone), .phonePad, limit: 25)
+            field(tr("{0}. aranacak kişi", index + 1), contact(draft, index, \.name), limit: 100)
+            field(tr("{0}. kişinin telefonu", index + 1), contact(draft, index, \.phone), .phonePad, limit: 25)
             if !draft.contacts[index].name.isEmpty {
-                choice("\(index + 1). kişinin görevi", contactRoles, none: "Yazılmadı", contact(draft, index, \.role))
+                choice(tr("{0}. kişinin görevi", index + 1), contactRoles, none: tr("Yazılmadı"), contact(draft, index, \.role))
             }
         }
-        field("Not", bind(draft, \.notes))
-        hint("Kartı okul da görür. Engellilik raporu, sigorta ve aile notları karta kendiliğinden eklenmez; buraya da yazmayın.")
-        field("Klinik planını kim onayladı?", bind(draft, \.approvedBy), limit: 100)
-        optionalDay("Planın onay tarihi", bind(draft, \.approvedOn))
-        optionalDay("Planın geçerlilik sonu", bind(draft, \.validUntil))
+        field(tr("Not"), bind(draft, \.notes))
+        hint(tr("Kartı okul da görür. Engellilik raporu, sigorta ve aile notları karta kendiliğinden eklenmez; buraya da yazmayın."))
+        field(tr("Klinik planını kim onayladı?"), bind(draft, \.approvedBy), limit: 100)
+        optionalDay(tr("Planın onay tarihi"), bind(draft, \.approvedOn))
+        optionalDay(tr("Planın geçerlilik sonu"), bind(draft, \.validUntil))
     }
 
     private func bind<Value>(_ draft: CardDraft, _ path: WritableKeyPath<CardDraft, Value> & Sendable) -> Binding<Value> {
@@ -267,9 +267,9 @@ struct CareFormSheet: View {
 
     @ViewBuilder
     private func move(_ draft: MoveDraft) -> some View {
-        Text("\(carePlaces[draft.place]): \(draft.left) adet").type(.body)
-        field("Kaç adet?", Binding { draft.count } set: { value in editMove { $0.count = value } }, .numberPad)
-        choice("Nereye?", carePlaces.filter { $0.code != draft.place }, Binding { draft.to } set: { value in if let value { editMove { $0.to = value } } })
+        Text(carePlaces[draft.place] + ": " + tr("{0} adet", draft.left)).type(.body)
+        field(tr("Kaç adet?"), Binding { draft.count } set: { value in editMove { $0.count = value } }, .numberPad)
+        choice(tr("Nereye?"), carePlaces.filter { $0.code != draft.place }, Binding { draft.to } set: { value in if let value { editMove { $0.to = value } } })
     }
 
     private func editMove(_ change: (inout MoveDraft) -> Void) {
@@ -284,12 +284,12 @@ struct CareFormSheet: View {
     private func check(_ draft: CheckDraft) -> some View {
         // Yanıt en üstte durur ki klavye ve form onu gizlemesin.
         if let advice = model.advice { AdviceBox(advice: advice) }
-        field("Şu anki şeker (mg/dL)", bind(draft, \.glucose), .numberPad)
-        field("Keton (mmol/L), ölçüldüyse", bind(draft, \.ketone), .decimalPad)
+        field(tr("Şu anki şeker (mg/dL)"), bind(draft, \.glucose), .numberPad)
+        field(tr("Keton (mmol/L), ölçüldüyse"), bind(draft, \.ketone), .decimalPad)
         VStack(spacing: 12) {
-            Toggle("Şeker düşüyor (ok aşağı)", isOn: bind(draft, \.falling))
-            Toggle("Pompa otomatik modda", isOn: bind(draft, \.loop))
-            Toggle("Son 24 saatte ağır düşük şeker oldu", isOn: bind(draft, \.severeLow))
+            Toggle(tr("Şeker düşüyor (ok aşağı)"), isOn: bind(draft, \.falling))
+            Toggle(tr("Pompa otomatik modda"), isOn: bind(draft, \.loop))
+            Toggle(tr("Son 24 saatte ağır düşük şeker oldu"), isOn: bind(draft, \.severeLow))
         }
         .type(.body)
     }
@@ -308,6 +308,6 @@ extension View {
         rowCard()
             .environment(\.calendar, EntryForm.turkey)
             .environment(\.timeZone, EntryForm.turkey.timeZone)
-            .environment(\.locale, Locale(identifier: "tr_TR"))
+            .environment(\.locale, Language.locale)
     }
 }

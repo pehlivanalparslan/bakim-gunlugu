@@ -1,5 +1,7 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.tr;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.EnumSet;
 import java.util.List;
@@ -35,6 +37,6 @@ record Person(String id, String name, Role role, Set<Permission> permissions, St
     }
 
     View view() {
-        return new View(id, name, role == null ? "Günlük sahibi" : role.title, isOwner(), permissions.stream().sorted().toList(), until);
+        return new View(id, name, role == null ? tr("Günlük sahibi") : role.title, isOwner(), permissions.stream().sorted().toList(), until);
     }
 }

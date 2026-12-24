@@ -41,3 +41,9 @@ fun tr(text: String, vararg values: Any?): String = place.replace(Language.text(
     val value = values[it.groupValues[1].toInt()].toString()
     if (it.groups[2] == null) value else if (value == "1") it.groupValues[2] else it.groupValues[3]
 }
+
+/** Sabitlerdeki metni çeviri anahtarı olarak işaretler, çevirmez; gösterilirken [trOf] ile çevrilir. */
+fun trKey(text: String) = text
+
+/** [trKey] ile işaretlenmiş metni seçili dile çevirir. */
+fun trOf(key: String) = tr(key)

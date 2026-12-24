@@ -64,10 +64,10 @@ fun dataIsBack(readings: List<GlucoseReading>, rejected: Boolean, now: Instant) 
 
 /** Şu an uyarı gerektiren durum; yoksa null. Ölçümler sırasız veya yinelenmiş gelebilir. */
 fun currentAlert(readings: List<GlucoseReading>, rejected: Boolean, now: Instant, settings: AlertSettings): Alert? {
-    if (rejected) return Alert(AlertKind.NO_DATA, "Uyarılar çalışmıyor", "Kaynağın girişi reddedildi. Bakım Günlüğü'nü açıp yeniden bağlanın; o zamana kadar sensörün kendi uygulamasına bakın.")
+    if (rejected) return Alert(AlertKind.NO_DATA, tr("Uyarılar çalışmıyor"), tr("Kaynağın girişi reddedildi. Bakım Günlüğü'nü açıp yeniden bağlanın; o zamana kadar sensörün kendi uygulamasına bakın."))
     val ordered = inOrder(readings)
     val last = ordered.lastOrNull() ?: return null
-    val at = "Ölçüm ${formatClock(last.time)}"
+    val at = tr("Ölçüm {0}", formatClock(last.time))
     if (last.isStale(now)) {
         // Düşükken kesilen veri daha uzun beklenmez.
         val wait = if (last.mgdl < settings.low) 15 else settings.noDataMinutes
@@ -75,15 +75,15 @@ fun currentAlert(readings: List<GlucoseReading>, rejected: Boolean, now: Instant
         val ahead = last.time > now
         if (!ahead && age < wait) return null
         return Alert(
-            AlertKind.NO_DATA, if (ahead) "Telefonun saati yanlış olabilir" else "$age dakikadır veri yok",
-            "Son: ${last.valueText}, ${formatClock(last.time)}. Şeker uyarıları çalışamıyor; sensörün kendi uygulamasına bakın.",
+            AlertKind.NO_DATA, if (ahead) tr("Telefonun saati yanlış olabilir") else tr("{0} dakikadır veri yok", age),
+            tr("Son: {0}, {1}. Şeker uyarıları çalışamıyor; sensörün kendi uygulamasına bakın.", last.valueText, formatClock(last.time)),
         )
     }
-    if (last.mgdl < VERY_LOW) return Alert(AlertKind.VERY_LOW, "Çok düşük: ${last.valueText}", "$at. Hemen hızlı şeker verin, 15 dakika sonra yeniden ölçün.")
-    if (last.mgdl < settings.low) return Alert(AlertKind.LOW, "Şeker düşük: ${last.valueText}", "$at. Düşük şeker adımlarını uygulayın, 15 dakika sonra yeniden ölçün.")
+    if (last.mgdl < VERY_LOW) return Alert(AlertKind.VERY_LOW, tr("Çok düşük: {0}", last.valueText), tr("{0}. Hemen hızlı şeker verin, 15 dakika sonra yeniden ölçün.", at))
+    if (last.mgdl < settings.low) return Alert(AlertKind.LOW, tr("Şeker düşük: {0}", last.valueText), tr("{0}. Düşük şeker adımlarını uygulayın, 15 dakika sonra yeniden ölçün.", at))
     val age = Duration.between(last.time, now)
     if (age > trendAge || age < clockDrift.negated()) return null
     val slope = slope(ordered) ?: return null
     if (slope > SLOWEST_FALL || last.mgdl + slope * LOOK_AHEAD_MINUTES >= settings.low) return null
-    return Alert(AlertKind.FALLING, "Şeker düşüyor: ${last.valueText}", "$at. 20 dakika içinde ${settings.low} altına inebilir; hızlı şekeri hazırlayın.")
+    return Alert(AlertKind.FALLING, tr("Şeker düşüyor: {0}", last.valueText), tr("{0}. 20 dakika içinde {1} altına inebilir; hızlı şekeri hazırlayın.", at, settings.low))
 }
