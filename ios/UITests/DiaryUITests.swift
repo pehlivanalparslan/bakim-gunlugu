@@ -23,7 +23,9 @@ final class DiaryUITests: XCTestCase {
     }
 
     private func waitFor(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(element(containing: text).waitForExistence(timeout: 20), "Görünmedi: \(text)", file: file, line: line)
+        if element(containing: text).waitForExistence(timeout: 20) { return }
+        screenshot("gorunmedi")
+        XCTFail("Görünmedi: \(text)", file: file, line: line)
     }
 
     /// Alt çubuğun altında kalan öğeye dokunmak çubuğa basar.
