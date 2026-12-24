@@ -1,3 +1,4 @@
+import { useMay } from './me';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
 import { deleteGlucoseSource, fetchReport, saveTarget, SignedOut, type Advice, type Band, type HourBand, type Report, type ReportDay, type Target } from './api';
 import { formatDuration, formatNumber, formatPercent, formatShortDay } from './format';
@@ -140,6 +141,7 @@ function Content({ report, personal, reload }: { report: Report; personal: boole
 }
 
 function TargetForm({ target, onSaved }: { target: Target; onSaved: () => void }) {
+  const may = useMay();
   const [open, setOpen] = useState(false);
   const [low, setLow] = useState(String(target.lowMgDl));
   const [high, setHigh] = useState(String(target.highMgDl));
@@ -153,6 +155,7 @@ function TargetForm({ target, onSaved }: { target: Target; onSaved: () => void }
     saveTarget({ lowMgDl: Number(low), highMgDl: Number(high), goalPercent: Number(goal) })
       .then(() => { setOpen(false); onSaved(); }, (e: Error) => setError(e.message)).finally(() => setBusy(false));
   };
+  if (!may('settings')) return null;
   if (!open) return <p className="last no-print"><button onClick={() => setOpen(true)}>Hedefi değiştir</button></p>;
   const field = (label: string, value: string, set: (v: string) => void, min: number, max: number) => (
     <label>{label}<input type="number" inputMode="numeric" step={1} min={min} max={max} required value={value} onChange={(e) => set(e.target.value)} /></label>
