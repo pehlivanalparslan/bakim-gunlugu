@@ -1,5 +1,7 @@
 package org.bakimgunlugu.community;
 
+import static org.bakimgunlugu.community.Texts.tr;
+
 import jakarta.servlet.DispatcherType;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
+import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @Configuration
@@ -59,6 +62,11 @@ class Security implements WebMvcConfigurer {
         };
     }
 
+    @Override
+    public void addViewControllers(ViewControllerRegistry registry) {
+        registry.addRedirectViewController("/", "/topluluk.html");
+    }
+
     /** Üye her istekte veritabanından okunur: askı ve silinen hesap ilk istekte geçerli olur. */
     @Override
     public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
@@ -71,7 +79,7 @@ class Security implements WebMvcConfigurer {
             @Override
             public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer container, NativeWebRequest request, WebDataBinderFactory binder) {
                 var member = members.find(SecurityContextHolder.getContext().getAuthentication().getName())
-                        .orElseThrow(() -> new Refusal(HttpStatus.UNAUTHORIZED, "signed-out", "Oturum kapandı"));
+                        .orElseThrow(() -> new Refusal(HttpStatus.UNAUTHORIZED, "signed-out", tr("Oturum kapandı")));
                 moderation.seen(member);
                 return member;
             }

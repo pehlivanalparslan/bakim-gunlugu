@@ -1,5 +1,7 @@
 package org.bakimgunlugu.community;
 
+import static org.bakimgunlugu.community.Texts.tr;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -37,7 +39,10 @@ class Moderation {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Line(String reason, String note, String at) {}
 
-    record Logged(String at, String moderator, String text) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Logged(String at, String moderator, String text, String reason) {}
+
+    enum Action {REVIEWED, REMOVED, KEPT, SUSPENDED, MEETING_OPENED, MEETING_ENDED, MEETING_REMOVED}
 
     record Queue(boolean onDuty, List<Item> items, List<Logged> log) {}
 
@@ -54,7 +59,7 @@ class Moderation {
     @Transactional
     void reportPost(Member me, Posts.View post, UUID id, NewReport input) {
         check(input);
-        if (post.mine()) throw Refusal.invalid("own", "Kendi yazınızı bildiremezsiniz, silebilirsiniz");
+        if (post.mine()) throw Refusal.invalid("own", tr("Kendi yazınızı bildiremezsiniz, silebilirsiniz"));
         add(id.toString(), post.id(), post.author() == null ? null : post.author().id(), me.id(), post.space(), input.reason(), input.note(), Posts.join(post.title(), post.body()));
         var people = db.sql("SELECT COUNT(DISTINCT reporter_id) FROM report WHERE post_id = :post AND decided_at IS NULL AND reason NOT IN ('urgent', 'appeal')").param("post", post.id()).query(Integer.class).single();
         if (people >= (post.space() == Space.YOUTH ? 1 : HIDE_AFTER)) db.sql("UPDATE post SET state = 'hidden' WHERE id = :id AND state = 'visible'").param("id", post.id()).update();
@@ -75,7 +80,7 @@ class Moderation {
 
     @Transactional
     void appeal(Member me, UUID post, String note) {
-        if (note == null || note.isBlank() || note.length() > MAX_NOTE) throw Refusal.invalid("length", "İtirazınızı 1 ile 500 karakter arasında yazın");
+        if (note == null || note.isBlank() || note.length() > MAX_NOTE) throw Refusal.invalid("length", tr("İtirazınızı 1 ile 500 karakter arasında yazın"));
         record Row(String space, String title, String body) {}
         var row = db.sql("SELECT space, title, body FROM post WHERE id = :id AND author_id = :me AND state = 'removed' AND NOT EXISTS (SELECT 1 FROM report r WHERE r.post_id = post.id AND r.reason = 'appeal')")
                 .param("id", post.toString()).param("me", me.id()).query(Row.class).optional().orElseThrow(Refusal::missing);
@@ -91,8 +96,8 @@ class Moderation {
     }
 
     private static void check(NewReport input) {
-        if (input.reason() == null || !REASONS.contains(input.reason())) throw Refusal.invalid("reason", "Bildirme nedenini seçin");
-        if (input.note() != null && input.note().length() > MAX_NOTE) throw Refusal.invalid("length", "Açıklama en çok 500 karakter olabilir");
+        if (input.reason() == null || !REASONS.contains(input.reason())) throw Refusal.invalid("reason", tr("Bildirme nedenini seçin"));
+        if (input.note() != null && input.note().length() > MAX_NOTE) throw Refusal.invalid("length", tr("Açıklama en çok 500 karakter olabilir"));
     }
 
     // Denetim
@@ -106,7 +111,7 @@ class Moderation {
                 .query((r, n) -> new Row(r.getString("post_id") == null ? "m" + r.getString("member_id") : r.getString("post_id"), item(r), new Line(r.getString("reason"), r.getString("note"), Times.iso(r.getLong("created_at"))))).list();
         var items = new LinkedHashMap<String, Item>();
         for (var row : rows) items.computeIfAbsent(row.key(), k -> row.item()).reports().add(row.line());
-        var log = db.sql("SELECT at, moderator, text FROM decision ORDER BY at DESC LIMIT 50").query((r, n) -> new Logged(Times.iso(r.getLong(1)), r.getString(2), r.getString(3))).list();
+        var log = db.sql("SELECT * FROM decision ORDER BY at DESC LIMIT 50").query((r, n) -> logged(r)).list();
         return new Queue(isOnDuty(me), List.copyOf(items.values()), log);
     }
 
@@ -120,8 +125,8 @@ class Moderation {
         me.requireModerator();
         var now = clock.millis();
         var acts = input.remove() || input.suspendDays() > 0;
-        if (acts && (input.reason() == null || input.reason().isBlank() || input.reason().length() > MAX_REASON)) throw Refusal.invalid("reason", "Nedeni 1 ile 300 karakter arasında yazın; kişi bunu görür");
-        if (input.suspendDays() < 0 || input.suspendDays() > MAX_SUSPENSION) throw Refusal.invalid("days", "Askı 0 ile 3650 gün arasında olmalı");
+        if (acts && (input.reason() == null || input.reason().isBlank() || input.reason().length() > MAX_REASON)) throw Refusal.invalid("reason", tr("Nedeni 1 ile 300 karakter arasında yazın; kişi bunu görür"));
+        if (input.suspendDays() < 0 || input.suspendDays() > MAX_SUSPENSION) throw Refusal.invalid("days", tr("Askı 0 ile 3650 gün arasında olmalı"));
         if (input.postId() == null && input.memberId() == null) throw Refusal.missing();
         var reason = acts ? input.reason().strip() : null;
         var member = input.memberId();
@@ -136,17 +141,33 @@ class Moderation {
         if (input.suspendDays() > 0) {
             var done = db.sql("UPDATE member SET suspended_until = :until, suspended_reason = :reason WHERE id = :id AND moderator = 0")
                     .param("until", now + Duration.ofDays(input.suspendDays()).toMillis()).param("reason", reason).param("id", member).update();
-            if (done == 0) throw new Refusal(HttpStatus.CONFLICT, "cannot-suspend", "Bu kişi askıya alınamaz: ayrılmış veya denetçi");
+            if (done == 0) throw new Refusal(HttpStatus.CONFLICT, "cannot-suspend", tr("Bu kişi askıya alınamaz: ayrılmış veya denetçi"));
         }
         db.sql("UPDATE report SET decided_at = :now WHERE decided_at IS NULL AND ((post_id = :post) OR (post_id IS NULL AND :post = '' AND member_id = :member))")
                 .param("now", now).param("post", input.postId() == null ? "" : input.postId()).param("member", input.memberId()).update();
-        var who = name == null ? "Ayrılan üye" : name;
-        log(me, (input.postId() == null ? who + " hakkındaki bildirim incelendi" : input.remove() ? who + " adlı üyenin yazısı kaldırıldı" : who + " adlı üyenin yazısı görünür bırakıldı")
-                + (input.suspendDays() > 0 ? ", " + input.suspendDays() + " gün askıya alındı" : "") + (reason == null ? "." : ". Neden: " + reason));
+        log(me, input.postId() == null ? Action.REVIEWED : input.remove() ? Action.REMOVED : Action.KEPT, name, null, reason);
+        if (input.suspendDays() > 0) log(me, Action.SUSPENDED, name, String.valueOf(input.suspendDays()), reason);
     }
 
-    void log(Member me, String text) {
-        db.sql("INSERT INTO decision (id, at, moderator, text) VALUES (:id, :at, :moderator, :text)").param("id", UUID.randomUUID().toString()).param("at", clock.millis()).param("moderator", me.name()).param("text", text).update();
+    /** about: gün sayısı veya toplantının adı. */
+    void log(Member me, Action action, String person, String about, String reason) {
+        db.sql("INSERT INTO decision (id, at, moderator, action, person, about, reason) VALUES (:id, :at, :moderator, :action, :person, :about, :reason)").param("id", UUID.randomUUID().toString())
+                .param("at", clock.millis()).param("moderator", me.name()).param("action", action.name()).param("person", person).param("about", about).param("reason", reason).update();
+    }
+
+    /** Cümle okunurken yazılır ki kayıt, bakan denetçinin dilinde görünsün. */
+    private static Logged logged(ResultSet r) throws SQLException {
+        var person = r.getString("person") == null ? tr("Ayrılan üye") : r.getString("person");
+        var about = r.getString("about");
+        return new Logged(Times.iso(r.getLong("at")), r.getString("moderator"), switch (Action.valueOf(r.getString("action"))) {
+            case REVIEWED -> tr("{0} hakkındaki bildirim incelendi.", person);
+            case REMOVED -> tr("{0} adlı üyenin yazısı kaldırıldı.", person);
+            case KEPT -> tr("{0} adlı üyenin yazısı görünür bırakıldı.", person);
+            case SUSPENDED -> tr("{0} {1} gün askıya alındı.", person, about);
+            case MEETING_OPENED -> tr("\"{0}\" toplantısı başlatıldı.", about);
+            case MEETING_ENDED -> tr("\"{0}\" toplantısı bitirildi.", about);
+            case MEETING_REMOVED -> tr("{0}, \"{1}\" toplantısından çıkarıldı.", person, about);
+        }, r.getString("reason"));
     }
 
     // Nöbet

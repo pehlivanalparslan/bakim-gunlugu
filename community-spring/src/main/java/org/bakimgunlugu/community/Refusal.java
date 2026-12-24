@@ -1,5 +1,7 @@
 package org.bakimgunlugu.community;
 
+import static org.bakimgunlugu.community.Texts.tr;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.ErrorResponseException;
@@ -19,7 +21,7 @@ class Refusal extends ErrorResponseException {
     }
 
     static Refusal missing() {
-        return new Refusal(HttpStatus.NOT_FOUND, "missing", "Bu içerik yok veya artık görünmüyor");
+        return new Refusal(HttpStatus.NOT_FOUND, "missing", tr("Bu içerik yok veya artık görünmüyor"));
     }
 
     private static ProblemDetail detail(HttpStatus status, String code, String message) {

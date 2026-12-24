@@ -1,5 +1,7 @@
 package org.bakimgunlugu.community;
 
+import static org.bakimgunlugu.community.Texts.tr;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Clock;
 import java.time.Duration;
@@ -75,16 +77,16 @@ class Members {
 
     String join(NewMember input) {
         var name = input.name() == null ? "" : input.name().strip().replaceAll("\\s+", " ");
-        if (!NAME.matcher(name).matches()) throw Refusal.invalid("name-format", "Takma ad 3 ile 24 karakter arasında olmalı; harf, rakam, boşluk, nokta ve tire içerebilir");
-        if (MISLEADING.matcher(key(name)).find()) throw Refusal.invalid("name-misleading", "Denetçi veya sağlık çalışanı izlenimi veren takma ad kullanılamaz");
+        if (!NAME.matcher(name).matches()) throw Refusal.invalid("name-format", tr("Takma ad 3 ile 24 karakter arasında olmalı; harf, rakam, boşluk, nokta ve tire içerebilir"));
+        if (MISLEADING.matcher(key(name)).find()) throw Refusal.invalid("name-misleading", tr("Denetçi veya sağlık çalışanı izlenimi veren takma ad kullanılamaz"));
         rules.checkName(name);
-        if (input.password() == null || input.password().length() < MIN_PASSWORD || input.password().length() > MAX_PASSWORD) throw Refusal.invalid("password-short", "Şifre en az 12 karakter olmalı");
-        if (!input.rules()) throw Refusal.invalid("rules", "Kuralları kabul etmeden hesap açılamaz");
+        if (input.password() == null || input.password().length() < MIN_PASSWORD || input.password().length() > MAX_PASSWORD) throw Refusal.invalid("password-short", tr("Şifre en az 12 karakter olmalı"));
+        if (!input.rules()) throw Refusal.invalid("rules", tr("Kuralları kabul etmeden hesap açılamaz"));
         var today = today();
-        if (input.born() == null || input.born().isAfter(today) || input.born().isBefore(today.minusYears(120))) throw Refusal.invalid("born", "Doğum tarihini kontrol edin");
-        if (tooYoung(input.born(), today)) throw Refusal.forbidden("too-young", "Topluluk 15 yaşından küçüklere açık değildir. Anne veya babanız kendi adına katılabilir");
+        if (input.born() == null || input.born().isAfter(today) || input.born().isBefore(today.minusYears(120))) throw Refusal.invalid("born", tr("Doğum tarihini kontrol edin"));
+        if (tooYoung(input.born(), today)) throw Refusal.forbidden("too-young", tr("Topluluk 15 yaşından küçüklere açık değildir. Anne veya babanız kendi adına katılabilir"));
         var adult = input.born().plusYears(ADULT_AGE);
-        if (adult.isAfter(today) && !launch.youth()) throw Refusal.forbidden("adults-only", "Topluluk şu an yalnız 18 yaş ve üstüne açık");
+        if (adult.isAfter(today) && !launch.youth()) throw Refusal.forbidden("adults-only", tr("Topluluk şu an yalnız 18 yaş ve üstüne açık"));
         var id = UUID.randomUUID().toString();
         add(id, name, encoder.encode(input.password()), adult.isAfter(today) ? adult.toString() : LONG_ADULT, false);
         return id;
@@ -94,7 +96,7 @@ class Members {
         var added = db.sql("INSERT INTO member (id, name, name_key, password_hash, adult_from, moderator, joined_at) VALUES (:id, :name, :key, :hash, :adult, :moderator, :now) ON CONFLICT DO NOTHING")
                 .param("id", id).param("name", name).param("key", key(name)).param("hash", hash).param("adult", adultFrom).param("moderator", moderator ? 1 : 0)
                 .param("now", clock.millis()).update();
-        if (added == 0) throw new Refusal(HttpStatus.CONFLICT, "name-taken", "Bu takma ad kullanılıyor, başka bir ad yazın");
+        if (added == 0) throw new Refusal(HttpStatus.CONFLICT, "name-taken", tr("Bu takma ad kullanılıyor, başka bir ad yazın"));
     }
 
     /** Hata iletisi adın kayıtlı olup olmadığını söylemez. Beş yanlıştan sonra her yanlış 30 saniye bekletir. */
@@ -102,11 +104,11 @@ class Members {
         record Row(String id, String passwordHash, int failures, long blockedUntil) {}
         var row = db.sql("SELECT id, password_hash, failures, blocked_until FROM member WHERE name_key = :key AND password_hash IS NOT NULL")
                 .param("key", key(name == null ? "" : name)).query(Row.class).optional().orElse(new Row(null, unknownHash, 0, 0));
-        if (clock.millis() < row.blockedUntil()) throw new Refusal(HttpStatus.TOO_MANY_REQUESTS, "wait", "Çok fazla yanlış deneme. 30 saniye sonra yeniden deneyin");
+        if (clock.millis() < row.blockedUntil()) throw new Refusal(HttpStatus.TOO_MANY_REQUESTS, "wait", tr("Çok fazla yanlış deneme. 30 saniye sonra yeniden deneyin"));
         var right = password != null && password.length() <= MAX_PASSWORD && encoder.matches(password, row.passwordHash()) && row.id() != null;
         db.sql("UPDATE member SET failures = CASE WHEN :right = 1 THEN 0 ELSE failures + 1 END, blocked_until = CASE WHEN :right = 0 AND failures + 1 >= :free THEN :until ELSE 0 END WHERE id = :id")
                 .param("right", right ? 1 : 0).param("free", FREE_FAILURES).param("until", clock.millis() + WAIT.toMillis()).param("id", row.id()).update();
-        if (!right) throw Refusal.forbidden("wrong-login", "Takma ad veya şifre yanlış");
+        if (!right) throw Refusal.forbidden("wrong-login", tr("Takma ad veya şifre yanlış"));
         return row.id();
     }
 
@@ -117,7 +119,7 @@ class Members {
     @Transactional
     void delete(Member me, String password) {
         var hash = db.sql("SELECT password_hash FROM member WHERE id = :id").param("id", me.id()).query((r, n) -> Optional.ofNullable(r.getString(1))).single();
-        if (hash.isPresent() && (password == null || password.length() > MAX_PASSWORD || !encoder.matches(password, hash.get()))) throw Refusal.forbidden("wrong-password", "Şifre yanlış");
+        if (hash.isPresent() && (password == null || password.length() > MAX_PASSWORD || !encoder.matches(password, hash.get()))) throw Refusal.forbidden("wrong-password", tr("Şifre yanlış"));
         db.sql("UPDATE post SET title = NULL, body = '', author_id = NULL, topic = 'other', urgent = 0, dose = 0 WHERE author_id = :id AND kind = 'question' "
                 + "AND EXISTS (SELECT 1 FROM post a WHERE a.question_id = post.id AND (a.author_id IS NULL OR a.author_id <> :id))").param("id", me.id()).update();
         db.sql("DELETE FROM post WHERE author_id = :id").param("id", me.id()).update();
@@ -140,7 +142,7 @@ class Members {
 
     void block(Member me, String id) {
         var other = find(id).orElseThrow(Refusal::missing);
-        if (other.moderator() || other.id().equals(me.id())) throw Refusal.forbidden("cannot-block", "Denetçi engellenemez. Bir denetçiyle ilgili sorunu iletişim adresine yazın");
+        if (other.moderator() || other.id().equals(me.id())) throw Refusal.forbidden("cannot-block", tr("Denetçi engellenemez. Bir denetçiyle ilgili sorunu iletişim adresine yazın"));
         db.sql("INSERT INTO block (blocker_id, blocked_id) VALUES (:me, :other) ON CONFLICT DO NOTHING").param("me", me.id()).param("other", id).update();
     }
 

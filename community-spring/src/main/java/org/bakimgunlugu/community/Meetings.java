@@ -1,5 +1,7 @@
 package org.bakimgunlugu.community;
 
+import static org.bakimgunlugu.community.Texts.tr;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Clock;
 import java.time.Duration;
@@ -60,12 +62,12 @@ class Meetings {
     void plan(Member me, UUID id, NewMeeting input) {
         me.requireModerator();
         if (input.title() == null || input.title().isBlank() || input.title().length() > 80 || input.about() == null || input.about().isBlank() || input.about().length() > 300) {
-            throw Refusal.invalid("length", "Başlık en çok 80, açıklama en çok 300 karakter olmalı ve boş kalmamalı");
+            throw Refusal.invalid("length", tr("Başlık en çok 80, açıklama en çok 300 karakter olmalı ve boş kalmamalı"));
         }
         rules.check(input.title() + "\n" + input.about(), Space.ADULT, true);
         var now = clock.instant();
         if (input.startsAt() == null || input.startsAt().toInstant().isBefore(now.minus(Duration.ofHours(1))) || input.startsAt().toInstant().isAfter(now.plus(Duration.ofDays(MAX_AHEAD_DAYS)))) {
-            throw Refusal.invalid("time", "Toplantı zamanı bugün ile 90 gün sonrası arasında olmalı");
+            throw Refusal.invalid("time", tr("Toplantı zamanı bugün ile 90 gün sonrası arasında olmalı"));
         }
         db.sql("INSERT INTO meeting (id, title, about, starts_at, state) VALUES (:id, :title, :about, :at, 'planned') ON CONFLICT DO NOTHING")
                 .param("id", id.toString()).param("title", input.title().strip()).param("about", input.about().strip()).param("at", input.startsAt().toInstant().toEpochMilli()).update();
@@ -78,16 +80,16 @@ class Meetings {
         if ("open".equals(meeting.state())) return;
         server.create(meeting.id(), MAX_PEOPLE);
         db.sql("UPDATE meeting SET state = 'open', moderator_seen_at = :now WHERE id = :id AND state = 'planned'").param("now", clock.millis()).param("id", meeting.id()).update();
-        moderation.log(me, "\"" + meeting.title() + "\" toplantısı başlatıldı.");
+        moderation.log(me, Moderation.Action.MEETING_OPENED, null, meeting.title(), null);
     }
 
     Ticket join(Member me, UUID id) {
         requireAdult(me);
         me.requireActive(clock.instant());
         requireServer();
-        var meeting = find(id).filter(m -> "open".equals(m.state())).orElseThrow(() -> new Refusal(HttpStatus.CONFLICT, "not-open", "Toplantı açık değil. Denetçi başlatınca katılabilirsiniz"));
+        var meeting = find(id).filter(m -> "open".equals(m.state())).orElseThrow(() -> new Refusal(HttpStatus.CONFLICT, "not-open", tr("Toplantı açık değil. Denetçi başlatınca katılabilirsiniz")));
         if (db.sql("SELECT COUNT(*) FROM meeting_removed WHERE meeting_id = :meeting AND member_id = :me").param("meeting", meeting.id()).param("me", me.id()).query(Integer.class).single() > 0) {
-            throw Refusal.forbidden("removed", "Bu toplantıdan çıkarıldınız, yeniden katılamazsınız");
+            throw Refusal.forbidden("removed", tr("Bu toplantıdan çıkarıldınız, yeniden katılamazsınız"));
         }
         return new Ticket(server.browserUrl(), server.ticket(meeting.id(), me), members.silenced(me));
     }
@@ -96,18 +98,18 @@ class Meetings {
         me.requireModerator();
         find(id).filter(m -> !"ended".equals(m.state())).ifPresent(m -> {
             close(m);
-            moderation.log(me, "\"" + m.title() + "\" toplantısı bitirildi.");
+            moderation.log(me, Moderation.Action.MEETING_ENDED, null, m.title(), null);
         });
     }
 
     /** Çıkarılan kişi aynı toplantıya yeniden katılamaz. */
     void remove(Member me, UUID id, Member other) {
         me.requireModerator();
-        if (other.moderator()) throw Refusal.forbidden("moderator", "Denetçi toplantıdan çıkarılamaz");
+        if (other.moderator()) throw Refusal.forbidden("moderator", tr("Denetçi toplantıdan çıkarılamaz"));
         var meeting = find(id).filter(m -> "open".equals(m.state())).orElseThrow(Refusal::missing);
         db.sql("INSERT INTO meeting_removed (meeting_id, member_id) VALUES (:meeting, :member) ON CONFLICT DO NOTHING").param("meeting", meeting.id()).param("member", other.id()).update();
         server.remove(meeting.id(), other.id());
-        moderation.log(me, other.name() + " \"" + meeting.title() + "\" toplantısından çıkarıldı.");
+        moderation.log(me, Moderation.Action.MEETING_REMOVED, other.name(), meeting.title(), null);
     }
 
     /**
@@ -146,10 +148,10 @@ class Meetings {
     }
 
     private void requireAdult(Member me) {
-        if (!me.adult(clock.instant())) throw Refusal.forbidden("adults-only", "Canlı toplantılar yalnız 18 yaş ve üstüne açıktır");
+        if (!me.adult(clock.instant())) throw Refusal.forbidden("adults-only", tr("Canlı toplantılar yalnız 18 yaş ve üstüne açıktır"));
     }
 
     private void requireServer() {
-        if (!server.ready()) throw new Refusal(HttpStatus.CONFLICT, "no-meeting-server", "Toplantı sunucusu kurulmadı");
+        if (!server.ready()) throw new Refusal(HttpStatus.CONFLICT, "no-meeting-server", tr("Toplantı sunucusu kurulmadı"));
     }
 }

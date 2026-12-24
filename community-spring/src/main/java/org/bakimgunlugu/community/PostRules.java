@@ -1,5 +1,7 @@
 package org.bakimgunlugu.community;
 
+import static org.bakimgunlugu.community.Texts.tr;
+
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -43,17 +45,17 @@ class PostRules {
         var plain = bothCases(text);
         // Acil durum önce gelir: başka bir kural yüzünden uyarı görülmeden geçilmesin.
         var urgent = URGENT.matcher(plain).find();
-        if (urgent && !notUrgent) throw new Refusal(HttpStatus.CONFLICT, "urgent", "Yazdığınız acil bir durum olabilir");
+        if (urgent && !notUrgent) throw new Refusal(HttpStatus.CONFLICT, "urgent", tr("Yazdığınız acil bir durum olabilir"));
         checkName(text);
-        if (space == Space.YOUTH && OTHER_APPS.matcher(plain).find()) throw Refusal.invalid("contact", "Başka uygulamaların adı ve hesap bilgisi yazılamaz. Kimseyle uygulama dışında görüşmeye geçmeyin");
-        if (SALE.matcher(plain).find()) throw Refusal.invalid("sale", "İlaç, sensör ve malzeme alım satımı yapılamaz");
+        if (space == Space.YOUTH && OTHER_APPS.matcher(plain).find()) throw Refusal.invalid("contact", tr("Başka uygulamaların adı ve hesap bilgisi yazılamaz. Kimseyle uygulama dışında görüşmeye geçmeyin"));
+        if (SALE.matcher(plain).find()) throw Refusal.invalid("sale", tr("İlaç, sensör ve malzeme alım satımı yapılamaz"));
         return new Marks(urgent, DOSE.matcher(plain).find());
     }
 
     void checkName(String text) {
         var plain = bothCases(text);
-        if (CONTACT.matcher(plain).find()) throw Refusal.invalid("contact", "Bağlantı, e-posta, telefon ve hesap adı yazılamaz. Herkesin güvenliği için görüşme burada kalır");
-        if (banned.matcher(plain).find()) throw Refusal.invalid("abuse", "Yazınızda hakaret veya tehdit var. Değiştirip yeniden gönderin");
+        if (CONTACT.matcher(plain).find()) throw Refusal.invalid("contact", tr("Bağlantı, e-posta, telefon ve hesap adı yazılamaz. Herkesin güvenliği için görüşme burada kalır"));
+        if (banned.matcher(plain).find()) throw Refusal.invalid("abuse", tr("Yazınızda hakaret veya tehdit var. Değiştirip yeniden gönderin"));
     }
 
     /** Türkçede "I" harfinin küçüğü "ı", İngilizcede "i" olur; ikisi de aransın. */

@@ -80,5 +80,8 @@ CREATE TABLE decision (
     id TEXT PRIMARY KEY,
     at BIGINT NOT NULL,
     moderator TEXT NOT NULL,
-    text TEXT NOT NULL
+    action TEXT NOT NULL,
+    person TEXT,
+    about TEXT,
+    reason TEXT
 );

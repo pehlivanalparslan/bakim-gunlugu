@@ -1,5 +1,7 @@
 package org.bakimgunlugu.community;
 
+import static org.bakimgunlugu.community.Texts.tr;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -73,16 +75,16 @@ class Posts {
     }
 
     void ask(Member me, Space space, UUID id, NewPost input) {
-        if (!TOPICS.contains(input.topic() == null ? "" : input.topic())) throw Refusal.invalid("topic", "Konu seçin");
-        text(input.title(), MAX_TITLE, "Başlık 1 ile 120 karakter arasında olmalı");
-        text(input.body(), MAX_BODY, "Soru 1 ile 2000 karakter arasında olmalı");
+        if (!TOPICS.contains(input.topic() == null ? "" : input.topic())) throw Refusal.invalid("topic", tr("Konu seçin"));
+        text(input.title(), MAX_TITLE, tr("Başlık 1 ile 120 karakter arasında olmalı"));
+        text(input.body(), MAX_BODY, tr("Soru 1 ile 2000 karakter arasında olmalı"));
         save(me, space, id, "question", null, input, QUESTIONS_A_DAY, Duration.ofDays(1));
     }
 
     void answer(Member me, UUID question, UUID id, NewPost input) {
-        text(input.body(), MAX_BODY, "Cevap 1 ile 2000 karakter arasında olmalı");
+        text(input.body(), MAX_BODY, tr("Cevap 1 ile 2000 karakter arasında olmalı"));
         var target = visible(me, question.toString());
-        if (target.author() == null) throw new Refusal(HttpStatus.CONFLICT, "deleted", "Soruyu soran üye ayrıldığı için yeni cevap yazılamaz");
+        if (target.author() == null) throw new Refusal(HttpStatus.CONFLICT, "deleted", tr("Soruyu soran üye ayrıldığı için yeni cevap yazılamaz"));
         save(me, target.space(), id, "answer", question.toString(), new NewPost(null, null, input.body(), input.notUrgent()), ANSWERS_AN_HOUR, Duration.ofHours(1));
     }
 
@@ -93,8 +95,8 @@ class Posts {
     }
 
     void say(Member me, Space space, UUID id, NewPost input) {
-        text(input.body(), MAX_MESSAGE, "İleti 1 ile 500 karakter arasında olmalı");
-        if (!moderation.onDuty()) throw new Refusal(HttpStatus.CONFLICT, "chat-closed", "Sohbet, bir denetçi nöbetteyken yazmaya açılır");
+        text(input.body(), MAX_MESSAGE, tr("İleti 1 ile 500 karakter arasında olmalı"));
+        if (!moderation.onDuty()) throw new Refusal(HttpStatus.CONFLICT, "chat-closed", tr("Sohbet, bir denetçi nöbetteyken yazmaya açılır"));
         save(me, space, id, "message", null, new NewPost(null, null, input.body(), input.notUrgent()), MESSAGES_A_MINUTE, Duration.ofMinutes(1));
     }
 
@@ -129,7 +131,7 @@ class Posts {
         if (db.sql("SELECT COUNT(*) FROM post WHERE id = :id AND author_id = :me").param("id", id.toString()).param("me", me.id()).query(Integer.class).single() > 0) return;
         var recent = db.sql("SELECT COUNT(*) FROM post WHERE author_id = :me AND kind = :kind AND created_at > :since").param("me", me.id()).param("kind", kind)
                 .param("since", now.minus(window).toEpochMilli()).query(Integer.class).single();
-        if (recent >= limit) throw new Refusal(HttpStatus.TOO_MANY_REQUESTS, "too-many", "Kısa sürede çok yazdınız. Biraz sonra yeniden deneyin");
+        if (recent >= limit) throw new Refusal(HttpStatus.TOO_MANY_REQUESTS, "too-many", tr("Kısa sürede çok yazdınız. Biraz sonra yeniden deneyin"));
         var text = join(input.title(), input.body());
         var marks = rules.check(text, space, input.notUrgent());
         var added = db.sql("INSERT INTO post (id, kind, space, question_id, author_id, topic, title, body, created_at, urgent, dose) "
@@ -137,7 +139,7 @@ class Posts {
                 .param("id", id.toString()).param("kind", kind).param("space", space.name()).param("question", question).param("me", me.id()).param("topic", input.topic())
                 .param("title", input.title() == null ? null : input.title().strip()).param("body", input.body().strip()).param("now", now.toEpochMilli())
                 .param("urgent", marks.urgent() ? 1 : 0).param("dose", marks.dose() ? 1 : 0).update();
-        if (added == 0) throw new Refusal(HttpStatus.CONFLICT, "id-taken", "Yazı gönderilemedi. Yeniden deneyin");
+        if (added == 0) throw new Refusal(HttpStatus.CONFLICT, "id-taken", tr("Yazı gönderilemedi. Yeniden deneyin"));
         if (marks.urgent()) moderation.flagUrgent(id.toString(), me.id(), space, text);
     }
 

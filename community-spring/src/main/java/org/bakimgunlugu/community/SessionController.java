@@ -1,5 +1,7 @@
 package org.bakimgunlugu.community;
 
+import static org.bakimgunlugu.community.Texts.tr;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -88,7 +90,7 @@ class SessionController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void join(@RequestBody Members.NewMember input, HttpServletRequest request, HttpServletResponse response) {
         var session = request.getSession();
-        if (session.getAttribute(TOO_YOUNG) != null) throw Refusal.forbidden(TOO_YOUNG, "Topluluk 15 yaşından küçüklere açık değildir. Anne veya babanız kendi adına katılabilir");
+        if (session.getAttribute(TOO_YOUNG) != null) throw Refusal.forbidden(TOO_YOUNG, tr("Topluluk 15 yaşından küçüklere açık değildir. Anne veya babanız kendi adına katılabilir"));
         if (input.born() != null && Members.tooYoung(input.born(), members.today())) session.setAttribute(TOO_YOUNG, true);
         start(members.join(input), request, response);
     }

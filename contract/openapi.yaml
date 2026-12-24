@@ -383,6 +383,7 @@ paths:
                   accountExists: { type: boolean, description: "false ise önce /account ile şifre belirlenir" }
                   signedIn: { type: boolean, description: Örnek kipte her zaman true }
                   me: { $ref: "#/components/schemas/Me" }
+                  communityUrl: { type: string, description: Ayrı topluluk sayfasının adresi; topluluk kapalıysa yoktur }
     post:
       summary: Şifreyle oturum açar (yalnız kişisel kip)
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [password], properties: { name: { type: string, description: Davetle katılan kişinin adı; boşsa günlük sahibi }, password: { type: string } } } } } }

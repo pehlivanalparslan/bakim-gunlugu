@@ -1,0 +1,17 @@
+main.community { max-width: 44rem; padding-bottom: 3rem; }
+.ask-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem; align-items: end; } .ask-row .primary { min-height: 3.25rem; }
+.back { justify-self: start; padding-left: .625rem; }
+.questions .care-row { padding: .625rem 1rem; min-height: 4.125rem; } .questions .care-row:hover { background: var(--accent-soft); }
+.meeting { display: grid; gap: .75rem; } .meeting h3 { font-size: 1.0625rem; font-weight: 600; }
+.posts { display: grid; gap: 1rem; } .posts > li + li { border-top: 1px solid var(--line); padding-top: 1rem; }
+.post { display: grid; gap: .5rem; } .post-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .75rem; }
+.post-top .tag, .care-row .tag { margin-left: .5rem; }
+.written { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+.note { padding: .5rem .75rem; }
+.post-actions { display: flex; flex-wrap: wrap; gap: .25rem; } .post-actions > button { border: 0; padding: .25rem .75rem; margin-left: -.25rem; background: none; color: var(--accent); font-size: .9375rem; }
+.chat { max-height: 42dvh; overflow-y: auto; overscroll-behavior: contain; } .chat .mine { border-left: 4px solid var(--accent); padding-left: .75rem; }
+.emergency-help { padding: 0 1rem; background: var(--notice-background); color: var(--notice-text); } .emergency-help summary { justify-content: space-between; min-height: 3rem; padding: .5rem 0; font-weight: 600; } .emergency-help[open] { padding-bottom: 1rem; }
+.emergency-help summary:hover { background: none; } .emergency-help ul { list-style: disc; padding-left: 1.125rem; display: grid; gap: .375rem; }
+.call { display: grid; place-items: center; min-height: 3.5rem; margin-top: .75rem; border-radius: 1.125rem; background: var(--range-very-low); color: var(--background); font-size: 1.0625rem; font-weight: 600; text-decoration: none; }
+.urgent-item { border-left: 6px solid var(--range-low); }
+.community .advice li { border: 0; padding: 0; } .community .advice ul { list-style: disc; padding-left: 1.125rem; }
