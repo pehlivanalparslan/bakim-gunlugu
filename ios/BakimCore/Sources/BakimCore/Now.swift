@@ -131,10 +131,15 @@ public final class NowModel {
         } catch let error as DiaryError {
             return error.message
         } catch { return "Kaydedildiği doğrulanamadı. Yeniden deneyin." }
+        use(next)
+        return nil
+    }
+
+    /// Kayıtlardan çıkan değerler uygulanınca eski hesap kalkar.
+    public func use(_ next: DoseSettings) {
         settings = next
         settingsKnown = true
         refresh()
-        return nil
     }
 
     public func stop() { task?.cancel() }
@@ -200,9 +205,15 @@ public struct DoseSettingsDraft: Equatable, Sendable {
     public var step: Double?
     public var automatic: Bool?
 
-    public init(_ saved: DoseSettings?) {
+    /// `estimated`: ayar yokken kayıtlardan çıkan değerler; kaydedilmeden kullanılmaz.
+    public init(_ saved: DoseSettings?, estimated: [DoseEstimate.Draft]? = nil) {
         guard let saved else {
-            periods = [Period(from: "00:00")]
+            periods = estimated?.map {
+                var period = Period(from: $0.from)
+                period.grams = $0.gramsPerUnit.map(formatNumber) ?? ""
+                period.factor = $0.mgDlPerUnit.map(formatNumber) ?? ""
+                return period
+            } ?? [Period(from: "00:00")]
             return
         }
         periods = saved.periods.map {

@@ -12,6 +12,9 @@ extension Diary {
     func saveTarget(_ target: Target) async throws { throw unexpected }
     func doseSettings() async throws -> DoseSettings? { throw unexpected }
     func saveDoseSettings(_ settings: DoseSettings) async throws { throw unexpected }
+    func doseEstimate() async throws -> DoseEstimate { throw unexpected }
+    func applyEstimate(_ changes: DoseChanges) async throws -> DoseSettings { throw unexpected }
+    func restoreRatios() async throws -> DoseSettings { throw unexpected }
     func now(_ question: NowQuestion) async throws -> NowAdvice { throw unexpected }
     func care() async throws -> CareView { throw unexpected }
     func saveCare(id: String, _ record: CareRecord) async throws { throw unexpected }

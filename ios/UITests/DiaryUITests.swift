@@ -357,6 +357,13 @@ final class DiaryUITests: XCTestCase {
         app.buttons["Hesapla"].tap()
         waitFor("Öğün: 60 g ÷ 10 = 6 ünite")
         screenshot("doz")
+        let estimate = app.buttons["K/İ ve İDF'yi kayıtlardan hesapla"]
+        raiseAboveSubmit(estimate)
+        estimate.tap()
+        // Birkaç kayıttan oran çıkmaz; nedeni yazılır.
+        waitFor("Henüz hesaplanamayanlar")
+        screenshot("oranlar")
+        app.buttons["Geri"].tap()
         app.buttons["Kapat"].tap()
         waitFor("Kişisel günlük, saat")
         disconnect()

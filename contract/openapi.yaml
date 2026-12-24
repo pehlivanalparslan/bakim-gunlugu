@@ -285,6 +285,42 @@ paths:
       responses:
         "204": { description: Kaydedildi }
         "400": { description: Eksik veya sınır dışında }
+  /api/v1/dose-estimate:
+    get:
+      summary: Karbonhidrat oranı (K/İ) ve düzeltme faktörünün (İDF) son 30 günün kayıtlarından tahmini
+      description: Hiçbir ayarı değiştirmez. Güvenle hesaplanamayan satırda value yoktur, nedeni text içindedir. Klinik olarak doğrulanmamıştır.
+      responses:
+        "200": { description: Tahmin, content: { application/json: { schema: { $ref: "#/components/schemas/DoseEstimate" } } } }
+  /api/v1/dose-estimate/applied:
+    put:
+      summary: Kişinin seçtiği değerleri doz ayarlarına yazar; önceki oranlar saklanır
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [changes]
+              properties:
+                changes:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [id, from, to]
+                    properties:
+                      id: { type: string, description: Satırın id değeri }
+                      from: { type: number, description: Ekranda görülen current }
+                      to: { type: number, description: Ekranda görülen offer }
+      responses:
+        "200": { description: Yeni ayarlar, content: { application/json: { schema: { $ref: "#/components/schemas/DoseSettings" } } } }
+        "400": { description: Seçim yok }
+        "409": { description: Değer artık önerilmiyor; hiçbiri uygulanmaz }
+    delete:
+      summary: Oranları son değişiklikten öncekine döndürür
+      responses:
+        "200": { description: Yeni ayarlar, content: { application/json: { schema: { $ref: "#/components/schemas/DoseSettings" } } } }
+        "404": { description: Önceki değer yok }
   /api/v1/reports/{days}:
     get:
       summary: Bugün dahil son günlerin sensör raporu
@@ -873,7 +909,7 @@ components:
         goalPercent: { type: integer, minimum: 10, maximum: 100, description: Ölçülen sürenin aralıkta geçmesi istenen en az payı }
     DoseSettings:
       type: object
-      description: Varsayılan değer yoktur; hepsini kişi girer.
+      description: Varsayılan değer yoktur; kişi girer veya kayıtlardan çıkan değeri kendisi uygular.
       required: [periods, targetMgDl, actionHours, stepUnits, maxUnits, automatic]
       properties:
         periods:
@@ -893,6 +929,66 @@ components:
         stepUnits: { type: number, enum: [0.05, 0.1, 0.5, 1] }
         maxUnits: { type: number, minimum: 0.5, maximum: 50 }
         automatic: { type: boolean, description: İnsülini kendisi ayarlayan bir sistem kullanılıyor; doğruysa doz hesaplanmaz }
+    DoseEstimate:
+      type: object
+      required: [days, from, to, now, rows, skipped, notes]
+      properties:
+        days: { type: integer }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        now: { type: string, format: date-time }
+        blocked: { type: string, description: Doluysa hiçbir değer hesaplanmamıştır; nedeni }
+        rows:
+          type: array
+          items:
+            type: object
+            required: [id, kind, title, unit, text, records]
+            properties:
+              id: { type: string, description: "Örneğin carbs-06:00 veya correction-all" }
+              kind: { type: string, enum: [carbs, correction] }
+              title: { type: string }
+              unit: { type: string }
+              current: { type: number, description: Kişinin ayarı }
+              value: { type: number, description: Kayıtların gösterdiği değer }
+              offer: { type: number, description: "Bir seferde uygulanabilecek değer, en çok %10 fark; yalnız ayardan farklıysa vardır" }
+              text: { type: string }
+              records:
+                type: array
+                description: Değerin dayandığı kayıtlar, yeniden eskiye
+                items:
+                  type: object
+                  required: [id, at, units, startMgDl, endMgDl]
+                  properties:
+                    id: { type: string }
+                    at: { type: string, format: date-time }
+                    name: { type: string }
+                    carbsG: { type: number }
+                    units: { type: number }
+                    startMgDl: { type: integer }
+                    endMgDl: { type: integer, description: 4 saat sonraki şeker }
+                    value: { type: number, description: Yalnız bu kayıttan çıkan değer }
+        skipped:
+          type: array
+          description: Kullanılmayan kayıtların nedenleri
+          items: { type: object, required: [text, count], properties: { text: { type: string }, count: { type: integer } } }
+        notes: { type: array, items: { type: string } }
+        draft:
+          type: array
+          description: Yalnız ayar girilmemişken; formu dolduracak değerler, hesaplanamayan boştur
+          items:
+            type: object
+            required: [from]
+            properties:
+              from: { type: string }
+              gramsPerUnit: { type: number }
+              mgDlPerUnit: { type: number }
+        previous:
+          type: object
+          description: Son değişiklikten önceki oranlar
+          required: [at, periods]
+          properties:
+            at: { type: string, format: date-time }
+            periods: { $ref: "#/components/schemas/DoseSettings/properties/periods" }
     NowQuestion:
       type: object
       properties:
