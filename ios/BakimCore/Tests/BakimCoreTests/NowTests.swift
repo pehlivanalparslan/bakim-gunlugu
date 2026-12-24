@@ -32,7 +32,7 @@ private actor Asked {
 
 private struct AdviceDiary: Diary {
     let asked: Asked
-    func signIn(password: String) async throws {}
+    func signIn(name: String?, password: String) async throws {}
     func signOut() async throws {}
     func day(_ day: String) async throws -> DayView { throw DiaryError("Beklenmeyen çağrı") }
     func saveEntry(id: String, _ entry: Entry) async throws {}

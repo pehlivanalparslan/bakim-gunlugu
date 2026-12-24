@@ -9,7 +9,12 @@ import Security
 
 /// Günlük sunucusu. Hatalar DiaryError'a çevrilir.
 public protocol Diary: Sendable {
-    func signIn(password: String) async throws
+    /// `name` yoksa günlük sahibi girer.
+    func signIn(name: String?, password: String) async throws
+    /// Davet edilen kişi şifresini kendisi belirler. Kişinin girişte kullanacağı adını döndürür.
+    func join(invite: String, password: String) async throws -> String
+    /// Giriş yapan kişi ve izinleri. Örnek kipte ve eski sunucuda nil: kısıtlama yoktur.
+    func me() async throws -> Me?
     func signOut() async throws
     func day(_ day: String) async throws -> DayView
     func saveEntry(id: String, _ entry: Entry) async throws
@@ -34,6 +39,19 @@ public protocol Diary: Sendable {
     func deleteCare(id: String) async throws
     func saveCard(_ card: CareCard) async throws
     func checkExercise(_ check: ExerciseCheck) async throws -> CareAdvice
+    func tasks() async throws -> TasksView
+    func createTask(id: String, _ task: TaskInput) async throws
+    func readTask(id: String) async throws
+    /// `request` aynı işlemin yeniden denenmesinde değişmez.
+    func act(task: String, request: String, _ action: TaskAction) async throws
+    func members() async throws -> MembersView
+    /// Sunucuda kayıt oluşturmaz.
+    func previewMember(_ input: MemberInput) async throws -> SharePreview
+    func saveMember(id: String, _ input: MemberInput) async throws
+    func inviteMember(id: String) async throws -> Invite
+    func withdrawMember(id: String) async throws
+    func nameOwner(_ name: String) async throws
+    func accessHistory() async throws -> AccessHistory
 }
 
 public struct DiaryError: Error, Equatable {
@@ -54,6 +72,8 @@ public struct DiaryLogin: Codable, Equatable, Sendable {
     public let address: String
     public let code: String
     public var password: String?
+    /// Yoksa günlük sahibidir; ayrı hesaplardan önce saklanan bağlantıda da yoktur.
+    public var name: String?
 
     /// Adres veya kod geçerli değilse DiaryError fırlatır. Bağlantı her zaman HTTPS'tir.
     public init(address: String, code: String, password: String?) throws {
@@ -81,7 +101,8 @@ public struct DiaryLogin: Codable, Equatable, Sendable {
 /// `code` varsa bağlantı yalnız sertifikası bu koda uyan sunucuyla kurulur; şifre ve kayıtlar başkasına gitmez.
 /// Kod yoksa örnek kiptir.
 public final class DiaryClient: Diary {
-    private struct Session: Decodable { let personal: Bool; let accountExists: Bool }
+    private struct Session: Decodable { let personal, accountExists: Bool; let signedIn: Bool?; let me: Me? }
+    private struct Credentials: Encodable { let password: String; let name: String? }
     private struct Problem: Decodable { let detail: String? }
 
     private let baseURL: URL
@@ -99,17 +120,38 @@ public final class DiaryClient: Diary {
 
     deinit { session.finishTasksAndInvalidate() }
 
-    public func signIn(password: String) async throws {
-        let reply = try await send("GET", ["session"])
-        guard reply.status == 200 else { throw failure(reply) }
-        let state: Session = try decode(reply.body)
+    /// İstek belirteci de bu ilk yanıtla gelir.
+    private func checkServer() async throws {
+        let state: Session = try await get(["session"])
         guard state.personal else { throw DiaryError("Bu sunucu kişisel günlük değil, örnek veri gösteriyor.") }
         guard state.accountExists else {
             throw DiaryError("Günlüğün şifresi henüz belirlenmemiş. Önce bilgisayardaki web ekranından şifre belirleyin.")
         }
-        let answer = try await send("POST", ["session"], body: JSONEncoder().encode(["password": password]))
-        if answer.status == 403 { throw DiaryError("Şifre yanlış.", .wrongPassword) }
+    }
+
+    public func signIn(name: String?, password: String) async throws {
+        try await checkServer()
+        let answer = try await send("POST", ["session"], body: JSONEncoder().encode(Credentials(password: password, name: name)))
+        if answer.status == 403 {
+            throw DiaryError(name == nil ? "Şifre yanlış." : "Ad veya şifre yanlış ya da erişiminiz sona erdi.", .wrongPassword)
+        }
         guard answer.status == 204 else { throw failure(answer) }
+    }
+
+    public func join(invite: String, password: String) async throws -> String {
+        try await checkServer()
+        let reply = try await send("POST", ["join"], body: JSONEncoder().encode(["code": invite, "password": password]),
+                                   offline: "Yanıt alınamadı. Katılmış olabilirsiniz; adınız ve yeni şifrenizle giriş yapmayı deneyin.")
+        if reply.status == 404 { throw DiaryError(Self.oldServer) }
+        guard (200..<300).contains(reply.status) else { throw failure(reply) }
+        guard let me = try await me() else { throw DiaryError(Self.unexpected) }
+        return me.name
+    }
+
+    public func me() async throws -> Me? {
+        let state: Session = try await get(["session"])
+        if state.personal, state.signedIn == false { throw DiaryError("Oturum kapandı. Yeniden giriş yapın.", .signedOut) }
+        return state.me
     }
 
     public func signOut() async throws {
@@ -140,6 +182,45 @@ public final class DiaryClient: Diary {
         let reply = try await send("POST", ["care", "exercise-check"], body: JSONEncoder().encode(check))
         guard reply.status == 200 else { throw failure(reply) }
         return try decode(reply.body)
+    }
+
+    // MARK: Bakım devri ve paylaşım
+
+    public func tasks() async throws -> TasksView { try await get(["tasks"]) }
+    public func createTask(id: String, _ task: TaskInput) async throws { try await put(["tasks", id], task) }
+    public func readTask(id: String) async throws { _ = try await ask("PUT", ["tasks", id, "read"], failed: Self.unexpected) }
+    public func act(task: String, request: String, _ action: TaskAction) async throws {
+        _ = try await ask("PUT", ["tasks", task, "actions", request], body: JSONEncoder().encode(action),
+                          failed: "Yanıt alınamadı; işlem kaydedilmiş olabilir. Yeniden basın, ikinci işlem oluşmaz.")
+    }
+
+    public func members() async throws -> MembersView { try await get(["members"]) }
+    public func previewMember(_ input: MemberInput) async throws -> SharePreview {
+        try decode(await ask("POST", ["members", "preview"], body: JSONEncoder().encode(input), failed: "Önizleme alınamadı. Yeniden deneyin."))
+    }
+    public func saveMember(id: String, _ input: MemberInput) async throws { try await put(["members", id], input) }
+    public func inviteMember(id: String) async throws -> Invite {
+        try decode(await ask("POST", ["members", id, "invite"], failed: "Kod alınamadı. Yeniden deneyin."))
+    }
+    public func withdrawMember(id: String) async throws {
+        _ = try await ask("DELETE", ["members", id], failed: "Bitirildiği doğrulanamadı, erişim sürüyor olabilir. Yeniden deneyin.")
+    }
+    public func nameOwner(_ name: String) async throws { try await put(["members", "owner"], ["name": name]) }
+    public func accessHistory() async throws -> AccessHistory { try await get(["members", "log"]) }
+
+    private func get<Value: Decodable>(_ path: [String]) async throws -> Value {
+        let reply = try await send("GET", path)
+        // Yeni sürüm telefonun eski sunucuya bağlanması.
+        if reply.status == 404 { throw DiaryError(Self.oldServer) }
+        guard reply.status == 200 else { throw failure(reply) }
+        return try decode(reply.body)
+    }
+
+    /// Hesap ve görev istekleri; yanıtın gövdesini döndürür.
+    private func ask(_ method: String, _ path: [String], body: Data? = nil, failed: String) async throws -> Data {
+        let reply = try await send(method, path, body: body, offline: failed)
+        guard (200..<300).contains(reply.status) else { throw failure(reply, failed) }
+        return reply.body
     }
 
     private func put(_ path: [String], _ value: some Encodable) async throws {
@@ -214,6 +295,7 @@ public final class DiaryClient: Diary {
         return try decode(reply.body)
     }
 
+    private static let oldServer = "Bilgisayardaki sunucu eski sürüm; bu bölüm için güncelleyin."
     private static let unexpected = "Sunucu beklenmeyen bir yanıt verdi."
     private static let offline = "Sunucuya ulaşılamadı. Bilgisayarda sunucunun çalıştığını, telefonun aynı ağa bağlı olduğunu ve telefonun Ayarlar bölümünde Bakım Günlüğü için Yerel Ağ izninin açık olduğunu kontrol edin."
     private static let wrongServer = "Güvenlik kodu bu adresteki sunucuyla uyuşmuyor. Şifreniz gönderilmedi. Adresi ve kodu bilgisayarda yazan ile karşılaştırın."

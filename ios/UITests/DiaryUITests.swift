@@ -45,7 +45,7 @@ final class DiaryUITests: XCTestCase {
     /// Küçük ekranda klavyenin üstündeki gönderme düğmesi alttaki öğeyi örter; öğe düğmenin üstüne kaydırılır.
     /// Kenar boşluğundan sürüklenir; yazı alanının üstünden sürüklenirse imleç kayabilir.
     private func raiseAboveSubmit(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        let submit = app.buttons.matching(NSPredicate(format: "label IN %@", ["Bağlan", "Giriş yap", "Kaydet", "Hesapla", "Ayarları kaydet", "Tahmini forma yaz"])).firstMatch
+        let submit = app.buttons.matching(NSPredicate(format: "label IN %@", ["Bağlan", "Giriş yap", "Kaydet", "Katıl", "Önizle", "Bildir", "Hesapla", "Ayarları kaydet", "Tahmini forma yaz"])).firstMatch
         for _ in 0..<12 where element.frame.maxY > submit.frame.minY - 16 {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.36))
                 .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.2)))
@@ -300,6 +300,60 @@ final class DiaryUITests: XCTestCase {
         screenshot("doz")
         app.buttons["Kapat"].tap()
         waitFor("Kişisel günlük, saat")
+        disconnect()
+    }
+
+    /// Sahip görevi üstlenip kısmi doz bildirir; davet ettiği okul görevlisi yalnız kendisine açılanı görür.
+    func testPaylasimVeBakimDevri() throws {
+        try connect()
+        app.buttons["Bakım"].tap()
+        tap(row(containing: "Kim ilgileniyor?"))
+        tap(app.buttons["Görev ekle"])
+        write("Öğle dozu", in: app.textFields["Ne yapılacak?"])
+        app.buttons["Kaydet"].tap()
+        waitFor("Görev eklendi.")
+        tap(row(containing: "Öğle dozu"))
+        tap(app.buttons["Ben ilgileniyorum"])
+        tap(app.buttons["Sonucu bildir"])
+        tapInForm("Kısmen")
+        waitFor("Bildirim insülin toplamını değiştirmez")
+        screenshot("gorev-bildir")
+        app.buttons["Bildir"].tap()
+        waitFor("Bildirildi.")
+        waitFor("insülin toplamına girmedi")
+        screenshot("gorev")
+        app.buttons["Kapat"].tap()
+
+        app.buttons["Günlük"].tap()
+        tap(row(containing: "Kişiler, izinler ve erişim geçmişi"))
+        tap(app.buttons["Kişi ekle"])
+        tap(app.buttons["Okul"])
+        write("Deneme Okulu", in: app.textFields["Ad (girişte kullanacak)"])
+        app.buttons["Önizle"].tap()
+        waitFor("Deneme Okulu ne görecek?")
+        screenshot("paylasim-onizleme")
+        app.buttons["Kaydet ve davet kodu al"].tap()
+        let shown = app.staticTexts["davet-kodu"]
+        XCTAssertTrue(shown.waitForExistence(timeout: 60), "Davet kodu görünmedi")
+        let invite = shown.label
+        app.buttons["Tamam"].tap()
+        waitFor("Davet bekliyor")
+        app.buttons["Kapat"].tap()
+
+        tap(app.buttons["Çıkış yap"])
+        tap(app.buttons["Davet kodum var"])
+        write(invite, in: app.textFields["Davet kodu"])
+        write("uzun deneme sifresi", in: app.secureTextFields["Yeni şifre (en az 12 karakter)"])
+        write("uzun deneme sifresi", in: app.secureTextFields["Yeni şifre, tekrar"])
+        screenshot("katil")
+        keepPassword()
+        app.buttons["Katıl"].tap()
+        waitFor("sizinle paylaşılmıyor")
+        reopen()
+        waitFor("Deneme Okulu olarak girdiniz")
+        screenshot("paylasim-kisitli")
+        XCTAssertFalse(app.buttons["Kayıt ekle"].exists)
+        XCTAssertFalse(app.buttons["Rapor"].exists)
         disconnect()
     }
 

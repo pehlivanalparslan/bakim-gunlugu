@@ -80,7 +80,7 @@ private actor Server {
 private struct FakeDiary: Diary {
     let server: Server
     let id = UUID()
-    func signIn(password: String) async throws { try await server.signIn(id, password) }
+    func signIn(name: String?, password: String) async throws { try await server.signIn(id, password) }
     func signOut() async throws { await server.signOut(id) }
     func day(_ day: String) async throws -> DayView { try await server.day(id, day) }
     func saveEntry(id entry: String, _ value: Entry) async throws { try await server.save(id, entry, value) }
@@ -122,7 +122,7 @@ private final class Phone {
 
     func start() async throws {
         let sample = FakeDiary(server: sampleServer)
-        try await sample.signIn(password: password)
+        try await sample.signIn(name: nil, password: password)
         model = DayModel(store: store, sample: sample, makeDiary: { [server] _ in FakeDiary(server: server) }, clock: { [unowned self] in clock })
         model.load("today")
         await model.task?.value

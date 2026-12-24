@@ -3,6 +3,7 @@ import SwiftUI
 
 struct DailyScreen: View {
     let model: DayModel
+    let sharing: SharingModel
     @State private var filter = Filter.all
     @State private var open: Item?
     /// Ayrıntı ekranı kapanınca düzeltme formu açılır; iki ekran üst üste açılamaz.
@@ -22,6 +23,8 @@ struct DailyScreen: View {
                 failed(message)
             case .loaded(let view):
                 day(view)
+            case .notShared:
+                notShared
             case .signedOut:
                 // Kayıt formu açıksa giriş orada istenir.
                 DiarySignIn(model: model)
@@ -41,11 +44,12 @@ struct DailyScreen: View {
             if let event = editing { model.edit(event) }
             editing = nil
         }) { item in
-            DetailSheet(item: item, view: model.view, setSeparate: { await model.setSeparate($0, $1) }) {
+            DetailSheet(item: item, view: model.view, write: model.may("write"), setSeparate: { await model.setSeparate($0, $1) }) {
                 editing = $0
                 open = nil
             }
         }
+        .sheet(isPresented: Binding { sharing.opened } set: { if !$0 { sharing.leave() } }) { SharingSheet(model: sharing) }
         .sheet(isPresented: $advising, onDismiss: { if !model.signedOut { model.retry() } }) { NowScreen(day: model) }
     }
 
@@ -63,6 +67,22 @@ struct DailyScreen: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 120)
+        }
+    }
+
+    private var notShared: some View {
+        Page {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Günlük").type(.title).accessibilityAddTraits(.isHeader)
+                Text("Şeker, insülin ve öğün kayıtları sizinle paylaşılmıyor.").type(.body)
+                if model.seesCare {
+                    Text("Size açılan bölümler Bakım sekmesindedir.").type(.secondary).foregroundStyle(Palette.textMuted)
+                }
+                connection
+                DisconnectButton(model: model)
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 20)
         }
     }
 
@@ -87,11 +107,14 @@ struct DailyScreen: View {
                     .card()
                     .accessibilityElement(children: .combine)
                 }
-                DayChart(view: view).card().id(view.day)
-                if view.day == view.today {
+                if let hidden = view.hiddenText {
+                    Text("Sizinle paylaşılmayanlar: \(hidden).").type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 8)
+                }
+                if view.shares("glucose") { DayChart(view: view).card().id(view.day) }
+                if view.day == view.today, model.may("dose") {
                     Button("Şimdi ne yapmalı?") { advising = true }.buttonStyle(SecondaryButtonStyle())
                 }
-                InsulinTotal(view: view) { open = $0 }.card()
+                if view.shares("insulin") { InsulinTotal(view: view) { open = $0 }.card() }
                 records(view).padding(.top, 16)
                 connection.padding(.top, 16)
             }
@@ -104,7 +127,17 @@ struct DailyScreen: View {
     private var connection: some View {
         if let login = model.login {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Bilgisayarınız: \(login.address)").type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 8)
+                VStack(alignment: .leading, spacing: 1) {
+                    if let me = model.me {
+                        Text(me.name + (me.until.map { " olarak girdiniz. Erişiminiz \(formatDateTime($0)) zamanına kadar." } ?? " (günlük sahibi) olarak girdiniz."))
+                    }
+                    Text("Bilgisayar: \(login.address)")
+                }
+                .type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 8)
+                .accessibilityElement(children: .combine)
+                if model.me != nil, model.may("sharing") {
+                    LinkCard(title: "Paylaşım", note: "Kişiler, izinler ve erişim geçmişi") { sharing.open() }
+                }
                 Button("Çıkış yap") { model.signOut() }.buttonStyle(SecondaryButtonStyle())
             }
         }
@@ -113,7 +146,9 @@ struct DailyScreen: View {
     private func header(_ view: DayView) -> some View {
         let title = dayTitle(view.day, today: view.today)
         return HStack(spacing: 8) {
-            SquareButton(symbol: "chevron.left", label: "Önceki gün") { model.load(addDays(view.day, -1)) }
+            if model.may("history") {
+                SquareButton(symbol: "chevron.left", label: "Önceki gün") { model.load(addDays(view.day, -1)) }
+            }
             VStack(spacing: 0) {
                 Text(title).type(.title)
                 Text(formatDay(view.day)).type(.secondary).foregroundStyle(Palette.textMuted)
@@ -123,11 +158,13 @@ struct DailyScreen: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(title), \(formatDay(view.day))")
             .accessibilityAddTraits(.isHeader)
-            SquareButton(symbol: "chevron.right", label: "Sonraki gün") {
-                let next = addDays(view.day, 1)
-                model.load(next == view.today ? "today" : next)
+            if model.may("history") {
+                SquareButton(symbol: "chevron.right", label: "Sonraki gün") {
+                    let next = addDays(view.day, 1)
+                    model.load(next == view.today ? "today" : next)
+                }
+                .disabled(view.day == view.today)
             }
-            .disabled(view.day == view.today)
         }
         .padding(.horizontal, 8)
     }
@@ -137,11 +174,12 @@ struct DailyScreen: View {
         return VStack(alignment: .leading, spacing: 12) {
             Text("Kayıtlar").type(.title).accessibilityAddTraits(.isHeader).padding(.horizontal, 8)
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { chips }
-                VStack(spacing: 8) { chips }
+                HStack(spacing: 8) { chips(view) }
+                VStack(spacing: 8) { chips(view) }
             }
             if folded.items.isEmpty && folded.sensor.isEmpty && folded.basal.isEmpty {
-                Text("Bu gün ve filtre için kayıt yok. Kayıt olmaması, insülin verilmediği veya öğün yenmediği anlamına gelmez.")
+                Text("Bu gün ve filtre için kayıt yok. " + (view.shares("insulin") && view.shares("meals")
+                    ? "Kayıt olmaması, insülin verilmediği veya öğün yenmediği anlamına gelmez." : "Paylaşılmayan kayıtlar burada görünmez."))
                     .type(.body).card()
             } else {
                 VStack(spacing: 0) {
@@ -158,8 +196,8 @@ struct DailyScreen: View {
         }
     }
 
-    private var chips: some View {
-        ForEach(Filter.allCases, id: \.self) { option in
+    private func chips(_ view: DayView) -> some View {
+        ForEach(Filter.allCases.filter { $0.shown(in: view) }, id: \.self) { option in
             let on = option == filter
             Button { filter = option } label: {
                 Text(option.rawValue)
@@ -240,8 +278,10 @@ private struct DayChart: View {
             }
         }
         let last = points.max { $0.time < $1.time }
+        // Paylaşılmayan türün boş şeridi "kayıt yok" gibi okunmasın.
+        let lanes = view.shares("meals") && view.shares("insulin") ? view.events.compactMap(lane) : nil
         GlucoseChart(title: "Şeker", idle: last.map { "Son \(formatClock($0.time, timeZone: Self.turkey)) · \($0.text)" } ?? "",
-                     points: points, lanes: view.events.compactMap(lane), marksLatest: isToday,
+                     points: points, lanes: lanes, marksLatest: isToday,
                      start: start, end: isToday ? date(view.now) : start.addingTimeInterval(86_400), zone: Self.turkey)
     }
 

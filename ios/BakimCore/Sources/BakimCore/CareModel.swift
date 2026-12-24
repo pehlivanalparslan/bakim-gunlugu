@@ -29,8 +29,9 @@ public final class CareModel {
         self.clock = clock
     }
 
-    /// Bağlanılan günlüğün adresi; örnek kipte nil. Yeniden girişte aynı kalır.
-    public var address: String? { day.login?.address }
+    /// Bağlanılan günlük ve kişi; örnek kipte nil. Yeniden girişte aynı kalır.
+    public var address: String? { day.who }
+    public var write: Bool { day.may("write") }
     /// Başka bağlantıdan (örnek veya kişisel) okunan veri gösterilmez.
     public var view: CareView? { loaded.flatMap { $0.address == address ? $0.view : nil } }
     /// Oturum kapansa da yazılanlar durur; bağlantı değişirse kişisel kayıt örnek sunucuya gitmesin diye form kapanır.
@@ -39,6 +40,7 @@ public final class CareModel {
     public var now: Date { day.personal ? clock() : view.map { date($0.now) } ?? clock() }
 
     public func load() async {
+        guard day.may("care") || day.may("card") else { return }
         let source = address
         do {
             let view = try await day.request { try await $0.care() }

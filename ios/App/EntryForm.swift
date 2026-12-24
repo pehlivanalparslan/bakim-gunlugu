@@ -36,7 +36,7 @@ struct EntryForm: View {
                         Notice { WarningText("Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.") }
                     }
                     if !draft.editing {
-                        Segments(label: "Eklenecek kayıt", options: EntryType.allCases.map { ($0, $0.label) }, selection: binding(\.type))
+                        Segments(label: "Eklenecek kayıt", options: model.entryTypes.map { ($0, $0.label) }, selection: binding(\.type))
                     }
                     fields
                     moment

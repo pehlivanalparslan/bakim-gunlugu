@@ -91,7 +91,7 @@ public final class NowModel {
     private var answeredAt = ContinuousClock.now
     private var calculating = false
     private(set) var task: Task<Void, Never>?
-    private let day: DayModel
+    public let day: DayModel
 
     public init(day: DayModel) { self.day = day }
 

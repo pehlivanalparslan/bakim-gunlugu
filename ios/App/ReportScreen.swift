@@ -31,7 +31,7 @@ struct ReportScreen: View {
         ZStack {
             if model.signedOut { DiarySignIn(model: model) } else { page }
         }
-        .task(id: LoadKey(days: days, attempt: attempt, diary: model.login?.address, signedOut: model.signedOut,
+        .task(id: LoadKey(days: days, attempt: attempt, diary: model.who, signedOut: model.signedOut,
                           visible: visible && scenePhase == .active)) {
             guard visible, scenePhase == .active, !model.signedOut else { return }
             let period = days
@@ -43,7 +43,7 @@ struct ReportScreen: View {
             }
         }
         // Bağlantı değişince başka günlüğün raporu görünmez.
-        .onChange(of: model.login?.address) { loaded = nil }
+        .onChange(of: model.who) { loaded = nil }
     }
 
     private var page: some View {
@@ -236,7 +236,7 @@ private struct TargetForm: View {
             }
             .disabled(busy)
             .padding(.top, 8)
-        } else {
+        } else if model.may("settings") {
             Button("Hedefi değiştir") {
                 (low, high, goal) = (String(target.lowMgDl), String(target.highMgDl), String(target.goalPercent))
                 error = nil

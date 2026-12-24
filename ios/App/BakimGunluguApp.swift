@@ -53,6 +53,8 @@ private struct RootView: View {
     @State private var live: LiveModel
     @State private var day: DayModel
     @State private var care: CareModel
+    @State private var tasks: TaskModel
+    @State private var sharing: SharingModel
     @State private var export: DiaryExport
     @State private var tab: Tab
     @Environment(\.scenePhase) private var scenePhase
@@ -68,6 +70,8 @@ private struct RootView: View {
         _day = State(initialValue: diary)
         _export = State(initialValue: DiaryExport(diary: diary))
         _care = State(initialValue: CareModel(day: diary))
+        _tasks = State(initialValue: TaskModel(day: diary))
+        _sharing = State(initialValue: SharingModel(day: diary))
         _tab = State(initialValue: model.signedIn ? .live : .daily)
     }
 
@@ -76,16 +80,18 @@ private struct RootView: View {
             // Sistemin sekme çubuğu ortada "+" düğmesine izin vermez; yerini TabBar alır.
             TabView(selection: $tab) {
                 LiveScreen(model: live, day: day, export: export).toolbar(.hidden, for: .tabBar).tag(Tab.live)
-                DailyScreen(model: day).toolbar(.hidden, for: .tabBar).tag(Tab.daily)
+                DailyScreen(model: day, sharing: sharing).toolbar(.hidden, for: .tabBar).tag(Tab.daily)
                 ReportScreen(model: day, visible: tab == .report).toolbar(.hidden, for: .tabBar).tag(Tab.report)
-                CareScreen(model: care).toolbar(.hidden, for: .tabBar).tag(Tab.care)
+                CareScreen(model: care, tasks: tasks).toolbar(.hidden, for: .tabBar).tag(Tab.care)
             }
-            TabBar(tab: $tab, add: add)
+            TabBar(tab: $tab, shown: shown, add: day.entryTypes.isEmpty ? nil : add)
         }
         .ignoresSafeArea(.keyboard)
         .background(Palette.background)
         .tint(Palette.accent)
         .task { day.load("today") }
+        // İzin daraldıysa kişi göremediği sekmede kalmaz.
+        .onChange(of: shown) { if !shown.contains(tab) { tab = .daily } }
         .task(id: exportKey(live.readings.last?.time)) {
             guard scenePhase == .active, let source = live.client, let login = live.login else { return }
             await export.sendGlucose(live.readings, from: source, login, live.export) { live.updateExport(login, $0) }
@@ -107,18 +113,22 @@ private struct RootView: View {
         }
     }
 
+    /// Kişiyle paylaşılan sekmeler.
+    private var shown: [Tab] { [.live, .daily] + (day.seesReport ? [.report] : []) + (day.seesCare ? [.care] : []) }
+
     /// Yeni veri gelince, kaydetme açılınca, günlüğe girilince veya uygulama öne gelince aktarım yeniden başlar.
     private struct ExportKey: Equatable {
         let data: Date?
         let connection: Int
         let on: Bool
         let diary: DiaryLogin?
+        let me: Me?
         let signedOut: Bool
         let active: Bool
     }
 
     private func exportKey(_ data: Date?) -> ExportKey {
-        ExportKey(data: data, connection: live.connection, on: live.export.on, diary: day.login, signedOut: day.signedOut,
+        ExportKey(data: data, connection: live.connection, on: live.export.on, diary: day.login, me: day.me, signedOut: day.signedOut,
                   active: scenePhase == .active)
     }
 
@@ -130,23 +140,27 @@ private struct RootView: View {
 
 private struct TabBar: View {
     @Binding var tab: RootView.Tab
-    let add: () -> Void
+    let shown: [RootView.Tab]
+    /// Kayıt ekleyemeyen kişide nil; düğme görünmez.
+    let add: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 0) {
             item(.live, "Canlı", "waveform.path.ecg")
             item(.daily, "Günlük", "list.bullet.rectangle.portrait")
-            Button(action: add) {
-                Image(systemName: "plus")
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(Palette.onAccent)
-                    .frame(width: 58, height: 58)
-                    .background(Palette.accent, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            if let add {
+                Button(action: add) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(Palette.onAccent)
+                        .frame(width: 58, height: 58)
+                        .background(Palette.accent, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Kayıt ekle")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Kayıt ekle")
-            item(.report, "Rapor", "chart.bar")
-            item(.care, "Bakım", "cross.case")
+            if shown.contains(.report) { item(.report, "Rapor", "chart.bar") }
+            if shown.contains(.care) { item(.care, "Bakım", "cross.case") }
         }
         .frame(maxWidth: 640)
         .padding(.horizontal, 20)
