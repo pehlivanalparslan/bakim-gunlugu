@@ -18,6 +18,7 @@ import org.bakimgunlugu.core.DiaryProblem
 import org.bakimgunlugu.core.ExerciseCheck
 import org.bakimgunlugu.core.SavedSource
 import org.bakimgunlugu.core.parseCare
+import org.bakimgunlugu.core.parseHealth
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -31,7 +32,7 @@ import org.robolectric.annotation.GraphicsMode
 private val sampleCare = parseCare(File("../../contract/expected/care.json").readText())
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "w400dp-h4600dp-xhdpi")
+@Config(sdk = [36], qualifiers = "w400dp-h6400dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CareScreenTest {
     @get:Rule val compose = createComposeRule()
@@ -46,6 +47,7 @@ class CareScreenTest {
     private open inner class Fake : FakeDiary() {
         override fun day(day: String) = expected("2026-12-23")
         override fun care(): CareView { problem?.let { throw it }; return view }
+        override fun health() = parseHealth(File("../../contract/expected/health.json").readText())
         override fun saveCare(id: String, record: CareRecord) { problem?.let { throw it }; saved[id] = record }
         override fun deleteCare(id: String) { saved -= id }
         override fun saveCard(card: CareCard) { cards += card }
@@ -84,7 +86,7 @@ class CareScreenTest {
     }
 
     @Test fun `bakım bölümünü gösterir`() = overview("bakim.png")
-    @Test @Config(qualifiers = "w400dp-h4600dp-night-xhdpi") fun `bakım bölümünü koyu temada gösterir`() = overview("bakim-koyu.png")
+    @Test @Config(qualifiers = "w400dp-h6400dp-night-xhdpi") fun `bakım bölümünü koyu temada gösterir`() = overview("bakim-koyu.png")
 
     @Test fun `set değişimini kaydeder`() {
         start()

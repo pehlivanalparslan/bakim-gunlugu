@@ -1,0 +1,163 @@
+package org.bakimgunlugu.core
+
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.util.UUID
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** Tıbbi belgeler ve sağlık verileri. Kimlikleri telefon üretir; yinelenen gönderim ikinci kayıt oluşturmaz. */
+interface HealthDiary {
+    fun health(): HealthView
+    fun saveDocument(id: String, document: DocumentInput)
+    /** Dosyalarıyla birlikte siler. */
+    fun deleteDocument(id: String)
+    /** Belge önce kaydedilmiş olmalıdır. */
+    fun saveFile(document: String, id: String, type: String, bytes: ByteArray)
+    fun file(document: String, id: String): ByteArray
+    fun deleteFile(document: String, id: String)
+    fun saveMeasure(id: String, measure: MeasureInput)
+    fun deleteMeasure(id: String)
+    fun importHealth(data: HealthImport)
+    fun deleteImported(source: String)
+}
+
+/** contract/openapi.yaml, HealthView. Tür adları, birimler ve süre kuralları sunucudadır. */
+@Serializable
+data class HealthView(
+    val today: String, val documentTypes: List<DocumentType>, val measureTypes: List<MeasureType>,
+    val documents: List<HealthDocument>, val series: List<Series>, val sources: List<String>,
+)
+
+@Serializable data class DocumentType(val code: String, val name: String, val hint: String? = null)
+@Serializable data class MeasureType(val code: String, val name: String, val unit: String, val group: String, val decimals: Int, val min: Double, val max: Double)
+@Serializable data class StoredFile(val id: String, val type: String)
+@Serializable data class HealthDocument(
+    val id: String, val type: String, val title: String, val issued: String? = null, val validUntil: String? = null, val institution: String? = null,
+    val notes: String? = null, val files: List<StoredFile>, val status: String, val daysLeft: Int? = null, val editable: Boolean? = null,
+)
+@Serializable data class Measure(
+    val id: String, val type: String, val day: String, val value: Double, val value2: Double? = null, val name: String? = null, val unit: String? = null,
+    val low: Double? = null, val high: Double? = null, val source: String? = null, val editable: Boolean? = null,
+)
+/** [values] en yeniden eskiye sıralıdır ve boş olamaz. */
+@Serializable data class Series(
+    val type: String, val name: String, val unit: String, val group: String, val average7: Double? = null, val range: String? = null, val values: List<Measure>,
+)
+
+@Serializable data class DocumentInput(val type: String, val title: String? = null, val issued: String? = null, val validUntil: String? = null, val institution: String? = null, val notes: String? = null)
+@Serializable data class MeasureInput(
+    val type: String, val day: String, val value: Double, val value2: Double? = null, val name: String? = null, val unit: String? = null,
+    val low: Double? = null, val high: Double? = null,
+)
+@Serializable data class DailyValue(val type: String, val day: String, val value: Double, val value2: Double? = null)
+@Serializable data class HealthImport(val source: String, val measures: List<DailyValue>)
+
+private val json = Json { ignoreUnknownKeys = true }
+fun parseHealth(text: String): HealthView = json.decodeFromString(HealthView.serializer(), text)
+
+const val PDF = "application/pdf"
+const val JPEG = "image/jpeg"
+const val MAX_FILES = 10
+const val MAX_FILE_BYTES = 15_000_000
+/** Gönderilmeyi bekleyen dosyalar bellekte durur. */
+private const val MAX_WAITING_BYTES = 40_000_000
+
+val measureGroups = linkedMapOf("growth" to "Büyüme", "vital" to "Tansiyon ve nabız", "lab" to "Tahliller", "daily" to "Günlük yaşam")
+val rangeText = mapOf("below" to "Rapordaki aralığın altında", "inside" to "Rapordaki aralıkta", "above" to "Rapordaki aralığın üstünde")
+
+fun validityText(document: HealthDocument): String? = when (document.status) {
+    "expired" -> "Süresi doldu"
+    "soon" -> if (document.daysLeft == 0) "Bugün doluyor" else "${document.daysLeft} gün kaldı"
+    "replaced" -> "Yenisi var"
+    "ok" -> "Geçerli"
+    else -> null
+}
+
+fun amountText(measure: Measure, unit: String): String {
+    val value = formatNumber(measure.value) + measure.value2?.let { "/${formatNumber(it)}" }.orEmpty()
+    return if (unit == "%") "%$value" else "$value $unit"
+}
+
+fun seriesText(series: Series): String {
+    val day = formatFieldDate(series.values[0].day)
+    series.average7?.let { return "$day\n7 günlük ortalama ${formatNumber(it)} ${series.unit}" }
+    return series.values.getOrNull(1)?.let { "$day\nönceki ${amountText(it, series.unit)} (${formatFieldDate(it.day)})" } ?: day
+}
+
+fun limitsText(measure: Measure): String? = when {
+    measure.low != null && measure.high != null -> "Rapordaki aralık ${formatNumber(measure.low)}–${formatNumber(measure.high)}"
+    measure.low != null -> "Rapordaki aralık en az ${formatNumber(measure.low)}"
+    measure.high != null -> "Rapordaki aralık en çok ${formatNumber(measure.high)}"
+    else -> null
+}
+
+/** Eklenmeyi bekleyen dosya. */
+class NewFile(val name: String, val type: String, val bytes: ByteArray, val id: String = UUID.randomUUID().toString())
+
+data class DocumentDraft(
+    val id: String, val editing: Boolean, val type: String, val title: String = "", val issued: String? = null, val validUntil: String? = null,
+    val institution: String = "", val notes: String = "", val stored: List<StoredFile> = emptyList(), val added: List<NewFile> = emptyList(),
+) {
+    fun toInput(): DocumentInput {
+        if (issued != null && validUntil != null && validUntil < issued) throw InvalidEntry("Bitiş tarihi belge tarihinden önce olamaz.")
+        return DocumentInput(type, title.orNull(), issued, validUntil, institution.orNull(), notes.orNull())
+    }
+
+    fun with(files: List<NewFile>): DocumentDraft {
+        if (stored.size + added.size + files.size > MAX_FILES) throw InvalidEntry("Bir belgeye en çok $MAX_FILES dosya eklenebilir.")
+        files.firstOrNull { it.bytes.size > MAX_FILE_BYTES }?.let { throw InvalidEntry("${it.name} 15 MB'tan büyük.") }
+        if ((added + files).sumOf { it.bytes.size } > MAX_WAITING_BYTES) throw InvalidEntry("Dosyalar bir seferde gönderilemeyecek kadar büyük. Önce ekledikleriniz ile kaydedin, sonra kalanını ekleyin.")
+        return copy(added = added + files)
+    }
+
+    /** [file] sunucuya ulaştı. */
+    fun uploaded(file: NewFile) = copy(added = added - file, stored = stored + StoredFile(file.id, file.type))
+
+    companion object {
+        fun new(view: HealthView) = DocumentDraft(UUID.randomUUID().toString(), false, view.documentTypes.first().code)
+        fun of(d: HealthDocument, view: HealthView) = DocumentDraft(
+            d.id, true, d.type, d.title.takeIf { title -> title != view.documentTypes.firstOrNull { it.code == d.type }?.name }.orEmpty(),
+            d.issued, d.validUntil, d.institution.orEmpty(), d.notes.orEmpty(), d.files,
+        )
+    }
+}
+
+data class MeasureDraft(
+    val id: String, val editing: Boolean, val type: String, val day: String, val value: String = "", val value2: String = "",
+    val name: String = "", val unit: String = "", val low: String = "", val high: String = "",
+) {
+    val pressure get() = type == "bloodPressure"
+    val other get() = type == "otherLab"
+
+    fun toInput(kind: MeasureType): MeasureInput {
+        fun read(text: String) = number(text, "Sayıları rakamla yazın, örneğin 27,5.")
+        val lab = kind.group == "lab"
+        return MeasureInput(
+            type, day, read(value), if (pressure) read(value2) else null,
+            if (other) name.orNull() ?: throw InvalidEntry("Tahlilin adını yazın.") else null, if (other) unit.orNull() ?: throw InvalidEntry("Tahlilin birimini yazın.") else null,
+            low.takeIf { lab }?.orNull()?.let(::read), high.takeIf { lab }?.orNull()?.let(::read),
+        )
+    }
+
+    companion object {
+        fun new(view: HealthView, type: String = "weight") = MeasureDraft(UUID.randomUUID().toString(), false, type, view.today)
+        fun of(m: Measure): MeasureDraft {
+            fun text(n: Double?) = n?.let(::formatNumber).orEmpty()
+            return MeasureDraft(m.id, true, m.type, m.day, text(m.value), text(m.value2), m.name.orEmpty(), m.unit.orEmpty(), text(m.low), text(m.high))
+        }
+    }
+}
+
+private fun String.orNull() = trim().ifEmpty { null }
+
+/** Telefondan okunan ham değerleri sunucunun kabul ettiği basamağa yuvarlar; sınır dışındaki değer aktarımın tamamını durdurmasın diye atlanır. */
+fun importable(values: List<DailyValue>, view: HealthView): List<DailyValue> = values.mapNotNull { v ->
+    val kind = view.measureTypes.firstOrNull { it.code == v.type } ?: return@mapNotNull null
+    fun round(n: Double) = BigDecimal(n).setScale(kind.decimals, RoundingMode.HALF_UP).toDouble()
+    if (!v.value.isFinite() || v.value2?.isFinite() == false) return@mapNotNull null
+    val value = round(v.value)
+    val value2 = v.value2?.let(::round)
+    val pressure = v.type != "bloodPressure" || value2 != null && value2 >= 20 && value2 <= 200 && value2 < value
+    v.copy(value = value, value2 = value2).takeIf { value in kind.min..kind.max && pressure && v.day <= view.today }
+}

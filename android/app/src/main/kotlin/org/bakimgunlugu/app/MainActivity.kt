@@ -1,5 +1,7 @@
 package org.bakimgunlugu.app
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -37,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -44,18 +47,29 @@ import java.io.File
 import org.bakimgunlugu.core.DiaryLogin
 
 class MainActivity : ComponentActivity() {
+    /** Başka uygulamadan paylaşılan belgeler; form açılınca boşalır. */
+    private var shared by mutableStateOf<List<Uri>>(emptyList())
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Ekran dönünce aynı paylaşım yeniden açılmasın.
+        if (savedInstanceState == null) shared = sharedDocuments(intent, packageName)
         setContent {
             AppTheme {
                 val folder = applicationContext.noBackupFilesDir
                 MainScreen(
                     viewModel { LiveViewModel(LiveUpdates.openStore(applicationContext), onChange = { LiveUpdates.sync(applicationContext) }) },
                     viewModel { DayViewModel(CredentialStore(File(folder, "diary"), DiaryLogin.serializer())) },
+                    shared, { shared = emptyList() },
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        sharedDocuments(intent, packageName).let { if (it.isNotEmpty()) shared = it }
     }
 
     /** Telefon güncelleme veya zorla durdurma sonrasında arka plan işini durdurmuş olabilir. */
@@ -74,9 +88,18 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 
 /** Canlı sensör verisi ile günlük ayrı sekmelerdedir; birbirine karışmaz. */
 @Composable
-fun MainScreen(live: LiveViewModel, diary: DayViewModel) {
+fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emptyList(), onSharedTaken: () -> Unit = {}, health: HealthViewModel = viewModel(key = "health") { HealthViewModel(diary) }) {
     var tab by rememberSaveable { mutableStateOf(if (live.login != null) Tab.LIVE else Tab.DAILY) }
     val care = viewModel(key = "care") { CareViewModel(diary) }
+    val context = LocalContext.current.applicationContext
+    LaunchedEffect(shared) {
+        if (shared.isNotEmpty()) {
+            tab = Tab.CARE
+            care.close()
+            health.receive { shared.map { readDocument(context, it) } }
+            onSharedTaken()
+        }
+    }
     val states = rememberSaveableStateHolder()
     val export = remember(live, diary) { GlucoseExport(live, diary) }
     LaunchedEffect(live.readings, live.toDiary, diary.login, diary.state is DayState.SignedOut) { export.run() }
@@ -86,7 +109,7 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel) {
         Tab.LIVE -> !live.signingIn && !live.showInsulin
         Tab.DAILY -> !diary.formOpen
         Tab.REPORT -> true
-        Tab.CARE -> !care.formOpen && diary.state !is DayState.SignedOut
+        Tab.CARE -> !care.formOpen && !health.formOpen && diary.state !is DayState.SignedOut
     }
     Column {
         Box(Modifier.weight(1f).then(if (showTabs) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
@@ -95,7 +118,7 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel) {
                     Tab.LIVE -> LiveScreen(live, export)
                     Tab.DAILY -> DailyScreen(diary)
                     Tab.REPORT -> ReportScreen(diary)
-                    Tab.CARE -> CareScreen(care)
+                    Tab.CARE -> CareScreen(care, health)
                 }
             }
         }

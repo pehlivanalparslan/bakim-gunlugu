@@ -8,8 +8,10 @@ lifecycle = "2.11.1"
 kotlin = "2.4.21"
 serialization = "1.13.0"
 core = "1.19.0"
+healthConnect = "1.1.0"
 
 [libraries]
+health-connect = { module = "androidx.health.connect:connect-client", version.ref = "healthConnect" }
 core = { module = "androidx.core:core", version.ref = "core" }
 compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }

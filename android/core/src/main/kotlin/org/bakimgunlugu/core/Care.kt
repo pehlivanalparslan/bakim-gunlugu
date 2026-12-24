@@ -59,7 +59,7 @@ enum class CareKind(val wireName: String, val title: String) {
     CHECKUP("checkup", "Kontrol kaydet"), SUPPLY("supply", "Malzeme"),
 }
 
-private fun number(text: String, message: String): Double {
+internal fun number(text: String, message: String): Double {
     if (!Regex("[0-9]+([.,][0-9]+)?").matches(text.trim())) throw InvalidEntry(message)
     return text.trim().replace(',', '.').toDouble()
 }
