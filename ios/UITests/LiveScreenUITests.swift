@@ -151,6 +151,59 @@ final class LiveScreenUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Kaynak seç"].waitForExistence(timeout: 15))
     }
 
+    /// Uygulama arka planda uyanınca kilit ekranındaki değer, uygulama açılmadan değişmeli.
+    func testKilitEkraniUygulamaAcilmadanGuncellenir() {
+        // Hata olsa da sondaki bağlantı kesme çalışsın; giriş açık kalırsa sonraki testler de düşer.
+        continueAfterFailure = true
+        app.terminate()
+        app.launchEnvironment["WAKE_AFTER"] = "14"
+        app.launch()
+        app.buttons["Canlı"].tap()
+        app.buttons["Kaynak seç"].tap()
+        let user = app.textFields["E-posta veya kullanıcı adı"]
+        tap(user)
+        user.typeText("bekleyen")
+        let password = app.secureTextFields["Dexcom şifresi"]
+        tap(password)
+        password.typeText("dogru")
+        tap(app.buttons["Bağlan"])
+        XCTAssertTrue(element(containing: "123 mg/dL").waitForExistence(timeout: 15))
+
+        // Kilitleme düğmesinin herkese açık bir karşılığı yoktur; yalnız testte kullanılır.
+        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
+        sleep(3)
+        // İkinci basış ekranı kilitliyken aydınlatır; ana ekran düğmesi bazı modellerde kilidi de açar.
+        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        func onLockScreen(_ text: String) -> XCUIElement {
+            springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        }
+        func visible() -> String { springboard.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " | ") }
+        // Uygulama arka plana geçerken 123 gösteriyordu; 156 yalnız arka planda okunmuş olabilir.
+        let after = onLockScreen("156 mg/dL").waitForExistence(timeout: 45)
+        screenshotDevice("kilit-sonra")
+        XCTAssertTrue(after, visible())
+        XCTAssertNotEqual(app.state, .runningForeground)
+
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        // iOS'un "Şifre kaydedilsin mi?" penceresi ekranı örtebilir; yeniden açılınca kalkar.
+        app.terminate()
+        app.launch()
+        tap(button(containing: "Uygulama dışında göster"))
+        XCTAssertTrue(app.switches.firstMatch.waitForExistence(timeout: 15))
+        screenshot("disarida")
+        app.buttons["Kapat"].tap()
+        disconnect()
+    }
+
+    private func screenshotDevice(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     func testEskiOlcumGuncelDegilYazar() {
         app.buttons["Canlı"].tap()
         app.buttons["Kaynak seç"].tap()

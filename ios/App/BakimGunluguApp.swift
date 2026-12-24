@@ -1,10 +1,49 @@
+import BackgroundTasks
 import BakimCore
 import SwiftUI
 
+/// project.yml'deki izinli görev adıyla aynıdır.
+private let refreshTask = "org.bakimgunlugu.app.yenile"
+
 @main
 struct BakimGunluguApp: App {
+    @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        // iOS uygulamayı sensör için arka planda ekransız açtığında da çalışır.
+        SensorWake.shared.start()
+        RemoteUpdate.shared.start()
+    }
+
     var body: some Scene {
         WindowGroup { RootView() }
+            .onChange(of: scenePhase) {
+                if scenePhase == .background { Self.enteredBackground() }
+            }
+            // Sensör yakında değilken tek ücretsiz yol; ne zaman çalışacağına iOS karar verir.
+            .backgroundTask(.appRefresh(refreshTask)) {
+                Self.scheduleRefresh()
+                await LiveModel.shared.wake()
+            }
+    }
+
+    private nonisolated static func scheduleRefresh() {
+        let request = BGAppRefreshTaskRequest(identifier: refreshTask)
+        request.earliestBeginDate = .now.addingTimeInterval(5 * 60)
+        try? BGTaskScheduler.shared.submit(request)
+    }
+
+    private static func enteredBackground() {
+        scheduleRefresh()
+        #if DEBUG
+        // Simülatörde sensör yoktur; arayüz testi arka planda uyanmayı bununla dener.
+        if let delay = ProcessInfo.processInfo.environment["WAKE_AFTER"].flatMap(Double.init) {
+            Background.run("test") {
+                try? await Task.sleep(for: .seconds(delay))
+                await LiveModel.shared.wake()
+            }
+        }
+        #endif
     }
 }
 
@@ -14,9 +53,12 @@ private struct RootView: View {
     @State private var live: LiveModel
     @State private var day: DayModel
     @State private var tab: Tab
+    @Environment(\.scenePhase) private var scenePhase
+
+    private struct RemoteKey: Equatable { let source: Int; let token: String?; let active: Bool }
 
     init() {
-        let model = LiveModel()
+        let model = LiveModel.shared
         _live = State(initialValue: model)
         // Simülatörden geliştirme bilgisayarındaki örnek arka uç. Şema ortam değişkeni API_URL ile değiştirilir.
         let sample = URL(string: ProcessInfo.processInfo.environment["API_URL"] ?? "http://localhost:8080")!
@@ -28,7 +70,7 @@ private struct RootView: View {
         VStack(spacing: 0) {
             // Sistemin sekme çubuğu ortada "+" düğmesine izin vermez; yerini TabBar alır.
             TabView(selection: $tab) {
-                LiveScreen(model: live).toolbar(.hidden, for: .tabBar).tag(Tab.live)
+                LiveScreen(model: live, day: day).toolbar(.hidden, for: .tabBar).tag(Tab.live)
                 DailyScreen(model: day).toolbar(.hidden, for: .tabBar).tag(Tab.daily)
             }
             TabBar(tab: $tab, add: add)
@@ -37,6 +79,10 @@ private struct RootView: View {
         .background(Palette.background)
         .tint(Palette.accent)
         .task { day.load("today") }
+        // Kaynak değişince, telefonun bildirim anahtarı yenilenince ve uygulama öne gelince sunucu da güncellenir.
+        .task(id: RemoteKey(source: live.connection, token: RemoteUpdate.shared.startToken, active: scenePhase == .active)) {
+            if scenePhase == .active { await RemoteUpdate.shared.sync(live, day) }
+        }
         .sheet(isPresented: Binding { day.connecting } set: { if !$0 { day.closeConnect() } }) {
             DiarySignIn(model: day, connecting: true)
         }
