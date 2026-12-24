@@ -84,9 +84,11 @@ jobs:
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           set -o pipefail
+          # Takılan test işin süresini bitirmesin, hangisinin takıldığı görünsün.
           xcodebuild -project BakimGunlugu.xcodeproj -scheme BakimGunlugu \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 900 \
             -destination "id=$UDID" -derivedDataPath build-test ${{ matrix.tests }} -resultBundlePath ../uitest.xcresult test 2>&1 | tee ../uitest.log \
-            | grep -E "Test Case|error:|Executed|\*\* TEST" || { grep -E "error|failed" ../uitest.log | tail -40; exit 1; }
+            | grep --line-buffered -E "Test Case|error:|Executed|\*\* TEST" || { grep -E "error|failed" ../uitest.log | tail -40; exit 1; }
           xcrun simctl shutdown "$UDID" || true
       - name: Başarısız testlerin ekranlarını günlüğe yaz
         if: failure()
