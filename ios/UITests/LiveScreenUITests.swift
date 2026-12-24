@@ -172,6 +172,8 @@ final class LiveScreenUITests: XCTestCase {
         tap(app.buttons["Bağlan"])
         XCTAssertTrue(element(containing: "123 mg/dL").waitForExistence(timeout: 15))
 
+        // Canlı etkinlik ölçüm göründükten sonra açılır ve yalnız uygulama öndeyken açılabilir; yavaş Mac'te hemen kilitlenirse açılamaz.
+        sleep(5)
         // Kilitleme düğmesinin herkese açık bir karşılığı yoktur; yalnız testte kullanılır.
         XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
         sleep(3)

@@ -4,11 +4,12 @@ import java.math.BigDecimal;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.stream.IntStream;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Kişinin kendi girdiği doz hesabı değerleri; uygulama hiçbirini tahmin etmez veya önermez.
+ * Kişinin kendi girdiği doz hesabı değerleri; varsayılan yoktur. Kayıtlardan çıkan değer (DoseEstimate) ancak kişi uygularsa buraya yazılır.
  *
  * @param periods günün dilimleri, ilki 00:00'da başlar
  * @param targetMgDl düzeltmenin hedeflediği değer
@@ -42,8 +43,8 @@ record DoseSettings(List<Period> periods, Integer targetMgDl, BigDecimal actionH
             }
             require(previous != null || start.equals(LocalTime.MIDNIGHT), "İlk dilim 00:00'da başlamalı");
             require(previous == null || start.isAfter(previous), "Dilimler saat sırasında olmalı");
-            require(between(p.gramsPerUnit(), "1", "150"), "Karbonhidrat oranı 1 ünite için 1 ile 150 g arasında olmalı");
-            require(between(p.mgDlPerUnit(), "5", "400"), "Düzeltme faktörü 1 ünite için 5 ile 400 mg/dL arasında olmalı");
+            require(validGrams(p.gramsPerUnit()), "Karbonhidrat oranı 1 ünite için 1 ile 150 g arasında olmalı");
+            require(validFactor(p.mgDlPerUnit()), "Düzeltme faktörü 1 ünite için 5 ile 400 mg/dL arasında olmalı");
             previous = start;
         }
         require(targetMgDl != null && targetMgDl >= 80 && targetMgDl <= 180, "Hedef şeker 80 ile 180 mg/dL arasında olmalı");
@@ -56,6 +57,26 @@ record DoseSettings(List<Period> periods, Integer targetMgDl, BigDecimal actionH
 
     Period at(LocalTime time) {
         return periods.stream().filter(p -> !p.start().isAfter(time)).reduce((a, b) -> b).orElseThrow();
+    }
+
+    DoseSettings with(List<Period> next) {
+        return new DoseSettings(next, targetMgDl, actionHours, stepUnits, maxUnits, automatic);
+    }
+
+    /** 10 ile 10,0 aynıdır. */
+    boolean samePeriods(DoseSettings other) {
+        return periods.size() == other.periods().size() && IntStream.range(0, periods.size()).allMatch(i -> {
+            Period a = periods.get(i), b = other.periods().get(i);
+            return a.from().equals(b.from()) && a.gramsPerUnit().compareTo(b.gramsPerUnit()) == 0 && a.mgDlPerUnit().compareTo(b.mgDlPerUnit()) == 0;
+        });
+    }
+
+    static boolean validGrams(BigDecimal value) {
+        return between(value, "1", "150");
+    }
+
+    static boolean validFactor(BigDecimal value) {
+        return between(value, "5", "400");
     }
 
     private static boolean between(BigDecimal value, String min, String max) {

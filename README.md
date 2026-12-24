@@ -179,6 +179,22 @@ Kişi karbonhidrat oranını, düzeltme faktörünü, hedefini, insülin etki s�
 - Düşük şeker önerisi ADA 2026 (15 g, 15 dakika sonra yeniden ölçüm; otomatik sistemlerde 5–10 g) ve Sağlık Bakanlığı okul rehberine dayanır.
 - Hesap klinik olarak doğrulanmamıştır.
 
+### Kayıtlardan K/İ ve İDF
+
+"Şimdi ne yapmalı?" ekranındaki "K/İ ve İDF'yi kayıtlardan hesapla" düğmesi, son 30 günün öğün, bolus ve sensör kayıtlarından karbonhidrat
+oranını (K/İ) ve düzeltme faktörünü (İDF) günün saatlerine göre tahmin eder. **Kişi seçip uygulamadıkça hiçbir ayar değişmez**; önceki değerlere dönülebilir.
+
+- Hesap (`DoseEstimate.java`): yemekten ayrı, şeker 180'in üstündeyken yapılan bolusta İDF = 4 saatteki düşüş ÷ etki eden insülin. Öğünde
+  1 ÷ K/İ = (etki eden insülin + (4 saat sonraki şeker − ilk şeker) ÷ İDF) ÷ karbonhidrat. Etki eden insülin, doz hesabındaki eğriyle bulunur;
+  sonuç kayıtların ortancasıdır.
+- Yakınında başka öğün veya doz, miktarı bilinmeyen insülin, egzersiz, yüksek keton, ölçüm boşluğu olan kayıtlar katılmaz; kaçının neden katılmadığı yazılır.
+- **Değer verilmez, nedeni yazılır:** en az 3 günden 5 uygun kayıt yoksa; kayıtlar birbirini tutmuyorsa; insülini kendisi ayarlayan bir sistem kullanılıyorsa.
+  Sonrasında 70'in altına inilen saatlerde insülini artıran değer verilmez: düşükle biten kayıtlar ölçülemediği için sonuç o yöne kayar.
+- Bir seferde en çok %10 değişir ve değişiklikten sonraki 3 gün yenisi önerilmez
+  ([Royal Children's Hospital](https://rch.org.au/diabetes/Diabetes-technology/Pump_therapy__dose_adjustment)). En az 5 kayıt koşulu
+  [Tyler ve ark. 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7384292) çalışmasındandır. Öteki eşikler uygulamanın kendi seçimidir.
+- Bazalın doğru olduğu varsayılır. Uzun etkili insülin günlüğe yazılamadığı için bazal denetlenmez. Tahmin klinik olarak doğrulanmamıştır; yalnız sentetik veriyle denenmiştir.
+
 ### Telefondan kişisel günlük
 
 Önce web'den şifreyi belirleyin. Sonra sunucuyu telefon bağlantısıyla başlatın:

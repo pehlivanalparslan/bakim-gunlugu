@@ -62,7 +62,7 @@ class MembersTest {
                     "glucose", "insulin", "meals", "history", "card", "care", "health", "tasks", "write", "dose", "settings"));
 
             // Okul: yalnız kart ve görevler.
-            for (var path : List.of("GET days/today", "GET days/2026-01-01", "GET reports/7", "GET dose-settings", "POST now", "GET health", "GET members", "GET members/log",
+            for (var path : List.of("GET days/today", "GET days/2026-01-01", "GET reports/7", "GET dose-settings", "GET dose-estimate", "PUT dose-estimate/applied", "DELETE dose-estimate/applied", "POST now", "GET health", "GET members", "GET members/log",
                     "POST members/preview", "PUT target", "PUT dose-settings", "PUT care/card", "PUT glucose", "DELETE glucose?source=x", "PUT pump-events", "PUT entries/" + insulin,
                     "DELETE entries/" + insulin, "PUT care/records/" + insulin, "DELETE care/records/" + insulin, "PUT insulin/a/separate-from/b", "GET live-push", "PUT live-push",
                     "DELETE live-push", "PUT members/owner", "PUT members/" + insulin, "DELETE members/" + insulin, "POST members/" + insulin + "/invite", "GET yeni-adres")) {
@@ -90,6 +90,7 @@ class MembersTest {
             assertEquals(4.0, parent.get("days/today").at("/summary/total").asDouble());
             assertFalse(parent.get("days/today").has("hidden"));
             assertEquals(200, parent.status("GET", "reports/7"));
+            assertEquals(200, parent.status("GET", "dose-estimate"));
             assertEquals(403, parent.status("GET", "members"));
             assertEquals(403, parent.status("GET", "live-push"));
 

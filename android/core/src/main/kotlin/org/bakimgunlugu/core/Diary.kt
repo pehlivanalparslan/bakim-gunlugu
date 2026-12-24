@@ -39,6 +39,15 @@ interface Diary : HealthDiary {
     fun savePumpEvents(events: PumpEvents)
     /** Henüz girilmediyse null. */
     fun doseSettings(): DoseSettings?
+
+    /** K/İ ve İDF'nin kayıtlardan tahmini; ayarı değiştirmez. */
+    fun doseEstimate(): DoseEstimate
+
+    /** Yalnız seçilenleri uygular; değer artık geçerli değilse hiçbiri uygulanmaz. */
+    fun applyEstimate(changes: DoseChanges): DoseSettings
+
+    /** Oranları son değişiklikten öncekine döndürür. */
+    fun restoreRatios(): DoseSettings
     fun saveDoseSettings(settings: DoseSettings)
     /** Sunucuda kayıt oluşturmaz. */
     fun now(question: NowQuestion): NowAdvice
@@ -352,6 +361,24 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
     override fun saveDoseSettings(settings: DoseSettings) {
         val reply = send("PUT", "dose-settings", json.encodeToString(DoseSettings.serializer(), settings), OFFLINE)
         if (reply.status != 204) fail(reply, UNEXPECTED, "Kaydedilmedi: ")
+    }
+
+    override fun doseEstimate(): DoseEstimate {
+        val reply = send("GET", "dose-estimate", null, OFFLINE)
+        if (reply.status != 200) fail(reply, UNEXPECTED)
+        return decode(reply.body)
+    }
+
+    override fun applyEstimate(changes: DoseChanges): DoseSettings {
+        val reply = send("PUT", "dose-estimate/applied", json.encodeToString(DoseChanges.serializer(), changes), OFFLINE)
+        if (reply.status != 200) fail(reply, UNEXPECTED, "Uygulanmadı: ")
+        return decode(reply.body)
+    }
+
+    override fun restoreRatios(): DoseSettings {
+        val reply = send("DELETE", "dose-estimate/applied", null, OFFLINE)
+        if (reply.status != 200) fail(reply, UNEXPECTED, "Geri alınmadı: ")
+        return decode(reply.body)
     }
 
     override fun now(question: NowQuestion): NowAdvice {
