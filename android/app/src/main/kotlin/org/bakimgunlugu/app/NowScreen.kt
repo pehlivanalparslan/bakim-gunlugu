@@ -163,7 +163,7 @@ internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
                 Heading("Doz hesabı", style = Type.section)
                 Text("Karbonhidrat oranınızı, düzeltme faktörünüzü, hedefinizi ve insülin etki sürenizi bir kez girin. Uygulama bu değerleri tahmin etmez.",
                     Modifier.padding(vertical = 10.dp))
-                SecondButton("Doz ayarlarımı gir") { editing = true }
+                if (model.may("settings")) SecondButton("Doz ayarlarımı gir") { editing = true } else Small("Bu ayarları değiştirme izniniz yok.")
             }
             return@FormPage
         }
@@ -187,7 +187,7 @@ internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
             Checkbox(complete, onCheckedChange = null)
             Text("Son ${formatNumber(settings!!.actionHours)} saatte verilen bütün hızlı etkili dozlar (kalem ve pompa) günlükte", style = Type.label)
         }
-        SecondButton("Doz ayarlarımı değiştir") { editing = true }
+        if (model.may("settings")) SecondButton("Doz ayarlarımı değiştir") { editing = true }
     }
 }
 

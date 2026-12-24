@@ -86,7 +86,7 @@ fun ReportScreen(model: DayViewModel) {
     var attempt by remember { mutableIntStateOf(0) }
     var loaded by remember { mutableStateOf<Loaded?>(null) }
     val signedOut = model.state is DayState.SignedOut
-    LaunchedEffect(meals, days, attempt, model.login?.address, signedOut) {
+    LaunchedEffect(meals, days, attempt, model.who, signedOut) {
         if (signedOut) return@LaunchedEffect
         loaded = try {
             if (meals) Loaded(true, days, outcomes = model.request { it.meals(days) }) else Loaded(false, days, model.request { it.report(days) })
@@ -220,6 +220,7 @@ private fun BandRow(band: Band) = Row(
 
 @Composable
 private fun TargetForm(target: Target, model: DayViewModel, onSaved: () -> Unit) {
+    if (!model.may("settings")) return
     var open by rememberSaveable { mutableStateOf(false) }
     if (!open) {
         Box(Modifier.padding(top = 12.dp)) { SecondButton("Hedefi değiştir") { open = true } }
