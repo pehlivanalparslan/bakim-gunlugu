@@ -70,9 +70,10 @@ final class DiaryUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 15), file: file, line: line)
         raiseAboveSubmit(field, file: file, line: line)
         let focused = NSPredicate { element, _ in (element as? XCUIElement)?.value(forKey: "hasKeyboardFocus") as? Bool == true }
-        for _ in 0..<3 {
+        // Yavaş Mac'te klavyenin odağı alması saniyeler sürebilir; odak yokken yazmak testi düşürür.
+        for _ in 0..<5 {
             field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
-            if XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: focused, object: field)], timeout: 4) == .completed { break }
+            if XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: focused, object: field)], timeout: 12) == .completed { break }
         }
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20) + text)
     }
