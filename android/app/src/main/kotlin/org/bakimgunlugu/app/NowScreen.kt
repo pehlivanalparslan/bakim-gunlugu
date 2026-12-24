@@ -43,6 +43,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.bakimgunlugu.core.DiaryException
+import org.bakimgunlugu.core.DoseEstimate
 import org.bakimgunlugu.core.DoseSettings
 import org.bakimgunlugu.core.NowAdvice
 import org.bakimgunlugu.core.NowQuestion
@@ -64,6 +65,9 @@ internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
     var settings by remember { mutableStateOf<DoseSettings?>(null) }
     var settingsKnown by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
+    var estimating by remember { mutableStateOf(false) }
+    /** Kayıtlardan çıkan, forma taşınan ama henüz kaydedilmemiş değerler. */
+    var draft by remember { mutableStateOf<List<DoseEstimate.Draft>?>(null) }
     var advice by remember { mutableStateOf<NowAdvice?>(null) }
     /** Gösterilen öneri, girilen değerlerle yapılmış hesaptır. */
     var calculated by remember { mutableStateOf(false) }
@@ -128,10 +132,19 @@ internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
     }
 
     if (editing) {
-        SettingsForm(settings, model, modifier, onClose = { editing = false }) {
+        SettingsForm(settings, draft, model, modifier, onClose = { editing = false; draft = null }) {
             settings = it
             editing = false
+            draft = null
             ask(NowQuestion(), false)
+        }
+        return
+    }
+    if (estimating) {
+        EstimateScreen(model, modifier, onClose = { estimating = false; ask(NowQuestion(), false) }, onChanged = { settings = it }) {
+            draft = it
+            estimating = false
+            editing = true
         }
         return
     }
@@ -161,10 +174,11 @@ internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
         if (settings == null) {
             Panel {
                 Heading("Doz hesabı", style = Type.section)
-                Text("Karbonhidrat oranınızı, düzeltme faktörünüzü, hedefinizi ve insülin etki sürenizi bir kez girin. Uygulama bu değerleri tahmin etmez.",
+                Text("Karbonhidrat oranınızı, düzeltme faktörünüzü, hedefinizi ve insülin etki sürenizi bir kez girin. Uygulama bunları kendiliğinden doldurmaz.",
                     Modifier.padding(vertical = 10.dp))
                 if (model.may("settings")) SecondButton("Doz ayarlarımı gir") { editing = true } else Small("Bu ayarları değiştirme izniniz yok.")
             }
+            if (model.may("history")) SecondButton(ESTIMATE) { estimating = true }
             return@FormPage
         }
         BigField("Şimdi yiyeceğim karbonhidrat", carbs, "gram", Tint.meal, true, KeyboardType.Decimal, "Yemeyecekseniz boş bırakın; yalnız düzeltme hesaplanır.") {
@@ -187,6 +201,7 @@ internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
             Checkbox(complete, onCheckedChange = null)
             Text("Son ${formatNumber(settings!!.actionHours)} saatte verilen bütün hızlı etkili dozlar (kalem ve pompa) günlükte", style = Type.label)
         }
+        if (model.may("history")) SecondButton(ESTIMATE) { estimating = true }
         if (model.may("settings")) SecondButton("Doz ayarlarımı değiştir") { editing = true }
     }
 }
@@ -245,12 +260,14 @@ private fun Labelled(title: String, content: @Composable ColumnScope.() -> Unit)
 private data class PeriodDraft(val from: String?, val grams: String = "", val factor: String = "")
 
 @Composable
-private fun SettingsForm(saved: DoseSettings?, model: DayViewModel, modifier: Modifier, onClose: () -> Unit, onSaved: (DoseSettings) -> Unit) {
+private fun SettingsForm(saved: DoseSettings?, draft: List<DoseEstimate.Draft>?, model: DayViewModel, modifier: Modifier, onClose: () -> Unit, onSaved: (DoseSettings) -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val periods = remember {
         mutableStateListOf<PeriodDraft>().apply {
-            addAll(saved?.periods?.map { PeriodDraft(it.from, formatNumber(it.gramsPerUnit), formatNumber(it.mgDlPerUnit)) } ?: listOf(PeriodDraft("00:00")))
+            addAll(saved?.periods?.map { PeriodDraft(it.from, formatNumber(it.gramsPerUnit), formatNumber(it.mgDlPerUnit)) }
+                ?: draft?.map { PeriodDraft(it.from, it.gramsPerUnit?.let(::formatNumber).orEmpty(), it.mgDlPerUnit?.let(::formatNumber).orEmpty()) }
+                ?: listOf(PeriodDraft("00:00")))
         }
     }
     var target by remember { mutableStateOf(saved?.targetMgDl?.toString().orEmpty()) }
@@ -299,6 +316,7 @@ private fun SettingsForm(saved: DoseSettings?, model: DayViewModel, modifier: Mo
         }
     }) {
         Text("Pompanızda, doz hesaplayıcınızda veya tedavi planınızda yazan kendi değerlerinizi girin. Rapordaki örüntüler, oranın hangi saatte gözden geçirileceğini gösterir.")
+        if (draft != null) Notice { NoticeText("Kayıtlarınızdan çıkan değerler dolduruldu; kaydetmeden kullanılmaz. Boş kalanları kendi planınızdan yazın.") }
         periods.forEachIndexed { i, p ->
             Panel {
                 Column(verticalArrangement = gap) {
@@ -326,4 +344,5 @@ private fun SettingsForm(saved: DoseSettings?, model: DayViewModel, modifier: Mo
     }
 }
 
+private const val ESTIMATE = "K/İ ve İDF'yi kayıtlardan hesapla"
 private const val NUMBERS = "Bütün değerleri sayı olarak yazın, örneğin 10 veya 4,5."

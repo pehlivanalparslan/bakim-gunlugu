@@ -11,6 +11,49 @@ data class DoseSettings(
     data class Period(val from: String, val gramsPerUnit: Double, val mgDlPerUnit: Double)
 }
 
+/** K/İ ve İDF'nin kayıtlardan tahmini. Kişi uygulamadıkça ayar değişmez. [blocked] doluysa hiçbir değer hesaplanmamıştır. */
+@Serializable
+data class DoseEstimate(
+    val days: Int, val blocked: String? = null, val rows: List<Row>, val skipped: List<Skipped>, val notes: List<String>,
+    val draft: List<Draft>? = null, val previous: Previous? = null,
+) {
+    /** [offer]: bir seferde uygulanabilecek değer; yoksa nedeni [text] içindedir. */
+    @Serializable
+    data class Row(
+        val id: String, val title: String, val unit: String, val current: Double? = null, val value: Double? = null, val offer: Double? = null,
+        val text: String, val records: List<Used>,
+    ) {
+        val empty get() = value == null && records.isEmpty()
+    }
+
+    @Serializable
+    data class Used(
+        val id: String, val at: String, val name: String? = null, val carbsG: Double? = null, val units: Double,
+        val startMgDl: Int, val endMgDl: Int, val value: Double? = null,
+    )
+
+    @Serializable
+    data class Skipped(val text: String, val count: Int)
+
+    /** Ayar hiç girilmemişken formu dolduracak değerler; hesaplanamayan boştur. */
+    @Serializable
+    data class Draft(val from: String, val gramsPerUnit: Double? = null, val mgDlPerUnit: Double? = null)
+
+    @Serializable
+    data class Previous(val at: String, val periods: List<DoseSettings.Period>)
+}
+
+/** Kişinin ekranda görüp seçtiği değişiklikler. */
+@Serializable
+data class DoseChanges(val changes: List<Change>) {
+    @Serializable
+    data class Change(val id: String, val from: Double, val to: Double)
+
+    companion object {
+        fun of(rows: List<DoseEstimate.Row>) = DoseChanges(rows.mapNotNull { row -> row.offer?.let { Change(row.id, row.current ?: return@mapNotNull null, it) } })
+    }
+}
+
 /** [ketones]: none, present veya unknown. */
 @Serializable
 data class NowQuestion(val carbsG: Double? = null, val dosesComplete: Boolean? = null, val ketones: String? = null)

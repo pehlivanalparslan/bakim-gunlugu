@@ -180,7 +180,7 @@ record MealOutcomes(int days, String from, String to, String now, Target target,
     }
 
     /** İki sensör birlikte kayıt yapıyorsa eğri ikisinin arasında zıplamasın: o öğünde en çok ölçümü olan kullanılır. */
-    private static List<Reading> near(List<Reading> sorted, Instant at, int end) {
+    static List<Reading> near(List<Reading> sorted, Instant at, int end) {
         Instant from = at.minus(Duration.ofMinutes(BEFORE)), to = at.plus(Duration.ofMinutes(end));
         var near = sorted.subList(firstFrom(sorted, from), firstFrom(sorted, to.plusSeconds(1)));
         var counts = near.stream().collect(groupingBy(Reading::source, counting()));

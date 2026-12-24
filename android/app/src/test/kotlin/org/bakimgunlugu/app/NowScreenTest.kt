@@ -11,6 +11,8 @@ import kotlinx.coroutines.Dispatchers
 import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DiaryLogin
 import org.bakimgunlugu.core.DiaryProblem
+import org.bakimgunlugu.core.DoseChanges
+import org.bakimgunlugu.core.DoseEstimate
 import org.bakimgunlugu.core.DoseSettings
 import org.bakimgunlugu.core.NowAdvice
 import org.bakimgunlugu.core.NowQuestion
@@ -42,10 +44,31 @@ class NowScreenTest {
     private var answer: (NowQuestion) -> NowAdvice = { if (it.dosesComplete == true) state.copy(dose = dose, noDose = emptyList()) else state }
     private val asked = mutableListOf<NowQuestion>()
 
+    private var estimate = DoseEstimate(
+        30, null,
+        listOf(
+            DoseEstimate.Row("carbs-06:00", "K/İ, 06:00–11:00", "g", 12.0, 8.0, 11.0, "6 kayıttan.",
+                listOf(DoseEstimate.Used("a", "2026-12-22T08:00:00+03:00", "Yulaf", 40.0, 4.0, 110, 150, 8.1))),
+            DoseEstimate.Row("correction-all", "İDF, bütün gün", "mg/dL", 50.0, 40.0, 45.0, "7 kayıttan.", emptyList()),
+        ),
+        listOf(DoseEstimate.Skipped("Egzersizle çakışan kayıt", 3)), listOf("Klinik olarak doğrulanmamıştır."),
+        previous = DoseEstimate.Previous("2026-12-20T09:00:00+03:00", listOf(DoseSettings.Period("00:00", 13.0, 55.0))),
+    )
+    private val applied = mutableListOf<DoseChanges>()
+    private var rejects = false
+    private var restored = 0
+
     private val fake = object : FakeDiary() {
         override fun day(day: String) = expected("2026-12-23")
         override fun doseSettings() = saved
         override fun saveDoseSettings(settings: DoseSettings) { saved = settings }
+        override fun doseEstimate() = estimate
+        override fun applyEstimate(changes: DoseChanges): DoseSettings {
+            applied += changes
+            if (rejects) throw DiaryException(DiaryProblem.OTHER, "Uygulanmadı: Kayıtlar değişti")
+            return settings
+        }
+        override fun restoreRatios(): DoseSettings = settings.also { restored++ }
         override fun now(question: NowQuestion): NowAdvice {
             asked += question
             return answer(question)
@@ -160,5 +183,46 @@ class NowScreenTest {
         answer = { state }
         click("Yeniden dene")
         shows("Yapılacak")
+    }
+
+    @Test fun `kayıtlardan çıkan değerlerden yalnız seçilen uygulanır`() {
+        start()
+        click("K/İ ve İDF'yi kayıtlardan hesapla")
+        shows("Kayıtlardan çıkan: 8 g")
+        compose.onNodeWithText("Uygulamak istediklerinizi seçin").assertIsNotEnabled()
+        capture("oranlar.png")
+        click("12 yerine 11 g kullan")
+        click("Dayandığı kayıtlar (1)")
+        shows("Yulaf, 40 g, 4 ünite, şeker 110 → 150; tek başına 8,1 g")
+        assertEquals(emptyList<DoseChanges>(), applied)
+        click("Seçilenleri uygula (1)")
+        shows("doz ayarlarınıza yazıldı")
+        assertEquals(listOf(DoseChanges(listOf(DoseChanges.Change("carbs-06:00", 12.0, 11.0)))), applied)
+        click("Önceki değerlere dön")
+        shows("Önceki değerlere dönüldü.")
+        assertEquals(1, restored)
+    }
+
+    @Test fun `reddedilen değişiklik uygulanmış görünmez`() {
+        rejects = true
+        start()
+        click("K/İ ve İDF'yi kayıtlardan hesapla")
+        click("50 yerine 45 mg/dL kullan")
+        click("Seçilenleri uygula (1)")
+        shows("Uygulanmadı: Kayıtlar değişti")
+        hides("doz ayarlarınıza yazıldı")
+        shows("Uygulamak istediklerinizi seçin")
+    }
+
+    @Test fun `ayar yokken değerler forma taşınır, kendiliğinden kaydedilmez`() {
+        saved = null
+        estimate = estimate.copy(rows = estimate.rows.map { it.copy(current = null, offer = null) }, previous = null,
+            draft = listOf(DoseEstimate.Draft("00:00"), DoseEstimate.Draft("06:00", 8.5, 40.0)))
+        start()
+        click("K/İ ve İDF'yi kayıtlardan hesapla")
+        click("Bu değerlerle doz ayarlarımı doldur")
+        shows("kaydetmeden kullanılmaz")
+        shows("8,5")
+        assertEquals(null, saved)
     }
 }
