@@ -170,3 +170,25 @@ export async function send(path: string, method: string, body: unknown, failure:
   const problem = response && response.status < 500 ? await response.json().catch(() => undefined) : undefined;
   throw new Error(problem?.detail ? `${prefix}${problem.detail}.` : failure);
 }
+
+export interface Food { id: string; name: string; carbsPer100g: number; margin: number; portions: { label: string; grams: number }[] }
+export interface FoodTable { photo: 'none' | 'test' | 'claude'; weighedMargin: number; photoMargin: number; foods: Food[] }
+export interface PhotoItem { food?: string; name: string; grams: number; carbsPer100g: number; margin: number }
+
+const SIGNED_OUT = 'Oturum kapandı. Bu pencereyi kapatıp yeniden giriş yapın.';
+
+export async function fetchFoods(): Promise<FoodTable> {
+  const response = await fetch('/api/v1/foods').catch(() => undefined);
+  if (response?.status === 401) throw new SignedOut(SIGNED_OUT);
+  if (!response?.ok) throw new Error('Yiyecek listesi alınamadı. Pencereyi kapatıp yeniden deneyin.');
+  return response.json();
+}
+
+/** Fotoğraf saklanmaz; `test` doğruysa sonuç uydurmadır. */
+export async function readPhoto(jpeg: Blob): Promise<{ test: boolean; items: PhotoItem[] }> {
+  const response = await fetch('/api/v1/meal-photo', { method: 'POST', headers: { ...csrf(), 'Content-Type': 'image/jpeg' }, body: jpeg })
+    .catch(() => undefined);
+  if (response?.status === 401) throw new SignedOut(SIGNED_OUT);
+  if (!response?.ok) throw new Error('Fotoğraf incelenemedi. Yeniden deneyin veya yiyecekleri listeden seçin.');
+  return response.json();
+}

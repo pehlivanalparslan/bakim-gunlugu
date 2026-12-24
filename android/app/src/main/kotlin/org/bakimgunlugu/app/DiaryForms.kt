@@ -61,6 +61,7 @@ import kotlinx.coroutines.delay
 import org.bakimgunlugu.core.EntryDraft
 import org.bakimgunlugu.core.EntryType
 import org.bakimgunlugu.core.formatFieldDate
+import org.bakimgunlugu.core.range
 
 /** Gerçek saatte açık kalan ekran eski değeri yeni gibi göstermesin; ekran görünürken dakikada bir yenilenir. */
 @Composable
@@ -212,6 +213,10 @@ internal fun EntryForm(model: DayViewModel, draft: EntryDraft, modifier: Modifie
     var asking by remember { mutableStateOf(false) }
     val enabled = !model.busy
 
+    model.meal?.let {
+        MealScreen(model, it, modifier)
+        return
+    }
     BackHandler(onBack = model::closeDraft)
     FormPage(modifier, if (draft.editing) "Kaydı düzelt" else "Kayıt ekle", enabled, model::closeDraft, actions = {
         Problem(model.message)
@@ -222,7 +227,16 @@ internal fun EntryForm(model: DayViewModel, draft: EntryDraft, modifier: Modifie
         when (draft.type) {
             EntryType.MEAL -> {
                 BigField("Karbonhidrat", draft.carbs, "gram", Tint.meal, enabled, KeyboardType.Decimal,
-                    "Bilmiyorsanız boş bırakın. Sıfır değil, “bilinmiyor” yazılır.") { model.change(draft.copy(carbs = it)) }
+                    "Bilmiyorsanız boş bırakın. Sıfır değil, “bilinmiyor” yazılır.") {
+                    model.change(draft.copy(carbs = it, estimate = draft.estimate.takeIf { draft.testEstimate }))
+                }
+                draft.estimate?.let {
+                    Notice {
+                        if (draft.testEstimate) NoticeText("Test verisi, gerçek öğün değil.", strong = true)
+                        NoticeText("Tahmin yazıldı: ${it.range} g arası olabilir. Kaydetmeden önce kontrol edip düzeltin.")
+                    }
+                }
+                SecondButton("Karbonhidratı tahmin et", enabled, onClick = model::openMeal)
                 Field("Ne yendi?", draft.mealName, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { model.change(draft.copy(mealName = it.take(100))) }
             }
             EntryType.FINGERSTICK -> BigField("Parmak ucu şekeri", draft.glucose, "mg/dL", Tint.glucose, enabled, KeyboardType.Number,
