@@ -1,0 +1,46 @@
+# Metrik ve izlerin tek çıkış noktası. Nereye gideceğini overlay'deki collector-config belirler; sunucu bunu bilmez.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: collector
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: collector}
+  template:
+    metadata:
+      labels: {app: collector}
+    spec:
+      serviceAccountName: gunluk
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: collector
+          image: otel/opentelemetry-collector-contrib:0.167.0
+          args: [--config=/config/collector.yaml]
+          ports:
+            - {name: otlp, containerPort: 4318}
+            - {name: health, containerPort: 13133}
+          readinessProbe:
+            httpGet: {path: /, port: health}
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts: [{name: config, mountPath: /config}]
+      volumes:
+        - name: config
+          configMap: {name: collector-config}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: collector
+spec:
+  selector: {app: collector}
+  ports: [{name: otlp, port: 4318, targetPort: otlp}]

@@ -1,0 +1,32 @@
+# Varsayılan olarak hiçbir pod'a bağlanılamaz; yalnız aşağıdakiler açılır.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: closed
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+# Yük dengeleyicinin adresi buluta göre değiştiği için kaynak sınırlanmaz. HTTPS ile gelmeyen isteği sunucu reddeder.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api
+spec:
+  podSelector:
+    matchLabels: {app: gunluk, part: api}
+  ingress:
+    - ports: [{port: http}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: collector
+spec:
+  podSelector:
+    matchLabels: {app: collector}
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app: gunluk}
+      ports: [{port: otlp}]

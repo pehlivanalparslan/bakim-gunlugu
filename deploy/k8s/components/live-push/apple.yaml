@@ -1,0 +1,22 @@
+# API kanalı açar, görev ölçümü yollar; ikisi de Apple anahtarını okur.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: any
+spec:
+  template:
+    spec:
+      containers:
+        - name: gunluk
+          env:
+            - {name: PUSH_APPLE_KEY_FILE, value: /apple/key.p8}
+            - name: PUSH_APPLE_KEY_ID
+              valueFrom: {secretKeyRef: {name: apple-push, key: key-id}}
+            - name: PUSH_APPLE_TEAM_ID
+              valueFrom: {secretKeyRef: {name: apple-push, key: team-id}}
+          volumeMounts: [{name: apple, mountPath: /apple, readOnly: true}]
+      volumes:
+        - name: apple
+          secret:
+            secretName: apple-push
+            items: [{key: key.p8, path: key.p8}]

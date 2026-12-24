@@ -1,0 +1,25 @@
+# GKE Autopilot. PROJE, BOLGE, ORNEK ve ALAN_ADI yerlerini doldurun; "gunluk" gizli bilgisi önceden oluşturulur (deploy/README.md).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: gunluk
+resources: [namespace.yaml, ../../base, ingress.yaml]
+# Apple Developer anahtarı alınınca açın:
+# components: [../../components/live-push]
+configMapGenerator:
+  - name: collector-config
+    files: [collector.yaml]
+images:
+  - {name: bakim-gunlugu, newName: BOLGE-docker.pkg.dev/PROJE/gunluk/bakim-gunlugu, newTag: SURUM}
+patches:
+  - path: cloud-sql.yaml
+    target: {kind: Deployment, name: api|worker}
+  - patch: |
+      - op: add
+        path: /metadata/annotations
+        value: {iam.gke.io/gcp-service-account: gunluk@PROJE.iam.gserviceaccount.com}
+    target: {kind: ServiceAccount, name: gunluk}
+  - patch: |
+      - op: add
+        path: /metadata/annotations
+        value: {cloud.google.com/backend-config: '{"default": "api"}'}
+    target: {kind: Service, name: api}

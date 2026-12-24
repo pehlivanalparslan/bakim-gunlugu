@@ -1,0 +1,16 @@
+receivers:
+  otlp:
+    protocols:
+      http: {endpoint: "0.0.0.0:4318"}
+processors:
+  memory_limiter: {check_interval: 1s, limit_mib: 200}
+extensions:
+  health_check: {endpoint: "0.0.0.0:13133"}
+exporters:
+  awsxray: {}
+  awsemf: {namespace: BakimGunlugu, log_group_name: /bakim-gunlugu/metrics, log_retention: 30}
+service:
+  extensions: [health_check]
+  pipelines:
+    traces: {receivers: [otlp], processors: [memory_limiter], exporters: [awsxray]}
+    metrics: {receivers: [otlp], processors: [memory_limiter], exporters: [awsemf]}
