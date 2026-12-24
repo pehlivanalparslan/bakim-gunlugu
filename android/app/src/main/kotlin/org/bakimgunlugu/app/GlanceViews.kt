@@ -43,7 +43,7 @@ private val Glance.reading: GlucoseReading?
         else -> null
     }
 
-private fun openApp(context: Context) = PendingIntent.getActivity(
+internal fun openApp(context: Context) = PendingIntent.getActivity(
     context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
     PendingIntent.FLAG_IMMUTABLE,
 )
@@ -68,7 +68,7 @@ internal fun liveNotification(context: Context, glance: Glance, person: String?)
     NotificationManagerCompat.from(context).createNotificationChannel(
         // Sessiz önem düzeyi kilit ekranında gizlenebilir; bu yüzden olağan düzeyde ama sessizdir.
         NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-            .setName("Canlı şeker").setDescription("Son ölçümü gösterir. Alarm vermez.")
+            .setName("Canlı şeker").setDescription("Son ölçümü gösterir. Sessizdir; uyarılar ayrı kanaldadır.")
             .setSound(null, null).setVibrationEnabled(false).setShowBadge(false).build(),
     )
     val builder = NotificationCompat.Builder(context, CHANNEL)
@@ -93,10 +93,14 @@ internal fun liveNotification(context: Context, glance: Glance, person: String?)
     return builder.build()
 }
 
-internal fun notify(context: Context, glance: Glance, person: String?) {
+internal fun notify(context: Context, glance: Glance, person: String?) =
+    post(context, if (glance == Glance.NeedsApp) SIGN_IN_ID else NOTIFICATION_ID, liveNotification(context, glance, person))
+
+/** İzin yoksa göndermez. */
+internal fun post(context: Context, id: Int, notification: Notification) {
     val allowed = Build.VERSION.SDK_INT < 33 ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-    if (allowed) NotificationManagerCompat.from(context).notify(if (glance == Glance.NeedsApp) SIGN_IN_ID else NOTIFICATION_ID, liveNotification(context, glance, person))
+    if (allowed) NotificationManagerCompat.from(context).notify(id, notification)
 }
 
 /** Ana ekran bileşeni; destekleyen telefonlarda kilit ekranına da eklenir. */

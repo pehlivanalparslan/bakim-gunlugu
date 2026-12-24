@@ -26,6 +26,7 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Kişisel kip: giriş, gerçek saat, şifreli saklama. */
@@ -123,7 +124,12 @@ class PersonalDiaryTest {
             }
         }
         var text = new String(Files.readAllBytes(folder.resolve("alt/kisisel.db")), StandardCharsets.ISO_8859_1);
-        assertFalse(text.contains("Gizli kaynak") || text.contains(CareRules.day(now).toString()) || text.contains("lowMgDl"));
+        assertFalse(text.contains("Gizli kaynak") || text.contains("lowMgDl"));
+        // Dosyada tabloların kurulduğu gün yazar; ölçümün günü ise satırından okunamamalı.
+        var rows = JdbcClient.create(Database.dataSource(folder.resolve("alt/kisisel.db"))).sql("SELECT id, payload FROM sealed_glucose_day")
+                .query((row, n) -> row.getString("id") + new String(row.getBytes("payload"), StandardCharsets.ISO_8859_1)).list();
+        assertEquals(1, rows.size());
+        assertFalse(rows.getFirst().contains(CareRules.day(now).toString()));
         try (var server = start(); var browser = new Browser(server)) {
             browser.send("POST", "session", "{\"password\":\"" + PASSWORD + "\"}");
             var json = JsonMapper.builder().build();

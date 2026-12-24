@@ -33,8 +33,6 @@ import org.bakimgunlugu.HealthModel.Series;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Tıbbi belgeler (ÇÖZGER, ilaç raporu, tahlil çıktısı…) ve elle girilen ya da telefondan aktarılan sağlık verileri. */
@@ -87,6 +85,9 @@ class HealthFile {
             type("activeMinutes", "Hareketli süre", "dakika", "daily", 0, "0", "1440"),
             type("sleepHours", "Uyku", "saat", "daily", 1, "0", "24")), MeasureType::code);
 
+    /** Silinen belgeye başka kopyadan dosya eklenmesin, dosya sınırı aşılmasın diye değişiklikler sırayla yapılır. */
+    private static final String SHARED = "health";
+
     private record Sample(List<Document> documents, List<Measure> measures) {}
 
     record Content(String type, byte[] bytes) {}
@@ -98,15 +99,15 @@ class HealthFile {
     private final Seal seal;
     private final JsonMapper json;
     private final DocumentStore store;
-    private final TransactionTemplate together;
+    private final SharedState shared;
     private final Sample sample;
 
-    HealthFile(JdbcClient db, Seal seal, JsonMapper json, DocumentStore store, Mode mode, PlatformTransactionManager transactions) throws IOException {
+    HealthFile(JdbcClient db, Seal seal, JsonMapper json, DocumentStore store, SharedState shared, Mode mode) throws IOException {
         this.db = db;
         this.seal = seal;
         this.json = json;
         this.store = store;
-        together = new TransactionTemplate(transactions);
+        this.shared = shared;
         if (mode.personal()) {
             sample = new Sample(List.of(), List.of());
         } else {
@@ -124,16 +125,21 @@ class HealthFile {
     }
 
     void deleteDocument(UUID id) {
-        var files = db.sql("SELECT id FROM sealed_health_file WHERE document = :document").param("document", id.toString()).query(String.class).list();
-        together.executeWithoutResult(t -> {
+        var files = shared.change(SHARED, previous -> {
+            var list = db.sql("SELECT id FROM sealed_health_file WHERE document = :document").param("document", id.toString()).query(String.class).list();
             db.sql("DELETE FROM sealed_health_file WHERE document = :document").param("document", id.toString()).update();
             db.sql("DELETE FROM sealed_health WHERE id = :id").param("id", "document/" + id).update();
+            return list;
         });
         files.forEach(file -> store.delete(fileName(id, file)));
     }
 
     /** Aynı kimlikle yinelenen gönderim ikinci dosya oluşturmaz. Depo veritabanı dışında olabilir: içerik satırdan önce yazılır, sonra silinir. */
     Added addFile(UUID document, UUID file, Content content) {
+        return shared.change(SHARED, previous -> addAlone(document, file, content));
+    }
+
+    private Added addAlone(UUID document, UUID file, Content content) {
         if (db.sql("SELECT COUNT(*) FROM sealed_health WHERE id = :id").param("id", "document/" + document).query(Integer.class).single() == 0) return Added.NO_DOCUMENT;
         var others = db.sql("SELECT COUNT(*) FROM sealed_health_file WHERE document = :document AND id <> :id")
                 .param("document", document.toString()).param("id", file.toString()).query(Integer.class).single();
@@ -176,18 +182,21 @@ class HealthFile {
     /** Aynı kaynağın aynı günü yeniden gelirse eskisinin yerine geçer: bugünün adımı akşam artmış olabilir. */
     void saveImport(Import data) {
         var source = data.source().strip();
-        together.executeWithoutResult(t -> {
+        shared.change(SHARED, previous -> {
             for (var m : data.measures()) {
                 var name = seal.id("health-import/" + source + "/" + m.type() + "/" + m.day());
                 var id = UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.US_ASCII)).toString();
                 save("measure/" + id, new Measure(id, m.type(), m.day(), m.value(), m.value2(), null, null, null, null, source, null));
             }
+            return null;
         });
     }
 
     void deleteImport(String source) {
-        together.executeWithoutResult(t -> read("measure/", Measure.class).stream().filter(m -> source.equals(m.source()))
-                .forEach(m -> deleteMeasure(UUID.fromString(m.id()))));
+        shared.change(SHARED, previous -> {
+            read("measure/", Measure.class).stream().filter(m -> source.equals(m.source())).forEach(m -> deleteMeasure(UUID.fromString(m.id())));
+            return null;
+        });
     }
 
     // Satır adı da doğrulanır; içerik başka tablodaki veya kimlikteki kayda taşınamaz.

@@ -12,7 +12,6 @@ import org.bakimgunlugu.Model.Event;
 import org.bakimgunlugu.Model.Source;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Sensör ölçümlerinin şifreli deposu; her satır bir gündür. Örnek kipte sentetik geçmiş verir. */
@@ -26,14 +25,17 @@ class Glucose {
     /** Kaynak adına göre o günün ölçümleri. */
     record Day(String day, Map<String, List<Stored>> sources) {}
 
+    /** Aynı günü iki kopya birden okuyup yazarsa ölçüm kaybolmasın. */
+    private static final String SHARED = "glucose";
+
     private final JdbcClient db;
     private final Seal seal;
     private final JsonMapper json;
-    private final TransactionTemplate transaction;
+    private final SharedState shared;
     private final boolean sample;
 
-    Glucose(JdbcClient db, Seal seal, JsonMapper json, TransactionTemplate transaction, Mode mode) {
-        this.transaction = transaction;
+    Glucose(JdbcClient db, Seal seal, JsonMapper json, SharedState shared, Mode mode) {
+        this.shared = shared;
         this.db = db;
         this.seal = seal;
         this.json = json;
@@ -44,34 +46,40 @@ class Glucose {
      * Ölçümler zamana göre eklenir, listede olmayan eski ölçüm silinmez: kaynaklar yalnız son saatleri verir ve
      * aynı ölçüm yeniden gönderilebilir.
      */
-    synchronized void add(GlucoseInput input, Instant now) {
+    void add(GlucoseInput input, Instant now) {
         var byDay = new TreeMap<LocalDate, List<Stored>>();
         for (var r : input.readings()) {
             var at = r.at().toInstant();
             byDay.computeIfAbsent(at.atOffset(CareRules.TURKEY).toLocalDate(), d -> new ArrayList<>())
                     .add(new Stored(at.getEpochSecond(), r.mgDl().intValueExact(), now.getEpochSecond()));
         }
-        transaction.executeWithoutResult(t -> byDay.forEach((date, added) -> {
-            var day = load(date);
-            var merged = new TreeMap<Long, Stored>();
-            day.sources().getOrDefault(input.source(), List.of()).forEach(s -> merged.put(s.at(), s));
-            for (var s : added) {
-                var old = merged.get(s.at());
-                if (old == null || old.mgDl() != s.mgDl()) merged.put(s.at(), s);
-            }
-            day.sources().put(input.source(), List.copyOf(merged.values()));
-            save(day);
-        }));
+        shared.change(SHARED, previous -> {
+            byDay.forEach((date, added) -> merge(date, input.source(), added));
+            return null;
+        });
+    }
+
+    private void merge(LocalDate date, String source, List<Stored> added) {
+        var day = load(date);
+        var merged = new TreeMap<Long, Stored>();
+        day.sources().getOrDefault(source, List.of()).forEach(s -> merged.put(s.at(), s));
+        for (var s : added) {
+            var old = merged.get(s.at());
+            if (old == null || old.mgDl() != s.mgDl()) merged.put(s.at(), s);
+        }
+        day.sources().put(source, List.copyOf(merged.values()));
+        save(day);
     }
 
     /** Yanlış hesaptan aktarılan ölçümler geri alınabilsin diye kaynağın bütün ölçümlerini siler. */
-    synchronized void deleteSource(String source) {
-        transaction.executeWithoutResult(t -> {
+    void deleteSource(String source) {
+        shared.change(SHARED, previous -> {
             for (var day : all()) {
                 if (day.sources().remove(source) == null) continue;
                 if (day.sources().isEmpty()) db.sql("DELETE FROM sealed_glucose_day WHERE id = :id").param("id", id(day.day())).update();
                 else save(day);
             }
+            return null;
         });
     }
 

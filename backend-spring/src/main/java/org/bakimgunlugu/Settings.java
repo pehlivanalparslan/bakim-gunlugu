@@ -1,15 +1,17 @@
 package org.bakimgunlugu;
 
+import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Kullanıcının şifreli saklanan ayarları. */
+/** Kullanıcının şifreli saklanan ayarları ve ayrı doz onayları. */
 @Repository
 class Settings {
     private static final String TARGET = "target";
     private static final String DOSE = "dose";
+    private static final String SEPARATE_DOSES = "separate-doses";
 
     private final JdbcClient db;
     private final Seal seal;
@@ -36,6 +38,15 @@ class Settings {
 
     void saveDose(DoseSettings dose) {
         save(DOSE, dose);
+    }
+
+    /** Hiç kaydedilmediyse boştur. */
+    Optional<List<SeparateDoses>> separateDoses() {
+        return read(SEPARATE_DOSES, SeparateDoses[].class).map(List::of);
+    }
+
+    void saveSeparateDoses(List<SeparateDoses> confirmed) {
+        save(SEPARATE_DOSES, confirmed);
     }
 
     private <T> Optional<T> read(String id, Class<T> type) {

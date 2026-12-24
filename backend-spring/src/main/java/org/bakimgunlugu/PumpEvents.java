@@ -96,6 +96,12 @@ class PumpEvents {
         this.seal = seal;
         this.json = json;
         this.transaction = transaction;
+        reload();
+    }
+
+    /** Sunucunun başka bir kopyası yazdıysa bellekteki liste yenilenir. */
+    void reload() {
+        days.clear();
         db.sql("SELECT id, payload FROM sealed_insulin_day").query((row, n) -> {
             var id = row.getString("id");
             var payload = json.readValue(seal.open(id, row.getBytes("payload")), Payload.class);

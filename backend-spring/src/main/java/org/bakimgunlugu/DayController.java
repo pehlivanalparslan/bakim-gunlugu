@@ -2,7 +2,6 @@ package org.bakimgunlugu;
 
 import static java.util.Comparator.comparing;
 
-import java.io.IOException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -80,13 +79,13 @@ public class DayController {
 
     @PutMapping("/api/v1/insulin/{id}/separate-from/{otherId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void confirmSeparate(@PathVariable("id") String id, @PathVariable("otherId") String otherId) throws IOException {
+    void confirmSeparate(@PathVariable("id") String id, @PathVariable("otherId") String otherId) {
         diary.confirmSeparate(id, otherId);
     }
 
     @DeleteMapping("/api/v1/insulin/{id}/separate-from/{otherId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void withdrawSeparate(@PathVariable("id") String id, @PathVariable("otherId") String otherId) throws IOException {
+    void withdrawSeparate(@PathVariable("id") String id, @PathVariable("otherId") String otherId) {
         diary.withdrawSeparate(id, otherId);
     }
 }

@@ -20,9 +20,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Elle girilen kayıtların eklenmesi, düzeltilmesi, silinmesi ve saklanması. */
@@ -45,13 +42,6 @@ class EntriesTest {
     @AfterAll
     static void stopShared() {
         shared.close();
-    }
-
-    static Entries entries(Path folder) throws Exception {
-        var source = Database.dataSource(folder.resolve("gunluk.db"));
-        new ResourceDatabasePopulator(new ClassPathResource("schema.sql")).execute(source);
-        var db = JdbcClient.create(source);
-        return new Entries(db, new Seal(db, folder.resolve("gunluk.key")), JsonMapper.builder().build());
     }
 
     @Test
