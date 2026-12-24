@@ -56,6 +56,7 @@ uygulama açılınca ulaşır. Android'de pil kısıtlaması açıksa bildirim g
   sunucuya gitmez. e-Nabız'a doğrudan bağlantı yoktur.
 - **Süre:** bitiş tarihini belgeden siz yazarsınız. Türüne göre 7–90 gün kala "Yapılacaklar"da uyarı çıkar; aynı ad ve türde yenisi
   eklenince eskisinin uyarısı kalkar.
+- **Paylaşım:** belgeler ve sağlık verileri, bakım kayıtlarından ayrı bir izinle açılır; belge süresi uyarısı da bu izne bağlıdır.
 - **Belge okunmaz:** içeriği hiçbir servise gönderilmez, tahlil değerleri kendiliğinden çıkarılmaz. İzlenecek değeri ayrıca yazın.
 - **Tahlil aralığı:** raporda yazan aralığı siz girersiniz; ekran yalnız altında veya üstünde olduğunu yazar, yorum yapmaz.
 - **Telefondan aktarma:** kişisel günlükte iPhone'da Apple Sağlık (son 90 gün), Android'de Health Connect (son 30 gün) verisinden kilo, boy,

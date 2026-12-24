@@ -36,6 +36,7 @@ export function ReportView({ personal, onSignedOut }: { personal: boolean; onSig
   const signedOut = useRef(onSignedOut);
   signedOut.current = onSignedOut;
 
+  const owner = useOwner();
   useEffect(() => {
     const abort = new AbortController();
     SECTIONS[section][1](days, abort.signal).then(
@@ -55,7 +56,7 @@ export function ReportView({ personal, onSignedOut }: { personal: boolean; onSig
   return (
     <div className="report">
       <div className="segments full" role="group" aria-label="Rapor türü">
-        {(Object.keys(SECTIONS) as Section[]).map((key) => <button key={key} aria-pressed={section === key} onClick={() => setSection(key)}>{SECTIONS[key][0]}</button>)}
+        {(Object.keys(SECTIONS) as Section[]).filter((key) => owner || key === 'glucose' || key === 'meals').map((key) => <button key={key} aria-pressed={section === key} onClick={() => setSection(key)}>{SECTIONS[key][0]}</button>)}
       </div>
       <div className="segments full" role="group" aria-label="Dönem">
         {PERIODS.map(([n, label]) => <button key={n} aria-pressed={days === n} onClick={() => setDays(n)}>{label}</button>)}

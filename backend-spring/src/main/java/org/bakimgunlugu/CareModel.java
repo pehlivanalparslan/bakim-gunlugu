@@ -4,6 +4,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 /** Bakım bölümünün API tipleri (contract/openapi.yaml). Boş alanlar yazılmaz; eksik bilgi sıfır olmaz. */
 final class CareModel {
@@ -73,14 +75,15 @@ final class CareModel {
             List<Checkup> checkups, Ketone ketone, String lowWatchUntil, CardView card, List<CareRecord> records, List<Reminder> reminders,
             List<Stock> stocks, List<Trip> trips, List<String> hidden) {
 
-        /** Yalnız paylaşılan bölümler. hidden: card veya care; hepsi paylaşılıyorsa yoktur. */
+        /** Yalnız paylaşılan bölümler. hidden: care, card; hepsi paylaşılıyorsa yoktur. */
         CareView forPerson(Person person) {
             var care = person.may(Permission.CARE);
             var showCard = person.may(Permission.CARD);
             if (care && showCard) return this;
+            var hidden = Stream.of(care ? null : "care", showCard ? null : "card").filter(Objects::nonNull).toList();
             var shownCard = showCard ? card : new CardView(null, List.of(), "undated", null);
-            return care ? new CareView(now, todos, devices, sites, nextSite, supplies, checkups, ketone, lowWatchUntil, shownCard, records, reminders, stocks, trips, List.of("card"))
-                    : new CareView(now, List.of(), List.of(), List.of(), null, List.of(), List.of(), null, null, shownCard, List.of(), List.of(), List.of(), List.of(), List.of("care"));
+            return care ? new CareView(now, todos, devices, sites, nextSite, supplies, checkups, ketone, lowWatchUntil, shownCard, records, reminders, stocks, trips, hidden)
+                    : new CareView(now, List.of(), List.of(), List.of(), null, List.of(), List.of(), null, null, shownCard, List.of(), List.of(), List.of(), List.of(), hidden);
         }
     }
 }

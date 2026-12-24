@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, test, vi } from 'vitest';
+import { MeContext } from '../src/me';
 import { ReportView } from '../src/Report';
 
 const expected = (name: string) => JSON.parse(readFileSync(`../contract/expected/${name}.json`, 'utf8'));
@@ -51,4 +52,11 @@ test('benzer öğünler çakışan olayla birlikte yazılır, ölçüm yetmezse 
   open('Öğünler', { meals });
   expect((await screen.findByRole('row', { name: /Tavuk, bulgur, salata/ })).textContent).toContain('1 öğün egzersiz veya hastalıkla aynı zamanda');
   expect(screen.getByRole('row', { name: /Pizza/ }).textContent).toContain('veri yetersiz');
+});
+
+test('günlük sahibi olmayan kişi uyku ve randevu bölümünü görmez', () => {
+  vi.stubGlobal('fetch', async () => new Response(null, { status: 500 }));
+  render(<MeContext value={{ id: 'x', name: 'Teyze', roleName: 'Ebeveyn', owner: false, permissions: ['glucose', 'insulin', 'meals', 'history'] }}><ReportView personal onSignedOut={() => {}} /></MeContext>);
+  expect(screen.getByRole('button', { name: 'Öğünler' })).toBeTruthy();
+  for (const name of ['Uyku', 'Randevu']) expect(screen.queryByRole('button', { name })).toBeNull();
 });

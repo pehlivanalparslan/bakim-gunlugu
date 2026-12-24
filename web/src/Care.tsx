@@ -7,9 +7,10 @@ import { NotesPanel, TripsPanel } from './DailyPanels';
 import { formatDateTime, formatDay, formatNumber } from './format';
 import { HealthPanels } from './Health';
 import { Icon } from './Icon';
-import { useMay } from './me';
+import { useMay, useOwner } from './me';
 import { useAutoRefresh } from './useAutoRefresh';
 
+const HIDDEN = { care: 'bakım kayıtları', card: 'okul ve acil durum kartı' };
 const DEVICE_STATUS: Record<Status, string> = { ok: 'Süresi var', soon: '24 saat içinde değişmeli', due: 'Değişim zamanı geçti', unrecorded: 'Kayıt yok' };
 const SUPPLY_STATUS: Record<Supply['status'], string> = { ok: '', low: 'Azaldı', out: 'Bitti', expiring: 'Tarihi yaklaşıyor', expired: 'Tarihi geçti' };
 const CHECKUP_STATUS: Record<Status, string> = { ok: '', soon: '30 gün içinde', due: 'Zamanı geldi', unrecorded: 'Kayıt yok' };
@@ -74,7 +75,8 @@ export function Care({ personal = false, onSignedOut = () => {} }: { personal?: 
 }
 
 function Sections({ view, personal, ask, reload, children }: { view: CareView; personal: boolean; ask: (request: FormRequest) => void; reload: () => void; children: ReactNode }) {
-  const write = useMay()('write');
+  const may = useMay();
+  const write = may('write');
   const owner = useOwner();
   const record = (id?: string) => view.records.find((r) => r.id === id);
   // Örnek kayıtlar düzeltilemez; onların yerine yeni kayıt açılır.
@@ -90,7 +92,7 @@ function Sections({ view, personal, ask, reload, children }: { view: CareView; p
         {view.todos.length ? <ul className="todos">{view.todos.map((t) => <li key={t.text} className={t.level}>{t.text}</li>)}</ul>
           : <p className="meta">Kayıtlarınıza göre bekleyen iş yok.</p>}
       </section>}
-      {view.hidden && <p className="meta">{view.hidden.includes('care') ? 'Bakım kayıtları' : 'Okul ve acil durum kartı'} sizinle paylaşılmıyor.</p>}
+      {view.hidden && <p className="meta">Sizinle paylaşılmayanlar: {view.hidden.map((h) => HIDDEN[h]).join(', ')}.</p>}
       <div className="care-grid">
         {!view.hidden?.includes('care') && <>
         <Panel title="Sensör ve pompa" action="Değişim kaydet" onAction={() => ask({ kind: 'change' })}>
@@ -161,7 +163,7 @@ function Sections({ view, personal, ask, reload, children }: { view: CareView; p
         {owner && <NotesPanel view={view} ask={ask} />}
         </>}
 
-        {children}
+        {may('health') && children}
 
         {!view.hidden?.includes('card') && <EmergencyCard view={view} edit={write ? () => ask({ kind: 'card' }) : undefined} />}
       </div>
