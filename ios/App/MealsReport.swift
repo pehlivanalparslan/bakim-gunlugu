@@ -55,7 +55,7 @@ struct MealsReport: View {
     }
 }
 
-private func muted(_ text: String) -> some View {
+@MainActor private func muted(_ text: String) -> some View {
     Text(text).type(.secondary).foregroundStyle(Palette.textMuted)
 }
 
