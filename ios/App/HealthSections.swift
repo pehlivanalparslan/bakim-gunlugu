@@ -12,7 +12,7 @@ struct HealthSections: View {
     }
 
     private var documents: some View {
-        CareSection(title: "Tıbbi belgeler", action: "Belge ekle", perform: { model.addDocument() }) {
+        CareSection(title: "Tıbbi belgeler", action: model.write ? "Belge ekle" : nil, perform: { model.addDocument() }) {
             if let failure = model.failure {
                 Notice { WarningText(failure) }
                 Button("Belgeleri yeniden yükle") { Task { await model.load() } }.buttonStyle(SecondaryButtonStyle())
@@ -23,9 +23,9 @@ struct HealthSections: View {
                 }
                 ForEach(view.documents, id: \.id) { document in
                     CareRow(title: document.title, about: about(document), value: document.validUntil.map(formatDate), status: document.validity,
-                            urgent: document.urgent, action: document.editable == true ? { model.edit(document) } : nil)
+                            urgent: document.urgent, action: document.editable == true || !model.write ? { model.edit(document) } : nil)
                 }
-                muted("Başka uygulamadaki belgeyi “Paylaş” düğmesiyle Bakım Günlüğü'ne göndererek de ekleyebilirsiniz.")
+                if model.write { muted("Başka uygulamadaki belgeyi “Paylaş” düğmesiyle Bakım Günlüğü'ne göndererek de ekleyebilirsiniz.") }
             } else if model.failure == nil {
                 muted("Yükleniyor…")
             }
@@ -38,7 +38,7 @@ struct HealthSections: View {
     }
 
     private var measures: some View {
-        CareSection(title: "Sağlık verileri", action: "Değer ekle", perform: { model.addMeasure() }) {
+        CareSection(title: "Sağlık verileri", action: model.write ? "Değer ekle" : nil, perform: { model.addMeasure() }) {
             if let view = model.view {
                 if view.series.isEmpty { muted("Boy, kilo, tansiyon ve tahlil değerlerini ekleyin.") }
                 ForEach(measureGroups, id: \.code) { group in
@@ -54,7 +54,7 @@ struct HealthSections: View {
                 if view.series.contains(where: { $0.range != nil }) {
                     muted("Aralık, sizin tahlil raporundan yazdığınız aralıktır; değerin ne anlama geldiğini söylemez.")
                 }
-                if model.day.personal { phone(view) }
+                if model.day.personal, model.write { phone(view) }
             }
         }
     }

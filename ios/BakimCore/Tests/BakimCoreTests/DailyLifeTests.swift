@@ -108,7 +108,7 @@ private actor TripServer {
 
 private struct TripDiary: Diary {
     let server: TripServer
-    func signIn(password: String) async throws {}
+    func signIn(name: String?, password: String) async throws {}
     func signOut() async throws {}
     func day(_ day: String) async throws -> DayView { try contract("day-2026-12-23") }
     func saveEntry(id: String, _ entry: Entry) async throws {}

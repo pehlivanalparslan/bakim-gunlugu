@@ -67,10 +67,14 @@ public struct CareView: Decodable, Sendable {
     public let lowWatchUntil: String?
     public let card: Card
     public let records: [CareRecord]
+    /// Bu kişiyle paylaşılmayan bölümler: "care", "card".
+    public let hidden: [String]?
     /// Telefonun kuracağı bildirimler; eski sunucu göndermez.
     public let reminders: [Reminder]?
     public let stocks: [Stock]?
     public let trips: [Trip]?
+
+    public func shares(_ part: String) -> Bool { hidden?.contains(part) != true }
 
     /// Kullanıcının düzeltebileceği kayıt; örnek kayıtlar düzeltilemez.
     public func editable(_ id: String?) -> CareRecord? { records.first { $0.id == id && $0.editable == true } }

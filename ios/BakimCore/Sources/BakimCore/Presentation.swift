@@ -228,6 +228,16 @@ public func separateChoice(_ e: CareEvent, in events: [CareEvent]) -> SeparateCh
 
 public enum Filter: String, CaseIterable, Sendable {
     case all = "Tümü", glucose = "Şeker", meal = "Öğün", insulin = "İnsülin"
+
+    /// Paylaşılmayan türün süzgeci gösterilmez.
+    public func shown(in view: DayView) -> Bool {
+        switch self {
+        case .all: true
+        case .glucose: view.shares("glucose")
+        case .meal: view.shares("meals")
+        case .insulin: view.shares("insulin")
+        }
+    }
 }
 
 /// Zaman çizelgesi satırı: tek kayıt ya da bir saatin sensör ölçümleri.

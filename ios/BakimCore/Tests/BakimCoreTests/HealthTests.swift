@@ -100,7 +100,7 @@ private actor HealthServer {
 
 private struct HealthFake: Diary {
     let server: HealthServer
-    func signIn(password: String) async throws { await server.set(signedIn: true) }
+    func signIn(name: String?, password: String) async throws { await server.set(signedIn: true) }
     func signOut() async throws {}
     func day(_ day: String) async throws -> DayView { try parseDay(Data(contentsOf: contract.appendingPathComponent("day-2026-12-23.json"))) }
     func saveEntry(id: String, _ entry: Entry) async throws {}

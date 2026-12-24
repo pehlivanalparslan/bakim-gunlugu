@@ -97,7 +97,8 @@ fun CareScreen(model: CareViewModel, tasks: TaskViewModel, health: HealthViewMod
         val offline = model.offline
         val context = LocalContext.current
         // Günlüğe ulaşılamazken kartın telefondaki kopyası sunulur.
-        val hasCard = remember(signedOut, model.failure, view) { (signedOut || model.failure != null) && OfflineCards.load(context, model.clockNow()) != null }
+        val unknown = model.day.me == null && !model.day.mayAny("care", "card")
+        val hasCard = remember(signedOut, model.failure, view, unknown) { (signedOut || model.failure != null || unknown) && OfflineCards.load(context, model.clockNow()) != null }
         when {
             offline != null -> OfflineCardPage(offline, model.clockNow(), body, model::closeOffline)
             signedOut -> Column(body) {
@@ -125,7 +126,7 @@ fun CareScreen(model: CareViewModel, tasks: TaskViewModel, health: HealthViewMod
                     (health.notice ?: model.notice)?.let { Notice { NoticeText(it) } }
                     if (model.day.may("tasks")) TasksCard(tasks)
                     if (!model.day.mayAny("care", "card")) {
-                        Small("Bakım kayıtları sizinle paylaşılmıyor.", Modifier.padding(horizontal = 8.dp))
+                        Small(if (unknown) "İzinleriniz sunucuya ulaşılınca görünecek." else "Bakım kayıtları sizinle paylaşılmıyor.", Modifier.padding(horizontal = 8.dp))
                         if (model.day.may("health")) HealthSections(health)
                     } else if (view != null) Sections(model, health, view) else if (model.failure == null) Text("Yükleniyor…", Modifier.padding(8.dp), color = Tint.muted)
                 }

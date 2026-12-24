@@ -38,10 +38,10 @@ struct ReportScreen: View {
         ZStack {
             if model.signedOut { DiarySignIn(model: model) } else { page }
         }
-        .task(id: LoadKey(part: part, days: days, attempt: attempt, diary: model.login?.address, signedOut: model.signedOut,
+        .task(id: LoadKey(part: shownPart, days: days, attempt: attempt, diary: model.who, signedOut: model.signedOut,
                           visible: visible && scenePhase == .active)) {
             guard visible, scenePhase == .active, !model.signedOut else { return }
-            let part = part, period = days
+            let part = shownPart, period = days
             let content: Loaded.Content
             do {
                 content = switch part {
@@ -56,17 +56,24 @@ struct ReportScreen: View {
             if !Task.isCancelled { loaded = Loaded(part: part, days: period, content: content) }
         }
         // Bağlantı değişince başka günlüğün raporu görünmez.
-        .onChange(of: model.login?.address) { loaded = nil }
+        .onChange(of: model.who) { loaded = nil }
     }
+
+    /// Uyku ve randevu özeti yalnız günlük sahibine açıktır.
+    private var parts: [(Part, String)] {
+        [(.glucose, "Şeker"), (.meals, "Öğünler")] + (model.owner ? [(.sleep, "Uyku"), (.visit, "Randevu")] : [])
+    }
+
+    private var shownPart: Part { parts.contains { $0.0 == part } ? part : .glucose }
 
     private var page: some View {
         Page {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Rapor").type(.title).accessibilityAddTraits(.isHeader).frame(minHeight: 44).padding(.horizontal, 8)
-                Segments(label: "Rapor türü", options: [(Part.glucose, "Şeker"), (.meals, "Öğünler"), (.sleep, "Uyku"), (.visit, "Randevu")], selection: $part)
+                Segments(label: "Rapor türü", options: parts, selection: Binding { shownPart } set: { part = $0 })
                 Segments(label: "Dönem", options: reportPeriods, selection: $days)
                 // Başka dönemin sonucu yeni başlık altında görünmez.
-                if let loaded, loaded.days == days, loaded.part == part {
+                if let loaded, loaded.days == days, loaded.part == shownPart {
                     switch loaded.content {
                     case .glucose(let report): ReportContent(report: report, model: model) { attempt += 1 }
                     case .meals(let outcomes): MealsReport(outcomes: outcomes, personal: model.personal)
@@ -253,7 +260,7 @@ private struct TargetForm: View {
             }
             .disabled(busy)
             .padding(.top, 8)
-        } else {
+        } else if model.may("settings") {
             Button("Hedefi değiştir") {
                 (low, high, goal) = (String(target.lowMgDl), String(target.highMgDl), String(target.goalPercent))
                 error = nil

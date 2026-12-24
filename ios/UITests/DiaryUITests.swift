@@ -45,7 +45,7 @@ final class DiaryUITests: XCTestCase {
     /// Küçük ekranda klavyenin üstündeki gönderme düğmesi alttaki öğeyi örter; öğe düğmenin üstüne kaydırılır.
     /// Kenar boşluğundan sürüklenir; yazı alanının üstünden sürüklenirse imleç kayabilir.
     private func raiseAboveSubmit(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        let submit = app.buttons.matching(NSPredicate(format: "label IN %@", ["Bağlan", "Giriş yap", "Kaydet", "Hesapla", "Ayarları kaydet", "Tahmini forma yaz"])).firstMatch
+        let submit = app.buttons.matching(NSPredicate(format: "label IN %@", ["Bağlan", "Giriş yap", "Kaydet", "Katıl", "Önizle", "Bildir", "Hesapla", "Ayarları kaydet", "Tahmini forma yaz"])).firstMatch
         for _ in 0..<12 where element.frame.maxY > submit.frame.minY - 16 {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.36))
                 .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.2)))
@@ -57,7 +57,11 @@ final class DiaryUITests: XCTestCase {
     }
 
     private func keepPassword(file: StaticString = #filePath, line: UInt = #line) {
-        let toggle = app.switches["Şifreyi bu telefonda sakla"]
+        turnOn("Şifreyi bu telefonda sakla", file: file, line: line)
+    }
+
+    private func turnOn(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        let toggle = app.switches[label]
         XCTAssertTrue(toggle.waitForExistence(timeout: 15), file: file, line: line)
         raiseAboveSubmit(toggle, file: file, line: line)
         // Yazıya dokunmak anahtarı çevirmez; sağdaki anahtara dokunulur.
@@ -120,6 +124,8 @@ final class DiaryUITests: XCTestCase {
     /// Şifreyi saklayarak bağlanır. Önceki test yarıda kaldıysa bağlantı zaten vardır.
     private func connect() throws {
         let server = try self.server()
+        // Önceki test çıkış yaptıktan sonra düştüyse bağlantı kalmıştır; onun hatası bu testi de düşürmesin.
+        if app.secureTextFields["Günlüğün şifresi"].waitForExistence(timeout: 15) { removeConnection() }
         if app.buttons["Kişisel günlüğe bağlan"].waitForExistence(timeout: 15) {
             openConnect()
             write(server.address, in: app.textFields["Adres"])
@@ -140,8 +146,10 @@ final class DiaryUITests: XCTestCase {
 
     private func removeConnection() {
         XCTAssertTrue(app.secureTextFields["Günlüğün şifresi"].waitForExistence(timeout: 15))
+        // Giriş formunun sonundadır; gönderme düğmesinin altında kalırsa dokunuş ona gider.
+        raiseAboveSubmit(app.buttons["Bağlantıyı kaldır"])
         tap(app.buttons["Bağlantıyı kaldır"])
-        XCTAssertTrue(app.buttons["Kaldır"].firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Kaldır"].firstMatch.waitForExistence(timeout: 30))
         app.buttons["Kaldır"].firstMatch.tap()
         waitFor("Örnek veri")
     }
@@ -354,6 +362,64 @@ final class DiaryUITests: XCTestCase {
         disconnect()
     }
 
+    /// Sahip görevi üstlenip kısmi doz bildirir; davet ettiği okul görevlisi yalnız kendisine açılanı görür.
+    func testPaylasimVeBakimDevri() throws {
+        try connect()
+        app.buttons["Bakım"].tap()
+        tap(row(containing: "Kim ilgileniyor?"))
+        tap(app.buttons["Görev ekle"])
+        write("Öğle dozu", in: app.textFields["Ne yapılacak?"])
+        app.buttons["Kaydet"].tap()
+        waitFor("Görev eklendi.")
+        tap(row(containing: "Öğle dozu"))
+        tap(app.buttons["Ben ilgileniyorum"])
+        tap(app.buttons["Sonucu bildir"])
+        tapInForm("Kısmen")
+        waitFor("Bildirim insülin toplamını değiştirmez")
+        screenshot("gorev-bildir")
+        app.buttons["Bildir"].tap()
+        waitFor("Bildirildi.")
+        waitFor("insülin toplamına girmedi")
+        screenshot("gorev")
+        app.buttons["Kapat"].tap()
+
+        app.buttons["Günlük"].tap()
+        tap(row(containing: "Kişiler, izinler ve erişim geçmişi"))
+        tap(app.buttons["Kişi ekle"])
+        tap(app.buttons["Okul"])
+        write("Deneme Okulu", in: app.textFields["Ad (girişte kullanacak)"])
+        app.buttons["Önizle"].tap()
+        waitFor("Deneme Okulu ne görecek?")
+        screenshot("paylasim-onizleme")
+        app.buttons["Kaydet ve davet kodu al"].tap()
+        let shown = app.staticTexts["davet-kodu"]
+        XCTAssertTrue(shown.waitForExistence(timeout: 60), "Davet kodu görünmedi")
+        let invite = shown.label
+        app.buttons["Tamam"].tap()
+        waitFor("Davet bekliyor")
+        app.buttons["Kapat"].tap()
+
+        tap(app.buttons["Çıkış yap"])
+        XCTAssertTrue(app.buttons["Davet kodum var"].waitForExistence(timeout: 15))
+        raiseAboveSubmit(app.buttons["Davet kodum var"])
+        app.buttons["Davet kodum var"].tap()
+        write(invite, in: app.textFields["Davet kodu"])
+        turnOn("Şifreyi göster")
+        let password = app.textFields["Yeni şifre (en az 12 karakter)"]
+        write("uzun deneme sifresi", in: password)
+        XCTAssertEqual(password.value as? String, "uzun deneme sifresi")
+        screenshot("katil")
+        keepPassword()
+        app.buttons["Katıl"].tap()
+        waitFor("sizinle paylaşılmıyor")
+        reopen()
+        waitFor("Deneme Okulu olarak girdiniz")
+        screenshot("paylasim-kisitli")
+        XCTAssertFalse(app.buttons["Kayıt ekle"].exists)
+        XCTAssertFalse(app.buttons["Rapor"].exists)
+        disconnect()
+    }
+
     /// Canlı kaynaktaki ölçümler ve insülin kayıtları, kişi açınca günlüğe aktarılır. Aktarılan insülin doz hesabını
     /// değiştireceği için bu test (ada göre) en son çalışır.
     func testVerilerGunlugeAktarilir() throws {
@@ -383,7 +449,9 @@ final class DiaryUITests: XCTestCase {
         screenshot("aktarilan-insulin")
         app.buttons["Canlı"].tap()
         tap(row(containing: "Kaynağı değiştir"))
-        tap(app.buttons["Bağlantıyı kes"])
+        XCTAssertTrue(app.buttons["Bağlantıyı kes"].waitForExistence(timeout: 15))
+        raiseAboveSubmit(app.buttons["Bağlantıyı kes"])
+        app.buttons["Bağlantıyı kes"].tap()
         app.buttons["Kes ve girişi sil"].firstMatch.tap()
         waitFor("Sensör bağlı değil")
         app.buttons["Günlük"].tap()

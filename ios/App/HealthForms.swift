@@ -32,7 +32,8 @@ struct HealthFormSheet: View {
                 SheetHeader(title: title(form), closeLabel: closeLabel(form)) { model.close() }
                 VStack(alignment: .leading, spacing: 20) {
                     switch form {
-                    case .document(let draft): sample; document(draft)
+                    case .document(let draft):
+                        if model.write { sample; document(draft) } else { details(draft) }
                     case .measure(let draft): sample; measure(draft)
                     case .series(let series): history(series)
                     }
@@ -43,9 +44,11 @@ struct HealthFormSheet: View {
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if case .series(let series) = form {
-                if model.view?.measureType(series.type) != nil {
+                if model.write, model.view?.measureType(series.type) != nil {
                     SubmitBar(title: "Yeni değer ekle", message: nil, enabled: true) { model.addMeasure(series.type) }
                 }
+            } else if !model.write {
+                if let message = model.message { Notice { WarningText(message) }.padding(20) }
             } else {
                 SubmitBar(title: model.busy ? "Lütfen bekleyin…" : "Kaydet", message: model.message, enabled: true) { Task { await model.save() } }
             }
@@ -92,10 +95,31 @@ struct HealthFormSheet: View {
     }
 
     private func closeLabel(_ form: HealthForm) -> String {
-        if case .series = form { "Kapat" } else { "Vazgeç" }
+        if case .series = form { "Kapat" } else if !model.write { "Kapat" } else { "Vazgeç" }
     }
 
     // MARK: Belge
+
+    /// Kayıt ekleme izni olmayan kişi belgeyi yalnız okur.
+    @ViewBuilder
+    private func details(_ draft: DocumentDraft) -> some View {
+        Text(draft.title.isEmpty ? model.view?.documentType(draft.type)?.name ?? "" : draft.title).type(.section)
+        ForEach(Array(draft.stored.enumerated()), id: \.element.id) { index, file in openButton(index, file) }
+        if let issued = draft.issued { Text("Belge tarihi: \(formatDate(issued))").type(.body) }
+        if let end = draft.validUntil { Text("Geçerlilik bitişi: \(formatDate(end))").type(.body) }
+        if !draft.institution.isEmpty { Text("Kurum: \(draft.institution)").type(.body) }
+        if !draft.notes.isEmpty { Text("Not: \(draft.notes)").type(.body) }
+    }
+
+    private func openButton(_ index: Int, _ file: StoredFile) -> some View {
+        Button("\(index + 1). dosyayı aç (\(file.type == NewFile.pdf ? "PDF" : "fotoğraf"))") {
+            Task {
+                guard let data = await model.read(file) else { return }
+                preview = OpenedDocument.write(data, type: file.type)
+            }
+        }
+        .buttonStyle(SecondaryButtonStyle())
+    }
 
     @ViewBuilder
     private func document(_ draft: DocumentDraft) -> some View {
@@ -104,13 +128,7 @@ struct HealthFormSheet: View {
         if let hint = kind?.hint { muted(hint) }
         ForEach(Array(draft.stored.enumerated()), id: \.element.id) { index, file in
             HStack(spacing: 12) {
-                Button("\(index + 1). dosyayı aç (\(file.type == NewFile.pdf ? "PDF" : "fotoğraf"))") {
-                    Task {
-                        guard let data = await model.read(file) else { return }
-                        preview = OpenedDocument.write(data, type: file.type)
-                    }
-                }
-                .buttonStyle(SecondaryButtonStyle())
+                openButton(index, file)
                 SquareButton(symbol: "trash", label: "\(index + 1). dosyayı sil") { removing = file }
             }
             .confirmationDialog("Dosya silinsin mi?", isPresented: Binding { removing == file } set: { if !$0 { removing = nil } }, titleVisibility: .visible) {
@@ -200,7 +218,7 @@ struct HealthFormSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(series.values, id: \.id) { measure in
                 CareRow(title: formatDate(measure.day), about: [measure.source, measure.limits].compactMap { $0 }.joined(separator: "\n"),
-                        value: measure.amount(series.unit), action: measure.editable == true ? { model.edit(measure) } : nil)
+                        value: measure.amount(series.unit), action: model.write && measure.editable == true ? { model.edit(measure) } : nil)
             }
         }
         .card()

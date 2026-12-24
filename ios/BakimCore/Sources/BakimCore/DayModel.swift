@@ -5,6 +5,8 @@ public enum DayState: Sendable {
     case loading
     case failed(String)
     case loaded(DayView)
+    /// Şeker, insülin ve öğün bu kişiyle paylaşılmıyor. "Kayıt yok" anlamına gelmez.
+    case notShared
     /// Kişisel günlüğün oturumu yok; şifre istenir.
     case signedOut
 }
@@ -23,6 +25,8 @@ public final class DayModel {
     /// Yoksa örnek kiptir.
     public private(set) var login: DiaryLogin?
     public private(set) var state = DayState.loading
+    /// Giren kişi ve izinleri; sunucu her gün yanıtından önce yeniden söyler.
+    public private(set) var me: Me?
     /// Bağlanma formu açık.
     public private(set) var connecting = false
     /// Açık kayıt formu. Oturum kapansa da yazılanlar durur.
@@ -59,6 +63,33 @@ public final class DayModel {
 
     public var personal: Bool { login != nil }
 
+    /// Bağlanılan günlük ve giren kişi; örnek kipte nil. Birinin ekranı veya formu diğerine taşınmasın diye karşılaştırılır.
+    public var who: String? { login.map { "\($0.address) \($0.name ?? "")" } }
+
+    /// Yalnız görünüm içindir: yapılamayacak işin düğmesi gösterilmez. Yetkiyi sunucu denetler.
+    public func may(_ needed: String...) -> Bool {
+        guard let me else { return login?.name == nil }
+        return needed.allSatisfy(me.permissions.contains)
+    }
+
+    /// Not, soru, uyku, seyahat ve randevu özeti yalnız günlük sahibine açıktır.
+    public var owner: Bool { me?.owner ?? (login?.name == nil) }
+
+    public var seesReport: Bool { may("glucose", "insulin", "meals", "history") }
+    public var seesCare: Bool { may("care") || may("card") || may("health") || may("tasks") }
+
+    /// Eklenebilecek kayıt türleri.
+    public var entryTypes: [EntryType] {
+        guard may("write") else { return [] }
+        return EntryType.allCases.filter {
+            switch $0 {
+            case .meal: may("meals")
+            case .fingerstick: may("glucose")
+            case .insulin: may("insulin")
+            }
+        }
+    }
+
     public var view: DayView? { if case .loaded(let view) = state { view } else { nil } }
 
     public var signedOut: Bool { if case .signedOut = state { true } else { false } }
@@ -89,7 +120,7 @@ public final class DayModel {
     public func refresh() {
         guard personal, !fetching, !busy, draft == nil, abs(clock().timeIntervalSince(fetchedAt)) >= 60 else { return }
         switch state {
-        case .loaded, .failed: fetch()
+        case .loaded, .notShared, .failed: fetch()
         case .loading, .signedOut: break
         }
     }
@@ -101,9 +132,14 @@ public final class DayModel {
         fetching = true
         task = Task {
             do {
-                let view = try await ask { try await $0.day(day) }
+                let (person, view) = try await ask { diary in
+                    let me = try await diary.me()
+                    let sees = me.map { !Set($0.permissions).isDisjoint(with: ["glucose", "insulin", "meals"]) } ?? true
+                    return (me, sees ? try await diary.day(day) : nil)
+                }
                 try Task.checkCancellation()
-                state = .loaded(view)
+                me = person
+                state = view.map(DayState.loaded) ?? .notShared
             } catch let error as DiaryError {
                 guard !Task.isCancelled else { return }
                 if !handleSignedOut(error) { state = .failed(error.message) }
@@ -119,14 +155,14 @@ public final class DayModel {
 
     /// Oturum kapandıysa ve şifre saklıysa bir kez yeniden giriş yapıp isteği yineler.
     func ask<Value: Sendable>(_ action: @Sendable (any Diary) async throws -> Value) async throws -> Value {
-        let current = diary, password = login?.password
+        let current = diary, name = login?.name, password = login?.password
         do {
             return try await action(current)
         } catch let error as DiaryError {
             guard error.problem == .signedOut, let password else { throw error }
             // Bu sırada çıkış yapıldıysa yeniden giriş yapılmaz.
             try Task.checkCancellation()
-            try await current.signIn(password: password)
+            try await current.signIn(name: name, password: password)
             return try await action(current)
         }
     }
@@ -171,29 +207,54 @@ public final class DayModel {
         if !busy { connecting = false }
     }
 
-    public func connect(address: String, code: String, password: String, keep: Bool) async {
+    /// `name` boşsa günlük sahibi girer. `invite` varsa kişi davet koduyla katılır ve `password` yeni şifresi olur.
+    public func connect(address: String, code: String, name: String = "", password: String, keep: Bool, invite: String? = nil) async {
         await submit {
-            try await signIn(DiaryLogin(address: address, code: code, password: keep ? password : nil), password)
+            try await signIn(DiaryLogin(address: address, code: code, password: keep ? password : nil), name, password, invite)
         }
     }
 
-    public func signIn(password: String, keep: Bool) async {
+    public func signIn(name: String = "", password: String, keep: Bool, invite: String? = nil) async {
         guard var login else { return }
         login.password = keep ? password : nil
-        await submit { [login] in try await signIn(login, password) }
+        await submit { [login] in try await signIn(login, name, password, invite) }
     }
 
     /// Giriş önce sunucuda denenir; yalnız kabul edilirse saklanır.
-    private func signIn(_ newLogin: DiaryLogin, _ password: String) async throws {
-        let candidate = makeDiary(newLogin)
-        try await candidate.signIn(password: password)
+    private func signIn(_ given: DiaryLogin, _ name: String, _ password: String, _ invite: String?) async throws {
+        var newLogin = given
+        let candidate = makeDiary(given)
+        if let invite {
+            newLogin.name = try await candidate.join(invite: invite, password: password)
+        } else {
+            let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            newLogin.name = name.isEmpty ? nil : name
+            try await candidate.signIn(name: newLogin.name, password: password)
+        }
         do { try store.save(newLogin) } catch {
             throw DiaryError("Bağlantı bu telefona kaydedilemedi. Yeniden deneyin.")
         }
+        // Başka kişi girdiyse öncekinin yarım formu ve izinleri kalmaz.
+        if newLogin.address != login?.address || newLogin.name != login?.name { forgetPerson() }
         login = newLogin
         diary = candidate
         connecting = false
         retry()
+    }
+
+    private func forgetPerson() {
+        me = nil
+        draft = nil
+        meal = nil
+    }
+
+    /// Günlük sahibi adını değiştirdi; telefon eski adla giriş denemesin.
+    func ownerRenamed() {
+        guard var next = login, next.name != nil else { return }
+        next.name = nil
+        // Saklanamazsa eski ad kalır; sahip sonraki girişte adını yeniden yazar.
+        guard (try? store.save(next)) != nil else { return }
+        login = next
     }
 
     public func signOut() {
@@ -217,8 +278,7 @@ public final class DayModel {
         endSession()
         login = nil
         diary = sample
-        draft = nil
-        meal = nil
+        forgetPerson()
         message = nil
         load("today")
     }
@@ -229,16 +289,18 @@ public final class DayModel {
     public var now: Date { personal ? clock() : view.map { date($0.now) } ?? clock() }
 
     /// Örnek kipte saat sunucudan geldiği için gün yüklenmiş olmalı.
-    public var canAdd: Bool { personal ? !signedOut : view != nil }
+    public var canAdd: Bool { !entryTypes.isEmpty && (personal ? !signedOut : view != nil) }
 
     /// `today` doğruysa ekranda başka gün açık olsa da bugüne eklenir.
     public func add(today: Bool) {
         guard canAdd, !busy else { return }
-        openDraft(EntryDraft(day: today ? turkeyDay(now) : view?.day ?? turkeyDay(now), now: now))
+        var draft = EntryDraft(day: today ? turkeyDay(now) : view?.day ?? turkeyDay(now), now: now)
+        if let first = entryTypes.first, !entryTypes.contains(draft.type) { draft.type = first }
+        openDraft(draft)
     }
 
     public func edit(_ event: CareEvent) {
-        guard event.editable == true, !busy else { return }
+        guard event.editable == true, may("write"), !busy else { return }
         openDraft(EntryDraft(event))
     }
 

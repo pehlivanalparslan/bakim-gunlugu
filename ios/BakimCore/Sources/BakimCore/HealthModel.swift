@@ -37,13 +37,16 @@ public final class HealthModel {
         self.shrink = shrink
     }
 
-    private var address: String? { day.login?.address }
+    /// Bağlanılan günlük ve kişi; örnek kipte nil. Yeniden girişte aynı kalır.
+    private var address: String? { day.who }
+    public var write: Bool { day.may("write") }
     /// Başka bağlantıdan (örnek veya kişisel) okunan veri gösterilmez.
     public var view: HealthView? { loaded.flatMap { $0.address == address ? $0.view : nil } }
     /// Oturum kapansa da yazılanlar durur; bağlantı değişirse kişisel belge başka sunucuya gitmesin diye form kapanır.
     public var form: HealthForm? { opened.flatMap { $0.address == address ? $0.form : nil } }
 
     public func load() async {
+        guard day.may("health") else { return }
         let source = address
         do {
             let view = try await day.request { try await $0.health() }
@@ -67,6 +70,10 @@ public final class HealthModel {
         guard !waiting.isEmpty, view != nil, !busy, !day.signedOut else { return }
         let files = waiting
         waiting = []
+        guard write else {
+            notice = "Belge ekleme izniniz yok. Paylaşılan dosya gönderilmedi."
+            return
+        }
         // Yazılmakta olan belge kaybolmasın; dosya ona eklenir.
         if case .document = form {} else { addDocument() }
         await add { files }

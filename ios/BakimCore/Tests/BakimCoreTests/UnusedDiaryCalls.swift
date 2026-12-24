@@ -34,4 +34,18 @@ extension Diary {
     func importHealth(_ data: HealthImport) async throws { throw unexpected }
     func deleteImported(source: String) async throws { throw unexpected }
     func readPhoto(_ jpeg: Data) async throws -> PhotoResult { throw unexpected }
+    func join(invite: String, password: String) async throws -> String { throw unexpected }
+    /// Kısıtlama yok.
+    func me() async throws -> Me? { nil }
+    func tasks() async throws -> TasksView { throw unexpected }
+    func createTask(id: String, _ task: TaskInput) async throws { throw unexpected }
+    func readTask(id: String) async throws { throw unexpected }
+    func act(task: String, request: String, _ action: TaskAction) async throws { throw unexpected }
+    func members() async throws -> MembersView { throw unexpected }
+    func previewMember(_ input: MemberInput) async throws -> AccessPreview { throw unexpected }
+    func saveMember(id: String, _ input: MemberInput) async throws { throw unexpected }
+    func inviteMember(id: String) async throws -> Invite { throw unexpected }
+    func withdrawMember(id: String) async throws { throw unexpected }
+    func nameOwner(_ name: String) async throws { throw unexpected }
+    func accessHistory() async throws -> AccessHistory { throw unexpected }
 }

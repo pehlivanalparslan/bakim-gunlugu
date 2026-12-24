@@ -139,7 +139,11 @@ struct NowScreen: View {
             Text("Doz hesabı").sectionTitle()
             Text("Karbonhidrat oranınızı, düzeltme faktörünüzü, hedefinizi ve insülin etki sürenizi bir kez girin. Uygulama bu değerleri tahmin etmez.")
                 .type(.body)
-            Button("Doz ayarlarımı gir") { editing = true }.buttonStyle(SecondaryButtonStyle())
+            if model.day.may("settings") {
+                Button("Doz ayarlarımı gir") { editing = true }.buttonStyle(SecondaryButtonStyle())
+            } else {
+                Text("Bu ayarları değiştirme izniniz yok.").type(.secondary).foregroundStyle(Palette.textMuted)
+            }
         }
         .card()
     }
@@ -158,7 +162,9 @@ struct NowScreen: View {
         Toggle("Son \(formatNumber(model.settings?.actionHours ?? 0)) saatte verilen bütün hızlı etkili dozlar (kalem ve pompa) günlükte",
                isOn: $model.dosesComplete)
             .type(.bodyStrong)
-        Button("Doz ayarlarımı değiştir") { editing = true }.buttonStyle(SecondaryButtonStyle())
+        if model.day.may("settings") {
+            Button("Doz ayarlarımı değiştir") { editing = true }.buttonStyle(SecondaryButtonStyle())
+        }
     }
 }
 

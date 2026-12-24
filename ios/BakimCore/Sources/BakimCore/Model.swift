@@ -60,6 +60,16 @@ public struct DayView: Decodable, Sendable {
     public let now: String
     public let summary: Summary
     public let events: [CareEvent]
+    /// Bu kişiyle paylaşılmayan türler: "glucose", "insulin", "meals". Eksikleri "kayıt yok" anlamına gelmez.
+    public let hidden: [String]?
+
+    public func shares(_ kind: String) -> Bool { hidden?.contains(kind) != true }
+    /// Paylaşılmayanların adları; hepsi paylaşılıyorsa nil.
+    public var hiddenText: String? {
+        guard let hidden, !hidden.isEmpty else { return nil }
+        let names = ["glucose": "şeker değerleri", "insulin": "insülin kayıtları", "meals": "öğünler"]
+        return hidden.map { names[$0] ?? $0 }.joined(separator: ", ")
+    }
 }
 
 public func parseDay(_ data: Data) throws -> DayView { try JSONDecoder().decode(DayView.self, from: data) }

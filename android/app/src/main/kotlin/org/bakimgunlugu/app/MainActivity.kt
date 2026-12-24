@@ -121,7 +121,9 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
     }
     val tasks = viewModel(key = "tasks") { TaskViewModel(diary) }
     val sharing = viewModel(key = "sharing") { SharingViewModel(diary) }
-    val shown = Tab.entries.filter { it == Tab.LIVE || it == Tab.DAILY || (if (it == Tab.REPORT) diary.seesReport else diary.seesCare) }
+    // Davetli kişinin izinleri sunucuya ulaşılınca öğrenilir; telefondaki kart o zamana kadar da açılabilsin.
+    val seesCare = diary.seesCare || diary.me == null && OfflineCards.isOn(context)
+    val shown = Tab.entries.filter { it == Tab.LIVE || it == Tab.DAILY || (if (it == Tab.REPORT) diary.seesReport else seesCare) }
     // İzin daraldıysa kişi göremediği sekmede kalmaz.
     if (tab !in shown) tab = Tab.DAILY
     // Davetli kişinin izinleri ilk yanıtla öğrenilir; paylaşılan belge o zamana kadar bekler.

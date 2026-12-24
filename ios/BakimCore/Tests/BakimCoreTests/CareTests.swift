@@ -96,7 +96,7 @@ private actor CareServer {
 
 private struct CareDiary: Diary {
     let server: CareServer
-    func signIn(password: String) async throws { await server.setSignedIn(true) }
+    func signIn(name: String?, password: String) async throws { await server.setSignedIn(true) }
     func signOut() async throws {}
     func day(_ day: String) async throws -> DayView {
         try await server.check()

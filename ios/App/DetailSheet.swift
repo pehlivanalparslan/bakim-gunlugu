@@ -5,6 +5,8 @@ import SwiftUI
 struct DetailSheet: View {
     let item: Item
     let view: DayView?
+    /// Kişi kayıt değiştirebiliyorsa düzeltme ve kopya kararı gösterilir.
+    let write: Bool
     let setSeparate: (String, SeparateChoice) async -> Bool
     let edit: (CareEvent) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -20,9 +22,9 @@ struct DetailSheet: View {
                             closeLabel: "Kapat") { dismiss() }
                 VStack(alignment: .leading, spacing: 20) {
                     ForEach(item.events) { event in
-                        if let choice = separateChoice(event, in: events) { decision(event, choice) }
+                        if write, let choice = separateChoice(event, in: events) { decision(event, choice) }
                         fields(event)
-                        if event.editable == true {
+                        if write, event.editable == true {
                             Button("Düzelt veya sil") { edit(event) }.buttonStyle(SecondaryButtonStyle())
                         }
                     }

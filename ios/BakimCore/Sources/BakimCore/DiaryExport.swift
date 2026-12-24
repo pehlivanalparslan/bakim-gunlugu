@@ -57,12 +57,13 @@ public final class DiaryExport {
 
     public init(diary: DayModel) { self.diary = diary }
 
-    /// Kişisel günlük bağlı değilse kaydedilecek yer yoktur.
-    public var possible: Bool { diary.personal }
+    /// Kişisel günlük bağlı değilse veya kişi kayıt ekleyemiyorsa kaydedilecek yer yoktur.
+    public var possible: Bool { diary.personal && diary.may("glucose", "write") }
 
     public func isOn(_ state: ExportState) -> Bool { possible && state.on }
 
     public func status(_ state: ExportState) -> String {
+        if diary.personal, !possible { return "Günlüğe ölçüm ekleme izniniz yok." }
         if !possible { return "Raporlar için gerekir. Önce Günlük sekmesinden kişisel günlüğe bağlanın." }
         if !state.on { return "Raporlar bu kayıtlardan çıkar. Yalnız ölçümler günlüğün sahibine aitse açın." }
         if let problem { return problem }
@@ -115,7 +116,7 @@ public final class DiaryExport {
                             _ state: ExportState, update: Update) async {
         insulinError = nil
         // Oturum kapalıysa ölçümlerin durumu zaten giriş ister.
-        guard isOn(state), !diary.signedOut else { return }
+        guard isOn(state), diary.may("insulin"), !diary.signedOut else { return }
         let name = login.vendor.title
         guard let events = latest.forDiary(name) else {
             insulinError = "İnsülin kaydedilemiyor: \(name) bazı kayıtları eksik gönderdi."

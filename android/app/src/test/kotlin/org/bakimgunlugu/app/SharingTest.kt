@@ -144,6 +144,24 @@ class SharingTest {
         }
     }
 
+    @Test fun `davetli kişi sunucuya ulaşamazken telefondaki kartı açar`() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val open = OfflineCards.openStore
+        val cards = CredentialStore(File(folder.root, "card"), org.bakimgunlugu.core.OfflineCard.serializer()) { SecretKeySpec(ByteArray(32) { 7 }, "AES") }
+        OfflineCards.openStore = { cards }
+        try {
+            OfflineCards.turnOn(context, "192.168.1.20:8443 Teyze", Server().care())
+            start(server = object : Server() { override fun me(): Me? = throw DiaryException(DiaryProblem.OTHER, "Ulaşılamadı.") })
+            click("Bakım")
+            shows("İzinleriniz sunucuya ulaşılınca görünecek.")
+            click("Acil durum kartını aç")
+            shows("Son eşitleme")
+        } finally {
+            OfflineCards.turnOff(context)
+            OfflineCards.openStore = open
+        }
+    }
+
     @Test fun `hiç günlük izni olmayan kişiye kayıt yok denmez`() {
         me = member("card", "tasks")
         start(server = object : Server() { override fun day(day: String) = error("istenmemeli") })
