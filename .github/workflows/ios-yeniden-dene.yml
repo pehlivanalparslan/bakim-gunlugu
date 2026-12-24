@@ -20,11 +20,12 @@ jobs:
       BRANCH: ${{ github.event.workflow_run.head_branch }}
     steps:
       - run: |
-          job=$(gh api "repos/$REPO/actions/runs/$RUN/jobs" -q '.jobs[0].id')
-          if ! gh api "repos/$REPO/check-runs/$job/annotations" -q '.[].message' | grep -q 'not acquired by Runner'; then
-            echo "Mac bulunmuş; yeniden denenmiyor."; exit 0
-          fi
+          for job in $(gh api "repos/$REPO/actions/runs/$RUN/jobs" -q '.jobs[] | select(.conclusion != "success") | .id'); do
+            if ! gh api "repos/$REPO/check-runs/$job/annotations" -q '.[].message' | grep -q 'not acquired by Runner'; then
+              echo "Mac bulunmuş; yeniden denenmiyor."; exit 0
+            fi
+          done
           # Dalda daha yeni bir çalışma varsa eskisini başlatmak onu iptal ederdi.
           latest=$(gh api -X GET "repos/$REPO/actions/workflows/ios.yml/runs" -f branch="$BRANCH" -f per_page=1 -q '.workflow_runs[0].id')
           if [ "$latest" != "$RUN" ]; then echo "Daha yeni çalışma var: $latest"; exit 0; fi
-          gh api -X POST "repos/$REPO/actions/runs/$RUN/rerun"
+          gh api -X POST "repos/$REPO/actions/runs/$RUN/rerun-failed-jobs"

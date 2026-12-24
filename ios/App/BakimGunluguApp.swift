@@ -49,9 +49,10 @@ struct BakimGunluguApp: App {
 
 /// Sensörün canlı verisi ile günlük ayrı sekmelerdedir; birbirine karışmaz.
 private struct RootView: View {
-    fileprivate enum Tab { case live, daily, report }
+    fileprivate enum Tab { case live, daily, report, care }
     @State private var live: LiveModel
     @State private var day: DayModel
+    @State private var care: CareModel
     @State private var export: DiaryExport
     @State private var tab: Tab
     @Environment(\.scenePhase) private var scenePhase
@@ -66,6 +67,7 @@ private struct RootView: View {
         let diary = DayModel(store: DiaryKeychain(), sample: DiaryClient(baseURL: sample))
         _day = State(initialValue: diary)
         _export = State(initialValue: DiaryExport(diary: diary))
+        _care = State(initialValue: CareModel(day: diary))
         _tab = State(initialValue: model.signedIn ? .live : .daily)
     }
 
@@ -76,6 +78,7 @@ private struct RootView: View {
                 LiveScreen(model: live, day: day, export: export).toolbar(.hidden, for: .tabBar).tag(Tab.live)
                 DailyScreen(model: day).toolbar(.hidden, for: .tabBar).tag(Tab.daily)
                 ReportScreen(model: day, visible: tab == .report).toolbar(.hidden, for: .tabBar).tag(Tab.report)
+                CareScreen(model: care).toolbar(.hidden, for: .tabBar).tag(Tab.care)
             }
             TabBar(tab: $tab, add: add)
         }
@@ -143,6 +146,7 @@ private struct TabBar: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Kayıt ekle")
             item(.report, "Rapor", "chart.bar")
+            item(.care, "Bakım", "cross.case")
         }
         .frame(maxWidth: 640)
         .padding(.horizontal, 20)

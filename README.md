@@ -32,14 +32,14 @@ sentetik veri, sabit saat (23 Aralık 2026 14:00) ve giriş yoktur. Gerçek sağ
 
 ### Bakım bölümü
 
-Web'deki ve Android'deki "Bakım" sekmesi günlükten ayrıdır ve iki kipte de çalışır. Kayıtlar aynı anahtarla şifrelenip saklanır.
+Web'deki, Android'deki ve iPhone'daki "Bakım" sekmesi günlükten ayrıdır ve iki kipte de çalışır. Kayıtlar aynı anahtarla şifrelenip saklanır.
 
 - **Sensör ve pompa:** sensör, set, rezervuar ve pil değişimi; süresi dolunca uyarı satırı; en uzun süredir dinlenen vücut bölgesi.
 - **Malzeme:** kalan adet ve son kullanma tarihi. Kaydedilen her değişim, bağlı stoktan bir adet düşer.
 - **Hastalık ve keton, egzersiz öncesi kontrol:** ISPAD ve Sağlık Bakanlığı rehberlerindeki eşiklerle yapılacaklar. İnsülin dozu
   yazmaz. Eşikler ve kaynakları `CareAdvice.java` dosyasındadır; uygulamaya özgü bir klinik onay yoktur.
 - **Düzenli kontroller:** HbA1c, tiroit, çölyak, göz ve diğerlerinin sonraki tarihi.
-- **Acil durum ve okul kartı:** kiloya göre şeker miktarı, adımlar ve telefonlar; web'de yazdırılabilir, Android'de
+- **Acil durum ve okul kartı:** kiloya göre şeker miktarı, adımlar ve telefonlar; web'de yazdırılabilir, telefonda
   numaraya dokununca arama ekranı açılır.
 
 Uyarılar yalnız ekran açıkken görünür; telefona bildirim gitmez.
@@ -261,4 +261,4 @@ GitHub Actions'taki `iOS` işinde çalışır.
 | Spring | Sözleşme testleri; fotoğraf servisi isteği sahte sunucuyla; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; doz hesabı ve rakam verilmeyen durumlar; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme | Gerçek fotoğraf servisi ve tahminin isabeti, gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
 | Web | Birim testleri; Chromium'da arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
 | Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker ve kişisel günlük sahte kaynakla); arka planda yenileme, bildirim ve bileşen sahte kaynakla; günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, kamera ve galeri, uyuyan telefonda yenileme, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
-| iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 19 arayüz testi (gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme, verileri günlüğe aktarma, doz hesabı ve yanlış güvenlik kodu; rapor; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm); arka planda uyanınca kilit ekranındaki canlı etkinliğin uygulama açılmadan güncellenmesi; bütün göstergelerin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, sensörün Bluetooth ile uyandırması, bileşenlerin yenilenme sıklığı, 8 saat sonrası, sunucudan gelen gerçek bildirim, Apple Watch, gerçek cihaz, yerel ağ izni, VoiceOver, grafiğe dokunma |
+| iOS | `BakimCore` testleri; GitHub Actions üzerinde iPhone simülatöründe 19 arayüz testi (gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme, verileri günlüğe aktarma, doz hesabı ve yanlış güvenlik kodu; rapor; bakım bölümü ve egzersiz öncesi kontrol; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm); arka planda uyanınca kilit ekranındaki canlı etkinliğin uygulama açılmadan güncellenmesi; bütün göstergelerin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, sensörün Bluetooth ile uyandırması, bileşenlerin yenilenme sıklığı, 8 saat sonrası, sunucudan gelen gerçek bildirim, Apple Watch, gerçek cihaz, yerel ağ izni, VoiceOver, grafiğe dokunma |

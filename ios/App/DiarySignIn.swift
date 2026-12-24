@@ -6,6 +6,8 @@ struct DiarySignIn: View {
     let model: DayModel
     /// Bağlantı kurulup ekran kapanırken değişmez.
     var connecting = false
+    /// Günlük dışındaki açık bir formun yerine gösteriliyorsa formu kapatır.
+    var closeForm: (() -> Void)?
     @State private var address = ""
     @State private var code = ""
     @State private var password = ""
@@ -21,6 +23,8 @@ struct DiarySignIn: View {
                     SheetHeader(title: "Kişisel günlüğe bağlan", closeLabel: "Vazgeç") { model.closeConnect() }
                 } else if model.draft != nil {
                     SheetHeader(title: "Giriş", closeLabel: "Vazgeç") { model.closeDraft() }
+                } else if let closeForm {
+                    SheetHeader(title: "Giriş", closeLabel: "Vazgeç", close: closeForm)
                 } else {
                     Text("Giriş").type(.title).accessibilityAddTraits(.isHeader).padding(.horizontal, 20).padding(.top, 20)
                 }
@@ -54,7 +58,7 @@ struct DiarySignIn: View {
     @ViewBuilder
     private func saved(_ login: DiaryLogin) -> some View {
         Text("Bilgisayarınız: \(login.address)").type(.secondary).foregroundStyle(Palette.textMuted)
-        if model.draft != nil {
+        if model.draft != nil || closeForm != nil {
             Text("Yazdığınız kayıt henüz kaydedilmedi. Giriş yapınca form yeniden açılır.").type(.body)
         }
     }

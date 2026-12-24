@@ -12,6 +12,10 @@ final class DiaryUITests: XCTestCase {
         // Sahte kaynak sunucusu (source-stub.py).
         app.launchEnvironment["NIGHTSCOUT_URL"] = "http://localhost:8090"
         app.launch()
+        // Soğuk simülatörde ilk yükleme uzun sürebilir ve istek süresini aşabilir.
+        let labels = ["Kişisel günlüğe bağlan", "Çıkış yap", "Yeniden dene"]
+        _ = app.buttons.matching(NSPredicate(format: "label IN %@", labels)).firstMatch.waitForExistence(timeout: 90)
+        if app.buttons["Yeniden dene"].exists { app.buttons["Yeniden dene"].tap() }
     }
 
     private func element(containing text: String) -> XCUIElement {

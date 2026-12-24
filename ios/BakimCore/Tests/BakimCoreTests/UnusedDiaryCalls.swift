@@ -1,0 +1,19 @@
+@testable import BakimCore
+
+private let unexpected = DiaryError("Beklenmeyen çağrı")
+
+/// Sahte günlüklerin kullanmadığı çağrılar; gelirse hata verir.
+extension Diary {
+    func saveGlucose(_ glucose: GlucoseUpload) async throws { throw unexpected }
+    func savePumpEvents(_ events: PumpEvents) async throws { throw unexpected }
+    func report(days: Int) async throws -> Report { throw unexpected }
+    func saveTarget(_ target: Target) async throws { throw unexpected }
+    func doseSettings() async throws -> DoseSettings? { throw unexpected }
+    func saveDoseSettings(_ settings: DoseSettings) async throws { throw unexpected }
+    func now(_ question: NowQuestion) async throws -> NowAdvice { throw unexpected }
+    func care() async throws -> CareView { throw unexpected }
+    func saveCare(id: String, _ record: CareRecord) async throws { throw unexpected }
+    func deleteCare(id: String) async throws { throw unexpected }
+    func saveCard(_ card: CareCard) async throws { throw unexpected }
+    func checkExercise(_ check: ExerciseCheck) async throws -> CareAdvice { throw unexpected }
+}
