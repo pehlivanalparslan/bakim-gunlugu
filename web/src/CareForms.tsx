@@ -10,7 +10,7 @@ const TITLES: Record<FormRequest['kind'], string> = {
   change: 'Değişim kaydet', ketone: 'Keton ölçümü', exercise: 'Egzersiz kaydet', checkup: 'Kontrol kaydet', supply: 'Malzeme', card: 'Acil durum kartı', check: 'Egzersiz öncesi kontrol',
 };
 
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   // jsdom showModal'ı desteklemez.
   useEffect(() => {
@@ -42,7 +42,7 @@ export function CareForm({ request, ...props }: FormProps & { request: FormReque
 }
 
 /** Kaydetme, hata ve bekleme durumu. */
-function useRun() {
+export function useRun() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const run = (action: Promise<unknown>, done: () => void) => {

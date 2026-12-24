@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { deleteEntry, saveEntry, type CareEvent, type Entry, type EntryType } from './api';
 import { Icon } from './Icon';
+import { useMay } from './me';
 import { MealEstimate } from './MealEstimate';
 import type { Total } from './meal';
 import { formatNumber, formatTime, parseNumber, turkeyDay } from './format';
@@ -18,7 +19,9 @@ export function EntryForm({ personal, event, day, today: viewToday, now: viewNow
   const today = personal ? turkeyDay(now) : viewToday;
   // Kimlik form açılınca bir kez üretilir: yanıt kaybolup yeniden kaydedilirse ikinci kayıt oluşmaz.
   const [id] = useState(() => event?.id ?? newId());
-  const [type, setType] = useState<EntryType>(event ? (event.type as EntryType) : 'meal');
+  const may = useMay();
+  const types = TYPES.filter(([key]) => may(key === 'meal' ? 'meals' : key === 'insulin' ? 'insulin' : 'glucose'));
+  const [type, setType] = useState<EntryType>(event ? (event.type as EntryType) : types[0]?.[0] ?? 'meal');
   const [date, setDate] = useState(day);
   // Geçmiş gün için saat tahmin edilmez, kullanıcı yazar.
   const [time, setTime] = useState(event ? formatTime(event.effectiveAt) : day === today ? formatTime(now) : '');
@@ -77,7 +80,7 @@ export function EntryForm({ personal, event, day, today: viewToday, now: viewNow
       <form onSubmit={submit}>
         {!event && (
           <div className="segments" role="group" aria-label="Eklenecek kayıt">
-            {TYPES.map(([key, label]) => (
+            {types.map(([key, label]) => (
               <button key={key} type="button" aria-pressed={type === key} onClick={() => { setType(key); setError(undefined); }}>
                 {label}
               </button>

@@ -45,7 +45,7 @@ export function laneMarks(events: CareEvent[], type: 'meal' | 'insulin', x: (iso
   return marks;
 }
 
-export function GlucoseChart({ readings, events = [], day }: { readings: CareEvent[]; events?: CareEvent[]; day: string }) {
+export function GlucoseChart({ readings, events = [], day, hidden = [] }: { readings: CareEvent[]; events?: CareEvent[]; day: string; hidden?: string[] }) {
   const box = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(600);
   const [selected, setSelected] = useState<CareEvent>();
@@ -59,7 +59,9 @@ export function GlucoseChart({ readings, events = [], day }: { readings: CareEve
 
   // Üstte şeker eğrisi, altında aynı saat ekseninde öğün ve doz şeritleri.
   const axis = 44, left = 10, right = 22, top = 10, base = 198;
-  const mealY = base + 50, insulinY = mealY + 34, height = insulinY + 18;
+  // Paylaşılmayan türün boş şeridi "kayıt yok" gibi okunmasın.
+  const meal = !hidden.includes('meals'), insulin = !hidden.includes('insulin');
+  const mealY = base + 50, insulinY = meal ? mealY + 34 : mealY, height = insulin ? insulinY + 18 : meal ? mealY + 18 : base + 26;
   const width = Math.max(visible, 288 * STEP_PX + left + right);
   const start = Date.parse(`${day}T00:00:00+03:00`);
   const max = Math.max(250, ...readings.map((r) => r.value!));
@@ -98,14 +100,14 @@ export function GlucoseChart({ readings, events = [], day }: { readings: CareEve
       <div className="chart">
         <svg aria-hidden="true" width={axis} height={height}>
           {LEVELS.map((v) => <text key={v} x={axis - 8} y={y(v) + 4} textAnchor="end">{v}</text>)}
-          <g className="lane-meal" transform={`translate(${axis - 26} ${mealY - 9})`}><Icon name="meal" size={18} /></g>
-          <g className="lane-insulin" transform={`translate(${axis - 26} ${insulinY - 9})`}><Icon name="insulin" size={18} /></g>
+          {meal && <g className="lane-meal" transform={`translate(${axis - 26} ${mealY - 9})`}><Icon name="meal" size={18} /></g>}
+          {insulin && <g className="lane-insulin" transform={`translate(${axis - 26} ${insulinY - 9})`}><Icon name="insulin" size={18} /></g>}
         </svg>
         <div ref={box} className="scroll" tabIndex={0} role="group" aria-label="Şeker grafiği, yana kaydırılır">
           <svg role="img" aria-label={chartSummary(readings)} width={width} height={height} onPointerMove={pick} onPointerDown={pick}>
             <rect x={0} y={y(BAND[1])} width={width} height={y(BAND[0]) - y(BAND[1])} className="band" />
             {HOURS.map((h) => <line key={h} x1={hourX(h)} x2={hourX(h)} y1={top} y2={base} className="grid" />)}
-            {[y(250), base, mealY, insulinY].map((v) => <line key={v} x1={0} x2={width} y1={v} y2={v} className="grid" />)}
+            {[y(250), base, ...(meal ? [mealY] : []), ...(insulin ? [insulinY] : [])].map((v) => <line key={v} x1={0} x2={width} y1={v} y2={v} className="grid" />)}
             {HOURS.map((h) => (
               <text key={h} x={hourX(h)} y={base + 18} textAnchor={h === 0 ? 'start' : 'middle'}>{`${String(h).padStart(2, '0')}:00`}</text>
             ))}

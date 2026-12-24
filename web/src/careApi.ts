@@ -26,6 +26,8 @@ export interface CareView {
   lowWatchUntil?: string;
   card: { card?: Card; sections: { title: string; steps: string[] }[] };
   records: CareRecord[];
+  /** Kişiyle paylaşılmayan bölüm. */
+  hidden?: ('card' | 'care')[];
 }
 export interface ExerciseCheck { glucoseMgDl: number; ketoneMmolL?: number; falling: boolean; severeLow: boolean; loop: boolean }
 

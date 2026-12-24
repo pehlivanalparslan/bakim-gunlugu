@@ -6,10 +6,12 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.bakimgunlugu.Model.DayView;
 import org.bakimgunlugu.Model.Event;
+import org.bakimgunlugu.Model.Summary;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -36,7 +38,7 @@ public class DayController {
     }
 
     @GetMapping("/api/v1/days/{day}")
-    DayView day(@PathVariable("day") String day) {
+    DayView day(Person person, @PathVariable("day") String day) {
         var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
         var today = now.atOffset(CareRules.TURKEY).toLocalDate();
         LocalDate date;
@@ -45,25 +47,47 @@ public class DayController {
         } catch (DateTimeParseException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Gün YYYY-MM-DD biçiminde olmalı");
         }
+        if (!date.equals(today)) person.require(Permission.HISTORY, "Geçmiş günler sizinle paylaşılmıyor");
         var ofDay = CareRules.eventsOf(diary.events(), date);
-        var summary = CareRules.summarize(ofDay, date, now);
+        var insulin = person.may(Permission.INSULIN);
+        var summary = insulin ? CareRules.summarize(ofDay, date, now) : new Summary(null, null, null, null, null, null, List.of());
         var events = Stream.concat(ofDay.stream().map(e -> CareRules.inDay(e, date, now)), glucose.eventsOf(date).stream())
+                .filter(e -> person.may(shows(e.type())))
                 .sorted(comparing((Event e) -> CareRules.instant(e.effectiveAt())).thenComparing(Event::id)).toList();
-        return new DayView(date.toString(), today.toString(), CareRules.iso(now), summary, events);
+        var hidden = Stream.of(Permission.GLUCOSE, Permission.INSULIN, Permission.MEALS).filter(p -> !person.may(p)).map(Permission::code).toList();
+        return new DayView(date.toString(), today.toString(), CareRules.iso(now), summary, events, hidden.isEmpty() ? null : hidden);
+    }
+
+    /** Kaydı görmek için gereken izin. */
+    private static Permission shows(String type) {
+        return switch (type) {
+            case "insulin" -> Permission.INSULIN;
+            case "meal" -> Permission.MEALS;
+            default -> Permission.GLUCOSE;
+        };
+    }
+
+    /** Kişi göremediği türde kayıt ekleyemez, göremediği kaydın üstüne yazamaz ve onu silemez. */
+    private void requireVisible(Person person, UUID id, String type) {
+        var message = "Bu kayıt türü sizinle paylaşılmıyor";
+        if (type != null) person.require(shows(type), message);
+        diary.events().stream().filter(e -> e.id().equals(id.toString())).findFirst().ifPresent(e -> person.require(shows(e.type()), message));
     }
 
     /** Kimliği istemci üretir: yanıtı kaybolan istek yinelenince ikinci bir kayıt oluşmaz. */
     @PutMapping(path = "/api/v1/entries/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void saveEntry(@PathVariable("id") UUID id, @RequestBody EntryInput entry) {
+    void saveEntry(Person person, @PathVariable("id") UUID id, @RequestBody EntryInput entry) {
         var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
         entry.check(now);
+        requireVisible(person, id, entry.type());
         diary.saveEntry(id, entry, now);
     }
 
     @DeleteMapping("/api/v1/entries/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void deleteEntry(@PathVariable("id") UUID id) {
+    void deleteEntry(Person person, @PathVariable("id") UUID id) {
+        requireVisible(person, id, null);
         diary.deleteEntry(id);
     }
 
