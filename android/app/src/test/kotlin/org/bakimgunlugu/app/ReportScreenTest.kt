@@ -21,6 +21,7 @@ import org.bakimgunlugu.core.GlucoseSource
 import org.bakimgunlugu.core.GlucoseUpload
 import org.bakimgunlugu.core.InsulinLog
 import org.bakimgunlugu.core.InsulinSource
+import org.bakimgunlugu.core.MealOutcomes
 import org.bakimgunlugu.core.NightscoutLogin
 import org.bakimgunlugu.core.PumpEvents
 import org.bakimgunlugu.core.Report
@@ -41,6 +42,8 @@ import org.robolectric.annotation.GraphicsMode
 private val sampleReport = Json { ignoreUnknownKeys = true }
     .decodeFromString(Report.serializer(), File("../../contract/expected/report-14.json").readText())
 
+private val sampleMeals = Json.decodeFromString(MealOutcomes.serializer(), File("../../contract/expected/meals-7.json").readText())
+
 /** Rapor ekranı ve canlı ölçümlerin kişisel günlüğe kaydedilmesi. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w400dp-h3200dp-xhdpi")
@@ -52,6 +55,8 @@ class ReportScreenTest {
     private val uploads = mutableListOf<GlucoseUpload>()
     private val targets = mutableListOf<Target>()
     private val periods = mutableListOf<Int>()
+    private val mealPeriods = mutableListOf<Int>()
+    private var outcomes = sampleMeals
     private var problem: DiaryException? = null
     private var report = sampleReport
     private val dexcom = DexcomLogin("ornek", "dogru", DexcomRegion.OUTSIDE_US)
@@ -68,6 +73,11 @@ class ReportScreenTest {
             problem?.let { throw it }
             periods += days
             return report.copy(days = days)
+        }
+        override fun meals(days: Int): MealOutcomes {
+            problem?.let { throw it }
+            mealPeriods += days
+            return outcomes.copy(days = days)
         }
         override fun saveTarget(target: Target) { targets += target }
         override fun saveGlucose(upload: GlucoseUpload) {
@@ -141,6 +151,45 @@ class ReportScreenTest {
         click("Rapor")
         shows("%88")
         capture("rapor-buyuk-yazi.png")
+    }
+
+    private fun meals(name: String) {
+        start(personal = false)
+        click("Rapor")
+        click("Öğünler")
+        shows("Bolusu ne zaman yaptınız?")
+        shows("+25 mg/dL")
+        shows("91 → 116, tepe 100. dakikada")
+        shows("yemekten 10 dakika önce")
+        shows("Başlangıç 174 mg/dL")
+        capture(name)
+    }
+
+    @Test fun `öğün sonuçları dönemle ve en çok yükseltenle gösterilir`() {
+        meals("ogunler.png")
+        click("30 gün")
+        assertEquals(listOf(14, 30), mealPeriods)
+        click("En çok yükselten")
+        shows("+89 mg/dL")
+        hides("Başlangıç 174 mg/dL")
+    }
+
+    @Test @Config(sdk = [36], qualifiers = "w400dp-h3200dp-night-xhdpi")
+    fun `öğün sonuçları koyu temada`() = meals("ogunler-koyu.png")
+
+    @Test @Config(sdk = [36], qualifiers = "w400dp-h5200dp-xhdpi", fontScale = 2.0f)
+    fun `öğün sonuçları büyük yazıda`() = meals("ogunler-buyuk-yazi.png")
+
+    @Test fun `öğün yoksa ne yapılacağı söylenir, hata rapora karışmaz`() {
+        outcomes = sampleMeals.copy(meals = emptyList())
+        start()
+        click("Rapor")
+        click("Öğünler")
+        shows("Bu dönemde öğün kaydı yok")
+        problem = DiaryException(DiaryProblem.OTHER, "Sunucuya ulaşılamadı.")
+        click("Şeker")
+        shows("Rapor alınamadı. Sunucuya ulaşılamadı.")
+        hides("Bolusu ne zaman")
     }
 
     @Test fun `veri yoksa ve hata varsa sıfır gösterilmez`() {

@@ -45,8 +45,11 @@ final class CareModel {
 
     record Todo(String level, String text) {}
 
+    /** Telefonun kuracağı bildirim. id aynı iş için değişmez; kayıt değişince yeni zamanı eskisinin yerine geçer. */
+    record Reminder(String id, String at, String title, String text) {}
+
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record CareView(
             String now, List<Todo> todos, List<Device> devices, List<Site> sites, String nextSite, List<Supply> supplies,
-            List<Checkup> checkups, Ketone ketone, String lowWatchUntil, CardView card, List<CareRecord> records) {}
+            List<Checkup> checkups, Ketone ketone, String lowWatchUntil, CardView card, List<CareRecord> records, List<Reminder> reminders) {}
 }

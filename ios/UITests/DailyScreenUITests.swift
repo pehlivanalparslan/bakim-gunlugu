@@ -73,6 +73,20 @@ final class DailyScreenUITests: XCTestCase {
         XCTAssertTrue(element(containing: "Son 7 güne göre").waitForExistence(timeout: 20))
     }
 
+    func testOgunSonuclari() {
+        app.buttons["Rapor"].tap()
+        XCTAssertTrue(app.buttons["Öğünler"].waitForExistence(timeout: 20))
+        app.buttons["Öğünler"].tap()
+        XCTAssertTrue(element(containing: "Bolusu ne zaman yaptınız?").waitForExistence(timeout: 20))
+        reveal(element(containing: "Menemen"))
+        screenshot("ogun-sonuclari")
+        for _ in 0..<20 where !app.buttons["En çok yükselten"].isHittable { app.swipeDown() }
+        app.buttons["En çok yükselten"].tap()
+        // Süresi dolmayan öğün sıralamaya girmez.
+        XCTAssertTrue(element(containing: "Lahmacun").waitForExistence(timeout: 20))
+        XCTAssertFalse(element(containing: "Başlangıç 174 mg/dL").exists)
+    }
+
     func testDortFiltre() {
         // Filtreler ekranın üst kısmına alınır; altlarında satırlar görünsün.
         let picker = reveal(app.buttons["İnsülin"])

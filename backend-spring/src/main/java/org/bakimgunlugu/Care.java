@@ -15,6 +15,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.bakimgunlugu.CareModel.Card;
 import org.bakimgunlugu.CareModel.CardView;
 import org.bakimgunlugu.CareModel.CareRecord;
@@ -22,6 +23,7 @@ import org.bakimgunlugu.CareModel.CareView;
 import org.bakimgunlugu.CareModel.Checkup;
 import org.bakimgunlugu.CareModel.Device;
 import org.bakimgunlugu.CareModel.Ketone;
+import org.bakimgunlugu.CareModel.Reminder;
 import org.bakimgunlugu.CareModel.Site;
 import org.bakimgunlugu.CareModel.Supply;
 import org.bakimgunlugu.CareModel.Todo;
@@ -51,6 +53,7 @@ class Care {
     private static final int LOW_STOCK_DAYS = 14;
     private static final int LOW_STOCK_COUNT = 2;
     private static final int NOTICE_DAYS = 30;
+    private static final int LAST_NOTICE_DAYS = 7;
 
     private record Sample(Card card, List<CareRecord> records) {}
 
@@ -116,7 +119,8 @@ class Care {
                 .map(r -> instant(r).plus(Duration.ofMinutes(r.minutes())).plus(WATCH)).max(Comparator.naturalOrder())
                 .filter(until -> until.isAfter(now)).map(CareRules::iso).orElse(null);
         return new CareView(CareRules.iso(now), todos(devices, supplies, checkups, ketone, watch), devices, sites, nextSite(sites, devices), supplies,
-                checkups, ketone, watch, new CardView(card, CareAdvice.card(card == null ? null : card.weightKg())), records);
+                checkups, ketone, watch, new CardView(card, CareAdvice.card(card == null ? null : card.weightKg())), records,
+                reminders(records, devices, supplies, checkups, ketone, now));
     }
 
     private static Device device(List<CareRecord> records, String item, Instant now) {
@@ -196,6 +200,56 @@ class Care {
         }
         todos.sort(Comparator.comparing(t -> LEVELS.indexOf(t.level())));
         return todos;
+    }
+
+    /** Yalnız gelecektekiler, zaman sırasında. Zamanı geçen iş todos listesindedir. */
+    private static List<Reminder> reminders(List<CareRecord> records, List<Device> devices, List<Supply> supplies, List<Checkup> checkups, Ketone ketone, Instant now) {
+        var result = new ArrayList<Reminder>();
+        // Keton gece de ölçülür; öbürleri gündüze alınır.
+        if (ketone != null && !ketone.advice().level().equals("ok")) {
+            result.add(new Reminder("ketone", CareRules.iso(CareRules.instant(ketone.at()).plus(KETONE_REPEAT)), "Ketonu yeniden ölçün",
+                    "Son ölçüm " + number(ketone.ketoneMmolL()) + " mmol/L idi, üzerinden 2 saat geçti. Şekere de bakın."));
+        }
+        for (var d : devices) {
+            if (d.dueAt() == null) continue;
+            result.add(new Reminder("device-" + d.item(), CareRules.iso(daytime(CareRules.instant(d.dueAt()))), ITEMS.get(d.item()) + " değişim zamanı",
+                    "Değiştirince Bakım bölümüne kaydedin."));
+        }
+        for (var s : supplies) {
+            lowStockDay(records, s).ifPresent(day -> result.add(new Reminder("stock-" + s.recordId(), morning(day), s.name() + " azalıyor",
+                    "Kalan yaklaşık " + LOW_STOCK_DAYS + " günden az yetecek. Yenisini alın.")));
+            if (s.expires() == null || s.remaining() == 0) continue;
+            Stream.of(NOTICE_DAYS, LAST_NOTICE_DAYS).filter(days -> CareRules.instant(morning(s.expires().minusDays(days))).isAfter(now)).findFirst()
+                    .ifPresent(days -> result.add(new Reminder("expiry-" + s.recordId(), morning(s.expires().minusDays(days)), s.name() + " son kullanma tarihi",
+                            days + " gün sonra doluyor. Yenisini alın.")));
+        }
+        for (var c : checkups) {
+            if (c.next() == null) continue;
+            result.add(new Reminder("checkup-" + c.test(), morning(c.next().minusDays(LAST_NOTICE_DAYS)), TESTS.get(c.test()) + " kontrolü yaklaşıyor",
+                    LAST_NOTICE_DAYS + " gün sonra zamanı geliyor. Randevu alın."));
+        }
+        return result.stream().filter(r -> CareRules.instant(r.at()).isAfter(now)).sorted(Comparator.comparing((Reminder r) -> CareRules.instant(r.at())).thenComparing(Reminder::id)).toList();
+    }
+
+    /** Değişimler zamanında yapılırsa kalan malzemenin iki haftadan azına ineceği gün. */
+    private static Optional<LocalDate> lowStockDay(List<CareRecord> records, Supply s) {
+        if (s.item() == null || s.daysLeft() == null || s.daysLeft() < LOW_STOCK_DAYS) return Optional.empty();
+        return lastChange(records, s.item()).map(c -> {
+            var changes = s.remaining() - (LOW_STOCK_DAYS - 1) / c.lastsDays();
+            return CareRules.day(c.at()).plusDays((long) changes * c.lastsDays());
+        });
+    }
+
+    /** 22:00 ile 08:00 arasına düşen iş, uykuya kalmadan önceki akşam 20:00'de hatırlatılır. */
+    private static Instant daytime(Instant due) {
+        var local = due.atOffset(CareRules.TURKEY);
+        if (local.getHour() >= 8 && local.getHour() < 22) return due;
+        var day = local.getHour() < 8 ? local.toLocalDate().minusDays(1) : local.toLocalDate();
+        return day.atTime(20, 0).toInstant(CareRules.TURKEY);
+    }
+
+    private static String morning(LocalDate day) {
+        return CareRules.iso(day.atTime(10, 0).toInstant(CareRules.TURKEY));
     }
 
     private static String number(BigDecimal value) {

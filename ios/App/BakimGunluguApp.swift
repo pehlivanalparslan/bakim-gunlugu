@@ -13,6 +13,7 @@ struct BakimGunluguApp: App {
         // iOS uygulamayı sensör için arka planda ekransız açtığında da çalışır.
         SensorWake.shared.start()
         RemoteUpdate.shared.start()
+        Reminders.shared.start()
     }
 
     var body: some Scene {
@@ -57,6 +58,7 @@ private struct RootView: View {
     @State private var tab: Tab
     @Environment(\.scenePhase) private var scenePhase
 
+    private struct CareKey: Equatable { let address: String?; let active: Bool }
     private struct RemoteKey: Equatable { let source: Int; let token: String?; let active: Bool }
 
     init() {
@@ -99,6 +101,12 @@ private struct RootView: View {
         .task(id: RemoteKey(source: live.connection, token: RemoteUpdate.shared.startToken, active: scenePhase == .active)) {
             if scenePhase == .active { await RemoteUpdate.shared.sync(live, day) }
         }
+        // Başka cihazda yapılan değişiklik de hatırlatmalara yansısın diye uygulama her açıldığında Bakım bölümü okunur.
+        .task(id: CareKey(address: day.personal && !day.signedOut ? day.login?.address : nil, active: scenePhase == .active)) {
+            if Reminders.shared.on, scenePhase == .active, day.personal, !day.signedOut { await care.load() }
+        }
+        .task(id: care.view?.now) { if day.personal { await Reminders.shared.update(care.view) } }
+        .onChange(of: day.login?.address) { Reminders.shared.clear() }
         .sheet(isPresented: Binding { day.connecting } set: { if !$0 { day.closeConnect() } }) {
             DiarySignIn(model: day, connecting: true)
         }

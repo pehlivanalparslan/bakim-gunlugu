@@ -65,6 +65,7 @@ import org.bakimgunlugu.core.Band
 import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.ENOUGH_COVERAGE
 import org.bakimgunlugu.core.HourBand
+import org.bakimgunlugu.core.MealOutcomes
 import org.bakimgunlugu.core.Report
 import org.bakimgunlugu.core.ReportDay
 import org.bakimgunlugu.core.Target
@@ -76,20 +77,21 @@ import org.bakimgunlugu.core.hourText
 import org.bakimgunlugu.core.perDay
 import org.bakimgunlugu.core.reportPeriods
 
-private data class Loaded(val days: Int, val report: Report?, val error: String? = null)
+private data class Loaded(val meals: Boolean, val days: Int, val report: Report? = null, val outcomes: MealOutcomes? = null, val error: String? = null)
 
 @Composable
 fun ReportScreen(model: DayViewModel) {
+    var meals by rememberSaveable { mutableStateOf(false) }
     var days by rememberSaveable { mutableIntStateOf(14) }
     var attempt by remember { mutableIntStateOf(0) }
     var loaded by remember { mutableStateOf<Loaded?>(null) }
     val signedOut = model.state is DayState.SignedOut
-    LaunchedEffect(days, attempt, model.login?.address, signedOut) {
+    LaunchedEffect(meals, days, attempt, model.login?.address, signedOut) {
         if (signedOut) return@LaunchedEffect
         loaded = try {
-            Loaded(days, model.request { it.report(days) })
+            if (meals) Loaded(true, days, outcomes = model.request { it.meals(days) }) else Loaded(false, days, model.request { it.report(days) })
         } catch (e: DiaryException) {
-            Loaded(days, null, e.message)
+            Loaded(meals, days, error = e.message)
         }
     }
     Scaffold { insets ->
@@ -101,12 +103,15 @@ fun ReportScreen(model: DayViewModel) {
         Column(body.verticalScroll(rememberScrollState())) {
             TopBar("Rapor")
             Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 24.dp), gap) {
+                Choice(listOf(false, true), meals, { if (it) "Öğünler" else "Şeker" }) { meals = it }
                 Choice(reportPeriods, reportPeriods.first { it.first == days }, { it.second }) { days = it.first }
                 // Başka dönemin sonucu yeni başlık altında görünmez.
-                val current = loaded?.takeIf { it.days == days }
+                val current = loaded?.takeIf { it.days == days && it.meals == meals }
                 val report = current?.report
+                val outcomes = current?.outcomes
                 when {
                     current == null -> Text("Yükleniyor…", Modifier.padding(8.dp), color = Tint.muted)
+                    outcomes != null -> MealsContent(outcomes, model.personal)
                     report == null -> {
                         Problem("Rapor alınamadı. ${current.error}")
                         SecondButton("Yeniden dene") { loaded = null; attempt++ }

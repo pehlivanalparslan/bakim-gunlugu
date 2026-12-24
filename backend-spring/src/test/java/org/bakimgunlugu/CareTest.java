@@ -105,6 +105,42 @@ class CareTest {
         assertEquals(level.equals("stop"), !advice.title().equals("Başlanabilir"));
     }
 
+    private static String reminder(CareView view, String id) {
+        return view.reminders().stream().filter(r -> r.id().equals(id)).map(CareModel.Reminder::at).findFirst().orElse(null);
+    }
+
+    @Test
+    void remindersAreOnlyInTheFuture() {
+        assertEquals("2026-12-23T15:00:00+03:00", reminder(view(ketone("2026-12-23T13:00:00+03:00", "0.8")), "ketone"));
+        assertNull(reminder(view(ketone("2026-12-23T12:00:00+03:00", "0.8")), "ketone"));
+        assertNull(reminder(view(ketone("2026-12-23T13:00:00+03:00", "0.2")), "ketone"));
+        assertEquals("2026-12-25T10:00:00+03:00", reminder(view(change("a", "set", "2026-12-22T10:00:00+03:00", 3, null)), "device-set"));
+        assertNull(reminder(view(change("a", "set", "2026-12-19T10:00:00+03:00", 3, null)), "device-set"));
+    }
+
+    /** Gece değişmesi gereken set için uykudan uyandırılmaz; süre dolmadan akşam hatırlatılır. */
+    @ParameterizedTest
+    @CsvSource({"02:00,2026-12-24T20:00", "07:59,2026-12-24T20:00", "08:00,2026-12-25T08:00", "21:59,2026-12-25T21:59"})
+    void nightChangeIsRemindedInTheEvening(String time, String expected) {
+        assertEquals(expected + ":00+03:00", reminder(view(change("a", "set", "2026-12-22T" + time + ":00+03:00", 3, null)), "device-set"));
+    }
+
+    @Test
+    void stockReminderIsTheDayStatusBecomesLow() {
+        var change = change("b", "set", "2026-12-22T10:00:00+03:00", 3, null);
+        var at = reminder(view(change, supply(10, "set", null)), "stock-s");
+        // 9 set kaldı, 27 gün yeter; 13 güne indiği ilk gün.
+        assertEquals("2027-01-06T10:00:00+03:00", at);
+        assertNull(reminder(view(change, supply(3, "set", null)), "stock-s"));
+        assertNull(reminder(view(supply(10, "set", null)), "stock-s"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(nullValues = "-", value = {"2027-03-01,2027-01-30", "2027-01-10,2027-01-03", "2026-12-25,-"})
+    void expiryIsRemindedTwice(String expires, String day) {
+        assertEquals(day == null ? null : day + "T10:00:00+03:00", reminder(view(supply(1, null, expires)), "expiry-s"));
+    }
+
     @Test
     void cardUsesWeightOnlyWhenKnown() {
         assertTrue(CareAdvice.card(new BigDecimal("30")).getFirst().steps().getFirst().startsWith("9 gram hızlı şeker verin"));

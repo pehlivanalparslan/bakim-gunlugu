@@ -385,8 +385,8 @@
   {
    "kind": "HIGH",
    "title": "Akşam yüksekleri",
-   "finding": "18.00–24.00 arasında 180 mg/dL üstünde geçen süre %29,7; ölçülen 12 günden 10 tanesinde en az bir saat sürdü.",
-   "action": "Önce yukarıdaki düşükleri çözün. Sırayla deneyin: (1) bu öğünlerin karbonhidratını tartarak sayın, (2) şeker düşük veya düşmekte değilken öğün dozunu yemekten yaklaşık 15 dakika önce verin, (3) sürüyorsa bu saatin karbonhidrat oranını daha çok insülin verecek yönde gözden geçirin (1 üniteye düşen gram azalır). Bu saatlerdeki öğünleri günlüğe girerseniz rapor hangi öğünün yükselttiğini de sayar. Otomatik sistem de insülin verdiği için oranı değiştirmeden önce o saatlerde ne verdiğini günlükten görün."
+   "finding": "18.00–24.00 arasında 180 mg/dL üstünde geçen süre %29,7; ölçülen 12 günden 10 tanesinde en az bir saat sürdü. Üst sınırın altında başlanan 12 öğünden 11 tanesinde sonraki 3 saatte sınır aşıldı.",
+   "action": "Önce yukarıdaki düşükleri çözün. Sırayla deneyin: (1) bu öğünlerin karbonhidratını tartarak sayın, (2) şeker düşük veya düşmekte değilken öğün dozunu yemekten yaklaşık 15 dakika önce verin, (3) sürüyorsa bu saatin karbonhidrat oranını daha çok insülin verecek yönde gözden geçirin (1 üniteye düşen gram azalır). Otomatik sistem de insülin verdiği için oranı değiştirmeden önce o saatlerde ne verdiğini günlükten görün."
   },
   {
    "kind": "GOAL",

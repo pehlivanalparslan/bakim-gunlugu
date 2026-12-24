@@ -37,8 +37,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.io.File
 import org.bakimgunlugu.core.DiaryLogin
@@ -77,6 +79,14 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 fun MainScreen(live: LiveViewModel, diary: DayViewModel) {
     var tab by rememberSaveable { mutableStateOf(if (live.login != null) Tab.LIVE else Tab.DAILY) }
     val care = viewModel(key = "care") { CareViewModel(diary) }
+    val context = LocalContext.current
+    val signedOut = diary.state is DayState.SignedOut
+    // Başka cihazda yapılan değişiklik de hatırlatmalara yansısın diye uygulama her açıldığında Bakım bölümü okunur.
+    LifecycleStartEffect(diary.login?.address, signedOut) {
+        if (diary.personal && !signedOut && Reminders.isOn(context)) care.load()
+        onStopOrDispose {}
+    }
+    LaunchedEffect(diary.login?.address, care.view) { Reminders.update(context, diary.login?.address, care.view) }
     val states = rememberSaveableStateHolder()
     val export = remember(live, diary) { GlucoseExport(live, diary) }
     LaunchedEffect(live.readings, live.toDiary, diary.login, diary.state is DayState.SignedOut) { export.run() }

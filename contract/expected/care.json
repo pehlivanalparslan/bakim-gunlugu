@@ -338,5 +338,49 @@
       "count": 1,
       "expires": "2027-01-15"
     }
+  ],
+  "reminders": [
+    {
+      "id": "device-sensor",
+      "at": "2026-12-24T19:30:00+03:00",
+      "title": "Sensör değişim zamanı",
+      "text": "Değiştirince Bakım bölümüne kaydedin."
+    },
+    {
+      "id": "device-reservoir",
+      "at": "2026-12-25T08:15:00+03:00",
+      "title": "Rezervuar değişim zamanı",
+      "text": "Değiştirince Bakım bölümüne kaydedin."
+    },
+    {
+      "id": "stock-care-supply-set",
+      "at": "2027-01-07T10:00:00+03:00",
+      "title": "İnfüzyon seti azalıyor",
+      "text": "Kalan yaklaşık 14 günden az yetecek. Yenisini alın."
+    },
+    {
+      "id": "expiry-care-supply-glucagon",
+      "at": "2027-01-08T10:00:00+03:00",
+      "title": "Glukagon son kullanma tarihi",
+      "text": "7 gün sonra doluyor. Yenisini alın."
+    },
+    {
+      "id": "expiry-care-supply-sensor",
+      "at": "2027-08-01T10:00:00+03:00",
+      "title": "Sensör son kullanma tarihi",
+      "text": "30 gün sonra doluyor. Yenisini alın."
+    },
+    {
+      "id": "expiry-care-supply-set",
+      "at": "2028-01-30T10:00:00+03:00",
+      "title": "İnfüzyon seti son kullanma tarihi",
+      "text": "30 gün sonra doluyor. Yenisini alın."
+    },
+    {
+      "id": "checkup-thyroid",
+      "at": "2028-02-24T10:00:00+03:00",
+      "title": "Tiroit kontrolü yaklaşıyor",
+      "text": "7 gün sonra zamanı geliyor. Randevu alın."
+    }
   ]
 }

@@ -46,10 +46,15 @@ public struct CareView: Decodable, Sendable {
     public let lowWatchUntil: String?
     public let card: Card
     public let records: [CareRecord]
+    /// Telefonun kuracağı bildirimler; eski sunucu göndermez.
+    public let reminders: [Reminder]?
 
     /// Kullanıcının düzeltebileceği kayıt; örnek kayıtlar düzeltilemez.
     public func editable(_ id: String?) -> CareRecord? { records.first { $0.id == id && $0.editable == true } }
 }
+
+/// Sunucunun hesapladığı bildirim. id aynı iş için değişmez.
+public struct Reminder: Decodable, Equatable, Identifiable, Sendable { public let id, at, title, text: String }
 
 public struct CareAdvice: Decodable, Equatable, Sendable {
     public let level, title: String

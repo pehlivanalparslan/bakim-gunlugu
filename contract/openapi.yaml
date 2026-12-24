@@ -174,6 +174,15 @@ paths:
       responses:
         "200": { description: Rapor, content: { application/json: { schema: { $ref: "#/components/schemas/Report" } } } }
         "400": { description: Desteklenmeyen dönem }
+  /api/v1/meals/{days}:
+    get:
+      summary: Bugün dahil son günlerin öğünleri ve sonrasında sensör şekerinin gidişi
+      description: Örneği contract/expected/meals-7.json dosyasındadır. Doz veya ayar önermez.
+      parameters:
+        - { name: days, in: path, required: true, schema: { type: integer, enum: [7, 14, 30, 90] } }
+      responses:
+        "200": { description: Öğün sonuçları, content: { application/json: { schema: { $ref: "#/components/schemas/MealOutcomes" } } } }
+        "400": { description: Desteklenmeyen dönem }
   /api/v1/live-push:
     get:
       summary: Uzaktaki iPhone'un kilit ekranı güncellemesinin durumu
@@ -352,7 +361,7 @@ components:
         steps: { type: array, items: { type: string } }
     CareView:
       type: object
-      required: [now, todos, devices, sites, supplies, checkups, card, records]
+      required: [now, todos, devices, sites, supplies, checkups, card, records, reminders]
       description: Örneği contract/expected/care.json dosyasındadır. Olmayan alan "bilinmiyor" demektir.
       properties:
         now: { type: string, format: date-time }
@@ -366,6 +375,50 @@ components:
         lowWatchUntil: { type: string, format: date-time, description: Egzersiz sonrası geç düşüklük izleme sonu }
         card: { type: object, properties: { card: { $ref: "#/components/schemas/CareCard" }, sections: { type: array, items: { type: object, properties: { title: { type: string }, steps: { type: array, items: { type: string } } } } } } }
         records: { type: array, description: En yeni önce, items: { allOf: [{ $ref: "#/components/schemas/CareInput" }, { type: object, properties: { id: { type: string }, editable: { type: boolean } } }] } }
+        reminders: { type: array, description: "Telefonun kuracağı bildirimler, zaman sırasında; yalnız gelecektekiler. id aynı iş için değişmez.", items: { type: object, required: [id, at, title, text], properties: { id: { type: string }, at: { type: string, format: date-time }, title: { type: string }, text: { type: string } } } }
+    MealOutcomes:
+      type: object
+      required: [days, from, to, now, target, timing, meals]
+      description: Hesaplanamayan alan yazılmaz; nedeni notes içindedir.
+      properties:
+        days: { type: integer }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        now: { type: string, format: date-time }
+        target: { $ref: "#/components/schemas/Target" }
+        timing:
+          type: object
+          required: [text, note]
+          description: Bolusu yemekten en az 10 dakika önce (early) ve daha geç (late) yapılan öğünler. Her grupta en az 5 öğün yoksa ikisi de yazılmaz.
+          properties:
+            text: { type: string }
+            note: { type: string }
+            early: { $ref: "#/components/schemas/MealGroup" }
+            late: { $ref: "#/components/schemas/MealGroup" }
+        meals: { type: array, description: En yeni önce, items: { $ref: "#/components/schemas/MealOutcome" } }
+    MealGroup:
+      type: object
+      required: [meals, medianRiseMgDl, lows]
+      properties: { meals: { type: integer }, medianRiseMgDl: { type: integer }, lows: { type: integer, description: Sonrasında 70 mg/dL altına inen öğün } }
+    MealOutcome:
+      type: object
+      required: [id, at, state, notes, points]
+      properties:
+        id: { type: string }
+        at: { type: string, format: date-time }
+        name: { type: string }
+        carbsG: { type: number }
+        state: { enum: [measured, ongoing, mixed, insufficient], description: "ongoing: 3 saat dolmadı; mixed: 90 dakika içinde başka öğün var; insufficient: ölçümde boşluk var" }
+        startMgDl: { type: integer }
+        bolus: { type: object, required: [units, minutesBefore], properties: { units: { type: number }, minutesBefore: { type: integer, description: İlk bolustan öğüne kadar; eksiyse bolus öğünden sonradır } } }
+        peakMgDl: { type: integer, description: İlk 3 saatteki tepe }
+        peakMinute: { type: integer }
+        riseMgDl: { type: integer }
+        lowestMgDl: { type: integer, description: Yalnız ilk 4 saatte 70 mg/dL altına inildiyse }
+        lowestMinute: { type: integer }
+        notes: { type: array, items: { type: string } }
+        points: { type: array, items: { type: object, properties: { minute: { type: integer }, mgDl: { type: integer } } } }
+        same: { type: object, description: Dönemde aynı adlı öğünler, properties: { meals: { type: integer }, medianRiseMgDl: { type: integer } } }
     Entry:
       description: "Uygulanmış veya ölçülmüş değer; öneri değildir. effectiveAt gelecekte (DayView.now sonrasında) olamaz. Türün alanları dışındaki alanlar kabul edilmez."
       oneOf:

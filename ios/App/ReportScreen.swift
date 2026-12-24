@@ -2,24 +2,28 @@ import BakimCore
 import Charts
 import SwiftUI
 
-/// Son 7, 14, 30 günün veya 3 ayın sensör raporu. Hesap yalnız arka uçtadır.
+/// Son 7, 14, 30 günün veya 3 ayın sensör raporu ve öğün sonuçları. Hesap yalnız arka uçtadır.
 struct ReportScreen: View {
     let model: DayModel
     /// Sekme açıkken doğrudur; kapalıyken istek gönderilmez.
     let visible: Bool
+    @State private var meals = false
     @State private var days = 14
     @State private var attempt = 0
     @State private var loaded: Loaded?
     @Environment(\.scenePhase) private var scenePhase
 
     private struct Loaded {
+        let meals: Bool
         let days: Int
         var report: Report?
+        var outcomes: MealOutcomes?
         var error: String?
     }
 
     /// Dönem, bağlantı veya görünürlük değişince rapor yeniden alınır.
     private struct LoadKey: Equatable {
+        let meals: Bool
         let days: Int
         let attempt: Int
         let diary: String?
@@ -31,15 +35,19 @@ struct ReportScreen: View {
         ZStack {
             if model.signedOut { DiarySignIn(model: model) } else { page }
         }
-        .task(id: LoadKey(days: days, attempt: attempt, diary: model.login?.address, signedOut: model.signedOut,
+        .task(id: LoadKey(meals: meals, days: days, attempt: attempt, diary: model.login?.address, signedOut: model.signedOut,
                           visible: visible && scenePhase == .active)) {
             guard visible, scenePhase == .active, !model.signedOut else { return }
-            let period = days
+            let period = days, meals = meals
             do {
-                let report = try await model.request { try await $0.report(days: period) }
-                if !Task.isCancelled { loaded = Loaded(days: period, report: report) }
+                let next = if meals {
+                    Loaded(meals: true, days: period, outcomes: try await model.request { try await $0.meals(days: period) })
+                } else {
+                    Loaded(meals: false, days: period, report: try await model.request { try await $0.report(days: period) })
+                }
+                if !Task.isCancelled { loaded = next }
             } catch {
-                if !Task.isCancelled { loaded = Loaded(days: period, error: (error as? DiaryError)?.message ?? "") }
+                if !Task.isCancelled { loaded = Loaded(meals: meals, days: period, error: (error as? DiaryError)?.message ?? "") }
             }
         }
         // Bağlantı değişince başka günlüğün raporu görünmez.
@@ -50,11 +58,14 @@ struct ReportScreen: View {
         Page {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Rapor").type(.title).accessibilityAddTraits(.isHeader).frame(minHeight: 44).padding(.horizontal, 8)
+                Segments(label: "Rapor türü", options: [(false, "Şeker"), (true, "Öğünler")], selection: $meals)
                 Segments(label: "Dönem", options: reportPeriods, selection: $days)
                 // Başka dönemin sonucu yeni başlık altında görünmez.
-                if let loaded, loaded.days == days {
+                if let loaded, loaded.days == days, loaded.meals == meals {
                     if let report = loaded.report {
                         ReportContent(report: report, model: model) { attempt += 1 }
+                    } else if let outcomes = loaded.outcomes {
+                        MealsReport(outcomes: outcomes, personal: model.personal)
                     } else {
                         Notice { WarningText("Rapor alınamadı. \(loaded.error ?? "")") }
                         Button("Yeniden dene") {
