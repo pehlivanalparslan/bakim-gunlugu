@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="photo" path="photo/" />
+    <!-- Kullanıcı "Başka uygulamada aç" dediğinde; uygulama her açılışta ve yeni belge açılırken boşaltır. -->
+    <cache-path name="document" path="document/" />
 </paths>

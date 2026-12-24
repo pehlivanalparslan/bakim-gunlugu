@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { signOut, SignedOut } from './api';
 import { AdviceBox, CareForm, type FormRequest } from './CareForms';
 import { fetchCare, ITEMS, SITES, TESTS, type CareRecord, type CareView, type Status, type Supply } from './careApi';
+import { Panel, Row, Rows } from './careParts';
 import { formatDateTime, formatDay, formatNumber } from './format';
+import { HealthPanels } from './Health';
 import { Icon } from './Icon';
 import { useAutoRefresh } from './useAutoRefresh';
 
@@ -18,6 +20,8 @@ export function Care({ personal = false, onSignedOut = () => {} }: { personal?: 
   const [leaveFailed, setLeaveFailed] = useState(false);
   const [form, setForm] = useState<FormRequest>();
   const [notice, setNotice] = useState<string>();
+  const [healthOpen, setHealthOpen] = useState(false);
+  const [loads, setLoads] = useState(0);
   const signedOut = useRef(onSignedOut);
   signedOut.current = onSignedOut;
   const load = useRef(() => {});
@@ -25,7 +29,7 @@ export function Care({ personal = false, onSignedOut = () => {} }: { personal?: 
   useEffect(() => {
     const abort = new AbortController();
     load.current = () => fetchCare(abort.signal).then(
-      (next) => { if (!abort.signal.aborted) { setView(next); setFailed(false); } },
+      (next) => { if (!abort.signal.aborted) { setView(next); setFailed(false); setLoads((n) => n + 1); } },
       (e) => {
         if (abort.signal.aborted) return;
         if (e instanceof SignedOut) signedOut.current();
@@ -35,7 +39,7 @@ export function Care({ personal = false, onSignedOut = () => {} }: { personal?: 
     load.current();
     return () => abort.abort();
   }, []);
-  useAutoRefresh(personal, !!form, () => load.current(), onSignedOut);
+  useAutoRefresh(personal, !!form || healthOpen, () => load.current(), onSignedOut);
 
   const ask = (request: FormRequest) => { setNotice(undefined); setForm(request); };
 
@@ -53,7 +57,12 @@ export function Care({ personal = false, onSignedOut = () => {} }: { personal?: 
       )}
       {!view && !failed && <p role="status">Yükleniyor…</p>}
       {notice && <p role="status" className="banner">{notice}</p>}
-      {view && <Sections view={view} personal={personal} ask={ask} />}
+      {view && (
+        <Sections view={view} personal={personal} ask={ask}>
+          <HealthPanels personal={personal} loads={loads} onOpen={(open) => { setHealthOpen(open); if (open) setNotice(undefined); }} onSignedOut={onSignedOut}
+            onDone={(text) => { setNotice(text); load.current(); }} />
+        </Sections>
+      )}
       {form && view && (
         <CareForm request={form} view={view} personal={personal} onClose={() => setForm(undefined)}
           onDone={(text) => { setForm(undefined); setNotice(text); load.current(); }} />
@@ -62,7 +71,7 @@ export function Care({ personal = false, onSignedOut = () => {} }: { personal?: 
   );
 }
 
-function Sections({ view, personal, ask }: { view: CareView; personal: boolean; ask: (request: FormRequest) => void }) {
+function Sections({ view, personal, ask, children }: { view: CareView; personal: boolean; ask: (request: FormRequest) => void; children: ReactNode }) {
   const record = (id?: string) => view.records.find((r) => r.id === id);
   // Örnek kayıtlar düzeltilemez; onların yerine yeni kayıt açılır.
   const edit = (r: CareRecord | undefined, otherwise: FormRequest) => ask(r?.editable ? { kind: r.kind, record: r } : otherwise);
@@ -136,33 +145,12 @@ function Sections({ view, personal, ask }: { view: CareView; personal: boolean; 
           <p className="meta">Böbrek, göz, sinir ve kan yağı kontrollerinin ne zaman başlayacağı yaşa ve tanı süresine göre değişir. Aralığı kayıtta değiştirebilirsiniz.</p>
         </Panel>
 
+        {children}
+
         <EmergencyCard view={view} edit={() => ask({ kind: 'card' })} />
       </div>
     </>
   );
-}
-
-function Panel({ title, action, onAction, children }: { title: string; action: string; onAction: () => void; children: ReactNode }) {
-  return (
-    <section className="panel care-panel" aria-label={title}>
-      <div className="panel-top"><h2>{title}</h2><button onClick={onAction}>{action}</button></div>
-      {children}
-    </section>
-  );
-}
-
-const Rows = ({ children }: { children: ReactNode }) => <ul className="care-rows">{children}</ul>;
-
-function Row({ title, about, value, status, urgent, onClick }: {
-  title: string; about?: string; value?: string; status?: string; urgent?: boolean; onClick?: () => void;
-}) {
-  const content = (
-    <>
-      <span><strong>{title}</strong><span className="meta">{about}</span></span>{' '}
-      <span className="end">{value && <strong>{value}</strong>}{status && <span className={urgent ? 'tag' : 'meta'}>{status}</span>}</span>
-    </>
-  );
-  return <li>{onClick ? <button className="care-row" onClick={onClick}>{content}</button> : <div className="care-row">{content}</div>}</li>;
 }
 
 function EmergencyCard({ view, edit }: { view: CareView; edit: () => void }) {

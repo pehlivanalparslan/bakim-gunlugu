@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Bakım Günlüğü örnek API
-  version: 1.5.0
+  version: 1.6.0
   description: >
     Kullanıcı elle öğün, şeker ve bolus kaydı ekleyebilir, "ayrı doz" onayı verebilir. Örnek kipte sentetik veri ve sabit
     saat vardır, giriş yoktur; gerçek sağlık verisiyle kullanılmaz. Kişisel kipte gerçek saat kullanılır; /session ve
@@ -106,6 +106,93 @@ paths:
       responses:
         "200": { description: Yapılacaklar, content: { application/json: { schema: { $ref: "#/components/schemas/Advice" } } } }
         "400": { description: Geçersiz değer }
+  /api/v1/health:
+    get:
+      summary: Tıbbi belgeler ve sağlık verileri; tür adları, birimler, süre durumları ve ortalamalar
+      responses:
+        "200": { description: Görünüm, content: { application/json: { schema: { $ref: "#/components/schemas/HealthView" } } } }
+  /api/v1/health/documents/{id}:
+    parameters:
+      - { name: id, in: path, required: true, description: İstemcinin ürettiği UUID, schema: { type: string, format: uuid } }
+    put:
+      summary: Belgenin bilgilerini ekler veya düzeltir; dosyalarına dokunmaz
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/DocumentInput" } } } }
+      responses:
+        "204": { description: Kaydedildi }
+        "400": { description: Geçersiz bilgi; nedeni detail alanındadır }
+    delete:
+      summary: Belgeyi bütün dosyalarıyla kalıcı olarak siler
+      responses:
+        "204": { description: Belge yok }
+  /api/v1/health/documents/{id}/files/{file}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: file, in: path, required: true, description: İstemcinin ürettiği UUID; yinelenen gönderim ikinci dosya oluşturmaz, schema: { type: string, format: uuid } }
+    put:
+      summary: Kaydedilmiş belgeye fotoğraf veya PDF ekler (en çok 15 MB, belge başına 10 dosya)
+      requestBody: { required: true, content: { image/jpeg: { schema: { type: string, format: binary } }, application/pdf: { schema: { type: string, format: binary } } } }
+      responses:
+        "204": { description: Eklendi }
+        "400": { description: İçerik PDF veya JPEG değil }
+        "404": { description: Önce belge kaydedilmeli }
+        "409": { description: Dosya sayısı dolu }
+        "413": { description: 15 MB'tan büyük }
+    get:
+      summary: Dosyanın kendisi
+      responses:
+        "200": { description: Dosya, content: { image/jpeg: { schema: { type: string, format: binary } }, application/pdf: { schema: { type: string, format: binary } } } }
+        "404": { description: Dosya yok }
+    delete:
+      summary: Dosyayı kalıcı olarak siler
+      responses:
+        "204": { description: Dosya yok }
+  /api/v1/health/measures/{id}:
+    parameters:
+      - { name: id, in: path, required: true, description: İstemcinin ürettiği UUID, schema: { type: string, format: uuid } }
+    put:
+      summary: Elle girilen ölçüyü veya tahlil değerini ekler ya da düzeltir
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/MeasureInput" } } } }
+      responses:
+        "204": { description: Kaydedildi }
+        "400": { description: Geçersiz değer; nedeni detail alanındadır }
+    delete:
+      summary: Değeri kalıcı olarak siler
+      responses:
+        "204": { description: Değer yok }
+  /api/v1/health/imports:
+    put:
+      summary: Telefonun sağlık uygulamasındaki günlük değerleri aktarır (yalnız kişisel kip); aynı kaynak, tür ve gün eskisinin yerine geçer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source, measures]
+              properties:
+                source: { type: string, minLength: 1, maxLength: 50, description: "Örneğin Apple Sağlık" }
+                measures:
+                  type: array
+                  minItems: 1
+                  maxItems: 2000
+                  items:
+                    type: object
+                    required: [type, day, value]
+                    properties:
+                      type: { type: string, description: measureTypes içinden; lab grubu aktarılmaz }
+                      day: { type: string, format: date }
+                      value: { type: number }
+                      value2: { type: number, description: Yalnız tansiyonda küçük değer }
+      responses:
+        "204": { description: Kaydedildi }
+        "400": { description: Geçersiz değer; hiçbiri kaydedilmez }
+        "409": { description: Örnek kip }
+    delete:
+      summary: Kaynaktan aktarılmış bütün değerleri siler
+      parameters:
+        - { name: source, in: query, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Kaynağın değeri yok }
   /api/v1/glucose:
     put:
       summary: Sensör ölçümlerini ekler (yalnız kişisel kip); aynı kaynak ve zamandaki ölçüm yinelenmez, listede olmayan ölçüm silinmez
@@ -419,6 +506,65 @@ components:
         notes: { type: array, items: { type: string } }
         points: { type: array, items: { type: object, properties: { minute: { type: integer }, mgDl: { type: integer } } } }
         same: { type: object, description: Dönemde aynı adlı öğünler, properties: { meals: { type: integer }, medianRiseMgDl: { type: integer } } }
+    DocumentInput:
+      type: object
+      required: [type]
+      properties:
+        type: { type: string, description: HealthView.documentTypes içindeki kod }
+        title: { type: string, maxLength: 100, description: Boşsa türün adı gösterilir }
+        issued: { type: string, format: date }
+        validUntil: { type: string, format: date, description: Süresizse gönderilmez }
+        institution: { type: string, maxLength: 100 }
+        notes: { type: string, maxLength: 500 }
+    MeasureInput:
+      type: object
+      required: [type, day, value]
+      properties:
+        type: { type: string, description: HealthView.measureTypes içindeki kod }
+        day: { type: string, format: date }
+        value: { type: number }
+        value2: { type: number, description: Yalnız tansiyonda (küçük) }
+        name: { type: string, maxLength: 100, description: Yalnız otherLab }
+        unit: { type: string, maxLength: 20, description: Yalnız otherLab }
+        low: { type: number, description: Tahlil raporundaki referans aralığının altı }
+        high: { type: number, description: Tahlil raporundaki referans aralığının üstü }
+    HealthView:
+      type: object
+      description: Örneği contract/expected/health.json dosyasındadır. Olmayan alan "bilinmiyor" demektir.
+      required: [today, documentTypes, measureTypes, documents, series, sources]
+      properties:
+        today: { type: string, format: date }
+        documentTypes: { type: array, items: { type: object, required: [code, name], properties: { code: { type: string }, name: { type: string }, noticeDays: { type: integer }, hint: { type: string } } } }
+        measureTypes: { type: array, items: { type: object, required: [code, name, unit, group, decimals, min, max], properties: { code: { type: string }, name: { type: string }, unit: { type: string }, group: { enum: [growth, vital, lab, daily] }, decimals: { type: integer }, min: { type: number }, max: { type: number } } } }
+        documents:
+          type: array
+          description: Süresi dolan ve yaklaşan önce, sonra yeniden eskiye
+          items:
+            allOf:
+              - $ref: "#/components/schemas/DocumentInput"
+              - type: object
+                required: [id, title, files, status]
+                properties:
+                  id: { type: string }
+                  files: { type: array, items: { type: object, required: [id, type, bytes, addedAt], properties: { id: { type: string }, type: { enum: [image/jpeg, application/pdf] }, bytes: { type: integer }, addedAt: { type: string, format: date-time } } } }
+                  status: { enum: [ok, soon, expired, undated, replaced], description: "replaced: aynı ad ve türde yenisi var" }
+                  daysLeft: { type: integer }
+                  editable: { type: boolean }
+        series:
+          type: array
+          description: Aynı ölçünün değerleri; HbA1c düzenli kontrollerden gelir
+          items:
+            type: object
+            required: [type, name, unit, group, values]
+            properties:
+              type: { type: string }
+              name: { type: string }
+              unit: { type: string }
+              group: { type: string }
+              average7: { type: number, description: Bugünden önceki 7 günün ölçülen günlerinin ortalaması }
+              range: { enum: [below, inside, above], description: Son değerin rapordaki aralığa göre yeri }
+              values: { type: array, description: En yeni önce, items: { allOf: [{ $ref: "#/components/schemas/MeasureInput" }, { type: object, properties: { id: { type: string }, source: { type: string }, editable: { type: boolean } } }] } }
+        sources: { type: array, description: Aktarılmış kaynaklar, items: { type: string } }
     Entry:
       description: "Uygulanmış veya ölçülmüş değer; öneri değildir. effectiveAt gelecekte (DayView.now sonrasında) olamaz. Türün alanları dışındaki alanlar kabul edilmez."
       oneOf:

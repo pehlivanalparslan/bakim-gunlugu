@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
@@ -114,6 +115,26 @@ class CloudTest {
     }
 
     @Test
+    void copiesShareDocuments() throws Exception {
+        var document = "health/documents/0b9f7c1e-6d2a-4f0e-9a53-3c1d2e4f5a6b";
+        try (var a = start(); var b = start(); var pool = Executors.newFixedThreadPool(4)) {
+            signUp(a);
+            assertEquals(204, send(a, "PUT", document, "{\"type\":\"cozger\"}").statusCode());
+            var work = IntStream.range(0, 12).<Callable<Integer>>mapToObj(i -> () -> send(i % 2 == 0 ? a : b, "PUT", document + "/files/" + new UUID(1, i),
+                    "%PDF-1.7 belge", "application/pdf").statusCode()).toList();
+            var answers = new ArrayList<Integer>();
+            for (var result : pool.invokeAll(work)) answers.add(result.get());
+            assertEquals(10, answers.stream().filter(s -> s == 204).count(), answers.toString());
+            assertEquals(2, answers.stream().filter(s -> s == 409).count(), answers.toString());
+            var file = document + "/files/" + new UUID(1, answers.indexOf(204));
+            assertEquals("%PDF-1.7 belge", send(b, "GET", file, null).body());
+            assertEquals(204, send(b, "DELETE", document, null).statusCode());
+            assertEquals(404, send(a, "GET", file, null).statusCode());
+        }
+        assertEquals(0, database().sql("SELECT COUNT(*) FROM sealed_document").query(Integer.class).single());
+    }
+
+    @Test
     void copiesCountWrongPasswordsTogether() throws Exception {
         try (var a = start(); var b = start(); var pool = Executors.newFixedThreadPool(8)) {
             signUp(a);
@@ -181,7 +202,11 @@ class CloudTest {
 
     /** Yük dengeleyici gibi davranır: HTTPS'i kendisi karşılamış, isteği HTTP ile iletmiştir. */
     private HttpResponse<String> send(ConfigurableApplicationContext server, String method, String path, String body) throws Exception {
-        var request = HttpRequest.newBuilder(address(server, path)).header("Content-Type", "application/json").header("X-Forwarded-Proto", "https")
+        return send(server, method, path, body, "application/json");
+    }
+
+    private HttpResponse<String> send(ConfigurableApplicationContext server, String method, String path, String body, String type) throws Exception {
+        var request = HttpRequest.newBuilder(address(server, path)).header("Content-Type", type).header("X-Forwarded-Proto", "https")
                 .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
         synchronized (cookies) {
             if (!cookies.isEmpty()) request.header("Cookie", cookies.entrySet().stream().map(c -> c.getKey() + "=" + c.getValue()).collect(Collectors.joining("; ")));

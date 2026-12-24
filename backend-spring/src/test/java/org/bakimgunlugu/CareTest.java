@@ -200,7 +200,7 @@ class CareTest {
             "{\"kind\":\"supply\",\"at\":\"2026-12-23T13:00:00+03:00\",\"name\":\" \",\"count\":1}");
 
     private static CareView view(CareRecord... records) {
-        return Care.view(List.of(records), null, NOW);
+        return Care.view(List.of(records), null, List.of(), NOW);
     }
 
     private static Device device(CareView view, String item) {

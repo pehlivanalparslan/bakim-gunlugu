@@ -155,14 +155,12 @@ private val AmountUnit.label get() = when (this) {
 
 private fun photoFile(context: Context) = File(context.cacheDir, "photo/ogun.jpg")
 
-private const val LONG_EDGE = 1280
-
 /** Küçültür ve yeniden JPEG yapar; konum gibi fotoğraf bilgileri böylece sunucuya gitmez. Açılamazsa null. */
-private fun smallJpeg(context: Context, uri: Uri): ByteArray? = try {
+internal fun smallJpeg(context: Context, uri: Uri, longEdge: Int = 1280): ByteArray? = try {
     val image = if (Build.VERSION.SDK_INT >= 28) {
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            val scale = LONG_EDGE.toDouble() / max(info.size.width, info.size.height)
+            val scale = longEdge.toDouble() / max(info.size.width, info.size.height)
             if (scale < 1) decoder.setTargetSize((info.size.width * scale).roundToInt().coerceAtLeast(1), (info.size.height * scale).roundToInt().coerceAtLeast(1))
         }
     } else {
@@ -170,7 +168,7 @@ private fun smallJpeg(context: Context, uri: Uri): ByteArray? = try {
         fun open() = context.contentResolver.openInputStream(uri) ?: throw IOException("Fotoğraf yok")
         val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         open().use { BitmapFactory.decodeStream(it, null, size) }
-        val options = BitmapFactory.Options().apply { inSampleSize = max(1, max(size.outWidth, size.outHeight) / LONG_EDGE) }
+        val options = BitmapFactory.Options().apply { inSampleSize = max(1, max(size.outWidth, size.outHeight) / longEdge) }
         open().use { BitmapFactory.decodeStream(it, null, options) }
     }
     image?.let { ByteArrayOutputStream().apply { it.compress(Bitmap.CompressFormat.JPEG, 85, this) }.toByteArray() }

@@ -24,6 +24,14 @@
     {
       "level": "caution",
       "text": "HbA1c kontrolünün zamanı geldi"
+    },
+    {
+      "level": "caution",
+      "text": "Sensör raporu: süresinin dolmasına 16 gün kaldı"
+    },
+    {
+      "level": "caution",
+      "text": "ÇÖZGER raporu: süresinin dolmasına 50 gün kaldı"
     }
   ],
   "devices": [

@@ -6,6 +6,10 @@ import org.bakimgunlugu.core.CareCard
 import org.bakimgunlugu.core.CareRecord
 import org.bakimgunlugu.core.CareView
 import org.bakimgunlugu.core.DayView
+import org.bakimgunlugu.core.DocumentInput
+import org.bakimgunlugu.core.HealthImport
+import org.bakimgunlugu.core.HealthView
+import org.bakimgunlugu.core.MeasureInput
 import org.bakimgunlugu.core.Diary
 import org.bakimgunlugu.core.DoseSettings
 import org.bakimgunlugu.core.Entry
@@ -43,6 +47,16 @@ open class FakeDiary : Diary {
     override fun deleteCare(id: String): Unit = error("beklenmeyen çağrı")
     override fun saveCard(card: CareCard): Unit = error("beklenmeyen çağrı")
     override fun checkExercise(check: ExerciseCheck): CareAdvice = error("beklenmeyen çağrı")
+    override fun health(): HealthView = error("beklenmeyen çağrı")
+    override fun saveDocument(id: String, document: DocumentInput): Unit = error("beklenmeyen çağrı")
+    override fun deleteDocument(id: String): Unit = error("beklenmeyen çağrı")
+    override fun saveFile(document: String, id: String, type: String, bytes: ByteArray): Unit = error("beklenmeyen çağrı")
+    override fun file(document: String, id: String): ByteArray = error("beklenmeyen çağrı")
+    override fun deleteFile(document: String, id: String): Unit = error("beklenmeyen çağrı")
+    override fun saveMeasure(id: String, measure: MeasureInput): Unit = error("beklenmeyen çağrı")
+    override fun deleteMeasure(id: String): Unit = error("beklenmeyen çağrı")
+    override fun importHealth(data: HealthImport): Unit = error("beklenmeyen çağrı")
+    override fun deleteImported(source: String): Unit = error("beklenmeyen çağrı")
     override fun savePumpEvents(events: PumpEvents): Unit = error("beklenmeyen çağrı")
 }
 

@@ -60,12 +60,14 @@ class Care {
     private final JdbcClient db;
     private final Seal seal;
     private final JsonMapper json;
+    private final HealthFile health;
     private final Sample sample;
 
-    Care(JdbcClient db, Seal seal, JsonMapper json, Mode mode) throws IOException {
+    Care(JdbcClient db, Seal seal, JsonMapper json, HealthFile health, Mode mode) throws IOException {
         this.db = db;
         this.seal = seal;
         this.json = json;
+        this.health = health;
         sample = mode.personal() ? new Sample(null, List.of()) : readSample();
     }
 
@@ -102,10 +104,12 @@ class Care {
         var records = new ArrayList<>(sample.records());
         records.addAll(read("id <> :card", CareRecord.class));
         var card = read("id = :card", Card.class).stream().findFirst().orElse(sample.card());
-        return view(records, card, now);
+        var today = now.atOffset(CareRules.TURKEY).toLocalDate();
+        return view(records, card, health.todos(today, card == null ? null : card.weightKg()), now);
     }
 
-    static CareView view(List<CareRecord> all, Card card, Instant now) {
+    /** healthTodos: belgelerden ve sağlık verilerinden gelen işler. */
+    static CareView view(List<CareRecord> all, Card card, List<Todo> healthTodos, Instant now) {
         var records = all.stream().sorted(Comparator.comparing((CareRecord r) -> instant(r)).reversed().thenComparing(CareRecord::id)).toList();
         var today = now.atOffset(CareRules.TURKEY).toLocalDate();
         var devices = ITEMS.keySet().stream().map(item -> device(records, item, now)).toList();
@@ -118,7 +122,7 @@ class Care {
         var watch = records.stream().filter(r -> r.kind().equals("exercise"))
                 .map(r -> instant(r).plus(Duration.ofMinutes(r.minutes())).plus(WATCH)).max(Comparator.naturalOrder())
                 .filter(until -> until.isAfter(now)).map(CareRules::iso).orElse(null);
-        return new CareView(CareRules.iso(now), todos(devices, supplies, checkups, ketone, watch), devices, sites, nextSite(sites, devices), supplies,
+        return new CareView(CareRules.iso(now), todos(devices, supplies, checkups, ketone, watch, healthTodos), devices, sites, nextSite(sites, devices), supplies,
                 checkups, ketone, watch, new CardView(card, CareAdvice.card(card == null ? null : card.weightKg())), records,
                 reminders(records, devices, supplies, checkups, ketone, now));
     }
@@ -175,7 +179,7 @@ class Care {
     }
 
     /** Önemliden önemsize, kısa ve kendi başına anlaşılır satırlar. */
-    private static List<Todo> todos(List<Device> devices, List<Supply> supplies, List<Checkup> checkups, Ketone ketone, String watch) {
+    private static List<Todo> todos(List<Device> devices, List<Supply> supplies, List<Checkup> checkups, Ketone ketone, String watch, List<Todo> health) {
         var todos = new ArrayList<Todo>();
         if (ketone != null && !ketone.advice().level().equals("ok")) {
             todos.add(new Todo(ketone.advice().level(), "Keton " + number(ketone.ketoneMmolL()) + " mmol/L: " + ketone.advice().title()
@@ -198,6 +202,7 @@ class Care {
         for (var c : checkups) {
             if (c.status().equals("due")) todos.add(new Todo("caution", TESTS.get(c.test()) + " kontrolünün zamanı geldi"));
         }
+        todos.addAll(health);
         todos.sort(Comparator.comparing(t -> LEVELS.indexOf(t.level())));
         return todos;
     }

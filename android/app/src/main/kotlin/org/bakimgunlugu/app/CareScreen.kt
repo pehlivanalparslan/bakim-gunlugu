@@ -69,14 +69,16 @@ import org.bakimgunlugu.core.supplyStatus
 
 /** Cihaz değişimi, malzeme, hastalık günü, egzersiz, kontroller ve acil durum kartı. */
 @Composable
-fun CareScreen(model: CareViewModel) {
+fun CareScreen(model: CareViewModel, health: HealthViewModel) {
     val signedOut = model.day.state is DayState.SignedOut
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Süreler zamanla değişir; ekran görünürken dakikada bir yenilenir. Oturum kapalıyken istek gönderilmez.
-    LaunchedEffect(lifecycle, model.address, signedOut, model.formOpen) {
-        if (!signedOut && !model.formOpen) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+    val editing = model.formOpen || health.formOpen
+    LaunchedEffect(lifecycle, model.address, signedOut, editing) {
+        if (!signedOut && !editing) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 model.load()
+                health.load()
                 delay(60_000)
             }
         }
@@ -92,6 +94,7 @@ fun CareScreen(model: CareViewModel) {
             view != null && draft != null -> RecordForm(model, view, draft, body)
             card != null -> CardForm(model, card, body)
             check != null -> CheckForm(model, check, body)
+            health.formOpen -> HealthPage(health, body)
             else -> Column(body.verticalScroll(rememberScrollState())) {
                 TopBar("Bakım")
                 Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 24.dp), gap) {
@@ -102,8 +105,8 @@ fun CareScreen(model: CareViewModel) {
                         }
                         SecondButton("Yeniden dene", onClick = model::load)
                     }
-                    model.notice?.let { Notice { NoticeText(it) } }
-                    if (view != null) Sections(model, view) else if (model.failure == null) Text("Yükleniyor…", Modifier.padding(8.dp), color = Tint.muted)
+                    (health.notice ?: model.notice)?.let { Notice { NoticeText(it) } }
+                    if (view != null) Sections(model, health, view) else if (model.failure == null) Text("Yükleniyor…", Modifier.padding(8.dp), color = Tint.muted)
                 }
             }
         }
@@ -111,7 +114,7 @@ fun CareScreen(model: CareViewModel) {
 }
 
 @Composable
-private fun Section(title: String, action: String, onAction: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Panel {
+internal fun Section(title: String, action: String, onAction: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Panel {
     TitleRow {
         Text(title, style = Type.section)
         TextButton(onAction) { Text(action, style = Type.label) }
@@ -119,10 +122,10 @@ private fun Section(title: String, action: String, onAction: () -> Unit, content
     Column(verticalArrangement = gap, content = content)
 }
 
-private class Line(val title: String, val about: String?, val value: String?, val status: String? = null, val urgent: Boolean = false, val onClick: (() -> Unit)? = null)
+internal class Line(val title: String, val about: String?, val value: String?, val status: String? = null, val urgent: Boolean = false, val onClick: (() -> Unit)? = null)
 
 @Composable
-private fun Lines(lines: List<Line>) = Column {
+internal fun Lines(lines: List<Line>) = Column {
     lines.forEachIndexed { index, line ->
         if (index > 0) HorizontalDivider(color = Tint.line)
         Row(
@@ -147,7 +150,7 @@ private fun Lines(lines: List<Line>) = Column {
 private fun day(date: String) = formatFieldDate(date)
 
 @Composable
-private fun Sections(model: CareViewModel, view: CareView) {
+private fun Sections(model: CareViewModel, health: HealthViewModel, view: CareView) {
     if (!model.day.personal) Small("Örnek veri. Gerçek sağlık verisi girmeyin.", Modifier.padding(horizontal = 8.dp))
     Panel {
         Text("Yapılacaklar", style = Type.section)
@@ -217,6 +220,7 @@ private fun Sections(model: CareViewModel, view: CareView) {
         })
         Small("Böbrek, göz, sinir ve kan yağı kontrollerinin ne zaman başlayacağı yaşa ve tanı süresine göre değişir. Aralığı kayıtta değiştirebilirsiniz.")
     }
+    HealthSections(health)
     EmergencyCard(model, view)
 }
 

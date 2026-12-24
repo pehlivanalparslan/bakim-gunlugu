@@ -1,33 +1,14 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent } from 'react';
 import { checkExercise, DEFAULT_DAYS, deleteCare, ITEMS, saveCard, saveCare, SITES, TESTS, type Advice, type Card, type CareInput, type CareRecord, type CareView, type Item, type Kind } from './careApi';
+import { Remove, Sheet, useRun } from './careParts';
 import { newId } from './EntryForm';
 import { formatNumber, formatTime, parseNumber, turkeyDay } from './format';
-import { Icon } from './Icon';
 
 export type FormRequest = { kind: Kind; record?: CareRecord; item?: Item; test?: string } | { kind: 'card' } | { kind: 'check' };
 
 const TITLES: Record<FormRequest['kind'], string> = {
   change: 'Değişim kaydet', ketone: 'Keton ölçümü', exercise: 'Egzersiz kaydet', checkup: 'Kontrol kaydet', supply: 'Malzeme', card: 'Acil durum kartı', check: 'Egzersiz öncesi kontrol',
 };
-
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  // jsdom showModal'ı desteklemez.
-  useEffect(() => {
-    const dialog = ref.current!;
-    if (dialog.showModal) dialog.showModal();
-    else dialog.setAttribute('open', '');
-  }, []);
-  return (
-    <dialog ref={ref} onClose={onClose} aria-labelledby="care-form-title">
-      <div className="sheet-top">
-        <button type="button" className="square" aria-label="Kapat" onClick={onClose}><Icon name="close" /></button>
-        <h2 id="care-form-title">{title}</h2>
-      </div>
-      {children}
-    </dialog>
-  );
-}
 
 interface FormProps { view: CareView; personal: boolean; onClose: () => void; onDone: (notice: string) => void }
 
@@ -39,18 +20,6 @@ export function CareForm({ request, ...props }: FormProps & { request: FormReque
       {request.kind === 'card' ? <CardForm {...props} /> : request.kind === 'check' ? <Check /> : <RecordForm {...props} request={request} />}
     </Sheet>
   );
-}
-
-/** Kaydetme, hata ve bekleme durumu. */
-function useRun() {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const run = (action: Promise<unknown>, done: () => void) => {
-    setBusy(true);
-    setError(undefined);
-    action.then(done, (e: Error) => { setBusy(false); setError(e.message); });
-  };
-  return { busy, error, setError, run };
 }
 
 function RecordForm({ request, view, personal, onDone }: FormProps & { request: Extract<FormRequest, { kind: Kind }> }) {
@@ -170,18 +139,6 @@ function RecordForm({ request, view, personal, onDone }: FormProps & { request: 
       </form>
       {record && <Remove busy={busy} remove={() => run(deleteCare(id), () => onDone('Kayıt silindi.'))} />}
     </>
-  );
-}
-
-function Remove({ busy, remove }: { busy: boolean; remove: () => void }) {
-  const [asking, setAsking] = useState(false);
-  if (!asking) return <button disabled={busy} onClick={() => setAsking(true)}>Kaydı sil</button>;
-  return (
-    <section className="banner" aria-label="Silme onayı">
-      <p>Bu kayıt kalıcı olarak silinir ve geri alınamaz.</p>
-      <button disabled={busy} onClick={remove}>Evet, sil</button>
-      <button disabled={busy} onClick={() => setAsking(false)}>Hayır, kalsın</button>
-    </section>
   );
 }
 
