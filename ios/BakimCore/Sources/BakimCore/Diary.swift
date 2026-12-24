@@ -29,6 +29,12 @@ public protocol Diary: HealthDiary {
     func saveTarget(_ target: Target) async throws
     /// Henüz girilmediyse nil.
     func doseSettings() async throws -> DoseSettings?
+    /// K/İ ve İDF'nin kayıtlardan tahmini; ayarı değiştirmez.
+    func doseEstimate() async throws -> DoseEstimate
+    /// Yalnız seçilenleri uygular; değer artık geçerli değilse hiçbiri uygulanmaz.
+    func applyEstimate(_ changes: DoseChanges) async throws -> DoseSettings
+    /// Oranları son değişiklikten öncekine döndürür.
+    func restoreRatios() async throws -> DoseSettings
     func saveDoseSettings(_ settings: DoseSettings) async throws
     /// Sunucuda kayıt oluşturmaz.
     func now(_ question: NowQuestion) async throws -> NowAdvice
@@ -335,6 +341,24 @@ public final class DiaryClient: Diary {
     public func saveDoseSettings(_ settings: DoseSettings) async throws {
         let reply = try await send("PUT", ["dose-settings"], body: JSONEncoder().encode(settings))
         guard reply.status == 204 else { throw failure(reply, prefix: "Kaydedilmedi: ") }
+    }
+
+    public func doseEstimate() async throws -> DoseEstimate {
+        let reply = try await send("GET", ["dose-estimate"])
+        guard reply.status == 200 else { throw failure(reply) }
+        return try decode(reply.body)
+    }
+
+    public func applyEstimate(_ changes: DoseChanges) async throws -> DoseSettings {
+        let reply = try await send("PUT", ["dose-estimate", "applied"], body: JSONEncoder().encode(changes))
+        guard reply.status == 200 else { throw failure(reply, prefix: "Uygulanmadı: ") }
+        return try decode(reply.body)
+    }
+
+    public func restoreRatios() async throws -> DoseSettings {
+        let reply = try await send("DELETE", ["dose-estimate", "applied"])
+        guard reply.status == 200 else { throw failure(reply, prefix: "Geri alınmadı: ") }
+        return try decode(reply.body)
     }
 
     public func now(_ question: NowQuestion) async throws -> NowAdvice {

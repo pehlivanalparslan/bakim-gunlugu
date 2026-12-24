@@ -45,8 +45,8 @@ export interface DayView {
 /** Oturum kapanmış; giriş ekranı gösterilir. */
 export class SignedOut extends Error {}
 
-/** me: giriş yapan kişi ve izinleri. */
-export interface Session { personal: boolean; accountExists: boolean; signedIn: boolean; me?: Me }
+/** me: giriş yapan kişi ve izinleri. communityUrl: ayrı topluluk sayfası; kapalıysa yoktur. */
+export interface Session { personal: boolean; accountExists: boolean; signedIn: boolean; me?: Me; communityUrl?: string }
 
 export async function fetchSession(signal?: AbortSignal): Promise<Session> {
   const response = await fetch('/api/v1/session', { signal, headers: languageHeader() });
@@ -187,6 +187,43 @@ export async function fetchDoseSettings(): Promise<DoseSettings | undefined> {
 
 export const saveDoseSettings = (settings: DoseSettings) =>
   send('dose-settings', 'PUT', settings, 'Kaydedildiği doğrulanamadı. Yeniden deneyin.', 'Kaydedilmedi: ');
+
+/** Oranların kayıtlardan tahmini. offer: bir seferde uygulanabilecek değer; yoksa nedeni text içindedir. */
+export interface EstimateRow {
+  id: string;
+  kind: 'carbs' | 'correction';
+  title: string;
+  unit: string;
+  current?: number;
+  value?: number;
+  offer?: number;
+  text: string;
+  records: { id: string; at: string; name?: string; carbsG?: number; units: number; startMgDl: number; endMgDl: number; value?: number }[];
+}
+export interface DoseEstimate {
+  days: number;
+  from: string;
+  to: string;
+  now: string;
+  /** Doluysa hiçbir değer hesaplanmamıştır. */
+  blocked?: string;
+  rows: EstimateRow[];
+  skipped: { text: string; count: number }[];
+  notes: string[];
+  /** Yalnız ayar girilmemişken: formu dolduracak değerler, hesaplanamayanlar boştur. */
+  draft?: { from: string; gramsPerUnit?: number; mgDlPerUnit?: number }[];
+  previous?: { at: string; periods: DoseSettings['periods'] };
+}
+export const fetchEstimate = async (): Promise<DoseEstimate> =>
+  (await send('dose-estimate', 'GET', undefined, 'Hesap alınamadı. Yeniden deneyin.')).json();
+
+/** Yalnız seçilen satırları uygular; ekrandaki değer artık geçerli değilse sunucu reddeder. */
+export const applyEstimate = async (rows: EstimateRow[]): Promise<DoseSettings> =>
+  (await send('dose-estimate/applied', 'PUT', { changes: rows.map((r) => ({ id: r.id, from: r.current, to: r.offer })) },
+    'Uygulandığı doğrulanamadı. Yeniden deneyin.', 'Uygulanmadı: ')).json();
+
+export const restoreRatios = async (): Promise<DoseSettings> =>
+  (await send('dose-estimate/applied', 'DELETE', undefined, 'Geri alındığı doğrulanamadı. Yeniden deneyin.', 'Geri alınmadı: ')).json();
 
 /** Şu anki duruma göre öneri; sunucuda kayıt oluşturmaz. */
 export const askNow = async (question: NowQuestion): Promise<NowAdvice> =>

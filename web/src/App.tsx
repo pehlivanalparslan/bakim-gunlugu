@@ -4,6 +4,7 @@ import { addDays, describe, detailFields, formatAge, formatDateTime, formatDay, 
 import { Care } from './Care';
 import { EntryForm } from './EntryForm';
 import { GlucoseChart } from './GlucoseChart';
+import { tr } from './i18n';
 import { Icon, type IconName } from './Icon';
 import { may, MeContext, useMay, type Me } from './me';
 import { News } from './News';
@@ -28,7 +29,7 @@ export function App() {
     return () => abort.abort();
   }, [attempt]);
 
-  if (session && session !== 'error' && session.signedIn) return <MeContext value={session.me}><Sections personal={session.personal} me={session.me} onSignedOut={check} /></MeContext>;
+  if (session && session !== 'error' && session.signedIn) return <MeContext value={session.me}><Sections personal={session.personal} me={session.me} communityUrl={session.communityUrl} onSignedOut={check} /></MeContext>;
   return (
     <main className="signin">
       <h1>Bakım Günlüğü</h1>
@@ -58,7 +59,7 @@ function visible(section: Section, personal: boolean, me?: Me): boolean {
   }
 }
 
-function Sections({ personal, me, onSignedOut }: { personal: boolean; me?: Me; onSignedOut: () => void }) {
+function Sections({ personal, me, communityUrl, onSignedOut }: { personal: boolean; me?: Me; communityUrl?: string; onSignedOut: () => void }) {
   const shown = SECTIONS.filter(([key]) => visible(key, personal, me));
   const [chosen, setSection] = useState<Section>('diary');
   // İzin daraldıysa kişi göremediği bölümde kalmaz.
@@ -70,6 +71,8 @@ function Sections({ personal, me, onSignedOut }: { personal: boolean; me?: Me; o
           {shown.map(([key, label]) => (
             <button key={key} aria-current={section === key ? 'page' : undefined} onClick={() => setSection(key)}>{label}</button>
           ))}
+          {/* Ayrı adres ve ayrı sekme: topluluk sayfası günlüğe ulaşamaz, günlüğün adresini de öğrenmez. */}
+          {communityUrl && <a href={communityUrl} target="_blank" rel="noopener noreferrer">{tr('Topluluk')}<span className="hidden-text"> {tr('(yeni sekmede açılır)')}</span></a>}
         </div>
       </nav>
       {me && !me.owner && <p className="meta context">{me.name} olarak girdiniz. Erişiminiz {formatDateTime(me.until!)} zamanına kadar.</p>}

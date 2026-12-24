@@ -210,6 +210,7 @@ summary > .icon { color: var(--text-muted); transition: transform .15s; } detail
 .group-title { font-size: .9375rem; font-weight: 600; margin-bottom: .375rem; }
 .check { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; } .check input { flex: none; width: 1.5rem; height: 1.5rem; accent-color: var(--accent); }
 .steps, .notes { padding-left: 1.25rem; display: grid; gap: .25rem; } .notes { list-style: disc; font-size: .9375rem; }
+.estimate { display: grid; gap: 1rem; } .estimate > button:first-child { justify-self: start; } .estimate summary { padding: 0; display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; }
 fieldset { border: 0; min-width: 0; } legend { float: left; width: 100%; font-weight: 600; } legend + * { clear: both; }
 
 /* Pencereler: telefonda alttan açılır, geniş ekranda ortada durur */
@@ -228,7 +229,8 @@ dialog > * + * { margin-top: 1.25rem; }
 
 /* Bölümler ve bakım */
 .sections { max-width: 74rem; margin: 0 auto; padding: .75rem .75rem 0; }
-.sections .segments { max-width: 40rem; margin: 0 auto; overflow-x: auto; } .sections .segments button { padding-inline: 0; font-size: clamp(.8125rem, 3.7vw, 1rem); }
+.sections .segments { max-width: 46rem; margin: 0 auto; overflow-x: auto; } .sections .segments button { padding-inline: 0; font-size: clamp(.8125rem, 3.7vw, 1rem); }
+.segments a { flex: 1; display: grid; place-items: center; padding: .5rem 0; border-radius: .875rem; color: inherit; font-weight: 600; text-decoration: none; font-size: clamp(.8125rem, 3.7vw, 1rem); }
 .segments button[aria-current="page"] { background: var(--segment-selected); }
 main.care { padding-bottom: 2rem; }
 .care-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; align-items: start; }
