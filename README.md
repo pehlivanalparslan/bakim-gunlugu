@@ -258,8 +258,8 @@ Mevcut ekranların taşınması sürüyor; bitene kadar dil seçimi ekranda gör
 
 ## Sesli komut ve erişilebilirlik
 
-Mikrofon düğmesi web, Android ve iPhone'da aynı Türkçe cümleleri anlar: ekran açma ("raporu aç"), kayıt ("45 gram karbonhidrat ekle",
-"şekerim 145") ve son şekeri sorma. Notlar da sesle yazılabilir.
+Mikrofon düğmesi web, Android ve iPhone'da aynı Türkçe cümleleri anlar: ekran açma ("raporu aç"), kayıt ("45 gram karbonhidrat makarna yedim",
+"4 ünite insülin yaptım") ve soru sorma ("şekerim kaç?"). Notlar da sesle yazılabilir.
 
 - **Onay:** Söylenen insülin, şeker ve karbonhidrat değeri yalnız formu doldurur ve ne anlaşıldığı yazılır. Kişi ekranda onaylamadan
   hiçbir kayıt yapılmaz. Sesle doz önerilmez, pompaya komut gönderilmez.
