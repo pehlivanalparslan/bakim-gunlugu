@@ -76,6 +76,35 @@ private struct RootView: View {
     }
 
     var body: some View {
+        tabs
+            .ignoresSafeArea(.keyboard)
+            .background(Palette.background)
+            .tint(Palette.accent)
+            .task { day.load("today") }
+            // İzin daraldıysa kişi göremediği sekmede kalmaz.
+            .onChange(of: shown) { if !shown.contains(tab) { tab = .daily } }
+            .task(id: exportKey(live.readings.last?.time)) {
+                guard scenePhase == .active, let source = live.client, let login = live.login else { return }
+                await export.sendGlucose(live.readings, from: source, login, live.export) { live.updateExport(login, $0) }
+            }
+            .task(id: exportKey(live.insulinReadAt)) {
+                guard scenePhase == .active, let source = live.client as? any InsulinSource, let login = live.login,
+                      let insulin = live.insulin else { return }
+                await export.sendInsulin(insulin, from: source, login, live.export) { live.updateExport(login, $0) }
+            }
+            // Kaynak değişince, telefonun bildirim anahtarı yenilenince ve uygulama öne gelince sunucu da güncellenir.
+            .task(id: RemoteKey(source: live.connection, token: RemoteUpdate.shared.startToken, active: scenePhase == .active)) {
+                if scenePhase == .active { await RemoteUpdate.shared.sync(live, day) }
+            }
+            .sheet(isPresented: Binding { day.connecting } set: { if !$0 { day.closeConnect() } }) {
+                DiarySignIn(model: day, connecting: true)
+            }
+            .sheet(item: Binding { day.draft } set: { if $0 == nil { day.closeDraft() } }) { draft in
+                EntryForm(model: day, opened: draft) { tab = .daily }
+            }
+    }
+
+    private var tabs: some View {
         VStack(spacing: 0) {
             // Sistemin sekme çubuğu ortada "+" düğmesine izin vermez; yerini TabBar alır.
             TabView(selection: $tab) {
@@ -84,32 +113,7 @@ private struct RootView: View {
                 ReportScreen(model: day, visible: tab == .report).toolbar(.hidden, for: .tabBar).tag(Tab.report)
                 CareScreen(model: care, tasks: tasks).toolbar(.hidden, for: .tabBar).tag(Tab.care)
             }
-            TabBar(tab: $tab, shown: shown, add: day.entryTypes.isEmpty ? nil : add)
-        }
-        .ignoresSafeArea(.keyboard)
-        .background(Palette.background)
-        .tint(Palette.accent)
-        .task { day.load("today") }
-        // İzin daraldıysa kişi göremediği sekmede kalmaz.
-        .onChange(of: shown) { if !shown.contains(tab) { tab = .daily } }
-        .task(id: exportKey(live.readings.last?.time)) {
-            guard scenePhase == .active, let source = live.client, let login = live.login else { return }
-            await export.sendGlucose(live.readings, from: source, login, live.export) { live.updateExport(login, $0) }
-        }
-        .task(id: exportKey(live.insulinReadAt)) {
-            guard scenePhase == .active, let source = live.client as? any InsulinSource, let login = live.login,
-                  let insulin = live.insulin else { return }
-            await export.sendInsulin(insulin, from: source, login, live.export) { live.updateExport(login, $0) }
-        }
-        // Kaynak değişince, telefonun bildirim anahtarı yenilenince ve uygulama öne gelince sunucu da güncellenir.
-        .task(id: RemoteKey(source: live.connection, token: RemoteUpdate.shared.startToken, active: scenePhase == .active)) {
-            if scenePhase == .active { await RemoteUpdate.shared.sync(live, day) }
-        }
-        .sheet(isPresented: Binding { day.connecting } set: { if !$0 { day.closeConnect() } }) {
-            DiarySignIn(model: day, connecting: true)
-        }
-        .sheet(item: Binding { day.draft } set: { if $0 == nil { day.closeDraft() } }) { draft in
-            EntryForm(model: day, opened: draft) { tab = .daily }
+            TabBar(tab: $tab, shown: shown, add: addButton)
         }
     }
 
@@ -130,6 +134,12 @@ private struct RootView: View {
     private func exportKey(_ data: Date?) -> ExportKey {
         ExportKey(data: data, connection: live.connection, on: live.export.on, diary: day.login, me: day.me, signedOut: day.signedOut,
                   active: scenePhase == .active)
+    }
+
+    /// Kayıt ekleyemeyen kişide nil.
+    private var addButton: (() -> Void)? {
+        if day.entryTypes.isEmpty { return nil }
+        return { add() }
     }
 
     /// Kayıt eklenemiyorsa nedeni Günlük sekmesinde yazar: giriş gerekir veya gün alınamamıştır.
