@@ -399,6 +399,7 @@ public final class DiaryClient: Diary {
         if !query.isEmpty { url.append(queryItems: query) }
         var request = URLRequest(url: url, timeoutInterval: timeout)
         request.httpMethod = method
+        if let language = Language.header { request.setValue(language, forHTTPHeaderField: "App-Language") }
         if let token = cookies.first(where: { $0.name == "XSRF-TOKEN" })?.value.removingPercentEncoding {
             request.setValue(token, forHTTPHeaderField: "X-XSRF-TOKEN")
         }

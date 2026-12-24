@@ -226,6 +226,20 @@ aralığı hesaplar, sonucu forma yazar. Kaydı kullanıcı kontrol edip kendisi
 - **Gizlilik:** Telefon fotoğrafı küçültür, konum bilgisini atar. Sunucu fotoğrafı saklamaz; gerçek servis açıksa Anthropic'e
   gönderir. Varsayılan model veriyi 30 gün saklar.
 
+## Diller
+
+Uygulamanın dili varsayılan olarak Türkçedir; ikinci dil İngilizcedir. Dil uygulamada seçilir, cihazın dilinden alınmaz.
+Mevcut ekranların taşınması sürüyor; bitene kadar dil seçimi ekranda görünmez.
+
+- **Metin yazmak:** Dört parçada da `tr("Kaydet")`, değişkenle `tr("{0} dakika önce", n)`. Türkçe metin anahtardır; çevirisi
+  `contract/i18n/en.json` içindedir (alfabetik sıralı). Tekil ve çoğul: `"{0} {0|reading|readings}"`. Cümleyi parçalardan birleştirmeyin.
+  `tr()` sonucunu `static`, `static let` veya en üst düzey `val` içinde saklamayın; dil değişince eski kalır.
+- **Sunucu:** İstemci seçilen dili `App-Language` başlığıyla bildirir, sunucu metni o dilde yazar (`Texts.java`). Kişinin yazdıkları çevrilmez.
+- **Dil eklemek:** `contract/i18n/languages.json` dosyasına bir satır ve aynı klasöre `<kod>.json` ekleyin.
+- **Güvenlik:** `web/test/i18n.test.ts` dört parçadaki kaynağı okur; çevirisi eksik, değişkeni veya sayısı farklı tek bir metin varsa
+  test kalır. Bu yüzden yarısı çevrilmiş bir dil yayımlanamaz. Çeviri çalışırken bulunamazsa cümle bütünüyle Türkçe gösterilir.
+- Çeviriler bir sağlık uzmanı tarafından denetlenmedi.
+
 ## Web
 
 ```bash

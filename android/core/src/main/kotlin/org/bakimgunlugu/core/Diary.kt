@@ -395,6 +395,7 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
             connection.useCaches = false
             connection.instanceFollowRedirects = false
             connection.requestMethod = method
+            Language.header?.let { connection.setRequestProperty("App-Language", it) }
             if (cookies.isNotEmpty()) connection.setRequestProperty("Cookie", cookies.entries.joinToString("; ") { "${it.key}=${it.value}" })
             cookies["XSRF-TOKEN"]?.let { connection.setRequestProperty("X-XSRF-TOKEN", URLDecoder.decode(it, "UTF-8")) }
             if (body != null) {
