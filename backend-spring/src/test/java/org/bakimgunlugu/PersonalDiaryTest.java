@@ -238,6 +238,43 @@ class PersonalDiaryTest {
         }
     }
 
+    /** Tahmine bakmak ayarı değiştirmez; seçilen değer uygulanır, önceki değer geri alınır. */
+    @Test
+    void ratiosChangeOnlyWhenAppliedAndCanBeRestored(CapturedOutput output) throws Exception {
+        var settings = "{\"periods\":[{\"from\":\"00:00\",\"gramsPerUnit\":12,\"mgDlPerUnit\":50}],\"targetMgDl\":100,\"actionHours\":6,"
+                + "\"stepUnits\":0.5,\"maxUnits\":10,\"automatic\":false}";
+        var json = JsonMapper.builder().build();
+        try (var server = start(); var browser = new Browser(server)) {
+            browser.send("POST", "account", account(output));
+            browser.send("PUT", "dose-settings", settings);
+            var today = Instant.now().atOffset(CareRules.TURKEY).toLocalDate();
+            for (var day = 1; day <= 5; day++) {
+                var at = today.minusDays(day).atTime(12, 0).toInstant(CareRules.TURKEY);
+                var readings = java.util.stream.IntStream.rangeClosed(0, 50).mapToObj(i -> "{\"at\":\"" + CareRules.iso(at.plusSeconds(i * 300L)) + "\",\"mgDl\":" + (120 + i) + "}")
+                        .collect(java.util.stream.Collectors.joining(","));
+                assertEquals(204, browser.send("PUT", "glucose", "{\"source\":\"A\",\"readings\":[" + readings + "]}").statusCode());
+                browser.send("PUT", "entries/" + java.util.UUID.randomUUID(), "{\"type\":\"meal\",\"effectiveAt\":\"" + CareRules.iso(at) + "\",\"mealName\":\"Deneme\",\"carbsG\":48}");
+                browser.send("PUT", "entries/" + java.util.UUID.randomUUID(), "{\"type\":\"insulin\",\"effectiveAt\":\"" + CareRules.iso(at) + "\",\"units\":4}");
+            }
+            var estimate = json.readTree(browser.send("GET", "dose-estimate", null).body());
+            var row = estimate.get("rows").valueStream().filter(r -> r.get("id").asString().equals("carbs-11:00")).findFirst().orElseThrow();
+            assertEquals(11, row.get("offer").asDouble(), row.toString());
+            assertEquals(5, row.get("records").size());
+            assertEquals(1, json.readTree(browser.send("GET", "dose-settings", null).body()).get("periods").size(), "Bakmak ayarı değiştirmez");
+
+            var change = "{\"changes\":[{\"id\":\"carbs-11:00\",\"from\":12,\"to\":11}]}";
+            assertEquals(200, browser.send("PUT", "dose-estimate/applied", change).statusCode());
+            assertEquals(11, json.readTree(browser.send("GET", "dose-settings", null).body()).get("periods").get(2).get("gramsPerUnit").asDouble());
+            assertEquals(409, browser.send("PUT", "dose-estimate/applied", change).statusCode(), "Aynı değişiklik ikinci kez uygulanmaz");
+            assertEquals(12, json.readTree(browser.send("GET", "dose-estimate", null).body()).at("/previous/periods/0/gramsPerUnit").asDouble());
+
+            assertEquals(200, browser.send("DELETE", "dose-estimate/applied", null).statusCode());
+            var restored = json.readTree(browser.send("GET", "dose-settings", null).body());
+            assertEquals(1, restored.get("periods").size());
+            assertEquals(12, restored.get("periods").get(0).get("gramsPerUnit").asDouble());
+        }
+    }
+
     @Test
     void slowsGuessingAndRejectsForgedRequests(CapturedOutput output) throws Exception {
         try (var server = start(); var browser = new Browser(server)) {

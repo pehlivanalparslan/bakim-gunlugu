@@ -269,6 +269,14 @@ class Tasks {
         return reasons;
     }
 
+    /** Verildiği bildirilen, ama günlükte kaydı olmayan insülinin ve sonucu bildirilmemiş insülin görevinin zamanları. */
+    List<Instant> unrecordedInsulin() {
+        return all().stream().filter(t -> t.kind().equals("insulin")).flatMap(t -> {
+            if (t.insulinGiven() && linkedEvent(t).isEmpty()) return Stream.of(CareRules.instant(t.report().givenAt()));
+            return t.report() == null && t.taken() != null ? Stream.of(CareRules.instant(t.taken().at())) : Stream.empty();
+        }).toList();
+    }
+
     // Görünüm
 
     private View view(Task task, Person person, List<Who> people, Instant now) {
