@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import org.bakimgunlugu.core.Basal
 import org.bakimgunlugu.core.BasalRate
 import org.bakimgunlugu.core.Bolus
+import org.bakimgunlugu.core.AlertSettings
 import org.bakimgunlugu.core.DexcomLogin
 import org.bakimgunlugu.core.DexcomRegion
 import org.bakimgunlugu.core.GlucoseReading
@@ -266,14 +267,25 @@ class LiveScreenTest {
             val app = org.robolectric.RuntimeEnvironment.getApplication()
             org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
             start()
-            click("Aç")
+            click("Göstermeyi aç")
             assert(LiveUpdates.isOn(app))
             shows("Pil kısıtlaması açık")
             compose.onNodeWithText("Kısıtlamayı kaldır").performScrollTo()
             capture("kilit-karti.png")
-            click("Kapat")
+            click("Göstermeyi kapat")
             assertFalse(LiveUpdates.isOn(app))
             shows("Telefona bakan herkes")
+
+            // Uyarılar arka plan yenilemesini de açar; yenileme kapanınca onlar da kapanır.
+            click("Uyarıları aç")
+            assert(Alerts.isOn(app) && LiveUpdates.isOn(app))
+            click("80")
+            click("20 dk")
+            assertEquals(AlertSettings(80, 20), Alerts.settings(app))
+            compose.onNodeWithText("Uyarıları kapat").performScrollTo()
+            capture("uyari-karti.png")
+            click("Göstermeyi kapat")
+            assertFalse(Alerts.isOn(app))
         } finally {
             LiveUpdates.openStore = real
         }

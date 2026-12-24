@@ -26,9 +26,9 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 
-private data class Access(val on: Boolean, val notifications: Boolean, val battery: Boolean) {
+private data class Access(val on: Boolean, val alerts: Boolean, val notifications: Boolean, val battery: Boolean) {
     constructor(context: Context) : this(
-        LiveUpdates.isOn(context), NotificationManagerCompat.from(context).areNotificationsEnabled(),
+        LiveUpdates.isOn(context), Alerts.isOn(context), NotificationManagerCompat.from(context).areNotificationsEnabled(),
         context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName),
     )
 }
@@ -47,9 +47,9 @@ private fun openNotificationSettings(context: Context) {
     runCatching { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }
 }
 
-/** Kilit ekranı, bildirim ve bileşen için kendiliğinden yenilemeyi açar; eksik izni açıkça gösterir. */
+/** Kilit ekranı, bildirim, bileşen ve uyarılar için kendiliğinden yenilemeyi açar; eksik izni açıkça gösterir. */
 @Composable
-internal fun LiveUpdatesCard() {
+internal fun LiveUpdatesCards() {
     val context = LocalContext.current
     var access by remember { mutableStateOf(Access(context)) }
     // İzin ekranından dönünce durum yeniden okunur.
@@ -62,16 +62,25 @@ internal fun LiveUpdatesCard() {
         access = Access(context)
         if (on && !access.battery) askBattery(context)
     }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { turn(true) }
+    fun turnAlerts(on: Boolean) {
+        Alerts.setOn(context, on)
+        // Uyarılar arka plan yenilemesinin aldığı ölçümle çalışır.
+        if (on && !access.on) turn(true) else LiveUpdates.sync(context)
+        access = Access(context)
+    }
+    var asked by remember { mutableStateOf<(Boolean) -> Unit>({}) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { asked(true) }
+    fun askThen(action: (Boolean) -> Unit) {
+        asked = action
+        if (Build.VERSION.SDK_INT >= 33 && !access.notifications) permission.launch(Manifest.permission.POST_NOTIFICATIONS) else action(true)
+    }
 
     Panel {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Heading("Kilit ekranında göster", style = Type.section)
             if (!access.on) {
                 Small("Son ölçüm kilit ekranında, bildirimde ve ana ekran bileşeninde görünür; uygulama kapalıyken de her ölçümde kendiliğinden yenilenir. Telefona bakan herkes değeri görebilir.")
-                SecondButton("Aç") {
-                    if (Build.VERSION.SDK_INT >= 33 && !access.notifications) permission.launch(Manifest.permission.POST_NOTIFICATIONS) else turn(true)
-                }
+                SecondButton("Göstermeyi aç") { askThen(::turn) }
             } else {
                 Small("Açık. Uygulama kapalıyken de her ölçümde yenilenir.")
                 if (!access.notifications) Notice {
@@ -82,8 +91,10 @@ internal fun LiveUpdatesCard() {
                     NoticeText("Pil kısıtlaması açık; telefon uyurken ölçüm 9 dakika veya daha çok gecikebilir.")
                     TextButton({ askBattery(context) }, contentPadding = PaddingValues()) { Text("Kısıtlamayı kaldır", color = Tint.noticeText) }
                 }
-                SecondButton("Kapat") { turn(false) }
+                if (access.alerts) Small("Kapatırsanız düşük şeker uyarıları da kapanır.")
+                SecondButton("Göstermeyi kapat") { turn(false) }
             }
         }
     }
+    AlertsCard(access.alerts, access.notifications, { openNotificationSettings(context) }) { on -> if (on) askThen(::turnAlerts) else turnAlerts(false) }
 }

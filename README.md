@@ -1,6 +1,6 @@
 # Bakım Günlüğü
 
-Tip 1 diyabet için günlük ekranı, iOS ve Android'de canlı şeker değeri. Cihaza komut göndermez, alarm vermez.
+Tip 1 diyabet için günlük ekranı, iOS ve Android'de canlı şeker değeri, Android'de [düşük şeker uyarısı](#düşük-şeker-uyarısı-android). Cihaza komut göndermez.
 [Rapor](#rapor) hangi ayarın hangi yönde gözden geçirileceğini söyler, yeni ayar değeri üretmez.
 [Doz hesabı](#şimdi-ne-yapmalı) yalnız kişinin kendi girdiği değerlerle yapılır. Arka uç varsayılan olarak **yalnız sentetik veri** içindir ve
 giriş istemez; gerçek kayıtlar için şifreli [kişisel günlük](#kişisel-günlük) kipi vardır.
@@ -171,7 +171,23 @@ bileşeninde görünür. Sistemin garanti etmediği noktalar:
   bileşeni yalnız destekleyen telefonlarda vardır.
 - Google Play'de yayımlanırsa `specialUse` hizmeti ve pil izni ayrıca incelenir.
 
-Alarm değildir. Wear OS saat uygulaması yoktur; süregelen bildirimler saate aktarılmaz.
+Bu bildirim sessizdir. Wear OS saat uygulaması yoktur; süregelen bildirimler saate aktarılmaz.
+
+### Düşük şeker uyarısı (Android)
+
+"Canlı" sekmesindeki kartla açılır; aynı arka plan hizmetini kullanır. **Sensörün kendi alarmının yerine geçmez:** telefon
+kapanırsa, internet kesilirse veya uygulama durdurulursa uyarı gelmez. iPhone'da yoktur.
+
+| Durum | Ne zaman | Yeniden çalar | "Sustur" süresi |
+|---|---|---|---|
+| Çok düşük | 54 mg/dL altı | 5 dakikada bir | 15 dakika |
+| Düşük | Seçilen sınırın altı (65, 70 veya 80; başlangıçta 70) | 15 dakikada bir | 30 dakika |
+| Düşüyor | Son 20 dakikanın eğimiyle 20 dakika içinde sınırın altına inecekse | 30 dakikada bir | 30 dakika |
+| Veri yok | 20, 30 veya 60 dakika ölçüm gelmezse (son ölçüm düşükse 15), giriş reddedilirse | Saatte bir | 2 saat |
+
+- Daha önemli durum susturmayı beklemez. Durum geçince bildirim kalkar.
+- Şeker uyarıları alarm sesiyle, telefon sessizdeyken de çalar. Rahatsız Etmeyin alarmlara izin vermiyorsa duyulmaz.
+- Eşikler ve süreler `Alert.kt` dosyasındadır; klinik olarak doğrulanmamıştır. Yüksek şeker uyarısı yoktur.
 
 ### iPhone'da uygulama kapalıyken
 
@@ -260,5 +276,5 @@ GitHub Actions'taki `iOS` işinde çalışır.
 |---|---|---|
 | Spring | Sözleşme testleri; PostgreSQL'i paylaşan iki sunucu kopyası (`CloudTest`, Docker ister); fotoğraf servisi isteği sahte sunucuyla; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; doz hesabı ve rakam verilmeyen durumlar; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme | Gerçek fotoğraf servisi ve tahminin isabeti, gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
 | Web | Birim testleri; Chromium'da arka uçla uçtan uca | Safari, Firefox, ekran okuyucu |
-| Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker ve kişisel günlük sahte kaynakla); arka planda yenileme, bildirim ve bileşen sahte kaynakla; günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, kamera ve galeri, uyuyan telefonda yenileme, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
+| Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker ve kişisel günlük sahte kaynakla); arka planda yenileme, bildirim, düşük şeker uyarıları ve bileşen sahte kaynakla; günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, kamera ve galeri, uyuyan telefonda yenileme ve uyarı, uyarı sesinin sessizde duyulması, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
 | iOS | `BakimCore` testleri (karbonhidrat tahmini hesabı dahil); GitHub Actions üzerinde iPhone simülatöründe 21 arayüz testi (gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme, verileri günlüğe aktarma, doz hesabı ve yanlış güvenlik kodu; rapor; bakım bölümü ve egzersiz öncesi kontrol; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm; listeden ve örnek fotoğraftan karbonhidrat tahmini); arka planda uyanınca kilit ekranındaki canlı etkinliğin uygulama açılmadan güncellenmesi; bütün göstergelerin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, sensörün Bluetooth ile uyandırması, bileşenlerin yenilenme sıklığı, 8 saat sonrası, kamera, sunucudan gelen gerçek bildirim, Apple Watch, gerçek cihaz, yerel ağ izni, VoiceOver, grafiğe dokunma |
