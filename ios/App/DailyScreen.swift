@@ -131,7 +131,7 @@ struct DailyScreen: View {
                     if let me = model.me {
                         Text(me.name + (me.until.map { " olarak girdiniz. Erişiminiz \(formatDateTime($0)) zamanına kadar." } ?? " (günlük sahibi) olarak girdiniz."))
                     }
-                    Text("Bilgisayar: \(login.address)")
+                    Text("Sunucu: \(login.address)")
                 }
                 .type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 8)
                 .accessibilityElement(children: .combine)

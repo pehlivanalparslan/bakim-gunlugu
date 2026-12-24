@@ -12,11 +12,19 @@ private let code = "ABCDEFGHJKLMNP23"
     for address in ["", "http://192.168.1.20", "a b", "ad@192.168.1.20", "192.168.1.20/yol", "192.168.1.20?a", "ev:0", "ev:99999"] {
         #expect(throws: DiaryError.self, "\(address)") { try DiaryLogin(address: address, code: code, password: nil) }
     }
-    for wrong in ["", "ABCD", code + "A", String(repeating: "1", count: 16), "ıBCDEFGHJKLMNP2Ş"] {
+    #expect(try DiaryLogin(address: "https://gunluk.example.com", code: " ", password: nil).address == "gunluk.example.com:443")
+    for wrong in ["ABCD", code + "A", String(repeating: "1", count: 16), "ıBCDEFGHJKLMNP2Ş"] {
         #expect(throws: DiaryError.self, "\(wrong)") { try DiaryLogin(address: "ev", code: wrong, password: nil) }
     }
     // Küçük "i" Türkçe kuralla "İ" olmamalı.
     #expect(try DiaryLogin(address: "ev", code: "iiiiiiiiiiiiiiii", password: nil).code == String(repeating: "I", count: 16))
+}
+
+@Test func baglantiHatasiKodaGoreAnlatilir() {
+    let home = DiaryClient.unreachable(.cancelled, code: code, offline: "x")
+    #expect(home.contains("Güvenlik kodu bu adresteki"))
+    #expect(DiaryClient.unreachable(.serverCertificateUntrusted, code: nil, offline: "x").contains("güvenlik kodunu da yazın"))
+    #expect(DiaryClient.unreachable(.timedOut, code: nil, offline: "x") == "x")
 }
 
 /// SHA-256 özetinin ilk 80 bitinin Base32 yazımı; arka uçtaki PhoneConnection.code ile aynı kural.

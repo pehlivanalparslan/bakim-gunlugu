@@ -70,7 +70,7 @@ struct DiarySignIn: View {
 
     @ViewBuilder
     private func saved(_ login: DiaryLogin) -> some View {
-        Text("Bilgisayarınız: \(login.address)").type(.secondary).foregroundStyle(Palette.textMuted)
+        Text("Sunucu: \(login.address)").type(.secondary).foregroundStyle(Palette.textMuted)
         if model.draft != nil || closeForm != nil && unsaved {
             Text("Yazdığınız kayıt henüz kaydedilmedi. Giriş yapınca form yeniden açılır.").type(.body)
         }
@@ -129,7 +129,7 @@ struct DiarySignIn: View {
 
     @ViewBuilder
     private var connection: some View {
-        Text("Günlük kendi bilgisayarınızda durur. Sunucuyu telefon bağlantısıyla başlatınca adresi ve güvenlik kodunu yazar. Telefon bilgisayarla aynı ağda olmalı. iPhone yerel ağ izni isterse izin verin.")
+        Text("Günlük evdeki bilgisayarınızdaysa sunucuyu telefon bağlantısıyla başlatın; adresi ve güvenlik kodunu yazar. Telefon bilgisayarla aynı ağda olmalı. iPhone yerel ağ izni isterse izin verin.")
             .type(.body)
         InputField(label: "Adres", focused: focus == .address) {
             TextField("Adres", text: $address, prompt: Text(verbatim: "192.168.1.20:8443"))
@@ -150,13 +150,13 @@ struct DiarySignIn: View {
                     .onSubmit { focus = joining ? .invite : .name }
                     .focused($focus, equals: .code)
             }
-            Text("Kod, telefonun doğru bilgisayara bağlandığını kanıtlar. Uyuşmazsa şifreniz gönderilmez.")
+            Text("Kod, telefonun doğru bilgisayara bağlandığını kanıtlar. Uyuşmazsa şifreniz gönderilmez. Günlük bulut sunucusundaysa kodu boş bırakın.")
                 .type(.secondary).foregroundStyle(Palette.textMuted)
         }
     }
 
     private var complete: Bool {
-        !password.isEmpty && (!joining || !invite.isEmpty) && (!connecting || !address.isEmpty && !code.isEmpty)
+        !password.isEmpty && (!joining || !invite.isEmpty) && (!connecting || !address.isEmpty)
     }
 
     private func submit() {
