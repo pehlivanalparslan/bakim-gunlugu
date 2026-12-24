@@ -34,6 +34,7 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
     implementation(libs.core)
+    implementation(libs.health.connect)
     implementation(libs.lifecycle.viewmodel.compose)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)

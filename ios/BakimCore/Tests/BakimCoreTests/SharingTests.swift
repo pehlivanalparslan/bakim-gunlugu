@@ -276,3 +276,11 @@ private func openDay(_ home: Home, name: String? = "Teyze", password: String? = 
     await sharing.saveName()
     #expect(store.login?.name == nil && sharing.opened && sharing.page == nil)
 }
+
+@MainActor @Test func saglikIzniYoksaBelgelerIstenmez() async throws {
+    let (model, _) = try await openDay(Home(person("card")))
+    let health = HealthModel(day: model, shrink: { $0 })
+    await health.load()
+    // İstenseydi sahte sunucu hata verirdi.
+    #expect(health.failure == nil && health.view == nil && !health.write)
+}

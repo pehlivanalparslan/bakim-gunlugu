@@ -40,10 +40,30 @@ Web'deki, Android'deki ve iPhone'daki "Bakım" sekmesi günlükten ayrıdır ve 
 - **Hastalık ve keton, egzersiz öncesi kontrol:** ISPAD ve Sağlık Bakanlığı rehberlerindeki eşiklerle yapılacaklar. İnsülin dozu
   yazmaz. Eşikler ve kaynakları `CareAdvice.java` dosyasındadır; uygulamaya özgü bir klinik onay yoktur.
 - **Düzenli kontroller:** HbA1c, tiroit, çölyak, göz ve diğerlerinin sonraki tarihi.
+- **[Tıbbi belgeler ve sağlık verileri](#tıbbi-belgeler-ve-sağlık-verileri):** ÇÖZGER, ilaç ve sensör raporu, tahliller, boy, kilo, tansiyon, adım, uyku.
 - **Acil durum ve okul kartı:** kiloya göre şeker miktarı, adımlar ve telefonlar; web'de yazdırılabilir, telefonda
   numaraya dokununca arama ekranı açılır.
 
 Uyarılar yalnız ekran açıkken görünür; telefona bildirim gitmez.
+
+### Tıbbi belgeler ve sağlık verileri
+
+- **Belgeler:** fotoğraf veya PDF (dosya başına en çok 15 MB, belge başına 10 dosya). Web'den seçilir; telefonda çekilir, taranır,
+  seçilir ya da e-Nabız, tarayıcı ve e-posta gibi bir uygulamadan **Paylaş** ile gönderilir. Paylaşılan dosya, siz kaydetmeden
+  sunucuya gitmez. e-Nabız'a doğrudan bağlantı yoktur.
+- **Süre:** bitiş tarihini belgeden siz yazarsınız. Türüne göre 7–90 gün kala "Yapılacaklar"da uyarı çıkar; aynı ad ve türde yenisi
+  eklenince eskisinin uyarısı kalkar.
+- **Paylaşım:** belgeler ve sağlık verileri, bakım kayıtlarından ayrı bir izinle açılır; belge süresi uyarısı da bu izne bağlıdır.
+- **Belge okunmaz:** içeriği hiçbir servise gönderilmez, tahlil değerleri kendiliğinden çıkarılmaz. İzlenecek değeri ayrıca yazın.
+- **Tahlil aralığı:** raporda yazan aralığı siz girersiniz; ekran yalnız altında veya üstünde olduğunu yazar, yorum yapmaz.
+- **Telefondan aktarma:** kişisel günlükte iPhone'da Apple Sağlık (son 90 gün), Android'de Health Connect (son 30 gün) verisinden kilo, boy,
+  tansiyon, dinlenme nabzı, adım, hareket ve uyku. Yalnız düğmeye basınca okunur, telefona bir şey yazılmaz. Şeker, insülin ve karbonhidrat,
+  iki kez sayılmasın diye alınmaz. Aynı gün yeniden aktarılınca eskisinin yerine geçer; kaynağın bütün verisi tek düğmeyle silinir.
+- **Saklama:** dosyalar da kayıtlarla aynı anahtarla şifrelenip veritabanında durur; günlüğün yedeği onları da kapsar. Başka bir depo
+  `DocumentStore` arayüzüyle eklenir.
+
+Apple Sağlık, imzada HealthKit yetkisi ister. Hesabınız bunu imzalayamazsa `ios/project.yml` içindeki `com.apple.developer.healthkit`
+satırını silin; yalnız aktarma çalışmaz.
 
 ### Kişisel günlük
 
@@ -306,7 +326,7 @@ GitHub Actions'taki `iOS` işinde çalışır.
 
 | Parça | Denenen | Denenmeyen |
 |---|---|---|
-| Spring | Sözleşme testleri; PostgreSQL'i paylaşan iki sunucu kopyası (`CloudTest`, Docker ister); fotoğraf servisi isteği sahte sunucuyla; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; kişiye göre izinler ve erişimin kesilmesi; görevi aynı anda üstlenme, yinelenen istek, iptal ve kısmi doz; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; doz hesabı ve rakam verilmeyen durumlar; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme | Gerçek fotoğraf servisi ve tahminin isabeti, gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
+| Spring | Sözleşme testleri; PostgreSQL'i paylaşan iki sunucu kopyası (`CloudTest`, Docker ister); fotoğraf servisi isteği sahte sunucuyla; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; kişiye göre izinler ve erişimin kesilmesi; görevi aynı anda üstlenme, yinelenen istek, iptal ve kısmi doz; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; doz hesabı ve rakam verilmeyen durumlar; belge yükleme, süre uyarıları ve sağlık verisi aktarma; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme | Gerçek fotoğraf servisi ve tahminin isabeti, gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
 | Web | Birim testleri; Chromium'da arka uçla uçtan uca, üç ayrı kişiyle paylaşım ve bakım devri | Safari, Firefox, ekran okuyucu |
-| Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker, kişisel günlük, izinler, paylaşım ve bakım devri sahte kaynakla); arka planda yenileme, bildirim, düşük şeker uyarıları ve bileşen sahte kaynakla; günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, kamera ve galeri, uyuyan telefonda yenileme ve uyarı, uyarı sesinin sessizde duyulması, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
-| iOS | `BakimCore` testleri (karbonhidrat tahmini hesabı dahil); GitHub Actions üzerinde iPhone simülatöründe 22 arayüz testi (bakım devri, kişi davet etme ve kısıtlı kişinin ekranı; gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme, verileri günlüğe aktarma, doz hesabı ve yanlış güvenlik kodu; rapor; bakım bölümü ve egzersiz öncesi kontrol; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm; listeden ve örnek fotoğraftan karbonhidrat tahmini); arka planda uyanınca kilit ekranındaki canlı etkinliğin uygulama açılmadan güncellenmesi; bütün göstergelerin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, sensörün Bluetooth ile uyandırması, bileşenlerin yenilenme sıklığı, 8 saat sonrası, kamera, sunucudan gelen gerçek bildirim, Apple Watch, gerçek cihaz, yerel ağ izni, VoiceOver, grafiğe dokunma |
+| Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker, kişisel günlük, izinler, paylaşım, bakım devri, belge formu ve başka uygulamadan gelen belge sahte kaynakla); arka planda yenileme, bildirim, düşük şeker uyarıları ve bileşen sahte kaynakla; günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, kamera ve galeri, gerçek Health Connect verisi, PDF görüntüleme, uyuyan telefonda yenileme ve uyarı, uyarı sesinin sessizde duyulması, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack |
+| iOS | `BakimCore` testleri (karbonhidrat tahmini hesabı dahil); GitHub Actions üzerinde iPhone simülatöründe 23 arayüz testi (bakım devri, kişi davet etme ve kısıtlı kişinin ekranı; gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme, verileri günlüğe aktarma, doz hesabı ve yanlış güvenlik kodu; rapor; bakım bölümü, belge ve ölçü formları, egzersiz öncesi kontrol; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm; listeden ve örnek fotoğraftan karbonhidrat tahmini); arka planda uyanınca kilit ekranındaki canlı etkinliğin uygulama açılmadan güncellenmesi; bütün göstergelerin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, sensörün Bluetooth ile uyandırması, bileşenlerin yenilenme sıklığı, 8 saat sonrası, kamera ve belge tarayıcı, gerçek Apple Sağlık verisi, paylaşılan belge, ücretsiz hesapla HealthKit imzası, sunucudan gelen gerçek bildirim, Apple Watch, gerçek cihaz, yerel ağ izni, VoiceOver, grafiğe dokunma |

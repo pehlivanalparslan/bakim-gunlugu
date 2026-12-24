@@ -2,4 +2,5 @@
     <string name="app_name">Bakım Günlüğü</string>
     <string name="widget_name">Canlı şeker</string>
     <string name="widget_description">Son ölçümü ve kaç dakika önce alındığını gösterir. Alarm vermez.</string>
+    <string name="share_document">Belge olarak ekle</string>
 </resources>

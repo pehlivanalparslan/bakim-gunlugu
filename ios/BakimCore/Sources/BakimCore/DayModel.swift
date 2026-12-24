@@ -73,7 +73,7 @@ public final class DayModel {
     }
 
     public var seesReport: Bool { may("glucose", "insulin", "meals", "history") }
-    public var seesCare: Bool { may("care") || may("card") || may("tasks") }
+    public var seesCare: Bool { may("care") || may("card") || may("health") || may("tasks") }
 
     /// Eklenebilecek kayıt türleri.
     public var entryTypes: [EntryType] {

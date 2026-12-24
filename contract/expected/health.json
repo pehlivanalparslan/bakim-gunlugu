@@ -1,0 +1,425 @@
+{
+  "today": "2026-12-23",
+  "documentTypes": [
+    {
+      "code": "cozger",
+      "name": "ÇÖZGER raporu",
+      "noticeDays": 90,
+      "hint": "Süreli raporun bitmesine 6 aydan az kalınca yenisi istenebilir. Süreli ve sürekli rapor 18 yaş dolunca geçersiz olur."
+    },
+    {
+      "code": "medicationReport",
+      "name": "İlaç kullanım raporu",
+      "noticeDays": 30,
+      "hint": "Bitiş tarihini raporun üstünden yazın; bitmeden önce burada uyarı çıkar."
+    },
+    {
+      "code": "deviceReport",
+      "name": "Sensör, pompa veya malzeme raporu",
+      "noticeDays": 30,
+      "hint": "Sensör ve pompanın ayrı raporu varsa ayrı adla ekleyin."
+    },
+    {
+      "code": "disabilityReport",
+      "name": "Engelli sağlık kurulu raporu",
+      "noticeDays": 90
+    },
+    {
+      "code": "labResult",
+      "name": "Tahlil sonucu",
+      "hint": "İzlemek istediğiniz değerleri Sağlık verileri bölümüne ayrıca yazın; belge okunmaz."
+    },
+    {
+      "code": "epicrisis",
+      "name": "Epikriz veya muayene notu"
+    },
+    {
+      "code": "prescription",
+      "name": "Reçete",
+      "noticeDays": 7
+    },
+    {
+      "code": "treatmentPlan",
+      "name": "Okul veya tedavi planı",
+      "noticeDays": 30
+    },
+    {
+      "code": "vaccination",
+      "name": "Aşı kaydı"
+    },
+    {
+      "code": "other",
+      "name": "Diğer belge",
+      "noticeDays": 30
+    }
+  ],
+  "measureTypes": [
+    {
+      "code": "weight",
+      "name": "Kilo",
+      "unit": "kg",
+      "group": "growth",
+      "decimals": 1,
+      "min": 1,
+      "max": 300
+    },
+    {
+      "code": "height",
+      "name": "Boy",
+      "unit": "cm",
+      "group": "growth",
+      "decimals": 1,
+      "min": 30,
+      "max": 250
+    },
+    {
+      "code": "bloodPressure",
+      "name": "Tansiyon",
+      "unit": "mmHg",
+      "group": "vital",
+      "decimals": 0,
+      "min": 40,
+      "max": 300
+    },
+    {
+      "code": "restingHeartRate",
+      "name": "Dinlenme nabzı",
+      "unit": "atım/dk",
+      "group": "vital",
+      "decimals": 0,
+      "min": 20,
+      "max": 250
+    },
+    {
+      "code": "tsh",
+      "name": "TSH",
+      "unit": "mIU/L",
+      "group": "lab",
+      "decimals": 3,
+      "min": 0,
+      "max": 1000
+    },
+    {
+      "code": "freeT4",
+      "name": "Serbest T4",
+      "unit": "ng/dL",
+      "group": "lab",
+      "decimals": 2,
+      "min": 0,
+      "max": 50
+    },
+    {
+      "code": "ttgIga",
+      "name": "Doku transglutaminaz IgA (çölyak)",
+      "unit": "U/mL",
+      "group": "lab",
+      "decimals": 2,
+      "min": 0,
+      "max": 100000
+    },
+    {
+      "code": "urineAcr",
+      "name": "İdrar albümin/kreatinin",
+      "unit": "mg/g",
+      "group": "lab",
+      "decimals": 2,
+      "min": 0,
+      "max": 100000
+    },
+    {
+      "code": "creatinine",
+      "name": "Kreatinin",
+      "unit": "mg/dL",
+      "group": "lab",
+      "decimals": 2,
+      "min": 0,
+      "max": 50
+    },
+    {
+      "code": "ldl",
+      "name": "LDL kolesterol",
+      "unit": "mg/dL",
+      "group": "lab",
+      "decimals": 1,
+      "min": 0,
+      "max": 2000
+    },
+    {
+      "code": "hdl",
+      "name": "HDL kolesterol",
+      "unit": "mg/dL",
+      "group": "lab",
+      "decimals": 1,
+      "min": 0,
+      "max": 500
+    },
+    {
+      "code": "triglycerides",
+      "name": "Trigliserit",
+      "unit": "mg/dL",
+      "group": "lab",
+      "decimals": 1,
+      "min": 0,
+      "max": 20000
+    },
+    {
+      "code": "vitaminD",
+      "name": "D vitamini",
+      "unit": "ng/mL",
+      "group": "lab",
+      "decimals": 1,
+      "min": 0,
+      "max": 1000
+    },
+    {
+      "code": "cPeptide",
+      "name": "C-peptit",
+      "unit": "ng/mL",
+      "group": "lab",
+      "decimals": 3,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "code": "otherLab",
+      "name": "Diğer tahlil",
+      "unit": "",
+      "group": "lab",
+      "decimals": 3,
+      "min": 0,
+      "max": 1000000
+    },
+    {
+      "code": "steps",
+      "name": "Adım",
+      "unit": "adım",
+      "group": "daily",
+      "decimals": 0,
+      "min": 0,
+      "max": 200000
+    },
+    {
+      "code": "activeMinutes",
+      "name": "Hareketli süre",
+      "unit": "dakika",
+      "group": "daily",
+      "decimals": 0,
+      "min": 0,
+      "max": 1440
+    },
+    {
+      "code": "sleepHours",
+      "name": "Uyku",
+      "unit": "saat",
+      "group": "daily",
+      "decimals": 1,
+      "min": 0,
+      "max": 24
+    }
+  ],
+  "documents": [
+    {
+      "id": "health-device",
+      "type": "deviceReport",
+      "title": "Sensör raporu",
+      "issued": "2026-01-08",
+      "validUntil": "2027-01-08",
+      "files": [],
+      "status": "soon",
+      "daysLeft": 16
+    },
+    {
+      "id": "health-cozger",
+      "type": "cozger",
+      "title": "ÇÖZGER raporu",
+      "issued": "2025-02-12",
+      "validUntil": "2027-02-11",
+      "institution": "Örnek Devlet Hastanesi",
+      "files": [],
+      "status": "soon",
+      "daysLeft": 50
+    },
+    {
+      "id": "health-lab",
+      "type": "labResult",
+      "title": "Yıllık kan tahlili",
+      "issued": "2026-09-14",
+      "files": [],
+      "status": "undated"
+    },
+    {
+      "id": "health-medication",
+      "type": "medicationReport",
+      "title": "İlaç kullanım raporu",
+      "issued": "2026-06-03",
+      "validUntil": "2027-06-03",
+      "institution": "Örnek Devlet Hastanesi",
+      "notes": "Hızlı ve uzun etkili insülin",
+      "files": [],
+      "status": "ok",
+      "daysLeft": 162
+    }
+  ],
+  "series": [
+    {
+      "type": "hba1c",
+      "name": "HbA1c",
+      "unit": "%",
+      "group": "lab",
+      "values": [
+        {
+          "id": "care-hba1c-2",
+          "type": "hba1c",
+          "day": "2026-09-14",
+          "value": 7.2,
+          "source": "Düzenli kontroller"
+        },
+        {
+          "id": "care-hba1c-1",
+          "type": "hba1c",
+          "day": "2026-06-10",
+          "value": 7.6,
+          "source": "Düzenli kontroller"
+        }
+      ]
+    },
+    {
+      "type": "weight",
+      "name": "Kilo",
+      "unit": "kg",
+      "group": "growth",
+      "values": [
+        {
+          "id": "health-weight-2",
+          "type": "weight",
+          "day": "2026-09-14",
+          "value": 30.2
+        },
+        {
+          "id": "health-weight-1",
+          "type": "weight",
+          "day": "2026-03-02",
+          "value": 28.1
+        }
+      ]
+    },
+    {
+      "type": "height",
+      "name": "Boy",
+      "unit": "cm",
+      "group": "growth",
+      "values": [
+        {
+          "id": "health-height-2",
+          "type": "height",
+          "day": "2026-09-14",
+          "value": 134
+        },
+        {
+          "id": "health-height-1",
+          "type": "height",
+          "day": "2026-03-02",
+          "value": 131.5
+        }
+      ]
+    },
+    {
+      "type": "bloodPressure",
+      "name": "Tansiyon",
+      "unit": "mmHg",
+      "group": "vital",
+      "values": [
+        {
+          "id": "health-pressure-1",
+          "type": "bloodPressure",
+          "day": "2026-09-14",
+          "value": 102,
+          "value2": 64
+        }
+      ]
+    },
+    {
+      "type": "tsh",
+      "name": "TSH",
+      "unit": "mIU/L",
+      "group": "lab",
+      "range": "inside",
+      "values": [
+        {
+          "id": "health-tsh-1",
+          "type": "tsh",
+          "day": "2026-03-02",
+          "value": 2.41,
+          "low": 0.6,
+          "high": 4.8
+        }
+      ]
+    },
+    {
+      "type": "vitaminD",
+      "name": "D vitamini",
+      "unit": "ng/mL",
+      "group": "lab",
+      "range": "below",
+      "values": [
+        {
+          "id": "health-vitamin-1",
+          "type": "vitaminD",
+          "day": "2026-09-14",
+          "value": 17.5,
+          "low": 20,
+          "high": 50
+        }
+      ]
+    },
+    {
+      "type": "steps",
+      "name": "Adım",
+      "unit": "adım",
+      "group": "daily",
+      "average7": 9300,
+      "values": [
+        {
+          "id": "health-steps-3",
+          "type": "steps",
+          "day": "2026-12-23",
+          "value": 3100,
+          "source": "Örnek telefon"
+        },
+        {
+          "id": "health-steps-2",
+          "type": "steps",
+          "day": "2026-12-22",
+          "value": 11400,
+          "source": "Örnek telefon"
+        },
+        {
+          "id": "health-steps-1",
+          "type": "steps",
+          "day": "2026-12-21",
+          "value": 7200,
+          "source": "Örnek telefon"
+        }
+      ]
+    },
+    {
+      "type": "sleepHours",
+      "name": "Uyku",
+      "unit": "saat",
+      "group": "daily",
+      "average7": 9.1,
+      "values": [
+        {
+          "id": "health-sleep-1",
+          "type": "sleepHours",
+          "day": "2026-12-22",
+          "value": 9.1,
+          "source": "Örnek telefon"
+        }
+      ]
+    }
+  ],
+  "sources": [
+    "Örnek telefon"
+  ]
+}

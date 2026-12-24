@@ -52,6 +52,24 @@ final class CareUITests: XCTestCase {
         waitFor("Yapılacaklar")
     }
 
+    func testBelgeVeSaglikVerileri() {
+        tap(app.buttons["Belge ekle"])
+        waitFor("PDF veya dosya seç")
+        waitFor("Gerçek belge veya sağlık verisi eklemeyin")
+        screenshot("bakim-belge")
+        app.buttons["Vazgeç"].tap()
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Kilo'")).firstMatch)
+        waitFor("28,1 kg")
+        app.buttons["Kapat"].tap()
+        waitFor("Rapordaki aralığın altında")
+        screenshot("bakim-saglik")
+        tap(app.buttons["Değer ekle"])
+        waitFor("Değer (kg)")
+        app.buttons["Kaydet"].tap()
+        waitFor("Sayıları rakamla yazın")
+        app.buttons["Vazgeç"].tap()
+    }
+
     func testEgzersizOncesiKontrol() {
         tap(app.buttons["Başlamadan önce kontrol et"])
         let glucose = app.textFields["Şu anki şeker (mg/dL)"]

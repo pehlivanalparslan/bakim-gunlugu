@@ -5,6 +5,7 @@ import SwiftUI
 struct CareScreen: View {
     let model: CareModel
     let tasks: TaskModel
+    let health: HealthModel
     @Environment(\.scenePhase) private var scenePhase
 
     private struct Watch: Equatable { let address: String?; let me: Me?; let on: Bool }
@@ -20,18 +21,25 @@ struct CareScreen: View {
             while !Task.isCancelled {
                 await model.load()
                 await tasks.load()
+                await health.load()
+                // Giriş beklenirken paylaşılan belge şimdi açılabilir.
+                if model.form == nil, model.day.draft == nil, !tasks.opened { await health.openWaiting() }
                 try? await Task.sleep(for: .seconds(60))
             }
         }
         .onChange(of: model.notice) {
             if let notice = model.notice { AccessibilityNotification.Announcement(notice).post() }
         }
+        .onChange(of: health.notice) {
+            if let notice = health.notice { AccessibilityNotification.Announcement(notice).post() }
+        }
         .sheet(isPresented: Binding { model.form != nil } set: { if !$0 { model.close() } }) { CareFormSheet(model: model) }
         .sheet(isPresented: Binding { tasks.opened } set: { if !$0 { tasks.leave() } }) { TaskSheet(model: tasks) }
+        .sheet(isPresented: Binding { health.form != nil } set: { if !$0 { health.close() } }) { HealthFormSheet(model: health) }
     }
 
     /// Form açıkken yazılanın altındaki veri değişmesin.
-    private var reads: Bool { scenePhase == .active && !model.day.signedOut && model.form == nil && tasks.form == nil }
+    private var reads: Bool { scenePhase == .active && !model.day.signedOut && model.form == nil && tasks.form == nil && health.form == nil }
 
     private var page: some View {
         Page {
@@ -41,12 +49,13 @@ struct CareScreen: View {
                     Notice { WarningText("Veri alınamadı.\(model.view.map { " Aşağıdakiler \(formatDateTime($0.now)) durumudur." } ?? "") \(failure)") }
                     Button("Yeniden dene") { Task { await model.load() } }.buttonStyle(SecondaryButtonStyle())
                 }
-                if let notice = model.notice { Notice { Text(notice) } }
+                if let notice = health.notice ?? model.notice { Notice { Text(notice) } }
                 if model.day.may("tasks") { TasksCard(model: tasks) }
                 if !model.day.may("care"), !model.day.may("card") {
                     muted("Bakım kayıtları sizinle paylaşılmıyor.").padding(.horizontal, 8)
+                    if model.day.may("health") { HealthSections(model: health) }
                 } else if let view = model.view {
-                    CareSections(model: model, view: view)
+                    CareSections(model: model, health: health, view: view)
                 } else if model.failure == nil {
                     ProgressView("Yükleniyor…").frame(maxWidth: .infinity).padding(.top, 120)
                 }
@@ -58,6 +67,7 @@ struct CareScreen: View {
 
 private struct CareSections: View {
     let model: CareModel
+    let health: HealthModel
     let view: CareView
 
     var body: some View {
@@ -75,6 +85,7 @@ private struct CareSections: View {
             exercise
             checkups
         }
+        if model.day.may("health") { HealthSections(model: health) }
         if view.shares("card") { EmergencyCard(model: model, view: view) }
     }
 
@@ -240,9 +251,9 @@ struct AdviceBox: View {
 }
 
 @MainActor
-private func muted(_ text: String) -> some View { Text(text).type(.secondary).foregroundStyle(Palette.textMuted) }
+func muted(_ text: String) -> some View { Text(text).type(.secondary).foregroundStyle(Palette.textMuted) }
 
-private struct CareSection<Content: View>: View {
+struct CareSection<Content: View>: View {
     let title: String
     /// Kayıt ekleyemeyen kişide düğme görünmez.
     let action: String?
@@ -269,7 +280,7 @@ private struct CareSection<Content: View>: View {
 }
 
 /// Liste satırı. Büyük yazıda değer, metnin altına geçer.
-private struct CareRow: View {
+struct CareRow: View {
     let title: String
     let about: String
     var value: String?

@@ -19,7 +19,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /** Günlük sunucusu. Çağrılar engelleyicidir; arka plan iş parçacığında çalıştırın. Hatalar [DiaryException] olur. */
-interface Diary {
+interface Diary : HealthDiary {
     fun signIn(password: String)
     fun signOut()
     fun day(day: String): DayView
@@ -98,7 +98,9 @@ data class DiaryLogin(val address: String, val code: String, val password: Strin
  * Kod yoksa örnek kiptir.
  */
 class DiaryClient(private val baseUrl: String, private val code: String? = null, private var name: String = "") : Diary {
-    private class Reply(val status: Int, val body: String)
+    private class Reply(val status: Int, val bytes: ByteArray) {
+        val body get() = bytes.decodeToString()
+    }
 
     @Serializable
     private class Session(val personal: Boolean, val accountExists: Boolean, val signedIn: Boolean = false, val me: Me? = null)
@@ -216,6 +218,41 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
         return decode(reply.body)
     }
 
+    override fun health(): HealthView {
+        val reply = send("GET", "health", null, OFFLINE)
+        if (reply.status == 404) throw DiaryException(DiaryProblem.OTHER, "Bilgisayardaki sunucu eski sürüm; belgeler ve sağlık verileri için güncelleyin.")
+        if (reply.status != 200) fail(reply, UNEXPECTED)
+        return decode(reply.body)
+    }
+
+    private fun filePath(document: String, file: String) = "health/documents/${pathPart(document)}/files/${pathPart(file)}"
+    override fun saveDocument(id: String, document: DocumentInput) = put("health/documents/${pathPart(id)}", json.encodeToString(DocumentInput.serializer(), document))
+    override fun deleteDocument(id: String) = delete("health/documents/${pathPart(id)}")
+
+    override fun saveFile(document: String, id: String, type: String, bytes: ByteArray) {
+        val unsure = "Belge kaydedildi ama dosyanın yüklendiği doğrulanamadı. Yeniden Kaydet'e basın."
+        val reply = send("PUT", filePath(document, id), bytes, type, unsure, FILE_TIMEOUT)
+        if (reply.status != 204) fail(reply, unsure, "Belge kaydedildi, dosya yüklenemedi: ")
+    }
+
+    override fun file(document: String, id: String): ByteArray {
+        val reply = send("GET", filePath(document, id), null, "application/json", "Dosya açılamadı. Yeniden deneyin.", FILE_TIMEOUT)
+        if (reply.status != 200) fail(reply, "Dosya açılamadı. Yeniden deneyin.")
+        return reply.bytes
+    }
+
+    override fun deleteFile(document: String, id: String) = delete(filePath(document, id))
+    override fun saveMeasure(id: String, measure: MeasureInput) = put("health/measures/${pathPart(id)}", json.encodeToString(MeasureInput.serializer(), measure))
+    override fun deleteMeasure(id: String) = delete("health/measures/${pathPart(id)}")
+
+    override fun importHealth(data: HealthImport) {
+        val unsure = "Aktarıldığı doğrulanamadı. Yeniden deneyin; değerler iki kez eklenmez."
+        val reply = send("PUT", "health/imports", json.encodeToString(HealthImport.serializer(), data), unsure)
+        if (reply.status != 204) fail(reply, unsure, "Aktarılmadı: ")
+    }
+
+    override fun deleteImported(source: String) = delete("health/imports?source=${pathPart(source)}")
+
     private fun put(path: String, body: String) {
         val unsure = "Kaydedildiği doğrulanamadı. Yeniden Kaydet'e basın; kayıt iki kez eklenmez."
         val reply = send("PUT", path, body, unsure)
@@ -327,7 +364,7 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
             val status = connection.responseCode
             remember(connection)
             val stream = if (status < 400) connection.inputStream else connection.errorStream
-            return Reply(status, stream?.use { it.readBytes().decodeToString() }.orEmpty())
+            return Reply(status, stream?.use { it.readBytes() } ?: ByteArray(0))
         } catch (e: IOException) {
             val stranger = generateSequence<Throwable>(e) { it.cause }.any { it is CertificateException }
             throw DiaryException(DiaryProblem.OTHER, if (stranger) WRONG_SERVER else failure)
@@ -347,6 +384,7 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
         val json = Json { ignoreUnknownKeys = true }
         /** Sunucu servisi en çok iki kez 60 saniye bekler. */
         const val PHOTO_TIMEOUT = 130_000
+        const val FILE_TIMEOUT = 60_000
         const val OFFLINE = "Sunucuya ulaşılamadı. Bilgisayarda sunucunun çalıştığını ve telefonun aynı ağa bağlı olduğunu kontrol edin."
         const val OLD_SERVER = "Bilgisayardaki sunucu eski sürüm; bu bölüm için güncelleyin."
         const val UNEXPECTED = "Sunucu beklenmeyen bir yanıt verdi."

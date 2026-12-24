@@ -33,7 +33,7 @@ class CareController {
 
     @GetMapping
     CareView view(Person person) {
-        return care.view(now()).forPerson(person);
+        return care.view(now(), person);
     }
 
     /** Kimliği istemci üretir: yanıtı kaybolan istek yinelenince ikinci bir kayıt oluşmaz. */

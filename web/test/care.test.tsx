@@ -5,13 +5,14 @@ import { resolve } from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
 import { Care } from '../src/Care';
 
-const sample = () => JSON.parse(readFileSync(resolve(__dirname, '../../contract/expected/care.json'), 'utf8'));
+const expected = (name: string) => JSON.parse(readFileSync(resolve(__dirname, `../../contract/expected/${name}.json`), 'utf8'));
+const sample = () => expected('care');
 const sent: { url: string; method: string; body: any }[] = [];
 
 function serve(view = sample(), save: () => Response = () => new Response(null, { status: 204 })) {
   sent.length = 0;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-    if (!init?.method) return new Response(JSON.stringify(view));
+    if (!init?.method) return new Response(JSON.stringify(url.endsWith('/health') ? expected('health') : view));
     sent.push({ url, method: init.method, body: init.body && JSON.parse(String(init.body)) });
     return url.endsWith('exercise-check') ? new Response(JSON.stringify({ level: 'stop', title: 'Henüz başlamayın', steps: ['Karbonhidrat verin.'] })) : save();
   });

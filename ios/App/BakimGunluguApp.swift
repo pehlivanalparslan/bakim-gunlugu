@@ -55,6 +55,7 @@ private struct RootView: View {
     @State private var care: CareModel
     @State private var tasks: TaskModel
     @State private var sharing: SharingModel
+    @State private var health: HealthModel
     @State private var export: DiaryExport
     @State private var tab: Tab
     @Environment(\.scenePhase) private var scenePhase
@@ -72,6 +73,7 @@ private struct RootView: View {
         _care = State(initialValue: CareModel(day: diary))
         _tasks = State(initialValue: TaskModel(day: diary))
         _sharing = State(initialValue: SharingModel(day: diary))
+        _health = State(initialValue: HealthModel(day: diary) { smallJpeg($0, pixels: documentPixels) })
         _tab = State(initialValue: model.signedIn ? .live : .daily)
     }
 
@@ -83,6 +85,19 @@ private struct RootView: View {
             .task { day.load("today") }
             // İzin daraldıysa kişi göremediği sekmede kalmaz.
             .onChange(of: shown) { if !shown.contains(tab) { tab = .daily } }
+            // Başka uygulamadan paylaşılan belge. Açık bir form varsa kapanınca açılır.
+            .onOpenURL { url in
+                guard let file = sharedFile(url) else { return }
+                health.receive([file])
+                // Giren kişi henüz bilinmiyorsa izinler gelince sekme kalır veya kapanır.
+                if day.me == nil || day.seesCare { tab = .care }
+            }
+            .task(id: "\(tab == .care) \(sheetOpen) \(health.waitingCount)") {
+                guard tab == .care, !sheetOpen, health.waitingCount > 0 else { return }
+                // Kapanan formun üstüne yeni form açılamaz.
+                try? await Task.sleep(for: .seconds(0.7))
+                if !Task.isCancelled { await health.openWaiting() }
+            }
             .task(id: exportKey(live.readings.last?.time)) {
                 guard scenePhase == .active, let source = live.client, let login = live.login else { return }
                 await export.sendGlucose(live.readings, from: source, login, live.export) { live.updateExport(login, $0) }
@@ -111,7 +126,7 @@ private struct RootView: View {
                 LiveScreen(model: live, day: day, export: export).toolbar(.hidden, for: .tabBar).tag(Tab.live)
                 DailyScreen(model: day, sharing: sharing).toolbar(.hidden, for: .tabBar).tag(Tab.daily)
                 ReportScreen(model: day, visible: tab == .report).toolbar(.hidden, for: .tabBar).tag(Tab.report)
-                CareScreen(model: care, tasks: tasks).toolbar(.hidden, for: .tabBar).tag(Tab.care)
+                CareScreen(model: care, tasks: tasks, health: health).toolbar(.hidden, for: .tabBar).tag(Tab.care)
             }
             TabBar(tab: $tab, shown: shown, add: addButton)
         }
@@ -119,6 +134,8 @@ private struct RootView: View {
 
     /// Kişiyle paylaşılan sekmeler.
     private var shown: [Tab] { [.live, .daily] + (day.seesReport ? [.report] : []) + (day.seesCare ? [.care] : []) }
+
+    private var sheetOpen: Bool { day.connecting || day.draft != nil || care.form != nil || tasks.opened || sharing.opened }
 
     /// Yeni veri gelince, kaydetme açılınca, günlüğe girilince veya uygulama öne gelince aktarım yeniden başlar.
     private struct ExportKey: Equatable {

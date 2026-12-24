@@ -41,12 +41,10 @@ export function search(foods: Food[], text: string): Food[] {
     .sort((a, b) => Number(plain(b.name).startsWith(wanted)) - Number(plain(a.name).startsWith(wanted))).slice(0, 8);
 }
 
-const LONG_EDGE = 1280;
-
 /** Küçültür ve yeniden JPEG yapar; konum gibi fotoğraf bilgileri böylece sunucuya gitmez. */
-export async function shrink(file: Blob): Promise<Blob> {
+export async function shrink(file: Blob, longEdge = 1280): Promise<Blob> {
   const image = await createImageBitmap(file);
-  const scale = Math.min(1, LONG_EDGE / Math.max(image.width, image.height));
+  const scale = Math.min(1, longEdge / Math.max(image.width, image.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(image.width * scale);
   canvas.height = Math.round(image.height * scale);
