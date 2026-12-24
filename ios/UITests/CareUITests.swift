@@ -76,9 +76,11 @@ final class CareUITests: XCTestCase {
         app.buttons["Kayıt ekle"].tap()
         tap(app.buttons["Öğün"])
         waitFor("Sık yenenler")
+        app.swipeUp(velocity: .slow)
         screenshot("sik-yenenler")
+        // Vazgeçince menünün açıldığı sekmede kalınır.
         app.buttons["Vazgeç"].tap()
-        waitFor("Günün özeti")
+        waitFor("Yapılacaklar")
     }
 
     func testBelgeVeSaglikVerileri() {
