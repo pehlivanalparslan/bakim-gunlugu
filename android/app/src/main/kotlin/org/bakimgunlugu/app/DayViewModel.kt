@@ -14,6 +14,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.bakimgunlugu.core.CareEvent
+import org.bakimgunlugu.core.Command
 import org.bakimgunlugu.core.DayView
 import org.bakimgunlugu.core.Diary
 import org.bakimgunlugu.core.DiaryClient
@@ -28,10 +29,16 @@ import org.bakimgunlugu.core.FrequentMeal
 import org.bakimgunlugu.core.InvalidEntry
 import org.bakimgunlugu.core.Me
 import org.bakimgunlugu.core.SeparateChoice
+import org.bakimgunlugu.core.addDays
+import org.bakimgunlugu.core.fill
 import org.bakimgunlugu.core.instantOf
+import org.bakimgunlugu.core.readBack
+import org.bakimgunlugu.core.refusalText
 import org.bakimgunlugu.core.savedText
 import org.bakimgunlugu.core.total
+import org.bakimgunlugu.core.tr
 import org.bakimgunlugu.core.turkeyDay
+import org.bakimgunlugu.core.understand
 
 sealed interface DayState {
     data object Loading : DayState
@@ -47,6 +54,9 @@ sealed interface DayState {
 class MealEstimate(val table: FoodTable, val picks: List<FoodPick> = emptyList(), val photo: ByteArray? = null) {
     fun copy(picks: List<FoodPick> = this.picks, photo: ByteArray? = this.photo) = MealEstimate(table, picks, photo)
 }
+
+/** Söylenen söz ve ondan anlaşılan. */
+class Heard(val text: String, val read: String)
 
 /** Örnek günlük veya bağlanılan kişisel günlük. Durum yalnız ana iş parçacığında değişir. */
 class DayViewModel(
@@ -91,6 +101,9 @@ class DayViewModel(
     /** Açık kayıt formu. Oturum kapansa da yazılanlar durur. */
     var draft by mutableStateOf<EntryDraft?>(null)
         private set
+    /** Formu dolduran söz ve ondan anlaşılan; elle bir şey değişince kalkar. */
+    var heard by mutableStateOf<Heard?>(null)
+        private set
     /** Form gönderiliyor. */
     var busy by mutableStateOf(false)
         private set
@@ -119,6 +132,13 @@ class DayViewModel(
     fun load(day: String) {
         clearNotice()
         show(day)
+    }
+
+    /** Ekrandaki günden önceki veya sonraki gün; bugünden sonrası yoktur. */
+    fun step(days: Long) {
+        val view = (state as? DayState.Loaded)?.view ?: return
+        if (days > 0 && view.day == view.today) return
+        addDays(view.day, days).let { load(if (it == view.today) "today" else it) }
     }
 
     fun retry() = show(requested)
@@ -282,6 +302,34 @@ class DayViewModel(
         loadFrequent()
     }
 
+    /** Söylenen kaydın formunu açar. Açılamazsa nedenini döndürür. */
+    fun add(said: Command.Entry, text: String): String? {
+        if (said.type !in entryTypes && me != null) return tr("Bu kayıt türünü ekleme izniniz yok.")
+        if (state is DayState.SignedOut) return tr("Günlüğe giriş yapılmamış. Önce giriş yapın.")
+        if (state !is DayState.Loaded) return tr("Günlük şu an açık değil. Günlük sekmesine bakıp yeniden deneyin.")
+        add(today = true, said.type)
+        fill(said, text)
+        return null
+    }
+
+    /** Açık formu söylenenle doldurur; kayıt oluşturmaz. */
+    fun dictate(text: String) {
+        if (busy || draft == null) return
+        heard = null
+        when (val command = understand(text)) {
+            is Command.Entry -> if (command.type in entryTypes) fill(command, text) else message = tr("Bu kayıt türünü ekleme izniniz yok.")
+            is Command.Refused -> message = refusalText(command.why)
+            else -> message = tr("\"{0}\" kayıt olarak anlaşılamadı.", text)
+        }
+    }
+
+    private fun fill(said: Command.Entry, text: String) {
+        val next = draft?.fill(said, now()) ?: return
+        message = null
+        draft = next
+        heard = Heard(text, readBack(said, now()))
+    }
+
     fun edit(event: CareEvent) = openDraft { EntryDraft.of(event) }
 
     /** Öneri gelmezse form onsuz da tamdır; hata gösterilmez. */
@@ -300,6 +348,7 @@ class DayViewModel(
         val view = (state as? DayState.Loaded)?.view ?: return
         clearNotice()
         message = null
+        heard = null
         val next = make(view)
         draft = if (next.editing || next.type in entryTypes) next else next.copy(type = entryTypes.firstOrNull() ?: return)
     }
@@ -317,6 +366,7 @@ class DayViewModel(
     fun change(next: EntryDraft) {
         if (busy) return
         message = null
+        heard = null
         draft = next
     }
 

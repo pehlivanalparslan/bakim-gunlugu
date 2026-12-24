@@ -1,5 +1,6 @@
 package org.bakimgunlugu.app
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -11,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -21,6 +23,8 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -46,13 +50,27 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.io.File
+import java.time.Instant
+import org.bakimgunlugu.core.Asked
+import org.bakimgunlugu.core.Command
+import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DiaryLogin
+import org.bakimgunlugu.core.Spot
+import org.bakimgunlugu.core.answer
+import org.bakimgunlugu.core.liveAnswer
+import org.bakimgunlugu.core.notShared
+import org.bakimgunlugu.core.tr
 
 class MainActivity : ComponentActivity() {
     /** Başka uygulamadan paylaşılan belgeler; form açılınca boşalır. */
     private var shared by mutableStateOf<List<Uri>>(emptyList())
     /** Uygulama simgesindeki "Acil durum kartı" kısayolu; kart açılınca kapanır. */
     private var card by mutableStateOf(false)
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        Ease.configuration(base)?.let(::applyOverrideConfiguration)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -102,6 +120,8 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
     var tab by rememberSaveable { mutableStateOf(if (live.login != null) Tab.LIVE else Tab.DAILY) }
     val care = viewModel(key = "care") { CareViewModel(diary) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var listening by rememberSaveable { mutableStateOf(false) }
+    var settings by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current.applicationContext
     val signedOut = diary.state is DayState.SignedOut
     // Başka cihazda yapılan değişiklik de hatırlatmalara yansısın diye uygulama her açıldığında Bakım bölümü okunur.
@@ -151,8 +171,77 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
         Tab.REPORT -> true
         Tab.CARE -> !care.formOpen && !health.formOpen && !(tasks.opened && tasks.formOpen) && diary.state !is DayState.SignedOut
     }
-    Column {
-        Box(Modifier.weight(1f).then(if (showTabs) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
+    fun pick(choice: Adding) {
+        if (choice.entry != null) {
+            sharing.leave()
+            diary.add(today = tab != Tab.DAILY, choice.entry)
+            tab = Tab.DAILY
+        } else {
+            tasks.leave()
+            if (choice.measure != null) health.startMeasure(choice.measure) else choice.care?.let(care::start)
+            tab = Tab.CARE
+        }
+    }
+    /** Sesli komutu uygular; uygulanamazsa nedenini döndürür. */
+    fun obey(command: Command, text: String): String? {
+        fun open(next: Tab, sharedToo: Boolean = true, then: () -> Unit = {}): String? {
+            if (next !in shown || !sharedToo) return tr("Bu bölüm sizinle paylaşılmadı.")
+            then()
+            tab = next
+            return null
+        }
+        val problem = when (command) {
+            is Command.Entry -> diary.add(command, text) ?: run {
+                sharing.leave()
+                diary.heard?.let { Talk.say(context, it.read) }
+                tab = Tab.DAILY
+                null
+            }
+            is Command.Add -> {
+                val choice = addings(diary).find { it.name.equals(command.what, ignoreCase = true) }
+                choice?.let(::pick)
+                if (choice == null) tr("Bu kayıt türünü ekleme izniniz yok.") else null
+            }
+            is Command.Ask -> if (!diary.may("dose")) tr("\"Şimdi ne yapmalı?\" sizinle paylaşılmadı.") else open(Tab.DAILY) { sharing.leave(); diary.advise() }
+            is Command.Go -> when (command.to) {
+                Spot.LIVE -> open(Tab.LIVE)
+                Spot.DIARY -> open(Tab.DAILY) { sharing.leave() }
+                Spot.TODAY -> open(Tab.DAILY) { sharing.leave(); diary.load("today") }
+                Spot.PREVIOUS -> open(Tab.DAILY, diary.may("history")) { sharing.leave(); diary.step(-1) }
+                Spot.NEXT -> open(Tab.DAILY, diary.may("history")) { sharing.leave(); diary.step(1) }
+                Spot.REPORT -> open(Tab.REPORT)
+                Spot.CARE -> open(Tab.CARE) { tasks.leave() }
+                Spot.TASKS -> open(Tab.CARE, diary.may("tasks")) { tasks.open() }
+                Spot.SHARING -> open(Tab.DAILY, diary.may("sharing") && diary.me != null) { sharing.open() }
+                Spot.SETTINGS -> { settings = true; null }
+            }
+            else -> null
+        }
+        if (problem == null) listening = false
+        return problem
+    }
+    /** Bağlı sensör varsa onun son ölçümü, yoksa günlükteki bugün. */
+    suspend fun ask(what: Asked): String {
+        val last = live.readings.lastOrNull()
+        if (what == Asked.GLUCOSE && live.login != null && last != null) return liveAnswer(last, Instant.now())
+        if (diary.state is DayState.SignedOut) return tr("Günlüğe giriş yapılmamış. Önce giriş yapın.")
+        if (!diary.may(when (what) { Asked.INSULIN -> "insulin"; Asked.CARBS -> "meals"; else -> "glucose" })) return notShared()
+        return try { answer(what, diary.request { it.day("today") }) } catch (_: DiaryException) { tr("Günlüğe ulaşılamadı. Bu, kayıt olmadığı anlamına gelmez.") }
+    }
+    // Giriş formunda da ayarlara ulaşılır: yazıyı büyütmek için önce giriş gerekmesin.
+    val showTools = showTabs || tab == Tab.DAILY && (diary.connecting || diary.state is DayState.SignedOut)
+    Column(Modifier.background(Tint.background)) {
+        if (showTools) FlowRow(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 6.dp),
+            Arrangement.spacedBy(8.dp, Alignment.End), Arrangement.spacedBy(8.dp),
+        ) {
+            if (showTabs) ToolButton(Icons.mic, tr("Sesli komut")) { listening = true }
+            ToolButton(Icons.settings, tr("Ayarlar")) { settings = true }
+        }
+        Box(
+            Modifier.weight(1f).then(if (showTools) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)
+                .then(if (showTabs) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier),
+        ) {
             states.SaveableStateProvider(tab) {
                 when (tab) {
                     Tab.LIVE -> LiveScreen(live, export)
@@ -171,16 +260,10 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
     }
     if (adding && showTabs) AddMenu(addings(diary), { adding = false }) { choice ->
         adding = false
-        if (choice.entry != null) {
-            sharing.leave()
-            diary.add(today = tab != Tab.DAILY, choice.entry)
-            tab = Tab.DAILY
-        } else {
-            tasks.leave()
-            if (choice.measure != null) health.startMeasure(choice.measure) else choice.care?.let(care::start)
-            tab = Tab.CARE
-        }
+        pick(choice)
     }
+    if (listening) BottomSheet(tr("Sesli komut"), { listening = false }) { VoicePanel(::ask, ::obey) }
+    if (settings) BottomSheet(tr("Ayarlar"), { settings = false }) { SettingsPanel() }
 }
 
 @Composable
@@ -190,7 +273,7 @@ private fun TabBar(shown: List<Tab>, selected: Tab, onSelect: (Tab) -> Unit, can
         if (tab !in shown) return
         val color = if (tab == selected) Tint.accent else Tint.muted
         Column(
-            Modifier.weight(1f).clip(ControlShape).selectable(tab == selected, role = Role.Tab) { onSelect(tab) }.heightIn(min = 52.dp),
+            Modifier.weight(1f).clip(ControlShape).selectable(tab == selected, role = Role.Tab) { onSelect(tab) }.heightIn(min = tall(52)),
             Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
         ) {
             Icon(tab.icon, null, Modifier.size(22.dp), color)
@@ -203,7 +286,7 @@ private fun TabBar(shown: List<Tab>, selected: Tab, onSelect: (Tab) -> Unit, can
             Item(Tab.LIVE)
             Item(Tab.DAILY)
             if (canAdd != null) FilledIconButton(
-                onAdd, Modifier.size(58.dp), canAdd, RoundedCornerShape(20.dp),
+                onAdd, Modifier.size(tall(58)), canAdd, RoundedCornerShape(20.dp),
                 IconButtonDefaults.filledIconButtonColors(Tint.accent, Tint.onAccent, Tint.line, Tint.muted),
             ) { Icon(Icons.plus, "Kayıt ekle", Modifier.size(26.dp)) }
             Item(Tab.REPORT)

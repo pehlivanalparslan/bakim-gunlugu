@@ -344,7 +344,7 @@ private fun EventIcon(event: CareEvent) = when (event.type) {
 private fun ListRow(
     index: Int, count: Int, spoken: String, onClick: () -> Unit, icon: @Composable () -> Unit,
     title: String, note: String, more: String?, amount: String, color: Color,
-) = Column(Modifier.fillMaxWidth().clip(rowShape(index, count)).background(Tint.surface).clickable(role = Role.Button, onClick = onClick)) {
+) = Column(Modifier.fillMaxWidth().clip(rowShape(index, count)).background(Tint.surface).outlined(rowShape(index, count)).clickable(role = Role.Button, onClick = onClick)) {
     if (index > 0) HorizontalDivider(color = Tint.line)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(horizontal = 16.dp, vertical = 10.dp).clearAndSetSemantics { contentDescription = spoken },
@@ -397,7 +397,7 @@ private fun Details(
 
 @Composable
 private fun DoseCard(event: CareEvent) = Row(
-    Modifier.fillMaxWidth().clip(ButtonShape).background(Tint.surface).padding(16.dp).semantics(mergeDescendants = true) {},
+    Modifier.fillMaxWidth().clip(ButtonShape).background(Tint.surface).outlined(ButtonShape).padding(16.dp).semantics(mergeDescendants = true) {},
     Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
 ) {
     EventIcon(event)

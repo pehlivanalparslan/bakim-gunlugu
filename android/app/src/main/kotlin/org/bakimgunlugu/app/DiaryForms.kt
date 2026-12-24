@@ -69,6 +69,7 @@ import org.bakimgunlugu.core.formatFieldDate
 import org.bakimgunlugu.core.formatNumber
 import org.bakimgunlugu.core.range
 import org.bakimgunlugu.core.shiftTime
+import org.bakimgunlugu.core.tr
 
 /** Gerçek saatte açık kalan ekran eski değeri yeni gibi göstermesin; ekran görünürken dakikada bir yenilenir. */
 @Composable
@@ -162,7 +163,7 @@ internal fun DiarySignIn(model: DayViewModel, modifier: Modifier) {
 
 @Composable
 internal fun Tick(label: String, on: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) = Row(
-    Modifier.fillMaxWidth().toggleable(on, enabled = enabled, role = Role.Checkbox, onValueChange = onChange).heightIn(min = 48.dp),
+    Modifier.fillMaxWidth().toggleable(on, enabled = enabled, role = Role.Checkbox, onValueChange = onChange).heightIn(min = tall(48)),
     gap, Alignment.CenterVertically,
 ) {
     Checkbox(on, onCheckedChange = null, enabled = enabled)
@@ -212,7 +213,7 @@ internal fun PickField(label: String, value: String, enabled: Boolean, modifier:
     Column(modifier.clickable(enabled, role = Role.Button, onClick = onClick), Arrangement.spacedBy(6.dp)) {
         Text(label, style = Type.label)
         Box(
-            Modifier.fillMaxWidth().clip(ControlShape).background(Tint.surface).border(1.dp, Tint.muted, ControlShape).heightIn(min = 56.dp).padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().clip(ControlShape).background(Tint.surface).border(1.dp, Tint.muted, ControlShape).heightIn(min = tall(56)).padding(horizontal = 16.dp),
             Alignment.CenterStart,
         ) { Text(value, style = Type.section.copy(fontWeight = null)) }
     }
@@ -242,7 +243,7 @@ internal fun WhenFields(
             listOf(-5L to "5 dakika geri", 5L to "5 dakika ileri").forEach { (minutes, label) ->
                 val next = time?.let { shiftTime(date, it, minutes, now) }
                 OutlinedButton(
-                    { next?.let { onShift(it.first, it.second) } }, Modifier.size(56.dp).semantics { contentDescription = label }, enabled && next != null, ControlShape,
+                    { next?.let { onShift(it.first, it.second) } }, Modifier.size(tall(56)).semantics { contentDescription = label }, enabled && next != null, ControlShape,
                     ButtonDefaults.outlinedButtonColors(Tint.surface, Tint.text, Tint.surface, Tint.muted),
                     border = BorderStroke(1.dp, Tint.line), contentPadding = PaddingValues(0.dp),
                 ) { Text(if (minutes < 0) "−5" else "+5", Modifier.semantics { hideFromAccessibility() }, style = Type.bodyStrong) }
@@ -276,7 +277,16 @@ internal fun EntryForm(model: DayViewModel, draft: EntryDraft, modifier: Modifie
         MainButton(if (model.busy) "Gönderiliyor…" else "Kaydet", enabled, model::save)
     }) {
         if (!model.personal) Small("Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.")
-        if (!draft.editing) Choice(model.entryTypes, draft.type, { it.label }, enabled = enabled) { model.change(draft.copy(type = it)) }
+        model.heard?.let {
+            Notice {
+                NoticeText(tr("Söylenen: \"{0}\"", it.text))
+                NoticeText(it.read, strong = true)
+            }
+        }
+        if (!draft.editing) {
+            Dictate(tr("Sesle doldur"), enabled, model::dictate)
+            Choice(model.entryTypes, draft.type, { it.label }, enabled = enabled) { model.change(draft.copy(type = it)) }
+        }
         when (draft.type) {
             EntryType.MEAL -> {
                 BigField("Karbonhidrat", draft.carbs, "gram", Tint.meal, enabled, KeyboardType.Decimal,
