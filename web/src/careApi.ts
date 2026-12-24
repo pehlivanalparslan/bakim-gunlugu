@@ -1,5 +1,6 @@
 // contract/openapi.yaml ile aynı tipler ve bakım bölümünün istekleri.
 import { csrf, send, SignedOut } from './api';
+import { languageHeader } from './i18n';
 
 export type Item = 'sensor' | 'set' | 'reservoir' | 'battery';
 export type Status = 'ok' | 'soon' | 'due' | 'unrecorded';
@@ -56,7 +57,7 @@ export const TESTS: Record<string, string> = {
 };
 
 export async function fetchCare(signal?: AbortSignal): Promise<CareView> {
-  const response = await fetch('/api/v1/care', { signal });
+  const response = await fetch('/api/v1/care', { signal, headers: languageHeader() });
   if (response.status === 401) throw new SignedOut();
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
@@ -71,7 +72,7 @@ export const saveCard = (card: Card) => send('care/card', 'PUT', card, UNSURE, '
 
 export async function checkExercise(check: ExerciseCheck): Promise<Advice> {
   const response = await fetch('/api/v1/care/exercise-check', {
-    method: 'POST', headers: { ...csrf(), 'Content-Type': 'application/json' }, body: JSON.stringify(check),
+    method: 'POST', headers: { ...csrf(), ...languageHeader(), 'Content-Type': 'application/json' }, body: JSON.stringify(check),
   });
   if (response.status === 401) throw new SignedOut('Oturum kapandı. Yeniden giriş yapın.');
   const body = await response.json().catch(() => undefined);
