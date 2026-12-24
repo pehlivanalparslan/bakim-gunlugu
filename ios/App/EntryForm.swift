@@ -113,7 +113,7 @@ struct EntryForm: View {
 
     // MARK: Tarih ve saat
 
-    private static let turkey: Calendar = {
+    static let turkey: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "tr_TR")
         calendar.timeZone = TimeZone(secondsFromGMT: 3 * 3600)!
@@ -173,7 +173,7 @@ struct EntryForm: View {
     }
 }
 
-private extension View {
+extension View {
     func pickerRow() -> some View {
         self.type(.bodyStrong)
             .padding(.vertical, 8)

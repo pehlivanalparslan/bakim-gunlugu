@@ -29,6 +29,11 @@ public protocol Diary: Sendable {
     func foods() async throws -> FoodTable
     /// Sunucu fotoğrafı ve sonucu saklamaz.
     func readPhoto(_ jpeg: Data) async throws -> PhotoResult
+    func care() async throws -> CareView
+    func saveCare(id: String, _ record: CareRecord) async throws
+    func deleteCare(id: String) async throws
+    func saveCard(_ card: CareCard) async throws
+    func checkExercise(_ check: ExerciseCheck) async throws -> CareAdvice
 }
 
 public struct DiaryError: Error, Equatable {
@@ -118,15 +123,34 @@ public final class DiaryClient: Diary {
         return try decode(reply.body)
     }
 
-    public func saveEntry(id: String, _ entry: Entry) async throws {
+    public func saveEntry(id: String, _ entry: Entry) async throws { try await put(["entries", id], entry) }
+    public func deleteEntry(id: String) async throws { try await delete(["entries", id]) }
+
+    public func care() async throws -> CareView {
+        let reply = try await send("GET", ["care"])
+        guard reply.status == 200 else { throw failure(reply) }
+        return try decode(reply.body)
+    }
+
+    public func saveCare(id: String, _ record: CareRecord) async throws { try await put(["care", "records", id], record) }
+    public func deleteCare(id: String) async throws { try await delete(["care", "records", id]) }
+    public func saveCard(_ card: CareCard) async throws { try await put(["care", "card"], card) }
+
+    public func checkExercise(_ check: ExerciseCheck) async throws -> CareAdvice {
+        let reply = try await send("POST", ["care", "exercise-check"], body: JSONEncoder().encode(check))
+        guard reply.status == 200 else { throw failure(reply) }
+        return try decode(reply.body)
+    }
+
+    private func put(_ path: [String], _ value: some Encodable) async throws {
         let unsure = "Kaydedildiği doğrulanamadı. Yeniden Kaydet'e basın; kayıt iki kez eklenmez."
-        let reply = try await send("PUT", ["entries", id], body: JSONEncoder().encode(entry), offline: unsure)
+        let reply = try await send("PUT", path, body: JSONEncoder().encode(value), offline: unsure)
         guard reply.status == 204 else { throw failure(reply, unsure, prefix: "Kaydedilmedi: ") }
     }
 
-    public func deleteEntry(id: String) async throws {
+    private func delete(_ path: [String]) async throws {
         let unsure = "Silindiği doğrulanamadı. Yeniden deneyin."
-        let reply = try await send("DELETE", ["entries", id], offline: unsure)
+        let reply = try await send("DELETE", path, offline: unsure)
         guard reply.status == 204 else { throw failure(reply, unsure, prefix: "Silinmedi: ") }
     }
 
