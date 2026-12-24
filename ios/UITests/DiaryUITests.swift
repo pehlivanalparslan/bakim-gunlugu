@@ -38,7 +38,7 @@ final class DiaryUITests: XCTestCase {
     /// Küçük ekranda klavyenin üstündeki gönderme düğmesi alttaki öğeyi örter; öğe düğmenin üstüne kaydırılır.
     /// Kenar boşluğundan sürüklenir; yazı alanının üstünden sürüklenirse imleç kayabilir.
     private func raiseAboveSubmit(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        let submit = app.buttons.matching(NSPredicate(format: "label IN %@", ["Bağlan", "Giriş yap", "Kaydet", "Hesapla", "Ayarları kaydet"])).firstMatch
+        let submit = app.buttons.matching(NSPredicate(format: "label IN %@", ["Bağlan", "Giriş yap", "Kaydet", "Hesapla", "Ayarları kaydet", "Tahmini forma yaz"])).firstMatch
         for _ in 0..<12 where element.frame.maxY > submit.frame.minY - 16 {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.36))
                 .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.2)))
@@ -201,6 +201,57 @@ final class DiaryUITests: XCTestCase {
         waitFor("Öğün: Mercimek çorbası, 22,5 g karbonhidrat.")
         screenshot("kisisel-gunluk")
         disconnect()
+    }
+
+    private func openEstimate() {
+        app.buttons["Günlük"].tap()
+        waitFor("Örnek veri")
+        app.buttons["Kayıt ekle"].tap()
+        let estimate = app.buttons["Karbonhidratı tahmin et"]
+        XCTAssertTrue(estimate.waitForExistence(timeout: 15))
+        raiseAboveSubmit(estimate)
+        estimate.tap()
+        waitFor("Listeden yiyecek ekle")
+    }
+
+    /// Örnek kipte; kayıt eklenmez.
+    func testListedenKarbonhidratTahmini() {
+        openEstimate()
+        write("pirinc", in: app.textFields["Listeden yiyecek ekle"])
+        let rice = app.buttons["Pirinç pilavı: ekle"]
+        XCTAssertTrue(rice.waitForExistence(timeout: 15))
+        raiseAboveSubmit(rice)
+        rice.tap()
+        waitFor("≈ 7 g, 5–9 g arası olabilir")
+        let unit = row(containing: "Pirinç pilavı: birim")
+        raiseAboveSubmit(unit)
+        unit.tap()
+        tap(app.buttons["gram, tartıldı"])
+        waitFor("Miktarı sayı olarak yazın.")
+        write("200", in: app.textFields["Pirinç pilavı: miktar"])
+        waitFor("≈ 56 g, 48–64 g arası olabilir")
+        app.buttons["Tahmini forma yaz"].tap()
+        waitFor("Tahmin yazıldı: 48–64 g arası olabilir.")
+        XCTAssertEqual(app.textFields["Karbonhidrat (gram)"].value as? String, "56")
+        XCTAssertEqual(app.textFields["Ne yendi?"].value as? String, "Pirinç pilavı")
+    }
+
+    /// Simülatörün örnek fotoğraflarından biri sunucuya gider; örnek kipte sonuç uydurmadır ve öyle yazar.
+    func testFotograftanKarbonhidratTahmini() {
+        openEstimate()
+        tap(app.buttons["Galeriden seç"])
+        let picture = app.images.matching(identifier: "PXGGridLayout-Info").firstMatch
+        if !picture.waitForExistence(timeout: 40) {
+            screenshot("galeri")
+            XCTFail("Galeride fotoğraf yok: \(app.debugDescription)")
+        }
+        // Galeri ayrı bir süreçte çalışır; öğeleri dokunulabilir görünmeyebilir.
+        picture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        waitFor("Fotoğraf sonucu uydurmadır")
+        screenshot("tahmin")
+        app.buttons["Tahmini forma yaz"].tap()
+        waitFor("Test verisi, gerçek öğün değil.")
+        screenshot("tahmin-form")
     }
 
     /// Doz, kişinin girdiği değerlerden hesaplanır.

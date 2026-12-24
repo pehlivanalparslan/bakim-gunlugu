@@ -27,6 +27,8 @@ public final class DayModel {
     public private(set) var connecting = false
     /// Açık kayıt formu. Oturum kapansa da yazılanlar durur.
     public private(set) var draft: EntryDraft?
+    /// Açık formun üstündeki karbonhidrat tahmini.
+    public private(set) var meal: MealEstimate?
     /// Form gönderiliyor.
     public private(set) var busy = false
     /// Açık formun hatası.
@@ -216,6 +218,7 @@ public final class DayModel {
         login = nil
         diary = sample
         draft = nil
+        meal = nil
         message = nil
         load("today")
     }
@@ -255,8 +258,51 @@ public final class DayModel {
     public func closeDraft() {
         guard !busy, draft != nil else { return }
         draft = nil
+        meal = nil
         if !signedOut { retry() }
     }
+
+    // MARK: Karbonhidrat tahmini
+
+    public func openMeal() async {
+        await submit { meal = MealEstimate(table: try await ask { try await $0.foods() }) }
+    }
+
+    public func change(picks: [FoodPick]) {
+        guard !busy, meal != nil, meal?.picks != picks else { return }
+        message = nil
+        meal?.picks = picks
+    }
+
+    public func closeMeal() {
+        guard !busy else { return }
+        message = nil
+        meal = nil
+    }
+
+    /// `load` fotoğrafı küçültülmüş JPEG olarak verir; açılamazsa nil. Yeni fotoğraf öncekinin sonucunun yerine geçer.
+    public func readPhoto(_ load: @MainActor () async -> Data?) async {
+        guard meal != nil else { return }
+        await submit {
+            guard let jpeg = await load() else { throw DiaryError("Fotoğraf açılamadı. Başka bir fotoğraf deneyin.") }
+            meal?.photo = jpeg
+            meal?.picks.removeAll(where: \.seen)
+            let result = try await ask { try await $0.readPhoto(jpeg) }
+            guard let table = meal?.table else { return }
+            meal?.picks += result.items.map { FoodPick($0, table, test: result.test) }
+            if result.items.isEmpty { message = "Fotoğrafta yiyecek bulunamadı. Listeden seçebilirsiniz." }
+        }
+    }
+
+    /// Tahmini forma yazar; kaydı kullanıcı ayrıca onaylar.
+    public func useMeal() {
+        guard !busy, let meal, let total = meal.total else { return }
+        message = nil
+        draft?.fill(meal, total)
+        self.meal = nil
+    }
+
+    // MARK: Kaydetme
 
     /// Kaydedildiyse doğru döner.
     @discardableResult

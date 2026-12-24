@@ -39,6 +39,9 @@ public struct EntryDraft: Equatable, Identifiable, Sendable {
     public var carbs = ""
     public var glucose = ""
     public var units = ""
+    /// Karbonhidrat tahminle doldurulduysa aralığı; `testEstimate` ise yiyecekler uydurmadır.
+    public private(set) var estimate: CarbEstimate?
+    public private(set) var testEstimate = false
 
     public init(day: String, now: Date) {
         id = UUID().uuidString.lowercased()
@@ -59,6 +62,23 @@ public struct EntryDraft: Equatable, Identifiable, Sendable {
         carbs = event.consumedCarbsG.map(formatNumber) ?? ""
         glucose = event.value.map(String.init) ?? ""
         units = event.deliveredUnits.map(formatNumber) ?? ""
+    }
+
+    /// Karbonhidratı ve boşsa öğün adını doldurur; kaydetmez.
+    mutating func fill(_ meal: MealEstimate, _ total: CarbEstimate) {
+        carbs = total.amount
+        estimate = total
+        testEstimate = meal.test
+        if mealName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            mealName = String(meal.picks.map(\.name).joined(separator: ", ").prefix(100))
+        }
+    }
+
+    /// Kullanıcının yazdığı sayı artık tahmin değildir; uydurma sonucun uyarısı kalır.
+    public mutating func write(carbs text: String) {
+        guard text != carbs else { return }
+        carbs = text
+        if !testEstimate { estimate = nil }
     }
 
     /// Eksik veya hatalıysa InvalidEntry fırlatır. Değer sınırlarını sunucu denetler.

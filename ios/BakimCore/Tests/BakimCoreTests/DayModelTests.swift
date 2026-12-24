@@ -93,6 +93,11 @@ private struct FakeDiary: Diary {
     func doseSettings() async throws -> DoseSettings? { throw DiaryError("Beklenmeyen çağrı") }
     func saveDoseSettings(_ settings: DoseSettings) async throws { throw DiaryError("Beklenmeyen çağrı") }
     func now(_ question: NowQuestion) async throws -> NowAdvice { throw DiaryError("Beklenmeyen çağrı") }
+    func foods() async throws -> FoodTable { try contractTable() }
+    func readPhoto(_ jpeg: Data) async throws -> PhotoResult {
+        try await server.check(id)
+        return PhotoResult(test: true, items: jpeg.isEmpty ? [] : [ricePhoto])
+    }
 }
 
 private final class MemoryStore: DiaryStore {
@@ -174,6 +179,32 @@ private final class Phone {
                             Entry(type: "meal", effectiveAt: at, mealName: "Mercimek çorbası", carbsG: 22.5)])
         // Kişisel kayıt örnek sunucuya gitmez.
         #expect(await phone.sampleServer.entries.isEmpty)
+    }
+
+    @Test func tahminFormaYazilirVeOnaylanincaKaydedilir() async throws {
+        try await phone.connect()
+        model.add(today: false)
+        await model.openMeal()
+        await model.readPhoto { nil }
+        #expect(model.message == "Fotoğraf açılamadı. Başka bir fotoğraf deneyin." && model.meal?.photo == nil)
+        await model.readPhoto { Data([1]) }
+        let bread = try #require(model.meal?.table.foods.first { $0.id == "ekmek" })
+        model.change(picks: (model.meal?.picks ?? []) + [FoodPick(bread)])
+        // Yeni fotoğraf eskisinin sonucunu değiştirir, listeden ekleneni değil.
+        await model.readPhoto { Data([2]) }
+        #expect(model.meal?.picks.map(\.name) == ["Beyaz ekmek", "Pirinç pilavı"] && model.meal?.test == true)
+        // Bağlantı koparsa seçilenler kalır.
+        await phone.server.setDown(true)
+        await model.readPhoto { Data([3]) }
+        #expect(model.message == "Sunucuya ulaşılamadı." && model.meal?.picks.count == 1)
+        await phone.server.setDown(false)
+        await model.readPhoto { Data() }
+        #expect(model.message == "Fotoğrafta yiyecek bulunamadı. Listeden seçebilirsiniz.")
+        model.useMeal()
+        #expect(model.meal == nil && model.draft?.carbs == "13" && model.draft?.mealName == "Beyaz ekmek")
+        #expect(await phone.server.entries.isEmpty)
+        #expect(await phone.save())
+        #expect(model.notice == "Kaydedildi: 23 Aralık 18:30, Öğün: Beyaz ekmek, 13 g karbonhidrat.")
     }
 
     @Test func eklenenGunDogrudur() async throws {

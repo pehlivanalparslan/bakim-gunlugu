@@ -45,6 +45,8 @@ private struct AdviceDiary: Diary {
     func doseSettings() async throws -> DoseSettings? { await asked.saved }
     func saveDoseSettings(_ settings: DoseSettings) async throws { await asked.save(settings) }
     func now(_ question: NowQuestion) async throws -> NowAdvice { try await asked.answer(question) }
+    func foods() async throws -> FoodTable { throw DiaryError("Beklenmeyen çağrı") }
+    func readPhoto(_ jpeg: Data) async throws -> PhotoResult { throw DiaryError("Beklenmeyen çağrı") }
 }
 
 private struct Saved: DiaryStore {
