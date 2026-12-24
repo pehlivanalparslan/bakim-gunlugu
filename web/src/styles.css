@@ -78,6 +78,13 @@ form { display: grid; gap: 1.25rem; }
 label { display: grid; gap: .375rem; font-size: .9375rem; font-weight: 600; }
 input, select { font: inherit; font-size: 1.0625rem; font-weight: 400; height: 3.25rem; width: 100%; min-width: 0; padding: 0 .875rem; border: 1px solid var(--text-muted); border-radius: .875rem; background: var(--surface); color: inherit; }
 .when { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .75rem; align-items: end; }
+.when > .meta { grid-column: 1 / -1; }
+.clock { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .5rem; align-items: end; } .clock button { min-width: 2.75rem; height: 3.25rem; padding: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: .5rem; } .chips button { font-weight: 500; text-align: left; } .chips button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.frequent { display: grid; gap: .5rem; } .frequent h3 { font-size: 1rem; font-weight: 600; }
+.choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; } .choices button { display: flex; align-items: center; gap: .75rem; min-height: 3.5rem; padding: .5rem .75rem; text-align: left; line-height: 1.2; }
+.choices.main { grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); } .choices.main button { flex-direction: column; justify-content: center; min-height: 6rem; font-size: 1.0625rem; }
+.overview h2 { margin-bottom: .75rem; } .overview .tiles dd .meta { display: block; font-weight: 400; }
 .amount { padding: 1.25rem; border-radius: 1.375rem; background: var(--surface); display: grid; gap: .75rem; }
 .amount input { height: auto; border: 0; border-bottom: 3px solid var(--mark); border-radius: 0; background: transparent; padding: 0; font-size: 4rem; line-height: 1.15; font-weight: 600; letter-spacing: -.03em; }
 .amount input:focus-visible { outline: 0; border-bottom-color: var(--accent); }

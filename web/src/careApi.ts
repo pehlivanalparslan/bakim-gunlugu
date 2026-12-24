@@ -4,13 +4,15 @@ import { csrf, send, SignedOut } from './api';
 export type Item = 'sensor' | 'set' | 'reservoir' | 'battery';
 export type Status = 'ok' | 'soon' | 'due' | 'unrecorded';
 export type Level = 'ok' | 'caution' | 'stop' | 'emergency';
-export type Kind = 'change' | 'ketone' | 'exercise' | 'checkup' | 'supply' | 'sleep' | 'note' | 'question' | 'trip';
+export type Kind = 'change' | 'ketone' | 'exercise' | 'checkup' | 'supply' | 'sleep' | 'note' | 'question' | 'trip' | 'medicine' | 'hypo';
 export type Place = 'home' | 'school' | 'bag' | 'other';
 export type Role = 'responsible' | 'backup' | 'trained';
 export interface CareInput {
   kind: Kind; at: string; item?: Item; lastsDays?: number; site?: string; ketoneMmolL?: number; vomiting?: boolean;
   name?: string; minutes?: number; test?: string; everyMonths?: number; valuePercent?: number; count?: number; expires?: string;
   place?: Place; text?: string; share?: boolean; startsOn?: string; endsOn?: string; done?: string[];
+  /** Yalnız hypo: bilinç kaybı, nöbet veya başkasının yardımı. */
+  severe?: boolean;
 }
 export interface CareRecord extends CareInput { id: string; editable?: boolean }
 export interface Advice { level: Level; title: string; steps: string[] }
