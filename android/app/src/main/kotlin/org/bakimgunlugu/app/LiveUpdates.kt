@@ -30,6 +30,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.bakimgunlugu.core.Glance
+import org.bakimgunlugu.core.GlucoseReading
 import org.bakimgunlugu.core.GlucoseSource
 import org.bakimgunlugu.core.SavedSource
 import org.bakimgunlugu.core.SourceException
@@ -53,6 +54,8 @@ object LiveUpdates {
 
     fun setOn(context: Context, on: Boolean) {
         settings(context).edit { putBoolean("on", on) }
+        // Uyarılar bu hizmetin aldığı ölçümle çalışır.
+        if (!on) Alerts.setOn(context, false)
         sync(context)
     }
 
@@ -62,6 +65,7 @@ object LiveUpdates {
         updateWidgets(context, saved)
         val notifications = NotificationManagerCompat.from(context)
         notifications.cancel(SIGN_IN_ID)
+        if (!Alerts.isOn(context) || saved == null) Alerts.clear(context)
         if (isOn(context) && saved != null && saved.rejected == null) {
             // Android arka plandan başlatmaya izin vermezse uygulama bir sonraki açılışında başlatır.
             runCatching { ContextCompat.startForegroundService(context, Intent(context, LiveService::class.java)) }
@@ -70,7 +74,10 @@ object LiveUpdates {
             alarms(context).cancel(alarmIntent(context))
             notifications.cancel(NOTIFICATION_ID)
             // Ayrı bildirimdir; duran hizmet kendi bildirimini kaldırırken bunu götürmez.
-            if (isOn(context) && saved != null) notify(context, Glance.NeedsApp, null)
+            if (isOn(context) && saved != null) {
+                notify(context, Glance.NeedsApp, null)
+                Alerts.check(context, saved, emptyList())
+            }
         }
     }
 }
@@ -104,6 +111,9 @@ private object Awake {
     }
 }
 
+/** Saklanan ölçümün saati milisaniyeye yuvarlanır. */
+internal fun sameTime(a: GlucoseReading?, b: GlucoseReading?) = a?.time?.toEpochMilli() == b?.time?.toEpochMilli()
+
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Awake.hold(context)
@@ -126,6 +136,8 @@ class LiveService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val store by lazy { LiveUpdates.openStore(this) }
     private var source: Pair<SourceLogin, GlucoseSource>? = null
+    /** Son bir saatin ölçümleri; şekerin yönü buradan hesaplanır. */
+    private var recent = emptyList<GlucoseReading>()
     private var failures = 0
     private var checking = false
     private var askedAt = 0L
@@ -187,7 +199,9 @@ class LiveService : Service() {
                 if (saved != null && saved.rejected == null) {
                     // Açık uygulama ölçümü zaten almış olabilir.
                     val fresh = saved.last?.let { Duration.between(it.time, Instant.now()).seconds in 0..314 } == true
-                    if (fresh) failures = 0 else ask(saved)
+                    // Uyarılar yönü de ister; açık uygulamanın aldığı tek ölçüm yetmez.
+                    val enough = !Alerts.isOn(this@LiveService) || sameTime(recent.lastOrNull(), saved.last)
+                    if (fresh && enough) failures = 0 else ask(saved)
                 }
                 show()
             } finally {
@@ -201,10 +215,15 @@ class LiveService : Service() {
         askedAt = SystemClock.elapsedRealtime()
         val login = saved.login
         // Aynı oturum sürer; her ölçümde yeniden giriş yapılmaz.
-        val current = source?.takeIf { it.first == login }?.second ?: LiveUpdates.makeSource(login).also { source = login to it }
+        val current = source?.takeIf { it.first == login }?.second ?: LiveUpdates.makeSource(login).also {
+            source = login to it
+            recent = emptyList()
+        }
         try {
-            val latest = withContext(LiveUpdates.io) { current.readings(60) }.lastOrNull()
+            val readings = withContext(LiveUpdates.io) { current.readings(60) }
+            val latest = readings.lastOrNull()
             failures = 0
+            if (latest != null) recent = readings
             if (latest != null && latest.time >= (saved.last?.time ?: Instant.MIN)) store.update(login) { it.copy(last = latest) }
         } catch (e: CancellationException) {
             throw e
@@ -225,6 +244,7 @@ class LiveService : Service() {
             return
         }
         notify(this, Glance.of(saved, now), saved.login.person)
+        Alerts.check(this, saved, recent, now)
         setAlarm(this, nextBackgroundPoll(saved.last?.time, now, failures))
     }
 
