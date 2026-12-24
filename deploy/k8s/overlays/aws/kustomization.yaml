@@ -1,0 +1,24 @@
+# EKS. HESAP, BOLGE, SERTIFIKA ve ALAN_ADI yerlerini doldurun; "gunluk" gizli bilgisi önceden oluşturulur (deploy/README.md).
+# Kümede AWS Load Balancer Controller ve CloudWatch Observability eklentisi (günlük satırları için) kurulu olmalıdır.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: gunluk
+resources: [namespace.yaml, ../../base, ingress.yaml]
+# Apple Developer anahtarı alınınca açın:
+# components: [../../components/live-push]
+configMapGenerator:
+  - name: collector-config
+    files: [collector.yaml]
+images:
+  - {name: bakim-gunlugu, newName: HESAP.dkr.ecr.BOLGE.amazonaws.com/bakim-gunlugu, newTag: SURUM}
+patches:
+  - patch: |
+      - op: add
+        path: /metadata/annotations
+        value: {eks.amazonaws.com/role-arn: "arn:aws:iam::HESAP:role/bakim-gunlugu"}
+    target: {kind: ServiceAccount, name: gunluk}
+  - patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/env
+        value: [{name: AWS_REGION, value: BOLGE}]
+    target: {kind: Deployment, name: collector}

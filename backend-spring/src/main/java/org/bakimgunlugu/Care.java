@@ -120,7 +120,7 @@ class Care {
                 .filter(until -> until.isAfter(now)).map(CareRules::iso).orElse(null);
         return new CareView(CareRules.iso(now), todos(devices, supplies, checkups, ketone, watch), devices, sites, nextSite(sites, devices), supplies,
                 checkups, ketone, watch, new CardView(card, CareAdvice.card(card == null ? null : card.weightKg())), records,
-                reminders(records, devices, supplies, checkups, ketone, now));
+                reminders(records, devices, supplies, checkups, ketone, now), null);
     }
 
     private static Device device(List<CareRecord> records, String item, Instant now) {

@@ -1,4 +1,6 @@
 // contract/openapi.yaml ile aynı tipler.
+import type { Me } from './me';
+
 export interface Source { kind: 'sensor' | 'meter' | 'pump' | 'loop' | 'manual'; name: string }
 export type Status = 'recommended' | 'started' | 'completed' | 'partial' | 'cancelled';
 export interface CareEvent {
@@ -35,12 +37,15 @@ export interface DayView {
   now: string;
   summary: { total?: number; bolus?: number; microbolus?: number; basal?: number; lastBolusId?: string; estimated?: boolean; gaps: Gap[] };
   events: CareEvent[];
+  /** Kişiyle paylaşılmayan türler; "kayıt yok" ile karışmamalıdır. */
+  hidden?: ('glucose' | 'insulin' | 'meals')[];
 }
 
 /** Oturum kapanmış; giriş ekranı gösterilir. */
 export class SignedOut extends Error {}
 
-export interface Session { personal: boolean; accountExists: boolean; signedIn: boolean }
+/** me: giriş yapan kişi ve izinleri. */
+export interface Session { personal: boolean; accountExists: boolean; signedIn: boolean; me?: Me }
 
 export async function fetchSession(signal?: AbortSignal): Promise<Session> {
   const response = await fetch('/api/v1/session', { signal });
@@ -191,7 +196,9 @@ export const deleteGlucoseSource = (name: string) =>
   send(`glucose?source=${encodeURIComponent(name)}`, 'DELETE', undefined, 'Silindiği doğrulanamadı. Yeniden deneyin.', 'Silinmedi: ');
 
 const OFFLINE = 'Sunucuya ulaşılamadı. Çalıştığını kontrol edip yeniden deneyin.';
-export const signIn = (password: string) => send('session', 'POST', { password }, OFFLINE);
+/** Ad boşsa günlük sahibi girer. */
+export const signIn = (name: string, password: string) => send('session', 'POST', { name: name.trim() || undefined, password }, OFFLINE);
+export const join = (code: string, password: string) => send('join', 'POST', { code, password }, OFFLINE);
 export const createAccount = (setupCode: string, password: string) => send('account', 'POST', { setupCode, password }, OFFLINE);
 export const signOut = () => send('session', 'DELETE', undefined, 'Çıkış yapılamadı. Yeniden deneyin.');
 

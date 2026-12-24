@@ -1,0 +1,10 @@
+**
+!backend-spring/pom.xml
+!backend-spring/src/main
+!contract/*.json
+!web/src
+!web/index.html
+!web/package*.json
+!web/tsconfig.json
+!web/vite.config.ts
+!design/tokens.json

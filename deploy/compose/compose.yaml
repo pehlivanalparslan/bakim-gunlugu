@@ -1,0 +1,67 @@
+# Bulut kurulumunun bu bilgisayardaki eşi: iki API kopyası, canlı şeker görevi, PostgreSQL, HTTPS ve merkezi izleme.
+#   sh deploy/compose/hazirla.sh && docker compose -f deploy/compose/compose.yaml up --build
+# Günlük: https://localhost:8443 (sertifika uyarısı beklenir)   İzleme: http://localhost:3000
+# Yalnız deneme içindir; gerçek kayıt girmeyin.
+name: bakim-gunlugu
+x-server: &server
+  image: bakim-gunlugu:yerel
+  build: ../..
+  environment: &environment
+    DIARY_KEY: ${DIARY_KEY:?once hazirla.sh calistirin}
+    DIARY_SETUP_CODE: ${DIARY_SETUP_CODE}
+    DATABASE_URL: jdbc:postgresql://database:5432/gunluk
+    DATABASE_USER: gunluk
+    DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+    TELEMETRY: "true"
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
+    LOGGING_STRUCTURED_FORMAT_FILE: ecs
+  # Her kopya kendi dosyasına yazar; toplayıcı hepsini okur.
+  entrypoint: [sh, -c, 'LOGGING_FILE_NAME=/logs/$$(hostname).json exec java -jar backend-spring-0.1.0.jar']
+  read_only: true
+  tmpfs: [/tmp]
+  volumes: [logs:/logs]
+  depends_on:
+    database: {condition: service_healthy}
+    logs-owner: {condition: service_completed_successfully}
+services:
+  api:
+    <<: *server
+    deploy: {replicas: 2}
+  worker:
+    <<: *server
+    environment:
+      <<: *environment
+      PUSH_WORKER: "true"
+      OTEL_SERVICE_NAME: bakim-gunlugu-worker
+  # Boş birim root'a aittir; sunucu root değildir.
+  logs-owner:
+    image: caddy:2-alpine
+    command: [chown, "10001", /logs]
+    volumes: [logs:/logs]
+  database:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: gunluk
+      POSTGRES_USER: gunluk
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck: {test: [CMD, pg_isready, -U, gunluk], interval: 2s, retries: 30}
+  proxy:
+    image: caddy:2-alpine
+    ports: ["127.0.0.1:8443:8443"]
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro]
+    depends_on: [api]
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    user: "0"
+    volumes: [./collector.yaml:/etc/otelcol-contrib/config.yaml:ro, logs:/logs:ro]
+    depends_on: [grafana]
+  grafana:
+    image: grafana/otel-lgtm:0.44.0
+    ports: ["127.0.0.1:3000:3000"]
+    volumes:
+      - ./grafana/bakim-gunlugu.json:/dashboards/bakim-gunlugu.json:ro
+      - ./grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/bakim-gunlugu.yaml:ro
+volumes:
+  database:
+  logs:

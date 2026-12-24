@@ -1,0 +1,13 @@
+# Bilgisayardaki kümede (kind, minikube) deneme. Veritabanı kümenin içindedir ve kalıcı değildir; gerçek kayıt girmeyin.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: gunluk
+resources: [namespace.yaml, ../../base, database.yaml]
+configMapGenerator:
+  - name: collector-config
+    files: [collector.yaml]
+secretGenerator:
+  - name: gunluk
+    envs: [secrets.env]
+images:
+  - {name: bakim-gunlugu, newTag: yerel}

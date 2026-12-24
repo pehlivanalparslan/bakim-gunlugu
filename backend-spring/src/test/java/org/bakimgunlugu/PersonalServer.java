@@ -1,0 +1,96 @@
+package org.bakimgunlugu;
+
+import java.net.CookieManager;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.ConfigurableApplicationContext;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Kişisel kipte çalışan sunucu ve ona bağlanan telefonlar; her telefonun kendi çerezleri vardır. */
+class PersonalServer implements AutoCloseable {
+    static final String PASSWORD = "uzun bir deneme sifresi";
+    private static final String CODE = "KURULUM-KODU-2026";
+    static final JsonMapper JSON = JsonMapper.builder().build();
+
+    final ConfigurableApplicationContext context;
+    private final List<Phone> phones = new ArrayList<>();
+
+    PersonalServer(Path folder) {
+        context = new SpringApplicationBuilder(Application.class).run("--server.port=0", "--spring.profiles.active=kisisel", "--separate-doses.file=",
+                "--diary.setup-code=" + CODE, "--diary.database=" + folder.resolve("kisisel.db"), "--diary.key-file=" + folder.resolve("gunluk.key"));
+    }
+
+    Phone phone() {
+        var phone = new Phone("http://127.0.0.1:" + context.getEnvironment().getProperty("local.server.port") + "/api/v1/");
+        phones.add(phone);
+        return phone;
+    }
+
+    /** İlk açılışta günlüğü kuran kişi. */
+    Phone owner() {
+        var phone = phone();
+        phone.ok("POST", "account", "{\"setupCode\":\"" + CODE + "\",\"password\":\"" + PASSWORD + "\"}");
+        return phone;
+    }
+
+    @Override
+    public void close() {
+        phones.forEach(p -> p.client.close());
+        context.close();
+    }
+
+    record Answer(int status, String text) {
+        JsonNode json() {
+            return JSON.readTree(text);
+        }
+
+        String detail() {
+            return json().path("detail").asString("");
+        }
+    }
+
+    static class Phone {
+        private final CookieManager cookies = new CookieManager();
+        private final HttpClient client = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).cookieHandler(cookies).build();
+        private final String base;
+
+        Phone(String base) {
+            this.base = base;
+            send("GET", "session", null);
+        }
+
+        Answer send(String method, String path, String body) {
+            var request = HttpRequest.newBuilder(URI.create(base + path)).header("Content-Type", "application/json")
+                    .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
+            cookies.getCookieStore().getCookies().stream().filter(c -> c.getName().equals("XSRF-TOKEN")).findFirst()
+                    .ifPresent(t -> request.header("X-XSRF-TOKEN", t.getValue()));
+            try {
+                var response = client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+                return new Answer(response.statusCode(), response.body());
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        Answer ok(String method, String path, String body) {
+            var answer = send(method, path, body);
+            if (answer.status() / 100 != 2) throw new AssertionError(method + " " + path + ": " + answer);
+            return answer;
+        }
+
+        JsonNode get(String path) {
+            return ok("GET", path, null).json();
+        }
+
+        int status(String method, String path) {
+            return send(method, path, "GET".equals(method) || "DELETE".equals(method) ? null : "{}").status();
+        }
+    }
+}
