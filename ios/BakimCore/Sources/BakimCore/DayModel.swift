@@ -116,7 +116,7 @@ public final class DayModel {
     }
 
     /// Oturum kapandıysa ve şifre saklıysa bir kez yeniden giriş yapıp isteği yineler.
-    private func ask<Value: Sendable>(_ action: @Sendable (any Diary) async throws -> Value) async throws -> Value {
+    func ask<Value: Sendable>(_ action: @Sendable (any Diary) async throws -> Value) async throws -> Value {
         let current = diary, password = login?.password
         do {
             return try await action(current)

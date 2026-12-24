@@ -1,0 +1,68 @@
+import ActivityKit
+import BakimCore
+import Foundation
+import Observation
+import Security
+
+/// Kişisel günlüğün sunucusundan uzaktan güncelleme. Kapalıyken hiçbir giriş bilgisi telefondan çıkmaz.
+@MainActor @Observable
+final class RemoteUpdate {
+    /// Sunucuda şu an geçerli olan; giriş içerdiği için anahtar zincirindedir.
+    private struct Sent: Codable {
+        let request: LivePushRequest
+        let channel: String
+    }
+
+    static let shared = RemoteUpdate()
+    private static let key = "uzaktanGuncelle"
+    private static let item = KeychainItem<Sent>(service: "org.bakimgunlugu.live-push", accessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
+
+    private(set) var isOn = UserDefaults.standard.bool(forKey: RemoteUpdate.key)
+    private(set) var busy = false
+    private(set) var problem: String?
+    /// iOS'un uygulama açılmadan etkinlik başlatmak için verdiği anahtar; değişebilir.
+    private(set) var startToken: String?
+
+    private init() {}
+
+    var channel: String? { isOn ? Self.item.load()?.channel : nil }
+
+    func start() {
+        guard #available(iOS 18, *) else { return }
+        Task {
+            for await token in Activity<GlucoseActivityAttributes>.pushToStartTokenUpdates {
+                startToken = token.map { String(format: "%02x", $0) }.joined()
+            }
+        }
+    }
+
+    func turn(_ on: Bool, _ live: LiveModel, _ day: DayModel) async {
+        isOn = on
+        UserDefaults.standard.set(on, forKey: Self.key)
+        await sync(live, day)
+    }
+
+    /// Sunucuyu telefondaki ayarla eşitler. Ulaşılamazsa bir sonraki açılışta yeniden denenir.
+    func sync(_ live: LiveModel, _ day: DayModel) async {
+        guard !busy else { return }
+        let sent = Self.item.load()
+        // Anahtar henüz gelmediyse öncekiyle sürer.
+        let wanted = isOn ? live.login.map { LivePushRequest($0, startToken: startToken ?? sent?.request.startToken) } : nil
+        guard wanted != sent?.request else {
+            problem = nil
+            return
+        }
+        busy = true
+        defer { busy = false }
+        do {
+            let channel = try await day.livePush(wanted)
+            if let wanted, let channel { try Self.item.save(Sent(request: wanted, channel: channel)) } else { try Self.item.delete() }
+            problem = nil
+            if channel != sent?.channel { await live.present(restart: true) }
+        } catch let error as DiaryError {
+            problem = wanted == nil ? "Sunucudaki güncelleme kapatılamadı. \(error.message)" : error.message
+        } catch {
+            problem = "Ayar bu telefona kaydedilemedi. Yeniden deneyin."
+        }
+    }
+}

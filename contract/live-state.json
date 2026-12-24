@@ -1,0 +1,19 @@
+{
+  "readings": [
+    { "at": 1798009200, "mgdl": 90 },
+    { "at": 1798009500, "mgdl": 401, "trend": "Flat" },
+    { "at": 1798019700, "mgdl": 118, "trend": "Flat" },
+    { "at": 1798020000, "mgdl": 121, "trend": "FortyFiveUp" },
+    { "at": 1798020300, "mgdl": 126, "trend": "FortyFiveUp" }
+  ],
+  "state": {
+    "time": 1798020300,
+    "mgdl": 126,
+    "trend": "slightUp",
+    "dots": [
+      { "ago": 180, "mgdl": 401 },
+      { "ago": 10, "mgdl": 118 },
+      { "ago": 5, "mgdl": 121 }
+    ]
+  }
+}

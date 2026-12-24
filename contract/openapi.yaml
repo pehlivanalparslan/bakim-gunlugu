@@ -160,6 +160,58 @@ paths:
       responses:
         "200": { description: Rapor, content: { application/json: { schema: { $ref: "#/components/schemas/Report" } } } }
         "400": { description: Desteklenmeyen dönem }
+  /api/v1/live-push:
+    get:
+      summary: Uzaktaki iPhone'un kilit ekranı güncellemesinin durumu
+      responses:
+        "200":
+          description: Durum
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ready, "on"]
+                properties:
+                  ready: { type: boolean, description: Apple bildirim anahtarı ayarlı }
+                  "on": { type: boolean }
+                  problem: { type: [string, "null"], description: Güncelleme durduysa nedeni }
+    put:
+      summary: Güncellemeyi açar; kaynağın girişi şifreli saklanır (yalnız kişisel kip)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login]
+              properties:
+                login:
+                  type: object
+                  description: "Kaynağa göre yalnız ilgili alanlar gönderilir: dexcom (username, password, region), libre (server, token, accountId, patientId), nightscout (site, token)"
+                  required: [vendor]
+                  properties:
+                    vendor: { enum: [dexcom, libre, nightscout] }
+                    username: { type: string }
+                    password: { type: string }
+                    region: { enum: [outsideUS, us, japan] }
+                    server: { type: string, format: uri }
+                    token: { type: string }
+                    accountId: { type: string }
+                    patientId: { type: string, format: uuid }
+                    site: { type: string, format: uri }
+                person: { type: string }
+                startToken: { type: string, description: iOS'un etkinliği uzaktan başlatma anahtarı }
+      responses:
+        "200":
+          description: Telefonun abone olacağı Apple yayın kanalı
+          content: { application/json: { schema: { type: object, required: [channel], properties: { channel: { type: string } } } } }
+        "400": { description: Giriş eksik veya geçersiz }
+        "409": { description: Sunucuda Apple anahtarı ayarlı değil }
+        "502": { description: Apple hizmetine ulaşılamadı }
+    delete:
+      summary: Güncellemeyi kapatır ve girişi siler
+      responses:
+        "204": { description: Kapalı }
   /api/v1/pump-events:
     put:
       summary: Bir kaynağın [from, to) aralığındaki pompa ve Loop kayıtlarını değiştirir (yalnız kişisel kip)

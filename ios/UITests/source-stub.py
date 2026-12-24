@@ -7,6 +7,9 @@ from urllib.parse import parse_qs, urlparse
 
 ID = "11111111-1111-1111-1111-111111111111"
 OLD = "33333333-3333-3333-3333-333333333333"
+LIVE = "44444444-4444-4444-4444-444444444444"
+ACCOUNTS = {"eski": OLD, "bekleyen": LIVE}
+live_since = None
 PEOPLE = {ID: ("Ada", 104), "22222222-2222-2222-2222-222222222222": ("Deniz", 187)}
 
 
@@ -62,11 +65,22 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply({"status": 2, "error": {"message": "notAuthenticated"}})
         elif "ReadPublisherLatestGlucoseValues" in self.path:
             now = int(time.time() * 1000) - (22 * 60_000 if OLD in self.path else 0)
+            if LIVE in self.path:
+                return self.reply(self.live(now))
             self.reply([{"WT": f"Date({now - i * 300_000})", "Value": 123 + i % 40, "Trend": "FortyFiveUp"} for i in range(288)])
         elif right:
-            self.reply(OLD if body.get("accountName") == "eski" or body.get("accountId") == OLD else ID)
+            self.reply(ACCOUNTS.get(body.get("accountName"), body.get("accountId") or ID))
         else:
             self.reply({"Code": "AccountPasswordInvalid", "Message": "x"}, 500)
+
+    @staticmethod
+    def live(now):
+        """Yeni ölçümü bekleyen sensör: son ölçüm 5 dakika önce 123, ilk sorudan 20 saniye sonra şimdi 156."""
+        global live_since
+        live_since = live_since or now
+        old = [{"WT": f"Date({live_since - i * 300_000})", "Value": 122 + i, "Trend": "FortyFiveUp"} for i in range(1, 60)]
+        new = [{"WT": f"Date({live_since + 20_000})", "Value": 156, "Trend": "SingleUp"}]
+        return new + old if now >= live_since + 20_000 else old
 
     def reply(self, body, status=200):
         data = json.dumps(body).encode()

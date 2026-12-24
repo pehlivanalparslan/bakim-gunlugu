@@ -1,10 +1,14 @@
 import BakimCore
 import Foundation
 import Observation
+import UIKit
 import WidgetKit
 
 @MainActor @Observable
 final class LiveModel {
+    /// Ekran, sensörle uyanma ve kestirme aynı modeli kullanır; iOS uygulamayı ekransız da açabilir.
+    static let shared = LiveModel()
+
     private(set) var login: SourceLogin?
     private(set) var readings: [GlucoseReading] = []
     private(set) var error: SourceError?
@@ -20,8 +24,9 @@ final class LiveModel {
     /// Kişisel günlüğe kaydetme seçimi ve aktarımın nerede kaldığı.
     private(set) var export = ExportState()
     private var failures = 0
+    private var lastWake: Date?
 
-    init() {
+    private init() {
         if let saved = CredentialStore.load() {
             use(saved.login, Self.makeClient(saved.login))
             error = saved.rejected
@@ -77,12 +82,15 @@ final class LiveModel {
         // Aynı hesaba yeniden girişte seçim korunur; başka kişinin verisi günlüğe kendiliğinden karışmaz.
         let same = self.login.map { ($0.vendor, $0.account, $0.person) == (login.vendor, login.account, login.person) } ?? false
         let kept = same ? export : ExportState()
-        try CredentialStore.save(SavedSource(login: login, last: first.last, export: kept))
+        var saved = SavedSource(login: login, export: kept)
+        saved.keep(first)
+        try CredentialStore.save(saved)
         use(login, candidate)
         export = kept
         readings = first
         loaded = true
         WidgetCenter.shared.reloadAllTimelines()
+        await present()
     }
 
     func signOut() throws {
@@ -95,6 +103,7 @@ final class LiveModel {
         error = nil
         clearInsulin()
         WidgetCenter.shared.reloadAllTimelines()
+        Task { await present() }
     }
 
     /// Yalnız `login` hâlâ bağlıysa değiştirir. Saklanamazsa seçim değişmez.
@@ -117,8 +126,8 @@ final class LiveModel {
             let latest = try await client.readings(minutes: 1440)
             // Bu sırada çıkış yapıldıysa veya hesap değiştiyse eski hesabın verisi gösterilmez.
             guard client === self.client, !Task.isCancelled else { return }
-            if let last = latest.last, last != readings.last {
-                CredentialStore.update(login) { $0.last = last }
+            if latest.last != nil, latest.last != readings.last {
+                CredentialStore.update(login) { $0.keep(latest) }
                 WidgetCenter.shared.reloadAllTimelines()
             }
             // Elle yenileme başarılı olduysa giriş yeniden geçerlidir.
@@ -127,6 +136,7 @@ final class LiveModel {
             error = nil
             loaded = true
             failures = 0
+            await present()
         } catch let failure as SourceError {
             guard client === self.client, !Task.isCancelled else { return }
             error = failure
@@ -148,6 +158,34 @@ final class LiveModel {
             guard client === self.client, !Task.isCancelled else { return }
             insulinError = failure
         } catch {}
+    }
+
+    /// Kilit ekranı ve Dynamic Island'ı ekrandaki değerle eşitler. Çıkış yapıldıysa kaldırır.
+    func present(canStart: Bool = false, restart: Bool = false) async {
+        let state = LiveState(readings)
+        // Uygulama arka planda yeni açıldıysa henüz ölçüm okunmamıştır; görünen değere dokunulmaz.
+        guard state != nil || !signedIn else { return }
+        await LiveActivity.shared.show(state, person: login?.person,
+                                       canStart: canStart || UIApplication.shared.applicationState == .active,
+                                       channel: RemoteUpdate.shared.channel, restart: restart)
+    }
+
+    /// Kestirmeyle çağrılır; uygulama açılmadan canlı gösterimi yeniden başlatır.
+    func showLive() async {
+        await refreshReadings()
+        await present(canStart: true)
+    }
+
+    /// Arka planda uyanınca yeni ölçüm gelene kadar birkaç kez sorar. Giriş reddedildiyse sormaz.
+    func wake() async {
+        let before = readings.last?.time ?? CredentialStore.load()?.last?.time
+        guard signedIn, wakeDue(lastReading: before, lastTry: lastWake, now: .now) else { return }
+        lastWake = .now
+        for wait in wakeWaits {
+            guard (try? await Task.sleep(for: .seconds(wait))) != nil, error?.needsSignIn != true else { return }
+            await refreshReadings()
+            if let time = readings.last?.time, time > before ?? .distantPast { return }
+        }
     }
 
     /// İnsülin 5 dakikada bir okunur. İzin verilmediyse kendiliğinden yeniden denenmez.
