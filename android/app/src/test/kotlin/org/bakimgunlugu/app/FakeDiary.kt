@@ -43,6 +43,7 @@ open class FakeDiary : Diary {
     override fun deleteEntry(id: String): Unit = error("beklenmeyen çağrı")
     override fun setSeparate(id: String, otherId: String, separate: Boolean): Unit = error("beklenmeyen çağrı")
     override fun foods(): FoodTable = error("beklenmeyen çağrı")
+    override fun news(): org.bakimgunlugu.core.NewsView = error("beklenmeyen çağrı")
     override fun readPhoto(jpeg: ByteArray): PhotoResult = error("beklenmeyen çağrı")
     override fun report(days: Int): Report = error("beklenmeyen çağrı")
     override fun meals(days: Int): MealOutcomes = error("beklenmeyen çağrı")
