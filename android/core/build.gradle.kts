@@ -10,6 +10,12 @@ java {
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
+// Çeviriler dört parçada ortaktır.
+sourceSets.main {
+    resources.srcDir(rootProject.file("../contract"))
+    resources.include("i18n/*.json")
+}
+
 dependencies {
     api(libs.serialization.json)
     testImplementation(kotlin("test"))
