@@ -1,18 +1,23 @@
 package org.bakimgunlugu;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.List;
 import org.bakimgunlugu.Glucose.Reading;
+import org.bakimgunlugu.Model.Event;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 /** Şu anki duruma göre öneri ve doz hesabı ayarları. */
 @RestController
@@ -40,10 +45,7 @@ class NowController {
         var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
         var today = now.atOffset(CareRules.TURKEY).toLocalDate();
         var events = diary.events();
-        var readings = new ArrayList<>(glucose.between(today.minusDays(1), today));
-        for (var e : events) {
-            if ("sensor".equals(e.type())) readings.add(new Reading(CareRules.instant(e.effectiveAt()), e.value(), e.source().name()));
-        }
+        var readings = readings(1, today, events);
         var dose = settings.dose().orElse(null);
         return NowAdvice.of(now, readings, events, dose, care.view(now).ketone(), question, tasks.openInsulin(now, NowAdvice.action(dose)));
     }
@@ -58,6 +60,41 @@ class NowController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void saveDoseSettings(@RequestBody DoseSettings dose) {
         dose.check();
-        settings.saveDose(dose);
+        settings.saveDose(dose, clock.instant().truncatedTo(ChronoUnit.SECONDS));
+    }
+
+    /** Oranların kayıtlardan tahmini. Yalnız gösterir, ayarı değiştirmez. */
+    @GetMapping("/api/v1/dose-estimate")
+    DoseEstimate doseEstimate(Person person) {
+        var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+        var today = now.atOffset(CareRules.TURKEY).toLocalDate();
+        var events = diary.events();
+        return DoseEstimate.of(now, readings(DoseEstimate.DAYS, today, events), events, settings.dose().orElse(null), settings.previousDose().orElse(null),
+                care.records(), person.may(Permission.CARE), tasks.unrecordedInsulin());
+    }
+
+    /** Kişinin seçtiği değerleri doz ayarlarına yazar. */
+    @PutMapping(path = "/api/v1/dose-estimate/applied", consumes = MediaType.APPLICATION_JSON_VALUE)
+    DoseSettings applyEstimate(@RequestBody DoseEstimate.Changes changes, Person person) {
+        var next = doseEstimate(person).apply(changes, settings.dose().orElse(null));
+        saveDoseSettings(next);
+        return next;
+    }
+
+    /** Oranları son değişiklikten öncekine döndürür; öteki ayarlar kalır. */
+    @DeleteMapping("/api/v1/dose-estimate/applied")
+    DoseSettings restorePrevious() {
+        var previous = settings.previousDose().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Önceki değer yok"));
+        var next = settings.dose().orElseThrow().with(previous.periods());
+        saveDoseSettings(next);
+        return next;
+    }
+
+    private List<Reading> readings(int days, LocalDate today, List<Event> events) {
+        var readings = new ArrayList<>(glucose.between(today.minusDays(days), today));
+        for (var e : events) {
+            if ("sensor".equals(e.type())) readings.add(new Reading(CareRules.instant(e.effectiveAt()), e.value(), e.source().name()));
+        }
+        return readings;
     }
 }

@@ -1,5 +1,6 @@
 package org.bakimgunlugu;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -12,6 +13,7 @@ class Settings {
     private static final String TARGET = "target";
     private static final String SLEEP_HOURS = "sleep-hours";
     private static final String DOSE = "dose";
+    private static final String DOSE_PREVIOUS = "dose-previous";
     private static final String OWNER_NAME = "owner-name";
     private static final String SEPARATE_DOSES = "separate-doses";
 
@@ -47,8 +49,14 @@ class Settings {
         return read(DOSE, DoseSettings.class);
     }
 
-    void saveDose(DoseSettings dose) {
+    /** Oranlar değişiyorsa öncekiler geri alınabilsin diye saklanır. */
+    void saveDose(DoseSettings dose, Instant now) {
+        dose().filter(old -> !old.samePeriods(dose)).ifPresent(old -> save(DOSE_PREVIOUS, new DoseEstimate.Previous(CareRules.iso(now), old.periods())));
         save(DOSE, dose);
+    }
+
+    Optional<DoseEstimate.Previous> previousDose() {
+        return read(DOSE_PREVIOUS, DoseEstimate.Previous.class);
     }
 
     /** Hiç kaydedilmediyse boştur. */

@@ -276,7 +276,7 @@ record NowAdvice(String now, Current glucose, String level, String title, String
         return Math.round(value * 100) / 100.0;
     }
 
-    private static String number(double value) {
+    static String number(double value) {
         var rounded = hundredth(value);
         return (rounded == Math.rint(rounded) ? String.valueOf((long) rounded) : String.valueOf(rounded)).replace('.', ',').replace('-', '−');
     }

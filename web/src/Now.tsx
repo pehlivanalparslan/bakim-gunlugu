@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import { askNow, fetchDoseSettings, saveDoseSettings, type DoseSettings, type NowAdvice, type NowQuestion } from './api';
+import { askNow, fetchDoseSettings, saveDoseSettings, type DoseEstimate, type DoseSettings, type NowAdvice, type NowQuestion } from './api';
+import { Estimate } from './Estimate';
 import { Icon } from './Icon';
 import { useMay } from './me';
 import { formatAge, formatNumber, formatTime, formatUnits, parseNumber } from './format';
@@ -18,6 +19,9 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
   /** null: henüz girilmemiş, undefined: yükleniyor. */
   const [settings, setSettings] = useState<DoseSettings | null>();
   const [editing, setEditing] = useState(false);
+  const [estimating, setEstimating] = useState(false);
+  /** Kayıtlardan çıkan, forma taşınan ama henüz kaydedilmemiş değerler. */
+  const [draft, setDraft] = useState<DoseEstimate['draft']>();
   const may = useMay();
   const [advice, setAdvice] = useState<NowAdvice>();
   const [calculated, setCalculated] = useState(false);
@@ -87,12 +91,15 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
     <dialog ref={ref} onClose={onClose} aria-labelledby="now-title" className="now-sheet">
       <div className="sheet-top">
         <button type="button" className="square" aria-label="Kapat" onClick={onClose}><Icon name="close" /></button>
-        <h2 id="now-title">{editing ? 'Doz ayarlarım' : 'Şimdi ne yapmalı?'}</h2>
+        <h2 id="now-title">{editing ? 'Doz ayarlarım' : estimating ? 'Kayıtlardan K/İ ve İDF' : 'Şimdi ne yapmalı?'}</h2>
       </div>
       {!personal && <p className="banner">Örnek kip: değerler sentetiktir, gerçek karar için kullanmayın.</p>}
       {editing ? (
-        <SettingsForm settings={settings ?? undefined} onCancel={() => setEditing(false)}
-          onSaved={(s) => { setSettings(s); setEditing(false); ask({}, false); }} />
+        <SettingsForm settings={settings ?? undefined} draft={draft} onCancel={() => { setEditing(false); setDraft(undefined); }}
+          onSaved={(s) => { setSettings(s); setEditing(false); setDraft(undefined); ask({}, false); }} />
+      ) : estimating ? (
+        <Estimate onBack={() => { setEstimating(false); ask({}, false); }} onChanged={setSettings}
+          onDraft={(d) => { setDraft(d); setEstimating(false); setEditing(true); }} />
       ) : (
         <>
           {!advice && busy && <p role="status">Yükleniyor…</p>}
@@ -111,7 +118,7 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
           {advice && !low && settings === null && (
             <section className="panel" aria-label="Doz hesabı">
               <h3>Doz hesabı</h3>
-              <p>Karbonhidrat oranınızı, düzeltme faktörünüzü, hedefinizi ve insülin etki sürenizi bir kez girin. Uygulama bu değerleri tahmin etmez.</p>
+              <p>Karbonhidrat oranınızı, düzeltme faktörünüzü, hedefinizi ve insülin etki sürenizi bir kez girin. Uygulama bunları kendiliğinden doldurmaz.</p>
               {may('settings') ? <button onClick={() => setEditing(true)}>Doz ayarlarımı gir</button> : <p className="meta">Bu ayarları değiştirme izniniz yok.</p>}
             </section>
           )}
@@ -152,6 +159,7 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
               </section>
             ))}
           </div>
+          {settings !== undefined && may('history') && <button onClick={() => setEstimating(true)}>K/İ ve İDF'yi kayıtlardan hesapla</button>}
           {settings && may('settings') && <button onClick={() => setEditing(true)}>Doz ayarlarımı değiştir</button>}
         </>
       )}
@@ -161,8 +169,8 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
 
 const text = (n?: number) => (n === undefined ? '' : formatNumber(n));
 
-function SettingsForm({ settings, onSaved, onCancel }: { settings?: DoseSettings; onSaved: (s: DoseSettings) => void; onCancel: () => void }) {
-  const [periods, setPeriods] = useState(() => (settings?.periods ?? [undefined]).map((p) => ({ from: p?.from ?? '00:00', grams: text(p?.gramsPerUnit), factor: text(p?.mgDlPerUnit) })));
+function SettingsForm({ settings, draft, onSaved, onCancel }: { settings?: DoseSettings; draft?: DoseEstimate['draft']; onSaved: (s: DoseSettings) => void; onCancel: () => void }) {
+  const [periods, setPeriods] = useState(() => (settings?.periods ?? draft ?? [undefined]).map((p) => ({ from: p?.from ?? '00:00', grams: text(p?.gramsPerUnit), factor: text(p?.mgDlPerUnit) })));
   const [target, setTarget] = useState(text(settings?.targetMgDl));
   const [hours, setHours] = useState(text(settings?.actionHours));
   const [step, setStep] = useState(settings?.stepUnits);
@@ -193,6 +201,7 @@ function SettingsForm({ settings, onSaved, onCancel }: { settings?: DoseSettings
   return (
     <form onSubmit={submit}>
       <p>Pompanızda, doz hesaplayıcınızda veya tedavi planınızda yazan kendi değerlerinizi girin. Rapordaki örüntüler, oranın hangi saatte gözden geçirileceğini gösterir.</p>
+      {draft && <p className="banner">Kayıtlarınızdan çıkan değerler dolduruldu; kaydetmeden kullanılmaz. Boş kalanları kendi planınızdan yazın.</p>}
       {periods.map((p, i) => (
         <fieldset key={i} className="panel">
           <legend>{p.from || '--:--'} itibarıyla</legend>
