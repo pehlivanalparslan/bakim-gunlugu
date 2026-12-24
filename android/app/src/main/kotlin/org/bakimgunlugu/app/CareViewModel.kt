@@ -67,7 +67,7 @@ class CareViewModel(val day: DayViewModel, private val clock: () -> Instant = In
     fun clockNow() = clock()
 
     fun load() {
-        if (!day.mayAny("care", "card", "health")) return
+        if (!day.mayAny("care", "card")) return
         job?.cancel()
         val source = address
         job = viewModelScope.launch {

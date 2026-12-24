@@ -3,6 +3,7 @@ package org.bakimgunlugu.app
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -116,19 +117,24 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
             onCardOpened()
         }
     }
-    LaunchedEffect(shared) {
-        if (shared.isNotEmpty()) {
-            tab = Tab.CARE
-            care.close()
-            health.receive { shared.map { readDocument(context, it) } }
-            onSharedTaken()
-        }
-    }
     val tasks = viewModel(key = "tasks") { TaskViewModel(diary) }
     val sharing = viewModel(key = "sharing") { SharingViewModel(diary) }
     val shown = Tab.entries.filter { it == Tab.LIVE || it == Tab.DAILY || (if (it == Tab.REPORT) diary.seesReport else diary.seesCare) }
     // İzin daraldıysa kişi göremediği sekmede kalmaz.
     if (tab !in shown) tab = Tab.DAILY
+    // Davetli kişinin izinleri ilk yanıtla öğrenilir; paylaşılan belge o zamana kadar bekler.
+    LaunchedEffect(shared, diary.me) {
+        if (shared.isEmpty()) return@LaunchedEffect
+        if (diary.may("health", "write")) {
+            tab = Tab.CARE
+            care.close()
+            health.receive { shared.map { readDocument(context, it) } }
+            onSharedTaken()
+        } else if (diary.me != null) {
+            Toast.makeText(context, "Bu günlüğe belge ekleme izniniz yok.", Toast.LENGTH_LONG).show()
+            onSharedTaken()
+        }
+    }
     val states = rememberSaveableStateHolder()
     val export = remember(live, diary) { GlucoseExport(live, diary) }
     LaunchedEffect(live.readings, live.toDiary, diary.login, diary.me, diary.state is DayState.SignedOut) { export.run() }
@@ -147,7 +153,7 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
                     Tab.LIVE -> LiveScreen(live, export)
                     Tab.DAILY -> DailyScreen(diary, sharing)
                     Tab.REPORT -> ReportScreen(diary)
-                    Tab.CARE -> CareScreen(care, health, tasks)
+                    Tab.CARE -> CareScreen(care, tasks, health)
                 }
             }
         }

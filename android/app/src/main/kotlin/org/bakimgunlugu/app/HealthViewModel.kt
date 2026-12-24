@@ -31,6 +31,7 @@ class OpenedFile(val type: String, val bytes: ByteArray)
 /** Tıbbi belgeler ve sağlık verileri. Günlükle aynı bağlantıyı ve oturumu kullanır ([day]). */
 class HealthViewModel(val day: DayViewModel, private val io: CoroutineDispatcher = Dispatchers.IO) : ViewModel() {
     private val address get() = day.who
+    val write get() = day.may("write")
     private var loaded by mutableStateOf<Pair<String?, HealthView>?>(null)
     /** Başka bağlantıdan (örnek veya kişisel) okunan veri gösterilmez. */
     val view get() = loaded?.takeIf { it.first == address }?.second
@@ -60,11 +61,9 @@ class HealthViewModel(val day: DayViewModel, private val io: CoroutineDispatcher
     /** Paylaşılan dosyalar, günlük açılana kadar (örneğin giriş beklenirken) burada durur. */
     private var waiting: (() -> List<NewFile>)? = null
 
-    val write get() = day.may("write")
-
     fun load() {
-        job?.cancel()
         if (!day.may("health")) return
+        job?.cancel()
         val source = address
         job = viewModelScope.launch {
             try {
@@ -87,7 +86,6 @@ class HealthViewModel(val day: DayViewModel, private val io: CoroutineDispatcher
         if (busy) return
         val read = waiting ?: return
         waiting = null
-        if (!write) { message = "Belge ekleme izniniz yok."; return }
         // Yazılmakta olan belge kaybolmasın; dosya ona eklenir.
         if (document == null) addDocument()
         addFiles(read)

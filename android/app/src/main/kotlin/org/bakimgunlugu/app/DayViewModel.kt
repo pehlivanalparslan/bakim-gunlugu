@@ -71,7 +71,7 @@ class DayViewModel(
     val owner get() = me?.owner ?: login?.name.isNullOrBlank()
     fun mayAny(vararg codes: String) = codes.any { may(it) }
     val seesReport get() = may("glucose", "insulin", "meals", "history")
-    val seesCare get() = mayAny("care", "card", "tasks", "health")
+    val seesCare get() = mayAny("care", "card", "health", "tasks")
     /** Eklenebilecek kayıt türleri. */
     val entryTypes get() = if (!may("write")) emptyList() else EntryType.entries.filter {
         may(when (it) { EntryType.MEAL -> "meals"; EntryType.FINGERSTICK -> "glucose"; EntryType.INSULIN -> "insulin" })

@@ -72,17 +72,17 @@ import org.bakimgunlugu.core.supplyStatus
 
 /** Cihaz değişimi, malzeme, hastalık günü, egzersiz, kontroller ve acil durum kartı. */
 @Composable
-fun CareScreen(model: CareViewModel, health: HealthViewModel, tasks: TaskViewModel) {
+fun CareScreen(model: CareViewModel, tasks: TaskViewModel, health: HealthViewModel) {
     val signedOut = model.day.state is DayState.SignedOut
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Süreler zamanla değişir; ekran görünürken dakikada bir yenilenir. Oturum kapalıyken istek gönderilmez.
-    val editing = model.formOpen || health.formOpen || tasks.formOpen
-    LaunchedEffect(lifecycle, model.address, signedOut, editing) {
-        if (!signedOut && !editing) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+    val formOpen = model.formOpen || tasks.formOpen || health.formOpen
+    LaunchedEffect(lifecycle, model.address, signedOut, formOpen) {
+        if (!signedOut && !formOpen) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 model.load()
-                health.load()
                 tasks.load()
+                health.load()
                 delay(60_000)
             }
         }
@@ -104,12 +104,13 @@ fun CareScreen(model: CareViewModel, health: HealthViewModel, tasks: TaskViewMod
                 if (hasCard) Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) { MainButton("Acil durum kartını aç") { model.openOffline(context) } }
                 DiarySignIn(model.day, Modifier.weight(1f))
             }
+            // Paylaşılan belge, görev ekranı açıkken de gelebilir.
+            health.formOpen -> HealthPage(health, body)
             tasks.opened && model.day.may("tasks") -> TaskScreen(tasks, body)
             view != null && draft != null -> RecordForm(model, view, draft, body)
             card != null -> CardForm(model, card, body)
             check != null -> CheckForm(model, check, body)
             move != null -> MoveForm(model, move, body)
-            health.formOpen -> HealthPage(health, body)
             else -> Column(body.verticalScroll(rememberScrollState())) {
                 TopBar("Bakım")
                 Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 24.dp), gap) {
@@ -123,8 +124,10 @@ fun CareScreen(model: CareViewModel, health: HealthViewModel, tasks: TaskViewMod
                     }
                     (health.notice ?: model.notice)?.let { Notice { NoticeText(it) } }
                     if (model.day.may("tasks")) TasksCard(tasks)
-                    if (!model.day.mayAny("care", "card", "health")) Small("Bakım kayıtları sizinle paylaşılmıyor.", Modifier.padding(horizontal = 8.dp))
-                    else if (view != null) Sections(model, health, view) else if (model.failure == null) Text("Yükleniyor…", Modifier.padding(8.dp), color = Tint.muted)
+                    if (!model.day.mayAny("care", "card")) {
+                        Small("Bakım kayıtları sizinle paylaşılmıyor.", Modifier.padding(horizontal = 8.dp))
+                        if (model.day.may("health")) HealthSections(health)
+                    } else if (view != null) Sections(model, health, view) else if (model.failure == null) Text("Yükleniyor…", Modifier.padding(8.dp), color = Tint.muted)
                 }
             }
         }
