@@ -5,11 +5,15 @@ import WidgetKit
 private struct GlanceEntry: TimelineEntry {
     let date: Date
     let glance: Glance
+    var recent: [GlucoseReading] = []
 }
 
 private struct GlanceProvider: TimelineProvider {
     private static var sample: GlanceEntry {
-        GlanceEntry(date: .now, glance: .current(GlucoseReading(time: .now, mgdl: 112, trend: .flat)))
+        let recent = (0...36).reversed().map { step in
+            GlucoseReading(time: .now.addingTimeInterval(Double(-step) * 300), mgdl: 112 + Int(30 * sin(Double(step) / 6)), trend: .flat)
+        }
+        return GlanceEntry(date: .now, glance: .current(recent[36]), recent: recent)
     }
 
     func placeholder(in context: Context) -> GlanceEntry { Self.sample }
@@ -23,15 +27,18 @@ private struct GlanceProvider: TimelineProvider {
         let done = Completion(call: completion)
         Task {
             let plan = await GlancePlan.make(saved: CredentialStore.load(), update: { CredentialStore.update($0, $1) })
-            done.call(Timeline(entries: plan.entries.map { GlanceEntry(date: $0.date, glance: $0.glance) },
+            done.call(Timeline(entries: plan.entries.map { GlanceEntry(date: $0.date, glance: $0.glance, recent: plan.recent) },
                                policy: plan.refresh.map { .after($0) } ?? .never))
         }
     }
 }
 
 private struct GlanceView: View {
-    let glance: Glance
+    let entry: GlanceEntry
     @Environment(\.widgetFamily) private var family
+
+    private var glance: Glance { entry.glance }
+    private var onHomeScreen: Bool { family == .systemSmall || family == .systemMedium }
 
     var body: some View {
         Group {
@@ -42,6 +49,8 @@ private struct GlanceView: View {
                     CircularGlance(glance: glance)
                 }
             case .accessoryInline: InlineGlance(glance: glance)
+            case .systemSmall: SmallGlance(glance: glance, recent: entry.recent)
+            case .systemMedium: WideGlance(glance: glance, recent: entry.recent)
             default:
                 ZStack {
                     AccessoryWidgetBackground().clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -51,16 +60,23 @@ private struct GlanceView: View {
         }
         // iPhone ayarlarında kilitliyken bileşen verisi kapatıldıysa değer gizlenir.
         .privacySensitive()
-        .containerBackground(.clear, for: .widget)
+        .containerBackground(for: .widget) { onHomeScreen ? Palette.surface : .clear }
+    }
+}
+
+struct GlucoseWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "org.bakimgunlugu.glucose", provider: GlanceProvider()) { GlanceView(entry: $0) }
+            .configurationDisplayName("Canlı şeker")
+            .description("Son sensör değeri ve ölçüm saati. iOS yenilemeyi geciktirebilir; alarm vermez.")
+            .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
 
 @main
-struct GlucoseWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "org.bakimgunlugu.glucose", provider: GlanceProvider()) { GlanceView(glance: $0.glance) }
-            .configurationDisplayName("Canlı şeker")
-            .description("Son sensör değeri ve ölçüm saati. iOS yenilemeyi geciktirebilir; alarm vermez.")
-            .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline])
+struct GlucoseWidgets: WidgetBundle {
+    var body: some Widget {
+        GlucoseWidget()
+        GlucoseActivityWidget()
     }
 }

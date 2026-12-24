@@ -8,11 +8,19 @@ public struct SavedSource: Codable, Equatable, Sendable {
     public var last: GlucoseReading?
     /// Eski sürümün kaydında yoktur.
     public var export: ExportState?
+    /// Ana ekran bileşenindeki küçük grafik için son saatler; eski kayıtlarda yoktur.
+    public var recent: [GlucoseReading]?
 
     public init(login: SourceLogin, last: GlucoseReading? = nil, export: ExportState? = nil) {
         self.login = login
         self.last = last
         self.export = export
+    }
+
+    /// `readings` eskiden yeniyedir ve boş olamaz.
+    public mutating func keep(_ readings: [GlucoseReading]) {
+        last = readings.last ?? last
+        recent = LiveState(readings)?.recent
     }
 }
 
@@ -35,9 +43,11 @@ public struct GlancePlan: Sendable {
     public let entries: [(date: Date, glance: Glance)]
     /// nil: uygulama haber verene kadar yenilenmez.
     public let refresh: Date?
+    public let recent: [GlucoseReading]
 
     /// Yeni veri gelmese de ölçüm 15 dakikayı geçince ekran kendiliğinden "eski"ye döner.
-    public init(reading: GlucoseReading?, now: Date) {
+    public init(reading: GlucoseReading?, recent: [GlucoseReading] = [], now: Date) {
+        self.recent = recent
         var list = [(date: now, glance: Glance(reading, now: now))]
         if let reading, case .current = list[0].glance {
             list.append((date: reading.time.addingTimeInterval(15 * 60 + 1), glance: .stale(reading)))
@@ -49,6 +59,7 @@ public struct GlancePlan: Sendable {
     private init(needsAppAt now: Date) {
         entries = [(date: now, glance: .needsApp)]
         refresh = nil
+        recent = []
     }
 
     /// Bileşenin tek yenilemesi. `update` kaydı değiştirir; giriş reddedilirse bir daha sorulmaz.
@@ -57,11 +68,13 @@ public struct GlancePlan: Sendable {
         update: (SourceLogin, (inout SavedSource) -> Void) -> Void, now: Date = .now
     ) async -> GlancePlan {
         guard let saved, saved.rejected == nil else { return GlancePlan(needsAppAt: now) }
-        var last = saved.last
+        var last = saved.last, recent = saved.recent ?? []
         do {
-            if let latest = try await source(saved.login).readings(minutes: 60).last, latest.time >= last?.time ?? .distantPast {
+            let readings = try await source(saved.login).readings(minutes: LiveState.historyMinutes)
+            if let latest = readings.last, latest.time >= last?.time ?? .distantPast {
                 last = latest
-                update(saved.login) { $0.last = latest }
+                recent = readings
+                update(saved.login) { $0.keep(readings) }
             }
         } catch let error as SourceError where error.needsSignIn {
             update(saved.login) { $0.rejected = error }
@@ -69,6 +82,6 @@ public struct GlancePlan: Sendable {
         } catch {
             // Bağlantı yoksa son bilinen ölçüm, saatiyle birlikte kalır.
         }
-        return GlancePlan(reading: last, now: now)
+        return GlancePlan(reading: last, recent: recent, now: now)
     }
 }
