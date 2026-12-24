@@ -125,10 +125,12 @@ class AlarmReceiver : BroadcastReceiver() {
     }
 }
 
-/** Telefon açılınca ve uygulama güncellenince yenileme kendiliğinden sürer. */
+/** Telefon açılınca ve uygulama güncellenince yenileme ve hatırlatmalar kendiliğinden sürer. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) LiveUpdates.sync(context)
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        LiveUpdates.sync(context)
+        Reminders.show(context)
     }
 }
 

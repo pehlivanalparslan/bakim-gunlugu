@@ -56,6 +56,7 @@ private struct CareSections: View {
             Text("Örnek veri. Gerçek sağlık verisi girmeyin.").type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 8)
         }
         todos
+        RemindersCard(personal: model.day.personal, view: view)
         devices
         supplies
         ketone

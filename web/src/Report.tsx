@@ -1,6 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
-import { deleteGlucoseSource, fetchReport, saveTarget, SignedOut, type Advice, type Band, type HourBand, type Report, type ReportDay, type Target } from './api';
+import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
+import { deleteGlucoseSource, fetchMeals, fetchReport, saveTarget, SignedOut, type Advice, type Band, type HourBand, type MealOutcomes, type Report, type ReportDay, type Target } from './api';
 import { formatDuration, formatNumber, formatPercent, formatShortDay } from './format';
+import { MealList } from './Meals';
+import { useWidth } from './useWidth';
 
 const PERIODS: [number, string][] = [[7, '7 gün'], [14, '14 gün'], [30, '30 gün'], [90, '3 ay']];
 /** Bundan az ölçülen dönemin özeti yanıltabilir. */
@@ -14,39 +16,49 @@ const limits = ({ fromMgDl: from, toMgDl: to }: Band) =>
   from === undefined ? `${to! + 1} mg/dL altı` : to === undefined ? `${from - 1} mg/dL üstü` : `${from}–${to} mg/dL`;
 const perDay = (percent: number) => formatDuration((percent / 100) * 1440);
 
+type Section = 'glucose' | 'meals';
+interface Result { section: Section; days: number; report?: Report; meals?: MealOutcomes }
+
 export function ReportView({ personal, onSignedOut }: { personal: boolean; onSignedOut: () => void }) {
+  const [section, setSection] = useState<Section>('glucose');
   const [days, setDays] = useState(14);
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{ days: number; report?: Report }>();
+  const [result, setResult] = useState<Result>();
   const signedOut = useRef(onSignedOut);
   signedOut.current = onSignedOut;
 
   useEffect(() => {
     const abort = new AbortController();
-    fetchReport(days, abort.signal).then(
-      (report) => { if (!abort.signal.aborted) setResult({ days, report }); },
+    const request = section === 'meals' ? fetchMeals(days, abort.signal).then((meals) => ({ meals })) : fetchReport(days, abort.signal).then((report) => ({ report }));
+    request.then(
+      (loaded) => { if (!abort.signal.aborted) setResult({ section, days, ...loaded }); },
       (e) => {
         if (abort.signal.aborted) return;
         if (e instanceof SignedOut) signedOut.current();
-        else setResult({ days });
+        else setResult({ section, days });
       },
     );
     return () => abort.abort();
-  }, [days, attempt]);
+  }, [section, days, attempt]);
 
   // Başka dönemin sonucu yeni başlık altında görünmez.
-  const current = result?.days === days ? result : undefined;
+  const current = result?.days === days && result.section === section ? result : undefined;
   const reload = () => setAttempt((n) => n + 1);
   return (
     <div className="report">
+      <div className="segments full" role="group" aria-label="Rapor türü">
+        <button aria-pressed={section === 'glucose'} onClick={() => setSection('glucose')}>Şeker</button>
+        <button aria-pressed={section === 'meals'} onClick={() => setSection('meals')}>Öğünler</button>
+      </div>
       <div className="segments full" role="group" aria-label="Dönem">
         {PERIODS.map(([n, label]) => <button key={n} aria-pressed={days === n} onClick={() => setDays(n)}>{label}</button>)}
       </div>
       {!current && <p role="status">Yükleniyor…</p>}
-      {current && !current.report && (
+      {current && !current.report && !current.meals && (
         <div role="alert" className="banner full">Rapor alınamadı. Arka ucun çalıştığını kontrol edin. <button onClick={() => { setResult(undefined); reload(); }}>Yeniden dene</button></div>
       )}
       {current?.report && <Content report={current.report} personal={personal} reload={reload} />}
+      {current?.meals && <MealList key={days} outcomes={current.meals} personal={personal} />}
     </div>
   );
 }
@@ -202,20 +214,6 @@ function Sources({ report, personal, reload }: { report: Report; personal: boole
       <p className="meta last">Rapor yalnız sensör ölçümlerini kullanır; parmak ucu ölçümleri katılmaz. İki ölçüm arası 16 dakikayı geçerse aradaki süre ölçülmemiş sayılır.</p>
     </section>
   );
-}
-
-/** Çizim genişliği kabın genişliğidir; yazılar küçülmez. */
-function useWidth() {
-  const ref = useRef<SVGSVGElement>(null);
-  const [width, setWidth] = useState(640);
-  useLayoutEffect(() => {
-    const node = ref.current;
-    if (!node || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => setWidth(node.clientWidth || 640));
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, width] as const;
 }
 
 const pointerX = (e: PointerEvent<SVGSVGElement>) => e.clientX - e.currentTarget.getBoundingClientRect().left;

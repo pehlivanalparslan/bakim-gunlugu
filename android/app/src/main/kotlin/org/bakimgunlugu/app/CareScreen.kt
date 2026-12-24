@@ -160,6 +160,8 @@ private fun Sections(model: CareViewModel, view: CareView) {
         }
     }
 
+    RemindersCard(model.address, view)
+
     Section("Sensör ve pompa", "Değişim kaydet", { model.add(CareKind.CHANGE) }) {
         Lines(view.devices.map { d ->
             Line(careItems.getValue(d.item), d.changedAt?.let { "${formatDateTime(it)} takıldı${d.site?.let { s -> ", ${careSites[s]}" }.orEmpty()}" } ?: "Değişimi kaydedince süresi izlenir",

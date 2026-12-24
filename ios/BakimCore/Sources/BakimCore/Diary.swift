@@ -20,6 +20,7 @@ public protocol Diary: Sendable {
     /// Yinelenebilir; aynı liste ikinci kez gönderilince bir şey değişmez.
     func savePumpEvents(_ events: PumpEvents) async throws
     func report(days: Int) async throws -> Report
+    func meals(days: Int) async throws -> MealOutcomes
     func saveTarget(_ target: Target) async throws
     /// Henüz girilmediyse nil.
     func doseSettings() async throws -> DoseSettings?
@@ -171,6 +172,12 @@ public final class DiaryClient: Diary {
 
     public func report(days: Int) async throws -> Report {
         let reply = try await send("GET", ["reports", String(days)])
+        guard reply.status == 200 else { throw failure(reply) }
+        return try decode(reply.body)
+    }
+
+    public func meals(days: Int) async throws -> MealOutcomes {
+        let reply = try await send("GET", ["meals", String(days)])
         guard reply.status == 200 else { throw failure(reply) }
         return try decode(reply.body)
     }

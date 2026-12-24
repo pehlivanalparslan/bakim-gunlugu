@@ -44,6 +44,8 @@ final class CareUITests: XCTestCase {
     func testBakimBolumuVeDegisimFormu() {
         waitFor("İnfüzyon seti değişim zamanı geçti")
         waitFor("En uzun süredir dinlenen: Kol sağ")
+        waitFor("Örnek veriler için bildirim kurulmaz")
+        XCTAssertFalse(app.buttons["Hatırlatmaları aç"].exists)
         screenshot("bakim")
         tap(app.buttons["Değişim kaydet"])
         waitFor("Kaç gün kullanılacak?")

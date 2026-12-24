@@ -10,7 +10,7 @@ import kotlinx.serialization.json.Json
 data class CareView(
     val now: String, val todos: List<Todo>, val devices: List<Device>, val sites: List<BodySite>, val nextSite: String? = null,
     val supplies: List<Supply>, val checkups: List<Checkup>, val ketone: Ketone? = null, val lowWatchUntil: String? = null,
-    val card: CardView, val records: List<CareRecord>,
+    val card: CardView, val records: List<CareRecord>, val reminders: List<Reminder> = emptyList(),
 )
 
 @Serializable data class Todo(val level: String, val text: String)

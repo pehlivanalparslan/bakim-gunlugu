@@ -178,6 +178,30 @@ final class DiaryUITests: XCTestCase {
         removeConnection()
     }
 
+    /// Set değişimi kaydedilince üç gün sonrası için bir bildirim kurulur; kapatınca kalkar.
+    func testHatirlatmalarKurulur() throws {
+        try connect()
+        app.buttons["Bakım"].tap()
+        tap(app.buttons["Hatırlatmaları aç"])
+        // İzin penceresi iOS'undur; telefonun dilinde yazar.
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = system.alerts.buttons.matching(NSPredicate(format: "label IN %@", ["Allow", "İzin Ver"])).firstMatch
+        if allow.waitForExistence(timeout: 30) { allow.tap() }
+        waitFor("kurulu hatırlatma: 0")
+        tap(app.buttons["Değişim kaydet"])
+        waitFor("Kaç gün kullanılacak?")
+        write("3", in: app.textFields["Kaç gün kullanılacak?"])
+        app.buttons["Kaydet"].tap()
+        waitFor("kurulu hatırlatma: 1")
+        waitFor("İnfüzyon seti değişim zamanı")
+        for _ in 0..<20 where !app.buttons["Hatırlatmaları kapat"].isHittable { app.swipeDown() }
+        screenshot("hatirlatmalar")
+        app.buttons["Hatırlatmaları kapat"].tap()
+        waitFor("Hatırlatmaları aç")
+        app.buttons["Günlük"].tap()
+        disconnect()
+    }
+
     func testInsulinEklemeDuzeltmeVeSilme() throws {
         try connect()
         app.buttons["Kayıt ekle"].tap()

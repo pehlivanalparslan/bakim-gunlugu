@@ -94,6 +94,43 @@ export async function fetchReport(days: number, signal?: AbortSignal): Promise<R
   return response.json();
 }
 
+/** Hesaplanamayan alan yoktur; nedeni notes içindedir. */
+export interface MealOutcome {
+  id: string;
+  at: string;
+  name?: string;
+  carbsG?: number;
+  state: 'measured' | 'ongoing' | 'mixed' | 'insufficient';
+  startMgDl?: number;
+  /** minutesBefore eksiyse bolus öğünden sonradır. */
+  bolus?: { units: number; minutesBefore: number };
+  peakMgDl?: number;
+  peakMinute?: number;
+  riseMgDl?: number;
+  lowestMgDl?: number;
+  lowestMinute?: number;
+  notes: string[];
+  points: { minute: number; mgDl: number }[];
+  same?: { meals: number; medianRiseMgDl: number };
+}
+export interface MealGroup { meals: number; medianRiseMgDl: number; lows: number }
+export interface MealOutcomes {
+  days: number;
+  from: string;
+  to: string;
+  now: string;
+  target: Target;
+  timing: { text: string; note: string; early?: MealGroup; late?: MealGroup };
+  meals: MealOutcome[];
+}
+
+export async function fetchMeals(days: number, signal?: AbortSignal): Promise<MealOutcomes> {
+  const response = await fetch(`/api/v1/meals/${days}`, { signal });
+  if (response.status === 401) throw new SignedOut();
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+}
+
 /** Kişinin kendi girdiği doz hesabı değerleri; varsayılan yoktur. */
 export interface DoseSettings {
   periods: { from: string; gramsPerUnit: number; mgDlPerUnit: number }[];

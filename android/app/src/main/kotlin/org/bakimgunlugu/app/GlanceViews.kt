@@ -97,10 +97,10 @@ internal fun notify(context: Context, glance: Glance, person: String?) =
     post(context, if (glance == Glance.NeedsApp) SIGN_IN_ID else NOTIFICATION_ID, liveNotification(context, glance, person))
 
 /** İzin yoksa göndermez. */
-internal fun post(context: Context, id: Int, notification: Notification) {
+internal fun post(context: Context, id: Int, notification: Notification, tag: String? = null) {
     val allowed = Build.VERSION.SDK_INT < 33 ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-    if (allowed) NotificationManagerCompat.from(context).notify(id, notification)
+    if (allowed) NotificationManagerCompat.from(context).notify(tag, id, notification)
 }
 
 /** Ana ekran bileşeni; destekleyen telefonlarda kilit ekranına da eklenir. */
