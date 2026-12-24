@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: database
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: database}
+  template:
+    metadata:
+      labels: {app: database}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          env:
+            - {name: POSTGRES_DB, value: gunluk}
+            - {name: POSTGRES_USER, value: gunluk}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: gunluk, key: DATABASE_PASSWORD}}
+          ports: [{name: postgres, containerPort: 5432}]
+          readinessProbe:
+            exec: {command: [pg_isready, -U, gunluk]}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: database
+spec:
+  selector: {app: database}
+  ports: [{port: 5432, targetPort: postgres}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: database
+spec:
+  podSelector:
+    matchLabels: {app: database}
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app: gunluk}
+      ports: [{port: postgres}]

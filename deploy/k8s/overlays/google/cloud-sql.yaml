@@ -1,0 +1,25 @@
+# Veritabanına yalnız bu vekil üzerinden, IAM yetkisiyle ve şifreli bağlanılır; DATABASE_URL 127.0.0.1:5432 adresini gösterir.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: any
+spec:
+  template:
+    spec:
+      automountServiceAccountToken: true
+      initContainers:
+        - name: cloud-sql-proxy
+          image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2
+          restartPolicy: Always
+          args: [--structured-logs, --health-check, --http-address=0.0.0.0, --private-ip, "PROJE:BOLGE:ORNEK"]
+          startupProbe:
+            httpGet: {path: /startup, port: 9090}
+            periodSeconds: 1
+            failureThreshold: 60
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}

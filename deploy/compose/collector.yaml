@@ -1,0 +1,47 @@
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+  # Sunucunun JSON günlük satırları. Kubernetes ve Cloud Run'da bunu ortamın kendisi toplar.
+  file_log:
+    include: [/logs/*.json]
+    start_at: beginning
+    include_file_name: false
+    operators:
+      - type: json_parser
+        timestamp:
+          parse_from: attributes["@timestamp"]
+          layout_type: gotime
+          layout: 2006-01-02T15:04:05.999999999Z07:00
+        severity:
+          parse_from: attributes.log.level
+      - type: trace_parser
+        if: attributes.traceId != nil
+        trace_id:
+          parse_from: attributes.traceId
+        span_id:
+          parse_from: attributes.spanId
+      - type: move
+        if: attributes.service != nil
+        from: attributes.service.name
+        to: resource["service.name"]
+      - type: move
+        from: attributes.message
+        to: body
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 200
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+exporters:
+  otlp_http:
+    endpoint: http://grafana:4318
+service:
+  extensions: [health_check]
+  pipelines:
+    traces: {receivers: [otlp], processors: [memory_limiter], exporters: [otlp_http]}
+    metrics: {receivers: [otlp], processors: [memory_limiter], exporters: [otlp_http]}
+    logs: {receivers: [file_log], processors: [memory_limiter], exporters: [otlp_http]}
