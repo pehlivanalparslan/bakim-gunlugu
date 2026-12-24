@@ -280,7 +280,7 @@ cd community-spring && mvn spring-boot:run -Dspring-boot.run.arguments="--meetin
 ## Diller
 
 Uygulamanın dili varsayılan olarak Türkçedir; ikinci dil İngilizcedir. Dil uygulamada seçilir, cihazın dilinden alınmaz.
-Seçim Ayarlar penceresindedir; Topluluk sayfasında giriş ekranında ve Hesabım bölümündedir. İngilizce çeviriyi bir sağlık uzmanı kontrol etmedi; ekranda da yazar.
+Seçim Ayarlar penceresindedir. İngilizce çeviriyi bir sağlık uzmanı kontrol etmedi; ekranda da yazar.
 
 - **Metin yazmak:** Dört parçada da `tr("Kaydet")`, değişkenle `tr("{0} dakika önce", n)`. Türkçe metin anahtardır; çevirisi
   `contract/i18n/en.json` içindedir (alfabetik sıralı). Tekil ve çoğul: `"{0} {0|reading|readings}"`. Cümleyi parçalardan birleştirmeyin.
@@ -305,7 +305,7 @@ Mikrofon düğmesi web, Android ve iPhone'da aynı Türkçe cümleleri anlar: ek
   tanımayı desteklemiyorsa mikrofon kapalıdır. Her durumda aynı komut yazılarak da verilebilir. Ücretli ya da dış servis kullanılmaz.
 - **Kurallar:** Üç uygulama da `contract/voice-cases.json` içindeki örnekleri aynı biçimde anlamak zorundadır; yeni bir cümleyi önce oraya
   ekleyin. Şimdilik yalnız Türkçedir.
-- **Erişilebilirlik ayarları:** Yazı boyutu, yüksek karşıtlık, büyük düğmeler ve yanıtları sesli okuma. Ayarlar cihazda saklanır.
+- **Erişilebilirlik ayarları:** Yazı boyutu, yüksek karşıtlık, büyük düğmeler ve yanıtları sesli okuma. Ayarlar cihazda saklanır; topluluk sayfasında ayrıca seçilir.
 
 ## Web
 

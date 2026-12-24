@@ -11,7 +11,7 @@ import { may, MeContext, useMay, type Me } from './me';
 import { News } from './News';
 import { NowDialog } from './Now';
 import { ReportView } from './Report';
-import { Settings } from './Settings';
+import { Settings, SettingsButton } from './Settings';
 import { Sharing } from './Sharing';
 import { SignIn } from './SignIn';
 import { Tasks } from './Tasks';
@@ -54,16 +54,6 @@ export function App() {
       )}
       {session && session !== 'error' && <SignIn accountExists={session.accountExists} onSignedIn={check} />}
     </main>
-  );
-}
-
-function SettingsButton() {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button className="with-icon" onClick={() => setOpen(true)}><Icon name="settings" />{tr('Ayarlar')}</button>
-      {open && <Settings onClose={() => setOpen(false)} />}
-    </>
   );
 }
 

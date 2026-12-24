@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Sheet } from './careParts';
+import { Icon } from './Icon';
 import { tr } from './i18n';
 import { LanguageSetting } from './LanguageSetting';
 import { setPrefs, TEXT_SIZES, usePrefs, type Prefs } from './prefs';
@@ -14,6 +15,16 @@ export function Settings({ onClose }: { onClose: () => void }) {
       <LanguageSetting />
       <Accessibility />
     </Sheet>
+  );
+}
+
+export function SettingsButton() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="with-icon" onClick={() => setOpen(true)}><Icon name="settings" />{tr('Ayarlar')}</button>
+      {open && <Settings onClose={() => setOpen(false)} />}
+    </>
   );
 }
 
