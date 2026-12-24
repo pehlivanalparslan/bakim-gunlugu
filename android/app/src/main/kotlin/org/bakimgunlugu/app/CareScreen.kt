@@ -58,6 +58,9 @@ import org.bakimgunlugu.core.CareView
 import org.bakimgunlugu.core.CheckDraft
 import org.bakimgunlugu.core.Contact
 import org.bakimgunlugu.core.careItems
+import org.bakimgunlugu.core.carePlaces
+import org.bakimgunlugu.core.contactRoles
+import org.bakimgunlugu.core.turkeyDay
 import org.bakimgunlugu.core.careSites
 import org.bakimgunlugu.core.careTests
 import org.bakimgunlugu.core.checkupStatus
@@ -89,15 +92,26 @@ fun CareScreen(model: CareViewModel, health: HealthViewModel) {
         val draft = model.draft
         val card = model.card
         val check = model.check
+        val move = model.move
+        val offline = model.offline
+        val context = LocalContext.current
+        // Günlüğe ulaşılamazken kartın telefondaki kopyası sunulur.
+        val hasCard = remember(signedOut, model.failure, view) { (signedOut || model.failure != null) && OfflineCards.load(context, model.clockNow()) != null }
         when {
-            signedOut -> DiarySignIn(model.day, body)
+            offline != null -> OfflineCardPage(offline, model.clockNow(), body, model::closeOffline)
+            signedOut -> Column(body) {
+                if (hasCard) Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) { MainButton("Acil durum kartını aç") { model.openOffline(context) } }
+                DiarySignIn(model.day, Modifier.weight(1f))
+            }
             view != null && draft != null -> RecordForm(model, view, draft, body)
             card != null -> CardForm(model, card, body)
             check != null -> CheckForm(model, check, body)
+            move != null -> MoveForm(model, move, body)
             health.formOpen -> HealthPage(health, body)
             else -> Column(body.verticalScroll(rememberScrollState())) {
                 TopBar("Bakım")
                 Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 24.dp), gap) {
+                    if (hasCard) MainButton("Acil durum kartını aç") { model.openOffline(context) }
                     model.failure?.let {
                         Notice {
                             NoticeText("Veri alınamadı.${view?.let { v -> " Aşağıdakiler ${formatDateTime(v.now)} durumudur." }.orEmpty()}", strong = true)
@@ -187,8 +201,13 @@ private fun Sections(model: CareViewModel, health: HealthViewModel, view: CareVi
         if (view.supplies.isEmpty()) Small("Sensör, set, glukagon ve diğer malzemeleri ekleyin; azalınca burada uyarı çıkar.")
         Lines(view.supplies.map { s ->
             val record = view.records.firstOrNull { it.id == s.recordId && it.editable == true }
-            Line(s.name, listOfNotNull(s.daysLeft?.let { "Yaklaşık $it gün yeter" }, s.expires?.let { "Son kullanma ${day(it)}" }).joinToString("\n").ifEmpty { null },
+            Line(s.name, listOfNotNull(carePlaces[s.place ?: "home"], s.daysLeft?.let { "Yaklaşık $it gün yeter" }, s.expires?.let { "Son kullanma ${day(it)}" }).joinToString("\n").ifEmpty { null },
                 "${s.remaining} adet", supplyStatus[s.status], true, record?.let { { model.edit(it) } })
+        })
+        if (view.stocks.isNotEmpty()) Text("Hepsi ne zaman biter?", style = Type.bodyStrong)
+        Lines(view.stocks.map { s ->
+            val until = s.finishTo
+            Line(s.name, s.finishFrom?.let { from -> until?.let { "Son 90 gündeki değişimlerinize göre ${day(from)} – ${day(it)} arası" } } ?: s.note, "Toplam ${s.remaining}")
         })
     }
 
@@ -220,29 +239,35 @@ private fun Sections(model: CareViewModel, health: HealthViewModel, view: CareVi
         })
         Small("Böbrek, göz, sinir ve kan yağı kontrollerinin ne zaman başlayacağı yaşa ve tanı süresine göre değişir. Aralığı kayıtta değiştirebilirsiniz.")
     }
+    TripsSection(model, view)
+    NotesSection(model, view)
+    SleepSection(model, view)
     HealthSections(health)
     EmergencyCard(model, view)
 }
 
 @Composable
 private fun EmergencyCard(model: CareViewModel, view: CareView) = Section("Acil durum kartı", "Düzenle", model::editCard) {
-    val card = view.card.card
-    Text("${card?.name ?: "Adı yazılmadı"}, Tip 1 diyabetli.", style = Type.bodyStrong)
-    listOf("Kilo" to card?.weightKg?.let { "${formatNumber(it)} kg" }, "Cihazlar" to card?.devices, "Glukagon" to card?.glucagon, "Not" to card?.notes)
-        .forEach { (label, value) -> value?.let { Text("$label: $it") } }
-    view.card.sections.forEach { section ->
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(section.title, style = Type.bodyStrong)
-            section.steps.forEachIndexed { index, step -> Text("${index + 1}. $step") }
-        }
+    CardContent(view.card, view.card.status)
+    val address = model.address
+    if (address == null) {
+        Small("Örnek kart telefonda saklanmaz. Kişisel günlükte kartı internetsiz de açabilirsiniz.")
+        return@Section
     }
-    card?.contacts?.forEach { Call(it.name, it.phone) }
-    Call("Acil çağrı", "112")
+    val context = LocalContext.current
+    var kept by remember { mutableStateOf(OfflineCards.isOn(context)) }
+    if (kept) {
+        Small("Bu telefonda internetsiz de açılır." + view.card.offlineUntil?.let { " Yenilenmezse kopya ${formatDateTime(it)} saatinde silinir." }.orEmpty())
+        SecondButton("İnternetsiz kopyayı sil") { OfflineCards.turnOff(context); kept = false }
+    } else {
+        Small("Kartı internet olmadan ve giriş yapmadan açabilmek için telefonda şifreli bir kopya saklayabilirsiniz. Kilidi açık telefonu eline alan herkes kartı görebilir. Belge ve notlar kopyaya girmez.")
+        SecondButton("İnternetsiz de açılsın") { OfflineCards.turnOn(context, address, view); kept = OfflineCards.isOn(context) }
+    }
 }
 
 /** Numarayı telefonun arama ekranında açar; kendiliğinden aramaz. */
 @Composable
-private fun Call(name: String, phone: String) {
+internal fun Call(name: String, phone: String) {
     val context = LocalContext.current
     Row(
         Modifier.fillMaxWidth().clip(ControlShape).clickable(role = Role.Button) {
@@ -291,6 +316,11 @@ private fun RecordForm(model: CareViewModel, view: CareView, draft: CareDraft, m
                 }
                 Field("Kaç gün kullanılacak?", draft.days, enabled, KeyboardType.Number) { set(draft.copy(days = it)) }
                 Small("Cihazın kılavuzundaki süreyi yazın; model değişirse süre de değişir.")
+                if (view.supplies.any { it.item == draft.item }) {
+                    Text("Parça nereden alındı?", style = Type.label)
+                    Choice(carePlaces.keys.toList(), draft.place, { carePlaces.getValue(it!!) }, track = false, enabled = enabled, perRow = 2) { set(draft.copy(place = it.takeIf { place -> place != draft.place })) }
+                    Small("Seçmezseniz önce evdekinden düşer.")
+                }
             }
             CareKind.KETONE -> {
                 Field("Kandaki keton (mmol/L)", draft.ketone, enabled, KeyboardType.Decimal) { set(draft.copy(ketone = it)) }
@@ -310,14 +340,32 @@ private fun RecordForm(model: CareViewModel, view: CareView, draft: CareDraft, m
                 Field("Malzemenin adı", draft.name, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { set(draft.copy(name = it.take(100))) }
                 Text("Hangi parçanın stoğu?", style = Type.label)
                 Choice(careItems.keys.toList() + null, draft.item, { careItems[it] ?: "Diğer" }, track = false, enabled = enabled, perRow = 2) { set(draft.withItem(it, view)) }
-                Small(if (draft.item == null) "Diğer malzemeler elle sayılır." else "Bundan sonra kaydettiğiniz her değişim stoktan bir adet düşer.")
+                Small(if (draft.item == null) "Diğer malzemeler elle sayılır." else "Bundan sonra kaydettiğiniz her değişim tek bir kutudan bir adet düşer. Ev, okul ve çantadakini ayrı ayrı ekleyin; aynı kutuyu iki yere yazmayın.")
+                Text("Nerede duruyor?", style = Type.label)
+                Choice(carePlaces.keys.toList(), draft.place, { carePlaces.getValue(it!!) }, track = false, enabled = enabled, perRow = 2) { set(draft.copy(place = it)) }
                 Field("Şu an kaç adet var?", draft.count, enabled, KeyboardType.Number) { set(draft.copy(count = it)) }
                 PickField("Son kullanma tarihi", draft.expires?.let(::day) ?: "Yazılmadı", enabled, Modifier.fillMaxWidth()) {
                     pickDate(context, draft.expires ?: draft.date) { set(draft.copy(expires = it)) }
                 }
+                if (draft.editing) SecondButton("Başka yere taşı", enabled, model::openMove)
+            }
+            CareKind.SLEEP -> PickField("Uyanma saati", draft.until ?: "Saat seçin", enabled, Modifier.fillMaxWidth()) {
+                pickTime(context, draft.until ?: "07:00") { set(draft.copy(until = it)) }
+            }
+            CareKind.NOTE, CareKind.QUESTION -> {
+                val note = draft.kind == CareKind.NOTE
+                Field(if (note) "Bugün beni zorlayan neydi?" else "Ne sormak istiyorsunuz?", draft.text, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { set(draft.copy(text = it.take(500))) }
+                Tick("Randevu özetine ekle", draft.share, enabled) { set(draft.copy(share = it)) }
+                Small((if (note) "Seçmezseniz not özete girmez." else "Özete en çok 3 soru girer.") + " Uygulama hiçbir yere göndermez.")
+            }
+            CareKind.TRIP -> {
+                Field("Seyahatin adı", draft.name, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { set(draft.copy(name = it.take(100))) }
+                PickField("Gidiş", draft.startsOn?.let(::day) ?: "Gün seçin", enabled, Modifier.fillMaxWidth()) { pickDate(context, draft.startsOn ?: draft.date) { set(draft.copy(startsOn = it)) } }
+                PickField("Dönüş", draft.endsOn?.let(::day) ?: "Gün seçin", enabled, Modifier.fillMaxWidth()) { pickDate(context, draft.endsOn ?: draft.startsOn ?: draft.date) { set(draft.copy(endsOn = it)) } }
             }
         }
-        if (draft.kind != CareKind.SUPPLY) WhenFields(draft.date, draft.time, enabled, { set(draft.copy(date = it)) }) { set(draft.copy(time = it)) }
+        if (draft.kind == CareKind.SLEEP) Small("Aşağıya uyuduğunuz günü ve saati yazın.")
+        if (draft.kind != CareKind.SUPPLY && draft.kind != CareKind.TRIP) WhenFields(draft.date, draft.time, enabled, { set(draft.copy(date = it)) }) { set(draft.copy(time = it)) }
         if (draft.editing) SecondButton("Kaydı sil", enabled) { asking = true }
     }
     if (asking) AlertDialog(
@@ -345,12 +393,20 @@ private fun CardForm(model: CareViewModel, card: CardDraft, modifier: Modifier) 
         Small("Düşük şekerde verilecek şeker miktarı buna göre yazılır. Kilo değişince güncelleyin.")
         text("Üzerindeki cihazlar", card.devices) { model.change(card.copy(devices = it)) }
         text("Glukagon nerede, ne kadar?", card.glucagon) { model.change(card.copy(glucagon = it)) }
+        text("Malzeme nerede?", card.supplies) { model.change(card.copy(supplies = it)) }
         card.contacts.forEachIndexed { index, contact ->
             fun put(next: Contact) = model.change(card.copy(contacts = card.contacts.toMutableList().also { it[index] = next }))
             text("${index + 1}. aranacak kişi", contact.name) { put(contact.copy(name = it.take(100))) }
             Field("${index + 1}. kişinin telefonu", contact.phone, enabled, KeyboardType.Phone) { put(contact.copy(phone = it.take(25))) }
+            if (contact.name.isNotBlank()) Choice(contactRoles.keys.toList(), contact.role, { contactRoles.getValue(it!!) }, track = false, enabled = enabled) { put(contact.copy(role = it.takeIf { role -> role != contact.role })) }
         }
         text("Not", card.notes) { model.change(card.copy(notes = it)) }
+        Small("Kartı okul da görür. Engellilik raporu, sigorta ve aile notları karta kendiliğinden eklenmez; buraya da yazmayın.")
+        text("Klinik planını kim onayladı?", card.approvedBy) { model.change(card.copy(approvedBy = it.take(100))) }
+        val context = LocalContext.current
+        val today = turkeyDay(model.clockNow())
+        PickField("Planın onay tarihi", card.approvedOn?.let(::day) ?: "Yazılmadı", enabled, Modifier.fillMaxWidth()) { pickDate(context, card.approvedOn ?: today) { model.change(card.copy(approvedOn = it)) } }
+        PickField("Planın geçerlilik sonu", card.validUntil?.let(::day) ?: "Yazılmadı", enabled, Modifier.fillMaxWidth()) { pickDate(context, card.validUntil ?: today) { model.change(card.copy(validUntil = it)) } }
     }
 }
 

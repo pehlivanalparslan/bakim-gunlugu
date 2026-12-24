@@ -46,6 +46,11 @@ interface Diary : HealthDiary {
     fun deleteCare(id: String)
     fun saveCard(card: CareCard)
     fun checkExercise(check: ExerciseCheck): CareAdvice
+    /** Aynı [SupplyMove.newId] ile yinelenen istek ikinci kez taşımaz. */
+    fun moveSupply(id: String, move: SupplyMove)
+    fun sleep(days: Int): SleepReport
+    fun saveSleepHours(hours: SleepHours)
+    fun visit(days: Int): VisitSummary
 }
 
 enum class DiaryProblem { SIGNED_OUT, WRONG_PASSWORD, OTHER }
@@ -140,6 +145,23 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null)
 
     override fun checkExercise(check: ExerciseCheck): CareAdvice {
         val reply = send("POST", "care/exercise-check", json.encodeToString(ExerciseCheck.serializer(), check), OFFLINE)
+        if (reply.status != 200) fail(reply, UNEXPECTED)
+        return decode(reply.body)
+    }
+
+    override fun moveSupply(id: String, move: SupplyMove) {
+        val unsure = "Taşındığı doğrulanamadı. Yeniden Taşı'ya basın; adet iki kez taşınmaz."
+        val reply = send("POST", "care/supplies/${pathPart(id)}/move", json.encodeToString(SupplyMove.serializer(), move), unsure)
+        if (reply.status != 204) fail(reply, unsure, "Taşınmadı: ")
+    }
+
+    override fun sleep(days: Int): SleepReport = newer("sleep-report/$days")
+    override fun visit(days: Int): VisitSummary = newer("visit-summary/$days")
+    override fun saveSleepHours(hours: SleepHours) = put("sleep-hours", json.encodeToString(SleepHours.serializer(), hours))
+
+    private inline fun <reified T> newer(path: String): T {
+        val reply = send("GET", path, null, OFFLINE)
+        if (reply.status == 404) throw DiaryException(DiaryProblem.OTHER, "Bilgisayardaki sunucu eski sürüm; bu rapor için güncelleyin.")
         if (reply.status != 200) fail(reply, UNEXPECTED)
         return decode(reply.body)
     }

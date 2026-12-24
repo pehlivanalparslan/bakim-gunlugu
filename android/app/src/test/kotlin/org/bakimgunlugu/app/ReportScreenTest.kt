@@ -79,6 +79,8 @@ class ReportScreenTest {
             mealPeriods += days
             return outcomes.copy(days = days)
         }
+        override fun sleep(days: Int) = Json.decodeFromString(org.bakimgunlugu.core.SleepReport.serializer(), File("../../contract/expected/sleep-report-7.json").readText())
+        override fun visit(days: Int) = Json.decodeFromString(org.bakimgunlugu.core.VisitSummary.serializer(), File("../../contract/expected/visit-summary-14.json").readText())
         override fun saveTarget(target: Target) { targets += target }
         override fun saveGlucose(upload: GlucoseUpload) {
             problem?.let { throw it }
@@ -151,6 +153,19 @@ class ReportScreenTest {
         click("Rapor")
         shows("%88")
         capture("rapor-buyuk-yazi.png")
+    }
+
+    @Test fun `uyku raporu ve randevu özeti`() {
+        start()
+        click("Rapor")
+        click("Uyku")
+        shows("Hedefte %100, altında %0, üstünde %0")
+        shows("Uykusu bilinmeyen 6 gün")
+        capture("rapor-uyku.png")
+        click("Randevu")
+        shows("1. Yüzme günlerinde bazalı azaltalım mı?")
+        shows("Veri boşlukları")
+        capture("rapor-randevu.png")
     }
 
     private fun meals(name: String) {

@@ -77,6 +77,16 @@ class RemindersTest {
         assertEquals(listOf(eye), reminders.load()!!.reminders)
     }
 
+    @Test fun `ayrıntısı gizlenen bildirim yalnız bakım zamanını yazar`() {
+        Reminders.setOn(app, true)
+        Reminders.setHidden(app, true)
+        Reminders.update(app, HOME, view(set), now)
+        Reminders.show(app, now.plusSeconds(4000))
+        val extras = app.getSystemService(NotificationManager::class.java).activeNotifications.single().notification.extras
+        assertEquals("Bakım zamanı", extras.getString("android.title"))
+        assertTrue("set" !in extras.keySet().joinToString { extras.get(it).toString() }.lowercase())
+    }
+
     @Test fun `iş yapılınca bildirim kalkar ve yeni zaman kurulur`() {
         Reminders.setOn(app, true)
         Reminders.update(app, HOME, view(set), now)

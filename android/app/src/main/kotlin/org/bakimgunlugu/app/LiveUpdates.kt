@@ -35,6 +35,7 @@ import org.bakimgunlugu.core.GlucoseSource
 import org.bakimgunlugu.core.SavedSource
 import org.bakimgunlugu.core.SourceException
 import org.bakimgunlugu.core.SourceLogin
+import org.bakimgunlugu.core.inOrder
 import org.bakimgunlugu.core.nextBackgroundPoll
 
 // Uygulama kapalıyken yenileme: ön plan hizmeti süreci yaşatır, çalar saat (AlarmManager) telefonu bir sonraki
@@ -131,6 +132,7 @@ class BootReceiver : BroadcastReceiver() {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         LiveUpdates.sync(context)
         Reminders.show(context)
+        AlertCheck.remind(context)
     }
 }
 
@@ -222,11 +224,11 @@ class LiveService : Service() {
             recent = emptyList()
         }
         try {
-            val readings = withContext(LiveUpdates.io) { current.readings(60) }
+            val readings = inOrder(withContext(LiveUpdates.io) { current.readings(60) })
             val latest = readings.lastOrNull()
             failures = 0
             if (latest != null) recent = readings
-            if (latest != null && latest.time >= (saved.last?.time ?: Instant.MIN)) store.update(login) { it.copy(last = latest) }
+            if (latest != null) store.update(login) { it.received(latest, Instant.now()) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

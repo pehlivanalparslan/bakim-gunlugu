@@ -33,7 +33,7 @@ import org.bakimgunlugu.core.SavedReminders
 import org.bakimgunlugu.core.formatDateTime
 
 internal const val REMINDER_ID = 5
-private const val CHANNEL = "reminders"
+internal const val REMINDER_CHANNEL = "reminders"
 
 /** Bakım işlerinin bildirimleri. Zamanları sunucu hesaplar; telefon saklar ve sıradaki için çalar saat kurar. */
 object Reminders {
@@ -49,6 +49,10 @@ object Reminders {
         settings(context).edit { putBoolean("on", on) }
         if (!on) clear(context)
     }
+
+    /** Bildirimde ne olduğu yazmaz; yalnız bakım zamanı olduğu yazar. */
+    fun isHidden(context: Context) = settings(context).getBoolean("hidden", false)
+    fun setHidden(context: Context, hidden: Boolean) = settings(context).edit { putBoolean("hidden", hidden) }
 
     /** Bağlı günlüğün son durumu telefona alınır. Bağlantı yoksa ([address] null) eski günlüğün hatırlatmaları silinir. */
     fun update(context: Context, address: String?, view: CareView?, now: Instant = Instant.now()) {
@@ -72,9 +76,12 @@ object Reminders {
         val (due, rest) = openStore(context).load()?.due(now) ?: return
         if (due.isNotEmpty()) {
             createChannel(context)
+            val hidden = isHidden(context)
             due.forEach {
-                post(context, REMINDER_ID, NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_drop)
-                    .setContentTitle(it.title).setContentText(it.text).setStyle(NotificationCompat.BigTextStyle().bigText(it.text))
+                val title = if (hidden) "Bakım zamanı" else it.title
+                val text = if (hidden) "Ayrıntı için uygulamayı açın." else it.text
+                post(context, REMINDER_ID, NotificationCompat.Builder(context, REMINDER_CHANNEL).setSmallIcon(R.drawable.ic_drop)
+                    .setContentTitle(title).setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
                     .setCategory(NotificationCompat.CATEGORY_REMINDER).setAutoCancel(true).setContentIntent(openApp(context)).build(), tag = it.id)
             }
             runCatching { openStore(context).save(rest) }
@@ -96,8 +103,8 @@ object Reminders {
         context, 0, Intent(context, ReminderReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    private fun createChannel(context: Context) = NotificationManagerCompat.from(context).createNotificationChannel(
-        NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT).setName("Bakım hatırlatmaları")
+    internal fun createChannel(context: Context) = NotificationManagerCompat.from(context).createNotificationChannel(
+        NotificationChannelCompat.Builder(REMINDER_CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT).setName("Bakım hatırlatmaları")
             .setDescription("Set, sensör, keton, malzeme ve kontrol zamanı gelince gösterilir.").build(),
     )
 }
@@ -111,6 +118,7 @@ class ReminderReceiver : BroadcastReceiver() {
 internal fun RemindersCard(address: String?, view: CareView) {
     val context = LocalContext.current
     var on by remember { mutableStateOf(Reminders.isOn(context)) }
+    var hidden by remember { mutableStateOf(Reminders.isHidden(context)) }
     var allowed by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
     LifecycleResumeEffect(Unit) {
         allowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
@@ -136,6 +144,7 @@ internal fun RemindersCard(address: String?, view: CareView) {
                         TextButton({ openNotificationSettings(context) }, contentPadding = PaddingValues()) { Text("İzin ver", color = Tint.noticeText) }
                     }
                     Small("Açık. Başka cihazda yapılan değişiklik, bu telefonda uygulama açılınca hatırlatmalara yansır.")
+                    Tick("Bildirimde ayrıntıyı gizle, yalnız \"Bakım zamanı\" yaz", hidden, true) { hidden = it; Reminders.setHidden(context, it) }
                     SecondButton("Hatırlatmaları kapat") { turn(false) }
                 }
                 else -> SecondButton("Hatırlatmaları aç") {

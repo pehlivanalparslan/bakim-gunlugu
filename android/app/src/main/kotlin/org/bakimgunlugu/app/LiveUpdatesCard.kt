@@ -97,4 +97,5 @@ internal fun LiveUpdatesCards() {
         }
     }
     AlertsCard(access.alerts, access.notifications, { openNotificationSettings(context) }) { on -> if (on) askThen(::turnAlerts) else turnAlerts(false) }
+    if (access.alerts) AlertCheckCard()
 }

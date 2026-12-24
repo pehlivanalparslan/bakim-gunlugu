@@ -67,6 +67,14 @@ internal fun MealsContent(outcomes: MealOutcomes, personal: Boolean) {
             Small(timing.note)
         }
     }
+    if (outcomes.similar.isNotEmpty()) Panel {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Heading("Benzer öğünler", style = Type.section)
+            Small("Aynı adla kaydettiğiniz öğünler. Karşılaştırmak istediklerinize aynı adı verin.")
+            Lines(outcomes.similar.map { Line(it.name, it.text, it.rise, it.range) })
+            Small("Fark tek başına öğünden kaynaklanmayabilir; porsiyon, bolus zamanı, egzersiz ve hastalık da değiştirir.")
+        }
+    }
     if (outcomes.meals.isEmpty()) {
         Small("Bu dönemde öğün kaydı yok. Öğünleri + düğmesiyle ekleyebilirsiniz.", Modifier.padding(horizontal = 8.dp))
         return

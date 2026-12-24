@@ -65,7 +65,6 @@ import org.bakimgunlugu.core.Band
 import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.ENOUGH_COVERAGE
 import org.bakimgunlugu.core.HourBand
-import org.bakimgunlugu.core.MealOutcomes
 import org.bakimgunlugu.core.Report
 import org.bakimgunlugu.core.ReportDay
 import org.bakimgunlugu.core.Target
@@ -77,21 +76,32 @@ import org.bakimgunlugu.core.hourText
 import org.bakimgunlugu.core.perDay
 import org.bakimgunlugu.core.reportPeriods
 
-private data class Loaded(val meals: Boolean, val days: Int, val report: Report? = null, val outcomes: MealOutcomes? = null, val error: String? = null)
+private enum class Section(val label: String) { GLUCOSE("Şeker"), MEALS("Öğünler"), SLEEP("Uyku"), VISIT("Randevu") }
+
+private class Loaded(val section: Section, val days: Int, val error: String? = null, val show: (@Composable (reload: () -> Unit) -> Unit)? = null)
+
+private suspend fun DayViewModel.read(section: Section, days: Int): Loaded {
+    return when (section) {
+        Section.GLUCOSE -> request { it.report(days) }.let { Loaded(section, days) { reload -> Content(it, this, reload) } }
+        Section.MEALS -> request { it.meals(days) }.let { Loaded(section, days) { _ -> MealsContent(it, personal) } }
+        Section.SLEEP -> request { it.sleep(days) }.let { Loaded(section, days) { reload -> SleepContent(it, this, reload) } }
+        Section.VISIT -> request { it.visit(days) }.let { Loaded(section, days) { _ -> VisitContent(it, personal) } }
+    }
+}
 
 @Composable
 fun ReportScreen(model: DayViewModel) {
-    var meals by rememberSaveable { mutableStateOf(false) }
+    var section by rememberSaveable { mutableStateOf(Section.GLUCOSE) }
     var days by rememberSaveable { mutableIntStateOf(14) }
     var attempt by remember { mutableIntStateOf(0) }
     var loaded by remember { mutableStateOf<Loaded?>(null) }
     val signedOut = model.state is DayState.SignedOut
-    LaunchedEffect(meals, days, attempt, model.login?.address, signedOut) {
+    LaunchedEffect(section, days, attempt, model.login?.address, signedOut) {
         if (signedOut) return@LaunchedEffect
         loaded = try {
-            if (meals) Loaded(true, days, outcomes = model.request { it.meals(days) }) else Loaded(false, days, model.request { it.report(days) })
+            model.read(section, days)
         } catch (e: DiaryException) {
-            Loaded(meals, days, error = e.message)
+            Loaded(section, days, e.message)
         }
     }
     Scaffold { insets ->
@@ -103,20 +113,18 @@ fun ReportScreen(model: DayViewModel) {
         Column(body.verticalScroll(rememberScrollState())) {
             TopBar("Rapor")
             Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 24.dp), gap) {
-                Choice(listOf(false, true), meals, { if (it) "Öğünler" else "Şeker" }) { meals = it }
+                Choice(Section.entries, section, { it.label }) { section = it }
                 Choice(reportPeriods, reportPeriods.first { it.first == days }, { it.second }) { days = it.first }
                 // Başka dönemin sonucu yeni başlık altında görünmez.
-                val current = loaded?.takeIf { it.days == days && it.meals == meals }
-                val report = current?.report
-                val outcomes = current?.outcomes
+                val current = loaded?.takeIf { it.days == days && it.section == section }
+                val show = current?.show
                 when {
                     current == null -> Text("Yükleniyor…", Modifier.padding(8.dp), color = Tint.muted)
-                    outcomes != null -> MealsContent(outcomes, model.personal)
-                    report == null -> {
+                    show == null -> {
                         Problem("Rapor alınamadı. ${current.error}")
                         SecondButton("Yeniden dene") { loaded = null; attempt++ }
                     }
-                    else -> Content(report, model) { attempt++ }
+                    else -> show { attempt++ }
                 }
             }
         }

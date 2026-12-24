@@ -76,7 +76,18 @@ data class SavedSource(
     val historySent: Boolean = false,
     /** İnsülin kayıtları günlüğe bu ana kadar aktarıldı (epoch saniye). Uygulama uzun süre açılmazsa ara buradan tamamlanır. */
     val insulinSentTo: Long? = null,
-)
+    /** [last] ölçümünün telefona ulaştığı an (epoch milisaniye). */
+    val arrivedAt: Long? = null,
+) {
+    /** Aynı eski ölçüm yeniden indirilince ulaşma anı değişmez. */
+    fun received(reading: GlucoseReading?, now: Instant) = when {
+        reading == null -> this
+        reading.time.toEpochMilli() == last?.time?.toEpochMilli() -> copy(last = reading)
+        // Saat hatasıyla gelecekte görünen ölçüm, sonraki doğru ölçümleri engellemez.
+        last != null && reading.time < last.time && !last.isAhead(now) -> this
+        else -> copy(last = reading, arrivedAt = now.toEpochMilli())
+    }
+}
 
 interface GlucoseSource {
     /**
@@ -85,6 +96,9 @@ interface GlucoseSource {
      */
     fun readings(minutes: Int): List<GlucoseReading>
 }
+
+/** Eskiden yeniye; geç gelen araya girer, yinelenen bir kez sayılır. */
+fun inOrder(readings: List<GlucoseReading>) = readings.associateBy { it.time.toEpochMilli() }.values.sortedBy { it.time }
 
 class SourceException(val error: SourceError) : Exception(error.name)
 
@@ -146,8 +160,10 @@ data class GlucoseReading(@Serializable(InstantMillis::class) val time: Instant,
     /** 15 dakikadan eski ölçüm güncel sayılmaz. Gelecekteki saat, saat ayarının yanlış olduğunu gösterir. */
     fun isStale(now: Instant): Boolean {
         val age = Duration.between(time, now)
-        return age > Duration.ofMinutes(15) || age < Duration.ofMinutes(-5)
+        return age > Duration.ofMinutes(15) || isAhead(now)
     }
+
+    fun isAhead(now: Instant) = Duration.between(time, now) < Duration.ofMinutes(-5)
 }
 
 private object InstantMillis : KSerializer<Instant> {

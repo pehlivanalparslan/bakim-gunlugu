@@ -50,19 +50,24 @@ import org.bakimgunlugu.core.DiaryLogin
 class MainActivity : ComponentActivity() {
     /** Başka uygulamadan paylaşılan belgeler; form açılınca boşalır. */
     private var shared by mutableStateOf<List<Uri>>(emptyList())
+    /** Uygulama simgesindeki "Acil durum kartı" kısayolu; kart açılınca kapanır. */
+    private var card by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Ekran dönünce aynı paylaşım yeniden açılmasın.
-        if (savedInstanceState == null) shared = sharedDocuments(intent, packageName)
+        if (savedInstanceState == null) {
+            shared = sharedDocuments(intent, packageName)
+            card = intent.action == OPEN_CARD
+        }
         setContent {
             AppTheme {
                 val folder = applicationContext.noBackupFilesDir
                 MainScreen(
                     viewModel { LiveViewModel(LiveUpdates.openStore(applicationContext), onChange = { LiveUpdates.sync(applicationContext) }) },
                     viewModel { DayViewModel(CredentialStore(File(folder, "diary"), DiaryLogin.serializer())) },
-                    shared, { shared = emptyList() },
+                    shared, { shared = emptyList() }, card, { card = false },
                 )
             }
         }
@@ -71,6 +76,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         sharedDocuments(intent, packageName).let { if (it.isNotEmpty()) shared = it }
+        if (intent.action == OPEN_CARD) card = true
     }
 
     /** Telefon güncelleme veya zorla durdurma sonrasında arka plan işini durdurmuş olabilir. */
@@ -79,6 +85,8 @@ class MainActivity : ComponentActivity() {
         LiveUpdates.sync(applicationContext)
     }
 }
+
+private const val OPEN_CARD = "org.bakimgunlugu.app.CARD"
 
 private enum class Tab(val label: String, val icon: ImageVector) {
     LIVE("Canlı", Icons.live),
@@ -89,7 +97,7 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 
 /** Canlı sensör verisi ile günlük ayrı sekmelerdedir; birbirine karışmaz. */
 @Composable
-fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emptyList(), onSharedTaken: () -> Unit = {}, health: HealthViewModel = viewModel(key = "health") { HealthViewModel(diary) }) {
+fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emptyList(), onSharedTaken: () -> Unit = {}, card: Boolean = false, onCardOpened: () -> Unit = {}, health: HealthViewModel = viewModel(key = "health") { HealthViewModel(diary) }) {
     var tab by rememberSaveable { mutableStateOf(if (live.login != null) Tab.LIVE else Tab.DAILY) }
     val care = viewModel(key = "care") { CareViewModel(diary) }
     val context = LocalContext.current.applicationContext
@@ -100,6 +108,14 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
         onStopOrDispose {}
     }
     LaunchedEffect(diary.login?.address, care.view) { Reminders.update(context, diary.login?.address, care.view) }
+    LaunchedEffect(diary.login?.address, care.view) { OfflineCards.update(context, diary.login?.address, care.view) }
+    LaunchedEffect(card) {
+        if (card) {
+            tab = Tab.CARE
+            care.openOffline(context)
+            onCardOpened()
+        }
+    }
     LaunchedEffect(shared) {
         if (shared.isNotEmpty()) {
             tab = Tab.CARE

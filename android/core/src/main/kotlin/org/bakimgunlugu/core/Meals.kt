@@ -18,10 +18,24 @@ data class MealOutcome(
     val lowestMgDl: Int? = null, val lowestMinute: Int? = null, val notes: List<String>, val points: List<MealPoint>, val same: SameMeals? = null,
 )
 
+/** Aynı adı taşıyan öğünler. Yükselişler, en az iki öğün ölçüldüyse vardır. [withEvents]: egzersiz veya hastalıkla çakışan. */
+@Serializable
+data class SimilarMeals(
+    val name: String, val meals: Int, val measured: Int, val lowestRiseMgDl: Int? = null, val medianRiseMgDl: Int? = null, val highestRiseMgDl: Int? = null,
+    val lows: Int, val withEvents: Int, val mealIds: List<String> = emptyList(),
+) {
+    val text get() = listOfNotNull(
+        "$meals öğün, $measured ölçülen", "$lows öğünden sonra düşük".takeIf { lows > 0 }, "$withEvents öğün egzersiz veya hastalıkla aynı zamanda".takeIf { withEvents > 0 },
+    ).joinToString(". ")
+    val rise get() = medianRiseMgDl?.let { "ortanca +$it mg/dL" } ?: "veri yetersiz"
+    val range get() = if (lowestRiseMgDl != null && highestRiseMgDl != null) "+$lowestRiseMgDl ile +$highestRiseMgDl arası" else null
+}
+
 /** contract/openapi.yaml, MealOutcomes. Hesap ve metinler sunucudadır. */
 @Serializable
 data class MealOutcomes(
     val days: Int, val from: String, val to: String, val now: String, val target: Target, val timing: BolusTiming, val meals: List<MealOutcome>,
+    val similar: List<SimilarMeals> = emptyList(),
 ) {
     /** Yükselişi hesaplanamayan öğün sıralamaya girmez, sıfır sayılmaz. */
     val highestFirst get() = meals.filter { it.riseMgDl != null }.sortedByDescending { it.riseMgDl }
