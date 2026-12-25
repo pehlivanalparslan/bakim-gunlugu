@@ -26,8 +26,12 @@ jobs:
       matrix:
         include:
           - part: gunluk
-            tests: -only-testing:BakimGunluguUITests/DiaryUITests
-            shots: gunluk-baglan kayit-formu uzun-etkili kisisel-gunluk gunluge-kaydet aktarilan-insulin gorev gorev-bildir paylasim-onizleme katil paylasim-kisitli doz oranlar ayarlar tahmin tahmin-form hatirlatmalar internetsiz-kart
+            tests: -only-testing:BakimGunluguUITests/DiaryUITests -skip-testing:BakimGunluguUITests/DiaryUITests/testPaylasimVeBakimDevri -skip-testing:BakimGunluguUITests/DiaryUITests/testVerilerGunlugeAktarilir
+            shots: gunluk-baglan kayit-formu uzun-etkili kisisel-gunluk doz oranlar ayarlar tahmin tahmin-form hatirlatmalar internetsiz-kart
+          # Kişisel günlüğün en uzun iki testi; yavaş Mac'te hepsi birlikte iki saati aşıyordu.
+          - part: paylasim
+            tests: -only-testing:BakimGunluguUITests/DiaryUITests/testPaylasimVeBakimDevri -only-testing:BakimGunluguUITests/DiaryUITests/testVerilerGunlugeAktarilir
+            shots: gunluge-kaydet aktarilan-insulin gorev gorev-bildir paylasim-onizleme katil paylasim-kisitli
           - part: diger
             tests: -skip-testing:BakimGunluguUITests/DiaryUITests
             shots: canli ingilizce ingilizce-ayarlar libre insulin-ozet insulin-liste kilit kilit-sonra disarida disarida-cizim disarida-koyu kaynak guncel-degil gunluk-bugun gunluk-dun gunluk-insulin gunluk-kayitlar olasi-kopya rapor rapor-grafik ogun-sonuclari bakim ekle-menusu bakim-dusuk sik-yenenler bakim-degisim bakim-egzersiz bakim-belge bakim-saglik bakim-seyahat bakim-not uyari-denemesi rapor-uyku rapor-randevu ses-form sesli-komut haberler hesaplar erisilebilirlik yuksek-karsitlik
