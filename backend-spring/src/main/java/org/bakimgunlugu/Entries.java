@@ -22,7 +22,7 @@ class Entries {
 
     /** Şifrelenen içerik. Boş alan yazılmaz; okununca sıfır olmaz. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Payload(String type, String effectiveAt, String receivedAt, Integer glucoseMgDl, String mealName, BigDecimal carbsG, BigDecimal units) {}
+    record Payload(String type, String effectiveAt, String receivedAt, Integer glucoseMgDl, String mealName, BigDecimal carbsG, BigDecimal units, String delivery) {}
 
     private final JdbcClient db;
     private final Seal seal;
@@ -46,7 +46,7 @@ class Entries {
                 .query((row, n) -> open(id, row.getBytes("payload")).receivedAt()).optional().orElse(CareRules.iso(now));
         var payload = new Payload(entry.type(), CareRules.iso(entry.effectiveAt().toInstant()), receivedAt,
                 entry.glucoseMgDl() == null ? null : entry.glucoseMgDl().intValueExact(),
-                entry.mealName() == null ? null : entry.mealName().strip(), entry.carbsG(), entry.units());
+                entry.mealName() == null ? null : entry.mealName().strip(), entry.carbsG(), entry.units(), entry.delivery());
         db.sql("INSERT INTO sealed_entry (id, payload) VALUES (:id, :payload) ON CONFLICT (id) DO UPDATE SET payload = excluded.payload")
                 .param("id", id).param("payload", seal.close(id, json.writeValueAsBytes(payload))).update();
     }
@@ -64,7 +64,7 @@ class Entries {
         var unit = insulin ? "U" : "meal".equals(p.type()) ? "g" : "mg/dL";
         return new Event(p.type(), id, id, source(), p.effectiveAt(), p.receivedAt(), "verified", unit,
                 p.glucoseMgDl(), p.mealName(), number(p.carbsG()),
-                insulin ? "bolus" : null, insulin ? "completed" : null, null, number(p.units()), null,
+                insulin ? p.delivery() == null ? "bolus" : p.delivery() : null, insulin ? "completed" : null, null, number(p.units()), null,
                 null, null, null, null, null, null, null, null, null, true);
     }
 

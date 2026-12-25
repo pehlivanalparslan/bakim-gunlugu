@@ -1,3 +1,4 @@
+import BakimCore
 import SwiftUI
 
 // Renk, boyut ve kurallar design/tokens.json ile aynıdır; web ve Android aynı adları kullanır.
@@ -322,6 +323,15 @@ struct RecordRow: View {
         .frame(minHeight: 66)
         .contentShape(Rectangle())
         .rowLine()
+    }
+}
+
+/// Hızlı ve uzun etkili insülin hesaplarda ayrı sayılır; kişi her dozda hangisi olduğunu görür.
+struct InsulinSegments: View {
+    @Binding var longActing: Bool
+
+    var body: some View {
+        Segments(label: tr("İnsülin türü"), options: [(false, tr("Hızlı etkili")), (true, tr("Uzun etkili"))], selection: $longActing)
     }
 }
 

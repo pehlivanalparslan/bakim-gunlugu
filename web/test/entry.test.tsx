@@ -29,7 +29,7 @@ function serve(extra: Partial<CareEvent> = {}) {
       view.events.push({
         id, sourceEventId: id, type: e.type, source: { kind: 'manual', name: 'Elle giriş' }, effectiveAt: e.effectiveAt,
         receivedAt: view.now, verification: 'verified', editable: true, value: e.glucoseMgDl, name: e.mealName, consumedCarbsG: e.carbsG,
-        ...(e.type === 'insulin' && { delivery: 'bolus', status: 'completed', deliveredUnits: e.units, countedUnits: e.units }), ...extra,
+        ...(e.type === 'insulin' && { delivery: e.delivery ?? 'bolus', status: 'completed', deliveredUnits: e.units, countedUnits: e.units }), ...extra,
       });
     }
     return new Response(JSON.stringify(view));
@@ -132,4 +132,20 @@ test('kendi kaydını düzeltir ve onayla siler; örnek kayıt düzeltilemez', a
   click(/Evet, sil/);
   await screen.findByText('Kayıt silindi.');
   expect(server.saved.size).toBe(0);
+});
+
+test('uzun etkili doz ayrı kaydedilir ve düzeltirken türü korunur', async () => {
+  const server = serve();
+  render(<App />);
+  const form = await openForm();
+  fireEvent.click(form.getByRole('button', { name: /İnsülin/ }));
+  expect(form.getByRole('button', { name: 'Hızlı etkili' }).getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(form.getByRole('button', { name: 'Uzun etkili' }));
+  type(/Verilen doz/, '14');
+  click(/^Kaydet$/);
+  await screen.findByText(/Kaydedildi:.*Uzun etkili insülin, 14 ünite verildi/);
+  expect([...server.saved.values()][0]).toMatchObject({ units: 14, delivery: 'longActing' });
+  fireEvent.click(screen.getByRole('button', { name: /Uzun etkili insülin.*14 ünite/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Düzelt/ }));
+  expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Uzun etkili' }).getAttribute('aria-pressed')).toBe('true');
 });

@@ -359,9 +359,13 @@ private struct InsulinTotal: View {
     private var summary: Summary { view.summary }
 
     private var parts: [(name: String, units: Double?, missing: String, color: Color)] {
-        [(tr("Bolus"), summary.bolus, tr("bilinmiyor"), Palette.insulin),
-         (tr("Mikrobolus"), summary.microbolus, tr("kayıt yok"), Palette.text),
-         (tr("Bazal"), summary.basal, tr("bilinmiyor"), Palette.insulinBasal)]
+        var parts: [(name: String, units: Double?, missing: String, color: Color)] =
+                    [(tr("Bolus"), summary.bolus, tr("bilinmiyor"), Palette.insulin),
+                     (tr("Mikrobolus"), summary.microbolus, tr("kayıt yok"), Palette.text)]
+        // Bazalı kalemle alan kişide pompa bazalı "bilinmiyor" değildir, yoktur.
+        if summary.basal != nil || summary.longActing == nil { parts.append((tr("Bazal"), summary.basal, tr("bilinmiyor"), Palette.insulinBasal)) }
+        if let units = summary.longActing { parts.append((tr("Uzun etkili"), units, "", Palette.insulinBasal)) }
+        return parts
     }
 
     var body: some View {

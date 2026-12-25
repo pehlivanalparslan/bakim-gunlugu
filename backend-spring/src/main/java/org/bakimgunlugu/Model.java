@@ -64,7 +64,7 @@ public final class Model {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Summary(
-            Double total, Double bolus, Double microbolus, Double basal, String lastBolusId, Boolean estimated, List<Gap> gaps) {}
+            Double total, Double bolus, Double microbolus, Double basal, Double longActing, String lastBolusId, Boolean estimated, List<Gap> gaps) {}
 
     /** hidden: isteği yapanla paylaşılmayan türler (glucose, insulin, meals); hepsi paylaşılıyorsa yoktur. */
     @JsonInclude(JsonInclude.Include.NON_NULL)

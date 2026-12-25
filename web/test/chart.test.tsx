@@ -41,6 +41,7 @@ test('şeritte bilinmeyen ve toplama katılmayan miktar boş işaretlenir, öner
     at('00', { type: 'meal', consumedCarbsG: 45 }), at('01', { type: 'meal' }),
     at('02', { ...bolus, status: 'completed', deliveredUnits: 2, countedUnits: 2 }),
     at('30', { ...bolus, status: 'started', requestedUnits: 3 }),
+    at('35', { type: 'insulin', delivery: 'longActing', status: 'completed', deliveredUnits: 14, countedUnits: 14 }),
     at('40', { ...bolus, status: 'recommended', requestedUnits: 1 }), at('50', { ...bolus, status: 'cancelled', requestedUnits: 1 }),
   ];
   const x = (iso: string) => Number(iso.slice(14, 16)) * 2;

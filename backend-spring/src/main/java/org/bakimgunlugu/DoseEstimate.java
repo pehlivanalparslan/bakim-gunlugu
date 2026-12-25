@@ -435,7 +435,7 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
 
         private void dose(Event e, Instant at) {
             var automatic = "loop".equals(e.source().kind()) || "microbolus".equals(e.delivery());
-            if ("recommended".equals(e.status()) || "basal".equals(e.delivery()) && !automatic) return;
+            if ("recommended".equals(e.status()) || CareRules.LONG_ACTING.equals(e.delivery()) || "basal".equals(e.delivery()) && !automatic) return;
             if ("cancelled".equals(e.status()) && e.deliveredUnits() != null && e.deliveredUnits() == 0) return;
             var units = CareRules.countedUnits(e, CareRules.day(e.effectiveAt()), now);
             if (units != null && units <= 0) return;

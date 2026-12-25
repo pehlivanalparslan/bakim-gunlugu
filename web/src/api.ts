@@ -16,7 +16,7 @@ export interface CareEvent {
   value?: number;
   name?: string;
   consumedCarbsG?: number;
-  delivery?: 'bolus' | 'microbolus' | 'basal';
+  delivery?: 'bolus' | 'microbolus' | 'basal' | 'longActing';
   status?: Status;
   requestedUnits?: number;
   deliveredUnits?: number;
@@ -36,7 +36,7 @@ export interface DayView {
   day: string;
   today: string;
   now: string;
-  summary: { total?: number; bolus?: number; microbolus?: number; basal?: number; lastBolusId?: string; estimated?: boolean; gaps: Gap[] };
+  summary: { total?: number; bolus?: number; microbolus?: number; basal?: number; longActing?: number; lastBolusId?: string; estimated?: boolean; gaps: Gap[] };
   events: CareEvent[];
   /** Kişiyle paylaşılmayan türler; "kayıt yok" ile karışmamalıdır. */
   hidden?: ('glucose' | 'insulin' | 'meals')[];
@@ -242,7 +242,9 @@ export async function setSeparate(id: string, otherId: string, separate: boolean
 }
 
 export type EntryType = 'meal' | 'fingerstick' | 'insulin';
-export interface Entry { type: EntryType; effectiveAt: string; glucoseMgDl?: number; mealName?: string; carbsG?: number; units?: number }
+/** Uzun etkili doz etkisi süren insüline ve oran tahminine girmez; hızlı etkiliyle karışmamalıdır. */
+export type InsulinKind = 'bolus' | 'longActing';
+export interface Entry { type: EntryType; effectiveAt: string; glucoseMgDl?: number; mealName?: string; carbsG?: number; units?: number; delivery?: InsulinKind }
 
 /** Kaydı ekler veya aynı kimlikli kaydı düzeltir; yinelenen istek ikinci kayıt oluşturmaz. */
 export const saveEntry = (id: string, entry: Entry) =>

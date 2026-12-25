@@ -70,6 +70,28 @@ class EntriesTest {
         }
     }
 
+    /** Uzun etkili doz toplama girer, ama bolus veya pompa bazalı olarak görünmez; türü sonradan düzeltilebilir. */
+    @Test
+    void keepsLongActingInsulinApart() throws Exception {
+        try (var server = start(folder)) {
+            put(server, ID, """
+                    {"type":"insulin","effectiveAt":"2026-12-23T08:30:00+03:00","units":14,"delivery":"longActing"}""");
+        }
+        try (var server = start(folder)) {
+            var view = view(server, "2026-12-23");
+            assertEquals("longActing", find(view, ID).delivery());
+            assertEquals(14, find(view, ID).countedUnits());
+            assertEquals(14, view.summary().longActing());
+            assertEquals(28.55, view.summary().total());
+            assertTrue(!ID.equals(view.summary().lastBolusId()));
+            put(server, ID, """
+                    {"type":"insulin","effectiveAt":"2026-12-23T08:30:00+03:00","units":14}""");
+            view = view(server, "2026-12-23");
+            assertEquals("bolus", find(view, ID).delivery());
+            assertNull(view.summary().longActing(), "Kayıt yoksa alan da yoktur");
+        }
+    }
+
     @Test
     void correctsMovesAndDeletes() throws Exception {
         try (var server = start(folder)) {

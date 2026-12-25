@@ -50,6 +50,18 @@ private func invalid(_ draft: EntryDraft) -> String? {
     #expect([draft.date, draft.time, draft.units, draft.carbs] == ["2026-12-24", "00:15", "2,5", ""])
 }
 
+@Test func uzunEtkiliDozTuruyleGiderVeCizimeGirmez() throws {
+    let record = try event(#""type":"insulin","delivery":"longActing","status":"completed","deliveredUnits":14,"countedUnits":14,"effectiveAt":"2026-12-23T21:15:00Z""#)
+    var draft = EntryDraft(record)
+    #expect(draft.isLongActing)
+    #expect(try draft.entry(now: date("2026-12-24T00:30:00+03:00")).delivery == "longActing")
+    draft.isLongActing = false
+    #expect(try draft.entry(now: date("2026-12-24T00:30:00+03:00")).delivery == nil)
+    #expect(!inDoseLane(record))
+    #expect(Item(id: "a", events: [record]).row.title == "Uzun etkili insülin")
+    #expect(TaskKind.main.count == 4 && TaskKind.longInsulin.isInsulin)
+}
+
 /// Kimliği "a" olan, elle girilmiş kayıt.
 func event(_ fields: String) throws -> CareEvent {
     try JSONDecoder().decode(CareEvent.self, from: Data("""

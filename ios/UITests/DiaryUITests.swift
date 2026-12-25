@@ -298,6 +298,21 @@ final class DiaryUITests: XCTestCase {
         app.buttons["Evet, sil"].firstMatch.tap()
         waitFor("Kayıt silindi.")
         XCTAssertFalse(row(containing: "Elle girilen bolus").exists)
+
+        add("İnsülin")
+        app.buttons["Uzun etkili"].tap()
+        write("14", in: app.textFields["Verilen doz (ünite)"])
+        screenshot("uzun-etkili")
+        app.buttons["Kaydet"].tap()
+        waitFor("Uzun etkili insülin, 14 ünite verildi.")
+        tap(row(containing: "Uzun etkili insülin, 14 ünite"))
+        tap(app.buttons["Düzelt veya sil"])
+        XCTAssertTrue(app.buttons["Uzun etkili"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Uzun etkili"].isSelected)
+        tap(app.buttons["Kaydı sil"])
+        XCTAssertTrue(app.buttons["Evet, sil"].firstMatch.waitForExistence(timeout: 15))
+        app.buttons["Evet, sil"].firstMatch.tap()
+        waitFor("Kayıt silindi.")
         disconnect()
     }
 

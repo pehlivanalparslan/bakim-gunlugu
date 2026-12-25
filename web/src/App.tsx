@@ -272,7 +272,9 @@ function Day({ personal, view, filter, setFilter, go, open, add, ask }: {
   const age = last ? Math.floor((Date.parse(now) - Date.parse(last.effectiveAt)) / 60_000) : 0;
   const lastBolus = events.find((e) => e.id === summary.lastBolusId);
   const age15 = isToday && age > 15;
-  const parts = [['bolus', tr('Bolus'), summary.bolus], ['microbolus', tr('Mikrobolus'), summary.microbolus], ['basal', tr('Bazal'), summary.basal]] as const;
+  const parts = ([['bolus', tr('Bolus'), summary.bolus], ['microbolus', tr('Mikrobolus'), summary.microbolus], ['basal', tr('Bazal'), summary.basal], ['longActing', tr('Uzun etkili'), summary.longActing]] as const)
+    // Bazalı kalemle alan kişide pompa bazalı "bilinmiyor" değildir, yoktur.
+    .filter(([key, , units]) => units !== undefined || (key === 'basal' ? summary.longActing === undefined : key !== 'longActing'));
   // Ayrı doz olarak onaylanabilecek kayıt, uyarıdan doğrudan açılır.
   const duplicate = events.find((e) => e.possibleDuplicateOf && e.separateConfirmable);
 

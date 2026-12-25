@@ -203,11 +203,11 @@ main { max-width: 74rem; margin: 0 auto; padding: 1.25rem .75rem 7rem; display: 
 /* İnsülin */
 .split { display: flex; gap: 2px; height: .875rem; margin: .875rem 0; border-radius: .3125rem; overflow: hidden; }
 .split span { min-width: 5px; }
-.parts { display: grid; grid-template-columns: repeat(3, auto); gap: .75rem; }
+.parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(6rem, auto)); gap: .75rem; }
 .parts dt { display: flex; align-items: center; gap: .375rem; }
 .parts dt::before { content: ""; width: .625rem; height: .625rem; border-radius: .1875rem; background: var(--part); }
 .parts dd { font-size: 1.0625rem; font-weight: 600; }
-.bolus { --part: var(--insulin); } .microbolus { --part: var(--text); } .basal { --part: var(--insulin-basal); }
+.bolus { --part: var(--insulin); } .microbolus { --part: var(--text); } .basal, .longActing { --part: var(--insulin-basal); }
 .split span { background: var(--part); }
 .panel > .banner { margin-top: 1rem; } .last { margin-top: .625rem; }
 

@@ -5,11 +5,12 @@ import static org.bakimgunlugu.Texts.tr;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Kullanıcının elle girdiği öğün, parmak ucu şekeri veya uygulanmış bolus. */
-record EntryInput(String type, OffsetDateTime effectiveAt, BigDecimal glucoseMgDl, String mealName, BigDecimal carbsG, BigDecimal units) {
+/** Kullanıcının elle girdiği öğün, parmak ucu şekeri veya uygulanmış doz. delivery yalnız insülindedir; yazılmazsa hızlı etkili (bolus) sayılır. */
+record EntryInput(String type, OffsetDateTime effectiveAt, BigDecimal glucoseMgDl, String mealName, BigDecimal carbsG, BigDecimal units, String delivery) {
     private static final Instant EARLIEST = CareRules.instant("2000-01-01T00:00:00+03:00");
     private static final int MAX_NAME = 100;
 
@@ -18,6 +19,7 @@ record EntryInput(String type, OffsetDateTime effectiveAt, BigDecimal glucoseMgD
         require(effectiveAt != null, tr("Tarih ve saat gerekli"));
         require(!effectiveAt.toInstant().isAfter(now), tr("Kayıt zamanı gelecekte olamaz"));
         require(!effectiveAt.toInstant().isBefore(EARLIEST), tr("Kayıt tarihi çok eski"));
+        require(delivery == null || "insulin".equals(type) && List.of("bolus", CareRules.LONG_ACTING).contains(delivery), tr("delivery yalnız insülinde bolus veya longActing olabilir"));
         switch (type == null ? "" : type) {
             case "fingerstick" -> {
                 require(between(glucoseMgDl, "20", "600", 0), tr("Şeker 20 ile 600 mg/dL arasında tam sayı olmalı"));

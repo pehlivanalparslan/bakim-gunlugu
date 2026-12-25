@@ -58,7 +58,7 @@ private val statuses get() = mapOf(
     "recommended" to tr("Önerildi, uygulanmadı"), "started" to tr("Başlatıldı, teyit bekliyor"), "completed" to tr("Tamamlandı"),
     "partial" to tr("Kısmen uygulandı"), "cancelled" to tr("İptal edildi"),
 )
-private val deliveries get() = mapOf("bolus" to tr("Pompa bolusu"), "microbolus" to tr("Otomatik mikrobolus"), "basal" to tr("Bazal"))
+private val deliveries get() = mapOf("bolus" to tr("Pompa bolusu"), "microbolus" to tr("Otomatik mikrobolus"), "basal" to tr("Bazal"), LONG_ACTING to tr("Uzun etkili insülin"))
 private val verifications get() = mapOf(
     "verified" to tr("Doğrulandı"), "unverified" to tr("Doğrulanmadı"), "conflict" to tr("Çelişkili: kaynaklar farklı bilgi veriyor"),
 )

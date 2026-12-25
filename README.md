@@ -35,7 +35,9 @@ Miktarı yazılmamış öğün varsa karbonhidrat "en az" diye yazılır. Değer
 Ortadaki **"+"** düğmesi web'de ve telefonlarda bütün kayıt türlerini tek menüde açar; kişinin izni olmayan türler görünmez. Öğün formu, son 30 günde
 en az iki kez yazılan öğünleri önerir: dokununca adı ve en son yazılan karbonhidrat dolar. Saat beşer dakika geri ve ileri alınabilir.
 
-Web'den ve telefonlardan öğün, parmak ucu şekeri ve hızlı etkili doz (bolus) elle girilebilir. Bu komut **örnek kipi** açar:
+Web'den ve telefonlardan öğün, parmak ucu şekeri ve kalemle verilen insülin elle girilebilir. İnsülinde **hızlı etkili** (bolus) veya **uzun etkili**
+(bazal) seçilir. Uzun etkili doz günün toplamına ayrı satırla girer; etkisi süren insüline, öğün sonuçlarına ve K/İ–İDF tahminine girmez, grafikte
+çizilmez. O gün veya bir önceki gün uzun etkili doz varsa ve pompa bazalı yoksa "bazal verisinde boşluk" uyarısı çıkmaz. Bu komut **örnek kipi** açar:
 sentetik veri, sabit saat (23 Aralık 2026 14:00) ve giriş yoktur. Gerçek sağlık verisi girmeyin.
 
 ### Bakım bölümü
@@ -136,6 +138,7 @@ durumlardır**; biri diğerinin yerine geçmez.
 - Bildirilen miktar **insülin toplamına girmez**; toplama yalnız cihaz kaydı veya günlüğe eklenen doz girer. Bildirim, cihaz kaydıyla
   kendiliğinden birleştirilmez: uyan kayıtlar gösterilir, kişi seçer.
 - Teyitsiz insülin bildirimi veya sonucu bilinmeyen üstlenilmiş doz varken "Şimdi ne yapmalı?" ekranı doz hesaplamaz.
+- İnsülin görevinde hızlı veya uzun etkili seçilir. Bildirim yalnız aynı türden kayıtla eşleşir; uzun etkili görev doz hesabını durdurmaz.
 - Notu kimlerin göreceği kaydetmeden önce yazılır. Düzeltmede ilk ifade ve düzeltme nedeni geçmişte kalır.
 - Telefona bildirim gitmez; yeni görev ekran açılınca görünür. Acil durumda telefonla arayın.
 
@@ -203,7 +206,7 @@ oranını (K/İ) ve düzeltme faktörünü (İDF) günün saatlerine göre tahmi
 - Bir seferde en çok %10 değişir ve değişiklikten sonraki 3 gün yenisi önerilmez
   ([Royal Children's Hospital](https://rch.org.au/diabetes/Diabetes-technology/Pump_therapy__dose_adjustment)). En az 5 kayıt koşulu
   [Tyler ve ark. 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7384292) çalışmasındandır. Öteki eşikler uygulamanın kendi seçimidir.
-- Bazalın doğru olduğu varsayılır. Uzun etkili insülin günlüğe yazılamadığı için bazal denetlenmez. Tahmin klinik olarak doğrulanmamıştır; yalnız sentetik veriyle denenmiştir.
+- Bazalın doğru olduğu varsayılır. Uzun etkili insülin kaydı hesaba katılmaz, bazal denetlenmez. Tahmin klinik olarak doğrulanmamıştır; yalnız sentetik veriyle denenmiştir.
 
 ### Telefondan kişisel günlük
 

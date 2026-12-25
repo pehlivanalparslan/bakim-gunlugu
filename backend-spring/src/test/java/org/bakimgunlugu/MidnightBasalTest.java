@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 import org.bakimgunlugu.Model.Event;
 import org.bakimgunlugu.Model.Gap;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import tools.jackson.databind.json.JsonMapper;
@@ -30,6 +31,27 @@ class MidnightBasalTest {
     static Stream<Case> cases() throws Exception {
         var text = Files.readString(Path.of("../contract/midnight-basal-cases.json"));
         return Arrays.stream(JsonMapper.builder().build().readValue(text, Case[].class));
+    }
+
+    /** Bazalı kalemle alan kişide pompa dilimi yoktur; bu eksik sayılmaz. Dün akşamki doz bu sabahı da kapsar, iki gün önceki kapsamaz. */
+    @Test
+    void longActingInsulinIsNotABasalHole() {
+        var day = LocalDate.parse("2026-12-24");
+        var now = CareRules.instant("2026-12-24T14:00:00+03:00");
+        var bolus = dose("bolus", "2026-12-24T08:00:00+03:00");
+        for (var at : List.of("2026-12-24T07:00:00+03:00", "2026-12-23T22:00:00+03:00")) {
+            assertEquals(List.of(), codes(List.of(dose(CareRules.LONG_ACTING, at), bolus), day, now), at);
+        }
+        assertEquals(List.of("BASAL_HOLE"), codes(List.of(dose(CareRules.LONG_ACTING, "2026-12-22T22:00:00+03:00"), bolus), day, now));
+    }
+
+    private static List<String> codes(List<Event> events, LocalDate day, java.time.Instant now) {
+        return CareRules.summarize(CareRules.eventsOf(events, day), day, now, CareRules.hasLongActing(events, day)).gaps().stream().map(Gap::code).toList();
+    }
+
+    private static Event dose(String delivery, String at) {
+        return new Event("insulin", at, at, new Model.Source("manual", "Elle giriş"), at, at, "verified", "U", null, null, null,
+                delivery, "completed", null, 5.0, null, null, null, null, null, null, null, null, null, null, true);
     }
 
     @ParameterizedTest

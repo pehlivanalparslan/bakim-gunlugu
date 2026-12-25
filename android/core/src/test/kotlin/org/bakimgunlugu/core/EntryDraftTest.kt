@@ -32,6 +32,16 @@ class EntryDraftTest {
         assertEquals(EntryDraft("a", true, EntryType.INSULIN, "2026-12-24", "00:15", units = "2,5"), draft)
     }
 
+    @Test fun `uzun etkili doz türüyle gönderilir ve düzeltirken korunur`() {
+        val draft = EntryDraft.new("2026-12-24", now).copy(type = EntryType.INSULIN, units = "14", longActing = true)
+        assertEquals(Entry("insulin", "2026-12-24T00:30:00+03:00", units = 14.0, delivery = "longActing"), draft.toEntry(now))
+        val event = CareEvent("insulin", "a", "a", Source("manual", "Elle giriş"), "2026-12-23T21:15:00Z", "2026-12-23T21:15:00Z", "verified",
+            delivery = "longActing", status = "completed", deliveredUnits = 14.0, countedUnits = 14.0)
+        assertEquals(true, EntryDraft.of(event).longActing)
+        assertEquals("Uzun etkili insülin", Item("a", listOf(event)).row.title)
+        assertEquals(1, toItems(listOf(event), Filter.INSULIN).size)
+    }
+
     @Test fun `saat beşer dakika kayar, gece yarısını geçer, geleceğe geçmez`() {
         assertEquals("2026-12-23" to "23:58", shiftTime("2026-12-24", "00:03", -5, now))
         assertEquals("2026-12-24" to "00:30", shiftTime("2026-12-24", "00:25", 5, now))

@@ -31,9 +31,15 @@ data class TaskAction(
 )
 
 enum class TaskKind(val wireName: String, private val titleKey: String) {
-    INSULIN("insulin", trKey("İnsülin")), GLUCOSE("glucose", trKey("Şeker")), MEAL("meal", trKey("Öğün")), OTHER("other", trKey("Diğer"));
+    INSULIN("insulin", trKey("İnsülin")), LONG_INSULIN("longInsulin", trKey("Uzun etkili insülin")), GLUCOSE("glucose", trKey("Şeker")), MEAL("meal", trKey("Öğün")), OTHER("other", trKey("Diğer"));
 
     val title get() = trOf(titleKey)
+    val isInsulin get() = this == INSULIN || this == LONG_INSULIN
+
+    companion object {
+        /** Formun ilk seçimi; uzun etkili, insülin seçilince ayrıca sorulur. */
+        val main = entries - LONG_INSULIN
+    }
 }
 enum class Outcome(val wireName: String, private val titleKey: String) {
     DONE("done", trKey("Yapıldı")), PARTIAL("partial", trKey("Kısmen")), NOT_DONE("notDone", trKey("Yapılmadı"));
@@ -52,7 +58,7 @@ data class TaskDraft(
     val time: String? = null, val note: String = "",
 ) {
     fun toInput() = TaskInput(kind.wireName, text(title) ?: throw InvalidEntry(tr("Ne yapılacağını yazın.")), audience, text(note),
-        time?.let { "${date}T$it:00+03:00" }, if (kind == TaskKind.INSULIN) units(units) else null)
+        time?.let { "${date}T$it:00+03:00" }, if (kind.isInsulin) units(units) else null)
 
     companion object {
         fun new(view: TasksView, now: Instant) = TaskDraft(UUID.randomUUID().toString(), view.people.map { it.id }, turkeyDay(now))
@@ -67,7 +73,7 @@ data class ReportDraft(
         val outcome = outcome ?: throw InvalidEntry(tr("Sonucu seçin."))
         if (task.correcting && reason.isBlank()) throw InvalidEntry(tr("Neden düzelttiğinizi yazın."))
         val given = outcome != Outcome.NOT_DONE
-        return TaskAction("report", task.version, outcome.wireName, if (given && task.kind == TaskKind.INSULIN.wireName) units(units) else null,
+        return TaskAction("report", task.version, outcome.wireName, if (given && taskKind(task.kind).isInsulin) units(units) else null,
             if (given) "${date}T$time:00+03:00" else null, text(note), if (task.correcting) text(reason) else null)
     }
 

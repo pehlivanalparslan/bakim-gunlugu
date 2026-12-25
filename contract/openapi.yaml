@@ -622,11 +622,11 @@ components:
       type: object
       required: [kind, title, audience]
       properties:
-        kind: { enum: [insulin, glucose, meal, other] }
+        kind: { enum: [insulin, longInsulin, glucose, meal, other], description: "insulin: hızlı etkili; longInsulin: uzun etkili" }
         title: { type: string, maxLength: 80 }
         note: { type: string, maxLength: 300 }
         dueAt: { type: string, format: date-time }
-        plannedUnits: { type: number, description: Yalnız insulin; kişinin yazdığı miktardır. Uygulama doz üretmez }
+        plannedUnits: { type: number, description: Yalnız insulin ve longInsulin; kişinin yazdığı miktardır. Uygulama doz üretmez }
         audience: { type: array, description: Görevi ve notlarını görecek kişiler. Oluşturan ve günlük sahibi her zaman görür, items: { type: string } }
     TaskAction:
       type: object
@@ -955,13 +955,14 @@ components:
             effectiveAt: { type: string, format: date-time }
             mealName: { type: string, minLength: 1, maxLength: 100 }
             carbsG: { type: number, minimum: 0, maximum: 500, description: "En çok bir ondalık; bilinmiyorsa gönderilmez" }
-        - title: Hızlı etkili insülin (bolus)
+        - title: Kalem veya enjektörle verilen insülin
           type: object
           required: [type, effectiveAt, units]
           properties:
             type: { const: insulin }
             effectiveAt: { type: string, format: date-time }
             units: { type: number, minimum: 0.01, maximum: 100, description: En çok iki ondalık }
+            delivery: { enum: [bolus, longActing], default: bolus, description: "longActing: uzun etkili (bazal) insülin; toplama girer, etkisi süren insüline ve oran tahminine girmez" }
     Target:
       type: object
       required: [lowMgDl, highMgDl, goalPercent]
@@ -1200,7 +1201,8 @@ components:
         total: { type: number }
         bolus: { type: number }
         microbolus: { type: number }
-        basal: { type: number }
+        basal: { type: number, description: Pompa bazalı }
+        longActing: { type: number, description: Kalemle verilen uzun etkili insülin; kaydı yoksa alan bulunmaz }
         lastBolusId: { type: string }
         estimated: { type: boolean, description: "Toplamın bir kısmı gece yarısını aşan bazalın süreye göre paylaştırılmasıdır; yoksa alan bulunmaz" }
         gaps:
@@ -1232,7 +1234,7 @@ components:
         value: { type: integer, description: Glukoz }
         name: { type: string, description: Öğün adı }
         consumedCarbsG: { type: number }
-        delivery: { enum: [bolus, microbolus, basal] }
+        delivery: { enum: [bolus, microbolus, basal, longActing] }
         status: { enum: [recommended, started, completed, partial, cancelled] }
         requestedUnits: { type: number }
         deliveredUnits: { type: number }

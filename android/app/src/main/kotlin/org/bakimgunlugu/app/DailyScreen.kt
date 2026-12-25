@@ -200,9 +200,11 @@ private fun InsulinCard(view: DayView, onDuplicate: (CareEvent) -> Unit) = Panel
         Text(if (view.day == view.today) tr("ünite, {0} itibarıyla", formatTime(view.now)) else tr("ünite"), Modifier.alignByBaseline(), color = Tint.muted)
     }
     if (total != null) {
-        val parts = listOf(
+        val parts = listOfNotNull(
             Triple(tr("Bolus"), summary.bolus, Tint.insulin), Triple(tr("Mikrobolus"), summary.microbolus, Tint.text),
-            Triple(tr("Bazal"), summary.basal, Tint.insulinBasal),
+            // Bazalı kalemle alan kişide pompa bazalı "bilinmiyor" değildir, yoktur.
+            Triple(tr("Bazal"), summary.basal, Tint.insulinBasal).takeIf { summary.basal != null || summary.longActing == null },
+            summary.longActing?.let { Triple(tr("Uzun etkili"), it, Tint.insulinBasal) },
         )
         val filled = parts.filter { (it.second ?: 0.0) > 0 }
         if (filled.isNotEmpty()) Row(Modifier.padding(top = 12.dp).fillMaxWidth().height(14.dp).clip(RoundedCornerShape(5.dp)), Arrangement.spacedBy(2.dp)) {

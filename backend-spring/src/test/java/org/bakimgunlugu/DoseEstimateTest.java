@@ -85,6 +85,12 @@ class DoseEstimateTest {
                 "bolus", "completed", null, units, null, null, null, null, null, null, null, null, null, null, null);
     }
 
+    private static Event longActing(Instant at) {
+        var id = "uzun-" + at;
+        return new Event("insulin", id, id, new Source("manual", "Elle giriş"), CareRules.iso(at), CareRules.iso(at), "verified", "U", null, null, null,
+                "longActing", "completed", null, 14.0, null, null, null, null, null, null, null, null, null, null, true);
+    }
+
     private static CareRecord care(String record) {
         return JsonMapper.builder().build().readValue(record, CareRecord.class);
     }
@@ -123,6 +129,15 @@ class DoseEstimateTest {
         assertEquals(4, estimate.draft().size());
         assertNotNull(estimate.draft().get(1).gramsPerUnit());
         assertNull(estimate.draft().get(2).gramsPerUnit(), "Kaydı olmayan saat boş kalır");
+    }
+
+    /** Kahvaltı ve düzeltmeyle aynı anda yapılan uzun etkili doz ne öğün dozu sayılır ne de o kayıtları eler. */
+    @Test
+    void longActingInsulinChangesNothing() {
+        var child = child();
+        var expected = child.estimate(settings(RATIO, FACTOR)).rows();
+        for (var day = 1; day <= 6; day++) for (var time : List.of("08:00", "23:05")) child.events.add(longActing(at(day, time)));
+        assertEquals(expected, child.estimate(settings(RATIO, FACTOR)).rows());
     }
 
     @Test

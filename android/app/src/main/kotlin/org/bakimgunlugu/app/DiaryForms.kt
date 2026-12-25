@@ -312,9 +312,11 @@ internal fun EntryForm(model: DayViewModel, draft: EntryDraft, modifier: Modifie
             }
             EntryType.FINGERSTICK -> BigField(tr("Parmak ucu şekeri"), draft.glucose, "mg/dL", Tint.glucose, enabled, KeyboardType.Number,
                 tr("Ölçüm cihazında gördüğünüz değeri yazın.")) { model.change(draft.copy(glucose = it)) }
-            EntryType.INSULIN -> BigField(tr("Verilen doz"), draft.units, tr("ünite"), Tint.insulin, enabled, KeyboardType.Decimal,
-                tr("Yalnız kalem veya enjektörle verilmiş hızlı etkili dozu yazın. Pompanın verdiği dozu yazmayın. Uzun etkili (bazal) insülin bu sürümde girilemez.")) {
-                model.change(draft.copy(units = it))
+            EntryType.INSULIN -> {
+                InsulinChoice(draft.longActing, enabled) { model.change(draft.copy(longActing = it)) }
+                BigField(tr("Verilen doz"), draft.units, tr("ünite"), if (draft.longActing) Tint.insulinBasal else Tint.insulin, enabled, KeyboardType.Decimal,
+                    if (draft.longActing) tr("Günde bir veya iki kez yapılan bazal insülin. Günün toplamına girer; doz hesabında etkisi süren insülin sayılmaz.")
+                    else tr("Öğün veya düzeltme için kalemle ya da enjektörle verilen doz. Pompanın verdiği dozu yazmayın.")) { model.change(draft.copy(units = it)) }
             }
         }
         WhenFields(draft.date, draft.time, enabled, { model.change(draft.copy(date = it)) }, model.now(), { date, time -> model.change(draft.copy(date = date, time = time)) }) { model.change(draft.copy(time = it)) }

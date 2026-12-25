@@ -116,8 +116,10 @@ struct EntryForm: View {
         case .fingerstick:
             amount(tr("Parmak ucu şekeri"), "mg/dL", binding(\.glucose), Palette.glucose, tr("Ölçüm cihazında gördüğünüz değeri yazın."), whole: true)
         case .insulin:
-            amount(tr("Verilen doz"), tr("ünite"), binding(\.units), Palette.insulin,
-                   tr("Yalnız kalem veya enjektörle verilmiş hızlı etkili dozu yazın. Pompanın verdiği dozu yazmayın. Uzun etkili (bazal) insülin bu sürümde girilemez."))
+            InsulinSegments(longActing: binding(\.isLongActing))
+            amount(tr("Verilen doz"), tr("ünite"), binding(\.units), draft.isLongActing ? Palette.insulinBasal : Palette.insulin,
+                   draft.isLongActing ? tr("Günde bir veya iki kez yapılan bazal insülin. Günün toplamına girer; doz hesabında etkisi süren insülin sayılmaz.")
+                       : tr("Öğün veya düzeltme için kalemle ya da enjektörle verilen doz. Pompanın verdiği dozu yazmayın."))
         }
     }
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import { deleteEntry, fetchFrequentMeals, saveEntry, type CareEvent, type Entry, type EntryType, type FrequentMeal } from './api';
+import { deleteEntry, fetchFrequentMeals, saveEntry, type CareEvent, type Entry, type EntryType, type FrequentMeal, type InsulinKind } from './api';
 import { Icon } from './Icon';
 import { useMay } from './me';
 import { MealEstimate } from './MealEstimate';
@@ -14,6 +14,7 @@ import { tr } from './i18n';
 
 const MEAL_TIMES = () => [tr('Kahvaltı'), tr('Öğle yemeği'), tr('Akşam yemeği'), tr('Ara öğün')];
 const TYPES = (): [EntryType, string][] => [['meal', tr('Öğün')], ['fingerstick', tr('Şeker')], ['insulin', tr('İnsülin')]];
+const INSULIN_KINDS = (): [InsulinKind, string][] => [['bolus', tr('Hızlı etkili')], ['longActing', tr('Uzun etkili')]];
 
 /** Yeni kayıt ekleme veya kullanıcının kendi girdiği kaydı düzeltme ve silme. */
 export function EntryForm({ personal, event, type: chosen, spoken, day, today: viewToday, now: viewNow, onClose, onSaved, onDeleted }: {
@@ -40,6 +41,7 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
   const [carbs, setCarbs] = useState(event?.consumedCarbsG === undefined ? '' : formatNumber(event.consumedCarbsG));
   const [glucose, setGlucose] = useState(event?.value === undefined ? '' : String(event.value));
   const [units, setUnits] = useState(event?.deliveredUnits === undefined ? '' : formatNumber(event.deliveredUnits));
+  const [delivery, setDelivery] = useState<InsulinKind>(event?.delivery === 'longActing' ? 'longActing' : 'bolus');
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string>();
@@ -110,7 +112,7 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
     } else {
       const amount = parseNumber(units);
       if (Number.isNaN(amount)) return setError(tr('Dozu sayı olarak yazın, örneğin 2,5.'));
-      entry = { type, effectiveAt, units: amount };
+      entry = { type, effectiveAt, units: amount, delivery: delivery === 'bolus' ? undefined : delivery };
     }
     if (Date.parse(effectiveAt) > Date.parse(now)) return setError(tr('Kayıt zamanı {0} ({1}) sonra olamaz.', personal ? tr('şu andan') : tr('örnek saatten'), formatTime(now)));
     run(saveEntry(id, entry), () => onSaved(id, date));
@@ -193,12 +195,18 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
           </div>
         )}
         {type === 'insulin' && (
-          <div className="amount" style={{ '--mark': 'var(--insulin)' } as CSSProperties}>
+          <>
+          <div className="segments" role="group" aria-label={tr('İnsülin türü')}>
+            {INSULIN_KINDS().map(([key, label]) => <button key={key} type="button" aria-pressed={delivery === key} onClick={() => setDelivery(key)}>{label}</button>)}
+          </div>
+          <div className="amount" style={{ '--mark': delivery === 'bolus' ? 'var(--insulin)' : 'var(--insulin-basal)' } as CSSProperties}>
             <label>{tr('Verilen doz (ünite)')}<input value={units} inputMode="decimal" autoComplete="off" required aria-describedby="units-hint" onChange={(e) => setUnits(e.target.value)} /></label>
             <p id="units-hint" className="meta">
-              {tr('Yalnız kalem veya enjektörle verilmiş hızlı etkili dozu yazın. Pompanın verdiği dozu yazmayın. Uzun etkili (bazal) insülin bu sürümde girilemez.')}
+              {delivery === 'bolus' ? tr('Öğün veya düzeltme için kalemle ya da enjektörle verilen doz. Pompanın verdiği dozu yazmayın.')
+                : tr('Günde bir veya iki kez yapılan bazal insülin. Günün toplamına girer; doz hesabında etkisi süren insülin sayılmaz.')}
             </p>
           </div>
+          </>
         )}
         <When date={date} time={time} now={now} onChange={(d, t) => { setDate(d); setTime(t); }} />
         {error && <p role="alert" className="banner">{error}</p>}

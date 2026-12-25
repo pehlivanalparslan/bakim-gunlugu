@@ -26,7 +26,7 @@ export const fetchLog = async (): Promise<{ days: number; lines: Line[] }> => (a
 export const nameOwner = (name: string) => send('members/owner', 'PUT', { name }, UNSURE(), tr('Kaydedilmedi: '));
 
 export type TaskAction = 'take' | 'release' | 'report' | 'cancel' | 'link' | 'unlink' | 'record';
-export type TaskKind = 'insulin' | 'glucose' | 'meal' | 'other';
+export type TaskKind = 'insulin' | 'longInsulin' | 'glucose' | 'meal' | 'other';
 export interface TaskInput { kind: TaskKind; title: string; note?: string; dueAt?: string; plannedUnits?: number; audience: string[] }
 export interface Task {
   id: string; version: number; kind: TaskKind; title: string; note?: string; dueAt?: string; plannedUnits?: number; createdBy: string; createdAt: string;

@@ -49,9 +49,10 @@ public class DayController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, tr("Gün YYYY-MM-DD biçiminde olmalı"));
         }
         if (!date.equals(today)) person.require(Permission.HISTORY, tr("Geçmiş günler sizinle paylaşılmıyor"));
-        var ofDay = CareRules.eventsOf(diary.events(), date);
+        var all = diary.events();
+        var ofDay = CareRules.eventsOf(all, date);
         var insulin = person.may(Permission.INSULIN);
-        var summary = insulin ? CareRules.summarize(ofDay, date, now) : new Summary(null, null, null, null, null, null, List.of());
+        var summary = insulin ? CareRules.summarize(ofDay, date, now, CareRules.hasLongActing(all, date)) : new Summary(null, null, null, null, null, null, null, List.of());
         var events = Stream.concat(ofDay.stream().map(e -> CareRules.inDay(e, date, now)), glucose.eventsOf(date).stream())
                 .filter(e -> person.may(shows(e.type())))
                 .sorted(comparing((Event e) -> CareRules.instant(e.effectiveAt())).thenComparing(Event::id)).toList();

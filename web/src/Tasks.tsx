@@ -9,8 +9,10 @@ import { useAutoRefresh } from './useAutoRefresh';
 import { tr } from './i18n';
 import { append, Dictate } from './VoiceSheet';
 
-const KINDS = (): [TaskKind, string][] => [['insulin', tr('İnsülin')], ['glucose', tr('Şeker')], ['meal', tr('Öğün')], ['other', tr('Diğer')]];
+const KINDS = (): [TaskKind, string][] => [['insulin', tr('İnsülin')], ['longInsulin', tr('Uzun etkili insülin')], ['glucose', tr('Şeker')], ['meal', tr('Öğün')], ['other', tr('Diğer')]];
 const OUTCOMES = () => ([['done', tr('Yapıldı')], ['partial', tr('Kısmen')], ['notDone', tr('Yapılmadı')]] as const);
+const INSULIN_TASKS = (): [TaskKind, string][] => [['insulin', tr('Hızlı etkili')], ['longInsulin', tr('Uzun etkili')]];
+const isInsulin = (kind: TaskKind) => kind === 'insulin' || kind === 'longInsulin';
 /** Durum renk dışında simge ve sözle de anlatılır. */
 const STATES = () => ({ done: ['✓', tr('Tamam')], waiting: ['○', tr('Bekliyor')], review: ['!', tr('İnceleme gerekir')], off: ['–', tr('Yok')] } as const);
 
@@ -146,7 +148,7 @@ function NewTask({ view, personal, onClose, onDone }: { view: TasksView; persona
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const plannedUnits = kind === 'insulin' && units.trim() ? parseNumber(units) : undefined;
+    const plannedUnits = isInsulin(kind) && units.trim() ? parseNumber(units) : undefined;
     if (Number.isNaN(plannedUnits)) return setError(tr('Miktarı sayı olarak yazın, örneğin 2,5. Bilmiyorsanız boş bırakın.'));
     const input: TaskInput = { kind, title, note: note.trim() || undefined, plannedUnits, audience, dueAt: time ? `${date}T${time}:00+03:00` : undefined };
     run(createTask(id, input), () => onDone(tr('Görev eklendi.')));
@@ -156,10 +158,15 @@ function NewTask({ view, personal, onClose, onDone }: { view: TasksView; persona
       {!personal && <p className="banner">{tr('Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.')}</p>}
       <form onSubmit={submit}>
         <div className="segments" role="group" aria-label={tr('Görev türü')}>
-          {KINDS().map(([key, label]) => <button key={key} type="button" aria-pressed={kind === key} onClick={() => setKind(key)}>{label}</button>)}
+          {KINDS().filter(([key]) => key !== 'longInsulin').map(([key, label]) => (
+            <button key={key} type="button" aria-pressed={key === 'insulin' ? isInsulin(kind) : kind === key} onClick={() => setKind(key)}>{label}</button>
+          ))}
         </div>
+        {isInsulin(kind) && <div className="segments" role="group" aria-label={tr('İnsülin türü')}>
+          {INSULIN_TASKS().map(([key, label]) => <button key={key} type="button" aria-pressed={kind === key} onClick={() => setKind(key)}>{label}</button>)}
+        </div>}
         <label>{tr('Ne yapılacak?')}<input value={title} required maxLength={80} placeholder={tr('Öğle dozu')} onChange={(e) => setTitle(e.target.value)} /></label>
-        {kind === 'insulin' && <label>{tr('Miktar (ünite)')}<input value={units} inputMode="decimal" autoComplete="off" aria-describedby="task-units" onChange={(e) => setUnits(e.target.value)} />
+        {isInsulin(kind) && <label>{tr('Miktar (ünite)')}<input value={units} inputMode="decimal" autoComplete="off" aria-describedby="task-units" onChange={(e) => setUnits(e.target.value)} />
           <span id="task-units" className="meta">{tr('Yazdığınız miktar aynen gösterilir; uygulama hesaplamaz. Bilmiyorsanız boş bırakın.')}</span></label>}
         <div className="when">
           <label>{tr('Tarih')}<input type="date" value={date} required onChange={(e) => setDate(e.target.value)} /></label>
@@ -197,7 +204,7 @@ function Report({ task, now, onClose, onDone }: { task: Task; now: string; onClo
     e.preventDefault();
     if (!outcome) return setError(tr('Sonucu seçin.'));
     const given = outcome !== 'notDone';
-    const amount = given && task.kind === 'insulin' && units.trim() ? parseNumber(units) : undefined;
+    const amount = given && isInsulin(task.kind) && units.trim() ? parseNumber(units) : undefined;
     if (Number.isNaN(amount)) return setError(tr('Miktarı sayı olarak yazın, örneğin 2,5. Bilmiyorsanız boş bırakın.'));
     const input: ActionInput = { action: 'report', version: task.version, outcome, units: amount, givenAt: given ? `${date}T${time}:00+03:00` : undefined,
       note: note.trim() || undefined, reason: reason.trim() || undefined };
@@ -214,7 +221,7 @@ function Report({ task, now, onClose, onDone }: { task: Task; now: string; onClo
         </div>
         {outcome && outcome !== 'notDone' && (
           <>
-            {task.kind === 'insulin' && <label>{tr('Gerçekte verilen miktar (ünite)')}<input value={units} inputMode="decimal" autoComplete="off" aria-describedby="given-units" onChange={(e) => setUnits(e.target.value)} />
+            {isInsulin(task.kind) && <label>{tr('Gerçekte verilen miktar (ünite)')}<input value={units} inputMode="decimal" autoComplete="off" aria-describedby="given-units" onChange={(e) => setUnits(e.target.value)} />
               <span id="given-units" className="meta">{tr('Bilmiyorsanız boş bırakın; sıfır değil "bilinmiyor" sayılır.')}</span></label>}
             <div className="when">
               <label>{tr('Tarih')}<input type="date" value={date} required onChange={(e) => setDate(e.target.value)} /></label>
@@ -225,7 +232,7 @@ function Report({ task, now, onClose, onDone }: { task: Task; now: string; onClo
         {correcting && <label>{tr('Neden düzeltiyorsunuz?')}<input value={reason} required maxLength={300} onChange={(e) => setReason(e.target.value)} /></label>}
         <label>{tr('Not (isteğe bağlı)')}<textarea value={note} maxLength={300} rows={3} onChange={(e) => setNote(e.target.value)} /></label>
         <Dictate onText={(said) => setNote((old) => append(old, said, 300))} />
-        <p className="meta">{tr('Görecekler: {0}.', task.audience.join(', '))}{task.kind === 'insulin' && tr(' Bildirim insülin toplamını değiştirmez; toplama yalnız cihaz kaydı veya günlüğe eklenen doz girer.')}{correcting && tr(' İlk bildirim geçmişte kalır.')}</p>
+        <p className="meta">{tr('Görecekler: {0}.', task.audience.join(', '))}{isInsulin(task.kind) && tr(' Bildirim insülin toplamını değiştirmez; toplama yalnız cihaz kaydı veya günlüğe eklenen doz girer.')}{correcting && tr(' İlk bildirim geçmişte kalır.')}</p>
         {error && <p role="alert" className="banner">{error}</p>}
         <button type="submit" className="primary" disabled={busy}>{tr('Bildir')}</button>
       </form>
