@@ -11,9 +11,9 @@ const topicNames = (): Record<Topic, string> => ({
 });
 const LINKS: Record<LinkKind, string> = { blog: 'Blog', youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook' };
 const failedText = (kind: NewsKind) =>
-  kind === 'world' ? tr('Haber siteleri henüz yanıt vermedi. Liste eksik veya eski olabilir; bu ekranı birkaç dakika sonra yeniden açın.')
-    : kind === 'research' ? tr('PubMed henüz yanıt vermedi. Liste eksik veya eski olabilir; bu ekranı birkaç dakika sonra yeniden açın.')
-      : tr('Bazı hesaplar henüz yanıt vermedi. Liste eksik veya eski olabilir; bu ekranı birkaç dakika sonra yeniden açın.');
+  kind === 'world' ? tr('Bazı haber siteleri yanıt vermedi. Liste eksik veya eski olabilir; daha sonra yeniden bakın.')
+    : kind === 'research' ? tr('PubMed yanıt vermedi. Liste eksik veya eski olabilir; daha sonra yeniden bakın.')
+      : tr('Bazı hesaplar yanıt vermedi. Liste eksik veya eski olabilir; daha sonra yeniden bakın.');
 
 const languageName = (code: string) => new Intl.DisplayNames([language()], { type: 'language' }).of(code)!;
 
@@ -79,10 +79,10 @@ function Headlines({ view, kind, lang, setLang }: { view: NewsView; kind: 'world
       <Failed view={view} kind={kind} />
       <section className="panel" aria-label={kind === 'world' ? tr('Haber başlıkları') : tr('Bilimsel yayınlar')}>
         {shown.length ? <List items={shown} /> : <p className="meta">{view.service === 'none' ? tr('Haber alma bu sunucuda kapalı.') : view.failed.includes(kind) ? tr('Gösterilecek başlık yok.')
-          : kind === 'world' ? tr('Son iki haftada haber bulunamadı.') : tr('Yeni yayın bulunamadı.')}</p>}
+          : kind === 'world' ? tr('Yeni haber bulunamadı.') : tr('Yeni yayın bulunamadı.')}</p>}
       </section>
       {kind === 'world'
-        ? <p className="meta">{tr('Başlıkları, dünyadaki haber sitelerini tarayan GDELT Project bulur; tarih, haberin ilk görüldüğü zamandır. Haberlerin doğruluğu denetlenmez, siteye bakıp siz değerlendirin.')} <Out url="https://www.gdeltproject.org/">GDELT Project</Out></p>
+        ? <p className="meta">{tr("Başlıklar üç haber sitesinden ve dünyadaki siteleri tarayan GDELT Project'ten gelir; tarih, haberin yayımlandığı veya ilk görüldüğü zamandır. Haberlerin doğruluğu denetlenmez, siteye bakıp siz değerlendirin.")} <Out url="https://theconversation.com/">The Conversation</Out>{' · '}<Out url="https://medicalxpress.com/">Medical Xpress</Out>{' · '}<Out url="https://www.sciencedaily.com/">Science Daily</Out>{' · '}<Out url="https://www.gdeltproject.org/">GDELT Project</Out></p>
         : <p className="meta">{tr('Kaynak: PubMed, ABD Ulusal Tıp Kütüphanesi. Karşılaştırmalı çalışmalar ve derlemeler; tarih, listeye eklendiği gündür. Tek bir çalışma kesin sonuç sayılmaz.')} <Out url="https://pubmed.ncbi.nlm.nih.gov/">PubMed</Out></p>}
     </>
   );

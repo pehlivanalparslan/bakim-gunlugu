@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -18,13 +19,18 @@ interface NewsSource {
      * Yalnız başlık ve bağlantı; metnin kendisi alınmaz.
      *
      * @param lang başlığın dili (ISO 639-1); bilinmiyorsa null
-     * @param at yayın zamanı; world için haberin ilk görüldüğü, research için PubMed'e eklendiği zaman
+     * @param at yayın zamanı; GDELT için haberin ilk görüldüğü, research için PubMed'e eklendiği zaman
      * @param video yalnız YouTube videosunda true
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Item(Kind kind, String title, String url, String source, String lang, Instant at, boolean video) {}
 
     Kind kind();
+
+    /** Başarılı okumadan sonra bu süre dolmadan yeniden okunmaz. */
+    default Duration fresh() {
+        return Duration.ofHours(1);
+    }
 
     /** En yenisi başta olmayabilir. Yanıt beklenen biçimde değilse de IOException verir. */
     List<Item> read() throws IOException, InterruptedException;

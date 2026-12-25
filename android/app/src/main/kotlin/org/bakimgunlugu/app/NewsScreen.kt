@@ -144,13 +144,18 @@ private fun Lists(view: NewsView) {
         if (shown.isNotEmpty()) Headlines(shown) else Small(when {
             view.service == "none" -> tr("Haber alma bu sunucuda kapalı.")
             tab.kind in view.failed -> tr("Gösterilecek başlık yok.")
-            tab == NewsTab.WORLD -> tr("Son iki haftada haber bulunamadı.")
+            tab == NewsTab.WORLD -> tr("Yeni haber bulunamadı.")
             else -> tr("Yeni yayın bulunamadı.")
         })
     }
     if (tab == NewsTab.WORLD) {
-        Note(tr("Başlıkları, dünyadaki haber sitelerini tarayan GDELT Project bulur; tarih, haberin ilk görüldüğü zamandır. Haberlerin doğruluğu denetlenmez, siteye bakıp siz değerlendirin."))
-        Out("GDELT Project", "https://www.gdeltproject.org/")
+        Note(tr("Başlıklar üç haber sitesinden ve dünyadaki siteleri tarayan GDELT Project'ten gelir; tarih, haberin yayımlandığı veya ilk görüldüğü zamandır. Haberlerin doğruluğu denetlenmez, siteye bakıp siz değerlendirin."))
+        FlowRow {
+            Out("The Conversation", "https://theconversation.com/")
+            Out("Medical Xpress", "https://medicalxpress.com/")
+            Out("Science Daily", "https://www.sciencedaily.com/")
+            Out("GDELT Project", "https://www.gdeltproject.org/")
+        }
     } else {
         Note(tr("Kaynak: PubMed, ABD Ulusal Tıp Kütüphanesi. Karşılaştırmalı çalışmalar ve derlemeler; tarih, listeye eklendiği gündür. Tek bir çalışma kesin sonuç sayılmaz."))
         Out("PubMed", "https://pubmed.ncbi.nlm.nih.gov/")
@@ -165,9 +170,9 @@ private fun Failed(view: NewsView, tab: NewsTab) {
     if (tab.kind !in view.failed) return
     Notice {
         NoticeText(when (tab) {
-            NewsTab.WORLD -> tr("Haber siteleri henüz yanıt vermedi. Liste eksik veya eski olabilir; bu ekranı birkaç dakika sonra yeniden açın.")
-            NewsTab.RESEARCH -> tr("PubMed henüz yanıt vermedi. Liste eksik veya eski olabilir; bu ekranı birkaç dakika sonra yeniden açın.")
-            NewsTab.PEOPLE -> tr("Bazı hesaplar henüz yanıt vermedi. Liste eksik veya eski olabilir; bu ekranı birkaç dakika sonra yeniden açın.")
+            NewsTab.WORLD -> tr("Bazı haber siteleri yanıt vermedi. Liste eksik veya eski olabilir; daha sonra yeniden bakın.")
+            NewsTab.RESEARCH -> tr("PubMed yanıt vermedi. Liste eksik veya eski olabilir; daha sonra yeniden bakın.")
+            NewsTab.PEOPLE -> tr("Bazı hesaplar yanıt vermedi. Liste eksik veya eski olabilir; daha sonra yeniden bakın.")
         })
     }
 }
