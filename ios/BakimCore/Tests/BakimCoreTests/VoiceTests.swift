@@ -27,12 +27,13 @@ private struct Case: Decodable {
     }
 }
 
-@Test func ortakOrneklerWebdekiGibiAnlasilir() throws {
-    let cases = try JSONDecoder().decode([Case].self, from: Data(contentsOf: contract.appending(path: "voice-cases.json")))
+@Test(arguments: ["voice-cases.json", "voice-cases-en.json"]) func ortakOrneklerWebdekiGibiAnlasilir(file: String) throws {
+    let cases = try JSONDecoder().decode([Case].self, from: Data(contentsOf: contract.appending(path: file)))
+    let phrasebook = try file.contains("-en") ? #require(Phrasebook(at: contract.appending(path: "voice-en.json"))) : nil
     #expect(cases.count > 100)
     for one in cases {
         let expected = try #require(one.expected)
-        #expect(understand(one.text) == expected, "\(one.text)")
+        #expect(understand(one.text, phrasebook) == expected, "\(one.text)")
     }
 }
 

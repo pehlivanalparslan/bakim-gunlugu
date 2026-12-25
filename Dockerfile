@@ -5,6 +5,7 @@ COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web ./
 COPY contract/i18n ../contract/i18n
+COPY contract/voice-en.json ../contract/voice-en.json
 RUN npm run build
 
 FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-21 AS server

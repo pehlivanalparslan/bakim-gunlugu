@@ -10,7 +10,7 @@ targets:
     type: application
     platform: iOS
     # Çeviriler dört parçada ortaktır (contract/i18n).
-    sources: [App, Shared, { path: ../contract/i18n, buildPhase: resources }]
+    sources: [App, Shared, { path: ../contract/i18n, buildPhase: resources }, { path: ../contract/voice-en.json, buildPhase: resources }]
     dependencies: [{ package: BakimCore }, { target: BakimGunluguWidget }]
     entitlements:
       path: App/App.entitlements

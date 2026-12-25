@@ -1,6 +1,6 @@
 import Foundation
 
-// Türkçe sesli komutların anlamı. Web (voice.ts) ve Android (Voice.kt) aynı kuralları uygular; üçü de contract/voice-cases.json ile sınanır.
+// Sesli komutların anlamı. Web (voice.ts) ve Android (Voice.kt) aynı kuralları uygular; üçü de contract/voice-cases.json ile sınanır.
 // Emin olunmayan miktar veya saat tahmin edilmez, boş bırakılır. Hiçbir komut kendiliğinden kayıt oluşturmaz.
 
 public enum Unsure: String, Sendable { case amount, time, weight }
@@ -61,17 +61,54 @@ private let ones = ["sıfır", "bir", "iki", "üç", "dört", "beş", "altı", "
 private let tens = ["", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan"]
 private let digits = Pattern(#"^\d+(\.\d+)?$"#)
 private let whole = Pattern(#"^\d+$"#)
-private let cleaning = [
-    // ",5" yarımdır, 5 değil; "1,500" binlik mi ondalık mı belli olmadığından iki sayı sayılır.
+/// ",5" yarımdır, 5 değil; "1,500" binlik mi ondalık mı belli olmadığından iki sayı sayılır.
+private let signs = [
     (Pattern(#"(^|\s)-(?=[\d.,])"#), "$1 eksi "), (Pattern(#"(^|\s)[.,](?=\d)"#), "$1 0."),
     (Pattern(#"(\d)[.,](?=\d{3}(?!\d))"#), "$1 "), (Pattern(#"(\d),(?=\d)"#), "$1."),
-    (Pattern("['’][a-zçğıöşü]+"), " "), (Pattern(#"mg\s*/\s*dl"#), " mg "),
-    (Pattern(#"(\d)(?=[a-zçğıöşü])"#), "$1 "), (Pattern(#"[^\p{L}\d.:]+|[.:](?!\d)|(?<!\d)[.:]"#), " "),
 ]
+private let suffixes = [(Pattern("['’][a-zçğıöşü]+"), " "), (Pattern(#"mg\s*/\s*dl"#), " mg ")]
+private let tidying = [(Pattern(#"(\d)(?=[a-zçğıöşü])"#), "$1 "), (Pattern(#"[^\p{L}\d.:]+|[.:](?!\d)|(?<!\d)[.:]"#), " ")]
+
+private func apply(_ rules: [(Pattern, String)], to text: String) -> String { rules.reduce(text) { $1.0.replace($0, $1.1) } }
+private func tidy(_ text: String) -> [String] { apply(tidying, to: text).split(separator: " ").map(String.init) }
 
 /// Kesme işaretinden sonrası ektir; bitişik yazılan birim ayrılır. "12:30" ve "2,5" tek sözcüktür.
-private func words(_ text: String) -> [String] {
-    cleaning.reduce(text.lowercased(with: turkish)) { $1.0.replace($0, $1.1) }.split(separator: " ").map(String.init)
+private func words(_ text: String) -> [String] { tidy(apply(signs + suffixes, to: text.lowercased(with: turkish))) }
+
+/// Başka dildeki sözü Türkçe kuralların tanıdığı sözcüklere çevirir; kurallar contract dosyasındadır ve üç uygulamada ortaktır.
+public final class Phrasebook: Sendable {
+    private struct File: Decodable {
+        let clean, rules: [[String]]
+        let names: [String: String]
+    }
+
+    fileprivate let names: [String: String]
+    private let clean, rules: [(Pattern, String)]
+
+    /// Dosya okunamazsa nil.
+    init?(at url: URL?) {
+        guard let url, let data = try? Data(contentsOf: url), let file = try? JSONDecoder().decode(File.self, from: data) else { return nil }
+        names = file.names
+        clean = file.clean.map { (Pattern($0[0]), $0[1]) }
+        // Kural yalnız bütün sözcüğe uyar.
+        rules = file.rules.map { (Pattern("(?<= )(?:\($0[0]))(?= )"), $0[1]) }
+    }
+
+    /// Dosya uygulamanın kendi paketindedir.
+    private static let english = Phrasebook(at: Bundle.main.url(forResource: "voice-en", withExtension: "json"))
+    public static var current: Phrasebook? { Language.code == "en" ? english : nil }
+
+    /// Tanınmayan sözcük "~" ile işaretlenir; Türkçe bir sözcüğe benzese de karışmaz.
+    fileprivate func words(_ text: String) -> [String] {
+        let plain = tidy(apply(clean, to: apply(signs, to: text.lowercased(with: Locale(identifier: "en_US_POSIX")))))
+        let said = rules.reduce(" \(plain.joined(separator: " ")) ") { rest, rule in
+            rule.0.replace(rest, rule.1).split(separator: " ").reduce(into: " ") { $0 += $1 + " " }
+        }
+        return said.split(separator: " ").map { word in
+            if word.first == "@" { return String(word.dropFirst()) }
+            return word.first == "~" || word.first!.isNumber ? String(word) : "~\(word)"
+        }
+    }
 }
 
 private struct Number {
@@ -162,12 +199,14 @@ private func takeTime(_ input: [String]) -> Timed {
             rest.removeSubrange(i...at)
             continue
         }
-        let spoken = rest[i] == "saat"
+        // Çeviri, öğleden önce mi sonra mı olduğu söylenen saati "kesin" diye yazar.
+        let sure = rest[i] == "kesin"
+        let spoken = sure || rest[i] == "saat"
         let first = spoken ? i + 1 : i
         if let parts = clock.groups(rest.at(first)), spoken || parts[2] == ":" {
             found += 1
             let hour = Int(parts[1])!
-            if hour > 12 || parts[1].hasPrefix("0"), hour < 24, Int(parts[3])! < 60 { time = "\(parts[1]):\(parts[3])" } else { unsure = true }
+            if sure || hour > 12 || parts[1].hasPrefix("0"), hour < 24, Int(parts[3])! < 60 { time = "\(parts[1]):\(parts[3])" } else { unsure = true }
             rest.removeSubrange(i...first)
             continue
         }
@@ -251,8 +290,8 @@ private extension EntryType {
     }
 }
 
-public func understand(_ text: String) -> VoiceCommand {
-    var all = words(text)
+public func understand(_ text: String, _ phrasebook: Phrasebook? = .current) -> VoiceCommand {
+    var all = phrasebook?.words(text) ?? words(text)
     // "Yedi" hem 7 hem yemektir; yalnız "çocuk makarna yedi" gibi sonda ve sayısız sözde yemek sayılır.
     if all.count > 1, all.last == "yedi", !all.has(insulinWord), !all.has(glucoseWord), !all.has(carbsWord), wholeAt(all, all.count - 2) == nil {
         all[all.count - 1] = "yedim"
@@ -296,7 +335,7 @@ public func understand(_ text: String) -> VoiceCommand {
         if insulin, !sugar || all.has(unitsWord) { return single(.insulin) }
         if sugar { return single(.fingerstick) }
         if meal {
-            let (amount, notes, name) = mealParts(rest)
+            let (amount, notes, name) = mealParts(rest, phrasebook?.names)
             return entry(.meal, amount, notes, name)
         }
     }
@@ -318,7 +357,7 @@ private func onlyReading(_ list: [String]) -> Bool {
 private let gram = Pattern("^(gram|gr|g)$")
 
 /// Gram yiyeceğin ağırlığı da olabilir; yalnız "karbonhidrat" sözcüğüyle söylenen sayı karbonhidrattır.
-private func mealParts(_ rest: [String]) -> (Decimal?, [Unsure], String?) {
+private func mealParts(_ rest: [String], _ names: [String: String]?) -> (Decimal?, [Unsure], String?) {
     if rest.has(corrected) { return (nil, [.amount], nil) }
     let found = numbers(rest)
     let carbs: [Number] = found.compactMap { n in
@@ -330,7 +369,7 @@ private func mealParts(_ rest: [String]) -> (Decimal?, [Unsure], String?) {
     let kept = rest.enumerated().filter { i, word in
         !carbs.contains { i >= $0.from && i < $0.next } && !carbsWord.matches(word) && !ateWord.matches(word) && !doWord.matches(word) && word != "bugün"
     }.map(\.element)
-    let name = mealName(kept)
+    let name = mealName(kept, names)
     if carbs.count == 1, EntryType.meal.allows(carbs[0].value) { return (carbs[0].value, [], name) }
     if !carbs.isEmpty { return (nil, [.amount], name) }
     return (nil, found.contains { gram.matches(rest.at($0.next)) } ? [.weight] : [], name)
@@ -338,9 +377,10 @@ private func mealParts(_ rest: [String]) -> (Decimal?, [Unsure], String?) {
 
 private let breakfast = Pattern("^kahvalt")
 private let lunch = Pattern("^öğle")
-private let small = Pattern("^(ve|ile|için|olarak|kayıt|yeni|bir)$")
+private let small = Pattern("^(ve|ile|için|olarak|kayıt|yeni|bir|~(and|with|of|an?|for|at|in|on|from|by|some))$")
+private let one = Pattern("^(bir|~an?|~some)$")
 
-private func mealName(_ kept: [String]) -> String? {
+private func mealName(_ kept: [String], _ names: [String: String]?) -> String? {
     var list = kept, meal = ""
     if let at = list.firstIndex(where: mealWord.matches) {
         let before = list.at(at - 1)
@@ -349,8 +389,9 @@ private func mealName(_ kept: [String]) -> String? {
         if let before, mealTimes.contains(before) || before == "ara" { list.remove(at: at - 1) }
     }
     while small.matches(list.last) { list.removeLast() }
-    while list.count > 1, small.matches(list[0]), list[0] != "bir" { list.removeFirst() }
-    let food = list.joined(separator: " ")
-    let name = !meal.isEmpty && !food.isEmpty ? "\(meal): \(food)" : meal.isEmpty ? String(food.prefix(1)).uppercased(with: turkish) + food.dropFirst() : meal
+    while list.count > 1, small.matches(list[0]), !one.matches(list[0]) { list.removeFirst() }
+    meal = names?[meal] ?? meal
+    let food = list.map { names?[$0] ?? ($0.hasPrefix("~") ? String($0.dropFirst()) : $0) }.joined(separator: " ")
+    let name = !meal.isEmpty && !food.isEmpty ? "\(meal): \(food)" : meal.isEmpty ? String(food.prefix(1)).uppercased(with: names == nil ? turkish : Locale(identifier: "en_US")) + food.dropFirst() : meal
     return name.isEmpty ? nil : String(name.prefix(100))
 }

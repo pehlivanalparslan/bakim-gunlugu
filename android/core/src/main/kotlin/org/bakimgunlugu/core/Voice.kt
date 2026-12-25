@@ -1,9 +1,11 @@
 package org.bakimgunlugu.core
 
 import java.util.Locale
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import kotlin.math.floor
 
-// Türkçe sesli komutların anlamı. Web (voice.ts) ve iPhone (Voice.swift) aynı kuralları uygular; üçü de contract/voice-cases.json ile sınanır.
+// Sesli komutların anlamı. Web (voice.ts) ve iPhone (Voice.swift) aynı kuralları uygular; üçü de contract/voice-cases.json ile sınanır.
 // Emin olunmayan miktar veya saat tahmin edilmez, boş bırakılır. Hiçbir komut kendiliğinden kayıt oluşturmaz.
 
 enum class Unsure { AMOUNT, TIME, WEIGHT }
@@ -45,9 +47,35 @@ private val GLUED = Regex("""(\d)(?=[a-zçğıöşü])""")
 private val BREAK = Regex("""[^\p{L}\d.:]+|[.:](?!\d)|(?<!\d)[.:]""")
 
 /** Kesme işaretinden sonrası ektir; bitişik yazılan birim ayrılır. "12:30" ve "2,5" tek sözcüktür. */
-internal fun words(text: String): List<String> = SIGNS.fold(text.lowercase(turkish)) { said, (pattern, to) -> said.replace(pattern, to) }
-    .replace(SUFFIX, " ").replace(MG, " mg ").replace(GLUED, "$1 ").replace(BREAK, " ")
-    .split(' ').filter { it.isNotEmpty() }
+private fun words(text: String) = tidy(signs(text.lowercase(turkish)).replace(SUFFIX, " ").replace(MG, " mg "))
+private fun signs(text: String) = SIGNS.fold(text) { said, (pattern, to) -> said.replace(pattern, to) }
+private fun tidy(text: String) = text.replace(GLUED, "$1 ").replace(BREAK, " ").split(' ').filter { it.isNotEmpty() }
+
+/** Başka dildeki sözü Türkçe kuralların tanıdığı sözcüklere çevirir; kurallar contract dosyasındadır ve üç uygulamada ortaktır. */
+private class Phrasebook(file: Rules) {
+    @Serializable
+    class Rules(val clean: List<List<String>>, val rules: List<List<String>>, val names: Map<String, String>)
+
+    val names = file.names
+    private val clean = file.clean.map { (pattern, to) -> Regex(pattern) to to }
+    // Kural yalnız bütün sözcüğe uyar.
+    private val rules = file.rules.map { (pattern, to) -> Regex("(?<= )(?:$pattern)(?= )") to to }
+
+    /** Tanınmayan sözcük "~" ile işaretlenir; Türkçe bir sözcüğe benzese de karışmaz. */
+    fun words(text: String): List<String> {
+        val plain = tidy(clean.fold(signs(text.lowercase(Locale.ROOT))) { said, (pattern, to) -> said.replace(pattern, to) })
+        val said = rules.fold(plain.joinToString(" ", " ", " ")) { rest, (pattern, to) -> rest.replace(pattern, to).replace(SPACES, " ") }
+        return said.split(' ').filter { it.isNotEmpty() }.map { if (it[0] == '@') it.drop(1) else if (it[0] == '~' || it[0].isDigit()) it else "~$it" }
+    }
+
+    companion object {
+        private val SPACES = Regex(" +")
+        private val english by lazy {
+            Phrasebook(Json.decodeFromString(Phrasebook::class.java.getResourceAsStream("/voice-en.json")!!.use { it.readBytes().decodeToString() }))
+        }
+        val current get() = if (Language.code == "en") english else null
+    }
+}
 
 private class Num(val value: Double, val next: Int, val from: Int = 0)
 
@@ -133,13 +161,15 @@ private fun takeTime(input: List<String>): Timed {
             drop(i, at + 1)
             continue
         }
-        val spoken = rest[i] == "saat"
+        // Çeviri, öğleden önce mi sonra mı olduğu söylenen saati "kesin" diye yazar.
+        val sure = rest[i] == "kesin"
+        val spoken = sure || rest[i] == "saat"
         val first = if (spoken) i + 1 else i
         val clock = CLOCK.find(rest.getOrNull(first).orEmpty())?.groupValues
         if (clock != null && (spoken || clock[2] == ":")) {
             found++
             val hour = clock[1].toInt()
-            if ((hour > 12 || clock[1].startsWith("0")) && hour < 24 && clock[3].toInt() < 60) time = "${clock[1]}:${clock[3]}" else unsure = true
+            if ((sure || hour > 12 || clock[1].startsWith("0")) && hour < 24 && clock[3].toInt() < 60) time = "${clock[1]}:${clock[3]}" else unsure = true
             drop(i, first + 1)
             continue
         }
@@ -225,7 +255,8 @@ private fun EntryType.allows(n: Double) = when (this) {
 }
 
 fun understand(text: String): Command {
-    val all = words(text).toMutableList()
+    val phrasebook = Phrasebook.current
+    val all = (phrasebook?.words(text) ?: words(text)).toMutableList()
     // "Yedi" hem 7 hem yemektir; yalnız "çocuk makarna yedi" gibi sonda ve sayısız sözde yemek sayılır.
     if (all.size > 1 && all.last() == "yedi" && !all.has(INSULIN) && !all.has(GLUCOSE) && !all.has(CARBS) && wholeAt(all, all.size - 2) == null) all[all.size - 1] = "yedim"
     if (all.isEmpty()) return Command.Unknown
@@ -270,7 +301,7 @@ fun understand(text: String): Command {
         // "İnsülinden sonra şekerim 90" sözündeki sayı doz değildir.
         if (insulin && (!sugar || all.has(UNITS))) return single(EntryType.INSULIN)
         if (sugar) return single(EntryType.FINGERSTICK)
-        if (meal) return mealEntry(rest, ::entry)
+        if (meal) return mealEntry(rest, phrasebook?.names, ::entry)
     }
     if (symptom) return Command.Add("hypo")
     if (sugar && all.has(DROPPING)) return Command.Ask(Asked.NOW)
@@ -290,7 +321,7 @@ private fun onlyReading(list: List<String>) = "mg" in list &&
 private val GRAM = Regex("^(gram|gr|g)$")
 
 /** Gram yiyeceğin ağırlığı da olabilir; yalnız "karbonhidrat" sözcüğüyle söylenen sayı karbonhidrattır. */
-private fun mealEntry(rest: List<String>, entry: (EntryType, Double?, List<Unsure>, String?) -> Command.Entry): Command.Entry {
+private fun mealEntry(rest: List<String>, names: Map<String, String>?, entry: (EntryType, Double?, List<Unsure>, String?) -> Command.Entry): Command.Entry {
     if (rest.has(CORRECTED)) return entry(EntryType.MEAL, null, listOf(Unsure.AMOUNT), null)
     fun at(i: Int, pattern: Regex) = rest.getOrNull(i)?.let(pattern::containsMatchIn) == true
     val found = numbers(rest)
@@ -301,14 +332,15 @@ private fun mealEntry(rest: List<String>, entry: (EntryType, Double?, List<Unsur
     val sure = carbs.singleOrNull()?.value?.takeIf(EntryType.MEAL::allows)
     val kept = rest.filterIndexed { i, word -> carbs.none { i >= it.from && i < it.next } && !CARBS.containsMatchIn(word) && !ATE.containsMatchIn(word) && !DO.containsMatchIn(word) && word != "bugün" }
     val notes = if (sure != null) emptyList() else if (carbs.isNotEmpty()) listOf(Unsure.AMOUNT) else if (found.any { at(it.next, GRAM) }) listOf(Unsure.WEIGHT) else emptyList()
-    return entry(EntryType.MEAL, sure, notes, mealName(kept))
+    return entry(EntryType.MEAL, sure, notes, mealName(kept, names))
 }
 
 private val BREAKFAST = Regex("^kahvalt")
 private val LUNCH = Regex("^öğle")
-private val SMALL = Regex("^(ve|ile|için|olarak|kayıt|yeni|bir)$")
+private val SMALL = Regex("^(ve|ile|için|olarak|kayıt|yeni|bir|~(and|with|of|an?|for|at|in|on|from|by|some))$")
+private val ONE = Regex("^(bir|~an?|~some)$")
 
-private fun mealName(kept: List<String>): String? {
+private fun mealName(kept: List<String>, names: Map<String, String>?): String? {
     val list = kept.toMutableList()
     var meal = ""
     val at = list.indexOfFirst(MEAL::containsMatchIn)
@@ -325,8 +357,9 @@ private fun mealName(kept: List<String>): String? {
         if (before != null && (before in MEAL_TIMES || before == "ara")) list.removeAt(at - 1)
     }
     while (list.isNotEmpty() && SMALL.matches(list.last())) list.removeAt(list.lastIndex)
-    while (list.size > 1 && SMALL.matches(list[0]) && list[0] != "bir") list.removeAt(0)
-    val food = list.joinToString(" ")
-    val name = if (meal.isNotEmpty() && food.isNotEmpty()) "$meal: $food" else meal.ifEmpty { food.replaceFirstChar { it.titlecase(turkish) } }
+    while (list.size > 1 && SMALL.matches(list[0]) && !ONE.matches(list[0])) list.removeAt(0)
+    if (meal.isNotEmpty()) meal = names?.get(meal) ?: meal
+    val food = list.joinToString(" ") { names?.get(it) ?: it.removePrefix("~") }
+    val name = if (meal.isNotEmpty() && food.isNotEmpty()) "$meal: $food" else meal.ifEmpty { food.replaceFirstChar { it.titlecase(if (names == null) turkish else Locale.ENGLISH) } }
     return name.take(100).ifEmpty { null }
 }

@@ -17,8 +17,8 @@ interface RecognitionType {
   install?(options: Options): Promise<boolean>;
 }
 
-const LANG = 'tr-TR';
-const LOCAL: Options = { langs: [LANG], processLocally: true };
+const lang = () => (language() === 'en' ? 'en-US' : 'tr-TR');
+const local = (): Options => ({ langs: [lang()], processLocally: true });
 
 /** Yalnız cihazda tanıyabilen tarayıcı kullanılır; ötekiler sesi üreticinin sunucusuna gönderir. */
 function localRecognition(): RecognitionType | undefined {
@@ -50,7 +50,7 @@ export function useSpeech(onText: (text: string) => void) {
     let left = false;
     const type = localRecognition();
     if (!type) setState('off');
-    else type.available!(LOCAL).then(
+    else type.available!(local()).then(
       (a) => { if (!left) setState(a === 'available' ? 'ready' : a === 'unavailable' ? 'off' : 'download'); },
       () => { if (!left) setState('off'); },
     );
@@ -60,7 +60,7 @@ export function useSpeech(onText: (text: string) => void) {
   const download = () => {
     setError(undefined);
     setState('downloading');
-    localRecognition()!.install!(LOCAL).catch(() => false).then((done) => {
+    localRecognition()!.install!(local()).catch(() => false).then((done) => {
       setState(done ? 'ready' : 'download');
       if (!done) setError(tr('Ses paketi indirilemedi. Yeniden deneyin veya yazın.'));
     });
@@ -70,7 +70,7 @@ export function useSpeech(onText: (text: string) => void) {
     quiet();
     const r = new (localRecognition()!)();
     recognition.current = r;
-    r.lang = LANG;
+    r.lang = lang();
     r.interimResults = true;
     r.processLocally = true;
     let final = '';

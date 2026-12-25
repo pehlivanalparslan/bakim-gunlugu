@@ -41,18 +41,16 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.bakimgunlugu.core.Asked
 import org.bakimgunlugu.core.Command
-import org.bakimgunlugu.core.Language
 import org.bakimgunlugu.core.notUnderstood
 import org.bakimgunlugu.core.refusalText
 import org.bakimgunlugu.core.tr
 import org.bakimgunlugu.core.understand
 
-/** Sözler çevrilmez: komutlar şimdilik yalnız Türkçe anlaşılır. */
 private fun examples() = listOf(
-    tr("Kayıt") to "\"4 ünite insülin yaptım\", \"Yarım saat önce 45 gram karbonhidrat makarna yedim\", \"Şekerim 112\"",
-    tr("Soru") to "\"Şekerim kaç?\", \"Bugün ne kadar insülin yaptım?\", \"Şimdi ne yapmalıyım?\"",
-    tr("Diğer kayıtlar") to "\"Egzersiz ekle\", \"Keton ekle\", \"İlaç ekle\", \"Not ekle\"",
-    tr("Gezinme") to "\"Raporu aç\", \"Bakımı aç\", \"Dünü göster\", \"Ayarları aç\"",
+    tr("Kayıt") to tr("\"4 ünite insülin yaptım\", \"Yarım saat önce 45 gram karbonhidrat makarna yedim\", \"Şekerim 112\""),
+    tr("Soru") to tr("\"Şekerim kaç?\", \"Bugün ne kadar insülin yaptım?\", \"Şimdi ne yapmalıyım?\""),
+    tr("Diğer kayıtlar") to tr("\"Egzersiz ekle\", \"Keton ekle\", \"İlaç ekle\", \"Not ekle\""),
+    tr("Gezinme") to tr("\"Raporu aç\", \"Bakımı aç\", \"Dünü göster\", \"Ayarları aç\""),
 )
 
 /** Alttan açılan pencere; Ayarlar ve Sesli komut kullanır. */
@@ -109,12 +107,11 @@ internal fun VoicePanel(onAsk: suspend (Asked) -> String, onCommand: (Command, S
     }
     DisposableEffect(Unit) { onDispose { Talk.quiet() } }
 
-    if (Language.code != "tr") Notice { NoticeText(tr("Sesli komutlar şimdilik yalnız Türkçe anlaşılır.")) }
     when (speech.state) {
         SpeechState.CHECKING -> {}
         SpeechState.OFF -> Notice { NoticeText(tr("Bu telefon konuşmayı kendi içinde tanıyamıyor. Sesiniz başka bir şirkete gönderilmesin diye mikrofon kapalı. Komutu yazabilir veya klavyenizin mikrofonunu kullanabilirsiniz.")) }
         SpeechState.DOWNLOAD, SpeechState.DOWNLOADING -> Panel {
-            Text(tr("Konuşmanız telefondan çıkmadan tanınsın diye Türkçe ses paketi bir kez indirilir."), Modifier.padding(bottom = 12.dp))
+            Text(tr("Konuşmanız telefondan çıkmadan tanınsın diye ses paketi bir kez indirilir."), Modifier.padding(bottom = 12.dp))
             val busy = speech.state == SpeechState.DOWNLOADING
             MainButton(if (busy) tr("İndiriliyor…") else tr("Ses paketini indir"), !busy, speech::download)
         }

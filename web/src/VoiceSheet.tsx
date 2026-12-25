@@ -1,18 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { fetchDay } from './api';
 import { Sheet } from './careParts';
-import { language, tr } from './i18n';
+import { tr } from './i18n';
 import { Icon } from './Icon';
 import { quiet, speak, useSpeech } from './speech';
 import { understand, type Command } from './voice';
 import { answer, refusal } from './voiceText';
 
-/** Sözler çevrilmez: komutlar şimdilik yalnız Türkçe anlaşılır. */
 const examples = () => [
-  [tr('Kayıt'), '"4 ünite insülin yaptım", "Yarım saat önce 45 gram karbonhidrat makarna yedim", "Şekerim 112"'],
-  [tr('Soru'), '"Şekerim kaç?", "Bugün ne kadar insülin yaptım?", "Şimdi ne yapmalıyım?"'],
-  [tr('Diğer kayıtlar'), '"Egzersiz ekle", "Keton ekle", "İlaç ekle", "Not ekle"'],
-  [tr('Gezinme'), '"Raporu aç", "Bakımı aç", "Dünü göster", "Ayarları aç"'],
+  [tr('Kayıt'), tr('"4 ünite insülin yaptım", "Yarım saat önce 45 gram karbonhidrat makarna yedim", "Şekerim 112"')],
+  [tr('Soru'), tr('"Şekerim kaç?", "Bugün ne kadar insülin yaptım?", "Şimdi ne yapmalıyım?"')],
+  [tr('Diğer kayıtlar'), tr('"Egzersiz ekle", "Keton ekle", "İlaç ekle", "Not ekle"')],
+  [tr('Gezinme'), tr('"Raporu aç", "Bakımı aç", "Dünü göster", "Ayarları aç"')],
 ];
 
 /** Yanıt verilen veya bir ekranı açan komut. [text] söylenen sözdür. */
@@ -61,7 +60,6 @@ export function VoiceSheet({ onCommand, onClose }: { onCommand: (spoken: Spoken)
   const submit = (e: FormEvent) => { e.preventDefault(); if (text.trim()) run(text); };
   return (
     <Sheet title={tr('Sesli komut')} onClose={onClose}>
-      {language() !== 'tr' && <p className="banner">{tr('Sesli komutlar şimdilik yalnız Türkçe anlaşılır.')}</p>}
       {state === 'listening' ? (
         <>
           <p role="status" className="hearing"><Icon name="mic" size={28} />{tr('Dinleniyor…')}</p>
