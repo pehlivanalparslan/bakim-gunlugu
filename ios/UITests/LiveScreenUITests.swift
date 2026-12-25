@@ -82,6 +82,14 @@ final class LiveScreenUITests: XCTestCase {
             screenshot("odaklanmadi")
         }
         field.typeText(text)
+        // Son harfler alana geç ulaşabilir; beklenmezse sonraki dokunuş eksik yazıyı gönderir. Gizli alan okunamaz.
+        if field.elementType != .secureTextField {
+            let written = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", text), object: field)
+            if XCTWaiter().wait(for: [written], timeout: 60) != .completed {
+                screenshot("eksik-yazi")
+                XCTFail("Yazı eksik: \(String(describing: field.value)), beklenen \(text)", file: file, line: line)
+            }
+        }
     }
 
     private func button(containing text: String) -> XCUIElement {
@@ -108,8 +116,10 @@ final class LiveScreenUITests: XCTestCase {
     /// Dil uygulama açıkken değişir ve bir sonraki açılışta korunur. Sonunda Türkçeye dönülür ki öteki testler etkilenmesin.
     func testDilSecimi() {
         addTeardownBlock { @MainActor in
+            // Test yarıda kaldıysa açık bir pencere ayarları örter; uygulama yeniden açılınca kalkar.
             let app = XCUIApplication()
-            if app.buttons["Settings"].exists { app.buttons["Settings"].tap() }
+            app.launch()
+            if app.buttons["Settings"].waitForExistence(timeout: 15) { app.buttons["Settings"].tap() }
             if app.buttons["Türkçe"].waitForExistence(timeout: 5) { app.buttons["Türkçe"].tap() }
         }
         app.buttons["Canlı"].tap()
@@ -131,8 +141,7 @@ final class LiveScreenUITests: XCTestCase {
         app.buttons["Voice command"].tap()
         let field = app.textFields["Spoken or typed command"]
         XCTAssertTrue(field.waitForExistence(timeout: 15))
-        field.tap()
-        field.typeText("Open settings")
+        write("Open settings", in: field)
         app.buttons["Apply"].tap()
         tap(app.buttons["Türkçe"])
         XCTAssertTrue(app.buttons["Kapat"].firstMatch.waitForExistence(timeout: 15))
