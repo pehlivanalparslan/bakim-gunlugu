@@ -9,7 +9,6 @@ ID = "11111111-1111-1111-1111-111111111111"
 OLD = "33333333-3333-3333-3333-333333333333"
 LIVE = "44444444-4444-4444-4444-444444444444"
 ACCOUNTS = {"eski": OLD, "bekleyen": LIVE}
-live_since = None
 PEOPLE = {ID: ("Ada", 104), "22222222-2222-2222-2222-222222222222": ("Deniz", 187)}
 
 
@@ -37,6 +36,8 @@ def nightscout(path):
 
 
 class Handler(BaseHTTPRequestHandler):
+    live_since = None
+
     def do_GET(self):
         url = urlparse(self.path)
         if url.path.startswith("/api/v1/"):
@@ -69,15 +70,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(self.live(now))
             self.reply([{"WT": f"Date({now - i * 300_000})", "Value": 123 + i % 40, "Trend": "FortyFiveUp"} for i in range(288)])
         elif right:
+            if LIVE in (ACCOUNTS.get(body.get("accountName")), body.get("accountId")):
+                # Uygulama her açılışta yeniden giriş yapar; bekleme o andan başlar.
+                Handler.live_since = None
             self.reply(ACCOUNTS.get(body.get("accountName"), body.get("accountId") or ID))
         else:
             self.reply({"Code": "AccountPasswordInvalid", "Message": "x"}, 500)
 
     @staticmethod
     def live(now):
-        """Yeni ölçümü bekleyen sensör: son ölçüm 5 dakika önce 123, ilk sorudan 20 saniye sonra şimdi 156."""
-        global live_since
-        live_since = live_since or now
+        """Yeni ölçümü bekleyen sensör: son ölçüm 5 dakika önce 123, girişten sonraki ilk sorudan 20 saniye sonra şimdi 156."""
+        live_since = Handler.live_since = Handler.live_since or now
         old = [{"WT": f"Date({live_since - i * 300_000})", "Value": 122 + i, "Trend": "FortyFiveUp"} for i in range(1, 60)]
         new = [{"WT": f"Date({live_since + 20_000})", "Value": 156, "Trend": "SingleUp"}]
         return new + old if now >= live_since + 20_000 else old
