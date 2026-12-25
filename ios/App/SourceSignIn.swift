@@ -143,7 +143,7 @@ struct SourceSignIn: View {
 
     @ViewBuilder
     private var fields: some View {
-        FormRow(label: tr("İsim")) {
+        FormRow(label: tr("İsim"), onTap: { focus = .name }) {
             TextField(tr("İsim"), text: $draft.name, prompt: Text(vendor == .libre ? tr("servisten gelsin") : tr("isteğe bağlı")))
                 .accessibilityLabel(tr("İsim"))
                 .textInputAutocapitalization(.words).autocorrectionDisabled()
@@ -169,7 +169,7 @@ struct SourceSignIn: View {
             accountRow(tr("E-posta"), spoken: tr("LibreLinkUp e-postası"))
             secretRow(tr("Şifre"), spoken: tr("LibreLinkUp şifresi"))
         case .nightscout:
-            FormRow(label: tr("Site adresi")) {
+            FormRow(label: tr("Site adresi"), onTap: { focus = .account }) {
                 TextField(tr("Site adresi (https://…)"), text: $draft.account, prompt: Text(verbatim: "https://"))
                     .accessibilityLabel(tr("Site adresi (https://…)"))
                     .textContentType(.URL).keyboardType(.URL)
@@ -181,7 +181,7 @@ struct SourceSignIn: View {
     }
 
     private func accountRow(_ label: String, spoken: String) -> some View {
-        FormRow(label: label) {
+        FormRow(label: label, onTap: { focus = .account }) {
             TextField(spoken, text: $draft.account, prompt: Text(verbatim: "ornek@eposta.com"))
                 .accessibilityLabel(spoken)
                 .textContentType(.username).keyboardType(.emailAddress)
@@ -193,7 +193,7 @@ struct SourceSignIn: View {
     }
 
     private func secretRow(_ label: String, spoken: String, hint: String = "") -> some View {
-        FormRow(label: label) {
+        FormRow(label: label, onTap: { focus = .secret }) {
             // Saklanan şifre ekrana getirilmez; boş bırakılırsa onun kullanılacağı yazar.
             SecureField(spoken, text: $draft.secret, prompt: Text(draft.usesSavedSecret ? tr("değişmedi") : hint))
                 .accessibilityLabel(spoken)
@@ -332,6 +332,8 @@ struct SourceSignIn: View {
 /// Kart içindeki satır: solda etiket, sağda alan. Çok büyük yazıda alan etiketin altına iner.
 private struct FormRow<Content: View>: View {
     let label: String
+    /// Yazı alanı satırın yalnız bir parçasıdır; etikete veya boşluğa dokunmak da alanı açar.
+    var onTap: (() -> Void)?
     @ViewBuilder let content: Content
     @Environment(\.dynamicTypeSize) private var size
 
@@ -348,6 +350,7 @@ private struct FormRow<Content: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .tall(58)
         .contentShape(Rectangle())
+        .gesture(TapGesture().onEnded { onTap?() }, including: onTap == nil ? .subviews : .all)
         .rowLine()
     }
 }

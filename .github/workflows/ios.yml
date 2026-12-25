@@ -32,9 +32,13 @@ jobs:
           - part: paylasim
             tests: -only-testing:BakimGunluguUITests/DiaryUITests/testPaylasimVeBakimDevri -only-testing:BakimGunluguUITests/DiaryUITests/testVerilerGunlugeAktarilir
             shots: gunluge-kaydet aktarilan-insulin gorev gorev-bildir paylasim-onizleme katil paylasim-kisitli
+          # Canlı ekran, kilit ekranı ve dil testleri.
+          - part: canli
+            tests: -only-testing:BakimGunluguUITests/LiveScreenUITests
+            shots: canli ingilizce ingilizce-ayarlar libre insulin-ozet insulin-liste kilit-sonra disarida kaynak kaynak-bagli guncel-degil
           - part: diger
-            tests: -skip-testing:BakimGunluguUITests/DiaryUITests
-            shots: canli ingilizce ingilizce-ayarlar libre insulin-ozet insulin-liste kilit kilit-sonra disarida disarida-cizim disarida-koyu kaynak kaynak-bagli guncel-degil gunluk-bugun gunluk-dun gunluk-insulin gunluk-kayitlar olasi-kopya rapor rapor-grafik ogun-sonuclari bakim ekle-menusu bakim-dusuk sik-yenenler bakim-degisim bakim-egzersiz bakim-belge bakim-saglik bakim-seyahat bakim-not uyari-denemesi rapor-uyku rapor-randevu ses-form sesli-komut haberler hesaplar erisilebilirlik yuksek-karsitlik
+            tests: -skip-testing:BakimGunluguUITests/DiaryUITests -skip-testing:BakimGunluguUITests/LiveScreenUITests
+            shots: kilit disarida-cizim disarida-koyu gunluk-bugun gunluk-dun gunluk-insulin gunluk-kayitlar olasi-kopya rapor rapor-grafik ogun-sonuclari bakim ekle-menusu bakim-dusuk sik-yenenler bakim-degisim bakim-egzersiz bakim-belge bakim-saglik bakim-seyahat bakim-not uyari-denemesi rapor-uyku rapor-randevu ses-form sesli-komut haberler hesaplar erisilebilirlik yuksek-karsitlik
     steps:
       - uses: actions/checkout@v7
       - name: BakimCore testleri
@@ -99,7 +103,7 @@ jobs:
           # Takılan test işin süresini bitirmesin, hangisinin takıldığı görünsün.
           xcodebuild $test -test-timeouts-enabled YES -default-test-execution-time-allowance 1200 \
             ${{ matrix.tests }} -resultBundlePath ../uitest.xcresult test-without-building 2>&1 | tee ../uitest.log \
-            | grep --line-buffered -E "Test Case|error:|Executed|\*\* TEST" || { grep -E "error|failed" ../uitest.log | tail -40; exit 1; }
+            | grep --line-buffered -E "Test Case|error:|Odak:|Executed|\*\* TEST" || { grep -E "error|failed" ../uitest.log | tail -40; exit 1; }
           xcrun simctl shutdown "$UDID" || true
       - name: Başarısız testlerin ekranlarını günlüğe yaz
         if: failure()

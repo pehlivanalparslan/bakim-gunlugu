@@ -44,9 +44,27 @@ final class LiveScreenUITests: XCTestCase {
 
     /// Klavyenin veya alttaki düğmenin arkasında kalan öğeye kaydırarak ulaşır.
     private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(element.waitForExistence(timeout: 15), file: file, line: line)
+        if !element.waitForExistence(timeout: 15) {
+            screenshot("gorunmedi")
+            XCTFail("Görünmedi: \(element)", file: file, line: line)
+        }
         for _ in 0..<10 where !element.isHittable { app.swipeUp(velocity: .slow) }
         element.tap()
+    }
+
+    /// Yavaş Mac'te klavye odağı saniyeler sonra gelebilir; odak yokken yazmak testi düşürür.
+    /// Kaçıncı dokunuşta ve ne kadar sürede geldiği günlüğe yazılır.
+    private func write(_ text: String, in field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let focused = NSPredicate { element, _ in (element as? XCUIElement)?.value(forKey: "hasKeyboardFocus") as? Bool == true }
+        for attempt in 1...3 {
+            tap(field, file: file, line: line)
+            let start = Date()
+            let ready = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: focused, object: field)], timeout: 15) == .completed
+            print("Odak: \(field.label), dokunuş \(attempt), \(ready ? "geldi" : "gelmedi"), \(Int(Date().timeIntervalSince(start))) sn")
+            if ready { break }
+            screenshot("odaklanmadi")
+        }
+        field.typeText(text)
     }
 
     private func button(containing text: String) -> XCUIElement {
@@ -111,11 +129,9 @@ final class LiveScreenUITests: XCTestCase {
         openForm("FreeStyle Libre")
 
         let email = app.textFields["LibreLinkUp e-postası"]
-        tap(email)
-        email.typeText("ornek@example.com")
+        write("ornek@example.com", in: email)
         let password = app.secureTextFields["LibreLinkUp şifresi"]
-        tap(password)
-        password.typeText("dogru")
+        write("dogru", in: password)
         tap(app.buttons["Bağlan"])
 
         // Hesap iki kişiyi takip ediyor; seçim yapılmadan değer gösterilmez.
@@ -137,11 +153,9 @@ final class LiveScreenUITests: XCTestCase {
         openForm("Nightscout")
 
         let site = app.textFields["Site adresi (https://…)"]
-        tap(site)
-        site.typeText("ornek.example")
+        write("ornek.example", in: site)
         let token = app.secureTextFields["Erişim anahtarı (gerekiyorsa)"]
-        tap(token)
-        token.typeText("dogru")
+        write("dogru", in: token)
         tap(app.buttons["Bağlan"])
         XCTAssertTrue(element(containing: "141 mg/dL").waitForExistence(timeout: 15))
 
@@ -170,16 +184,13 @@ final class LiveScreenUITests: XCTestCase {
         screenshot("kaynak")
 
         let user = app.textFields["E-posta veya kullanıcı adı"]
-        tap(user)
-        user.typeText("ornek")
+        write("ornek", in: user)
         let password = app.secureTextFields["Dexcom şifresi"]
-        tap(password)
-        password.typeText("yanlis")
+        write("yanlis", in: password)
         tap(app.buttons["Bağlan"])
         XCTAssertTrue(element(containing: "Dexcom girişi kabul etmedi").waitForExistence(timeout: 15))
 
-        tap(password)
-        password.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10) + "dogru")
+        write(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10) + "dogru", in: password)
         // Deneme bağlantı kurmaz; form açık kalır.
         tap(app.buttons["Bağlantıyı dene"])
         XCTAssertTrue(element(containing: "Bağlantı çalışıyor. Son ölçüm: 123 mg/dL").waitForExistence(timeout: 15))
@@ -197,8 +208,11 @@ final class LiveScreenUITests: XCTestCase {
         tap(button(containing: "Kaynağı değiştir"))
         XCTAssertEqual(app.textFields["E-posta veya kullanıcı adı"].value as? String, "ornek")
         let name = app.textFields["İsim"]
-        tap(name)
-        name.typeText("Deniz")
+        // Etikete dokunmak da alanı açar.
+        name.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 15))
+        write("Deniz", in: name)
         screenshot("kaynak-bagli")
         tap(app.buttons["Kaydet"])
         XCTAssertTrue(element(containing: "Dexcom · Deniz").waitForExistence(timeout: 15))
@@ -220,11 +234,9 @@ final class LiveScreenUITests: XCTestCase {
         app.buttons["Canlı"].tap()
         openForm("Dexcom")
         let user = app.textFields["E-posta veya kullanıcı adı"]
-        tap(user)
-        user.typeText("bekleyen")
+        write("bekleyen", in: user)
         let password = app.secureTextFields["Dexcom şifresi"]
-        tap(password)
-        password.typeText("dogru")
+        write("dogru", in: password)
         tap(app.buttons["Bağlan"])
         XCTAssertTrue(element(containing: "123 mg/dL").waitForExistence(timeout: 15))
 
@@ -276,12 +288,10 @@ final class LiveScreenUITests: XCTestCase {
         app.buttons["Canlı"].tap()
         openForm("Dexcom")
         let user = app.textFields["E-posta veya kullanıcı adı"]
-        tap(user)
         // Sahte sunucu bu hesaba 22 dakika önce kesilen veri verir.
-        user.typeText("eski")
+        write("eski", in: user)
         let password = app.secureTextFields["Dexcom şifresi"]
-        tap(password)
-        password.typeText("dogru")
+        write("dogru", in: password)
         tap(app.buttons["Bağlan"])
         XCTAssertTrue(element(containing: "Güncel değil, 123 mg/dL").waitForExistence(timeout: 15))
         XCTAssertTrue(element(containing: "yeni ölçüm gelmedi").exists)
