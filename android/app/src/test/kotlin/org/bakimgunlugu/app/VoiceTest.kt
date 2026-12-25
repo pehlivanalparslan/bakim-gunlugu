@@ -96,7 +96,7 @@ class VoiceTest {
         assertEquals(1, ears.listening)
         say("20 dakika önce 4 ünite insülin yaptım")
         shows("Söylenen: \"20 dakika önce 4 ünite insülin yaptım\"")
-        shows("Anlaşılan: İnsülin, 4 ünite, saat 13:40. Henüz kaydedilmedi.")
+        shows("Anlaşılan: Hızlı etkili insülin, 4 ünite, saat 13:40. Türü söylenmedi, hızlı etkili seçildi. Uzun etkiliyse değiştirin. Henüz kaydedilmedi.")
         assertEquals(emptyList<Entry>(), saved)
         capture("ses-form.png")
         click("Kaydet")
@@ -111,6 +111,20 @@ class VoiceTest {
         shows("Miktardan emin olunamadı, boş bırakıldı.")
         compose.runOnIdle { diary.change(diary.draft!!.copy(units = "3")) }
         assertNull(diary.heard)
+    }
+
+    @Test fun `açık formda seçili insülin türü söylenen doza geçmez`() {
+        start()
+        compose.add("İnsülin")
+        click("Uzun etkili")
+        click("Sesle doldur")
+        say("4 ünite yaptım")
+        shows("Türü söylenmedi, hızlı etkili seçildi.")
+        click("Sesle doldur")
+        say("Lantus 14 ünite yaptım")
+        shows("Anlaşılan: Uzun etkili insülin, 14 ünite")
+        click("Kaydet")
+        assertEquals(listOf("longActing" to 14.0), saved.map { it.delivery to it.units })
     }
 
     @Test fun `açık form sesle doldurulur`() {

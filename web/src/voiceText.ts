@@ -25,9 +25,10 @@ const unsureText = (code: Unsure) => ({
 export function readBack(entry: SpokenEntry, now: string): string {
   const { amount, type } = entry;
   const { time } = spokenTime(entry, now);
-  const what = type === 'insulin' ? tr('İnsülin') : type === 'fingerstick' ? tr('Parmak ucu şekeri') : entry.name ? `${tr('Öğün')}, ${entry.name}` : tr('Öğün');
+  const what = type === 'insulin' ? (entry.delivery === 'longActing' ? tr('Uzun etkili insülin') : tr('Hızlı etkili insülin')) : type === 'fingerstick' ? tr('Parmak ucu şekeri') : entry.name ? `${tr('Öğün')}, ${entry.name}` : tr('Öğün');
   const much = amount === undefined ? undefined : type === 'insulin' ? formatUnits(amount) : type === 'fingerstick' ? `${amount} mg/dL` : tr('{0} gram karbonhidrat', formatNumber(amount));
   const notes = (entry.unsure ?? []).map((u) => unsureText(u));
+  if (type === 'insulin' && !entry.delivery) notes.unshift(tr('Türü söylenmedi, hızlı etkili seçildi. Uzun etkiliyse değiştirin.'));
   if (!time && !entry.unsure?.includes('time')) notes.push(tr('Söylenen saat henüz gelmedi, boş bırakıldı.'));
   return [tr('Anlaşılan: {0}.', [what, much, time && tr('saat {0}', time)].filter(Boolean).join(', ')), ...notes, tr('Henüz kaydedilmedi. Kontrol edip Kaydet\'e basın.')].join(' ');
 }
@@ -36,7 +37,6 @@ export const refusal = (command: Extract<Command, { kind: 'refused' | 'unknown' 
   command.kind === 'unknown' ? tr('Bu komut anlaşılamadı. Örneklere bakıp yeniden deneyin.') : {
     two: tr('Birden çok kayıt söylendi. Her kaydı ayrı ayrı söyleyin.'),
     notDone: tr('Yapılmamış veya iptal edilmiş bir iş söylendi, kayıt açılmadı.'),
-    basal: tr('Uzun etkili (bazal) insülin bu sürümde kaydedilemez.'),
     pump: tr('Pompanın verdiği doz elle kaydedilmez; iki kez sayılabilir.'),
   }[command.why];
 

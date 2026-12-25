@@ -1,17 +1,18 @@
 // Türkçe sesli komutların anlamı. Aynı kurallar Android ve iPhone'da da vardır; üçü de contract/voice-cases.json ile sınanır.
 // Emin olunmayan miktar veya saat tahmin edilmez, boş bırakılır. Hiçbir komut kendiliğinden kayıt oluşturmaz.
-import type { EntryType } from './api';
+import type { EntryType, InsulinKind } from './api';
 
 export type Unsure = 'amount' | 'time' | 'weight';
 export type Addable = 'exercise' | 'hypo' | 'ketone' | 'medicine' | 'change' | 'sleep' | 'weight' | 'pressure' | 'hba1c' | 'note';
 export type Place = 'live' | 'diary' | 'report' | 'care' | 'tasks' | 'news' | 'sharing' | 'settings' | 'today' | 'previous' | 'next';
-export interface SpokenEntry { kind: 'entry'; type: EntryType; amount?: number; name?: string; minutesAgo?: number; time?: string; unsure?: Unsure[] }
+/** delivery yalnız insülinin türü söylendiyse vardır. */
+export interface SpokenEntry { kind: 'entry'; type: EntryType; amount?: number; delivery?: InsulinKind; name?: string; minutesAgo?: number; time?: string; unsure?: Unsure[] }
 export type Command =
   | SpokenEntry
   | { kind: 'add'; what: Addable }
   | { kind: 'ask'; what: 'glucose' | 'insulin' | 'carbs' | 'now' }
   | { kind: 'go'; to: Place }
-  | { kind: 'refused'; why: 'two' | 'notDone' | 'basal' | 'pump' }
+  | { kind: 'refused'; why: 'two' | 'notDone' | 'pump' }
   | { kind: 'help' }
   | { kind: 'unknown' };
 
@@ -152,6 +153,10 @@ const CARBS = /^karb/;
 const MEAL = /^(öğün|yeme[kğ]|kahvalt|atıştır)/;
 const ATE = /^(yedim|yedik|içtim|içti|içtik)$/;
 const BASAL = /^(lantus|levemir|tresiba|toujeo|basaglar|abasaglar|bazal|basal)/;
+const RAPID = /^(novorapid|humalog|fiasp|apidra|lyumjev|bolus|hızlı$)/;
+/** Pompanın bazal hızı kalemle yapılan doz değildir. */
+const BASAL_RATE = /^(hız|hızı|hızım|hızını|hızımı|oran.*|geçici)$/;
+const MEDICINE = /^(ila[cç]|hap|tablet|mg$)/;
 const DO = /^(ekle|kaydet|gir|yaz|yaptım|yaptı|vurdum|aldım|ölçtüm|ölçtü|ölçüm|yedim|içtim)/;
 const CORRECTED = /^(değil|veya|yada|ya|yok|pardon|eksi|çeyrek|bin|belki|galiba|yaklaşık|mmol)$/;
 const NOT_DONE = /((ma|me)(dı|di|du|dü)(m|k)?|(aca|ece)(ğım|ğim|ğız|ğiz)|(ı|i|u|ü)c[ae]m)$|^(yap|vur|al|ye|yi|iç|ver)(y?alım|y?elim|s[ıiuü]n|sa.*|se.*)$|^(yapacak|vuracak|alacak|verecek)$|^(yapma|kaydetme|ekleme|girme|yazma|vazgeç|iptal|sil|lazım|gerek.*|unut.*)$/;
@@ -185,25 +190,24 @@ export function understand(text: string): Command {
   if (any(/^(yardım|komutlar)/) || (any(/^söyleye/) && any(QUESTION))) return { kind: 'help' };
   if (any(ADVICE) || (any(/^ne$/) && any(/^yap(aca|ı)/))) return { kind: 'ask', what: 'now' };
 
-  const insulin = any(INSULIN), carbs = any(CARBS), ate = any(ATE), sugar = (any(GLUCOSE) && !ate) || onlyReading(all), meal = carbs || ate || any(MEAL);
+  const acting = (word: RegExp) => any(word) && any(/^etkili$/);
+  const longActing = any(BASAL) || (acting(/^uzun$/) && (any(INSULIN) || !any(MEDICINE))), rapid = any(RAPID) || acting(/^kısa$/);
+  const insulin = any(INSULIN) || longActing, carbs = any(CARBS), ate = any(ATE), sugar = (any(GLUCOSE) && !ate) || onlyReading(all), meal = carbs || ate || any(MEAL);
   if (any(QUESTION)) {
     if (sugar) return { kind: 'ask', what: 'glucose' };
     if (insulin) return { kind: 'ask', what: 'insulin' };
     if (carbs) return { kind: 'ask', what: 'carbs' };
   }
-  const basal = any(BASAL) || (any(/^uzun$/) && any(/^etkili$/));
   const { rest, minutesAgo, time, unsure: vague } = takeTime(all);
   const found = numbers(rest);
-  if ((insulin || basal || sugar || meal || found.length || any(/^ye(me|miye)/)) && any(NOT_DONE)) return { kind: 'refused', why: 'notDone' };
-  if (basal && (found.length || any(DO))) return { kind: 'refused', why: 'basal' };
-
-  if (insulin && any(/^pompa/) && found.length) return { kind: 'refused', why: 'pump' };
+  if ((insulin || sugar || meal || found.length || any(/^ye(me|miye)/)) && any(NOT_DONE)) return { kind: 'refused', why: 'notDone' };
+  if (insulin && (any(/^pompa/) || (any(BASAL) && any(BASAL_RATE))) && found.length) return { kind: 'refused', why: 'pump' };
   if (any(REFILL) || (any(CHANGED) && any(/^(set|sensör|kateter|pil)/))) return { kind: 'add', what: 'change' };
 
   const symptom = any(/^(hipo|belirti)/);
   const entry = (type: EntryType, amount: number | undefined, notes: Unsure[], name?: string): SpokenEntry => {
     const unsure: Unsure[] = [...notes, ...(vague ? ['time' as const] : [])];
-    return { kind: 'entry', type, ...(amount !== undefined && { amount }), ...(name && { name }), ...(minutesAgo !== undefined && { minutesAgo }), ...(time && { time }), ...(unsure.length && { unsure }) };
+    return { kind: 'entry', type, ...(amount !== undefined && { amount }), ...(name && { name }), ...(type === 'insulin' && (longActing || rapid) && { delivery: longActing ? 'longActing' as const : 'bolus' as const }), ...(minutesAgo !== undefined && { minutesAgo }), ...(time && { time }), ...(unsure.length && { unsure }) };
   };
   /** Doz ve şekerde tek bir sayı söylenmiş olmalı. */
   const single = (type: EntryType) => {
@@ -212,7 +216,8 @@ export function understand(text: string): Command {
     return entry(type, sure ? found[0].value : undefined, sure ? [] : ['amount']);
   };
   if (found.length || (any(DO) && !symptom)) {
-    if (insulin && (carbs || ate || (sugar && found.length > 1))) return { kind: 'refused', why: 'two' };
+    // İki tür birden söylenirse hangisinin yapıldığı belli değildir.
+    if (insulin && (carbs || ate || (sugar && found.length > 1) || (longActing && rapid))) return { kind: 'refused', why: 'two' };
     if (sugar && (carbs || ate)) return { kind: 'refused', why: 'two' };
     // "İnsülinden sonra şekerim 90" sözündeki sayı doz değildir.
     if (insulin && (!sugar || any(/^ünite/))) return single('insulin');

@@ -73,7 +73,7 @@ const value = (label: RegExp) => (screen.getByLabelText(label) as HTMLInputEleme
 test('söylenen doz formu doldurur, Kaydet\'e basılmadan gönderilmez', async () => {
   await open();
   await speakCommand('20 dakika önce dört buçuk ünite yaptım');
-  await screen.findByText(/Anlaşılan: İnsülin, 4,5 ünite, saat 13:40\. Henüz kaydedilmedi/);
+  await screen.findByText(/Anlaşılan: Hızlı etkili insülin, 4,5 ünite, saat 13:40\. Türü söylenmedi, hızlı etkili seçildi\. Uzun etkiliyse değiştirin\. Henüz kaydedilmedi/);
   expect(screen.getByText('Söylenen: "20 dakika önce dört buçuk ünite yaptım"')).toBeTruthy();
   expect(value(/Verilen doz/)).toBe('4,5');
   expect(value(/^Saat/)).toBe('13:40');
@@ -110,6 +110,23 @@ test('açık form da sesle doldurulur; başka komut formu değiştirmez', async 
   Recognition.last.hear('raporu aç');
   await screen.findByText(/kayıt olarak anlaşılamadı/);
   expect(value(/Verilen doz/)).toBe('3');
+});
+
+test('açık formda seçili insülin türü söylenen doza geçmez', async () => {
+  await open();
+  press('Kayıt ekle');
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'İnsülin' }));
+  press('Uzun etkili');
+  fireEvent.click(await screen.findByRole('button', { name: 'Sesle doldur' }));
+  Recognition.last.hear('3 ünite yaptım');
+  await screen.findByText(/Türü söylenmedi, hızlı etkili seçildi/);
+  expect(screen.getByRole('button', { name: 'Hızlı etkili' }).getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(await screen.findByRole('button', { name: 'Sesle doldur' }));
+  Recognition.last.hear('Lantus 14 ünite yaptım');
+  await screen.findByText(/Anlaşılan: Uzun etkili insülin, 14 ünite/);
+  press('Kaydet');
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0].body).toMatchObject({ type: 'insulin', units: 14, delivery: 'longActing' });
 });
 
 test('soru günlükten yanıtlanır ve yalnız cihazdaki sesle, istenirse okunur', async () => {

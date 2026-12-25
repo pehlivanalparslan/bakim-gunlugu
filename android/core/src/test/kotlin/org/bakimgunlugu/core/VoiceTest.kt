@@ -20,7 +20,7 @@ class VoiceTest {
     private fun wire(name: String) = Regex("_(.)").replace(name.lowercase()) { it.groupValues[1].uppercase() }
     private fun shown(command: Command): Map<String, Any?> = when (command) {
         is Command.Entry -> mapOf(
-            "kind" to "entry", "type" to command.type.wireName, "amount" to command.amount, "name" to command.name,
+            "kind" to "entry", "type" to command.type.wireName, "amount" to command.amount, "delivery" to command.longActing?.let { if (it) "longActing" else "bolus" }, "name" to command.name,
             "minutesAgo" to command.minutesAgo?.toDouble(), "time" to command.time, "unsure" to command.unsure.map { wire(it.name) }.ifEmpty { null },
         ).filterValues { it != null }
         is Command.Add -> mapOf("kind" to "add", "what" to command.what)
@@ -56,6 +56,9 @@ class VoiceTest {
         assertEquals(listOf(EntryType.INSULIN, "2026-12-23", "13:40", "4,5", "", ""), listOf(insulin.type, insulin.date, insulin.time, insulin.units, insulin.carbs, insulin.glucose))
         val vague = draft("saat 8'de 3 ünite yaptım")
         assertEquals(listOf("3", null), listOf(vague.units, vague.time))
+        // Formda önceden seçili kalan tür söylenen doza geçmez.
+        fun longActing(before: Boolean, text: String) = EntryDraft.new("2026-12-22", now).copy(longActing = before).fill(understand(text) as Command.Entry, now).longActing
+        assertEquals(listOf(false, false, true), listOf(longActing(true, "4 ünite yaptım"), longActing(true, "Novorapid 4 ünite"), longActing(false, "Lantus 14 ünite")))
         assertNull(draft("saat 23:30'da 3 ünite yaptım").time)
         assertEquals("2026-12-22", draft("15 saat önce 3 ünite yaptım").date)
     }
@@ -63,9 +66,10 @@ class VoiceTest {
     @Test
     fun `anlaşılan her zaman kaydedilmediğiyle birlikte söylenir`() {
         fun read(text: String) = readBack(understand(text) as Command.Entry, now)
-        assertEquals("Anlaşılan: İnsülin, 4 ünite, saat 14:00. Henüz kaydedilmedi. Kontrol edip Kaydet'e basın.", read("4 ünite yaptım"))
+        assertEquals("Anlaşılan: Hızlı etkili insülin, 4 ünite, saat 14:00. Türü söylenmedi, hızlı etkili seçildi. Uzun etkiliyse değiştirin. Henüz kaydedilmedi. Kontrol edip Kaydet'e basın.", read("4 ünite yaptım"))
+        assertEquals("Anlaşılan: Uzun etkili insülin, 14 ünite, saat 14:00. Henüz kaydedilmedi. Kontrol edip Kaydet'e basın.", read("Lantus 14 ünite"))
         assertEquals("Anlaşılan: Öğün, 200 gram pilav, saat 14:00. Söylenen gram yiyeceğin ağırlığı olabilir, karbonhidrat boş bırakıldı. Henüz kaydedilmedi. Kontrol edip Kaydet'e basın.", read("200 gram pilav yedim"))
-        assertEquals("Anlaşılan: İnsülin, 3 ünite. Söylenen saat henüz gelmedi, boş bırakıldı. Henüz kaydedilmedi. Kontrol edip Kaydet'e basın.", read("saat 23:30'da 3 ünite yaptım"))
+        assertEquals("Anlaşılan: Hızlı etkili insülin, 3 ünite. Türü söylenmedi, hızlı etkili seçildi. Uzun etkiliyse değiştirin. Söylenen saat henüz gelmedi, boş bırakıldı. Henüz kaydedilmedi. Kontrol edip Kaydet'e basın.", read("saat 23:30'da 3 ünite yaptım"))
     }
 
     @Test

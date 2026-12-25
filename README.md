@@ -304,6 +304,7 @@ Mikrofon düğmesi web, Android ve iPhone'da aynı Türkçe cümleleri anlar: ek
 
 - **Onay:** Söylenen insülin, şeker ve karbonhidrat değeri yalnız formu doldurur ve ne anlaşıldığı yazılır. Kişi ekranda onaylamadan
   hiçbir kayıt yapılmaz. Sesle doz önerilmez, pompaya komut gönderilmez.
+  İnsülinin türünü söz belirler, formda önceden seçili tür geçerli olmaz. Tür söylenmezse hızlı etkili seçilir ve bu, formda yazılır.
 - **Ses nerede işlenir:** Yalnız cihazda. Android'de 12 ve üstü, iPhone'da cihazda Türkçe tanıma gerekir; web'de tarayıcı cihazda
   tanımayı desteklemiyorsa mikrofon kapalıdır. Her durumda aynı komut yazılarak da verilebilir. Ücretli ya da dış servis kullanılmaz.
 - **Kurallar:** Üç uygulama da `contract/voice-cases.json` içindeki örnekleri aynı biçimde anlamak zorundadır; yeni bir cümleyi önce oraya
