@@ -1,3 +1,4 @@
+import BakimCore
 import SwiftUI
 
 // Renk, boyut ve kurallar design/tokens.json ile aynıdır; web ve Android aynı adları kullanır.
