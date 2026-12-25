@@ -4,7 +4,7 @@ on:
   # Ücretsiz Mac sayısı az: pull request'te yalnız iPhone'u ilgilendiren değişiklikler sınanır (PR'ın tamamına bakılır).
   # Arka uç değişikliğinin iPhone'a etkisi main'de sınanır.
   pull_request:
-    paths: ['ios/**', 'contract/expected/**', 'contract/sample-events.json', 'contract/voice-cases.json', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'contract/expected/**', 'contract/sample-events.json', 'contract/voice-*.json', '.github/workflows/ios.yml']
   push:
     branches: [main]
     paths: ['ios/**', 'contract/**', 'backend-spring/**', '!backend-spring/src/test/**', '.github/workflows/ios.yml']

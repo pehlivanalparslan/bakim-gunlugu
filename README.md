@@ -299,16 +299,17 @@ Seçim Ayarlar penceresindedir. İngilizce çeviriyi bir sağlık uzmanı kontro
 
 ## Sesli komut ve erişilebilirlik
 
-Mikrofon düğmesi web, Android ve iPhone'da aynı Türkçe cümleleri anlar: ekran açma ("raporu aç"), kayıt ("45 gram karbonhidrat makarna yedim",
+Mikrofon düğmesi web, Android ve iPhone'da aynı cümleleri anlar: ekran açma ("raporu aç"), kayıt ("45 gram karbonhidrat makarna yedim",
 "4 ünite insülin yaptım") ve soru sorma ("şekerim kaç?"). Notlar da sesle yazılabilir.
 
 - **Onay:** Söylenen insülin, şeker ve karbonhidrat değeri yalnız formu doldurur ve ne anlaşıldığı yazılır. Kişi ekranda onaylamadan
   hiçbir kayıt yapılmaz. Sesle doz önerilmez, pompaya komut gönderilmez.
   İnsülinin türünü söz belirler, formda önceden seçili tür geçerli olmaz. Tür söylenmezse hızlı etkili seçilir ve bu, formda yazılır.
-- **Ses nerede işlenir:** Yalnız cihazda. Android'de 12 ve üstü, iPhone'da cihazda Türkçe tanıma gerekir; web'de tarayıcı cihazda
+- **Ses nerede işlenir:** Yalnız cihazda. Android'de 12 ve üstü, iPhone'da cihazda o dilin tanınması gerekir; web'de tarayıcı cihazda
   tanımayı desteklemiyorsa mikrofon kapalıdır. Her durumda aynı komut yazılarak da verilebilir. Ücretli ya da dış servis kullanılmaz.
-- **Kurallar:** Üç uygulama da `contract/voice-cases.json` içindeki örnekleri aynı biçimde anlamak zorundadır; yeni bir cümleyi önce oraya
-  ekleyin. Şimdilik yalnız Türkçedir.
+- **Kurallar:** Üç uygulama da `contract/voice-cases.json` ve `voice-cases-en.json` içindeki örnekleri aynı biçimde anlamak zorundadır; yeni
+  bir cümleyi önce oraya ekleyin. İngilizce söz, `contract/voice-en.json` içindeki sıralı kurallarla Türkçe kuralların tanıdığı sözcüklere
+  çevrilir. Komutlar uygulamanın diliyle söylenir.
 - **Erişilebilirlik ayarları:** Yazı boyutu, yüksek karşıtlık, büyük düğmeler ve yanıtları sesli okuma. Ayarlar cihazda saklanır; topluluk sayfasında ayrıca seçilir.
 
 ## Web

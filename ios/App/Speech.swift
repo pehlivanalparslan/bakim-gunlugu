@@ -11,7 +11,7 @@ final class Listener {
     private(set) var problem: String?
     let available: Bool
 
-    private static let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "tr-TR"))
+    private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: Language.code == "en" ? "en-US" : "tr-TR"))
     private var engine: AVAudioEngine?
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
@@ -25,7 +25,7 @@ final class Listener {
         // Simülatörde mikrofon izni penceresi testi durdurmasın.
         if ProcessInfo.processInfo.environment["VOICE_TEST"] != nil { available = false; return }
         #endif
-        available = Self.recognizer?.supportsOnDeviceRecognition == true
+        available = recognizer?.supportsOnDeviceRecognition == true
     }
 
     func start(_ onText: @escaping (String) -> Void) {
@@ -59,7 +59,7 @@ final class Listener {
             try engine.start()
         } catch { return finish(failed) }
         (self.engine, self.request) = (engine, request)
-        task = Self.recognizer.map {
+        task = recognizer.map {
             SpeechBridge.recognize($0, request) { [weak self] text, final, failed in
                 self?.received(mine, text, final, failed)
             }

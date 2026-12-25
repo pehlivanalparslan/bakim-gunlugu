@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { App } from '../src/App';
 import type { Permission } from '../src/me';
+import { setLanguage } from '../src/i18n';
 import { setPrefs } from '../src/prefs';
 import { spokenTime } from '../src/voiceText';
 
@@ -183,6 +184,22 @@ test('ses paketi yalnız istenince indirilir', async () => {
   press('Sesli komut');
   fireEvent.click(await screen.findByRole('button', { name: 'Ses paketini indir' }));
   await screen.findByText('Dinleniyor…');
+});
+
+test('İngilizce seçiliyken komut İngilizce dinlenir ve anlaşılır', async () => {
+  await act(() => setLanguage('en'));
+  try {
+    vi.stubGlobal('fetch', async (url: string) => (url.includes('/session') ? Response.json({ personal: false, accountExists: false, signedIn: true })
+      : url.includes('/days/') ? Response.json(expected('day-2026-12-23')) : existing(url.split('/')[3])));
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Voice command' }));
+    await screen.findByText('Listening…');
+    expect(Recognition.last.lang).toBe('en-US');
+    Recognition.last.hear('I took 14 units of Lantus 20 minutes ago');
+    await screen.findByText(/Long-acting insulin, 14 units, .*Not saved yet/);
+  } finally {
+    await act(() => setLanguage('tr'));
+  }
 });
 
 test('gelecek saat yazılmaz, gece yarısını aşan süre önceki güne düşer', () => {

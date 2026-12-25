@@ -13,7 +13,7 @@ kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarg
 // Çeviriler dört parçada ortaktır.
 sourceSets.main {
     resources.srcDir(rootProject.file("../contract"))
-    resources.include("i18n/*.json")
+    resources.include("i18n/*.json", "voice-en.json")
 }
 
 dependencies {
@@ -24,5 +24,5 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
     inputs.dir(rootProject.file("../contract/expected"))
-    inputs.file(rootProject.file("../contract/voice-cases.json"))
+    inputs.files(rootProject.files("../contract/voice-cases.json", "../contract/voice-cases-en.json"))
 }

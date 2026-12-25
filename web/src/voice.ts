@@ -1,6 +1,8 @@
-// Türkçe sesli komutların anlamı. Aynı kurallar Android ve iPhone'da da vardır; üçü de contract/voice-cases.json ile sınanır.
+// Sesli komutların anlamı. Aynı kurallar Android ve iPhone'da da vardır; üçü de contract/voice-cases.json ile sınanır.
 // Emin olunmayan miktar veya saat tahmin edilmez, boş bırakılır. Hiçbir komut kendiliğinden kayıt oluşturmaz.
+import english from '../../contract/voice-en.json';
 import type { EntryType, InsulinKind } from './api';
+import { language } from './i18n';
 
 export type Unsure = 'amount' | 'time' | 'weight';
 export type Addable = 'exercise' | 'hypo' | 'ketone' | 'medicine' | 'change' | 'sleep' | 'weight' | 'pressure' | 'hba1c' | 'note';
@@ -19,23 +21,38 @@ export type Command =
 const ONES = ['sıfır', 'bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz'];
 const TENS = ['', 'on', 'yirmi', 'otuz', 'kırk', 'elli', 'altmış', 'yetmiş', 'seksen', 'doksan'];
 const DIGITS = /^\d+(\.\d+)?$/;
-const lower = (text: string) => text.toLocaleLowerCase('tr');
+
+/** Başka dildeki sözü Türkçe kuralların tanıdığı sözcüklere çevirir; kurallar contract dosyasındadır ve üç uygulamada ortaktır. */
+class Phrasebook {
+  private readonly clean: [RegExp, string][];
+  private readonly rules: [RegExp, string][];
+  readonly names: Record<string, string>;
+  constructor(file: { clean: string[][]; rules: string[][]; names: Record<string, string> }) {
+    this.clean = file.clean.map(([pattern, to]) => [new RegExp(pattern, 'gu'), to]);
+    // Kural yalnız bütün sözcüğe uyar.
+    this.rules = file.rules.map(([pattern, to]) => [new RegExp(`(?<= )(?:${pattern})(?= )`, 'gu'), to]);
+    this.names = file.names;
+  }
+  /** Tanınmayan sözcük "~" ile işaretlenir; Türkçe bir sözcüğe benzese de karışmaz. */
+  words(text: string): string[] {
+    const plain = tidy(this.clean.reduce((said, [pattern, to]) => said.replace(pattern, to), signs(text.toLowerCase())));
+    const said = this.rules.reduce((rest, [pattern, to]) => rest.replace(pattern, to).replace(/ +/g, ' '), ` ${plain.join(' ')} `);
+    return said.split(' ').filter(Boolean).map((w) => (w.startsWith('@') ? w.slice(1) : /^[\d~]/.test(w) ? w : `~${w}`));
+  }
+}
+let book: Phrasebook | undefined;
+const phrasebook = () => (language() === 'en' ? (book ??= new Phrasebook(english)) : undefined);
 
 /** ",5" yarımdır, 5 değil; "1,500" binlik mi ondalık mı belli olmadığından iki sayı sayılır. */
-const signs = (text: string) => text
-  .replace(/(^|\s)-(?=[\d.,])/g, '$1 eksi ')
-  .replace(/(^|\s)[.,](?=\d)/g, '$1 0.')
-  .replace(/(\d)[.,](?=\d{3}(?!\d))/g, '$1 ')
-  .replace(/(\d),(?=\d)/g, '$1.');
-
-/** Kesme işaretinden sonrası ektir; bitişik yazılan birim ayrılır. "12:30" ve "2,5" tek sözcüktür. */
-export const words = (text: string) => signs(lower(text))
-  .replace(/['’][a-zçğıöşü]+/g, ' ')
-  .replace(/mg\s*\/\s*dl/g, ' mg ')
+const signs = (text: string) => text.replace(/(^|\s)-(?=[\d.,])/g, '$1 eksi ').replace(/(^|\s)[.,](?=\d)/g, '$1 0.').replace(/(\d)[.,](?=\d{3}(?!\d))/g, '$1 ').replace(/(\d),(?=\d)/g, '$1.');
+const tidy = (text: string) => text
   .replace(/(\d)(?=[a-zçğıöşü])/g, '$1 ')
   .replace(/[^\p{L}\d.:]+|[.:](?!\d)|(?<!\d)[.:]/gu, ' ')
   .trim().split(/\s+/)
   .filter(Boolean);
+
+/** Kesme işaretinden sonrası ektir; bitişik yazılan birim ayrılır. "12:30" ve "2,5" tek sözcüktür. */
+const words = (text: string) => tidy(signs(text.toLocaleLowerCase('tr')).replace(/['’][a-zçğıöşü]+/g, ' ').replace(/mg\s*\/\s*dl/g, ' mg '));
 
 interface Num { value: number; next: number }
 /** list[i] konumunda başlayan sayı. "altı" gibi sözcükler ve "iki yüz on beş", "iki virgül beş", "4 buçuk" okunur. */
@@ -109,13 +126,15 @@ function takeTime(input: string[]): { rest: string[]; minutesAgo?: number; time?
       i--;
       continue;
     }
-    const spoken = rest[i] === 'saat';
+    // Çeviri, öğleden önce mi sonra mı olduğu söylenen saati "kesin" diye yazar.
+    const sure = rest[i] === 'kesin';
+    const spoken = sure || rest[i] === 'saat';
     const first = spoken ? i + 1 : i;
     const clock = /^(\d{1,2})([:.])(\d{2})$/.exec(rest[first] ?? '');
     if (clock && (spoken || clock[2] === ':')) {
       found++;
       const hour = Number(clock[1]);
-      if ((hour > 12 || clock[1].startsWith('0')) && hour < 24 && Number(clock[3]) < 60) time = `${clock[1]}:${clock[3]}`;
+      if ((sure || hour > 12 || clock[1].startsWith('0')) && hour < 24 && Number(clock[3]) < 60) time = `${clock[1]}:${clock[3]}`;
       else unsure = true;
       rest.splice(i, first + 1 - i);
       i--;
@@ -181,7 +200,8 @@ const LIMITS: Record<EntryType, (n: number) => boolean> = {
 };
 
 export function understand(text: string): Command {
-  const all = words(text);
+  const translated = phrasebook();
+  const all = translated?.words(text) ?? words(text);
   // "Yedi" hem 7 hem yemektir; yalnız "çocuk makarna yedi" gibi sonda ve sayısız sözde yemek sayılır.
   if (all.length > 1 && all[all.length - 1] === 'yedi' && !has(all, INSULIN) && !has(all, GLUCOSE) && !has(all, CARBS) && !wholeAt(all, all.length - 2)) all[all.length - 1] = 'yedim';
   const any = (pattern: RegExp) => has(all, pattern);
@@ -222,7 +242,7 @@ export function understand(text: string): Command {
     // "İnsülinden sonra şekerim 90" sözündeki sayı doz değildir.
     if (insulin && (!sugar || any(/^ünite/))) return single('insulin');
     if (sugar) return single('fingerstick');
-    if (meal) return mealEntry(rest, entry);
+    if (meal) return mealEntry(rest, entry, translated?.names);
   }
   if (symptom) return { kind: 'add', what: 'hypo' };
   if (sugar && any(/^düş/)) return { kind: 'ask', what: 'now' };
@@ -238,7 +258,7 @@ const onlyReading = (list: string[]) => list.includes('mg') && list.every((w) =>
 
 const GRAM = /^(gram|gr|g)$/;
 /** Gram yiyeceğin ağırlığı da olabilir; yalnız "karbonhidrat" sözcüğüyle söylenen sayı karbonhidrattır. */
-function mealEntry(rest: string[], entry: (type: EntryType, amount: number | undefined, notes: Unsure[], name?: string) => SpokenEntry): SpokenEntry {
+function mealEntry(rest: string[], entry: (type: EntryType, amount: number | undefined, notes: Unsure[], name?: string) => SpokenEntry, names?: Record<string, string>): SpokenEntry {
   if (has(rest, CORRECTED)) return entry('meal', undefined, ['amount']);
   const found = numbers(rest);
   const carbs = found.flatMap((n) => {
@@ -250,10 +270,10 @@ function mealEntry(rest: string[], entry: (type: EntryType, amount: number | und
   const sure = carbs.length === 1 && LIMITS.meal(carbs[0].value);
   const kept = rest.filter((w, i) => !carbs.some((c) => i >= c.from && i < c.to) && !CARBS.test(w) && !ATE.test(w) && !DO.test(w) && w !== 'bugün');
   const weight = !carbs.length && found.some((n) => GRAM.test(rest[n.next] ?? ''));
-  return entry('meal', sure ? carbs[0].value : undefined, sure ? [] : carbs.length ? ['amount'] : weight ? ['weight'] : [], mealName(kept));
+  return entry('meal', sure ? carbs[0].value : undefined, sure ? [] : carbs.length ? ['amount'] : weight ? ['weight'] : [], mealName(kept, names));
 }
 
-function mealName(kept: string[]): string | undefined {
+function mealName(kept: string[], names?: Record<string, string>): string | undefined {
   const list = [...kept];
   let when = '';
   const at = list.findIndex((w) => MEAL.test(w));
@@ -266,10 +286,11 @@ function mealName(kept: string[]): string | undefined {
     const paired = before !== undefined && (MEAL_TIMES.includes(before) || before === 'ara');
     list.splice(paired ? at - 1 : at, paired ? 2 : 1);
   }
-  const small = /^(ve|ile|için|olarak|kayıt|yeni|bir)$/;
+  const small = /^(ve|ile|için|olarak|kayıt|yeni|bir|~(and|with|of|an?|for|at|in|on|from|by|some))$/;
   while (list.length && small.test(list[list.length - 1])) list.pop();
-  while (list.length > 1 && small.test(list[0]) && list[0] !== 'bir') list.shift();
-  const food = list.join(' ');
-  const name = when && food ? `${when}: ${food}` : when || food.charAt(0).toLocaleUpperCase('tr') + food.slice(1);
+  while (list.length > 1 && small.test(list[0]) && !/^(bir|~an?|~some)$/.test(list[0])) list.shift();
+  if (when) when = names?.[when] ?? when;
+  const food = list.map((w) => names?.[w] ?? w.replace('~', '')).join(' ');
+  const name = when && food ? `${when}: ${food}` : when || food.charAt(0).toLocaleUpperCase(names ? 'en' : 'tr') + food.slice(1);
   return name.slice(0, 100) || undefined;
 }

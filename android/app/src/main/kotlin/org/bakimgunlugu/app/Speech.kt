@@ -46,24 +46,26 @@ internal val LocalEars = staticCompositionLocalOf<(Context) -> Ears?> {
     { context -> if (Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) DeviceEars(context) else null }
 }
 
+private fun speechTag() = if (Language.code == "en") "en-US" else "tr-TR"
+
 @RequiresApi(31)
 private class DeviceEars(private val context: Context) : Ears {
     private val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
     private val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR").putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechTag()).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
 
     override fun check(onState: (SpeechState) -> Unit) {
         // Android 12'de dil önceden sorulamaz; desteklenmiyorsa dinleme hata verir.
         if (Build.VERSION.SDK_INT < 33) return onState(SpeechState.READY)
         recognizer.checkRecognitionSupport(request, context.mainExecutor, object : RecognitionSupportCallback {
             override fun onSupportResult(support: RecognitionSupport) {
-                fun List<String>.turkish() = any { it.startsWith("tr", ignoreCase = true) }
+                fun List<String>.known() = any { it.startsWith(Language.code, ignoreCase = true) }
                 onState(
                     when {
-                        support.installedOnDeviceLanguages.turkish() -> SpeechState.READY
-                        support.pendingOnDeviceLanguages.turkish() -> SpeechState.DOWNLOADING
-                        support.supportedOnDeviceLanguages.turkish() -> SpeechState.DOWNLOAD
+                        support.installedOnDeviceLanguages.known() -> SpeechState.READY
+                        support.pendingOnDeviceLanguages.known() -> SpeechState.DOWNLOADING
+                        support.supportedOnDeviceLanguages.known() -> SpeechState.DOWNLOAD
                         else -> SpeechState.OFF
                     },
                 )
@@ -100,7 +102,7 @@ private class DeviceEars(private val context: Context) : Ears {
     private fun problem(error: Int) = when (error) {
         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> tr("Ses duyulmadı. Yeniden deneyin.")
         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> microphoneRefused()
-        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> tr("Telefonda Türkçe konuşma paketi yok. Komutu yazabilirsiniz.")
+        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> tr("Telefonda bu dilin konuşma paketi yok. Komutu yazabilirsiniz.")
         else -> tr("Ses tanınamadı. Yeniden deneyin veya yazın.")
     }
 

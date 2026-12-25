@@ -77,10 +77,18 @@ final class LiveScreenUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Diary"].exists)
         screenshot("ingilizce")
         app.terminate()
+        // Mikrofon izni sorulmasın.
+        app.launchEnvironment["VOICE_TEST"] = "1"
         app.launch()
         XCTAssertTrue(app.buttons["Care"].waitForExistence(timeout: 30))
         app.buttons["Live"].tap()
-        tap(app.buttons["Settings"])
+        // Komut da seçilen dilde anlaşılır; kuralları uygulamanın paketinden okunur.
+        app.buttons["Voice command"].tap()
+        let field = app.textFields["Spoken or typed command"]
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        field.tap()
+        field.typeText("Open settings")
+        app.buttons["Apply"].tap()
         tap(app.buttons["Türkçe"])
         XCTAssertTrue(app.buttons["Kapat"].firstMatch.waitForExistence(timeout: 15))
         app.buttons["Kapat"].firstMatch.tap()

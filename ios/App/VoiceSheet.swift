@@ -20,7 +20,6 @@ struct VoiceSheet: View {
             VStack(alignment: .leading, spacing: 20) {
                 SheetHeader(title: tr("Sesli komut"), closeLabel: tr("Kapat"), close: close)
                 VStack(alignment: .leading, spacing: 16) {
-                    if Language.code != "tr" { Notice { Text(tr("Sesli komutlar şimdilik yalnız Türkçe anlaşılır.")) } }
                     microphone
                     if let problem = listener.problem { Notice { WarningText(problem) } }
                     InputField(label: tr("Söylenen veya yazılan komut"), focused: focused) {
@@ -79,10 +78,10 @@ struct VoiceSheet: View {
     private var examples: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(tr("Neler söyleyebilirim?")).sectionTitle()
-            example(tr("Kayıt"), "\"4 ünite insülin yaptım\", \"Yarım saat önce 45 gram karbonhidrat makarna yedim\", \"Şekerim 112\"")
-            example(tr("Soru"), "\"Şekerim kaç?\", \"Bugün ne kadar insülin yaptım?\", \"Şimdi ne yapmalıyım?\"")
-            example(tr("Diğer kayıtlar"), "\"Egzersiz ekle\", \"Keton ekle\", \"İlaç ekle\", \"Not ekle\"")
-            example(tr("Gezinme"), "\"Raporu aç\", \"Bakımı aç\", \"Dünü göster\", \"Ayarları aç\"")
+            example(tr("Kayıt"), tr("\"4 ünite insülin yaptım\", \"Yarım saat önce 45 gram karbonhidrat makarna yedim\", \"Şekerim 112\""))
+            example(tr("Soru"), tr("\"Şekerim kaç?\", \"Bugün ne kadar insülin yaptım?\", \"Şimdi ne yapmalıyım?\""))
+            example(tr("Diğer kayıtlar"), tr("\"Egzersiz ekle\", \"Keton ekle\", \"İlaç ekle\", \"Not ekle\""))
+            example(tr("Gezinme"), tr("\"Raporu aç\", \"Bakımı aç\", \"Dünü göster\", \"Ayarları aç\""))
         }
         .card()
     }

@@ -2,6 +2,7 @@ package org.bakimgunlugu.core
 
 import java.io.File
 import java.time.Instant
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -37,9 +38,20 @@ class VoiceTest {
         else -> json.jsonPrimitive.double
     }
 
+    @AfterTest
+    fun turkish() = Language.use("tr")
+
     @Test
-    fun `ortak örneklerin hepsi web'deki gibi anlaşılır`() {
-        val cases = Json.parseToJsonElement(File("../../contract/voice-cases.json").readText()).jsonArray.map { it.jsonObject }
+    fun `ortak örneklerin hepsi web'deki gibi anlaşılır`() = same("voice-cases.json")
+
+    @Test
+    fun `İngilizce örneklerin hepsi web'deki gibi anlaşılır`() {
+        Language.use("en")
+        same("voice-cases-en.json")
+    }
+
+    private fun same(file: String) {
+        val cases = Json.parseToJsonElement(File("../../contract/$file").readText()).jsonArray.map { it.jsonObject }
         assert(cases.size > 100)
         fun line(text: String, result: Map<String, Any?>) = "$text → ${result.toSortedMap()}"
         assertEquals(
