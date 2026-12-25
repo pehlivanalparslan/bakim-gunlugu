@@ -24,6 +24,7 @@ import org.bakimgunlugu.core.MoveDraft
 import org.bakimgunlugu.core.OfflineCard
 import org.bakimgunlugu.core.carePlaces
 import org.bakimgunlugu.core.instantOf
+import org.bakimgunlugu.core.tr
 
 /** Bakım bölümü. Günlükle aynı bağlantıyı ve oturumu kullanır ([day]). */
 class CareViewModel(val day: DayViewModel, private val clock: () -> Instant = Instant::now) : ViewModel() {
@@ -153,17 +154,17 @@ class CareViewModel(val day: DayViewModel, private val clock: () -> Instant = In
         draft?.let { draft ->
             val record = draft.toRecord(now())
             day.request { it.saveCare(draft.id, record) }
-            done("Kaydedildi.")
+            done(tr("Kaydedildi."))
         }
         card?.let { form ->
             val card = form.toCard()
             day.request { it.saveCard(card) }
-            done("Acil durum kartı kaydedildi.")
+            done(tr("Acil durum kartı kaydedildi."))
         }
         move?.let { form ->
             val move = form.toMove()
             day.request { it.moveSupply(form.from, move) }
-            done("${move.count} adet taşındı: ${carePlaces[form.place]} → ${carePlaces[move.to]}.")
+            done(tr("{0} adet taşındı: {1} → {2}.", move.count, carePlaces[form.place], carePlaces[move.to]))
         }
         check?.let { form ->
             val check = form.toCheck()
@@ -193,7 +194,7 @@ class CareViewModel(val day: DayViewModel, private val clock: () -> Instant = In
     fun delete() = submit {
         val id = checkNotNull(draft).id
         day.request { it.deleteCare(id) }
-        done("Kayıt silindi.")
+        done(tr("Kayıt silindi."))
     }
 
     private fun done(text: String) {

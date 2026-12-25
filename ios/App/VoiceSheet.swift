@@ -20,6 +20,7 @@ struct VoiceSheet: View {
             VStack(alignment: .leading, spacing: 20) {
                 SheetHeader(title: tr("Sesli komut"), closeLabel: tr("Kapat"), close: close)
                 VStack(alignment: .leading, spacing: 16) {
+                    if Language.code != "tr" { Notice { Text(tr("Sesli komutlar şimdilik yalnız Türkçe anlaşılır.")) } }
                     microphone
                     if let problem = listener.problem { Notice { WarningText(problem) } }
                     InputField(label: tr("Söylenen veya yazılan komut"), focused: focused) {

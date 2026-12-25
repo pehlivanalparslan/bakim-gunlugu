@@ -30,7 +30,7 @@ public struct CareView: Decodable, Sendable {
             public let need, inBag: Int?
             public let done: Bool
 
-            public var label: String { text + (need.map { ": \($0) adet" } ?? "") + (inBag.map { " (çantada \($0))" } ?? "") }
+            public var label: String { text + (need.map { ": " + tr("{0} adet", $0) } ?? "") + (inBag.map { " " + tr("(çantada {0})", $0) } ?? "") }
         }
         public let recordId, name, startsOn, endsOn: String
         public let days: Int
@@ -153,21 +153,25 @@ extension [CareName] {
     public subscript(code: String) -> String { first { $0.code == code }?.title ?? code }
 }
 
-public let careItems = names(["sensor": "Sensör", "set": "İnfüzyon seti", "reservoir": "Rezervuar", "battery": "Pompa pili"])
-public let careSites = names([
-    "abdomenLeft": "Karın sol", "abdomenRight": "Karın sağ", "thighLeft": "Uyluk sol", "thighRight": "Uyluk sağ",
-    "armLeft": "Kol sol", "armRight": "Kol sağ", "buttockLeft": "Kalça sol", "buttockRight": "Kalça sağ",
-])
-public let careTests = names([
-    "hba1c": "HbA1c", "kidney": "İdrarda albümin (böbrek)", "nerve": "Ayak ve sinir muayenesi", "thyroid": "Tiroit",
-    "celiac": "Çölyak", "eye": "Göz dibi", "lipid": "Kan yağları",
-])
-public let carePlaces = names(["home": "Ev", "school": "Okul", "bag": "Çanta", "other": "Başka yer"])
-public let contactRoles = names(["responsible": "Sorumlu", "backup": "Yedek", "trained": "Eğitimli destek kişisi"])
-public let planStatuses = ["ok": "Geçerli", "soon": "Süresi yaklaşıyor", "expired": "Süresi geçti; yeni planı isteyin", "undated": "Geçerlilik tarihi yazılmadı"]
-public let deviceStatuses = ["ok": "Süresi var", "soon": "24 saat içinde değişmeli", "due": "Zamanı geçti", "unrecorded": "Kayıt yok"]
-public let supplyStatuses = ["low": "Azaldı", "out": "Bitti", "expiring": "Tarihi yaklaşıyor", "expired": "Tarihi geçti"]
-public let checkupStatuses = ["soon": "30 gün içinde", "due": "Zamanı geldi", "unrecorded": "Kayıt yok"]
+public var careItems: [CareName] { names(["sensor": tr("Sensör"), "set": tr("İnfüzyon seti"), "reservoir": tr("Rezervuar"), "battery": tr("Pompa pili")]) }
+public var careSites: [CareName] {
+    names([
+        "abdomenLeft": tr("Karın sol"), "abdomenRight": tr("Karın sağ"), "thighLeft": tr("Uyluk sol"), "thighRight": tr("Uyluk sağ"),
+        "armLeft": tr("Kol sol"), "armRight": tr("Kol sağ"), "buttockLeft": tr("Kalça sol"), "buttockRight": tr("Kalça sağ"),
+    ])
+}
+public var careTests: [CareName] {
+    names([
+        "hba1c": "HbA1c", "kidney": tr("İdrarda albümin (böbrek)"), "nerve": tr("Ayak ve sinir muayenesi"), "thyroid": tr("Tiroit"),
+        "celiac": tr("Çölyak"), "eye": tr("Göz dibi"), "lipid": tr("Kan yağları"),
+    ])
+}
+public var carePlaces: [CareName] { names(["home": tr("Ev"), "school": tr("Okul"), "bag": tr("Çanta"), "other": tr("Başka yer")]) }
+public var contactRoles: [CareName] { names(["responsible": tr("Sorumlu"), "backup": tr("Yedek"), "trained": tr("Eğitimli destek kişisi")]) }
+public var planStatuses: [String: String] { ["ok": tr("Geçerli"), "soon": tr("Süresi yaklaşıyor"), "expired": tr("Süresi geçti; yeni planı isteyin"), "undated": tr("Geçerlilik tarihi yazılmadı")] }
+public var deviceStatuses: [String: String] { ["ok": tr("Süresi var"), "soon": tr("24 saat içinde değişmeli"), "due": tr("Zamanı geçti"), "unrecorded": tr("Kayıt yok")] }
+public var supplyStatuses: [String: String] { ["low": tr("Azaldı"), "out": tr("Bitti"), "expiring": tr("Tarihi yaklaşıyor"), "expired": tr("Tarihi geçti")] }
+public var checkupStatuses: [String: String] { ["soon": tr("30 gün içinde"), "due": tr("Zamanı geldi"), "unrecorded": tr("Kayıt yok")] }
 /// İlk kayıtta önerilen süre; sonrakilerde kullanıcının son yazdığı kullanılır.
 private let defaultDays = ["sensor": 10, "set": 3, "reservoir": 3, "battery": 14]
 
@@ -179,25 +183,23 @@ public enum CareKind: String, Sendable {
 
     public var title: String {
         switch self {
-        case .change: "Değişim kaydet"
-        case .ketone: "Keton ölçümü"
-        case .exercise: "Egzersiz kaydet"
-        case .checkup: "Kontrol kaydet"
-        case .supply: "Malzeme"
-        case .sleep: "Uyku kaydet"
-        case .note: "Beni zorlayan"
-        case .question: "Doktora sorum"
-        case .trip: "Seyahat"
-        case .medicine: "İlaç kaydet"
-        case .hypo: "Düşük şeker belirtisi"
+        case .change: tr("Değişim kaydet")
+        case .ketone: tr("Keton ölçümü")
+        case .exercise: tr("Egzersiz kaydet")
+        case .checkup: tr("Kontrol kaydet")
+        case .supply: tr("Malzeme")
+        case .sleep: tr("Uyku kaydet")
+        case .note: tr("Beni zorlayan")
+        case .question: tr("Doktora sorum")
+        case .trip: tr("Seyahat")
+        case .medicine: tr("İlaç kaydet")
+        case .hypo: tr("Düşük şeker belirtisi")
         }
     }
 }
 
 private func number(_ text: String, _ message: String) throws -> Double {
-    let text = text.trimmingCharacters(in: .whitespaces)
-    guard text.range(of: "^[0-9]{1,9}([.,][0-9]{1,9})?$", options: .regularExpression) != nil,
-          let value = Double(text.replacingOccurrences(of: ",", with: ".")) else { throw InvalidEntry(message: message) }
+    guard let value = parseNumber(text) else { throw InvalidEntry(message: message) }
     return value
 }
 
@@ -308,57 +310,57 @@ public struct CareDraft: Equatable, Sendable {
         switch kind {
         case .change:
             record.item = item
-            record.lastsDays = try whole(days, "Kaç gün kullanılacağını sayı olarak yazın, örneğin 3.")
+            record.lastsDays = try whole(days, tr("Kaç gün kullanılacağını sayı olarak yazın, örneğin 3."))
             record.site = onBody ? site : nil
             record.place = place
         case .ketone:
-            record.ketoneMmolL = try number(ketone, "Ketonu sayı olarak yazın, örneğin 0,8.")
+            record.ketoneMmolL = try number(ketone, tr("Ketonu sayı olarak yazın, örneğin 0,8."))
             record.vomiting = vomiting ? true : nil
         case .exercise:
-            record.name = try named("Ne yapıldığını yazın.")
-            record.minutes = try whole(minutes, "Süreyi dakika olarak yazın, örneğin 45.")
+            record.name = try named(tr("Ne yapıldığını yazın."))
+            record.minutes = try whole(minutes, tr("Süreyi dakika olarak yazın, örneğin 45."))
         case .checkup:
             record.test = test
-            record.everyMonths = try whole(months, "Kaç ayda bir olduğunu sayı olarak yazın.")
-            if test == "hba1c", filled(value) != nil { record.valuePercent = try number(value, "Sonucu sayı olarak yazın, örneğin 7,2.") }
+            record.everyMonths = try whole(months, tr("Kaç ayda bir olduğunu sayı olarak yazın."))
+            if test == "hba1c", filled(value) != nil { record.valuePercent = try number(value, tr("Sonucu sayı olarak yazın, örneğin 7,2.")) }
         case .supply:
-            record.name = try named("Malzemenin adını yazın.")
+            record.name = try named(tr("Malzemenin adını yazın."))
             record.item = item
-            record.count = try whole(count, "Kaç adet olduğunu sayı olarak yazın.")
+            record.count = try whole(count, tr("Kaç adet olduğunu sayı olarak yazın."))
             record.expires = expires
             record.place = place
         case .sleep:
             let minutes = try sleepMinutes()
             record.minutes = minutes
             if BakimCore.date(at).addingTimeInterval(Double(minutes) * 60) > now {
-                throw InvalidEntry(message: "Uyku uyanınca kaydedilir; uyanma saati gelecekte olamaz.")
+                throw InvalidEntry(message: tr("Uyku uyanınca kaydedilir; uyanma saati gelecekte olamaz."))
             }
         case .note, .question:
-            guard let text = filled(text) else { throw InvalidEntry(message: "Bir şey yazın.") }
+            guard let text = filled(text) else { throw InvalidEntry(message: tr("Bir şey yazın.")) }
             record.text = text
             record.share = share ? true : nil
         case .medicine:
-            record.name = try named("İlacın adını yazın.")
+            record.name = try named(tr("İlacın adını yazın."))
             record.text = filled(text)
         case .hypo:
             record.text = filled(text)
             record.severe = severe ? true : nil
         case .trip:
-            guard let startsOn, let endsOn else { throw InvalidEntry(message: "Gidiş ve dönüş gününü seçin.") }
-            if endsOn < startsOn { throw InvalidEntry(message: "Dönüş günü gidiş gününden önce olamaz.") }
-            record.name = try named("Seyahatin adını yazın.")
+            guard let startsOn, let endsOn else { throw InvalidEntry(message: tr("Gidiş ve dönüş gününü seçin.")) }
+            if endsOn < startsOn { throw InvalidEntry(message: tr("Dönüş günü gidiş gününden önce olamaz.")) }
+            record.name = try named(tr("Seyahatin adını yazın."))
             record.startsOn = startsOn
             record.endsOn = endsOn
             record.done = done
         }
-        if BakimCore.date(at) > now { throw InvalidEntry(message: "Kayıt zamanı \(turkeyTime(now)) saatinden sonra olamaz.") }
+        if BakimCore.date(at) > now { throw InvalidEntry(message: tr("Kayıt zamanı {0} saatinden sonra olamaz.", turkeyTime(now))) }
         return record
     }
 
     private func sleepMinutes() throws -> Int {
-        guard let until else { throw InvalidEntry(message: "Uyanma saatini seçin.") }
+        guard let until else { throw InvalidEntry(message: tr("Uyanma saatini seçin.")) }
         let length = Int(BakimCore.date("\(date)T\(until):00+03:00").timeIntervalSince(BakimCore.date("\(date)T\(time):00+03:00")) / 60)
-        if length == 0 { throw InvalidEntry(message: "Uyku ve uyanma saati aynı olamaz.") }
+        if length == 0 { throw InvalidEntry(message: tr("Uyku ve uyanma saati aynı olamaz.")) }
         return length < 0 ? length + 1440 : length
     }
 
@@ -384,8 +386,8 @@ public struct MoveDraft: Equatable, Sendable {
     }
 
     public func move() throws -> SupplyMove {
-        let amount = try whole(count, "Kaç adet olduğunu sayı olarak yazın.")
-        guard amount >= 1, amount <= left else { throw InvalidEntry(message: "1 ile \(left) arasında bir adet yazın.") }
+        let amount = try whole(count, tr("Kaç adet olduğunu sayı olarak yazın."))
+        guard amount >= 1, amount <= left else { throw InvalidEntry(message: tr("1 ile {0} arasında bir adet yazın.", left)) }
         return SupplyMove(newId: newId, to: to, count: amount)
     }
 }
@@ -415,10 +417,10 @@ public struct CardDraft: Equatable, Sendable {
             switch (filled(contact.name), filled(contact.phone)) {
             case (nil, nil): return nil
             case (let name?, let phone?): return CareCard.Contact(name: name, phone: phone, role: contact.role)
-            default: throw InvalidEntry(message: "Aranacak her kişi için hem ad hem telefon yazın.")
+            default: throw InvalidEntry(message: tr("Aranacak her kişi için hem ad hem telefon yazın."))
             }
         }
-        return CareCard(name: filled(name), weightKg: filled(weight) == nil ? nil : try number(weight, "Kiloyu sayı olarak yazın, örneğin 27,5."),
+        return CareCard(name: filled(name), weightKg: filled(weight) == nil ? nil : try number(weight, tr("Kiloyu sayı olarak yazın, örneğin 27,5.")),
                         devices: filled(devices), glucagon: filled(glucagon), notes: filled(notes), contacts: people,
                         supplies: filled(supplies), approvedOn: approvedOn, approvedBy: filled(approvedBy), validUntil: validUntil)
     }
@@ -435,8 +437,8 @@ public struct CheckDraft: Equatable, Sendable {
     public init() {}
 
     public func check() throws -> ExerciseCheck {
-        ExerciseCheck(glucoseMgDl: try whole(glucose, "Şekeri sayı olarak yazın, örneğin 120."),
-                      ketoneMmolL: filled(ketone) == nil ? nil : try number(ketone, "Ketonu sayı olarak yazın, örneğin 0,2."),
+        ExerciseCheck(glucoseMgDl: try whole(glucose, tr("Şekeri sayı olarak yazın, örneğin 120.")),
+                      ketoneMmolL: filled(ketone) == nil ? nil : try number(ketone, tr("Ketonu sayı olarak yazın, örneğin 0,2.")),
                       falling: falling, severeLow: severeLow, loop: loop)
     }
 }

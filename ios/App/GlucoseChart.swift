@@ -99,13 +99,13 @@ struct GlucoseChart: View {
                 }
             }
             if points.isEmpty && (lanes ?? []).isEmpty {
-                Text("Bu aralıkta şeker verisi yok.").type(.body).foregroundStyle(Palette.textMuted)
+                Text(tr("Bu aralıkta şeker verisi yok.")).type(.body).foregroundStyle(Palette.textMuted)
             } else {
                 chart
                 legend
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("70–180 mg/dL genel aralıktır, kişisel hedef değildir.")
-                    Text("Değer için dokunun, önceki saatler için kaydırın.")
+                    Text(tr("70–180 mg/dL genel aralıktır, kişisel hedef değildir."))
+                    Text(tr("Değer için dokunun, önceki saatler için kaydırın."))
                 }
                 .type(TypeStyle(size: 13)).foregroundStyle(Palette.textMuted)
             }
@@ -115,7 +115,7 @@ struct GlucoseChart: View {
     private var heading: some View { Text(title).sectionTitle() }
 
     private var readout: some View {
-        Text(selected.map { "\(formatClock($0.time, timeZone: zone)) · \($0.text)\($0.sensor ? "" : " · Parmak ucu")" } ?? idle)
+        Text(selected.map { "\(formatClock($0.time, timeZone: zone)) · \($0.text)\($0.sensor ? "" : tr(" · Parmak ucu"))" } ?? idle)
             .type(.secondary).foregroundStyle(Palette.textMuted)
     }
 
@@ -126,15 +126,15 @@ struct GlucoseChart: View {
             ForEach(points.filter(\.sensor)) { sensorMarks($0) }
             ForEach(gaps, id: \.self) { gapMark($0, scale) }
             if marksLatest, let last = points.last(where: \.sensor) {
-                PointMark(x: .value("Saat", last.time), y: .value("mg/dL", Double(last.value)))
+                PointMark(x: .value(tr("Saat"), last.time), y: .value("mg/dL", Double(last.value)))
                     .symbolSize(113).foregroundStyle(Palette.glucose).accessibilityHidden(true)
             }
             ForEach(points.filter { !$0.sensor }) { stickMark($0) }
             ForEach(lanes ?? []) { laneMark($0, scale) }
             if let selected {
-                RuleMark(x: .value("Seçili", selected.time))
+                RuleMark(x: .value(tr("Seçili"), selected.time))
                     .lineStyle(StrokeStyle(lineWidth: 1.5)).foregroundStyle(Palette.text).accessibilityHidden(true)
-                PointMark(x: .value("Saat", selected.time), y: .value("mg/dL", Double(selected.value)))
+                PointMark(x: .value(tr("Saat"), selected.time), y: .value("mg/dL", Double(selected.value)))
                     .symbolSize(95).foregroundStyle(Palette.text).accessibilityHidden(true)
             }
         }
@@ -176,42 +176,42 @@ struct GlucoseChart: View {
     }
 
     private func band(_ scale: Scale) -> some ChartContent {
-        RectangleMark(xStart: .value("Başlangıç", domain.lowerBound), xEnd: .value("Bitiş", domain.upperBound),
-                      yStart: .value("Alt", Double(generalRange.lowerBound)), yEnd: .value("Üst", Double(generalRange.upperBound)))
+        RectangleMark(xStart: .value(tr("Başlangıç"), domain.lowerBound), xEnd: .value(tr("Bitiş"), domain.upperBound),
+                      yStart: .value(tr("Alt"), Double(generalRange.lowerBound)), yEnd: .value(tr("Üst"), Double(generalRange.upperBound)))
             .foregroundStyle(Palette.glucoseBand)
             .accessibilityHidden(true)
     }
 
     @ChartContentBuilder
     private func sensorMarks(_ point: Point) -> some ChartContent {
-        LineMark(x: .value("Saat", point.time), y: .value("mg/dL", Double(point.value)), series: .value("Parça", point.segment))
+        LineMark(x: .value(tr("Saat"), point.time), y: .value("mg/dL", Double(point.value)), series: .value(tr("Parça"), point.segment))
             .lineStyle(StrokeStyle(lineWidth: 1.5, lineJoin: .round))
             .foregroundStyle(Palette.glucose)
             .accessibilityHidden(true)
-        PointMark(x: .value("Saat", point.time), y: .value("mg/dL", Double(point.value)))
+        PointMark(x: .value(tr("Saat"), point.time), y: .value("mg/dL", Double(point.value)))
             .symbolSize(17)
             .foregroundStyle(Palette.glucose)
-            .accessibilityLabel("Sensör \(formatClock(point.time, timeZone: zone))")
+            .accessibilityLabel(tr("Sensör {0}", formatClock(point.time, timeZone: zone)))
             .accessibilityValue(point.text)
     }
 
     private func gapMark(_ time: Date, _ scale: Scale) -> some ChartContent {
-        PointMark(x: .value("Saat", time), y: .value("mg/dL", 125.0))
+        PointMark(x: .value(tr("Saat"), time), y: .value("mg/dL", 125.0))
             .symbolSize(0)
-            .annotation(position: .overlay) { Text("Veri yok").type(.chartLabel).foregroundStyle(Palette.textMuted) }
-            .accessibilityLabel("Veri yok")
+            .annotation(position: .overlay) { Text(tr("Veri yok")).type(.chartLabel).foregroundStyle(Palette.textMuted) }
+            .accessibilityLabel(tr("Veri yok"))
     }
 
     private func stickMark(_ point: Point) -> some ChartContent {
-        PointMark(x: .value("Saat", point.time), y: .value("mg/dL", Double(point.value)))
+        PointMark(x: .value(tr("Saat"), point.time), y: .value("mg/dL", Double(point.value)))
             .symbol { Diamond() }
             .annotation(position: side(point.id), spacing: 3) { amount(point.id) }
-            .accessibilityLabel("Parmak ucu \(formatClock(point.time, timeZone: zone))")
+            .accessibilityLabel(tr("Parmak ucu {0}", formatClock(point.time, timeZone: zone)))
             .accessibilityValue(point.text)
     }
 
     private func laneMark(_ mark: LaneMark, _ scale: Scale) -> some ChartContent {
-        PointMark(x: .value("Saat", mark.time), y: .value("Şerit", mark.kind == .meal ? scale.meals : scale.doses))
+        PointMark(x: .value(tr("Saat"), mark.time), y: .value(tr("Şerit"), mark.kind == .meal ? scale.meals : scale.doses))
             .symbol { LaneSymbol(kind: mark.kind, filled: mark.filled) }
             .annotation(position: side(mark.id), spacing: 3) { amount(mark.id) }
             .offset(x: mark.shifted ? 9 : 0)
@@ -246,9 +246,9 @@ struct GlucoseChart: View {
                 if labels.contains(value) {
                     Text("\(Int(value))").type(.chartLabel).foregroundStyle(Palette.textMuted)
                 } else if scale.lanes, value == scale.meals {
-                    Image(systemName: "fork.knife").type(.chartLabel).foregroundStyle(Palette.meal).accessibilityLabel("Öğün")
+                    Image(systemName: "fork.knife").type(.chartLabel).foregroundStyle(Palette.meal).accessibilityLabel(tr("Öğün"))
                 } else if scale.lanes, value == scale.doses {
-                    Image(systemName: "drop").type(.chartLabel).foregroundStyle(Palette.insulin).accessibilityLabel("İnsülin")
+                    Image(systemName: "drop").type(.chartLabel).foregroundStyle(Palette.insulin).accessibilityLabel(tr("İnsülin"))
                 }
             }
         }
@@ -268,12 +268,12 @@ struct GlucoseChart: View {
         HStack(spacing: 6) {
             HStack(spacing: 4) { ForEach(0..<3, id: \.self) { _ in Circle().fill(Palette.glucose).frame(width: 5, height: 5) } }
                 .background { Rectangle().fill(Palette.glucose).frame(height: 1.5) }
-            Text("Sensör").fixedSize()
+            Text(tr("Sensör")).fixedSize()
         }
         if points.contains(where: { !$0.sensor }) {
             HStack(spacing: 6) {
                 Diamond()
-                Text("Parmak ucu").fixedSize()
+                Text(tr("Parmak ucu")).fixedSize()
             }
         }
         HStack(spacing: 6) {

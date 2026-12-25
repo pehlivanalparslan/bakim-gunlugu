@@ -109,15 +109,15 @@ public final class CareModel {
             case .record(let draft):
                 let record = try draft.record(now: now)
                 try await day.request { try await $0.saveCare(id: draft.id, record) }
-                done("Kaydedildi.")
+                done(tr("Kaydedildi."))
             case .card(let draft):
                 let card = try draft.card()
                 try await day.request { try await $0.saveCard(card) }
-                done("Acil durum kartı kaydedildi.")
+                done(tr("Acil durum kartı kaydedildi."))
             case .move(let draft):
                 let move = try draft.move()
                 try await day.request { try await $0.moveSupply(id: draft.from, move) }
-                done("\(move.count) adet taşındı: \(carePlaces[draft.place]) → \(carePlaces[move.to]).")
+                done(tr("{0} adet taşındı: {1} → {2}.", move.count, carePlaces[draft.place], carePlaces[move.to]))
             case .check(let draft):
                 let check = try draft.check()
                 advice = try await day.request { try await $0.checkExercise(check) }
@@ -129,7 +129,7 @@ public final class CareModel {
         guard case .record(let draft) = form, draft.editing else { return }
         await submit {
             try await day.request { try await $0.deleteCare(id: draft.id) }
-            done("Kayıt silindi.")
+            done(tr("Kayıt silindi."))
         }
     }
 

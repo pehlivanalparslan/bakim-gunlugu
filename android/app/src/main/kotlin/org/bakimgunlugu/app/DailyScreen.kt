@@ -82,6 +82,7 @@ import org.bakimgunlugu.core.gapTitle
 import org.bakimgunlugu.core.instantOf
 import org.bakimgunlugu.core.separateChoice
 import org.bakimgunlugu.core.toItems
+import org.bakimgunlugu.core.tr
 
 @Composable
 fun DailyScreen(model: DayViewModel, sharing: SharingViewModel = viewModel(key = "sharing") { SharingViewModel(model) }) {
@@ -119,31 +120,31 @@ fun DailyScreen(model: DayViewModel, sharing: SharingViewModel = viewModel(key =
             }
             state is DayState.NotShared -> NotShared(model, sharing, body)
             state is DayState.Failed -> Failed(model, state.message, body)
-            else -> Text("Yükleniyor…", body.padding(20.dp), color = Tint.muted)
+            else -> Text(tr("Yükleniyor…"), body.padding(20.dp), color = Tint.muted)
         }
     }
 }
 
 @Composable
 private fun Failed(model: DayViewModel, message: String, modifier: Modifier) = Column(modifier.verticalScroll(rememberScrollState())) {
-    TopBar("Günlük")
+    TopBar(tr("Günlük"))
     Column(Modifier.padding(20.dp), gap) {
         Notice {
-            NoticeText("Veri alınamadı. Bu, kayıt olmadığı anlamına gelmez.", strong = true)
+            NoticeText(tr("Veri alınamadı. Bu, kayıt olmadığı anlamına gelmez."), strong = true)
             NoticeText(message)
         }
-        MainButton("Yeniden dene", onClick = model::retry)
-        SecondButton("Bugüne dön") { model.load("today") }
-        if (model.personal) Disconnect(model) else SecondButton("Kişisel günlüğe bağlan", onClick = model::openConnect)
+        MainButton(tr("Yeniden dene"), onClick = model::retry)
+        SecondButton(tr("Bugüne dön")) { model.load("today") }
+        if (model.personal) Disconnect(model) else SecondButton(tr("Kişisel günlüğe bağlan"), onClick = model::openConnect)
     }
 }
 
 @Composable
 private fun NotShared(model: DayViewModel, sharing: SharingViewModel, modifier: Modifier) = Column(modifier.verticalScroll(rememberScrollState())) {
-    TopBar("Günlük")
+    TopBar(tr("Günlük"))
     Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), gap) {
-        Text("Şeker, insülin ve öğün kayıtları sizinle paylaşılmıyor.")
-        if (model.seesCare) Small("Size açılan bölümler Bakım sekmesindedir.")
+        Text(tr("Şeker, insülin ve öğün kayıtları sizinle paylaşılmıyor."))
+        if (model.seesCare) Small(tr("Size açılan bölümler Bakım sekmesindedir."))
         AccountSection(model, sharing)
         Disconnect(model)
     }
@@ -154,12 +155,12 @@ private fun NotShared(model: DayViewModel, sharing: SharingViewModel, modifier: 
 private fun AccountSection(model: DayViewModel, sharing: SharingViewModel) {
     val me = model.me
     Column(Modifier.padding(horizontal = 8.dp).semantics(mergeDescendants = true) {}) {
-        Text("Kişisel günlük", style = Type.bodyStrong)
-        if (me != null) Small(me.name + (me.until?.let { " olarak girdiniz. Erişiminiz ${formatDateTime(it)} zamanına kadar." } ?: " (günlük sahibi) olarak girdiniz."))
-        Small("Sunucu: ${model.login?.address}")
+        Text(tr("Kişisel günlük"), style = Type.bodyStrong)
+        if (me != null) Small(me.until?.let { tr("{0} olarak girdiniz. Erişiminiz {1} zamanına kadar.", me.name, formatDateTime(it)) } ?: tr("{0} (günlük sahibi) olarak girdiniz.", me.name))
+        Small(tr("Sunucu: {0}", model.login?.address))
     }
-    if (me != null && model.may("sharing")) LinkCard("Paylaşım", "Kişiler, izinler ve erişim geçmişi", sharing::open)
-    SecondButton("Çıkış yap", onClick = model::signOut)
+    if (me != null && model.may("sharing")) LinkCard(tr("Paylaşım"), tr("Kişiler, izinler ve erişim geçmişi"), sharing::open)
+    SecondButton(tr("Çıkış yap"), onClick = model::signOut)
 }
 
 @Composable
@@ -167,22 +168,22 @@ private fun DayHeader(model: DayViewModel, view: DayView) {
     val isToday = view.day == view.today
     Column(Modifier.padding(horizontal = 6.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            if (model.may("history")) SquareButton(Icons.back, "Önceki gün") { model.load(addDays(view.day, -1)) }
+            if (model.may("history")) SquareButton(Icons.back, tr("Önceki gün")) { model.load(addDays(view.day, -1)) }
             Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
                 val year = view.day.take(4).takeIf { it != view.today.take(4) }
                 val date = listOfNotNull(formatShortDay(view.day), year).joinToString(" ")
-                val name = if (isToday) "Bugün" else if (view.day == addDays(view.today, -1)) "Dün" else null
+                val name = if (isToday) tr("Bugün") else if (view.day == addDays(view.today, -1)) tr("Dün") else null
                 Heading(name ?: date)
                 if (name != null) Small(date)
             }
-            if (model.may("history")) SquareButton(Icons.forward, "Sonraki gün", enabled = !isToday) {
+            if (model.may("history")) SquareButton(Icons.forward, tr("Sonraki gün"), enabled = !isToday) {
                 val next = addDays(view.day, 1)
                 model.load(if (next == view.today) "today" else next)
             }
         }
         Text(
-            if (model.personal) "Kişisel günlük, ${formatDateTime(view.now)} itibarıyla."
-            else "Örnek veri. Gerçek sağlık verisi girmeyin.",
+            if (model.personal) tr("Kişisel günlük, {0} itibarıyla.", formatDateTime(view.now))
+            else tr("Örnek veri. Gerçek sağlık verisi girmeyin."),
             Modifier.fillMaxWidth().padding(top = 8.dp), color = Tint.muted, style = Type.secondary, textAlign = TextAlign.Center,
         )
     }
@@ -191,17 +192,17 @@ private fun DayHeader(model: DayViewModel, view: DayView) {
 @Composable
 private fun InsulinCard(view: DayView, onDuplicate: (CareEvent) -> Unit) = Panel {
     val summary = view.summary
-    Heading("Teyitli insülin", style = Type.section)
+    Heading(tr("Teyitli insülin"), style = Type.section)
     val total = summary.total
-    if (total == null) Text("Veri yok", Modifier.padding(vertical = 6.dp), color = Tint.muted, style = Type.question)
+    if (total == null) Text(tr("Veri yok"), Modifier.padding(vertical = 6.dp), color = Tint.muted, style = Type.question)
     else FlowRow(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(8.dp)) {
         Text(formatNumber(total), Modifier.alignByBaseline(), style = Type.total)
-        Text("ünite" + if (view.day == view.today) ", ${formatTime(view.now)} itibarıyla" else "", Modifier.alignByBaseline(), color = Tint.muted)
+        Text(if (view.day == view.today) tr("ünite, {0} itibarıyla", formatTime(view.now)) else tr("ünite"), Modifier.alignByBaseline(), color = Tint.muted)
     }
     if (total != null) {
         val parts = listOf(
-            Triple("Bolus", summary.bolus, Tint.insulin), Triple("Mikrobolus", summary.microbolus, Tint.text),
-            Triple("Bazal", summary.basal, Tint.insulinBasal),
+            Triple(tr("Bolus"), summary.bolus, Tint.insulin), Triple(tr("Mikrobolus"), summary.microbolus, Tint.text),
+            Triple(tr("Bazal"), summary.basal, Tint.insulinBasal),
         )
         val filled = parts.filter { (it.second ?: 0.0) > 0 }
         if (filled.isNotEmpty()) Row(Modifier.padding(top = 12.dp).fillMaxWidth().height(14.dp).clip(RoundedCornerShape(5.dp)), Arrangement.spacedBy(2.dp)) {
@@ -215,12 +216,12 @@ private fun InsulinCard(view: DayView, onDuplicate: (CareEvent) -> Unit) = Panel
                         Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(color))
                         Text(name, color = Tint.muted, style = Type.secondary, maxLines = 1)
                     }
-                    Text(units?.let(::formatNumber) ?: if (name == "Mikrobolus") "kayıt yok" else "bilinmiyor", style = Type.section)
+                    Text(units?.let(::formatNumber) ?: if (name == tr("Mikrobolus")) tr("kayıt yok") else tr("bilinmiyor"), style = Type.section)
                 }
             }
         }
     }
-    if (summary.estimated == true) Small("Toplamın bir kısmı gece yarısını aşan bazaldan süreye göre tahmin edildi.", Modifier.padding(top = 10.dp))
+    if (summary.estimated == true) Small(tr("Toplamın bir kısmı gece yarısını aşan bazaldan süreye göre tahmin edildi."), Modifier.padding(top = 10.dp))
 
     val (duplicate, others) = summary.gaps.partition { it.code == "POSSIBLE_DUPLICATE" }
     val events = view.events.filter { it.possibleDuplicateOf != null }
@@ -234,7 +235,7 @@ private fun InsulinCard(view: DayView, onDuplicate: (CareEvent) -> Unit) = Panel
             NoticeText(duplicateText(events))
         }
     }
-    if (total != null && summary.gaps.isEmpty()) Small("Kaynaklarda bilinen eksik yok.", Modifier.padding(top = 10.dp))
+    if (total != null && summary.gaps.isEmpty()) Small(tr("Kaynaklarda bilinen eksik yok."), Modifier.padding(top = 10.dp))
 }
 
 /** Günün sensör ve öğün özeti. Sunucu hesaplar; burada yorum veya uyarı rengi yoktur. */
@@ -254,22 +255,22 @@ private fun Overview(o: DayOverview) {
             about?.let { Small(it) }
         }
     Panel {
-        Heading("Günün özeti", style = Type.section)
+        Heading(tr("Günün özeti"), style = Type.section)
         FlowRow(Modifier.padding(top = 10.dp).fillMaxWidth(), Arrangement.spacedBy(16.dp), Arrangement.spacedBy(14.dp), maxItemsInEachRow = if (largeText()) 1 else 2) {
             o.readings?.let { count ->
-                Tile("Ortalama şeker", o.averageMgDl?.toString(), "mg/dL", "Ölçüm yok", "$count sensör ölçümü".takeIf { count > 0 })
-                Tile("En düşük – en yüksek", "${o.lowestMgDl}–${o.highestMgDl}".takeIf { count > 0 }, "mg/dL", "Ölçüm yok")
+                Tile(tr("Ortalama şeker"), o.averageMgDl?.toString(), "mg/dL", tr("Ölçüm yok"), tr("{0} sensör ölçümü", count).takeIf { count > 0 })
+                Tile(tr("En düşük – en yüksek"), "${o.lowestMgDl}–${o.highestMgDl}".takeIf { count > 0 }, "mg/dL", tr("Ölçüm yok"))
             }
             o.meals?.let { count ->
                 val unknown = o.mealsWithoutCarbs ?: 0
-                Tile("Karbonhidrat", o.carbs, "g", if (count > 0) "Bilinmiyor" else "Kayıt yok", "$unknown öğünün miktarı yazılmadı".takeIf { unknown > 0 && o.carbs != null })
-                Tile("Öğün", count.takeIf { it > 0 }?.toString(), "kayıt", "Kayıt yok")
+                Tile(tr("Karbonhidrat"), o.carbs, "g", if (count > 0) tr("Bilinmiyor") else tr("Kayıt yok"), tr("{0} öğünün miktarı yazılmadı", unknown).takeIf { unknown > 0 && o.carbs != null })
+                Tile(tr("Öğün"), count.takeIf { it > 0 }?.toString(), tr("kayıt"), tr("Kayıt yok"))
             }
         }
     }
 }
 
-private val hiddenNames = mapOf("glucose" to "şeker değerleri", "insulin" to "insülin kayıtları", "meals" to "öğünler")
+private val hiddenNames get() = mapOf("glucose" to tr("şeker değerleri"), "insulin" to tr("insülin kayıtları"), "meals" to tr("öğünler"))
 
 private fun Filter.shownIn(view: DayView) = when (this) {
     Filter.ALL -> true
@@ -294,16 +295,16 @@ private fun Day(
                     Text(it, Modifier.fillMaxWidth().clip(ControlShape).background(Tint.accentSoft).padding(horizontal = 16.dp, vertical = 14.dp)
                         .semantics { liveRegion = LiveRegionMode.Polite }, style = Type.label.copy(fontWeight = null))
                 }
-                if (view.hidden.isNotEmpty()) Small("Sizinle paylaşılmayanlar: ${view.hidden.joinToString { hiddenNames[it] ?: it }}.", Modifier.padding(horizontal = 8.dp))
+                if (view.hidden.isNotEmpty()) Small(tr("Sizinle paylaşılmayanlar: {0}.", view.hidden.joinToString { hiddenNames[it] ?: it }), Modifier.padding(horizontal = 8.dp))
                 view.overview?.let { Overview(it) }
                 if ("glucose" !in view.hidden) Panel(padding = PaddingValues(top = 16.dp, bottom = 16.dp)) { GlucoseChart(view) }
-                if (view.day == view.today && model.may("dose")) SecondButton("Şimdi ne yapmalı?", onClick = model::advise)
+                if (view.day == view.today && model.may("dose")) SecondButton(tr("Şimdi ne yapmalı?"), onClick = model::advise)
                 if ("insulin" !in view.hidden) InsulinCard(view) { onOpen(Item(it.id, listOf(it))) }
-                Heading("Kayıtlar", Modifier.padding(start = 8.dp, top = 16.dp))
+                Heading(tr("Kayıtlar"), Modifier.padding(start = 8.dp, top = 16.dp))
                 Choice(Filter.entries.filter { it.shownIn(view) }, filter, { it.label }, track = false, onSelect = onFilter)
                 if (count == 0) {
-                    Small("Bu gün ve süzgeç için kayıt yok. " + if ("insulin" in view.hidden || "meals" in view.hidden) "Paylaşılmayan kayıtlar burada görünmez."
-                        else "Kayıt olmaması, insülin verilmediği veya öğün yenmediği anlamına gelmez.",
+                    Small(tr("Bu gün ve süzgeç için kayıt yok. ") + if ("insulin" in view.hidden || "meals" in view.hidden) tr("Paylaşılmayan kayıtlar burada görünmez.")
+                        else tr("Kayıt olmaması, insülin verilmediği veya öğün yenmediği anlamına gelmez."),
                         Modifier.padding(horizontal = 8.dp))
                 }
             }
@@ -317,7 +318,7 @@ private fun Day(
         }
         item {
             Column(Modifier.padding(top = 28.dp), gap) {
-                if (model.personal) AccountSection(model, sharing) else LinkCard("Kişisel günlüğe bağlan", "Kendi bilgisayarınızda duran günlük", model::openConnect)
+                if (model.personal) AccountSection(model, sharing) else LinkCard(tr("Kişisel günlüğe bağlan"), tr("Kendi bilgisayarınızda duran günlük"), model::openConnect)
             }
         }
     }
@@ -375,11 +376,11 @@ private fun Details(
 ) = Column(modifier) {
     val event = item.events.first()
     val choice = separateChoice(event, view?.events.orEmpty()).takeIf { write }
-    TopBar(if (choice?.separate == true) "Olası kopya" else item.row.line.title, onClose = onClose)
+    TopBar(if (choice?.separate == true) tr("Olası kopya") else item.row.line.title, onClose = onClose)
     LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp), verticalArrangement = gap) {
         if (choice != null) item {
             Compare(event, choice, view?.summary?.total, { onSeparate(event.id, choice) }, onClose)
-            Heading("Kayıt bilgileri", Modifier.padding(top = 32.dp), Type.section)
+            Heading(tr("Kayıt bilgileri"), Modifier.padding(top = 32.dp), Type.section)
         }
         items(item.events, key = { it.id }) { shown ->
             Panel {
@@ -391,7 +392,7 @@ private fun Details(
                 }
             }
         }
-        if (event.editable == true && write) item { SecondButton("Düzelt veya sil") { onEdit(event) } }
+        if (event.editable == true && write) item { SecondButton(tr("Düzelt veya sil")) { onEdit(event) } }
     }
 }
 
@@ -408,7 +409,7 @@ private fun DoseCard(event: CareEvent) = Row(
     }
     Text(buildAnnotatedString {
         append(event.deliveredUnits?.let(::formatNumber) ?: "?")
-        withStyle(SpanStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium)) { append(" ünite") }
+        withStyle(SpanStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium)) { append(" " + tr("ünite")) }
     }, style = Type.dose, maxLines = 1)
 }
 
@@ -419,15 +420,15 @@ private fun Compare(event: CareEvent, choice: SeparateChoice, total: Double?, se
     var saving by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     Column {
-        Heading(if (choice.separate) "Bu iki kayıt aynı doz mu, yoksa ikisi de verildi mi?" else "Bu iki kayıt ayrı doz olarak onaylandı.",
+        Heading(if (choice.separate) tr("Bu iki kayıt aynı doz mu, yoksa ikisi de verildi mi?") else tr("Bu iki kayıt ayrı doz olarak onaylandı."),
             Modifier.padding(bottom = 20.dp), Type.question)
         val other = choice.other
         val doses = listOfNotNull(event, other).sortedBy { instantOf(it.effectiveAt) }
         DoseCard(doses.first())
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             Box(Modifier.width(36.dp), Alignment.Center) { Box(Modifier.size(2.dp, 22.dp).background(Tint.line)) }
-            Small(if (other == null) "Diğer kayıt bu günün listesinde değil: ${choice.otherId}"
-                else "${ageMinutes(doses[0].effectiveAt, doses[1].effectiveAt)} dakika arayla, ${formatDateTime(event.effectiveAt).substringBeforeLast(' ')}")
+            Small(if (other == null) tr("Diğer kayıt bu günün listesinde değil: {0}", choice.otherId)
+                else tr("{0} dakika arayla, {1}", ageMinutes(doses[0].effectiveAt, doses[1].effectiveAt), formatDateTime(event.effectiveAt).substringBeforeLast(' ')))
         }
         if (other != null) DoseCard(doses.last())
         HorizontalDivider(Modifier.padding(vertical = 20.dp), color = Tint.line)
@@ -436,14 +437,14 @@ private fun Compare(event: CareEvent, choice: SeparateChoice, total: Double?, se
             fun Total(label: String, units: Double, color: Color) = Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
                 Small(label)
                 Text(formatNumber(units), color = color, style = Type.compare)
-                Small("ünite")
+                Small(tr("ünite"))
             }
-            Total("Şu anki toplam", total, Tint.text)
-            if (choice.separate) event.deliveredUnits?.let { Total("Onaylarsanız", total + it, Tint.insulin) }
+            Total(tr("Şu anki toplam"), total, Tint.text)
+            if (choice.separate) event.deliveredUnits?.let { Total(tr("Onaylarsanız"), total + it, Tint.insulin) }
         }
         Text(choice.text, Modifier.padding(bottom = 12.dp), color = Tint.muted, style = Type.label.copy(fontWeight = null))
         Column(verticalArrangement = gap) {
-            if (failed) Problem("İşlem tamamlanamadı. Geri dönüp günü yenileyin ve kaydın durumunu kontrol edin.")
+            if (failed) Problem(tr("İşlem tamamlanamadı. Geri dönüp günü yenileyin ve kaydın durumunu kontrol edin."))
             MainButton(choice.button, enabled = !saving) {
                 saving = true
                 failed = false
@@ -452,7 +453,7 @@ private fun Compare(event: CareEvent, choice: SeparateChoice, total: Double?, se
                     saving = false
                 }
             }
-            SecondButton(if (choice.separate) "Şimdilik böyle kalsın" else "Günlüğe dön", enabled = !saving, onClick = onDone)
+            SecondButton(if (choice.separate) tr("Şimdilik böyle kalsın") else tr("Günlüğe dön"), enabled = !saving, onClick = onDone)
         }
     }
 }

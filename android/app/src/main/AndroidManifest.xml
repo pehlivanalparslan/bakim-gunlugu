@@ -29,6 +29,7 @@
         <package android:name="com.google.android.apps.healthdata" />
     </queries>
     <application
+        android:name=".BakimApp"
         android:allowBackup="false"
         android:label="@string/app_name"
         android:theme="@style/AppTheme">

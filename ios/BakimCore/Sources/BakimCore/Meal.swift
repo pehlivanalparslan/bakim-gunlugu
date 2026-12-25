@@ -57,8 +57,8 @@ public enum AmountUnit: Hashable, Sendable {
 
     public var label: String {
         switch self {
-        case .photo: "gram, tahmin"
-        case .weighed: "gram, tartıldı"
+        case .photo: tr("gram, tahmin")
+        case .weighed: tr("gram, tartıldı")
         case .portion(let portion): "\(portion.label) (\(formatNumber(portion.grams)) g)"
         }
     }

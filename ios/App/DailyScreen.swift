@@ -17,7 +17,7 @@ struct DailyScreen: View {
         ZStack {
             switch model.state {
             case .loading:
-                ProgressView("Yükleniyor…").frame(maxWidth: .infinity, maxHeight: .infinity).background(Palette.background)
+                ProgressView(tr("Yükleniyor…")).frame(maxWidth: .infinity, maxHeight: .infinity).background(Palette.background)
             case .failed(let message):
                 failed(message)
             case .loaded(let view):
@@ -57,11 +57,11 @@ struct DailyScreen: View {
             VStack(spacing: 16) {
                 Image(systemName: "wifi.exclamationmark").font(.system(size: 40)).foregroundStyle(Palette.textMuted)
                     .accessibilityHidden(true)
-                Text("Veri alınamadı").type(.question).accessibilityAddTraits(.isHeader)
-                Text("Bu, kayıt olmadığı anlamına gelmez. \(message)")
+                Text(tr("Veri alınamadı")).type(.question).accessibilityAddTraits(.isHeader)
+                Text(tr("Bu, kayıt olmadığı anlamına gelmez. {0}", message))
                     .type(.body).foregroundStyle(Palette.textMuted).multilineTextAlignment(.center)
-                Button("Yeniden dene") { model.retry() }.buttonStyle(PrimaryButtonStyle())
-                Button("Bugüne dön") { model.load("today") }.buttonStyle(SecondaryButtonStyle())
+                Button(tr("Yeniden dene")) { model.retry() }.buttonStyle(PrimaryButtonStyle())
+                Button(tr("Bugüne dön")) { model.load("today") }.buttonStyle(SecondaryButtonStyle())
                 if model.personal { DisconnectButton(model: model) } else { connectButton }
             }
             .padding(.horizontal, 20)
@@ -72,10 +72,10 @@ struct DailyScreen: View {
     private var notShared: some View {
         Page {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Günlük").type(.title).accessibilityAddTraits(.isHeader)
-                Text("Şeker, insülin ve öğün kayıtları sizinle paylaşılmıyor.").type(.body)
+                Text(tr("Günlük")).type(.title).accessibilityAddTraits(.isHeader)
+                Text(tr("Şeker, insülin ve öğün kayıtları sizinle paylaşılmıyor.")).type(.body)
                 if model.seesCare {
-                    Text("Size açılan bölümler Bakım sekmesindedir.").type(.secondary).foregroundStyle(Palette.textMuted)
+                    Text(tr("Size açılan bölümler Bakım sekmesindedir.")).type(.secondary).foregroundStyle(Palette.textMuted)
                 }
                 connection
                 DisconnectButton(model: model)
@@ -86,15 +86,15 @@ struct DailyScreen: View {
     }
 
     private var connectButton: some View {
-        Button("Kişisel günlüğe bağlan") { model.openConnect() }.buttonStyle(SecondaryButtonStyle())
+        Button(tr("Kişisel günlüğe bağlan")) { model.openConnect() }.buttonStyle(SecondaryButtonStyle())
     }
 
     private func day(_ view: DayView) -> some View {
         Page {
             VStack(alignment: .leading, spacing: 12) {
                 header(view)
-                Text(model.personal ? "Kişisel günlük, saat \(formatDateTime(view.now)) (Türkiye)."
-                    : "Örnek veri, örnek saat \(formatDateTime(view.now)) (Türkiye).")
+                Text(model.personal ? tr("Kişisel günlük, saat {0} (Türkiye).", formatDateTime(view.now))
+                    : tr("Örnek veri, örnek saat {0} (Türkiye).", formatDateTime(view.now)))
                     .type(TypeStyle(size: 13)).foregroundStyle(Palette.textMuted)
                     .multilineTextAlignment(.center).frame(maxWidth: .infinity)
                 if !model.personal { connectButton }
@@ -107,12 +107,12 @@ struct DailyScreen: View {
                     .accessibilityElement(children: .combine)
                 }
                 if let hidden = view.hiddenText {
-                    Text("Sizinle paylaşılmayanlar: \(hidden).").type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 8)
+                    Text(tr("Sizinle paylaşılmayanlar: {0}.", hidden)).type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 8)
                 }
                 if let overview = view.overview { OverviewCard(overview: overview) }
                 if view.shares("glucose") { DayChart(view: view).card().id(view.day) }
                 if view.day == view.today, model.may("dose") {
-                    Button("Şimdi ne yapmalı?") { model.advising = true }.buttonStyle(SecondaryButtonStyle())
+                    Button(tr("Şimdi ne yapmalı?")) { model.advising = true }.buttonStyle(SecondaryButtonStyle())
                 }
                 if view.shares("insulin") { InsulinTotal(view: view) { open = $0 }.card() }
                 records(view).padding(.top, 16)
@@ -129,16 +129,16 @@ struct DailyScreen: View {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 1) {
                     if let me = model.me {
-                        Text(me.name + (me.until.map { " olarak girdiniz. Erişiminiz \(formatDateTime($0)) zamanına kadar." } ?? " (günlük sahibi) olarak girdiniz."))
+                        Text(me.until.map { tr("{0} olarak girdiniz. Erişiminiz {1} zamanına kadar.", me.name, formatDateTime($0)) } ?? tr("{0} (günlük sahibi) olarak girdiniz.", me.name))
                     }
-                    Text("Sunucu: \(login.address)")
+                    Text(tr("Sunucu: {0}", login.address))
                 }
                 .type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 8)
                 .accessibilityElement(children: .combine)
                 if model.me != nil, model.may("sharing") {
-                    LinkCard(title: "Paylaşım", note: "Kişiler, izinler ve erişim geçmişi") { sharing.open() }
+                    LinkCard(title: tr("Paylaşım"), note: tr("Kişiler, izinler ve erişim geçmişi")) { sharing.open() }
                 }
-                Button("Çıkış yap") { model.signOut() }.buttonStyle(SecondaryButtonStyle())
+                Button(tr("Çıkış yap")) { model.signOut() }.buttonStyle(SecondaryButtonStyle())
             }
         }
     }
@@ -147,7 +147,7 @@ struct DailyScreen: View {
         let title = dayTitle(view.day, today: view.today)
         return HStack(spacing: 8) {
             if model.may("history") {
-                SquareButton(symbol: "chevron.left", label: "Önceki gün") { model.load(addDays(view.day, -1)) }
+                SquareButton(symbol: "chevron.left", label: tr("Önceki gün")) { model.load(addDays(view.day, -1)) }
             }
             VStack(spacing: 0) {
                 Text(title).type(.title)
@@ -159,7 +159,7 @@ struct DailyScreen: View {
             .accessibilityLabel("\(title), \(formatDay(view.day))")
             .accessibilityAddTraits(.isHeader)
             if model.may("history") {
-                SquareButton(symbol: "chevron.right", label: "Sonraki gün") {
+                SquareButton(symbol: "chevron.right", label: tr("Sonraki gün")) {
                     let next = addDays(view.day, 1)
                     model.load(next == view.today ? "today" : next)
                 }
@@ -172,14 +172,14 @@ struct DailyScreen: View {
     private func records(_ view: DayView) -> some View {
         let folded = FoldedItems(toItems(view.events, filter))
         return VStack(alignment: .leading, spacing: 12) {
-            Text("Kayıtlar").type(.title).accessibilityAddTraits(.isHeader).padding(.horizontal, 8)
+            Text(tr("Kayıtlar")).type(.title).accessibilityAddTraits(.isHeader).padding(.horizontal, 8)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { chips(view) }
                 VStack(spacing: 8) { chips(view) }
             }
             if folded.items.isEmpty && folded.sensor.isEmpty && folded.basal.isEmpty {
-                Text("Bu gün ve filtre için kayıt yok. " + (view.shares("insulin") && view.shares("meals")
-                    ? "Kayıt olmaması, insülin verilmediği veya öğün yenmediği anlamına gelmez." : "Paylaşılmayan kayıtlar burada görünmez."))
+                Text(tr("Bu gün ve filtre için kayıt yok. {0}", (view.shares("insulin") && view.shares("meals")
+                    ? tr("Kayıt olmaması, insülin verilmediği veya öğün yenmediği anlamına gelmez.") : tr("Paylaşılmayan kayıtlar burada görünmez."))))
                     .type(.body).card()
             } else {
                 VStack(spacing: 0) {
@@ -200,7 +200,7 @@ struct DailyScreen: View {
         ForEach(Filter.allCases.filter { $0.shown(in: view) }, id: \.self) { option in
             let on = option == filter
             Button { filter = option } label: {
-                Text(option.rawValue)
+                Text(option.label)
                     .type(TypeStyle(size: 15, weight: .semibold))
                     .fixedSize()
                     .foregroundStyle(on ? Palette.background : Palette.text)
@@ -228,21 +228,21 @@ struct DailyScreen: View {
         Button { open = item } label: { row }
             .buttonStyle(.plain)
             .accessibilityLabel(item.row.spoken)
-            .accessibilityHint("Kayıt ayrıntılarını açar")
+            .accessibilityHint(tr("Kayıt ayrıntılarını açar"))
     }
 
     @ViewBuilder
     private func sensorGroup(_ folded: FoldedItems) -> some View {
         Button { sensorOpen.toggle() } label: {
-            RecordRow(kind: .sensor, title: "Sensör ölçümleri", notes: ["\(folded.sensorCount) ölçüm, mg/dL"],
+            RecordRow(kind: .sensor, title: tr("Sensör ölçümleri"), notes: [tr("{0} ölçüm, mg/dL", folded.sensorCount)],
                       value: folded.sensorRange, expanded: sensorOpen)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Sensör ölçümleri, \(folded.sensorCount) ölçüm, \(folded.sensorRange) mg/dL")
-        .accessibilityValue(sensorOpen ? "Açık" : "Kapalı")
+        .accessibilityLabel(tr("Sensör ölçümleri, {0} ölçüm, {1} mg/dL", folded.sensorCount, folded.sensorRange))
+        .accessibilityValue(sensorOpen ? tr("Açık") : tr("Kapalı"))
         if sensorOpen {
             ForEach(folded.sensor) { item in
-                recordButton(item, RecordRow(kind: .sensor, title: item.row.time, notes: ["\(item.events.count) ölçüm"],
+                recordButton(item, RecordRow(kind: .sensor, title: item.row.time, notes: [tr("{0} ölçüm", item.events.count)],
                                              value: item.row.value))
             }
         }
@@ -251,11 +251,11 @@ struct DailyScreen: View {
     @ViewBuilder
     private func basalGroup(_ folded: FoldedItems, total: Double?) -> some View {
         Button { basalOpen.toggle() } label: {
-            RecordRow(kind: .insulin, title: "Bazal", notes: [folded.basalNote], value: formatUnits(total), expanded: basalOpen)
+            RecordRow(kind: .insulin, title: tr("Bazal"), notes: [folded.basalNote], value: formatUnits(total), expanded: basalOpen)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Bazal dilimleri, \(folded.basalNote), \(formatUnits(total))")
-        .accessibilityValue(basalOpen ? "Açık" : "Kapalı")
+        .accessibilityLabel(tr("Bazal dilimleri, {0}, {1}", folded.basalNote, formatUnits(total)))
+        .accessibilityValue(basalOpen ? tr("Açık") : tr("Kapalı"))
         if basalOpen {
             ForEach(folded.basal) { item in
                 let row = shortRow(item.events[0])
@@ -273,16 +273,16 @@ private struct OverviewCard: View {
     var body: some View {
         if overview.readings != nil || overview.meals != nil {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Günün özeti").sectionTitle()
+                Text(tr("Günün özeti")).sectionTitle()
                 let column = GridItem(.flexible(), spacing: 16, alignment: .topLeading)
                 LazyVGrid(columns: typeSize.isAccessibilitySize ? [column] : [column, column], alignment: .leading, spacing: 14) {
                     if let readings = overview.readings {
-                        tile("Ortalama şeker", overview.averageMgDl.map(String.init), "mg/dL", "Ölçüm yok", readings > 0 ? "\(readings) sensör ölçümü" : nil)
-                        tile("En düşük – en yüksek", range, "mg/dL", "Ölçüm yok")
+                        tile(tr("Ortalama şeker"), overview.averageMgDl.map(String.init), "mg/dL", tr("Ölçüm yok"), readings > 0 ? tr("{0} sensör ölçümü", readings) : nil)
+                        tile(tr("En düşük – en yüksek"), range, "mg/dL", tr("Ölçüm yok"))
                     }
                     if let meals = overview.meals {
-                        tile("Karbonhidrat", overview.carbs, "g", meals > 0 ? "Bilinmiyor" : "Kayıt yok", unknown)
-                        tile("Öğün", meals > 0 ? String(meals) : nil, "kayıt", "Kayıt yok")
+                        tile(tr("Karbonhidrat"), overview.carbs, "g", meals > 0 ? tr("Bilinmiyor") : tr("Kayıt yok"), unknown)
+                        tile(tr("Öğün"), meals > 0 ? String(meals) : nil, tr("kayıt"), tr("Kayıt yok"))
                     }
                 }
             }
@@ -297,7 +297,7 @@ private struct OverviewCard: View {
 
     private var unknown: String? {
         guard let count = overview.mealsWithoutCarbs, count > 0, overview.carbs != nil else { return nil }
-        return "\(count) öğünün miktarı yazılmadı"
+        return tr("{0} öğünün miktarı yazılmadı", count)
     }
 
     private func tile(_ name: String, _ value: String?, _ unit: String, _ missing: String, _ about: String? = nil) -> some View {
@@ -334,7 +334,7 @@ private struct DayChart: View {
         let last = points.max { $0.time < $1.time }
         // Paylaşılmayan türün boş şeridi "kayıt yok" gibi okunmasın.
         let lanes = view.shares("meals") && view.shares("insulin") ? view.events.compactMap(lane) : nil
-        GlucoseChart(title: "Şeker", idle: last.map { "Son \(formatClock($0.time, timeZone: Self.turkey)) · \($0.text)" } ?? "",
+        GlucoseChart(title: tr("Şeker"), idle: last.map { tr("Son {0} · {1}", formatClock($0.time, timeZone: Self.turkey), $0.text) } ?? "",
                      points: points, lanes: lanes, marksLatest: isToday,
                      start: start, end: isToday ? date(view.now) : start.addingTimeInterval(86_400), zone: Self.turkey)
     }
@@ -359,15 +359,15 @@ private struct InsulinTotal: View {
     private var summary: Summary { view.summary }
 
     private var parts: [(name: String, units: Double?, missing: String, color: Color)] {
-        [("Bolus", summary.bolus, "bilinmiyor", Palette.insulin),
-         ("Mikrobolus", summary.microbolus, "kayıt yok", Palette.text),
-         ("Bazal", summary.basal, "bilinmiyor", Palette.insulinBasal)]
+        [(tr("Bolus"), summary.bolus, tr("bilinmiyor"), Palette.insulin),
+         (tr("Mikrobolus"), summary.microbolus, tr("kayıt yok"), Palette.text),
+         (tr("Bazal"), summary.basal, tr("bilinmiyor"), Palette.insulinBasal)]
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Teyitli insülin").sectionTitle()
+                Text(tr("Teyitli insülin")).sectionTitle()
                 total
             }
             if summary.total != nil {
@@ -383,17 +383,17 @@ private struct InsulinTotal: View {
     }
 
     private var total: some View {
-        let asOf = view.day == view.today ? ", \(formatTime(view.now)) itibarıyla" : ""
+        let unit = view.day == view.today ? tr("ünite, {0} itibarıyla", formatTime(view.now)) : tr("ünite")
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             if let total = summary.total {
                 Text(formatNumber(total)).type(.total).tracking(-1)
-                Text("ünite" + asOf).type(.body).foregroundStyle(Palette.textMuted)
+                Text(unit).type(.body).foregroundStyle(Palette.textMuted)
             } else {
-                Text("Veri yok").type(.question)
+                Text(tr("Veri yok")).type(.question)
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(summary.total.map { formatUnits($0) + asOf } ?? "Veri yok")
+        .accessibilityLabel(summary.total.map { "\(formatNumber($0)) \(unit)" } ?? tr("Veri yok"))
     }
 
     private var bar: some View {
@@ -432,12 +432,12 @@ private struct InsulinTotal: View {
     private var notes: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let last = view.events.first(where: { $0.id == summary.lastBolusId }) {
-                Text("Son teyitli bolus: \(formatTime(last.effectiveAt)), \(formatUnits(last.countedUnits)), \(last.source.name)")
+                Text(tr("Son teyitli bolus: {0}, {1}, {2}", formatTime(last.effectiveAt), formatUnits(last.countedUnits), last.source.name))
             }
             if summary.estimated == true {
-                Text("Toplamın bir kısmı gece yarısını aşan bazaldan süreye göre tahmin edildi")
+                Text(tr("Toplamın bir kısmı gece yarısını aşan bazaldan süreye göre tahmin edildi"))
             }
-            if summary.gaps.isEmpty { Text("Kaynaklarda bilinen eksik yok") }
+            if summary.gaps.isEmpty { Text(tr("Kaynaklarda bilinen eksik yok")) }
         }
         .type(.secondary).foregroundStyle(Palette.textMuted)
     }
@@ -449,7 +449,7 @@ private struct InsulinTotal: View {
         if !others.isEmpty {
             Notice {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Toplam kısmi, \(others.count) eksik var").fontWeight(.semibold)
+                    Text(tr("Toplam kısmi, {0} eksik var", others.count)).fontWeight(.semibold)
                     ForEach(others, id: \.code) { gap in Text("• " + gapText(gap)) }
                 }
                 .accessibilityElement(children: .combine)
@@ -462,8 +462,8 @@ private struct InsulinTotal: View {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading) {
                                 Text(gapText(copy)).fontWeight(.semibold)
-                                Text((copy.count == 1 && event.deliveredUnits != nil ? "\(formatUnits(event.deliveredUnits)) toplama" : "Toplama")
-                                    + " katılmadı. İnceleyin.")
+                                Text(copy.count == 1 && event.deliveredUnits != nil
+                                    ? tr("{0} toplama katılmadı. İnceleyin.", formatUnits(event.deliveredUnits)) : tr("Toplama katılmadı. İnceleyin."))
                             }
                             .multilineTextAlignment(.leading)
                             Spacer(minLength: 0)

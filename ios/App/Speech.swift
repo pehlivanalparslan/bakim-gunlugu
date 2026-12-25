@@ -145,7 +145,7 @@ final class Talk {
     static let shared = Talk()
     private let synthesizer = AVSpeechSynthesizer()
 
-    var voice: AVSpeechSynthesisVoice? { AVSpeechSynthesisVoice(language: "tr-TR") }
+    var voice: AVSpeechSynthesisVoice? { AVSpeechSynthesisVoice(language: Language.code == "en" ? "en-US" : "tr-TR") }
 
     /// VoiceOver açıksa metni o okur; iki ses üst üste binmesin.
     func say(_ text: String) {

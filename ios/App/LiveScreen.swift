@@ -27,7 +27,7 @@ struct LiveScreen: View {
         .sheet(isPresented: $showDisplay) { LiveDisplay(model: model, day: day) }
     }
 
-    private var title: some View { Text("Canlı şeker").type(.title).accessibilityAddTraits(.isHeader) }
+    private var title: some View { Text(tr("Canlı şeker")).type(.title).accessibilityAddTraits(.isHeader) }
 
     private var welcome: some View {
         Page {
@@ -39,10 +39,10 @@ struct LiveScreen: View {
                     .background(Palette.accentSoft, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .padding(.top, 60)
                     .accessibilityHidden(true)
-                Text("Sensör bağlı değil").type(.question).accessibilityAddTraits(.isHeader)
-                Text("Şeker değerini burada görmek için verinin geleceği kaynağı seçip bağlanın.")
+                Text(tr("Sensör bağlı değil")).type(.question).accessibilityAddTraits(.isHeader)
+                Text(tr("Şeker değerini burada görmek için verinin geleceği kaynağı seçip bağlanın."))
                     .type(.body).foregroundStyle(Palette.textMuted)
-                Button("Kaynak seç") { showSignIn = true }.buttonStyle(PrimaryButtonStyle()).padding(.top, 8)
+                Button(tr("Kaynak seç")) { showSignIn = true }.buttonStyle(PrimaryButtonStyle()).padding(.top, 8)
             }
             .padding(.horizontal, 20)
             .padding(.top, 20)
@@ -57,7 +57,7 @@ struct LiveScreen: View {
                     HStack {
                         title
                         Spacer()
-                        SquareButton(symbol: "arrow.clockwise", label: "Yenile") {
+                        SquareButton(symbol: "arrow.clockwise", label: tr("Yenile")) {
                             refreshing = true
                             Task {
                                 await model.refresh()
@@ -87,7 +87,7 @@ struct LiveScreen: View {
             VStack(alignment: .leading, spacing: 12) {
                 WarningText(error.text(vendor))
                 if error.needsSignIn {
-                    Button("Yeniden giriş yap") { showSignIn = true }.buttonStyle(PrimaryButtonStyle())
+                    Button(tr("Yeniden giriş yap")) { showSignIn = true }.buttonStyle(PrimaryButtonStyle())
                 }
             }
         }
@@ -106,19 +106,19 @@ struct LiveScreen: View {
                 if stale { staleNotice(last.ageMinutes(now: now)) }
             }
         } else if model.loaded {
-            Text("Son \(login.vendor.historyHours) saatte ölçüm yok. \(login.vendor.emptyNote)").type(.body)
+            Text(tr("Son {0} saatte ölçüm yok. {1}", login.vendor.historyHours, login.vendor.emptyNote)).type(.body)
         } else if model.error == nil {
-            ProgressView("Yükleniyor…")
+            ProgressView(tr("Yükleniyor…"))
         } else {
-            Text("Veri yok").type(.question)
+            Text(tr("Veri yok")).type(.question)
         }
     }
 
     private func staleNotice(_ age: Int) -> some View {
         Notice {
             WarningText(age > 0
-                ? "\(formatDuration(age)) yeni ölçüm gelmedi. Şu anki değer için sensörün kendi uygulamasına bakın."
-                : "Ölçümün saati telefonun saatinden ileride. Telefonun saatini kontrol edin; şu anki değer için sensörün kendi uygulamasına bakın.")
+                ? tr("{0} yeni ölçüm gelmedi. Şu anki değer için sensörün kendi uygulamasına bakın.", formatDuration(age))
+                : tr("Ölçümün saati telefonun saatinden ileride. Telefonun saatini kontrol edin; şu anki değer için sensörün kendi uygulamasına bakın."))
         }
     }
 
@@ -128,7 +128,7 @@ struct LiveScreen: View {
         let points = model.readings.map {
             GlucoseChart.Point(id: "\($0.time.timeIntervalSince1970)", time: $0.time, value: $0.mgdl, text: $0.valueText, sensor: true)
         }
-        return GlucoseChart(title: "Son \(vendor.historyHours) saat", idle: "", points: points,
+        return GlucoseChart(title: tr("Son {0} saat", vendor.historyHours), idle: "", points: points,
                             marksLatest: model.readings.last?.isStale(now: now) == false,
                             start: end.addingTimeInterval(-Double(vendor.historyHours) * 3600), end: end, zone: .current)
             // Kaynak değişince grafik yeniden en yeni ölçümde açılır.
@@ -138,7 +138,7 @@ struct LiveScreen: View {
     /// Rapor, kişisel günlükte saklanan ölçümlerden çıkar; kaynaklar yalnız son saatleri verir.
     private func saving(_ login: SourceLogin) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Toggle("Verileri kişisel günlüğe kaydet", isOn: Binding { export.isOn(model.export) } set: { on in
+            Toggle(tr("Verileri kişisel günlüğe kaydet"), isOn: Binding { export.isOn(model.export) } set: { on in
                 model.updateExport(login) { $0.on = on }
             })
             .type(.bodyStrong)
@@ -153,9 +153,9 @@ struct LiveScreen: View {
 
     private func source(_ login: SourceLogin) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            row("link", login.vendor.title, "Kaynağı değiştir veya bağlantıyı kes") { showSignIn = true }
-            row("lock.iphone", "Uygulama dışında göster", "Kilit ekranı, Dynamic Island ve kendiliğinden güncelleme") { showDisplay = true }
-            Text("Alarm vermez. Sensörün kendi uygulamasını ve takip uygulamasını açık tutun; tedavi kararı için oradaki değere bakın.")
+            row("link", login.vendor.title, tr("Kaynağı değiştir veya bağlantıyı kes")) { showSignIn = true }
+            row("lock.iphone", tr("Uygulama dışında göster"), tr("Kilit ekranı, Dynamic Island ve kendiliğinden güncelleme")) { showDisplay = true }
+            Text(tr("Alarm vermez. Sensörün kendi uygulamasını ve takip uygulamasını açık tutun; tedavi kararı için oradaki değere bakın."))
                 .type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 4)
         }
     }
@@ -195,7 +195,7 @@ private struct LatestValue: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack(alignment: .bottom, spacing: 18) {
-                Text(measurable ? "\(reading.mgdl)" : reading.mgdl < 40 ? "DÜŞÜK" : "YÜKSEK")
+                Text(measurable ? "\(reading.mgdl)" : reading.mgdl < 40 ? tr("DÜŞÜK") : tr("YÜKSEK"))
                     .type(stale || !measurable ? .liveValueStale : .liveValue)
                     .tracking(stale || !measurable ? -2 : -5)
                     .lineLimit(1)
@@ -219,7 +219,7 @@ private struct LatestValue: View {
     }
 
     private var unit: String {
-        let base = measurable ? "mg/dL" : reading.mgdl < 40 ? "40 mg/dL altı" : "400 mg/dL üstü"
+        let base = measurable ? "mg/dL" : reading.mgdl < 40 ? tr("40 mg/dL altı") : tr("400 mg/dL üstü")
         return base + (trend.map { ",\n\($0.spoken)" } ?? "")
     }
 
@@ -242,12 +242,12 @@ private struct LatestValue: View {
             }
         }
         let passed = formatAge(reading.ageMinutes(now: now)), clock = formatClock(reading.time)
-        Text(stale ? "Güncel değil" : passed).type(.bodyStrong)
-        Text(stale ? "\(clock) · \(passed)" : "Ölçüm \(clock)").type(.body).foregroundStyle(Palette.textMuted)
+        Text(stale ? tr("Güncel değil") : passed).type(.bodyStrong)
+        Text(stale ? "\(clock) · \(passed)" : tr("Ölçüm {0}", clock)).type(.body).foregroundStyle(Palette.textMuted)
     }
 
     private var spoken: String {
-        [stale ? "Güncel değil" : nil, reading.valueText, trend?.spoken, formatAge(reading.ageMinutes(now: now)),
-         "ölçüm saati \(formatClock(reading.time))"].compactMap { $0 }.joined(separator: ", ")
+        [stale ? tr("Güncel değil") : nil, reading.valueText, trend?.spoken, formatAge(reading.ageMinutes(now: now)),
+         tr("ölçüm saati {0}", formatClock(reading.time))].compactMap { $0 }.joined(separator: ", ")
     }
 }

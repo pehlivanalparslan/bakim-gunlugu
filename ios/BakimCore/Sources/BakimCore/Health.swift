@@ -52,10 +52,10 @@ public struct HealthDocument: Decodable, Sendable {
 
     public var validity: String? {
         switch status {
-        case "expired": "Süresi doldu"
-        case "soon": daysLeft == 0 ? "Bugün doluyor" : "\(daysLeft ?? 0) gün kaldı"
-        case "replaced": "Yenisi var"
-        case "ok": "Geçerli"
+        case "expired": tr("Süresi doldu")
+        case "soon": daysLeft == 0 ? tr("Bugün doluyor") : tr("{0} gün kaldı", daysLeft ?? 0)
+        case "replaced": tr("Yenisi var")
+        case "ok": tr("Geçerli")
         default: nil
         }
     }
@@ -72,14 +72,14 @@ public struct Measure: Decodable, Equatable, Sendable {
 
     public func amount(_ unit: String) -> String {
         let text = formatNumber(value) + (value2.map { "/\(formatNumber($0))" } ?? "")
-        return unit == "%" ? "%\(text)" : "\(text) \(unit)"
+        return unit == "%" ? tr("%{0}", text) : "\(text) \(unit)"
     }
 
     public var limits: String? {
         switch (low, high) {
-        case (let low?, let high?): "Rapordaki aralık \(formatNumber(low))–\(formatNumber(high))"
-        case (let low?, nil): "Rapordaki aralık en az \(formatNumber(low))"
-        case (nil, let high?): "Rapordaki aralık en çok \(formatNumber(high))"
+        case (let low?, let high?): tr("Rapordaki aralık {0}–{1}", formatNumber(low), formatNumber(high))
+        case (let low?, nil): tr("Rapordaki aralık en az {0}", formatNumber(low))
+        case (nil, let high?): tr("Rapordaki aralık en çok {0}", formatNumber(high))
         default: nil
         }
     }
@@ -99,17 +99,17 @@ public struct HealthSeries: Decodable, Equatable, Sendable {
     public var about: String {
         guard let last = values.first else { return "" }
         let day = formatDate(last.day)
-        if let average7 { return "\(day)\n7 günlük ortalama \(formatNumber(average7)) \(unit)" }
+        if let average7 { return tr("{0}\n7 günlük ortalama {1} {2}", day, formatNumber(average7), unit) }
         guard values.count > 1 else { return day }
-        return "\(day)\nönceki \(values[1].amount(unit)) (\(formatDate(values[1].day)))"
+        return tr("{0}\nönceki {1} ({2})", day, values[1].amount(unit), formatDate(values[1].day))
     }
 }
 
 public let measureGroups = [
-    CareName(code: "growth", title: "Büyüme"), CareName(code: "vital", title: "Tansiyon ve nabız"),
-    CareName(code: "lab", title: "Tahliller"), CareName(code: "daily", title: "Günlük yaşam"),
+    CareName(code: "growth", title: tr("Büyüme")), CareName(code: "vital", title: tr("Tansiyon ve nabız")),
+    CareName(code: "lab", title: tr("Tahliller")), CareName(code: "daily", title: tr("Günlük yaşam")),
 ]
-public let rangeTexts = ["below": "Rapordaki aralığın altında", "inside": "Rapordaki aralıkta", "above": "Rapordaki aralığın üstünde"]
+public var rangeTexts: [String: String] { ["below": tr("Rapordaki aralığın altında"), "inside": tr("Rapordaki aralıkta"), "above": tr("Rapordaki aralığın üstünde")] }
 
 public struct DocumentInput: Encodable, Equatable, Sendable {
     public var type: String
@@ -160,7 +160,7 @@ public struct NewFile: Equatable, Sendable {
         } else if let data = data.flatMap(shrink) {
             self.init(name: name, type: Self.jpeg, data: data)
         } else {
-            throw InvalidEntry(message: "\(name) açılamadı. PDF veya fotoğraf seçin.")
+            throw InvalidEntry(message: tr("{0} açılamadı. PDF veya fotoğraf seçin.", name))
         }
     }
 
@@ -208,15 +208,15 @@ public struct DocumentDraft: Equatable, Sendable {
     }
 
     func input() throws -> DocumentInput {
-        if let issued, let validUntil, validUntil < issued { throw InvalidEntry(message: "Bitiş tarihi belge tarihinden önce olamaz.") }
+        if let issued, let validUntil, validUntil < issued { throw InvalidEntry(message: tr("Bitiş tarihi belge tarihinden önce olamaz.")) }
         return DocumentInput(type: type, title: filled(title), issued: issued, validUntil: validUntil, institution: filled(institution), notes: filled(notes))
     }
 
     mutating func add(_ files: [NewFile]) throws {
-        if stored.count + added.count + files.count > Self.maxFiles { throw InvalidEntry(message: "Bir belgeye en çok \(Self.maxFiles) dosya eklenebilir.") }
-        if let big = files.first(where: { $0.data.count > Self.maxBytes }) { throw InvalidEntry(message: "\(big.name) 15 MB'tan büyük.") }
+        if stored.count + added.count + files.count > Self.maxFiles { throw InvalidEntry(message: tr("Bir belgeye en çok {0} dosya eklenebilir.", Self.maxFiles)) }
+        if let big = files.first(where: { $0.data.count > Self.maxBytes }) { throw InvalidEntry(message: tr("{0} 15 MB'tan büyük.", big.name)) }
         if (added + files).reduce(0, { $0 + $1.data.count }) > Self.maxWaitingBytes {
-            throw InvalidEntry(message: "Dosyalar bir seferde gönderilemeyecek kadar büyük. Önce ekledikleriniz ile kaydedin, sonra kalanını ekleyin.")
+            throw InvalidEntry(message: tr("Dosyalar bir seferde gönderilemeyecek kadar büyük. Önce ekledikleriniz ile kaydedin, sonra kalanını ekleyin."))
         }
         added += files
     }
@@ -268,14 +268,14 @@ public struct MeasureDraft: Equatable, Sendable {
 
     func input(_ kind: HealthView.MeasureType) throws -> MeasureInput {
         func read(_ text: String) throws -> Double {
-            guard let number = parseNumber(text) else { throw InvalidEntry(message: "Sayıları rakamla yazın, örneğin 27,5.") }
+            guard let number = parseNumber(text, decimals: kind.max > 1000 ? 2 : max(2, kind.decimals)) else { throw InvalidEntry(message: tr("Sayıları rakamla yazın, örneğin 27,5.")) }
             return number
         }
         var input = MeasureInput(type: type, day: day, value: try read(value))
         if pressure { input.value2 = try read(value2) }
         if other {
-            guard let name = filled(name) else { throw InvalidEntry(message: "Tahlilin adını yazın.") }
-            guard let unit = filled(unit) else { throw InvalidEntry(message: "Tahlilin birimini yazın.") }
+            guard let name = filled(name) else { throw InvalidEntry(message: tr("Tahlilin adını yazın.")) }
+            guard let unit = filled(unit) else { throw InvalidEntry(message: tr("Tahlilin birimini yazın.")) }
             input.name = name
             input.unit = unit
         }

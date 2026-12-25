@@ -1,6 +1,7 @@
 package org.bakimgunlugu;
 
 import static java.util.Comparator.comparing;
+import static org.bakimgunlugu.Texts.tr;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -45,9 +46,9 @@ public class DayController {
         try {
             date = day.equals("today") ? today : LocalDate.parse(day);
         } catch (DateTimeParseException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Gün YYYY-MM-DD biçiminde olmalı");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, tr("Gün YYYY-MM-DD biçiminde olmalı"));
         }
-        if (!date.equals(today)) person.require(Permission.HISTORY, "Geçmiş günler sizinle paylaşılmıyor");
+        if (!date.equals(today)) person.require(Permission.HISTORY, tr("Geçmiş günler sizinle paylaşılmıyor"));
         var ofDay = CareRules.eventsOf(diary.events(), date);
         var insulin = person.may(Permission.INSULIN);
         var summary = insulin ? CareRules.summarize(ofDay, date, now) : new Summary(null, null, null, null, null, null, List.of());
@@ -75,7 +76,7 @@ public class DayController {
 
     /** Kişi göremediği türde kayıt ekleyemez, göremediği kaydın üstüne yazamaz ve onu silemez. */
     private void requireVisible(Person person, UUID id, String type) {
-        var message = "Bu kayıt türü sizinle paylaşılmıyor";
+        var message = tr("Bu kayıt türü sizinle paylaşılmıyor");
         if (type != null) person.require(shows(type), message);
         diary.events().stream().filter(e -> e.id().equals(id.toString())).findFirst().ifPresent(e -> person.require(shows(e.type()), message));
     }
@@ -101,7 +102,7 @@ public class DayController {
     @PutMapping(path = "/api/v1/pump-events", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void replacePumpEvents(@RequestBody PumpEvents.Batch batch) {
-        if (!mode.personal()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Pompa kayıtları yalnız kişisel günlüğe kaydedilir");
+        if (!mode.personal()) throw new ResponseStatusException(HttpStatus.CONFLICT, tr("Pompa kayıtları yalnız kişisel günlüğe kaydedilir"));
         var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
         batch.check(now);
         diary.replacePumpEvents(batch, now);

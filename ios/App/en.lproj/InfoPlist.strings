@@ -1,0 +1,7 @@
+"CFBundleDisplayName" = "Care Diary";
+"Acil durum kartı" = "Emergency card";
+"Tıbbi belge" = "Medical document";
+"NSBluetoothAlwaysUsageDescription" = "When the sensor you chose is near, a new reading wakes the app and the value on the lock screen updates by itself. No command is sent to the sensor.";
+"NSCameraUsageDescription" = "To estimate carbohydrate from a photo of your meal. In the Care section the camera is also used to scan a medical document and add it to your diary; the meal photo is not saved.";
+"NSHealthShareUsageDescription" = "Adds weight, height, blood pressure, resting heart rate, step, activity and sleep data to your own diary only when you choose to transfer it. Nothing is written to the Health app.";
+"NSLocalNetworkUsageDescription" = "Your personal diary is kept on your own computer. The app connects to that computer on the same network.";

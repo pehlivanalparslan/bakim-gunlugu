@@ -24,16 +24,16 @@ struct SourceSignIn: View {
         ScrollViewReader { proxy in
             Page {
                 VStack(alignment: .leading, spacing: 18) {
-                    SheetHeader(title: "Kaynağa bağlan", closeLabel: "Vazgeç") { dismiss() }
+                    SheetHeader(title: tr("Kaynağa bağlan"), closeLabel: tr("Vazgeç")) { dismiss() }
                     VStack(alignment: .leading, spacing: 18) {
-                        Text("Şeker değeri hangi sistemden gelsin?").type(TypeStyle(size: 17))
+                        Text(tr("Şeker değeri hangi sistemden gelsin?")).type(TypeStyle(size: 17))
                         vendors
                         fields
                         Text(vendor.loginNote).type(.secondary).foregroundStyle(Palette.textMuted)
                         if !people.isEmpty { peopleList.id("kisiler") }
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             Image(systemName: "lock").accessibilityHidden(true)
-                            Text("Giriş bilgisi yalnız bu telefonun anahtar zincirinde saklanır ve yalnız seçtiğiniz kaynağa gönderilir.")
+                            Text(tr("Giriş bilgisi yalnız bu telefonun anahtar zincirinde saklanır ve yalnız seçtiğiniz kaynağa gönderilir."))
                         }
                         .type(.secondary).foregroundStyle(Palette.textMuted)
                         if let login = model.login { current(login) }
@@ -47,7 +47,7 @@ struct SourceSignIn: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            SubmitBar(title: busy ? "Bağlanılıyor…" : "Bağlan", message: message, enabled: complete, action: signIn)
+            SubmitBar(title: busy ? tr("Bağlanılıyor…") : tr("Bağlan"), message: message, enabled: complete, action: signIn)
         }
         .disabled(busy)
         .interactiveDismissDisabled(busy)
@@ -92,7 +92,7 @@ struct SourceSignIn: View {
 
     private var peopleList: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Kimin değeri gösterilsin?").sectionTitle()
+            Text(tr("Kimin değeri gösterilsin?")).sectionTitle()
             VStack(spacing: 0) {
                 ForEach(people) { person in
                     Button { connect { .libre(person) } } label: {
@@ -117,19 +117,19 @@ struct SourceSignIn: View {
     /// Şu an bağlı olan kaynak ve bağlantıyı kesme.
     private func current(_ login: SourceLogin) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Şu anki bağlantı").sectionTitle()
+            Text(tr("Şu anki bağlantı")).sectionTitle()
             Text([login.vendor.title, login.account].joined(separator: " · ")).type(.body).foregroundStyle(Palette.textMuted)
-            Button("Bağlantıyı kes") { confirmSignOut = true }
+            Button(tr("Bağlantıyı kes")) { confirmSignOut = true }
                 .buttonStyle(SecondaryButtonStyle())
-                .confirmationDialog("Bağlantı kesilsin mi?", isPresented: $confirmSignOut, titleVisibility: .visible) {
-                    Button("Kes ve girişi sil", role: .destructive) {
+                .confirmationDialog(tr("Bağlantı kesilsin mi?"), isPresented: $confirmSignOut, titleVisibility: .visible) {
+                    Button(tr("Kes ve girişi sil"), role: .destructive) {
                         do {
                             try model.signOut()
                             dismiss()
                         } catch { signOutFailed = true }
                     }
                 }
-                .alert("Giriş bilgisi silinemedi. Yeniden deneyin.", isPresented: $signOutFailed) {}
+                .alert(tr("Giriş bilgisi silinemedi. Yeniden deneyin."), isPresented: $signOutFailed) {}
         }
         .padding(.top, 10)
     }
@@ -138,24 +138,24 @@ struct SourceSignIn: View {
     private var fields: some View {
         switch vendor {
         case .dexcom:
-            accountField("E-posta veya kullanıcı adı")
-            secretField("Dexcom şifresi").textContentType(.password)
+            accountField(tr("E-posta veya kullanıcı adı"))
+            secretField(tr("Dexcom şifresi")).textContentType(.password)
             VStack(alignment: .leading, spacing: 6) {
-                Text("Bölge").type(TypeStyle(size: 15, weight: .semibold))
-                Segments(label: "Bölge", options: DexcomRegion.allCases.map { ($0, $0.title) }, selection: $region)
+                Text(tr("Bölge")).type(TypeStyle(size: 15, weight: .semibold))
+                Segments(label: tr("Bölge"), options: DexcomRegion.allCases.map { ($0, $0.title) }, selection: $region)
             }
         case .libre:
-            accountField("LibreLinkUp e-postası")
-            secretField("LibreLinkUp şifresi").textContentType(.password)
+            accountField(tr("LibreLinkUp e-postası"))
+            secretField(tr("LibreLinkUp şifresi")).textContentType(.password)
         case .nightscout:
-            InputField(label: "Site adresi (https://…)", focused: focus == .account) {
-                TextField("Site adresi (https://…)", text: $site, prompt: Text(verbatim: "https://"))
-                    .accessibilityLabel("Site adresi (https://…)")
+            InputField(label: tr("Site adresi (https://…)"), focused: focus == .account) {
+                TextField(tr("Site adresi (https://…)"), text: $site, prompt: Text(verbatim: "https://"))
+                    .accessibilityLabel(tr("Site adresi (https://…)"))
                     .textContentType(.URL).keyboardType(.URL)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                     .focused($focus, equals: .account)
             }
-            secretField("Erişim anahtarı (gerekiyorsa)")
+            secretField(tr("Erişim anahtarı (gerekiyorsa)"))
         }
     }
 
@@ -204,7 +204,7 @@ struct SourceSignIn: View {
             }
         case .nightscout:
             guard let login = NightscoutLogin(site: site, token: secret) else {
-                message = "Site adresi geçerli değil. Adres https:// ile başlamalı."
+                message = tr("Site adresi geçerli değil. Adres https:// ile başlamalı.")
                 return
             }
             connect { .nightscout(login) }
@@ -224,7 +224,7 @@ struct SourceSignIn: View {
             } catch let error as SourceError {
                 message = error.text(vendor)
             } catch {
-                message = "Giriş bu telefona kaydedilemedi. Yeniden deneyin."
+                message = tr("Giriş bu telefona kaydedilemedi. Yeniden deneyin.")
             }
         }
     }

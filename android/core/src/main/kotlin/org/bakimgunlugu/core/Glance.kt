@@ -12,25 +12,25 @@ sealed interface Glance {
 
     /** Bağlantı yok veya yeniden giriş gerekiyor. */
     data object NeedsApp : Glance {
-        override val title = "Bağlantı gerekli"
-        override val detail = "Bakım Günlüğü'nü açın"
+        override val title = tr("Bağlantı gerekli")
+        override val detail = tr("Bakım Günlüğü'nü açın")
     }
 
     data object NoData : Glance {
-        override val title = "Veri yok"
-        override val detail = "Kaynaktan yeni ölçüm bekleniyor"
+        override val title = tr("Veri yok")
+        override val detail = tr("Kaynaktan yeni ölçüm bekleniyor")
     }
 
     data class Current(val reading: GlucoseReading) : Glance {
         override val title = listOfNotNull(reading.valueText, reading.trend?.arrow).joinToString(" ")
-        override val detail = listOfNotNull("Ölçüm ${formatClock(reading.time)}", reading.trend?.spoken).joinToString(" · ")
-        override val spoken = listOfNotNull(reading.valueText, reading.trend?.spoken, "saat ${formatClock(reading.time)}").joinToString(", ")
+        override val detail = listOfNotNull(tr("Ölçüm {0}", formatClock(reading.time)), reading.trend?.spoken).joinToString(" · ")
+        override val spoken = listOfNotNull(reading.valueText, reading.trend?.spoken, tr("saat {0}", formatClock(reading.time))).joinToString(", ")
     }
 
     /** Eski ölçüm büyük yazılmaz ve yönü gösterilmez; bakan kişi onu şimdiki değer sanmasın. */
     data class Stale(val reading: GlucoseReading) : Glance {
-        override val title = "Güncel değil"
-        override val detail = "Son: ${reading.valueText}, ${formatClock(reading.time)}"
+        override val title = tr("Güncel değil")
+        override val detail = tr("Son: {0}, {1}", reading.valueText, formatClock(reading.time))
     }
 
     companion object {

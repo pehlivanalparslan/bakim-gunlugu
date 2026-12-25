@@ -66,6 +66,7 @@ import org.bakimgunlugu.core.formatClock
 import org.bakimgunlugu.core.formatNumber
 import org.bakimgunlugu.core.formatTime
 import org.bakimgunlugu.core.glucoseText
+import org.bakimgunlugu.core.tr
 
 /** Saat başına genişlik: 5 dakikalık iki ölçümün arası 6,4 dp olur, noktalar birbirine değmez. */
 private val HourWidth = 76.8.dp
@@ -197,7 +198,7 @@ private fun GlucosePlot(
                 }
 
                 val parts = segments(sensor)
-                val missing = measurer.measure("Veri yok", label)
+                val missing = measurer.measure(tr("Veri yok"), label)
                 parts.zipWithNext { a, b ->
                     val (from, to) = x(a.last().hour) to x(b.first().hour)
                     if (to - from > missing.size.width + 16.dp.toPx())
@@ -272,7 +273,7 @@ private fun ChartTitle(title: String, unit: String?, readout: String?) = TitleRo
         Heading(title, style = Type.section)
         unit?.let { Small(it) }
     }
-    Small(readout ?: "Değer için dokunun", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    Small(readout ?: tr("Değer için dokunun"), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
 }
 
 @Composable
@@ -283,20 +284,20 @@ private fun Legend(stick: Boolean) = Column(Modifier.padding(horizontal = 16.dp)
     fun Entry(text: String, sign: @Composable () -> Unit) =
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { sign(); Small(text) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Entry("Sensör") {
+        Entry(tr("Sensör")) {
             Canvas(Modifier.size(24.dp, 10.dp)) {
                 drawLine(glucose, Offset(3.dp.toPx(), center.y), Offset(21.dp.toPx(), center.y), 1.5.dp.toPx())
                 listOf(3, 12, 21).forEach { drawCircle(glucose, 2.5.dp.toPx(), Offset(it.dp.toPx(), center.y)) }
             }
         }
-        if (stick) Entry("Parmak ucu") {
+        if (stick) Entry(tr("Parmak ucu")) {
             Canvas(Modifier.size(14.dp)) {
                 rotate(45f) { drawRect(ink, Offset(3.dp.toPx(), 3.dp.toPx()), Size(8.dp.toPx(), 8.dp.toPx()), style = Stroke(2.dp.toPx())) }
             }
         }
         Entry("70–180 mg/dL") { Box(Modifier.size(16.dp, 12.dp).clip(RoundedCornerShape(3.dp)).background(Tint.line).padding(1.dp).background(Tint.glucoseBand)) }
     }
-    Small("70–180 mg/dL genel aralıktır, kişisel hedef değildir.")
+    Small(tr("70–180 mg/dL genel aralıktır, kişisel hedef değildir."))
 }
 
 /** Canlı kaynağın son [hours] saati. */
@@ -309,9 +310,9 @@ internal fun LiveChart(readings: List<GlucoseReading>, now: Instant, hours: Int)
     val shown = readings.filter { it.time >= start }
     val selected = picked?.takeIf { it in shown }
     Column(Modifier.fillMaxWidth()) {
-        ChartTitle("Son $hours saat", null, selected?.let { "${formatClock(it.time)} · ${it.valueText}" })
+        ChartTitle(tr("Son {0} saat", hours), null, selected?.let { "${formatClock(it.time)} · ${it.valueText}" })
         if (shown.isEmpty()) {
-            Small("Son $hours saatte ölçüm yok.", Modifier.padding(horizontal = 16.dp))
+            Small(tr("Son {0} saatte ölçüm yok.", hours), Modifier.padding(horizontal = 16.dp))
             return@Column
         }
         val low = shown.minBy { it.mgdl }
@@ -319,8 +320,7 @@ internal fun LiveChart(readings: List<GlucoseReading>, now: Instant, hours: Int)
         val first = start.atZone(ZoneId.systemDefault()).truncatedTo(ChronoUnit.HOURS).plusHours(1)
         GlucosePlot(
             sensor = shown.map(::point), hours = hours.toFloat(),
-            description = "Canlı şeker grafiği. Son $hours saatte ${shown.size} ölçüm, " +
-                "en düşük ${low.valueText}, saat ${formatClock(low.time)}; en yüksek ${high.valueText}, saat ${formatClock(high.time)}.",
+            description = tr("Canlı şeker grafiği. Son {0} saatte {1} ölçüm, en düşük {2}, saat {3}; en yüksek {4}, saat {5}.", hours, shown.size, low.valueText, formatClock(low.time), high.valueText, formatClock(high.time)),
             firstTick = hour(first.toInstant()), tickLabel = { formatClock(first.plusHours(it.toLong()).toInstant()) },
             selected = selected?.let(::point), markLatest = true, ground = Tint.background,
             onTap = { at -> picked = shown.minBy { abs(hour(it.time) - at) }.takeIf { abs(hour(it.time) - at) <= TapReach } },
@@ -330,11 +330,10 @@ internal fun LiveChart(readings: List<GlucoseReading>, now: Instant, hours: Int)
 }
 
 private fun summary(readings: List<CareEvent>): String {
-    if (readings.isEmpty()) return "Şeker grafiği. Bu gün için şeker verisi yok."
+    if (readings.isEmpty()) return tr("Şeker grafiği. Bu gün için şeker verisi yok.")
     val values = readings.mapNotNull { it.value }
     val last = readings.last()
-    return "Şeker grafiği, mg/dL. En düşük ${values.min()}, en yüksek ${values.max()}, " +
-        "son ${last.value}, saat ${formatTime(last.effectiveAt)}. Ölçümler, öğünler ve dozlar aşağıdaki listededir."
+    return tr("Şeker grafiği, mg/dL. En düşük {0}, en yüksek {1}, son {2}, saat {3}. Ölçümler, öğünler ve dozlar aşağıdaki listededir.", values.min(), values.max(), last.value, formatTime(last.effectiveAt))
 }
 
 /** Günün şekeri; altında aynı saat ekseninde öğünler ve dozlar. */
@@ -351,10 +350,10 @@ internal fun GlucoseChart(view: DayView) {
     val last = (readings.map(::dayHour) + meals.map { it.hour } + doses.map { it.hour }).maxOrNull() ?: 0f
 
     Column(Modifier.fillMaxWidth()) {
-        ChartTitle("Şeker", "mg/dL", picked?.let {
-            "${formatTime(it.effectiveAt)} · ${glucoseText(it)}" + if (it.type == "fingerstick") ", parmak ucu" else ""
+        ChartTitle(tr("Şeker"), "mg/dL", picked?.let {
+            "${formatTime(it.effectiveAt)} · ${glucoseText(it)}" + if (it.type == "fingerstick") tr(", parmak ucu") else ""
         })
-        if (readings.isEmpty()) Small("Bu gün için şeker verisi yok.", Modifier.padding(horizontal = 16.dp))
+        if (readings.isEmpty()) Small(tr("Bu gün için şeker verisi yok."), Modifier.padding(horizontal = 16.dp))
         GlucosePlot(
             sensor = points("sensor"), sticks = points("fingerstick"),
             // Paylaşılmayan türün boş şeridi "kayıt yok" gibi okunmasın.

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Sheet } from './careParts';
 import { Icon } from './Icon';
 import { tr } from './i18n';
+import { LanguageSetting } from './LanguageSetting';
 import { setPrefs, TEXT_SIZES, usePrefs, type Prefs } from './prefs';
 import { localVoice } from './speech';
 
@@ -11,6 +12,7 @@ const sizeName = (size: Prefs['text']) => ({ 100: tr('Normal'), 125: tr('Büyük
 export function Settings({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title={tr('Ayarlar')} onClose={onClose}>
+      <LanguageSetting />
       <Accessibility />
     </Sheet>
   );

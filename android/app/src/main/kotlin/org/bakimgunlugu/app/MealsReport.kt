@@ -39,6 +39,7 @@ import org.bakimgunlugu.core.formatDateTime
 import org.bakimgunlugu.core.formatDayMonth
 import org.bakimgunlugu.core.formatNumber
 import org.bakimgunlugu.core.mealRuns
+import org.bakimgunlugu.core.tr
 
 private const val PAGE = 20
 
@@ -47,19 +48,19 @@ private const val PAGE = 20
 internal fun MealsContent(outcomes: MealOutcomes, personal: Boolean) {
     var highestFirst by rememberSaveable { mutableStateOf(false) }
     var shown by remember(outcomes.days, highestFirst) { mutableIntStateOf(PAGE) }
-    Small("${formatDayMonth(outcomes.from)} – ${formatDayMonth(outcomes.to)}, ${outcomes.meals.size} öğün." + if (personal) "" else " Örnek veri.", Modifier.padding(horizontal = 8.dp))
+    Small(tr("{0} – {1}, {2} öğün.", formatDayMonth(outcomes.from), formatDayMonth(outcomes.to), outcomes.meals.size) + if (personal) "" else tr(" Örnek veri."), Modifier.padding(horizontal = 8.dp))
     Panel {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Heading("Bolusu ne zaman yaptınız?", style = Type.section)
+            Heading(tr("Bolusu ne zaman yaptınız?"), style = Type.section)
             val timing = outcomes.timing
             val early = timing.early
             val late = timing.late
             if (early != null && late != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOf("En az 10 dakika önce" to early, "Daha geç" to late).forEach { (label, group) ->
+                listOf(tr("En az 10 dakika önce") to early, tr("Daha geç") to late).forEach { (label, group) ->
                     Column(Modifier.semantics(mergeDescendants = true) {}) {
                         Small(label)
                         Text("+${group.medianRiseMgDl} mg/dL", style = Type.section)
-                        Small("${group.meals} öğün")
+                        Small(tr("{0} öğün", group.meals))
                     }
                 }
             }
@@ -69,37 +70,37 @@ internal fun MealsContent(outcomes: MealOutcomes, personal: Boolean) {
     }
     if (outcomes.similar.isNotEmpty()) Panel {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Heading("Benzer öğünler", style = Type.section)
-            Small("Aynı adla kaydettiğiniz öğünler. Karşılaştırmak istediklerinize aynı adı verin.")
+            Heading(tr("Benzer öğünler"), style = Type.section)
+            Small(tr("Aynı adla kaydettiğiniz öğünler. Karşılaştırmak istediklerinize aynı adı verin."))
             Lines(outcomes.similar.map { Line(it.name, it.text, it.rise, it.range) })
-            Small("Fark tek başına öğünden kaynaklanmayabilir; porsiyon, bolus zamanı, egzersiz ve hastalık da değiştirir.")
+            Small(tr("Fark tek başına öğünden kaynaklanmayabilir; porsiyon, bolus zamanı, egzersiz ve hastalık da değiştirir."))
         }
     }
     if (outcomes.meals.isEmpty()) {
-        Small("Bu dönemde öğün kaydı yok. Öğünleri + düğmesiyle ekleyebilirsiniz.", Modifier.padding(horizontal = 8.dp))
+        Small(tr("Bu dönemde öğün kaydı yok. Öğünleri + düğmesiyle ekleyebilirsiniz."), Modifier.padding(horizontal = 8.dp))
         return
     }
-    Choice(listOf(false, true), highestFirst, { if (it) "En çok yükselten" else "En yeni" }) { highestFirst = it }
+    Choice(listOf(false, true), highestFirst, { if (it) tr("En çok yükselten") else tr("En yeni") }) { highestFirst = it }
     val list = if (highestFirst) outcomes.highestFirst else outcomes.meals
-    if (list.isEmpty()) Small("Yükselişi hesaplanabilen öğün yok.", Modifier.padding(horizontal = 8.dp))
+    if (list.isEmpty()) Small(tr("Yükselişi hesaplanabilen öğün yok."), Modifier.padding(horizontal = 8.dp))
     list.take(shown).forEach { MealCard(it, outcomes.target) }
-    if (list.size > shown) SecondButton("Daha fazla göster (${list.size - shown})") { shown += PAGE }
+    if (list.size > shown) SecondButton(tr("Daha fazla göster ({0})", list.size - shown)) { shown += PAGE }
 }
 
 @Composable
 private fun MealCard(meal: MealOutcome, target: Target) = Panel {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Small(formatDateTime(meal.at) + meal.carbsG?.let { ", ${formatNumber(it)} g karbonhidrat" }.orEmpty())
-        Heading(meal.name ?: "Öğün", style = Type.bodyStrong)
+        Small(formatDateTime(meal.at) + meal.carbsG?.let { ", " + tr("{0} g karbonhidrat", formatNumber(it)) }.orEmpty())
+        Heading(meal.name ?: tr("Öğün"), style = Type.bodyStrong)
         if (meal.riseMgDl != null) {
             Text("+${meal.riseMgDl} mg/dL", style = Type.section)
-            Small("${meal.startMgDl} → ${meal.peakMgDl}, tepe ${meal.peakMinute}. dakikada")
-        } else meal.startMgDl?.let { Text("Başlangıç $it mg/dL") }
-        meal.lowestMgDl?.let { Text("Düşük: ${meal.lowestMinute}. dakikada $it mg/dL", color = Tint.rangeLow, style = Type.bodyStrong) }
+            Small(tr("{0} → {1}, tepe {2}. dakikada", meal.startMgDl, meal.peakMgDl, meal.peakMinute))
+        } else meal.startMgDl?.let { Text(tr("Başlangıç {0} mg/dL", it)) }
+        meal.lowestMgDl?.let { Text(tr("Düşük: {0}. dakikada {1} mg/dL", meal.lowestMinute, it), color = Tint.rangeLow, style = Type.bodyStrong) }
         meal.bolus?.let { Text((if (it.minutesBefore <= BEFORE) "● " else "") + bolusText(it)) }
         if (meal.points.size > 1) MealPlot(meal, target)
         meal.notes.forEach { Small(it) }
-        meal.same?.let { Small("Bu adla ${it.meals} öğün var; ortanca yükseliş ${it.medianRiseMgDl} mg/dL.") }
+        meal.same?.let { Small(tr("Bu adla {0} öğün var; ortanca yükseliş {1} mg/dL.", it.meals, it.medianRiseMgDl)) }
     }
 }
 
@@ -122,7 +123,7 @@ private fun MealPlot(meal: MealOutcome, target: Target) {
     val topValue = max(200, high)
     Canvas(
         Modifier.padding(top = 8.dp).fillMaxWidth().height(96.dp + 24.dp * scale)
-            .semantics { contentDescription = "Öğün çevresinde şeker: en düşük $low, en yüksek $high mg/dL." },
+            .semantics { contentDescription = tr("Öğün çevresinde şeker: en düşük {0}, en yüksek {1} mg/dL.", low, high) },
     ) {
         val left = 36.dp.toPx() * scale
         val start = 8.dp.toPx()
@@ -139,8 +140,8 @@ private fun MealPlot(meal: MealOutcome, target: Target) {
             run.zipWithNext { a, b -> drawLine(glucose, Offset(x(a.minute), y(a.mgDl)), Offset(x(b.minute), y(b.mgDl)), 2.dp.toPx(), StrokeCap.Round) }
         }
         meal.bolus?.takeIf { it.minutesBefore <= BEFORE }?.let { drawCircle(ink, 4.dp.toPx(), Offset(x(-it.minutesBefore), bottom)) }
-        val hours = if (scale <= 1.3f) listOf(60 to "1 sa", 120 to "2 sa", 180 to "3 sa", 240 to "4 sa") else listOf(120 to "2 sa", 240 to "4 sa")
-        (listOf(0 to "öğün") + hours).forEach { (minute, name) ->
+        val hours = if (scale <= 1.3f) listOf(60 to tr("1 sa"), 120 to tr("2 sa"), 180 to tr("3 sa"), 240 to tr("4 sa")) else listOf(120 to tr("2 sa"), 240 to tr("4 sa"))
+        (listOf(0 to tr("öğün")) + hours).forEach { (minute, name) ->
             val text = measurer.measure(name, label)
             drawText(text, topLeft = Offset((x(minute) - text.size.width / 2).coerceIn(0f, size.width - text.size.width), bottom + 6.dp.toPx()))
         }

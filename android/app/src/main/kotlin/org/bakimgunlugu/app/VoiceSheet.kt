@@ -41,6 +41,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.bakimgunlugu.core.Asked
 import org.bakimgunlugu.core.Command
+import org.bakimgunlugu.core.Language
 import org.bakimgunlugu.core.notUnderstood
 import org.bakimgunlugu.core.refusalText
 import org.bakimgunlugu.core.tr
@@ -108,6 +109,7 @@ internal fun VoicePanel(onAsk: suspend (Asked) -> String, onCommand: (Command, S
     }
     DisposableEffect(Unit) { onDispose { Talk.quiet() } }
 
+    if (Language.code != "tr") Notice { NoticeText(tr("Sesli komutlar şimdilik yalnız Türkçe anlaşılır.")) }
     when (speech.state) {
         SpeechState.CHECKING -> {}
         SpeechState.OFF -> Notice { NoticeText(tr("Bu telefon konuşmayı kendi içinde tanıyamıyor. Sesiniz başka bir şirkete gönderilmesin diye mikrofon kapalı. Komutu yazabilir veya klavyenizin mikrofonunu kullanabilirsiniz.")) }

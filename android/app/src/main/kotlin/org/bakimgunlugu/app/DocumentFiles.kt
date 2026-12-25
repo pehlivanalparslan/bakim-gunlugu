@@ -21,6 +21,7 @@ import org.bakimgunlugu.core.MAX_FILES
 import org.bakimgunlugu.core.MAX_FILE_BYTES
 import org.bakimgunlugu.core.NewFile
 import org.bakimgunlugu.core.PDF
+import org.bakimgunlugu.core.tr
 
 /** Belgedeki küçük yazı okunabilsin diye öğün fotoğrafından büyük tutulur. */
 private const val DOCUMENT_EDGE = 2400
@@ -42,10 +43,10 @@ internal fun sharedDocuments(intent: Intent?, ownPackage: String): List<Uri> {
 internal fun readDocument(context: Context, uri: Uri): NewFile {
     val name = try {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
-    } catch (_: RuntimeException) { null } ?: "Dosya"
+    } catch (_: RuntimeException) { null } ?: tr("Dosya")
     val start = head(context, uri)
     if (start.decodeToString() != "%PDF-") {
-        val jpeg = smallJpeg(context, uri, DOCUMENT_EDGE) ?: throw InvalidEntry("$name açılamadı. PDF veya fotoğraf seçin.")
+        val jpeg = smallJpeg(context, uri, DOCUMENT_EDGE) ?: throw InvalidEntry(tr("{0} açılamadı. PDF veya fotoğraf seçin.", name))
         return NewFile(name, JPEG, jpeg)
     }
     val bytes = try {
@@ -61,7 +62,7 @@ internal fun readDocument(context: Context, uri: Uri): NewFile {
             out.toByteArray()
         }
     } catch (_: IOException) { null } catch (_: SecurityException) { null }
-    return NewFile(name, PDF, bytes ?: throw InvalidEntry("$name açılamadı."))
+    return NewFile(name, PDF, bytes ?: throw InvalidEntry(tr("{0} açılamadı.", name)))
 }
 
 private fun head(context: Context, uri: Uri): ByteArray = try {

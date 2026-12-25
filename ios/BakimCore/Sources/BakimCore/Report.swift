@@ -1,7 +1,7 @@
 import Foundation
 
 /// Rapor dönemleri: gün sayısı ve adı.
-public let reportPeriods: [(value: Int, title: String)] = [(7, "7 gün"), (14, "14 gün"), (30, "30 gün"), (90, "3 ay")]
+public var reportPeriods: [(value: Int, title: String)] { [(7, tr("7 gün")), (14, tr("14 gün")), (30, tr("30 gün")), (90, tr("3 ay"))] }
 
 /// Bundan az ölçülen dönemin özeti yanıltabilir.
 public let enoughCoverage = 70.0
@@ -27,18 +27,18 @@ public struct Band: Decodable, Sendable {
 
     public var title: String {
         switch code {
-        case "VERY_LOW": "Çok düşük"
-        case "LOW": "Düşük"
-        case "IN_RANGE": "Hedef aralıkta"
-        case "HIGH": "Yüksek"
-        default: "Çok yüksek"
+        case "VERY_LOW": tr("Çok düşük")
+        case "LOW": tr("Düşük")
+        case "IN_RANGE": tr("Hedef aralıkta")
+        case "HIGH": tr("Yüksek")
+        default: tr("Çok yüksek")
         }
     }
 
     public var limits: String {
         switch (fromMgDl, toMgDl) {
-        case (nil, let to?): "\(to + 1) mg/dL altı"
-        case (let from?, nil): "\(from - 1) mg/dL üstü"
+        case (nil, let to?): tr("{0} mg/dL altı", to + 1)
+        case (let from?, nil): tr("{0} mg/dL üstü", from - 1)
         case (let from?, let to?): "\(from)–\(to) mg/dL"
         case (nil, nil): ""
         }
@@ -94,12 +94,12 @@ public struct Report: Decodable, Sendable {
     public var changeText: String? {
         guard let inRange, let previous else { return nil }
         let change = ((inRange.percent - previous.inRangePercent) * 10).rounded() / 10
-        let text = change == 0 ? "değişmedi" : "\(formatNumber(abs(change))) puan \(change > 0 ? "arttı" : "azaldı")"
-        return "Önceki \(days) güne göre \(text)"
+        if change == 0 { return tr("Önceki {0} güne göre değişmedi", days) }
+        return change > 0 ? tr("Önceki {0} güne göre {1} puan arttı", days, formatNumber(change)) : tr("Önceki {0} güne göre {1} puan azaldı", days, formatNumber(-change))
     }
 
     public var sourcesText: String {
-        sources.isEmpty ? "Bu dönemde sensör ölçümü yok" : sources.map { "\($0.name): \($0.readings) ölçüm" }.joined(separator: "; ")
+        sources.isEmpty ? tr("Bu dönemde sensör ölçümü yok") : sources.map { tr("{0}: {1} ölçüm", $0.name, $0.readings) }.joined(separator: "; ")
     }
 }
 
@@ -110,12 +110,12 @@ public func hourRuns(_ hours: [HourBand]) -> [[HourBand]] {
     }
 }
 
-public func formatPercent(_ n: Double) -> String { "%\(formatNumber(n))" }
+public func formatPercent(_ n: Double) -> String { tr("%{0}", formatNumber(n)) }
 
 /// Yüzdenin bir gündeki karşılığı.
 public func perDay(_ percent: Double) -> String {
     let minutes = Int((percent / 100 * 1440).rounded())
-    let parts = [minutes >= 60 ? "\(minutes / 60) saat" : nil, minutes % 60 > 0 || minutes < 60 ? "\(minutes % 60) dakika" : nil]
+    let parts = [minutes >= 60 ? tr("{0} saat", minutes / 60) : nil, minutes % 60 > 0 || minutes < 60 ? tr("{0} dakika", minutes % 60) : nil]
     return parts.compactMap { $0 }.joined(separator: " ")
 }
 
@@ -124,10 +124,10 @@ public func formatDayMonth(_ day: String) -> String { formatDateTime("\(day)T12:
 
 public func hourText(_ h: HourBand) -> String {
     let from = String(format: "%02d:00", h.hour), to = String(format: "%02d:00", h.hour + 1)
-    return "\(from)–\(to): tipik \(h.median) mg/dL, sürenin yarısı \(h.p25)–\(h.p75), yüzde 80'i \(h.p10)–\(h.p90) arasında (\(h.days) gün)"
+    return tr("{0}–{1}: tipik {2} mg/dL, sürenin yarısı {3}–{4}, yüzde 80'i {5}–{6} arasında ({7} gün)", from, to, h.median, h.p25, h.p75, h.p10, h.p90, h.days)
 }
 
 public func dayText(_ d: ReportDay) -> String {
-    guard let inRange = d.inRangePercent else { return "\(formatDayMonth(d.day)): ölçüm yok" }
-    return "\(formatDayMonth(d.day)): aralıkta \(formatPercent(inRange)), altında \(formatPercent(d.belowPercent ?? 0)), üstünde \(formatPercent(d.abovePercent ?? 0)) (\(perDay(Double(d.measuredMinutes) / 14.4)) ölçüldü)"
+    guard let inRange = d.inRangePercent else { return tr("{0}: ölçüm yok", formatDayMonth(d.day)) }
+    return tr("{0}: aralıkta {1}, altında {2}, üstünde {3} ({4} ölçüldü)", formatDayMonth(d.day), formatPercent(inRange), formatPercent(d.belowPercent ?? 0), formatPercent(d.abovePercent ?? 0), perDay(Double(d.measuredMinutes) / 14.4))
 }

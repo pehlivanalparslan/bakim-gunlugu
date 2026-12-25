@@ -35,6 +35,7 @@ internal fun SettingsPanel() {
     val activity = LocalActivity.current
     val now = Ease.now
     LaunchedEffect(Unit) { Talk.prepare(context) }
+    LanguageSetting()
     Panel {
         Heading(tr("Erişilebilirlik"), style = Type.section)
         Text(tr("Yazı boyutu"), Modifier.padding(top = 14.dp, bottom = 8.dp), style = Type.label)

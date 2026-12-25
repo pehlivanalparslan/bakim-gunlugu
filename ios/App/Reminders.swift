@@ -112,8 +112,8 @@ private enum ReminderCenter {
             let wait = date(reminder.at).timeIntervalSinceNow
             guard wait > 0 else { continue }
             let content = UNMutableNotificationContent()
-            content.title = hidden ? "Bakım zamanı" : reminder.title
-            content.body = hidden ? "Ayrıntı için uygulamayı açın." : reminder.text
+            content.title = hidden ? tr("Bakım zamanı") : reminder.title
+            content.body = hidden ? tr("Ayrıntı için uygulamayı açın.") : reminder.text
             content.sound = .default
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)
             try? await center.add(UNNotificationRequest(identifier: prefix + reminder.id, content: content, trigger: trigger))
@@ -143,23 +143,23 @@ struct RemindersCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Telefon hatırlatmaları").sectionTitle()
-            muted("Set ve sensör değişimi, keton tekrarı, azalan malzeme, son kullanma ve kontrol zamanı gelince bildirim gelir.")
+            Text(tr("Telefon hatırlatmaları")).sectionTitle()
+            muted(tr("Set ve sensör değişimi, keton tekrarı, azalan malzeme, son kullanma ve kontrol zamanı gelince bildirim gelir."))
             ForEach((view.reminders ?? []).prefix(3)) { Text("\(formatDateTime($0.at)): \($0.title)").type(.body) }
             if !personal {
-                muted("Örnek veriler için bildirim kurulmaz. Önce Günlük sekmesinden kişisel günlüğe bağlanın.")
+                muted(tr("Örnek veriler için bildirim kurulmaz. Önce Günlük sekmesinden kişisel günlüğe bağlanın."))
             } else if reminders.on {
                 if !reminders.allowed {
-                    Notice { WarningText("Bildirim izni kapalı; hatırlatma gelmez.") }
-                    Button("İzin ver") { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) } }
+                    Notice { WarningText(tr("Bildirim izni kapalı; hatırlatma gelmez.")) }
+                    Button(tr("İzin ver")) { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) } }
                         .buttonStyle(SecondaryButtonStyle())
                 }
-                muted("Açık, kurulu hatırlatma: \(reminders.waiting). Başka cihazda yapılan değişiklik, bu telefonda uygulama açılınca hatırlatmalara yansır.")
-                Toggle("Bildirimde ayrıntıyı gizle, yalnız “Bakım zamanı” yaz", isOn: Binding { reminders.hidden } set: { value in Task { await reminders.hide(value, view) } })
+                muted(tr("Açık, kurulu hatırlatma: {0}. Başka cihazda yapılan değişiklik, bu telefonda uygulama açılınca hatırlatmalara yansır.", reminders.waiting))
+                Toggle(tr("Bildirimde ayrıntıyı gizle, yalnız “Bakım zamanı” yaz"), isOn: Binding { reminders.hidden } set: { value in Task { await reminders.hide(value, view) } })
                     .type(.body)
-                Button("Hatırlatmaları kapat") { reminders.turnOff() }.buttonStyle(SecondaryButtonStyle())
+                Button(tr("Hatırlatmaları kapat")) { reminders.turnOff() }.buttonStyle(SecondaryButtonStyle())
             } else {
-                Button("Hatırlatmaları aç") { Task { await reminders.turnOn(view) } }.buttonStyle(SecondaryButtonStyle())
+                Button(tr("Hatırlatmaları aç")) { Task { await reminders.turnOn(view) } }.buttonStyle(SecondaryButtonStyle())
             }
         }
         .card()

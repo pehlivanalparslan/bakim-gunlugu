@@ -33,6 +33,7 @@ import org.bakimgunlugu.core.GlucoseReading
 import org.bakimgunlugu.core.SavedSource
 import org.bakimgunlugu.core.currentAlert
 import org.bakimgunlugu.core.dataIsBack
+import org.bakimgunlugu.core.tr
 
 internal const val GLUCOSE_ALERT_ID = 3
 internal const val DATA_ALERT_ID = 4
@@ -102,7 +103,7 @@ object Alerts {
     }
 
     /** Sesin ve izinlerin gerçekten çalıştığını kişinin kendisi duyabilsin. */
-    fun test(context: Context) = post(context, TEST_ALERT_ID, notification(context, Alert(AlertKind.LOW, "Deneme uyarısı", "Gerçek ölçüm değil. Nasıl fark ettiğinizi uygulamaya yazın."), null, canSnooze = false))
+    fun test(context: Context) = post(context, TEST_ALERT_ID, notification(context, Alert(AlertKind.LOW, tr("Deneme uyarısı"), tr("Gerçek ölçüm değil. Nasıl fark ettiğinizi uygulamaya yazın.")), null, canSnooze = false))
 
     /** Düşük şeker uyarısının kanalı; kişi telefon ayarlarından değiştirmiş olabilir. */
     internal fun channel(context: Context): NotificationChannelCompat? {
@@ -117,8 +118,8 @@ object Alerts {
                 .setVibrationEnabled(true).setVibrationPattern(longArrayOf(0, 500, 300, 500, 300, 500)).build()
         NotificationManagerCompat.from(context).createNotificationChannelsCompat(listOf(
             // Alarm sesi, telefon sessizdeyken de alarm düzeyinde çalar.
-            channel(GLUCOSE_CHANNEL, "Düşük şeker uyarısı", "Şeker düşükken veya düşerken çalar.", AudioAttributes.USAGE_ALARM, Settings.System.DEFAULT_ALARM_ALERT_URI),
-            channel(DATA_CHANNEL, "Veri yok uyarısı", "Yeni ölçüm gelmediğinde çalar.", AudioAttributes.USAGE_NOTIFICATION, Settings.System.DEFAULT_NOTIFICATION_URI),
+            channel(GLUCOSE_CHANNEL, tr("Düşük şeker uyarısı"), tr("Şeker düşükken veya düşerken çalar."), AudioAttributes.USAGE_ALARM, Settings.System.DEFAULT_ALARM_ALERT_URI),
+            channel(DATA_CHANNEL, tr("Veri yok uyarısı"), tr("Yeni ölçüm gelmediğinde çalar."), AudioAttributes.USAGE_NOTIFICATION, Settings.System.DEFAULT_NOTIFICATION_URI),
         ))
     }
 
@@ -135,7 +136,7 @@ object Alerts {
             .setCategory(NotificationCompat.CATEGORY_ALARM).setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(openApp(context))
-            .apply { if (canSnooze) addAction(0, if (minutes < 60) "$minutes dakika sustur" else "${minutes / 60} saat sustur", snooze) }
+            .apply { if (canSnooze) addAction(0, if (minutes < 60) tr("{0} dakika sustur", minutes) else tr("{0} saat sustur", minutes / 60), snooze) }
             .build()
     }
 }
@@ -157,22 +158,22 @@ internal fun AlertsCard(on: Boolean, notifications: Boolean, openSettings: () ->
     }
     Panel {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Heading("Düşük şeker uyarısı", style = Type.section)
-            Small("Şeker düşükken, 20 dakika içinde düşecek gibi görünürken ve veri kesilince telefon çalar. Sensörün kendi alarmını kapatmayın: telefon kapanırsa, internet yoksa veya uygulama durdurulursa bu uyarı gelmez.")
+            Heading(tr("Düşük şeker uyarısı"), style = Type.section)
+            Small(tr("Şeker düşükken, 20 dakika içinde düşecek gibi görünürken ve veri kesilince telefon çalar. Sensörün kendi alarmını kapatmayın: telefon kapanırsa, internet yoksa veya uygulama durdurulursa bu uyarı gelmez."))
             if (!on) {
-                SecondButton("Uyarıları aç") { onTurn(true) }
+                SecondButton(tr("Uyarıları aç")) { onTurn(true) }
                 return@Column
             }
             if (!notifications) Notice {
-                NoticeText("Bildirim izni kapalı; uyarı gelmez.")
-                TextButton(openSettings, contentPadding = PaddingValues()) { Text("İzin ver", color = Tint.noticeText) }
+                NoticeText(tr("Bildirim izni kapalı; uyarı gelmez."))
+                TextButton(openSettings, contentPadding = PaddingValues()) { Text(tr("İzin ver"), color = Tint.noticeText) }
             }
-            Text("Düşük sınırı (mg/dL)", style = Type.label)
+            Text(tr("Düşük sınırı (mg/dL)"), style = Type.label)
             Choice(AlertSettings.lows, settings.low, { "$it" }) { change(settings.copy(low = it)) }
-            Text("Veri kaç dakika gelmezse uyarsın?", style = Type.label)
-            Choice(AlertSettings.waits, settings.noDataMinutes, { "$it dk" }) { change(settings.copy(noDataMinutes = it)) }
-            Small("54 altı her 5 dakikada, düşük her 15 dakikada yeniden çalar. Bildirimdeki düğmeyle bir süre susturabilirsiniz.")
-            SecondButton("Uyarıları kapat") { onTurn(false) }
+            Text(tr("Veri kaç dakika gelmezse uyarsın?"), style = Type.label)
+            Choice(AlertSettings.waits, settings.noDataMinutes, { tr("{0} dk", it) }) { change(settings.copy(noDataMinutes = it)) }
+            Small(tr("54 altı her 5 dakikada, düşük her 15 dakikada yeniden çalar. Bildirimdeki düğmeyle bir süre susturabilirsiniz."))
+            SecondButton(tr("Uyarıları kapat")) { onTurn(false) }
         }
     }
 }

@@ -11,9 +11,9 @@ public enum DexcomRegion: String, CaseIterable, Codable, Sendable {
 
     public var title: String {
         switch self {
-        case .outsideUS: "Türkiye ve ABD dışı"
-        case .us: "ABD"
-        case .japan: "Japonya"
+        case .outsideUS: tr("Türkiye ve ABD dışı")
+        case .us: tr("ABD")
+        case .japan: tr("Japonya")
         }
     }
 

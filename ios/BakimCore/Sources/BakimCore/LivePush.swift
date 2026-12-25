@@ -59,7 +59,7 @@ extension DayModel {
     /// `request` nil ise sunucudaki güncellemeyi kapatır ve girişi siler. Oturum kapalıysa saklı şifreyle yeniden açılır.
     public func livePush(_ request: LivePushRequest?) async throws -> String? {
         try await ask { diary in
-            guard let server = diary as? any LivePushServer else { throw DiaryError("Önce Günlük sekmesinden kişisel günlüğe bağlanın.") }
+            guard let server = diary as? any LivePushServer else { throw DiaryError(tr("Önce Günlük sekmesinden kişisel günlüğe bağlanın.")) }
             guard let request else {
                 try await server.stopLivePush()
                 return nil

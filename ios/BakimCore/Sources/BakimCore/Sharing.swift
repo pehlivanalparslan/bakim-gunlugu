@@ -60,8 +60,8 @@ public struct HistoryLine: Decodable, Equatable, Sendable { public let at, perso
 public struct AccessHistory: Decodable, Equatable, Sendable { public let days: Int; public let lines: [HistoryLine] }
 
 public let memberStatuses = [
-    "new": "Davet edilmedi", "invited": "Davet bekliyor", "active": "Erişimi var", "ending": "Yakında bitiyor, izinleri gözden geçirin",
-    "ended": "Süresi doldu, erişim yok", "withdrawn": "Erişim bitirildi",
+    "new": tr("Davet edilmedi"), "invited": tr("Davet bekliyor"), "active": tr("Erişimi var"), "ending": tr("Yakında bitiyor, izinleri gözden geçirin"),
+    "ended": tr("Süresi doldu, erişim yok"), "withdrawn": tr("Erişim bitirildi"),
 ]
 
 /// Kişi formu. `id` form açılınca bir kez üretilir. Seçenekler, roller ve süre sınırları sunucudan gelir.
@@ -107,10 +107,10 @@ public struct MemberDraft: Equatable, Sendable {
     }
 
     func input() throws -> MemberInput {
-        guard let role else { throw InvalidEntry(message: "Rol seçin.") }
+        guard let role else { throw InvalidEntry(message: tr("Rol seçin.")) }
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if name.isEmpty { throw InvalidEntry(message: "Kişinin adını yazın.") }
-        if permissions.isEmpty { throw InvalidEntry(message: "En az bir izin seçin.") }
+        if name.isEmpty { throw InvalidEntry(message: tr("Kişinin adını yazın.")) }
+        if permissions.isEmpty { throw InvalidEntry(message: tr("En az bir izin seçin.")) }
         return MemberInput(name: name, role: role, permissions: permissions, until: "\(date)T\(time):00+03:00")
     }
 

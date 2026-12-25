@@ -3,6 +3,9 @@ package org.bakimgunlugu;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.summingDouble;
 import static java.util.stream.Collectors.toList;
+import static org.bakimgunlugu.Texts.tr;
+import static org.bakimgunlugu.Texts.trOf;
+import static org.bakimgunlugu.Texts.trKey;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -27,7 +30,7 @@ final class Advice {
     record Item(String kind, String title, String finding, String action) {}
 
     private enum Slot {
-        NIGHT("Gece", "00.00–06.00"), MORNING("Sabah", "06.00–12.00"), AFTERNOON("Öğleden sonra", "12.00–18.00"), EVENING("Akşam", "18.00–24.00");
+        NIGHT(trKey("Gece"), "00.00–06.00"), MORNING(trKey("Sabah"), "06.00–12.00"), AFTERNOON(trKey("Öğleden sonra"), "12.00–18.00"), EVENING(trKey("Akşam"), "18.00–24.00");
 
         final String title;
         final String hours;
@@ -59,8 +62,8 @@ final class Advice {
     static List<Item> of(List<Span> spans, List<Event> events, Target target, double coverage) {
         var result = new ArrayList<Item>();
         if (spans.isEmpty()) {
-            return List.of(new Item("DATA", "Önce ölçüm gerekli", "Bu dönemde kayıtlı sensör ölçümü yok.",
-                    "Telefonda canlı şeker kaynağını ve kişisel günlüğü bağlayıp \"Verileri kişisel günlüğe kaydet\"i açın."));
+            return List.of(new Item("DATA", tr("Önce ölçüm gerekli"), tr("Bu dönemde kayıtlı sensör ölçümü yok."),
+                    tr("Telefonda canlı şeker kaynağını ve kişisel günlüğü bağlayıp \"Verileri kişisel günlüğe kaydet\"i açın.")));
         }
         var automatic = events.stream().anyMatch(e -> "microbolus".equals(e.delivery()) || "loop".equals(e.source().kind()));
         var low = Math.min(70, target.lowMgDl());
@@ -88,25 +91,24 @@ final class Advice {
         // Dilimlere yayılan düşükler tek tek örüntü oluşturmasa da toplamda sınırı aşabilir.
         double below = Report.percent(spans, v -> v < low), veryLow = Report.percent(spans, v -> v < VERY_LOW);
         if (result.isEmpty() && coverage >= Report.ENOUGH_COVERAGE && (below >= LOW_LIMIT || veryLow >= VERY_LOW_LIMIT)) {
-            result.add(new Item("LOW", "Düşükler sınırın üstünde",
-                    "%d mg/dL altında geçen süre %%%s, %d altında geçen süre %%%s; önerilen üst sınırlar %%4 ve %%1. Belirli bir saate toplanmıyor."
-                            .formatted(low, number(below), VERY_LOW, number(veryLow)),
-                    "Önce düşükleri azaltın. Her düşüğün öncesindeki doza, öğüne ve egzersize günlükten bakın; üst üste verilen düzeltmeler varsa aktif insülini hesaba katın."));
+            result.add(new Item("LOW", tr("Düşükler sınırın üstünde"),
+                    tr("{0} mg/dL altında geçen süre %{1}, {2} altında geçen süre %{3}; önerilen üst sınırlar %4 ve %1. Belirli bir saate toplanmıyor.", low, number(below), VERY_LOW, number(veryLow)),
+                    tr("Önce düşükleri azaltın. Her düşüğün öncesindeki doza, öğüne ve egzersize günlükten bakın; üst üste verilen düzeltmeler varsa aktif insülini hesaba katın.")));
         }
         var anyLow = !result.isEmpty();
         for (var item : highs) {
-            result.add(anyLow ? new Item(item.kind(), item.title(), item.finding(), "Önce yukarıdaki düşükleri çözün. " + item.action()) : item);
+            result.add(anyLow ? new Item(item.kind(), item.title(), item.finding(), tr("Önce yukarıdaki düşükleri çözün. {0}", item.action())) : item);
         }
         var variation = variation(spans);
         if (coverage >= Report.ENOUGH_COVERAGE && variation > VARIATION_LIMIT) {
-            result.add(new Item("VARIATION", "Şeker çok dalgalanıyor",
-                    "Değişkenlik %%%s; önerilen üst sınır %%36.".formatted(number(variation)),
-                    "Düşüğü fazla karbonhidratla tedavi etmek ve yükseğe üst üste düzeltme yapmak dalgalanmayı büyütür. Düşükte ölçülü karbonhidrat alıp 15 dakika sonra yeniden bakın; düzeltmeden önce aktif insülini kontrol edin."));
+            result.add(new Item("VARIATION", tr("Şeker çok dalgalanıyor"),
+                    tr("Değişkenlik %{0}; önerilen üst sınır %36.", number(variation)),
+                    tr("Düşüğü fazla karbonhidratla tedavi etmek ve yükseğe üst üste düzeltme yapmak dalgalanmayı büyütür. Düşükte ölçülü karbonhidrat alıp 15 dakika sonra yeniden bakın; düzeltmeden önce aktif insülini kontrol edin.")));
         }
         if (coverage < Report.ENOUGH_COVERAGE) {
-            result.add(new Item("DATA", "Veri eksik, sonuç yanıltabilir",
-                    "Ölçülen süre %%%s; güvenilir bir sonuç için en az %%70 gerekir.".formatted(number(coverage)),
-                    "Eksik günleri azaltmak için telefonda uygulamayı ev ağındayken günde en az iki kez açın. Kaynaklar yalnız son 12–24 saati verir."));
+            result.add(new Item("DATA", tr("Veri eksik, sonuç yanıltabilir"),
+                    tr("Ölçülen süre %{0}; güvenilir bir sonuç için en az %70 gerekir.", number(coverage)),
+                    tr("Eksik günleri azaltmak için telefonda uygulamayı ev ağındayken günde en az iki kez açın. Kaynaklar yalnız son 12–24 saati verir.")));
         } else {
             result.add(goal(spans, target, anyLow || below >= LOW_LIMIT, !highs.isEmpty()));
         }
@@ -114,17 +116,17 @@ final class Advice {
     }
 
     private static Item lows(Slot slot, List<List<Span>> days, long lowDays, long veryLowDays, int low, boolean automatic) {
-        var finding = "%s arası, ölçülen %d günden %d tanesinde en az 15 dakika %d mg/dL altında geçti".formatted(slot.hours, days.size(), lowDays, low)
-                + (veryLowDays > 0 ? "; bunlardan %d günde %d altı görüldü.".formatted(veryLowDays, VERY_LOW) : ".");
+        var finding = veryLowDays > 0
+                ? tr("{0} arası, ölçülen {1} günden {2} tanesinde en az 15 dakika {3} mg/dL altında geçti; bunlardan {4} günde {5} altı görüldü.", slot.hours, days.size(), lowDays, low, veryLowDays, VERY_LOW)
+                : tr("{0} arası, ölçülen {1} günden {2} tanesinde en az 15 dakika {3} mg/dL altında geçti.", slot.hours, days.size(), lowDays, low);
         var action = slot == Slot.NIGHT
-                ? "Bazal bu saatlere fazla geliyor olabilir: düşüşün başladığı saatten birkaç saat öncesini de kapsayacak şekilde bazalı azaltma yönünde gözden geçirin. Bu gecelerden önce geç bir düzeltme dozu veya akşam egzersizi varsa önce onu değiştirin."
-                : "Bu saatlerden önceki öğün dozu fazla geliyor olabilir: karbonhidrat oranını daha az insülin verecek yönde gözden geçirin (1 üniteye düşen gram artar). Düzeltme verirken aktif insülini düşün ve egzersiz günlerini ayrı değerlendirin.";
-        return new Item("LOW", slot.title + " düşükleri: önce bunu çözün", finding, action + automatic(slot, automatic));
+                ? tr("Bazal bu saatlere fazla geliyor olabilir: düşüşün başladığı saatten birkaç saat öncesini de kapsayacak şekilde bazalı azaltma yönünde gözden geçirin. Bu gecelerden önce geç bir düzeltme dozu veya akşam egzersizi varsa önce onu değiştirin.")
+                : tr("Bu saatlerden önceki öğün dozu fazla geliyor olabilir: karbonhidrat oranını daha az insülin verecek yönde gözden geçirin (1 üniteye düşen gram artar). Düzeltme verirken aktif insülini düşün ve egzersiz günlerini ayrı değerlendirin.");
+        return new Item("LOW", tr("{0} düşükleri: önce bunu çözün", trOf(slot.title)), finding, action + automatic(slot, automatic));
     }
 
     private static Item highs(Slot slot, List<List<Span>> days, double above, long highDays, Target target, List<Event> events, List<Span> spans, boolean automatic) {
-        var finding = new StringBuilder("%s arasında %d mg/dL üstünde geçen süre %%%s; ölçülen %d günden %d tanesinde en az bir saat sürdü."
-                .formatted(slot.hours, target.highMgDl(), number(above), days.size(), highDays));
+        var finding = new StringBuilder(tr("{0} arasında {1} mg/dL üstünde geçen süre %{2}; ölçülen {3} günden {4} tanesinde en az bir saat sürdü.", slot.hours, target.highMgDl(), number(above), days.size(), highDays));
         String action;
         if (slot == Slot.NIGHT) {
             // Yükselme gece mi oluyor, yoksa gece zaten yüksek mi başlıyor: ikisinin çözümü farklıdır.
@@ -132,25 +134,25 @@ final class Advice {
                     .map(d -> average(d.stream().filter(s -> s.hour() == 5).toList()) - average(d.stream().filter(s -> s.hour() == 0).toList())).sorted().toList();
             var rise = rises.isEmpty() ? 0 : rises.get(rises.size() / 2);
             if (rise >= NIGHT_RISE) {
-                finding.append(" Şeker gece boyunca tipik olarak %d mg/dL yükseliyor.".formatted(Math.round(rise)));
-                action = "Bazal bu saatlere az geliyor olabilir: yükselmenin başladığı saatten bir iki saat öncesinden başlayarak bazalı artırma yönünde gözden geçirin. Geç ve yağlı akşam yemeklerinin olduğu geceleri ayrı tutun.";
+                finding.append(tr(" Şeker gece boyunca tipik olarak {0} mg/dL yükseliyor.", Math.round(rise)));
+                action = tr("Bazal bu saatlere az geliyor olabilir: yükselmenin başladığı saatten bir iki saat öncesinden başlayarak bazalı artırma yönünde gözden geçirin. Geç ve yağlı akşam yemeklerinin olduğu geceleri ayrı tutun.");
             } else {
-                finding.append(" Gece çoğunlukla zaten yüksek başlıyor.");
-                action = "Bazalı değiştirmeden önce akşam öğününe bakın: karbonhidrat sayımını, dozun zamanını ve akşam karbonhidrat oranını düzeltin; gece çoğu zaman kendiliğinden iner.";
+                finding.append(tr(" Gece çoğunlukla zaten yüksek başlıyor."));
+                action = tr("Bazalı değiştirmeden önce akşam öğününe bakın: karbonhidrat sayımını, dozun zamanını ve akşam karbonhidrat oranını düzeltin; gece çoğu zaman kendiliğinden iner.");
             }
         } else {
-            action = "Sırayla deneyin: (1) bu öğünlerin karbonhidratını tartarak sayın, (2) şeker düşük veya düşmekte değilken öğün dozunu yemekten yaklaşık 15 dakika önce verin, (3) sürüyorsa bu saatin karbonhidrat oranını daha çok insülin verecek yönde gözden geçirin (1 üniteye düşen gram azalır).";
+            action = tr("Sırayla deneyin: (1) bu öğünlerin karbonhidratını tartarak sayın, (2) şeker düşük veya düşmekte değilken öğün dozunu yemekten yaklaşık 15 dakika önce verin, (3) sürüyorsa bu saatin karbonhidrat oranını daha çok insülin verecek yönde gözden geçirin (1 üniteye düşen gram azalır).");
             var meals = meals(slot, events, spans, target);
-            if (meals[0] >= 3) finding.append(" Üst sınırın altında başlanan %d öğünden %d tanesinde sonraki 3 saatte sınır aşıldı.".formatted(meals[0], meals[1]));
-            else action += " Bu saatlerdeki öğünleri günlüğe girerseniz rapor hangi öğünün yükselttiğini de sayar.";
+            if (meals[0] >= 3) finding.append(tr(" Üst sınırın altında başlanan {0} öğünden {1} tanesinde sonraki 3 saatte sınır aşıldı.", meals[0], meals[1]));
+            else action += tr(" Bu saatlerdeki öğünleri günlüğe girerseniz rapor hangi öğünün yükselttiğini de sayar.");
         }
-        return new Item("HIGH", slot.title + " yüksekleri", finding.toString(), action + automatic(slot, automatic));
+        return new Item("HIGH", tr("{0} yüksekleri", trOf(slot.title)), finding.toString(), action + automatic(slot, automatic));
     }
 
     private static String automatic(Slot slot, boolean automatic) {
         if (!automatic) return "";
-        return slot == Slot.NIGHT ? " Otomatik sistem bazalı kendisi değiştirdiği için önce sistemin hedefine ve bazal profiline bakın."
-                : " Otomatik sistem de insülin verdiği için oranı değiştirmeden önce o saatlerde ne verdiğini günlükten görün.";
+        return slot == Slot.NIGHT ? tr(" Otomatik sistem bazalı kendisi değiştirdiği için önce sistemin hedefine ve bazal profiline bakın.")
+                : tr(" Otomatik sistem de insülin verdiği için oranı değiştirmeden önce o saatlerde ne verdiğini günlükten görün.");
     }
 
     /** Aralıkta başlayan öğün sayısı ve bunların kaçında sonraki 3 saatte üst sınırın aşıldığı. */
@@ -176,18 +178,18 @@ final class Advice {
 
     private static Item goal(List<Span> spans, Target target, boolean lows, boolean highs) {
         double inRange = Report.percent(spans, v -> v >= target.lowMgDl() && v <= target.highMgDl());
-        var reached = "Aralıkta geçen süre %%%s (%d–%d mg/dL); hedef en az %%%d.".formatted(number(inRange), target.lowMgDl(), target.highMgDl(), target.goalPercent());
+        var reached = tr("Aralıkta geçen süre %{0} ({1}–{2} mg/dL); hedef en az %{3}.", number(inRange), target.lowMgDl(), target.highMgDl(), target.goalPercent());
         if (inRange >= target.goalPercent()) {
-            return lows ? new Item("GOAL", "Aralık hedefi tamam, düşükler sürüyor", reached, "Hedefi korurken düşükleri azaltmaya odaklanın.")
-                    : highs ? new Item("GOAL", "Hedefe ulaşıldı", reached, "Daha da iyileştirmek isterseniz yukarıdaki saatlerden başlayın.")
-                    : new Item("GOAL", "Hedefe ulaşıldı", reached, "Bu düzen işe yarıyor; ayarları değiştirmeden sürdürün.");
+            return lows ? new Item("GOAL", tr("Aralık hedefi tamam, düşükler sürüyor"), reached, tr("Hedefi korurken düşükleri azaltmaya odaklanın."))
+                    : highs ? new Item("GOAL", tr("Hedefe ulaşıldı"), reached, tr("Daha da iyileştirmek isterseniz yukarıdaki saatlerden başlayın."))
+                    : new Item("GOAL", tr("Hedefe ulaşıldı"), reached, tr("Bu düzen işe yarıyor; ayarları değiştirmeden sürdürün."));
         }
         var worst = spans.stream().filter(s -> s.mgDl() < target.lowMgDl() || s.mgDl() > target.highMgDl())
                 .collect(groupingBy(Slot::of, TreeMap::new, summingDouble(Span::minutes)))
                 .entrySet().stream().max(Comparator.comparingDouble(Map.Entry::getValue)).orElseThrow().getKey();
         var missing = Math.round((target.goalPercent() - inRange) / 100 * 1440);
-        return new Item("GOAL", "Hedefe günde %s kaldı".formatted(duration(missing)), reached,
-                "Aralık dışı sürenin en büyük bölümü %s arasında. En çok kazandıracak değişiklik bu saatlerde.".formatted(worst.hours));
+        return new Item("GOAL", tr("Hedefe günde {0} kaldı", duration(missing)), reached,
+                tr("Aralık dışı sürenin en büyük bölümü {0} arasında. En çok kazandıracak değişiklik bu saatlerde.", worst.hours));
     }
 
     private static double minutesBelow(List<Span> spans, int limit) {
@@ -208,11 +210,11 @@ final class Advice {
     }
 
     private static String duration(long minutes) {
-        return minutes < 60 ? minutes + " dakika" : minutes % 60 == 0 ? minutes / 60 + " saat" : minutes / 60 + " saat " + minutes % 60 + " dakika";
+        return minutes < 60 ? tr("{0} dakika", minutes) : minutes % 60 == 0 ? tr("{0} saat", minutes / 60) : tr("{0} saat {1} dakika", minutes / 60, minutes % 60);
     }
 
     private static String number(double value) {
         var rounded = Report.round(value);
-        return rounded == Math.rint(rounded) ? String.valueOf((long) rounded) : String.valueOf(rounded).replace('.', ',');
+        return rounded == Math.rint(rounded) ? String.valueOf((long) rounded) : String.valueOf(rounded).replace(".", Texts.decimal());
     }
 }

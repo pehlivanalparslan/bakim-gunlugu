@@ -132,7 +132,7 @@ class LivePushTest {
         readings = List.of(new LiveReading(Instant.now(), 126, null));
         var eightHoursAgo = Instant.now().minusSeconds(8 * 3600).getEpochSecond();
         try (var server = start()) {
-            var saved = new Saved(DEXCOM, "Deniz Örnek", PHONE, "a2FuYWw=", eightHoursAgo);
+            var saved = new Saved(DEXCOM, "Deniz Örnek", PHONE, "a2FuYWw=", eightHoursAgo, "tr");
             server.getBean(JdbcClient.class).sql("INSERT INTO live_push (id, payload) VALUES (1, :p)")
                     .param("p", server.getBean(Seal.class).close("live-push", json.writeValueAsBytes(saved))).update();
         }

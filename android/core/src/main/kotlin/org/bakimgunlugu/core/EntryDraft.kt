@@ -5,8 +5,10 @@ import java.util.UUID
 import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 
-enum class EntryType(val wireName: String, val label: String) {
-    MEAL("meal", "Öğün"), FINGERSTICK("fingerstick", "Şeker"), INSULIN("insulin", "İnsülin")
+enum class EntryType(val wireName: String, private val labelKey: String) {
+    MEAL("meal", trKey("Öğün")), FINGERSTICK("fingerstick", trKey("Şeker")), INSULIN("insulin", trKey("İnsülin"));
+
+    val label get() = trOf(labelKey)
 }
 
 /** Sunucuya gönderilen kayıt. Boş alan gönderilmez; bilinmeyen miktar sıfır olmaz. */
@@ -30,17 +32,17 @@ data class EntryDraft(
 ) {
     /** Eksik veya hatalıysa [InvalidEntry] fırlatır. Değer sınırlarını sunucu denetler. */
     fun toEntry(now: Instant): Entry {
-        val effectiveAt = "${date}T${time ?: throw InvalidEntry("Saati seçin.")}:00+03:00"
+        val effectiveAt = "${date}T${time ?: throw InvalidEntry(tr("Saati seçin."))}:00+03:00"
         val entry = when (type) {
             EntryType.MEAL -> {
-                if (mealName.isBlank()) throw InvalidEntry("Ne yendiğini yazın.")
+                if (mealName.isBlank()) throw InvalidEntry(tr("Ne yendiğini yazın."))
                 Entry(type.wireName, effectiveAt, mealName = mealName.trim(), carbsG = if (carbs.isBlank()) null else
-                    number(carbs, "Karbonhidratı sayı olarak yazın, örneğin 45 veya 12,5. Bilmiyorsanız boş bırakın."))
+                    number(carbs, tr("Karbonhidratı sayı olarak yazın, örneğin 45 veya 12,5. Bilmiyorsanız boş bırakın.")))
             }
-            EntryType.FINGERSTICK -> Entry(type.wireName, effectiveAt, glucoseMgDl = number(glucose, "Şekeri sayı olarak yazın, örneğin 112."))
-            EntryType.INSULIN -> Entry(type.wireName, effectiveAt, units = number(units, "Dozu sayı olarak yazın, örneğin 2,5."))
+            EntryType.FINGERSTICK -> Entry(type.wireName, effectiveAt, glucoseMgDl = number(glucose, tr("Şekeri sayı olarak yazın, örneğin 112.")))
+            EntryType.INSULIN -> Entry(type.wireName, effectiveAt, units = number(units, tr("Dozu sayı olarak yazın, örneğin 2,5.")))
         }
-        if (instantOf(effectiveAt) > now) throw InvalidEntry("Kayıt zamanı ${formatTime(now.toString())} saatinden sonra olamaz.")
+        if (instantOf(effectiveAt) > now) throw InvalidEntry(tr("Kayıt zamanı {0} saatinden sonra olamaz.", formatTime(now.toString())))
         return entry
     }
 

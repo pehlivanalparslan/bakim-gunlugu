@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from './Icon';
 import { useMay } from './me';
+import { tr } from './i18n';
 
 export function Panel({ title, action, onAction, children }: { title: string; action?: string; onAction: () => void; children: ReactNode }) {
   const write = useMay()('write');
@@ -37,7 +38,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   return (
     <dialog ref={ref} onClose={onClose} aria-labelledby="care-form-title">
       <div className="sheet-top">
-        <button type="button" className="square" aria-label="Kapat" onClick={onClose}><Icon name="close" /></button>
+        <button type="button" className="square" aria-label={tr('Kapat')} onClick={onClose}><Icon name="close" /></button>
         <h2 id="care-form-title">{title}</h2>
       </div>
       {children}
@@ -59,12 +60,12 @@ export function useRun() {
 
 export function Remove({ busy, remove }: { busy: boolean; remove: () => void }) {
   const [asking, setAsking] = useState(false);
-  if (!asking) return <button disabled={busy} onClick={() => setAsking(true)}>Kaydı sil</button>;
+  if (!asking) return <button disabled={busy} onClick={() => setAsking(true)}>{tr('Kaydı sil')}</button>;
   return (
-    <section className="banner" aria-label="Silme onayı">
-      <p>Bu kayıt kalıcı olarak silinir ve geri alınamaz.</p>
-      <button disabled={busy} onClick={remove}>Evet, sil</button>
-      <button disabled={busy} onClick={() => setAsking(false)}>Hayır, kalsın</button>
+    <section className="banner" aria-label={tr('Silme onayı')}>
+      <p>{tr('Bu kayıt kalıcı olarak silinir ve geri alınamaz.')}</p>
+      <button disabled={busy} onClick={remove}>{tr('Evet, sil')}</button>
+      <button disabled={busy} onClick={() => setAsking(false)}>{tr('Hayır, kalsın')}</button>
     </section>
   );
 }

@@ -26,6 +26,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
+import org.bakimgunlugu.core.Language
 import org.bakimgunlugu.core.tr
 
 internal enum class SpeechState { CHECKING, OFF, DOWNLOAD, DOWNLOADING, READY, LISTENING }
@@ -183,15 +184,20 @@ internal fun rememberSpeech(onText: (String) -> Unit): Speech {
 internal object Talk {
     private var engine: TextToSpeech? = null
     private var waiting: String? = null
+    private var language: String? = null
     /** Ses henüz aranırken null. */
     var ready by mutableStateOf<Boolean?>(null)
         private set
 
     fun prepare(context: Context) {
-        if (engine != null) return
+        if (engine != null && language == Language.code) return
+        // Dil değiştiyse yanıt yeni dilin sesiyle okunur.
+        engine?.shutdown()
+        ready = null
+        language = Language.code
         engine = TextToSpeech(context.applicationContext) { status ->
             val voice = if (status != TextToSpeech.SUCCESS) null else runCatching { engine?.voices }.getOrNull()?.firstOrNull {
-                it.locale.language == "tr" && !it.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features
+                it.locale.language == language && !it.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features
             }
             ready = voice != null
             if (voice != null) {

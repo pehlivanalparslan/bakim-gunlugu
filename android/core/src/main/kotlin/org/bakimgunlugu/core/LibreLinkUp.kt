@@ -62,7 +62,7 @@ data class LibreLogin(
                 return people.map {
                     if (!isUuid(it.patientId)) serviceChanged()
                     val name = listOfNotNull(it.firstName, it.lastName).joinToString(" ").trim()
-                    LibreLogin(email, name.ifEmpty { "Adsız" }, it.patientId.lowercase(Locale.ROOT), server, token, accountId)
+                    LibreLogin(email, name.ifEmpty { tr("Adsız") }, it.patientId.lowercase(Locale.ROOT), server, token, accountId)
                 }
             }
             serviceChanged()

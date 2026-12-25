@@ -75,8 +75,15 @@ import org.bakimgunlugu.core.formatPercent
 import org.bakimgunlugu.core.hourText
 import org.bakimgunlugu.core.perDay
 import org.bakimgunlugu.core.reportPeriods
+import org.bakimgunlugu.core.tr
+import org.bakimgunlugu.core.trKey
+import org.bakimgunlugu.core.trOf
 
-private enum class Section(val label: String) { GLUCOSE("Şeker"), MEALS("Öğünler"), SLEEP("Uyku"), VISIT("Randevu") }
+private enum class Section(private val labelKey: String) {
+    GLUCOSE(trKey("Şeker")), MEALS(trKey("Öğünler")), SLEEP(trKey("Uyku")), VISIT(trKey("Randevu"));
+
+    val label get() = trOf(labelKey)
+}
 
 private class Loaded(val section: Section, val days: Int, val error: String? = null, val show: (@Composable (reload: () -> Unit) -> Unit)? = null)
 
@@ -113,7 +120,7 @@ fun ReportScreen(model: DayViewModel) {
             return@Scaffold
         }
         Column(body.verticalScroll(rememberScrollState())) {
-            TopBar("Rapor")
+            TopBar(tr("Rapor"))
             Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 24.dp), gap) {
                 Choice(Section.entries.filter { model.owner || it == Section.GLUCOSE || it == Section.MEALS }, section, { it.label }) { section = it }
                 Choice(reportPeriods, reportPeriods.first { it.first == days }, { it.second }) { days = it.first }
@@ -121,10 +128,10 @@ fun ReportScreen(model: DayViewModel) {
                 val current = loaded?.takeIf { it.days == days && it.section == section }
                 val show = current?.show
                 when {
-                    current == null -> Text("Yükleniyor…", Modifier.padding(8.dp), color = Tint.muted)
+                    current == null -> Text(tr("Yükleniyor…"), Modifier.padding(8.dp), color = Tint.muted)
                     show == null -> {
-                        Problem("Rapor alınamadı. ${current.error}")
-                        SecondButton("Yeniden dene") { loaded = null; attempt++ }
+                        Problem(tr("Rapor alınamadı. {0}", current.error))
+                        SecondButton(tr("Yeniden dene")) { loaded = null; attempt++ }
                     }
                     else -> show { attempt++ }
                 }
@@ -145,17 +152,17 @@ private fun bandColor(code: String) = when (code) {
 @Composable
 private fun Content(report: Report, model: DayViewModel, reload: () -> Unit) {
     val target = report.target
-    Small("${formatDayMonth(report.from)} – ${formatDayMonth(report.to)}. Ölçülen süre ${formatPercent(report.coveragePercent)}, ${report.daysWithData} günde veri var." +
-        if (model.personal) "" else " Örnek veri.", Modifier.padding(horizontal = 8.dp))
+    Small(tr("{0} – {1}. Ölçülen süre {2}, {3} günde veri var.", formatDayMonth(report.from), formatDayMonth(report.to), formatPercent(report.coveragePercent), report.daysWithData) +
+        if (model.personal) "" else tr(" Örnek veri."), Modifier.padding(horizontal = 8.dp))
     if (report.coveragePercent < ENOUGH_COVERAGE && report.bands.isNotEmpty()) {
-        Problem("Bu dönemin yalnız bir kısmı ölçüldü. Yüzdeler ölçülen süreye göredir; ölçülmeyen süre hiçbir aralığa yazılmadı.")
+        Problem(tr("Bu dönemin yalnız bir kısmı ölçüldü. Yüzdeler ölçülen süreye göredir; ölçülmeyen süre hiçbir aralığa yazılmadı."))
     }
     Panel {
-        Heading("Hedef aralıkta geçen süre", style = Type.section)
+        Heading(tr("Hedef aralıkta geçen süre"), style = Type.section)
         val inRange = report.inRange
-        if (inRange == null) Text("Veri yok", Modifier.padding(vertical = 6.dp), color = Tint.muted, style = Type.question) else {
+        if (inRange == null) Text(tr("Veri yok"), Modifier.padding(vertical = 6.dp), color = Tint.muted, style = Type.question) else {
             Text(formatPercent(inRange.percent), style = Type.total)
-            Small("Günde ortalama ${perDay(inRange.percent)}. ${target.lowMgDl}–${target.highMgDl} mg/dL, hedef en az %${target.goalPercent}.")
+            Small(tr("Günde ortalama {0}. {1}–{2} mg/dL, hedef en az %{3}.", perDay(inRange.percent), target.lowMgDl, target.highMgDl, target.goalPercent))
             changeText(report)?.let { Small("$it.") }
             Row(Modifier.padding(top = 14.dp, bottom = 6.dp).fillMaxWidth().height(28.dp), Arrangement.spacedBy(2.dp)) {
                 report.bands.filter { it.percent > 0 }.forEach {
@@ -170,8 +177,8 @@ private fun Content(report: Report, model: DayViewModel, reload: () -> Unit) {
         TargetForm(target, model, reload)
     }
     Panel {
-        Heading("Ne yapabilirsiniz?", style = Type.section)
-        Small("Son ${report.adviceDays} güne göre, önem sırasıyla.")
+        Heading(tr("Ne yapabilirsiniz?"), style = Type.section)
+        Small(tr("Son {0} güne göre, önem sırasıyla.", report.adviceDays))
         report.advice.forEach { advice ->
             val color = when (advice.kind) { "LOW" -> Tint.rangeLow; "GOAL" -> Tint.glucose; "DATA" -> Tint.muted; else -> Tint.rangeHigh }
             Row(Modifier.padding(top = 14.dp).height(IntrinsicSize.Min).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp)) {
@@ -184,30 +191,29 @@ private fun Content(report: Report, model: DayViewModel, reload: () -> Unit) {
             }
         }
         if (report.advice.any { it.kind == "LOW" || it.kind == "HIGH" }) {
-            Small("Bir seferde tek ayarı, küçük bir adımla değiştirin ve sonucu en az 3 gün izleyin. Hastalık, egzersiz veya set sorunu gibi nedenleri siz ayırın.",
+            Small(tr("Bir seferde tek ayarı, küçük bir adımla değiştirin ve sonucu en az 3 gün izleyin. Hastalık, egzersiz veya set sorunu gibi nedenleri siz ayırın."),
                 Modifier.padding(top = 14.dp))
         }
     }
     if (report.hours.isNotEmpty()) Panel {
-        Heading("Günün saatlerine göre", style = Type.section)
+        Heading(tr("Günün saatlerine göre"), style = Type.section)
         HoursPlot(report.hours, target)
     }
     if (report.bands.isNotEmpty()) Panel {
-        Heading("Gün gün hedef aralıkta geçen süre", style = Type.section)
+        Heading(tr("Gün gün hedef aralıkta geçen süre"), style = Type.section)
         DaysPlot(report.daily, target.goalPercent)
     }
     report.averageMgDl?.let { average ->
         Panel {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Figure("Ortalama şeker", "${average.roundToInt()} mg/dL")
-                report.variationPercent?.let { Figure("Değişkenlik (en çok %36)", formatPercent(it)) }
-                Figure("Tahmini A1c", report.estimatedA1cPercent?.let(::formatPercent) ?: "Yeterli veri yok")
+                Figure(tr("Ortalama şeker"), "${average.roundToInt()} mg/dL")
+                report.variationPercent?.let { Figure(tr("Değişkenlik (en çok %36)"), formatPercent(it)) }
+                Figure(tr("Tahmini A1c"), report.estimatedA1cPercent?.let(::formatPercent) ?: tr("Yeterli veri yok"))
             }
-            Small("Tahmini A1c en az 14 günün %70'i ölçülünce hesaplanır; laboratuvar sonucunun yerini tutmaz.", Modifier.padding(top = 10.dp))
+            Small(tr("Tahmini A1c en az 14 günün %70'i ölçülünce hesaplanır; laboratuvar sonucunun yerini tutmaz."), Modifier.padding(top = 10.dp))
         }
     }
-    Small((report.sources.joinToString("; ") { "${it.name}: ${it.readings} ölçüm" }.ifEmpty { "Bu dönemde sensör ölçümü yok" }) +
-        ". Parmak ucu ölçümleri rapora katılmaz.", Modifier.padding(horizontal = 8.dp))
+    Small(tr("{0}. Parmak ucu ölçümleri rapora katılmaz.", (report.sources.joinToString("; ") { tr("{0}: {1} ölçüm", it.name, it.readings) }.ifEmpty { tr("Bu dönemde sensör ölçümü yok") })), Modifier.padding(horizontal = 8.dp))
 }
 
 @Composable
@@ -223,7 +229,7 @@ private fun BandRow(band: Band) = Row(
     Box(Modifier.padding(top = 5.dp).size(12.dp).clip(RoundedCornerShape(3.dp)).background(bandColor(band.code)))
     Column(Modifier.weight(1f)) {
         Text(band.title, style = Type.bodyStrong)
-        Small("${band.limits}, günde ${perDay(band.percent)}")
+        Small(tr("{0}, günde {1}", band.limits, perDay(band.percent)))
     }
     Text(formatPercent(band.percent), style = Type.section)
 }
@@ -233,7 +239,7 @@ private fun TargetForm(target: Target, model: DayViewModel, onSaved: () -> Unit)
     if (!model.may("settings")) return
     var open by rememberSaveable { mutableStateOf(false) }
     if (!open) {
-        Box(Modifier.padding(top = 12.dp)) { SecondButton("Hedefi değiştir") { open = true } }
+        Box(Modifier.padding(top = 12.dp)) { SecondButton(tr("Hedefi değiştir")) { open = true } }
         return
     }
     val scope = rememberCoroutineScope()
@@ -243,15 +249,15 @@ private fun TargetForm(target: Target, model: DayViewModel, onSaved: () -> Unit)
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     Column(Modifier.padding(top = 16.dp), gap) {
-        Field("Alt sınır (mg/dL)", low, !busy, KeyboardType.Number) { low = it }
-        Field("Üst sınır (mg/dL)", high, !busy, KeyboardType.Number) { high = it }
-        Field("En az süre (%)", goal, !busy, KeyboardType.Number) { goal = it }
-        Small("Çoğu yetişkin için yaygın hedef 70–180 mg/dL aralığında en az %70'tir. Gebelikte ve ileri yaşta farklıdır.")
+        Field(tr("Alt sınır (mg/dL)"), low, !busy, KeyboardType.Number) { low = it }
+        Field(tr("Üst sınır (mg/dL)"), high, !busy, KeyboardType.Number) { high = it }
+        Field(tr("En az süre (%)"), goal, !busy, KeyboardType.Number) { goal = it }
+        Small(tr("Çoğu yetişkin için yaygın hedef 70–180 mg/dL aralığında en az %70'tir. Gebelikte ve ileri yaşta farklıdır."))
         Problem(error)
-        MainButton("Hedefi kaydet", !busy) {
+        MainButton(tr("Hedefi kaydet"), !busy) {
             val next = listOf(low, high, goal).map { it.trim().toIntOrNull() }
             if (next.any { it == null }) {
-                error = "Üç alana da tam sayı yazın."
+                error = tr("Üç alana da tam sayı yazın.")
                 return@MainButton
             }
             busy = true
@@ -268,7 +274,7 @@ private fun TargetForm(target: Target, model: DayViewModel, onSaved: () -> Unit)
                 }
             }
         }
-        SecondButton("Vazgeç", !busy) { open = false }
+        SecondButton(tr("Vazgeç"), !busy) { open = false }
     }
 }
 
@@ -288,7 +294,7 @@ private fun HoursPlot(hours: List<HourBand>, target: Target) {
     val low = hours.minBy { it.median }
     Canvas(
         Modifier.padding(top = 12.dp).fillMaxWidth().height(200.dp + 24.dp * scale)
-            .semantics { contentDescription = "Saatlere göre tipik şeker. En yüksek saat ${high.hour}, ${high.median} mg/dL. En düşük saat ${low.hour}, ${low.median} mg/dL." }
+            .semantics { contentDescription = tr("Saatlere göre tipik şeker. En yüksek saat {0}, {1} mg/dL. En düşük saat {2}, {3} mg/dL.", high.hour, high.median, low.hour, low.median) }
             .pointerInput(hours) {
                 detectTapGestures { at ->
                     val left = AxisWidth.toPx() * scale
@@ -328,7 +334,7 @@ private fun HoursPlot(hours: List<HourBand>, target: Target) {
         }
         picked?.let { drawLine(ink, Offset(x(it.hour), start), Offset(x(it.hour), bottom), 1.5.dp.toPx()) }
     }
-    Readout(picked?.let(::hourText) ?: "Çizgi tipik (ortanca) değer; koyu alan sürenin yarısı, açık alan yüzde 80'i. Değer için dokunun.")
+    Readout(picked?.let(::hourText) ?: tr("Çizgi tipik (ortanca) değer; koyu alan sürenin yarısı, açık alan yüzde 80'i. Değer için dokunun."))
 }
 
 /** Her gün bir sütun; ölçülmeyen gün boş kalır, yarıdan az ölçülen gün soluk çizilir. */
@@ -343,7 +349,7 @@ private fun DaysPlot(daily: List<ReportDay>, goal: Int) {
     val measured = daily.mapNotNull { it.inRangePercent }
     Canvas(
         Modifier.padding(top = 12.dp).fillMaxWidth().height(140.dp + 24.dp * scale)
-            .semantics { contentDescription = "Ölçülen ${measured.size} günden ${measured.count { it >= goal }} tanesinde hedefe ulaşıldı." }
+            .semantics { contentDescription = tr("Ölçülen {0} günden {1} tanesinde hedefe ulaşıldı.", measured.size, measured.count { it >= goal }) }
             .pointerInput(daily) {
                 detectTapGestures { at ->
                     val left = AxisWidth.toPx() * scale
@@ -360,7 +366,7 @@ private fun DaysPlot(daily: List<ReportDay>, goal: Int) {
         listOf(0, 50, 100).forEach {
             val at = y(it.toDouble())
             drawLine(grid, Offset(left, at), Offset(size.width, at), 1.dp.toPx())
-            val text = measurer.measure("%$it", label)
+            val text = measurer.measure(tr("%{0}", it), label)
             drawText(text, topLeft = Offset(left - 6.dp.toPx() - text.size.width, at - text.size.height / 2))
         }
         daily.forEachIndexed { i, day ->
@@ -380,7 +386,7 @@ private fun DaysPlot(daily: List<ReportDay>, goal: Int) {
             drawLine(ink, Offset(at, start), Offset(at, bottom), 1.5.dp.toPx())
         }
     }
-    Readout(picked?.let(::dayText) ?: "Kesikli çizgi hedefiniz (%$goal). Soluk sütun yarıdan az ölçülen, boş yer ölçülmeyen gündür. Gün için dokunun.")
+    Readout(picked?.let(::dayText) ?: tr("Kesikli çizgi hedefiniz (%{0}). Soluk sütun yarıdan az ölçülen, boş yer ölçülmeyen gündür. Gün için dokunun.", goal))
 }
 
 @Composable

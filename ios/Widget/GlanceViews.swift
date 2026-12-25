@@ -10,10 +10,10 @@ func short(_ reading: GlucoseReading) -> String {
 
 func spoken(_ glance: Glance) -> String {
     switch glance {
-    case .needsApp: "Bakım Günlüğü'nü açıp kaynağa bağlanın"
-    case .noData: "Şeker verisi yok"
-    case .current(let r): [r.valueText, r.trend?.spoken, "saat \(clock(r))"].compactMap { $0 }.joined(separator: ", ")
-    case .stale(let r): "Güncel değil. Son ölçüm \(r.valueText), saat \(clock(r))"
+    case .needsApp: tr("Bakım Günlüğü'nü açıp kaynağa bağlanın")
+    case .noData: tr("Şeker verisi yok")
+    case .current(let r): [r.valueText, r.trend?.spoken, tr("saat {0}", clock(r))].compactMap { $0 }.joined(separator: ", ")
+    case .stale(let r): tr("Güncel değil. Son ölçüm {0}, saat {1}", r.valueText, clock(r))
     }
 }
 
@@ -57,10 +57,10 @@ struct RectangularGlance: View {
         VStack(alignment: .leading, spacing: 1) {
             switch glance {
             case .needsApp:
-                Text("Bağlantı gerekli").font(.headline)
-                Text("Bakım Günlüğü'nü açın").font(.caption)
+                Text(tr("Bağlantı gerekli")).font(.headline)
+                Text(tr("Bakım Günlüğü'nü açın")).font(.caption)
             case .noData:
-                Text("Veri yok").font(.headline)
+                Text(tr("Veri yok")).font(.headline)
             case .current(let r):
                 HStack(spacing: 6) {
                     // "<40" ve ">400" kısaltılırsa anlamı kaybolur; önce diğer parçalar küçülür.
@@ -69,10 +69,10 @@ struct RectangularGlance: View {
                     // ">400" ve çift okla birlikte sığmaz.
                     if r.mgdl <= 400 { Text("mg/dL").font(.caption) }
                 }
-                Text("Ölçüm \(clock(r))").font(.caption)
+                Text(tr("Ölçüm {0}", clock(r))).font(.caption)
             case .stale(let r):
-                Text("Güncel değil").font(.headline)
-                Text("Son: \(short(r)) mg/dL, \(clock(r))").font(.caption)
+                Text(tr("Güncel değil")).font(.headline)
+                Text(tr("Son: {0} mg/dL, {1}", short(r), clock(r))).font(.caption)
             }
         }
         .lineLimit(1)
@@ -88,10 +88,10 @@ struct InlineGlance: View {
 
     var body: some View {
         switch glance {
-        case .needsApp: Text("Şeker: bağlantı gerekli")
-        case .noData: Text("Şeker: veri yok")
+        case .needsApp: Text(tr("Şeker: bağlantı gerekli"))
+        case .noData: Text(tr("Şeker: veri yok"))
         case .current(let r): Text("\(short(r)) \(r.trend?.arrow ?? "") · \(clock(r))").accessibilityLabel(spoken(glance))
-        case .stale(let r): Text("Şeker güncel değil · \(clock(r))").accessibilityLabel(spoken(glance))
+        case .stale(let r): Text(tr("Şeker güncel değil · {0}", clock(r))).accessibilityLabel(spoken(glance))
         }
     }
 }

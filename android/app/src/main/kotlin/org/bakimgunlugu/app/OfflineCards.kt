@@ -22,6 +22,7 @@ import org.bakimgunlugu.core.formatDateTime
 import org.bakimgunlugu.core.formatFieldDate
 import org.bakimgunlugu.core.formatNumber
 import org.bakimgunlugu.core.planStatus
+import org.bakimgunlugu.core.tr
 
 /** Acil durum kartının internetsiz kopyası. Kişi açarsa şifreli saklanır; süresi dolunca veya bağlantı kalkınca silinir. */
 object OfflineCards {
@@ -66,10 +67,10 @@ object OfflineCards {
 internal fun OfflineCardPage(saved: OfflineCard, now: Instant, modifier: Modifier, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     Column(modifier.verticalScroll(rememberScrollState())) {
-        TopBar("Acil durum kartı", onClose = onClose)
+        TopBar(tr("Acil durum kartı"), onClose = onClose)
         Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 24.dp), gap) {
-            Small("İnternetsiz kopya. Son eşitleme ${formatDateTime(saved.syncedAt)}. Sonraki değişiklikler burada görünmez.", Modifier.padding(horizontal = 8.dp))
-            if (saved.clockWrong(now)) Problem("Telefonun saati yanlış olabilir; planın geçerliliğini kontrol edin.")
+            Small(tr("İnternetsiz kopya. Son eşitleme {0}. Sonraki değişiklikler burada görünmez.", formatDateTime(saved.syncedAt)), Modifier.padding(horizontal = 8.dp))
+            if (saved.clockWrong(now)) Problem(tr("Telefonun saati yanlış olabilir; planın geçerliliğini kontrol edin."))
             Panel { Column(verticalArrangement = gap) { CardContent(saved.card, saved.status(now)) } }
         }
     }
@@ -79,18 +80,18 @@ internal fun OfflineCardPage(saved: OfflineCard, now: Instant, modifier: Modifie
 @Composable
 internal fun ColumnScope.CardContent(view: CardView, status: String) {
     val card = view.card
-    Text("${card?.name ?: "Adı yazılmadı"}, Tip 1 diyabetli.", style = Type.bodyStrong)
-    val plan = "Plan: ${planStatus[status] ?: "Durumu bilinmiyor"}"
+    Text(tr("{0}, Tip 1 diyabetli.", card?.name ?: tr("Adı yazılmadı")), style = Type.bodyStrong)
+    val plan = tr("Plan: {0}", planStatus[status] ?: tr("Durumu bilinmiyor"))
     if (status == "ok") Small(plan) else Problem(plan)
     listOf(
-        "Kilo" to card?.weightKg?.let { "${formatNumber(it)} kg" }, "Cihazlar" to card?.devices, "Glukagon" to card?.glucagon, "Malzeme" to card?.supplies, "Not" to card?.notes,
-        "Planı onaylayan" to card?.approvedBy, "Onay tarihi" to card?.approvedOn?.let(::formatFieldDate), "Geçerlilik sonu" to card?.validUntil?.let(::formatFieldDate),
-        "Son güncelleme" to card?.updatedAt?.let(::formatDateTime),
+        tr("Kilo") to card?.weightKg?.let { "${formatNumber(it)} kg" }, tr("Cihazlar") to card?.devices, tr("Glukagon") to card?.glucagon, tr("Malzeme") to card?.supplies, tr("Not") to card?.notes,
+        tr("Planı onaylayan") to card?.approvedBy, tr("Onay tarihi") to card?.approvedOn?.let(::formatFieldDate), tr("Geçerlilik sonu") to card?.validUntil?.let(::formatFieldDate),
+        tr("Son güncelleme") to card?.updatedAt?.let(::formatDateTime),
     ).forEach { (label, value) -> value?.let { Text("$label: $it") } }
     view.sections.forEach { section ->
         Heading(section.title, style = Type.bodyStrong)
         section.steps.forEachIndexed { index, step -> Text("${index + 1}. $step") }
     }
     card?.contacts?.forEach { Call(it.name + it.role?.let { role -> contactRoles[role] }?.let { role -> " ($role)" }.orEmpty(), it.phone) }
-    Call("Acil çağrı", "112")
+    Call(tr("Acil çağrı"), "112")
 }

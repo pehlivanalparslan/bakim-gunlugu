@@ -12,6 +12,7 @@ struct SettingsSheet: View {
             VStack(alignment: .leading, spacing: 20) {
                 SheetHeader(title: tr("Ayarlar"), closeLabel: tr("Kapat"), close: close)
                 VStack(alignment: .leading, spacing: 16) {
+                    LanguageSetting()
                     VStack(alignment: .leading, spacing: 16) {
                         Text(tr("Erişilebilirlik")).sectionTitle()
                         Text(tr("Yazı boyutu")).type(.bodyStrong)

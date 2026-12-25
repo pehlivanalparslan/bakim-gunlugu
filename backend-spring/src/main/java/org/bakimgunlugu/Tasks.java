@@ -1,5 +1,9 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.tr;
+import static org.bakimgunlugu.Texts.trKey;
+import static org.bakimgunlugu.Texts.trOf;
+
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -43,7 +47,7 @@ class Tasks {
     static final Duration NEAR = Duration.ofMinutes(30);
     private static final Duration SHOW_CLOSED = Duration.ofDays(7);
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("d.MM HH:mm");
-    private static final Map<String, String> OUTCOMES = Map.of("done", "yapıldı", "partial", "kısmen yapıldı", "notDone", "yapılmadı");
+    private static final Map<String, String> OUTCOMES = Map.of("done", trKey("yapıldı"), "partial", trKey("kısmen yapıldı"), "notDone", trKey("yapılmadı"));
 
     private final JdbcClient db;
     private final Seal seal;
@@ -83,13 +87,13 @@ class Tasks {
         var id = uuid.toString();
         shared.change(SHARED, previous -> {
             var allowed = members.withTasks().stream().map(Person::id).toList();
-            if (!allowed.containsAll(input.audience())) throw conflict("Seçtiğiniz kişilerden birinin erişimi bitmiş. Listeyi yenileyin");
+            if (!allowed.containsAll(input.audience())) throw conflict(tr("Seçtiğiniz kişilerden birinin erişimi bitmiş. Listeyi yenileyin"));
             var task = new Task(id, input.kind(), input.title().strip(), blank(input.note()), input.dueAt() == null ? null : CareRules.iso(input.dueAt().toInstant()),
                     input.plannedUnits(), input.audience().stream().distinct().sorted().toList(), new Who(person.id(), person.name()), CareRules.iso(now), List.of());
             var old = find(id);
             if (old.isPresent()) {
                 if (same(old.get(), task)) return null;
-                throw conflict("Bu kimlikle başka bir görev var");
+                throw conflict(tr("Bu kimlikle başka bir görev var"));
             }
             save(task);
             return null;
@@ -130,7 +134,7 @@ class Tasks {
         var repeated = task.steps().stream().filter(s -> s.id().equals(request.toString())).findFirst();
         if (repeated.isPresent()) {
             if (repeated.get().by().id().equals(person.id()) && repeated.get().action().equals(input.action())) return task;
-            throw conflict("Bu istek kimliği başka bir işlemde kullanılmış");
+            throw conflict(tr("Bu istek kimliği başka bir işlemde kullanılmış"));
         }
         if (input.version() != task.version()) throw conflict(changed(task));
         var next = task.with(step(task, person, request, input, now));
@@ -140,8 +144,8 @@ class Tasks {
 
     private static String changed(Task task) {
         var last = task.steps().isEmpty() ? null : task.steps().getLast();
-        return last == null ? "Görev değişmiş. Listeyi yenileyin"
-                : "Bu sırada " + last.by().name() + " işlem yaptı: " + text(last) + ". Hiçbir şey kaydedilmedi; güncel durumu görüp yeniden karar verin";
+        return last == null ? tr("Görev değişmiş. Listeyi yenileyin")
+                : tr("Bu sırada {0} işlem yaptı: {1}. Hiçbir şey kaydedilmedi; güncel durumu görüp yeniden karar verin", last.by().name(), text(last));
     }
 
     private Step step(Task task, Person person, UUID request, ActionInput input, Instant now) {
@@ -150,15 +154,15 @@ class Tasks {
         switch (input.action()) {
             case "take" -> {
                 var holder = task.taken();
-                if (holder != null && !Boolean.TRUE.equals(input.replace())) throw conflict("Görevi " + holder.by().name() + " üstlenmiş. Devralmak için bunu ayrıca onaylayın");
+                if (holder != null && !Boolean.TRUE.equals(input.replace())) throw conflict(tr("Görevi {0} üstlenmiş. Devralmak için bunu ayrıca onaylayın", holder.by().name()));
             }
             case "report" -> {
-                if (task.report() != null) CareInput.require(input.reason() != null && !input.reason().isBlank(), "Düzeltmenin nedeni gerekli");
+                if (task.report() != null) CareInput.require(input.reason() != null && !input.reason().isBlank(), tr("Düzeltmenin nedeni gerekli"));
             }
             case "link" -> {
                 event = input.eventId();
                 var found = candidates(task).stream().anyMatch(c -> c.eventId().equals(input.eventId()));
-                if (!found) throw conflict("Bu kayıt artık eşleştirilemiyor. Listeyi yenileyin");
+                if (!found) throw conflict(tr("Bu kayıt artık eşleştirilemiyor. Listeyi yenileyin"));
             }
             case "record" -> event = record(task, request, input, now);
             default -> { }
@@ -174,13 +178,13 @@ class Tasks {
     /** Kişi bildirilen dozu bilerek günlüğe ekler. Yakında verilmiş bir doz varsa önce onun ayrı bir doz olduğunu onaylamalıdır. */
     private String record(Task task, UUID request, ActionInput input, Instant now) {
         var report = task.report();
-        if (report.units() == null) throw conflict("Bildirimde miktar yok. Önce bildirimi miktarıyla düzeltin");
+        if (report.units() == null) throw conflict(tr("Bildirimde miktar yok. Önce bildirimi miktarıyla düzeltin"));
         if (!candidates(task).isEmpty() && !Boolean.TRUE.equals(input.separate())) {
-            throw conflict("Yakın saatte verilmiş bir doz kaydı var. Aynı dozsa eşleştirin; ayrı dozsa bunu onaylayın");
+            throw conflict(tr("Yakın saatte verilmiş bir doz kaydı var. Aynı dozsa eşleştirin; ayrı dozsa bunu onaylayın"));
         }
         // Pompanın yeni dozu, miktarı kesinleşene kadar aday değildir; o sırada elle eklemek çift doz yazabilir.
         if (pendingNear(report) && !Boolean.TRUE.equals(input.separate())) {
-            throw conflict("Yakın saatte sonucu henüz kesinleşmemiş bir pompa dozu var. Birkaç dakika sonra yeniden bakın; ayrı dozsa bunu onaylayın");
+            throw conflict(tr("Yakın saatte sonucu henüz kesinleşmemiş bir pompa dozu var. Birkaç dakika sonra yeniden bakın; ayrı dozsa bunu onaylayın"));
         }
         // Kimlik istekten gelir: yinelenen istek ikinci doz oluşturmaz.
         diary.saveEntry(request, new EntryInput("insulin", CareRules.instant(report.givenAt()).atOffset(CareRules.TURKEY), null, null, null, report.units()), now);
@@ -188,9 +192,9 @@ class Tasks {
     }
 
     private static String refused(Task task, Person person, String action) {
-        if (task.taken() != null && !task.taken().by().id().equals(person.id()) && action.equals("report")) return "Görevi " + task.taken().by().name() + " üstlenmiş. Önce devralın";
-        if (task.cancelled() != null) return "Görev iptal edilmiş";
-        return "Bu işlem görevin şu anki durumunda veya sizin izinlerinizle yapılamaz";
+        if (task.taken() != null && !task.taken().by().id().equals(person.id()) && action.equals("report")) return tr("Görevi {0} üstlenmiş. Önce devralın", task.taken().by().name());
+        if (task.cancelled() != null) return tr("Görev iptal edilmiş");
+        return tr("Bu işlem görevin şu anki durumunda veya sizin izinlerinizle yapılamaz");
     }
 
     /** Kişinin şu anda yapabileceği işlemler; istemci yalnız bunların düğmesini gösterir. */
@@ -261,10 +265,10 @@ class Tasks {
         var reasons = new ArrayList<String>();
         var tasks = all().stream().filter(t -> t.kind().equals("insulin")).toList();
         if (tasks.stream().anyMatch(t -> t.insulinGiven() && CareRules.instant(t.report().givenAt()).isAfter(from) && linkedEvent(t).isEmpty())) {
-            reasons.add("Bakım görevlerinde verildiği bildirilen, ama günlükte kaydı olmayan insülin var. Önce o bildirimi inceleyin.");
+            reasons.add(tr("Bakım görevlerinde verildiği bildirilen, ama günlükte kaydı olmayan insülin var. Önce o bildirimi inceleyin."));
         }
         if (tasks.stream().anyMatch(t -> t.report() == null && t.taken() != null && CareRules.instant(t.taken().at()).isAfter(from))) {
-            reasons.add("Bir insülin görevi üstlenildi, sonucu henüz bildirilmedi. Doz verilmiş olabilir; önce ilgilenen kişiye sorun.");
+            reasons.add(tr("Bir insülin görevi üstlenildi, sonucu henüz bildirilmedi. Doz verilmiş olabilir; önce ilgilenen kişiye sorun."));
         }
         return reasons;
     }
@@ -288,25 +292,25 @@ class Tasks {
         String status, text;
         if (report != null && report.outcome().equals("notDone")) {
             status = "notDone";
-            text = report.by().name() + " yapılmadığını bildirdi";
+            text = tr("{0} yapılmadığını bildirdi", report.by().name());
         } else if (report != null && !task.insulinGiven()) {
             status = "reported";
-            text = report.by().name() + (report.outcome().equals("partial") ? " kısmen yapıldığını bildirdi" : " yapıldığını bildirdi");
+            text = report.outcome().equals("partial") ? tr("{0} kısmen yapıldığını bildirdi", report.by().name()) : tr("{0} yapıldığını bildirdi", report.by().name());
         } else if (report != null && link.isEmpty()) {
             status = "review";
-            text = (report.outcome().equals("partial") ? "Kısmen uygulandığı" : "Uygulandığı") + " bildirildi, kayıtla teyit edilmedi";
+            text = report.outcome().equals("partial") ? tr("Kısmen uygulandığı bildirildi, kayıtla teyit edilmedi") : tr("Uygulandığı bildirildi, kayıtla teyit edilmedi");
         } else if (report != null) {
             status = link.get().device() ? "confirmed" : "recorded";
-            text = link.get().device() ? "Cihaz kaydıyla teyit edildi" : "Günlükteki elle girilmiş kayıtla eşleşti";
+            text = link.get().device() ? tr("Cihaz kaydıyla teyit edildi") : tr("Günlükteki elle girilmiş kayıtla eşleşti");
         } else if (task.cancelled() != null) {
             status = "cancelled";
-            text = task.cancelled().by().name() + " iptal etti";
+            text = tr("{0} iptal etti", task.cancelled().by().name());
         } else if (holder != null) {
             status = "taken";
-            text = holder.by().name() + " ilgileniyor";
+            text = tr("{0} ilgileniyor", holder.by().name());
         } else {
             status = "waiting";
-            text = "Henüz kimse üstlenmedi";
+            text = tr("Henüz kimse üstlenmedi");
         }
         var stages = stages(task, holder, report, link, insulin);
         var closed = !List.of("waiting", "taken", "review").contains(status) && !stages.getLast().state().equals("review");
@@ -322,35 +326,35 @@ class Tasks {
                 .query((r, n) -> json.readValue(seal.open(row(task.id(), r.getString("person")), r.getBytes("payload")), Line.class)).list().stream()
                 .sorted(Comparator.comparing(Line::at)).map(l -> l.person() + " " + time(l.at())).collect(Collectors.joining(", "));
         var stages = new ArrayList<Stage>();
-        stages.add(new Stage("read", "Okundu", readers.isEmpty() ? "waiting" : "done", readers.isEmpty() ? "Henüz kimse açmadı" : readers));
-        stages.add(new Stage("taken", "Üstlenildi", holder == null ? "waiting" : "done", holder == null ? "Kimse üstlenmedi" : holder.by().name() + " " + time(holder.at())));
-        stages.add(new Stage("reported", "Uygulandığı bildirildi", report == null ? "waiting" : "done", report == null ? "Bildirim yok" : report.by().name() + ": " + reported(report)));
+        stages.add(new Stage("read", tr("Okundu"), readers.isEmpty() ? "waiting" : "done", readers.isEmpty() ? tr("Henüz kimse açmadı") : readers));
+        stages.add(new Stage("taken", tr("Üstlenildi"), holder == null ? "waiting" : "done", holder == null ? tr("Kimse üstlenmedi") : holder.by().name() + " " + time(holder.at())));
+        stages.add(new Stage("reported", tr("Uygulandığı bildirildi"), report == null ? "waiting" : "done", report == null ? tr("Bildirim yok") : report.by().name() + ": " + reported(report)));
         if (!task.kind().equals("insulin")) return stages;
         if (report != null && !task.insulinGiven()) {
-            stages.add(new Stage("confirmed", "Cihaz teyidi", "off", "Gerekmiyor"));
+            stages.add(new Stage("confirmed", tr("Cihaz teyidi"), "off", tr("Gerekmiyor")));
         } else if (link.isPresent()) {
             var c = link.get();
             var amount = insulin ? ": " + units(BigDecimal.valueOf(c.units())) + ", " + time(c.at()) : "";
-            var differs = insulin && report.units() != null && report.units().compareTo(BigDecimal.valueOf(c.units())) != 0 ? ". Bildirilen miktardan farklı; toplama kayıttaki miktar girer" : "";
+            var differs = insulin && report.units() != null && report.units().compareTo(BigDecimal.valueOf(c.units())) != 0 ? tr(". Bildirilen miktardan farklı; toplama kayıttaki miktar girer") : "";
             // Cihaz kaydı elle eklenen dozdan sonra gelebilir; aynı dozsa toplam iki kez sayar.
             var twice = !c.device() && !task.separateConfirmed() && candidates(task).stream().anyMatch(Candidate::device);
-            var source = c.device() ? c.source() : twice ? "Yakın saatte bir cihaz kaydı da var. Aynı dozsa günlükteki elle girilen kaydı silin, yoksa toplam iki kez sayar"
-                    : "Cihaz kaydı yok, günlüğe elle girildi";
-            stages.add(new Stage("confirmed", "Cihaz teyidi", c.device() ? "done" : twice ? "review" : "off", source + amount + differs));
+            var source = c.device() ? c.source() : twice ? tr("Yakın saatte bir cihaz kaydı da var. Aynı dozsa günlükteki elle girilen kaydı silin, yoksa toplam iki kez sayar")
+                    : tr("Cihaz kaydı yok, günlüğe elle girildi");
+            stages.add(new Stage("confirmed", tr("Cihaz teyidi"), c.device() ? "done" : twice ? "review" : "off", source + amount + differs));
         } else {
-            stages.add(new Stage("confirmed", "Cihaz teyidi", report == null ? "waiting" : "review", report == null ? "Teyit yok" : "Teyit yok. Bu miktar insülin toplamına girmedi"));
+            stages.add(new Stage("confirmed", tr("Cihaz teyidi"), report == null ? "waiting" : "review", report == null ? tr("Teyit yok") : tr("Teyit yok. Bu miktar insülin toplamına girmedi")));
         }
         return stages;
     }
 
     private static List<Line> history(Task task) {
         var lines = new ArrayList<Line>();
-        lines.add(new Line(task.createdAt(), task.createdBy().name(), "görevi oluşturdu"));
+        lines.add(new Line(task.createdAt(), task.createdBy().name(), tr("görevi oluşturdu")));
         Step before = null;
         for (var s : task.steps()) {
             var correction = s.action().equals("report") && before != null;
-            lines.add(new Line(s.at(), s.by().name(), (correction ? "bildirimi düzeltti: " + reported(before) + " yerine " + reported(s) : text(s))
-                    + (s.reason() == null ? "" : ". Neden: " + s.reason()) + (s.note() == null ? "" : ". Not: " + s.note())));
+            lines.add(new Line(s.at(), s.by().name(), (correction ? tr("bildirimi düzeltti: {0} yerine {1}", reported(before), reported(s)) : text(s))
+                    + (s.reason() == null ? "" : tr(". Neden: {0}", s.reason())) + (s.note() == null ? "" : tr(". Not: {0}", s.note()))));
             if (s.action().equals("report")) before = s;
         }
         return lines;
@@ -358,23 +362,23 @@ class Tasks {
 
     private static String text(Step s) {
         return switch (s.action()) {
-            case "take" -> "görevi üstlendi";
-            case "release" -> "görevi bıraktı";
-            case "report" -> "bildirdi: " + reported(s);
-            case "cancel" -> "görevi iptal etti";
-            case "link" -> "bildirimi kayıtla eşleştirdi";
-            case "unlink" -> "eşleştirmeyi kaldırdı";
-            case "record" -> "dozu günlüğe elle ekledi";
+            case "take" -> tr("görevi üstlendi");
+            case "release" -> tr("görevi bıraktı");
+            case "report" -> tr("bildirdi: {0}", reported(s));
+            case "cancel" -> tr("görevi iptal etti");
+            case "link" -> tr("bildirimi kayıtla eşleştirdi");
+            case "unlink" -> tr("eşleştirmeyi kaldırdı");
+            case "record" -> tr("dozu günlüğe elle ekledi");
             default -> throw new IllegalStateException(s.action());
         };
     }
 
     private static String reported(Step report) {
-        return OUTCOMES.get(report.outcome()) + (report.units() == null ? "" : ", " + units(report.units())) + (report.outcome().equals("notDone") ? "" : ", " + time(report.givenAt()));
+        return trOf(OUTCOMES.get(report.outcome())) + (report.units() == null ? "" : ", " + units(report.units())) + (report.outcome().equals("notDone") ? "" : ", " + time(report.givenAt()));
     }
 
     private static String units(BigDecimal units) {
-        return units.stripTrailingZeros().toPlainString().replace('.', ',') + " ünite";
+        return tr("{0} ünite", units.stripTrailingZeros().toPlainString().replace('.', ','));
     }
 
     private static String time(String iso) {
@@ -392,7 +396,7 @@ class Tasks {
     }
 
     private Task visible(Person person, UUID id) {
-        return find(id.toString()).filter(t -> t.visibleTo(person)).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Görev yok"));
+        return find(id.toString()).filter(t -> t.visibleTo(person)).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, tr("Görev yok")));
     }
 
     private void save(Task task) {

@@ -18,21 +18,21 @@ struct MealScreen: View {
     var body: some View {
         Page {
             VStack(alignment: .leading, spacing: 20) {
-                SheetHeader(title: "Karbonhidrat tahmini", closeLabel: "Forma dön") { model.closeMeal() }
+                SheetHeader(title: tr("Karbonhidrat tahmini"), closeLabel: tr("Forma dön")) { model.closeMeal() }
                 VStack(alignment: .leading, spacing: 16) {
                     if meal.table.photo != .none { photo }
                     if meal.test {
                         Notice {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("Test verisi.").fontWeight(.semibold)
-                                Text("Fotoğraf sonucu uydurmadır, fotoğrafınıza bakılmadı. Bu sayıyla insülin yapmayın.")
+                                Text(tr("Test verisi.")).fontWeight(.semibold)
+                                Text(tr("Fotoğraf sonucu uydurmadır, fotoğrafınıza bakılmadı. Bu sayıyla insülin yapmayın."))
                             }
                         }
                     }
                     ForEach(Array(meal.picks.enumerated()), id: \.offset) { index, pick in card(pick, index) }
                     search
                     if !meal.picks.isEmpty {
-                        note("Yağ, sos ve tarif farkı fotoğrafta görünmez. Mutfak terazisiyle tartmak aralığı en çok daraltan adımdır. Buradan insülin dozu hesaplanmaz.")
+                        note(tr("Yağ, sos ve tarif farkı fotoğrafta görünmez. Mutfak terazisiyle tartmak aralığı en çok daraltan adımdır. Buradan insülin dozu hesaplanmaz."))
                     }
                 }
                 .padding(.horizontal, 20)
@@ -42,7 +42,7 @@ struct MealScreen: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
                 if let total = meal.total {
-                    Text("≈ \(total.amount) g, \(total.range) g arası olabilir")
+                    Text(tr("≈ {0} g, {1} g arası olabilir", total.amount, total.range))
                         .type(.section)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 20)
@@ -50,7 +50,7 @@ struct MealScreen: View {
                         .frame(maxWidth: .infinity)
                         .background(Palette.background)
                 }
-                SubmitBar(title: "Tahmini forma yaz", message: model.message, enabled: meal.total != nil) {
+                SubmitBar(title: tr("Tahmini forma yaz"), message: model.message, enabled: meal.total != nil) {
                     focus = nil
                     model.useMeal()
                 }
@@ -93,18 +93,17 @@ struct MealScreen: View {
     private var photo: some View {
         // Simülatörde ve bazı iPad'lerde kamera yoktur.
         if UIImagePickerController.isSourceTypeAvailable(.camera) {
-            Button(model.busy ? "Fotoğraf inceleniyor…" : "Fotoğraf çek") {
+            Button(model.busy ? tr("Fotoğraf inceleniyor…") : tr("Fotoğraf çek")) {
                 focus = nil
                 camera = true
             }
             .buttonStyle(PrimaryButtonStyle())
         }
-        PhotosPicker(selection: $gallery, matching: .images) { Text("Galeriden seç") }
+        PhotosPicker(selection: $gallery, matching: .images) { Text(tr("Galeriden seç")) }
             .buttonStyle(SecondaryButtonStyle())
-        note((meal.table.photo == .test
-              ? "Fotoğraf tanıma servisi henüz bağlı değil; fotoğrafa bakılmaz, uydurma test sonucu gelir."
-              : "Fotoğraf incelenmek için Anthropic'in Claude servisine gönderilir; günlükte saklanmaz.")
-             + " Tabağın tamamını, yanında çatal veya kaşıkla çekin.")
+        note(tr("{0} Tabağın tamamını, yanında çatal veya kaşıkla çekin.", (meal.table.photo == .test
+              ? tr("Fotoğraf tanıma servisi henüz bağlı değil; fotoğrafa bakılmaz, uydurma test sonucu gelir.")
+              : tr("Fotoğraf incelenmek için Anthropic'in Claude servisine gönderilir; günlükte saklanmaz."))))
         if let image = meal.photo.flatMap(UIImage.init(data:)) {
             Color.clear
                 .frame(height: 220)
@@ -112,7 +111,7 @@ struct MealScreen: View {
                 .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .overlay { if model.busy { ProgressView().controlSize(.large) } }
                 .accessibilityElement()
-                .accessibilityLabel("Seçilen öğün fotoğrafı")
+                .accessibilityLabel(tr("Seçilen öğün fotoğrafı"))
         }
     }
 
@@ -123,18 +122,18 @@ struct MealScreen: View {
             HStack(spacing: 12) {
                 Text(pick.name).sectionTitle()
                 Spacer(minLength: 0)
-                SquareButton(symbol: "xmark", label: "\(pick.name): çıkar") {
+                SquareButton(symbol: "xmark", label: tr("{0}: çıkar", pick.name)) {
                     focus = nil
                     var next = meal.picks
                     next.remove(at: index)
                     model.change(picks: next)
                 }
             }
-            InputField(label: "Miktar", focused: focus == .amount(index)) {
-                TextField("Miktar", text: Binding { pick.amount } set: { text in change(index) { $0.amount = text } }, prompt: Text(verbatim: ""))
+            InputField(label: tr("Miktar"), focused: focus == .amount(index)) {
+                TextField(tr("Miktar"), text: Binding { pick.amount } set: { text in change(index) { $0.amount = text } }, prompt: Text(verbatim: ""))
                     .keyboardType(.decimalPad)
                     .focused($focus, equals: .amount(index))
-                    .accessibilityLabel("\(pick.name): miktar")
+                    .accessibilityLabel(tr("{0}: miktar", pick.name))
             }
             Menu {
                 ForEach(pick.units, id: \.self) { unit in
@@ -153,8 +152,8 @@ struct MealScreen: View {
                 .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.textMuted) }
                 .contentShape(Rectangle())
             }
-            .accessibilityLabel("\(pick.name): birim, \(pick.unit.label)")
-            note(pick.estimate(meal.table).map { "\($0.amount) g karbonhidrat (\($0.range) g)" } ?? "Miktarı sayı olarak yazın.")
+            .accessibilityLabel(tr("{0}: birim, {1}", pick.name, pick.unit.label))
+            note(pick.estimate(meal.table).map { tr("{0} g karbonhidrat ({1} g)", $0.amount, $0.range) } ?? tr("Miktarı sayı olarak yazın."))
         }
         .card()
     }
@@ -169,9 +168,9 @@ struct MealScreen: View {
 
     @ViewBuilder
     private var search: some View {
-        InputField(label: "Listeden yiyecek ekle", focused: focus == .search) {
-            TextField("Listeden yiyecek ekle", text: $query, prompt: Text("Örneğin pilav"))
-                .accessibilityLabel("Listeden yiyecek ekle")
+        InputField(label: tr("Listeden yiyecek ekle"), focused: focus == .search) {
+            TextField(tr("Listeden yiyecek ekle"), text: $query, prompt: Text(tr("Örneğin pilav")))
+                .accessibilityLabel(tr("Listeden yiyecek ekle"))
                 .autocorrectionDisabled()
                 .submitLabel(.done)
                 .focused($focus, equals: .search)
@@ -179,7 +178,7 @@ struct MealScreen: View {
         if !query.trimmingCharacters(in: .whitespaces).isEmpty {
             let found = meal.table.search(query)
             if found.isEmpty {
-                note("Listede yok. Karbonhidratı paketinden veya bir besin tablosundan forma yazabilirsiniz.")
+                note(tr("Listede yok. Karbonhidratı paketinden veya bir besin tablosundan forma yazabilirsiniz."))
             } else {
                 VStack(spacing: 0) {
                     ForEach(found, id: \.id) { food in
@@ -200,7 +199,7 @@ struct MealScreen: View {
                             .rowLine()
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("\(food.name): ekle")
+                        .accessibilityLabel(tr("{0}: ekle", food.name))
                     }
                 }
                 .rowCard()

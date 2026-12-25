@@ -24,6 +24,7 @@ import org.bakimgunlugu.core.NewFile
 import org.bakimgunlugu.core.Series
 import org.bakimgunlugu.core.StoredFile
 import org.bakimgunlugu.core.importable
+import org.bakimgunlugu.core.tr
 
 /** Açılmış belge dosyası; yalnız bellekte durur. */
 class OpenedFile(val type: String, val bytes: ByteArray)
@@ -153,24 +154,24 @@ class HealthViewModel(val day: DayViewModel, private val io: CoroutineDispatcher
                 day.request { it.saveFile(first.id, file.id, file.type, file.bytes) }
                 openDocument = checkNotNull(openDocument).uploaded(file)
             }
-            done("Belge kaydedildi.")
+            done(tr("Belge kaydedildi."))
         }
         measure?.let { form ->
             val kind = checkNotNull(view).measureTypes.first { it.code == form.type }
             val input = form.toInput(kind)
             day.request { it.saveMeasure(form.id, input) }
-            done("${input.name ?: kind.name} kaydedildi.")
+            done(tr("{0} kaydedildi.", input.name ?: kind.name))
         }
     }
 
     fun delete() = submit {
         document?.let { form ->
             day.request { it.deleteDocument(form.id) }
-            done("Belge ve dosyaları silindi.")
+            done(tr("Belge ve dosyaları silindi."))
         }
         measure?.let { form ->
             day.request { it.deleteMeasure(form.id) }
-            done("Kayıt silindi.")
+            done(tr("Kayıt silindi."))
         }
     }
 
@@ -190,16 +191,16 @@ class HealthViewModel(val day: DayViewModel, private val io: CoroutineDispatcher
         notice = null
         val view = view ?: return@submit
         val found = importable(withContext(io) { read() }, view)
-        if (found.isEmpty()) throw InvalidEntry("Son 30 günde aktarılacak veri bulunamadı.")
+        if (found.isEmpty()) throw InvalidEntry(tr("Son 30 günde aktarılacak veri bulunamadı."))
         day.request { it.importHealth(HealthImport(source, found)) }
-        done("$source: ${found.size} günlük değer aktarıldı.")
+        done(tr("{0}: {1} günlük değer aktarıldı.", source, found.size))
     }
 
     fun refuse(text: String) { message = text }
 
     fun deleteImported(source: String) = submit {
         day.request { it.deleteImported(source) }
-        done("Aktarılan veriler silindi.")
+        done(tr("Aktarılan veriler silindi."))
     }
 
     private fun done(text: String) {

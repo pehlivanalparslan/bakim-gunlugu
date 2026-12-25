@@ -1,7 +1,7 @@
 import Foundation
 
-private let months = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
-private let weekdays = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"]
+private var months: [String] { [tr("Ocak"), tr("Şubat"), tr("Mart"), tr("Nisan"), tr("Mayıs"), tr("Haziran"), tr("Temmuz"), tr("Ağustos"), tr("Eylül"), tr("Ekim"), tr("Kasım"), tr("Aralık")] }
+private var weekdays: [String] { [tr("Pazar"), tr("Pazartesi"), tr("Salı"), tr("Çarşamba"), tr("Perşembe"), tr("Cuma"), tr("Cumartesi")] }
 private let turkeyOffset: TimeInterval = 3 * 3600
 
 private var utc: Calendar {
@@ -50,8 +50,8 @@ public func formatDay(_ day: String) -> String {
 
 /// Gün başlığı: yakın günler adıyla, diğerleri haftanın günüyle.
 public func dayTitle(_ day: String, today: String) -> String {
-    if day == today { return "Bugün" }
-    if day == addDays(today, -1) { return "Dün" }
+    if day == today { return tr("Bugün") }
+    if day == addDays(today, -1) { return tr("Dün") }
     return weekdays[utc.component(.weekday, from: dayDate(day)) - 1]
 }
 
@@ -69,40 +69,47 @@ public func dayFraction(_ iso: String) -> Double {
 }
 
 public func formatAge(_ minutes: Int) -> String {
-    minutes < 60 ? "\(minutes) dakika önce" : "\(minutes / 60) saat \(minutes % 60) dakika önce"
+    minutes < 60 ? tr("{0} dakika önce", minutes) : tr("{0} saat {1} dakika önce", minutes / 60, minutes % 60)
 }
 
 /// "22 dakikadır", "1 saat 5 dakikadır".
-public func formatDuration(_ minutes: Int) -> String { formatAge(minutes).replacingOccurrences(of: " önce", with: "dır") }
+public func formatDuration(_ minutes: Int) -> String { 
+    minutes < 60 ? tr("{0} dakikadır", minutes) : tr("{0} saat {1} dakikadır", minutes / 60, minutes % 60)
+ }
 
 public func formatNumber(_ n: Double) -> String {
     let rounded = (n * 1000).rounded() / 1000
     let text = rounded == rounded.rounded() ? String(Int(rounded)) : String(rounded)
-    return text.replacingOccurrences(of: ".", with: ",")
+    return text.replacingOccurrences(of: ".", with: Language.decimal)
 }
 
-public func formatUnits(_ n: Double?) -> String { n.map { "\(formatNumber($0)) ünite" } ?? "bilinmiyor" }
+public func formatUnits(_ n: Double?) -> String { n.map { tr("{0} ünite", formatNumber($0)) } ?? tr("bilinmiyor") }
 
-private let statuses = [
-    "recommended": "Önerildi, uygulanmadı", "started": "Başlatıldı, teyit bekliyor", "completed": "Tamamlandı",
-    "partial": "Kısmen uygulandı", "cancelled": "İptal edildi",
-]
-private let deliveries = ["bolus": "Pompa bolusu", "microbolus": "Otomatik mikrobolus", "basal": "Bazal"]
-private let verifications = [
-    "verified": "Doğrulandı", "unverified": "Doğrulanmadı", "conflict": "Çelişkili: kaynaklar farklı bilgi veriyor",
-]
+private var statuses: [String: String] {
+    [
+        "recommended": tr("Önerildi, uygulanmadı"), "started": tr("Başlatıldı, teyit bekliyor"), "completed": tr("Tamamlandı"),
+        "partial": tr("Kısmen uygulandı"), "cancelled": tr("İptal edildi"),
+    ]
+
+}
+private var deliveries: [String: String] { ["bolus": tr("Pompa bolusu"), "microbolus": tr("Otomatik mikrobolus"), "basal": tr("Bazal")] }
+private var verifications: [String: String] {
+    [
+        "verified": tr("Doğrulandı"), "unverified": tr("Doğrulanmadı"), "conflict": tr("Çelişkili: kaynaklar farklı bilgi veriyor"),
+    ]
+}
 
 public func gapText(_ gap: Gap) -> String {
     switch gap.code {
-    case "PENDING": "\(gap.count ?? 0) uygulama teyit bekliyor"
-    case "UNKNOWN_AMOUNT": "\(gap.count ?? 0) kayıtta verilen miktar bilinmiyor"
-    case "CONFLICT": "\(gap.count ?? 0) kayıtta kaynaklar çelişiyor"
-    case "POSSIBLE_DUPLICATE": "\(gap.count ?? 0) kayıt başka bir kaydın kopyası olabilir"
-    case "CANCELLED_AMOUNT": "\(gap.count ?? 0) iptal kaydında bildirilen miktar toplama katılmadı"
-    case "BASAL_UNFINISHED": "\(gap.count ?? 0) bazal dilimi henüz bitmedi, miktarı sayılmadı"
-    case "BASAL_UNSPLIT": "\(gap.count ?? 0) kısmi bazal dilimi günlere bölünemedi, sayılmadı"
-    case "BASAL_HOLE": "Bazal verisinde boşluk var"
-    default: "Bilinmeyen eksik: \(gap.code)"
+    case "PENDING": tr("{0} uygulama teyit bekliyor", gap.count ?? 0)
+    case "UNKNOWN_AMOUNT": tr("{0} kayıtta verilen miktar bilinmiyor", gap.count ?? 0)
+    case "CONFLICT": tr("{0} kayıtta kaynaklar çelişiyor", gap.count ?? 0)
+    case "POSSIBLE_DUPLICATE": tr("{0} kayıt başka bir kaydın kopyası olabilir", gap.count ?? 0)
+    case "CANCELLED_AMOUNT": tr("{0} iptal kaydında bildirilen miktar toplama katılmadı", gap.count ?? 0)
+    case "BASAL_UNFINISHED": tr("{0} bazal dilimi henüz bitmedi, miktarı sayılmadı", gap.count ?? 0)
+    case "BASAL_UNSPLIT": tr("{0} kısmi bazal dilimi günlere bölünemedi, sayılmadı", gap.count ?? 0)
+    case "BASAL_HOLE": tr("Bazal verisinde boşluk var")
+    default: tr("Bilinmeyen eksik: {0}", gap.code)
     }
 }
 
@@ -116,8 +123,8 @@ public struct Row: Sendable {
 }
 
 private func insulinTitle(_ e: CareEvent) -> String {
-    if e.status == "recommended" { return "Bolus önerisi" }
-    if e.delivery == "bolus" && e.source.kind == "manual" { return "Elle girilen bolus" }
+    if e.status == "recommended" { return tr("Bolus önerisi") }
+    if e.delivery == "bolus" && e.source.kind == "manual" { return tr("Elle girilen bolus") }
     return deliveries[e.delivery ?? ""] ?? ""
 }
 
@@ -125,77 +132,75 @@ private func describe(_ e: CareEvent) -> Row {
     let time = e.carriedOver == true ? formatDateTime(e.effectiveAt) : formatTime(e.effectiveAt)
     switch e.type {
     case "meal":
-        return Row(time: time, title: "Öğün: \(e.name ?? "")",
-                   value: e.consumedCarbsG.map { "\(formatNumber($0)) g karbonhidrat" } ?? "Karbonhidrat bilinmiyor",
+        return Row(time: time, title: tr("Öğün: {0}", e.name ?? ""),
+                   value: e.consumedCarbsG.map { tr("{0} g karbonhidrat", formatNumber($0)) } ?? tr("Karbonhidrat bilinmiyor"),
                    status: nil, source: e.source.name)
     case "sensor", "fingerstick":
-        return Row(time: time, title: e.type == "sensor" ? "Sensör ölçümü" : "Parmak ucu ölçümü",
-                   value: "\(e.value.map(String.init) ?? "bilinmiyor") mg/dL", status: nil, source: e.source.name)
+        return Row(time: time, title: e.type == "sensor" ? tr("Sensör ölçümü") : tr("Parmak ucu ölçümü"),
+                   value: "\(e.value.map(String.init) ?? tr("bilinmiyor")) mg/dL", status: nil, source: e.source.name)
     default:
-        let status = e.verification == "conflict" ? "Çelişkili kayıt"
-            : e.possibleDuplicateOf != nil ? "Olası kopya"
-            : (statuses[e.status ?? ""] ?? "") + (e.separateFrom != nil ? " · Ayrı doz olarak onaylandı" : "")
+        let status = e.verification == "conflict" ? tr("Çelişkili kayıt")
+            : e.possibleDuplicateOf != nil ? tr("Olası kopya")
+            : (statuses[e.status ?? ""] ?? "") + (e.separateFrom != nil ? tr(" · Ayrı doz olarak onaylandı") : "")
         var value: String
         if let counted = e.countedUnits {
-            value = "\(formatUnits(counted)) \(e.splitEstimate == true ? "bu güne düşen tahmini pay" : "verildi")"
+            value = e.splitEstimate == true ? tr("{0} bu güne düşen tahmini pay", formatUnits(counted)) : tr("{0} verildi", formatUnits(counted))
         }
-        else if e.verification == "conflict" { value = "Verilen miktar belirsiz" }
-        else if e.possibleDuplicateOf != nil { value = "\(formatUnits(e.deliveredUnits)) bildirildi" }
-        else if e.status == "recommended" { value = "\(formatUnits(e.requestedUnits)) öneri" }
-        else if e.status == "started" { value = "\(formatUnits(e.requestedUnits)) istendi" }
-        else if e.status == "cancelled", (e.deliveredUnits ?? 0) > 0 { value = "\(formatUnits(e.deliveredUnits)) bildirildi" }
-        else if e.status == "cancelled" { value = "\(formatUnits(e.requestedUnits)) istenmişti" }
-        else { value = "Verilen miktar bilinmiyor" }
-        if e.delivery == "basal", let rate = e.rateUnitsPerHour { value += " · hız \(formatNumber(rate)) ünite/saat" }
+        else if e.verification == "conflict" { value = tr("Verilen miktar belirsiz") }
+        else if e.possibleDuplicateOf != nil { value = tr("{0} bildirildi", formatUnits(e.deliveredUnits)) }
+        else if e.status == "recommended" { value = tr("{0} öneri", formatUnits(e.requestedUnits)) }
+        else if e.status == "started" { value = tr("{0} istendi", formatUnits(e.requestedUnits)) }
+        else if e.status == "cancelled", (e.deliveredUnits ?? 0) > 0 { value = tr("{0} bildirildi", formatUnits(e.deliveredUnits)) }
+        else if e.status == "cancelled" { value = tr("{0} istenmişti", formatUnits(e.requestedUnits)) }
+        else { value = tr("Verilen miktar bilinmiyor") }
+        if e.delivery == "basal", let rate = e.rateUnitsPerHour { value += tr(" · hız {0} ünite/saat", formatNumber(rate)) }
         return Row(time: time, title: insulinTitle(e),
-                   value: value, status: e.countedUnits == nil ? "\(status). Toplama katılmadı" : status, source: e.source.name)
+                   value: value, status: e.countedUnits == nil ? tr("{0}. Toplama katılmadı", status) : status, source: e.source.name)
     }
 }
 
 /// Kaydetme sonrası gösterilen cümle; kaydın sunucuda durduğu gibi.
 public func savedText(_ e: CareEvent) -> String {
     let row = describe(e)
-    return "Kaydedildi: \(formatDateTime(e.effectiveAt)), \(row.title), \(row.value)."
-        + (e.possibleDuplicateOf != nil
-            ? " Başka bir dozun kopyası olabileceği için toplama katılmadı. Ayrı bir dozsa listeden kaydı açıp onaylayın." : "")
+    return tr("Kaydedildi: {0}, {1}, {2}.{3}", formatDateTime(e.effectiveAt), row.title, row.value, (e.possibleDuplicateOf != nil
+            ? tr(" Başka bir dozun kopyası olabileceği için toplama katılmadı. Ayrı bir dozsa listeden kaydı açıp onaylayın.") : ""))
 }
 
 public func detailFields(_ e: CareEvent) -> [(label: String, value: String)] {
-    let timeLabel = e.type == "insulin" ? "Uygulama zamanı" : e.type == "meal" ? "Tüketim zamanı" : "Ölçüm zamanı"
+    let timeLabel = e.type == "insulin" ? tr("Uygulama zamanı") : e.type == "meal" ? tr("Tüketim zamanı") : tr("Ölçüm zamanı")
     var fields: [(String, String)] = [
         (timeLabel, formatDateTime(e.effectiveAt)),
-        ("Sisteme ulaştı", formatDateTime(e.receivedAt)),
-        ("Kaynak", e.source.name),
-        ("Kaynak olay kimliği", e.sourceEventId),
-        ("Doğrulama", verifications[e.verification] ?? e.verification),
+        (tr("Sisteme ulaştı"), formatDateTime(e.receivedAt)),
+        (tr("Kaynak"), e.source.name),
+        (tr("Kaynak olay kimliği"), e.sourceEventId),
+        (tr("Doğrulama"), verifications[e.verification] ?? e.verification),
     ]
     switch e.type {
     case "meal":
-        fields.append(("Tüketilen karbonhidrat", e.consumedCarbsG.map { "\(formatNumber($0)) g" } ?? "bilinmiyor"))
+        fields.append((tr("Tüketilen karbonhidrat"), e.consumedCarbsG.map { "\(formatNumber($0)) g" } ?? tr("bilinmiyor")))
     case "insulin":
         fields += [
-            ("Durum", statuses[e.status ?? ""] ?? ""),
-            ("İstenen veya önerilen", formatUnits(e.requestedUnits)),
-            ("Verildiği bildirilen", formatUnits(e.deliveredUnits)),
-            ("Teslim toplamına katılan", e.countedUnits.map {
-                formatUnits($0) + (e.splitEstimate == true ? " (süreye göre tahmin)" : "")
-            } ?? "katılmadı"),
-            ("Birim", "ünite (U)"),
+            (tr("Durum"), statuses[e.status ?? ""] ?? ""),
+            (tr("İstenen veya önerilen"), formatUnits(e.requestedUnits)),
+            (tr("Verildiği bildirilen"), formatUnits(e.deliveredUnits)),
+            (tr("Teslim toplamına katılan"), e.countedUnits.map {
+                formatUnits($0) + (e.splitEstimate == true ? tr(" (süreye göre tahmin)") : "")
+            } ?? tr("katılmadı")),
+            (tr("Birim"), tr("ünite (U)")),
         ]
         if e.delivery == "basal" {
-            fields.append(("Bazal hız", e.rateUnitsPerHour.map { "\(formatNumber($0)) ünite/saat" } ?? "bilinmiyor"))
-            fields.append(("Dilim bitişi", e.endsAt.map(formatDateTime) ?? "bilinmiyor"))
+            fields.append((tr("Bazal hız"), e.rateUnitsPerHour.map { tr("{0} ünite/saat", formatNumber($0)) } ?? tr("bilinmiyor")))
+            fields.append((tr("Dilim bitişi"), e.endsAt.map(formatDateTime) ?? tr("bilinmiyor")))
         }
-        if let other = e.possibleDuplicateOf { fields.append(("Olası kopyası olduğu kayıt", other)) }
-        if let other = e.separateFrom { fields.append(("Ayrı doz olarak onaylandığı kayıt", other)) }
+        if let other = e.possibleDuplicateOf { fields.append((tr("Olası kopyası olduğu kayıt"), other)) }
+        if let other = e.separateFrom { fields.append((tr("Ayrı doz olarak onaylandığı kayıt"), other)) }
         for other in e.mergedFrom ?? [] {
-            let status = (statuses[other.status] ?? "").lowercased(with: Locale(identifier: "tr"))
-            fields.append(("Eşleşen kopya", "\(other.source.name) (\(other.sourceEventId)), \(status), "
-                + "verilen: \(formatUnits(other.deliveredUnits)), ulaştı: \(formatDateTime(other.receivedAt))"))
+            let status = (statuses[other.status] ?? "").lowercased(with: Language.locale)
+            fields.append((tr("Eşleşen kopya"), tr("{0} ({1}), {2}, verilen: {3}, ulaştı: {4}", other.source.name, other.sourceEventId, status, formatUnits(other.deliveredUnits), formatDateTime(other.receivedAt))))
         }
     default:
-        fields.append(("Değer", e.value.map(String.init) ?? "bilinmiyor"))
-        fields.append(("Birim", e.unit ?? "mg/dL"))
+        fields.append((tr("Değer"), e.value.map(String.init) ?? tr("bilinmiyor")))
+        fields.append((tr("Birim"), e.unit ?? "mg/dL"))
     }
     return fields.map { (label: $0.0, value: $0.1) }
 }
@@ -214,20 +219,28 @@ public func separateChoice(_ e: CareEvent, in events: [CareEvent]) -> SeparateCh
     guard let otherId = e.possibleDuplicateOf ?? e.separateFrom else { return nil }
     let name = events.first { $0.id == otherId }.map {
         "\(formatDateTime($0.effectiveAt)), \(insulinTitle($0)), \(formatUnits($0.deliveredUnits)), \($0.source.name)"
-    } ?? "\(otherId) (bu günün listesinde değil)"
+    } ?? tr("{0} (bu günün listesinde değil)", otherId)
     let units = formatUnits(e.deliveredUnits)
     return separate
         ? SeparateChoice(otherId: otherId, separate: true,
-                         text: "Şu kaydın kopyası olabilir: \(name). Yalnız iki doz da gerçekten verildiyse onaylayın. "
-                             + "Onaylarsanız \(units) toplama eklenir.",
-                         button: "Ayrı doz olarak onayla")
+                         text: tr("Şu kaydın kopyası olabilir: {0}. Yalnız iki doz da gerçekten verildiyse onaylayın. Onaylarsanız {1} toplama eklenir.", name, units),
+                         button: tr("Ayrı doz olarak onayla"))
         : SeparateChoice(otherId: otherId, separate: false,
-                         text: "Şu kayıttan ayrı doz olarak onaylandı: \(name). Onayı geri alırsanız \(units) toplamdan çıkar.",
-                         button: "Onayı geri al")
+                         text: tr("Şu kayıttan ayrı doz olarak onaylandı: {0}. Onayı geri alırsanız {1} toplamdan çıkar.", name, units),
+                         button: tr("Onayı geri al"))
 }
 
 public enum Filter: String, CaseIterable, Sendable {
-    case all = "Tümü", glucose = "Şeker", meal = "Öğün", insulin = "İnsülin"
+    case all, glucose, meal, insulin
+
+    public var label: String {
+        switch self {
+        case .all: tr("Tümü")
+        case .glucose: tr("Şeker")
+        case .meal: tr("Öğün")
+        case .insulin: tr("İnsülin")
+        }
+    }
 
     /// Paylaşılmayan türün süzgeci gösterilmez.
     public func shown(in view: DayView) -> Bool {
@@ -254,7 +267,7 @@ public struct Item: Identifiable, Sendable {
         let first = events[0]
         guard first.type == "sensor" else { return describe(first) }
         let values = events.compactMap(\.value)
-        return Row(time: "\(formatTime(first.effectiveAt).prefix(2)):00", title: "Sensör · \(values.count) ölçüm",
+        return Row(time: "\(formatTime(first.effectiveAt).prefix(2)):00", title: tr("Sensör · {0} ölçüm", values.count),
                    value: "\(values.min() ?? 0)–\(values.max() ?? 0) mg/dL", status: nil, source: first.source.name)
     }
 }
@@ -294,13 +307,13 @@ public struct FoldedItems: Sendable {
     public var sensorCount: Int { sensor.reduce(0) { $0 + $1.events.count } }
     public var sensorRange: String {
         let values = sensor.flatMap(\.events).compactMap(\.value)
-        guard let low = values.min(), let high = values.max() else { return "bilinmiyor" }
+        guard let low = values.min(), let high = values.max() else { return tr("bilinmiyor") }
         return "\(low)–\(high)"
     }
 
     public var basalNote: String {
         let unknown = basal.filter { $0.events[0].countedUnits == nil }.count
-        return "\(basal.count) dilim" + (unknown > 0 ? ", \(unknown) dilim toplama katılmadı" : "")
+        return tr("{0} dilim", basal.count) + (unknown > 0 ? tr(", {0} dilim toplama katılmadı", unknown) : "")
     }
 }
 
@@ -321,25 +334,25 @@ public func shortRow(_ e: CareEvent) -> ShortRow {
     let time = e.carriedOver == true ? formatDateTime(e.effectiveAt) : formatTime(e.effectiveAt)
     switch e.type {
     case "meal":
-        return ShortRow(title: e.name ?? "Öğün", value: mealAmount(e),
-                        notes: ["\(time) · Öğün"] + (e.consumedCarbsG == nil ? ["Karbonhidrat bilinmiyor"] : []), counted: true)
+        return ShortRow(title: e.name ?? tr("Öğün"), value: mealAmount(e),
+                        notes: [tr("{0} · Öğün", time)] + (e.consumedCarbsG == nil ? [tr("Karbonhidrat bilinmiyor")] : []), counted: true)
     case "sensor", "fingerstick":
-        return ShortRow(title: e.type == "sensor" ? "Sensör" : "Parmak ucu", value: e.value.map(String.init) ?? "?",
+        return ShortRow(title: e.type == "sensor" ? tr("Sensör") : tr("Parmak ucu"), value: e.value.map(String.init) ?? "?",
                         notes: ["\(time) · mg/dL"], counted: true)
     default:
-        let state = e.verification == "conflict" ? "Çelişkili kayıt"
-            : e.possibleDuplicateOf != nil ? "Olası kopya"
-            : e.status == "completed" ? "Verildi" : e.status == "started" ? "Teyit bekliyor" : statuses[e.status ?? ""] ?? ""
+        let state = e.verification == "conflict" ? tr("Çelişkili kayıt")
+            : e.possibleDuplicateOf != nil ? tr("Olası kopya")
+            : e.status == "completed" ? tr("Verildi") : e.status == "started" ? tr("Teyit bekliyor") : statuses[e.status ?? ""] ?? ""
         // Uygulanmış sayılan kayıtta istenen miktar, verilen miktar gibi gösterilmez.
         let asked = ["recommended", "started", "cancelled"].contains(e.status) ? e.requestedUnits : nil
         let units = e.countedUnits ?? (e.verification == "conflict" ? nil : e.deliveredUnits ?? asked)
         var notes = ["\(time) · \(state)"]
-        if e.separateFrom != nil { notes.append("Ayrı doz olarak onaylandı") }
-        if e.splitEstimate == true { notes.append("Bu güne düşen tahmini pay") }
-        if let requested = e.requestedUnits, requested != units { notes.append("\(formatUnits(requested)) istendi") }
-        if e.delivery == "basal", let rate = e.rateUnitsPerHour { notes.append("Hız \(formatNumber(rate)) ünite/saat") }
-        if e.countedUnits == nil { notes.append("Toplama katılmadı") }
-        return ShortRow(title: insulinTitle(e), value: units.map { formatUnits($0) } ?? "? ünite",
+        if e.separateFrom != nil { notes.append(tr("Ayrı doz olarak onaylandı")) }
+        if e.splitEstimate == true { notes.append(tr("Bu güne düşen tahmini pay")) }
+        if let requested = e.requestedUnits, requested != units { notes.append(tr("{0} istendi", formatUnits(requested))) }
+        if e.delivery == "basal", let rate = e.rateUnitsPerHour { notes.append(tr("Hız {0} ünite/saat", formatNumber(rate))) }
+        if e.countedUnits == nil { notes.append(tr("Toplama katılmadı")) }
+        return ShortRow(title: insulinTitle(e), value: units.map { formatUnits($0) } ?? tr("? ünite"),
                         notes: notes, counted: e.countedUnits != nil)
     }
 }
@@ -362,6 +375,6 @@ public struct DosePair: Sendable {
         let pair = [e, other].sorted { date($0.effectiveAt) < date($1.effectiveAt) }
         (first, second) = (pair[0], pair[1])
         let minutes = ageMinutes(first.effectiveAt, now: second.effectiveAt)
-        distance = (minutes == 0 ? "Aynı dakikada" : "\(minutes) dakika arayla") + ", " + formatDateTime(first.effectiveAt).dropLast(6)
+        distance = (minutes == 0 ? tr("Aynı dakikada") : tr("{0} dakika arayla", minutes)) + ", " + formatDateTime(first.effectiveAt).dropLast(6)
     }
 }

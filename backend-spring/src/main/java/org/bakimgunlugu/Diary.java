@@ -1,5 +1,7 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.tr;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -90,7 +92,7 @@ class Diary {
             if (confirmed.stream().anyMatch(c -> c.covers(dose, other))) return;
             // Ekran eskiyse kullanıcının gördüğünden başka bir çift onaylanmasın.
             if (!otherId.equals(dose.possibleDuplicateOf()) || dose.separateConfirmable() == null) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Bu iki kayıt ayrı doz olarak onaylanamaz");
+                throw new ResponseStatusException(HttpStatus.CONFLICT, tr("Bu iki kayıt ayrı doz olarak onaylanamaz"));
             }
             var next = new ArrayList<>(confirmed);
             next.add(SeparateDoses.of(dose, other));
@@ -137,6 +139,6 @@ class Diary {
 
     private Event find(String id) {
         return events.stream().filter(e -> e.id().equals(id)).findFirst()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Kayıt yok"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, tr("Kayıt yok")));
     }
 }

@@ -32,6 +32,7 @@ struct ReportScreen: View {
         let diary: String?
         let signedOut: Bool
         let visible: Bool
+        let language: String
     }
 
     var body: some View {
@@ -39,7 +40,7 @@ struct ReportScreen: View {
             if model.signedOut { DiarySignIn(model: model) } else { page }
         }
         .task(id: LoadKey(part: shownPart, days: days, attempt: attempt, diary: model.who, signedOut: model.signedOut,
-                          visible: visible && scenePhase == .active)) {
+                          visible: visible && scenePhase == .active, language: Language.code)) {
             guard visible, scenePhase == .active, !model.signedOut else { return }
             let part = shownPart, period = days
             let content: Loaded.Content
@@ -61,7 +62,7 @@ struct ReportScreen: View {
 
     /// Uyku ve randevu özeti yalnız günlük sahibine açıktır.
     private var parts: [(Part, String)] {
-        [(.glucose, "Şeker"), (.meals, "Öğünler")] + (model.owner ? [(.sleep, "Uyku"), (.visit, "Randevu")] : [])
+        [(.glucose, tr("Şeker")), (.meals, tr("Öğünler"))] + (model.owner ? [(.sleep, tr("Uyku")), (.visit, tr("Randevu"))] : [])
     }
 
     private var shownPart: Part { parts.contains { $0.0 == part } ? part : .glucose }
@@ -69,9 +70,9 @@ struct ReportScreen: View {
     private var page: some View {
         Page {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Rapor").type(.title).accessibilityAddTraits(.isHeader).frame(minHeight: 44).padding(.horizontal, 8)
-                Segments(label: "Rapor türü", options: parts, selection: Binding { shownPart } set: { part = $0 })
-                Segments(label: "Dönem", options: reportPeriods, selection: $days)
+                Text(tr("Rapor")).type(.title).accessibilityAddTraits(.isHeader).frame(minHeight: 44).padding(.horizontal, 8)
+                Segments(label: tr("Rapor türü"), options: parts, selection: Binding { shownPart } set: { part = $0 })
+                Segments(label: tr("Dönem"), options: reportPeriods, selection: $days)
                 // Başka dönemin sonucu yeni başlık altında görünmez.
                 if let loaded, loaded.days == days, loaded.part == shownPart {
                     switch loaded.content {
@@ -80,15 +81,15 @@ struct ReportScreen: View {
                     case .sleep(let report): SleepContent(report: report, model: model) { attempt += 1 }
                     case .visit(let summary): VisitContent(summary: summary, personal: model.personal)
                     case .failed(let error):
-                        Notice { WarningText("Rapor alınamadı. \(error)") }
-                        Button("Yeniden dene") {
+                        Notice { WarningText(tr("Rapor alınamadı. {0}", error)) }
+                        Button(tr("Yeniden dene")) {
                             self.loaded = nil
                             attempt += 1
                         }
                         .buttonStyle(SecondaryButtonStyle())
                     }
                 } else {
-                    ProgressView("Yükleniyor…").frame(maxWidth: .infinity).padding(.top, 60)
+                    ProgressView(tr("Yükleniyor…")).frame(maxWidth: .infinity).padding(.top, 60)
                 }
             }
             .padding(.horizontal, 12)
@@ -114,18 +115,17 @@ private struct ReportContent: View {
     let reload: () -> Void
 
     var body: some View {
-        muted("\(formatDayMonth(report.from)) – \(formatDayMonth(report.to)). Ölçülen süre \(formatPercent(report.coveragePercent)), \(report.daysWithData) günde veri var."
-            + (model.personal ? "" : " Örnek veri."))
+        muted(tr("{0} – {1}. Ölçülen süre {2}, {3} günde veri var.{4}", formatDayMonth(report.from), formatDayMonth(report.to), formatPercent(report.coveragePercent), report.daysWithData, (model.personal ? "" : tr(" Örnek veri."))))
             .padding(.horizontal, 8)
         if report.coveragePercent < enoughCoverage, !report.bands.isEmpty {
-            Notice { WarningText("Bu dönemin yalnız bir kısmı ölçüldü. Yüzdeler ölçülen süreye göredir; ölçülmeyen süre hiçbir aralığa yazılmadı.") }
+            Notice { WarningText(tr("Bu dönemin yalnız bir kısmı ölçüldü. Yüzdeler ölçülen süreye göredir; ölçülmeyen süre hiçbir aralığa yazılmadı.")) }
         }
         ranges.card()
         advice.card()
         if !report.hours.isEmpty { HoursChart(hours: report.hours, target: report.target).card() }
         if !report.bands.isEmpty { DaysChart(daily: report.daily, goal: report.target.goalPercent).card() }
         if let average = report.averageMgDl { figures(average).card() }
-        muted("\(report.sourcesText). Parmak ucu ölçümleri rapora katılmaz.").padding(.horizontal, 8)
+        muted(tr("{0}. Parmak ucu ölçümleri rapora katılmaz.", report.sourcesText)).padding(.horizontal, 8)
     }
 
     private func muted(_ text: String) -> some View {
@@ -134,11 +134,11 @@ private struct ReportContent: View {
 
     private var ranges: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Hedef aralıkta geçen süre").sectionTitle()
+            Text(tr("Hedef aralıkta geçen süre")).sectionTitle()
             if let inRange = report.inRange {
                 Text(formatPercent(inRange.percent)).type(.total)
                 VStack(alignment: .leading, spacing: 2) {
-                    muted("Günde ortalama \(perDay(inRange.percent)). \(report.target.lowMgDl)–\(report.target.highMgDl) mg/dL, hedef en az %\(report.target.goalPercent).")
+                    muted(tr("Günde ortalama {0}. {1}–{2} mg/dL, hedef en az %{3}.", perDay(inRange.percent), report.target.lowMgDl, report.target.highMgDl, report.target.goalPercent))
                     if let change = report.changeText { muted("\(change).") }
                 }
                 bar
@@ -146,7 +146,7 @@ private struct ReportContent: View {
                     ForEach(report.bands.reversed(), id: \.code) { row($0) }
                 }
             } else {
-                Text("Veri yok").type(.question)
+                Text(tr("Veri yok")).type(.question)
             }
             TargetForm(target: report.target, model: model, saved: reload)
         }
@@ -173,7 +173,7 @@ private struct ReportContent: View {
             RoundedRectangle(cornerRadius: 3).fill(bandColor(band.code)).frame(width: 12, height: 12)
             VStack(alignment: .leading, spacing: 1) {
                 Text(band.title).type(.bodyStrong)
-                muted("\(band.limits), günde \(perDay(band.percent))")
+                muted(tr("{0}, günde {1}", band.limits, perDay(band.percent)))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(formatPercent(band.percent)).type(.section)
@@ -186,8 +186,8 @@ private struct ReportContent: View {
     private var advice: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Ne yapabilirsiniz?").sectionTitle()
-                muted("Son \(report.adviceDays) güne göre, önem sırasıyla.")
+                Text(tr("Ne yapabilirsiniz?")).sectionTitle()
+                muted(tr("Son {0} güne göre, önem sırasıyla.", report.adviceDays))
             }
             ForEach(Array(report.advice.enumerated()), id: \.offset) { _, advice in
                 VStack(alignment: .leading, spacing: 4) {
@@ -200,7 +200,7 @@ private struct ReportContent: View {
                 .accessibilityElement(children: .combine)
             }
             if report.advice.contains(where: { $0.kind == "LOW" || $0.kind == "HIGH" }) {
-                muted("Bir seferde tek ayarı, küçük bir adımla değiştirin ve sonucu en az 3 gün izleyin. Hastalık, egzersiz veya set sorunu gibi nedenleri siz ayırın.")
+                muted(tr("Bir seferde tek ayarı, küçük bir adımla değiştirin ve sonucu en az 3 gün izleyin. Hastalık, egzersiz veya set sorunu gibi nedenleri siz ayırın."))
             }
         }
     }
@@ -216,10 +216,10 @@ private struct ReportContent: View {
 
     private func figures(_ average: Double) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            figure("Ortalama şeker", "\(Int(average.rounded())) mg/dL")
-            if let variation = report.variationPercent { figure("Değişkenlik (en çok %36)", formatPercent(variation)) }
-            figure("Tahmini A1c", report.estimatedA1cPercent.map(formatPercent) ?? "Yeterli veri yok")
-            muted("Tahmini A1c en az 14 günün %70'i ölçülünce hesaplanır; laboratuvar sonucunun yerini tutmaz.")
+            figure(tr("Ortalama şeker"), "\(Int(average.rounded())) mg/dL")
+            if let variation = report.variationPercent { figure(tr("Değişkenlik (en çok %36)"), formatPercent(variation)) }
+            figure(tr("Tahmini A1c"), report.estimatedA1cPercent.map(formatPercent) ?? tr("Yeterli veri yok"))
+            muted(tr("Tahmini A1c en az 14 günün %70'i ölçülünce hesaplanır; laboratuvar sonucunun yerini tutmaz."))
         }
     }
 
@@ -249,19 +249,19 @@ private struct TargetForm: View {
     var body: some View {
         if open {
             VStack(alignment: .leading, spacing: 12) {
-                field("Alt sınır (mg/dL)", $low, .low)
-                field("Üst sınır (mg/dL)", $high, .high)
-                field("En az süre (%)", $goal, .goal)
-                Text("Çoğu yetişkin için yaygın hedef 70–180 mg/dL aralığında en az %70'tir. Gebelikte ve ileri yaşta farklıdır.")
+                field(tr("Alt sınır (mg/dL)"), $low, .low)
+                field(tr("Üst sınır (mg/dL)"), $high, .high)
+                field(tr("En az süre (%)"), $goal, .goal)
+                Text(tr("Çoğu yetişkin için yaygın hedef 70–180 mg/dL aralığında en az %70'tir. Gebelikte ve ileri yaşta farklıdır."))
                     .type(.secondary).foregroundStyle(Palette.textMuted)
                 if let error { Notice { WarningText(error) } }
-                Button("Hedefi kaydet") { save() }.buttonStyle(PrimaryButtonStyle())
-                Button("Vazgeç") { open = false }.buttonStyle(SecondaryButtonStyle())
+                Button(tr("Hedefi kaydet")) { save() }.buttonStyle(PrimaryButtonStyle())
+                Button(tr("Vazgeç")) { open = false }.buttonStyle(SecondaryButtonStyle())
             }
             .disabled(busy)
             .padding(.top, 8)
         } else if model.may("settings") {
-            Button("Hedefi değiştir") {
+            Button(tr("Hedefi değiştir")) {
                 (low, high, goal) = (String(target.lowMgDl), String(target.highMgDl), String(target.goalPercent))
                 error = nil
                 open = true
@@ -279,7 +279,7 @@ private struct TargetForm: View {
 
     private func save() {
         guard let low = Int(self.low), let high = Int(self.high), let goal = Int(self.goal) else {
-            error = "Üç alana da tam sayı yazın."
+            error = tr("Üç alana da tam sayı yazın.")
             return
         }
         focus = nil
@@ -310,9 +310,9 @@ private struct HoursChart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Günün saatlerine göre").sectionTitle()
+            Text(tr("Günün saatlerine göre")).sectionTitle()
             chart
-            Text(picked.map(hourText) ?? "Çizgi tipik (ortanca) değer; koyu alan sürenin yarısı, açık alan yüzde 80'i. Değer için dokunun.")
+            Text(picked.map(hourText) ?? tr("Çizgi tipik (ortanca) değer; koyu alan sürenin yarısı, açık alan yüzde 80'i. Değer için dokunun."))
                 .type(.secondary).foregroundStyle(Palette.textMuted)
         }
     }
@@ -320,15 +320,15 @@ private struct HoursChart: View {
     private var chart: some View {
         let low = Double(min(50, hours.map(\.p10).min() ?? 50)), high = Double(max(250, hours.map(\.p90).max() ?? 250))
         return Chart {
-            RectangleMark(xStart: .value("Başlangıç", 0.0), xEnd: .value("Bitiş", 24.0),
-                          yStart: .value("Alt", Double(target.lowMgDl)), yEnd: .value("Üst", Double(target.highMgDl)))
+            RectangleMark(xStart: .value(tr("Başlangıç"), 0.0), xEnd: .value(tr("Bitiş"), 24.0),
+                          yStart: .value(tr("Alt"), Double(target.lowMgDl)), yEnd: .value(tr("Üst"), Double(target.highMgDl)))
                 .foregroundStyle(Palette.glucoseBand)
                 .accessibilityHidden(true)
             ForEach(Array(hourRuns(hours).enumerated()), id: \.offset) { index, run in
                 ForEach(run, id: \.hour) { marks($0, index, alone: run.count == 1) }
             }
             if let picked {
-                RuleMark(x: .value("Seçili", middle(picked)))
+                RuleMark(x: .value(tr("Seçili"), middle(picked)))
                     .lineStyle(StrokeStyle(lineWidth: 1.5)).foregroundStyle(Palette.text).accessibilityHidden(true)
             }
         }
@@ -360,18 +360,18 @@ private struct HoursChart: View {
 
     @ChartContentBuilder
     private func marks(_ hour: HourBand, _ run: Int, alone: Bool) -> some ChartContent {
-        AreaMark(x: .value("Saat", middle(hour)), yStart: .value("Alt", hour.p10), yEnd: .value("Üst", hour.p90), series: .value("Alan", "geniş \(run)"))
+        AreaMark(x: .value(tr("Saat"), middle(hour)), yStart: .value(tr("Alt"), hour.p10), yEnd: .value(tr("Üst"), hour.p90), series: .value(tr("Alan"), tr("geniş {0}", run)))
             .foregroundStyle(Palette.glucose.opacity(0.14))
             .accessibilityHidden(true)
-        AreaMark(x: .value("Saat", middle(hour)), yStart: .value("Alt", hour.p25), yEnd: .value("Üst", hour.p75), series: .value("Alan", "dar \(run)"))
+        AreaMark(x: .value(tr("Saat"), middle(hour)), yStart: .value(tr("Alt"), hour.p25), yEnd: .value(tr("Üst"), hour.p75), series: .value(tr("Alan"), "dar \(run)"))
             .foregroundStyle(Palette.glucose.opacity(0.3))
             .accessibilityHidden(true)
-        LineMark(x: .value("Saat", middle(hour)), y: .value("mg/dL", hour.median), series: .value("Çizgi", run))
+        LineMark(x: .value(tr("Saat"), middle(hour)), y: .value("mg/dL", hour.median), series: .value(tr("Çizgi"), run))
             .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
             .foregroundStyle(Palette.glucose)
             .accessibilityHidden(true)
         // Tek saatlik parça nokta olarak görünür; ekran okuyucu her saati buradan okur.
-        PointMark(x: .value("Saat", middle(hour)), y: .value("mg/dL", hour.median))
+        PointMark(x: .value(tr("Saat"), middle(hour)), y: .value("mg/dL", hour.median))
             .symbolSize(alone ? 50 : 1)
             .foregroundStyle(Palette.glucose)
             .accessibilityLabel(hourText(hour))
@@ -391,7 +391,7 @@ private struct DaysChart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Gün gün hedef aralıkta geçen süre").sectionTitle()
+            Text(tr("Gün gün hedef aralıkta geçen süre")).sectionTitle()
             chart
             HStack {
                 Text(formatDayMonth(daily.first?.day ?? ""))
@@ -399,7 +399,7 @@ private struct DaysChart: View {
                 Text(formatDayMonth(daily.last?.day ?? ""))
             }
             .type(.chartLabel).foregroundStyle(Palette.textMuted)
-            Text(picked.map(dayText) ?? "Kesikli çizgi hedefiniz (%\(goal)). Soluk günlerin yarısından azı ölçüldü. Değer için dokunun.")
+            Text(picked.map(dayText) ?? tr("Kesikli çizgi hedefiniz (%{0}). Soluk günlerin yarısından azı ölçüldü. Değer için dokunun.", goal))
                 .type(.secondary).foregroundStyle(Palette.textMuted)
         }
     }
@@ -409,14 +409,14 @@ private struct DaysChart: View {
         return Chart {
             ForEach(Array(daily.enumerated()), id: \.offset) { index, day in
                 if let percent = day.inRangePercent {
-                    RectangleMark(xStart: .value("Başlangıç", Double(index) + gap), xEnd: .value("Bitiş", Double(index + 1) - gap),
-                                  yStart: .value("Alt", 0.0), yEnd: .value("Aralıkta", percent))
+                    RectangleMark(xStart: .value(tr("Başlangıç"), Double(index) + gap), xEnd: .value(tr("Bitiş"), Double(index + 1) - gap),
+                                  yStart: .value(tr("Alt"), 0.0), yEnd: .value(tr("Aralıkta"), percent))
                         .foregroundStyle(Palette.glucose.opacity(day.measuredMinutes < 720 ? 0.4 : 1))
                         .accessibilityLabel(dayText(day))
                         .accessibilityValue("")
                 }
             }
-            RuleMark(y: .value("Hedef", Double(goal)))
+            RuleMark(y: .value(tr("Hedef"), Double(goal)))
                 .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [6, 4])).foregroundStyle(Palette.textMuted).accessibilityHidden(true)
         }
         .chartXScale(domain: 0.0...Double(max(daily.count, 1)))
@@ -426,7 +426,7 @@ private struct DaysChart: View {
             AxisMarks(position: .leading, values: [0.0, 50.0, 100.0]) { mark in
                 AxisGridLine().foregroundStyle(Palette.line)
                 AxisValueLabel {
-                    Text("%\(Int(mark.as(Double.self) ?? 0))").type(.chartLabel).foregroundStyle(Palette.textMuted)
+                    Text(tr("%{0}", Int(mark.as(Double.self) ?? 0))).type(.chartLabel).foregroundStyle(Palette.textMuted)
                 }
             }
         }

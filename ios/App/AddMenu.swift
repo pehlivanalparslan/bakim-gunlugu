@@ -12,7 +12,7 @@ struct AddMenu: View {
         let main = kinds.filter { $0.entry != nil }, other = kinds.filter { $0.entry == nil }
         Page {
             VStack(alignment: .leading, spacing: 16) {
-                SheetHeader(title: "Ne eklenecek?", closeLabel: "Vazgeç", close: close)
+                SheetHeader(title: tr("Ne eklenecek?"), closeLabel: tr("Vazgeç"), close: close)
                 VStack(spacing: 16) {
                     let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
                     layout {

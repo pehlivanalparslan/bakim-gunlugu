@@ -1,5 +1,8 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.tr;
+import static org.bakimgunlugu.Texts.trKey;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -11,7 +14,7 @@ import java.util.Map;
 
 /** "Kim ilgileniyor?" bakım devrinin tipleri (contract/openapi.yaml). Boş alanlar yazılmaz; bilinmeyen miktar sıfır olmaz. */
 final class TaskModel {
-    static final Map<String, String> KINDS = Map.of("insulin", "İnsülin", "glucose", "Şeker ölçümü", "meal", "Öğün", "other", "Diğer");
+    static final Map<String, String> KINDS = Map.of("insulin", trKey("İnsülin"), "glucose", trKey("Şeker ölçümü"), "meal", trKey("Öğün"), "other", trKey("Diğer"));
     private static final List<String> OUTCOMES = List.of("done", "partial", "notDone");
     private static final int MAX_TITLE = 80, MAX_NOTE = 300;
     private static final Duration REPORT_BACK = Duration.ofHours(24);
@@ -25,14 +28,14 @@ final class TaskModel {
     /** audience: görevi görecek kişilerin kimlikleri. Görevi oluşturan ve günlük sahibi her zaman görür. */
     record Input(String kind, String title, String note, OffsetDateTime dueAt, BigDecimal plannedUnits, List<String> audience) {
         void check(Instant now) {
-            CareInput.require(kind != null && KINDS.containsKey(kind), "Görev türü insulin, glucose, meal veya other olmalı");
-            CareInput.require(title != null && !title.isBlank() && title.strip().length() <= MAX_TITLE, "Görev adı 1 ile 80 karakter arasında olmalı");
+            CareInput.require(kind != null && KINDS.containsKey(kind), tr("Görev türü insulin, glucose, meal veya other olmalı"));
+            CareInput.require(title != null && !title.isBlank() && title.strip().length() <= MAX_TITLE, tr("Görev adı 1 ile 80 karakter arasında olmalı"));
             checkNote(note);
             CareInput.require(dueAt == null || dueAt.toInstant().isAfter(now.minus(Duration.ofDays(1))) && dueAt.toInstant().isBefore(now.plus(Duration.ofDays(31))),
-                    "Görev zamanı en çok 31 gün sonrası olabilir");
+                    tr("Görev zamanı en çok 31 gün sonrası olabilir"));
             CareInput.require(plannedUnits == null || "insulin".equals(kind) && CareInput.between(plannedUnits, "0.01", "100", 2),
-                    "Miktar yalnız insülin görevinde, 0,01 ile 100 ünite arasında, en çok iki ondalıklı olmalı");
-            CareInput.require(audience != null, "Görevi kimlerin göreceği gerekli");
+                    tr("Miktar yalnız insülin görevinde, 0,01 ile 100 ünite arasında, en çok iki ondalıklı olmalı"));
+            CareInput.require(audience != null, tr("Görevi kimlerin göreceği gerekli"));
         }
     }
 
@@ -44,20 +47,20 @@ final class TaskModel {
     record ActionInput(String action, Integer version, String note, String outcome, OffsetDateTime givenAt, BigDecimal units, String reason, String eventId,
             Boolean replace, Boolean separate) {
         void check(String kind, Instant now) {
-            CareInput.require(action != null && version != null, "İşlem ve sürüm gerekli");
+            CareInput.require(action != null && version != null, tr("İşlem ve sürüm gerekli"));
             checkNote(note);
             checkNote(reason);
             if (!"report".equals(action)) return;
-            CareInput.require(outcome != null && OUTCOMES.contains(outcome), "Sonuç done, partial veya notDone olmalı");
+            CareInput.require(outcome != null && OUTCOMES.contains(outcome), tr("Sonuç done, partial veya notDone olmalı"));
             CareInput.require(units == null || "insulin".equals(kind) && !"notDone".equals(outcome) && CareInput.between(units, "0.01", "100", 2),
-                    "Miktar 0,01 ile 100 ünite arasında, en çok iki ondalıklı olmalı");
+                    tr("Miktar 0,01 ile 100 ünite arasında, en çok iki ondalıklı olmalı"));
             CareInput.require(givenAt == null || !givenAt.toInstant().isAfter(now.plus(CLOCK_DIFFERENCE)) && givenAt.toInstant().isAfter(now.minus(REPORT_BACK)),
-                    "Uygulama zamanı son 24 saat içinde olmalı");
+                    tr("Uygulama zamanı son 24 saat içinde olmalı"));
         }
     }
 
     private static void checkNote(String text) {
-        CareInput.require(text == null || text.length() <= MAX_NOTE, "Not en çok 300 karakter olmalı");
+        CareInput.require(text == null || text.length() <= MAX_NOTE, tr("Not en çok 300 karakter olmalı"));
     }
 
     /** Saklanan işlem; hiçbiri sonradan değişmez, düzeltme yeni bir işlemdir. id istemcinin ürettiği istek kimliğidir. */

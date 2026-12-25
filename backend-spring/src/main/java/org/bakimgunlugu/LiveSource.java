@@ -1,5 +1,7 @@
 package org.bakimgunlugu;
 
+import static org.bakimgunlugu.Texts.trKey;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.io.IOException;
 import java.net.URI;
@@ -110,18 +112,18 @@ class LiveSource {
             readings.sort(Comparator.comparing(LiveReading::time));
             return readings;
         } catch (IOException e) {
-            throw new Failure(false, "Kaynağa ulaşılamadı");
+            throw new Failure(false, trKey("Kaynağa ulaşılamadı"));
         } catch (JacksonException | IllegalArgumentException | java.time.DateTimeException e) {
             throw changed();
         }
     }
 
     private static Failure changed() {
-        return new Failure(false, "Kaynak beklenmeyen bir yanıt verdi");
+        return new Failure(false, trKey("Kaynak beklenmeyen bir yanıt verdi"));
     }
 
     private static Failure badLogin() {
-        return new Failure(true, "Kaynak girişi kabul etmedi");
+        return new Failure(true, trKey("Kaynak girişi kabul etmedi"));
     }
 
     // Dexcom Share
@@ -171,7 +173,7 @@ class LiveSource {
                 return null;
             }
             case "AccountPasswordInvalid" -> throw badLogin();
-            case "SSO_AuthenticateMaxAttemptsExceeded" -> throw new Failure(true, "Kaynak girişi bir süre kapattı");
+            case "SSO_AuthenticateMaxAttemptsExceeded" -> throw new Failure(true, trKey("Kaynak girişi bir süre kapattı"));
             case "SSO_InternalError" -> throw message.contains("Cannot Authenticate by Account") ? badLogin() : changed();
             case "InvalidArgument" -> throw message.contains("accountName") || message.contains("password") ? badLogin() : changed();
             default -> throw changed();
@@ -184,10 +186,10 @@ class LiveSource {
         var url = (testUrl == null ? login.server().toString() : testUrl) + "/llu/connections/" + login.patientId() + "/graph";
         var reply = send(HttpRequest.newBuilder(URI.create(url)).header("product", "llu.ios").header("version", "4.16.0")
                 .header("Cache-Control", "no-cache").header("Authorization", "Bearer " + login.token()).header("Account-Id", login.accountId()));
-        if (reply.statusCode() == 401) throw new Failure(true, "Kaynaktaki oturum sona erdi");
+        if (reply.statusCode() == 401) throw new Failure(true, trKey("Kaynaktaki oturum sona erdi"));
         if (reply.statusCode() != 200) throw changed();
         var body = json.readTree(reply.body());
-        if (body.path("data").path("step").has("type")) throw new Failure(true, "Kaynakta onay bekliyor");
+        if (body.path("data").path("step").has("type")) throw new Failure(true, trKey("Kaynakta onay bekliyor"));
         if (body.path("status").asInt(-1) != 0) throw changed();
         var items = new ArrayList<JsonNode>();
         body.path("data").path("graphData").forEach(items::add);

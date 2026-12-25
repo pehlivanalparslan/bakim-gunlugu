@@ -19,6 +19,17 @@ class LanguageTest {
         assertEquals("tr", Language.code)
     }
 
+    /** Virgül İngilizcede binlik ayırıcıdır; 1,500 yazan kişinin 1,5 yazmış sayılması doz hatası olur. */
+    @Test
+    fun `her dilde virgül ve nokta ondalıktır, binlik sanılabilecek yazım okunmaz`() {
+        for (code in listOf("tr", "en")) {
+            Language.use(code)
+            assertEquals(listOf(2.5, 2.5, 45.0, 0.125), listOf("2,5", " 2.5 ", "45", "0,125").map { parseNumber(it) })
+            assertEquals(1.253, parseNumber("1.253", decimals = 3))
+            for (bad in listOf("", "2,", ",5", "-1", "1e2", "1.000,5", "1,500", "1.500", "12,000")) assertNull(parseNumber(bad), bad)
+        }
+    }
+
     @Test
     fun `çevirisi olmayan metin bütünüyle Türkçe kalır`() {
         Language.use("en")

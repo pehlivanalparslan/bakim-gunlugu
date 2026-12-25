@@ -38,18 +38,18 @@ struct SharingSheet: View {
     private var list: some View {
         Page {
             VStack(alignment: .leading, spacing: 12) {
-                SheetHeader(title: "Paylaşım", closeLabel: "Kapat") { model.leave() }
+                SheetHeader(title: tr("Paylaşım"), closeLabel: tr("Kapat")) { model.leave() }
                 VStack(alignment: .leading, spacing: 12) {
                     if let message = model.message {
                         Notice { WarningText(message) }
-                        Button("Yeniden dene") { Task { await model.load() } }.buttonStyle(SecondaryButtonStyle())
+                        Button(tr("Yeniden dene")) { Task { await model.load() } }.buttonStyle(SecondaryButtonStyle())
                     }
                     if let view = model.view {
                         people(view)
-                        Button("Kişi ekle") { model.add() }.buttonStyle(PrimaryButtonStyle())
+                        Button(tr("Kişi ekle")) { model.add() }.buttonStyle(PrimaryButtonStyle())
                         history
                     } else if model.message == nil {
-                        ProgressView("Yükleniyor…").frame(maxWidth: .infinity).padding(.top, 60)
+                        ProgressView(tr("Yükleniyor…")).frame(maxWidth: .infinity).padding(.top, 60)
                     }
                 }
                 .padding(.horizontal, 12)
@@ -59,12 +59,12 @@ struct SharingSheet: View {
 
     private func people(_ view: MembersView) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Kişiler").sectionTitle().padding(.bottom, 8)
-            person(view.ownerName, "Günlük sahibi, her şeyi görür", model.day.me?.owner == true ? { model.editName() } : nil)
+            Text(tr("Kişiler")).sectionTitle().padding(.bottom, 8)
+            person(view.ownerName, tr("Günlük sahibi, her şeyi görür"), model.day.me?.owner == true ? { model.editName() } : nil)
             ForEach(view.members, id: \.id) { member in
                 person(member.name, about(member), member.editable == true ? { model.edit(member) } : nil)
             }
-            hint("Her kişi kendi şifresini belirler. İzinler yaşa göre kendiliğinden genişlemez; süre dolunca yeniden değerlendirirsiniz.")
+            hint(tr("Her kişi kendi şifresini belirler. İzinler yaşa göre kendiliğinden genişlemez; süre dolunca yeniden değerlendirirsiniz."))
                 .padding(.top, 8)
         }
         .card()
@@ -73,7 +73,7 @@ struct SharingSheet: View {
     private func about(_ member: Member) -> String {
         let status = memberStatuses[member.status] ?? ""
         return member.status == "withdrawn" ? "\(member.roleName) · \(status)"
-            : "\(member.roleName) · \(formatDateTime(member.until)) zamanına kadar\n\(status)"
+            : tr("{0} · {1} zamanına kadar\n{2}", member.roleName, formatDateTime(member.until), status)
     }
 
     @ViewBuilder
@@ -95,12 +95,12 @@ struct SharingSheet: View {
         .contentShape(Rectangle())
         .rowLine()
         .accessibilityElement(children: .combine)
-        if let edit { Button(action: edit) { row }.buttonStyle(.plain).accessibilityHint("Değiştirir") } else { row }
+        if let edit { Button(action: edit) { row }.buttonStyle(.plain).accessibilityHint(tr("Değiştirir")) } else { row }
     }
 
     private var history: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Erişim geçmişi").sectionTitle()
+            Text(tr("Erişim geçmişi")).sectionTitle()
             if let history = model.history {
                 ForEach(Array(history.lines.enumerated()), id: \.offset) { _, line in
                     VStack(alignment: .leading, spacing: 1) {
@@ -109,18 +109,18 @@ struct SharingSheet: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
-                hint("Aynı saat içindeki tekrarlar tek satırdır. Satırlar \(history.days) gün saklanır, şeker veya doz değeri içermez.")
+                hint(tr("Aynı saat içindeki tekrarlar tek satırdır. Satırlar {0} gün saklanır, şeker veya doz değeri içermez.", history.days))
             }
-            Button(model.history == nil ? "Göster" : "Yenile") { Task { await model.loadHistory() } }
+            Button(model.history == nil ? tr("Göster") : tr("Yenile")) { Task { await model.loadHistory() } }
                 .buttonStyle(SecondaryButtonStyle()).disabled(model.busy)
-                .accessibilityLabel(model.history == nil ? "Erişim geçmişini göster" : "Erişim geçmişini yenile")
+                .accessibilityLabel(model.history == nil ? tr("Erişim geçmişini göster") : tr("Erişim geçmişini yenile"))
         }
         .card()
     }
 
     // MARK: Sayfalar
 
-    private func form<Content: View>(_ title: String, submit: String, closeLabel: String = "Vazgeç",
+    private func form<Content: View>(_ title: String, submit: String, closeLabel: String = tr("Vazgeç"),
                                      action: @escaping @MainActor () async -> Void, @ViewBuilder content: () -> Content) -> some View {
         Page {
             VStack(alignment: .leading, spacing: 20) {
@@ -130,7 +130,7 @@ struct SharingSheet: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            SubmitBar(title: model.busy ? "Gönderiliyor…" : submit, message: model.message, enabled: true) {
+            SubmitBar(title: model.busy ? tr("Gönderiliyor…") : submit, message: model.message, enabled: true) {
                 focused = false
                 Task { await action() }
             }
@@ -155,23 +155,23 @@ struct SharingSheet: View {
     }
 
     private func member(_ draft: MemberDraft) -> some View {
-        form(draft.saved?.name ?? "Kişi ekle", submit: "Önizle", action: { await model.preview() }) {
+        form(draft.saved?.name ?? tr("Kişi ekle"), submit: tr("Önizle"), action: { await model.preview() }) {
             if let view = model.view {
                 let role = view.roles.first { $0.code == draft.role }
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Rol").sectionTitle()
+                    Text(tr("Rol")).sectionTitle()
                     ForEach(view.roles, id: \.code) { option in roleButton(option, on: option.code == draft.role) { edit(draft) { $0.choose(option, view) } } }
                 }
-                nameField("Ad (girişte kullanacak)", draft.name) { name in edit(draft) { $0.name = name } }
+                nameField(tr("Ad (girişte kullanacak)"), draft.name) { name in edit(draft) { $0.name = name } }
                 if let role {
-                    permissions("Görebilecekleri", view, draft, action: false)
-                    permissions("Yapabilecekleri", view, draft, action: true)
+                    permissions(tr("Görebilecekleri"), view, draft, action: false)
+                    permissions(tr("Yapabilecekleri"), view, draft, action: true)
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Erişimin bitişi").sectionTitle()
+                        Text(tr("Erişimin bitişi")).sectionTitle()
                         TurkishMoment(date: Binding { draft.date } set: { date in edit(draft) { $0.date = date } },
                                       time: Binding { draft.time } set: { time in edit(draft) { $0.time = time } })
                             .rowCard()
-                        hint("\(role.name) erişimi en çok \(role.maxDays) gün olabilir. Süre dolunca erişim kendiliğinden kesilir.")
+                        hint(tr("{0} erişimi en çok {1} gün olabilir. Süre dolunca erişim kendiliğinden kesilir.", role.name, role.maxDays))
                     }
                 }
             }
@@ -221,44 +221,44 @@ struct SharingSheet: View {
 
     @ViewBuilder
     private func savedActions(_ saved: Member, _ draft: MemberDraft) -> some View {
-        Button(draft.fresh ? "Davet kodu al" : "Yeni davet kodu al") { Task { await model.invite() } }.buttonStyle(SecondaryButtonStyle())
-        if !draft.fresh { hint("Yeni kod, kişinin eski şifresini ve açık oturumlarını geçersiz kılar.") }
+        Button(draft.fresh ? tr("Davet kodu al") : tr("Yeni davet kodu al")) { Task { await model.invite() } }.buttonStyle(SecondaryButtonStyle())
+        if !draft.fresh { hint(tr("Yeni kod, kişinin eski şifresini ve açık oturumlarını geçersiz kılar.")) }
         if saved.status != "withdrawn" {
-            Button("Erişimi bitir") { ending = true }
+            Button(tr("Erişimi bitir")) { ending = true }
                 .buttonStyle(SecondaryButtonStyle())
-                .confirmationDialog("Erişim bitirilsin mi?", isPresented: $ending, titleVisibility: .visible) {
-                    Button("Evet, bitir", role: .destructive) { Task { await model.withdraw() } }
+                .confirmationDialog(tr("Erişim bitirilsin mi?"), isPresented: $ending, titleVisibility: .visible) {
+                    Button(tr("Evet, bitir"), role: .destructive) { Task { await model.withdraw() } }
                 } message: {
-                    Text("\(saved.name) ilk isteğinde günlükten çıkar. Daha önce gördükleri geri alınamaz.")
+                    Text(tr("{0} ilk isteğinde günlükten çıkar. Daha önce gördükleri geri alınamaz.", saved.name))
                 }
         }
     }
 
     private func preview(_ draft: MemberDraft, _ input: MemberInput, _ preview: AccessPreview) -> some View {
-        form("\(input.name) ne görecek?", submit: draft.fresh ? "Kaydet ve davet kodu al" : "Kaydet", closeLabel: "Geri dön",
+        form(tr("{0} ne görecek?", input.name), submit: draft.fresh ? tr("Kaydet ve davet kodu al") : tr("Kaydet"), closeLabel: tr("Geri dön"),
              action: { await model.save() }) {
             Text(preview.text).type(.body)
             ForEach(preview.lines, id: \.title) { line in
                 StateMark(state: line.shared ? "done" : "off", title: "\(line.title): \(line.answer)", text: line.shared ? line.text : nil)
             }
-            Button("Geri dön, değiştir") { model.back() }.buttonStyle(SecondaryButtonStyle())
+            Button(tr("Geri dön, değiştir")) { model.back() }.buttonStyle(SecondaryButtonStyle())
         }
     }
 
     private func invite(_ name: String, _ invite: Invite) -> some View {
-        form("\(name) için davet kodu", submit: "Tamam", closeLabel: "Kapat", action: { model.back() }) {
+        form(tr("{0} için davet kodu", name), submit: tr("Tamam"), closeLabel: tr("Kapat"), action: { model.back() }) {
             Text(invite.code).type(.question).textSelection(.enabled).accessibilityIdentifier("davet-kodu")
-            Text("Bu kodu yalnız \(name) ile paylaşın. \(formatDateTime(invite.validUntil)) zamanına kadar, bir kez kullanılır ve bir daha gösterilmez.").type(.body)
-            Text("Giriş ekranında “Davet kodum var”ı seçip kodu ve kendi belirleyeceği şifreyi yazacak. Sonraki girişlerde adını (\(name)) ve şifresini kullanacak.")
+            Text(tr("Bu kodu yalnız {0} ile paylaşın. {1} zamanına kadar, bir kez kullanılır ve bir daha gösterilmez.", name, formatDateTime(invite.validUntil))).type(.body)
+            Text(tr("Giriş ekranında “Davet kodum var”ı seçip kodu ve kendi belirleyeceği şifreyi yazacak. Sonraki girişlerde adını ({0}) ve şifresini kullanacak.", name))
                 .type(.body)
-            hint("Telefondan bağlanacaksa sunucunun adresini ve güvenlik kodunu da verin. Sunucu evdeki bilgisayardaysa kişi yalnız aynı ağdayken bağlanabilir.")
+            hint(tr("Telefondan bağlanacaksa sunucunun adresini ve güvenlik kodunu da verin. Sunucu evdeki bilgisayardaysa kişi yalnız aynı ağdayken bağlanabilir."))
         }
     }
 
     private func owner(_ name: String) -> some View {
-        form("Görünen adınız", submit: "Kaydet", action: { await model.saveName() }) {
-            nameField("Ad", name) { model.change(.ownerName($0)) }
-            hint("Bakım görevlerinde ve erişim geçmişinde bu ad görünür.")
+        form(tr("Görünen adınız"), submit: tr("Kaydet"), action: { await model.saveName() }) {
+            nameField(tr("Ad"), name) { model.change(.ownerName($0)) }
+            hint(tr("Bakım görevlerinde ve erişim geçmişinde bu ad görünür."))
         }
     }
 }

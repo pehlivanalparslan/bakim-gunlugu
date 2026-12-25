@@ -124,38 +124,38 @@ internal fun DiarySignIn(model: DayViewModel, modifier: Modifier) {
     val complete = password.isNotEmpty() && (!joining || invite.isNotBlank() && again.isNotEmpty()) && (saved != null || address.isNotBlank())
     if (saved == null) BackHandler(onBack = model::closeConnect)
     FormPage(
-        modifier, if (saved == null) "Kişisel günlüğe bağlan" else "Günlüğe giriş", enabled,
+        modifier, if (saved == null) tr("Kişisel günlüğe bağlan") else tr("Günlüğe giriş"), enabled,
         if (saved == null) model::closeConnect else null,
         actions = {
-            Problem(if (different) "İki şifre aynı değil." else if (refused) "Android yerel ağ izni verilmedi; telefon bilgisayara bağlanamaz. İzni telefonun uygulama ayarlarından açabilirsiniz." else model.message)
-            MainButton(if (model.busy) "Bağlanılıyor…" else if (joining) "Katıl" else if (saved == null) "Bağlan" else "Giriş yap", enabled && complete, ::submit)
+            Problem(if (different) tr("İki şifre aynı değil.") else if (refused) tr("Android yerel ağ izni verilmedi; telefon bilgisayara bağlanamaz. İzni telefonun uygulama ayarlarından açabilirsiniz.") else model.message)
+            MainButton(if (model.busy) tr("Bağlanılıyor…") else if (joining) tr("Katıl") else if (saved == null) tr("Bağlan") else tr("Giriş yap"), enabled && complete, ::submit)
         },
     ) {
         if (saved == null) {
-            Text("Günlük evdeki bilgisayarınızdaysa sunucuyu telefon bağlantısıyla başlatın; adresi ve güvenlik kodunu yazar. Telefon bilgisayarla aynı ağda olmalı.")
-            Field("Adres", address, enabled, KeyboardType.Uri, hint = "192.168.1.20:8443") { address = it }
-            Field("Güvenlik kodu", code, enabled, KeyboardType.Ascii, KeyboardCapitalization.Characters) { code = it }
-            Small("Kod, telefonun doğru bilgisayara bağlandığını kanıtlar. Uyuşmazsa şifreniz gönderilmez. Günlük bulut sunucusundaysa kodu boş bırakın.")
+            Text(tr("Günlük evdeki bilgisayarınızdaysa sunucuyu telefon bağlantısıyla başlatın; adresi ve güvenlik kodunu yazar. Telefon bilgisayarla aynı ağda olmalı."))
+            Field(tr("Adres"), address, enabled, KeyboardType.Uri, hint = "192.168.1.20:8443") { address = it }
+            Field(tr("Güvenlik kodu"), code, enabled, KeyboardType.Ascii, KeyboardCapitalization.Characters) { code = it }
+            Small(tr("Kod, telefonun doğru bilgisayara bağlandığını kanıtlar. Uyuşmazsa şifreniz gönderilmez. Günlük bulut sunucusundaysa kodu boş bırakın."))
         } else {
-            Small("Sunucu: ${saved.address}")
-            if (model.draft != null) Text("Yazdığınız kayıt henüz kaydedilmedi. Giriş yapınca form yeniden açılır.")
+            Small(tr("Sunucu: {0}", saved.address))
+            if (model.draft != null) Text(tr("Yazdığınız kayıt henüz kaydedilmedi. Giriş yapınca form yeniden açılır."))
         }
         if (joining) {
-            Text("Günlük sahibinin size verdiği davet kodunu yazın ve kendi şifrenizi belirleyin. Şifrenizi günlük sahibi göremez.")
-            Field("Davet kodu", invite, enabled, KeyboardType.Ascii, KeyboardCapitalization.Characters) { invite = it }
-            Field("Yeni şifre (en az 12 karakter)", password, enabled, KeyboardType.Password) { password = it }
-            Field("Yeni şifre, tekrar", again, enabled, KeyboardType.Password) { again = it }
+            Text(tr("Günlük sahibinin size verdiği davet kodunu yazın ve kendi şifrenizi belirleyin. Şifrenizi günlük sahibi göremez."))
+            Field(tr("Davet kodu"), invite, enabled, KeyboardType.Ascii, KeyboardCapitalization.Characters) { invite = it }
+            Field(tr("Yeni şifre (en az 12 karakter)"), password, enabled, KeyboardType.Password) { password = it }
+            Field(tr("Yeni şifre, tekrar"), again, enabled, KeyboardType.Password) { again = it }
         } else {
             Column {
-                Field("Adınız", name, enabled, KeyboardType.Text, KeyboardCapitalization.Words) { name = it }
-                Small("Günlük sahibiyseniz boş bırakabilirsiniz.")
+                Field(tr("Adınız"), name, enabled, KeyboardType.Text, KeyboardCapitalization.Words) { name = it }
+                Small(tr("Günlük sahibiyseniz boş bırakabilirsiniz."))
             }
-            Field("Günlüğün şifresi", password, enabled, KeyboardType.Password) { password = it }
+            Field(tr("Günlüğün şifresi"), password, enabled, KeyboardType.Password) { password = it }
         }
-        SecondButton(if (joining) "Hesabım var" else "Davet kodum var", enabled) { joining = !joining; password = ""; again = "" }
+        SecondButton(if (joining) tr("Hesabım var") else tr("Davet kodum var"), enabled) { joining = !joining; password = ""; again = "" }
         Column {
-            Tick("Şifreyi bu telefonda sakla", keep, enabled) { keep = it }
-            Small("Saklarsanız telefonunuzun kilidini açabilen herkes günlüğü görebilir. Saklamazsanız 30 dakika kullanılmayınca yeniden sorulur.")
+            Tick(tr("Şifreyi bu telefonda sakla"), keep, enabled) { keep = it }
+            Small(tr("Saklarsanız telefonunuzun kilidini açabilen herkes günlüğü görebilir. Saklamazsanız 30 dakika kullanılmayınca yeniden sorulur."))
         }
         if (saved != null) Disconnect(model)
     }
@@ -174,20 +174,20 @@ internal fun Tick(label: String, on: Boolean, enabled: Boolean, onChange: (Boole
 internal fun Disconnect(model: DayViewModel) {
     var asking by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    SecondButton("Bağlantıyı kaldır", enabled = !model.busy) { asking = true }
+    SecondButton(tr("Bağlantıyı kaldır"), enabled = !model.busy) { asking = true }
     if (asking) AlertDialog(
         onDismissRequest = { asking = false },
-        title = { Text("Bağlantı kaldırılsın mı?") },
-        text = { Text("Adres, kod ve şifre bu telefondan silinir. Bilgisayardaki kayıtlar kalır.") },
+        title = { Text(tr("Bağlantı kaldırılsın mı?")) },
+        text = { Text(tr("Adres, kod ve şifre bu telefondan silinir. Bilgisayardaki kayıtlar kalır.")) },
         confirmButton = {
             TextButton(onClick = {
                 asking = false
                 failed = !model.disconnect()
-            }) { Text("Kaldır") }
+            }) { Text(tr("Kaldır")) }
         },
-        dismissButton = { TextButton(onClick = { asking = false }) { Text("Vazgeç") } },
+        dismissButton = { TextButton(onClick = { asking = false }) { Text(tr("Vazgeç")) } },
     )
-    if (failed) Problem("Bağlantı bilgisi silinemedi. Yeniden deneyin.")
+    if (failed) Problem(tr("Bağlantı bilgisi silinemedi. Yeniden deneyin."))
 }
 
 /** Miktarın büyük yazıldığı kart; alt çizginin rengi kaydın türünü gösterir. */
@@ -237,10 +237,10 @@ internal fun WhenFields(
 ) {
     val context = LocalContext.current
     if (now != null && onShift != null) {
-        PickField("Tarih", formatFieldDate(date), enabled, Modifier.fillMaxWidth()) { pickDate(context, date, onDate) }
+        PickField(tr("Tarih"), formatFieldDate(date), enabled, Modifier.fillMaxWidth()) { pickDate(context, date, onDate) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
-            PickField("Saat", time ?: "Saat seçin", enabled, Modifier.weight(1f)) { pickTime(context, time ?: "12:00", onTime) }
-            listOf(-5L to "5 dakika geri", 5L to "5 dakika ileri").forEach { (minutes, label) ->
+            PickField(tr("Saat"), time ?: tr("Saat seçin"), enabled, Modifier.weight(1f)) { pickTime(context, time ?: "12:00", onTime) }
+            listOf(-5L to tr("5 dakika geri"), 5L to tr("5 dakika ileri")).forEach { (minutes, label) ->
                 val next = time?.let { shiftTime(date, it, minutes, now) }
                 OutlinedButton(
                     { next?.let { onShift(it.first, it.second) } }, Modifier.size(tall(56)).semantics { contentDescription = label }, enabled && next != null, ControlShape,
@@ -252,14 +252,14 @@ internal fun WhenFields(
         return
     }
     FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
-        PickField("Tarih", formatFieldDate(date), enabled, Modifier.weight(1f)) { pickDate(context, date, onDate) }
-        PickField("Saat", time ?: "Saat seçin", enabled, Modifier.weight(1f)) {
+        PickField(tr("Tarih"), formatFieldDate(date), enabled, Modifier.weight(1f)) { pickDate(context, date, onDate) }
+        PickField(tr("Saat"), time ?: tr("Saat seçin"), enabled, Modifier.weight(1f)) {
             pickTime(context, time ?: "12:00", onTime)
         }
     }
 }
 
-private val mealTimes = listOf("Kahvaltı", "Öğle yemeği", "Akşam yemeği", "Ara öğün")
+private val mealTimes get() = listOf(tr("Kahvaltı"), tr("Öğle yemeği"), tr("Akşam yemeği"), tr("Ara öğün"))
 
 /** Yeni kayıt ekleme veya kullanıcının kendi girdiği kaydı düzeltme ve silme. */
 @Composable
@@ -272,11 +272,11 @@ internal fun EntryForm(model: DayViewModel, draft: EntryDraft, modifier: Modifie
         return
     }
     BackHandler(onBack = model::closeDraft)
-    FormPage(modifier, if (draft.editing) "Kaydı düzelt" else "Kayıt ekle", enabled, model::closeDraft, actions = {
+    FormPage(modifier, if (draft.editing) tr("Kaydı düzelt") else tr("Kayıt ekle"), enabled, model::closeDraft, actions = {
         Problem(model.message)
-        MainButton(if (model.busy) "Gönderiliyor…" else "Kaydet", enabled, model::save)
+        MainButton(if (model.busy) tr("Gönderiliyor…") else tr("Kaydet"), enabled, model::save)
     }) {
-        if (!model.personal) Small("Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.")
+        if (!model.personal) Small(tr("Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin."))
         model.heard?.let {
             Notice {
                 NoticeText(tr("Söylenen: \"{0}\"", it.text))
@@ -289,47 +289,47 @@ internal fun EntryForm(model: DayViewModel, draft: EntryDraft, modifier: Modifie
         }
         when (draft.type) {
             EntryType.MEAL -> {
-                BigField("Karbonhidrat", draft.carbs, "gram", Tint.meal, enabled, KeyboardType.Decimal,
-                    "Bilmiyorsanız boş bırakın. Sıfır değil, “bilinmiyor” yazılır.") {
+                BigField(tr("Karbonhidrat"), draft.carbs, tr("gram"), Tint.meal, enabled, KeyboardType.Decimal,
+                    tr("Bilmiyorsanız boş bırakın. Sıfır değil, “bilinmiyor” yazılır.")) {
                     model.change(draft.copy(carbs = it, estimate = draft.estimate.takeIf { draft.testEstimate }))
                 }
                 draft.estimate?.let {
                     Notice {
-                        if (draft.testEstimate) NoticeText("Test verisi, gerçek öğün değil.", strong = true)
-                        NoticeText("Tahmin yazıldı: ${it.range} g arası olabilir. Kaydetmeden önce kontrol edip düzeltin.")
+                        if (draft.testEstimate) NoticeText(tr("Test verisi, gerçek öğün değil."), strong = true)
+                        NoticeText(tr("Tahmin yazıldı: {0} g arası olabilir. Kaydetmeden önce kontrol edip düzeltin.", it.range))
                     }
                 }
-                SecondButton("Karbonhidratı tahmin et", enabled, onClick = model::openMeal)
-                Field("Ne yendi?", draft.mealName, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { model.change(draft.copy(mealName = it.take(100))) }
+                SecondButton(tr("Karbonhidratı tahmin et"), enabled, onClick = model::openMeal)
+                Field(tr("Ne yendi?"), draft.mealName, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { model.change(draft.copy(mealName = it.take(100))) }
                 if (!draft.editing) {
                     Chips(mealTimes, { it == draft.mealName }, { it }, enabled) { model.change(draft.copy(mealName = it)) }
                     if (model.frequent.isNotEmpty()) {
-                        Text("Sık yenenler", style = Type.bodyStrong)
-                        Small("Dokununca adı ve en son yazdığınız karbonhidrat dolar. Bugünkü miktar farklıysa düzeltin.")
-                        Chips(model.frequent, { it.name == draft.mealName }, { "${it.name}, ${it.carbsG?.let { g -> "${formatNumber(g)} g" } ?: "miktar yok"}" }, enabled) { model.change(draft.with(it)) }
+                        Text(tr("Sık yenenler"), style = Type.bodyStrong)
+                        Small(tr("Dokununca adı ve en son yazdığınız karbonhidrat dolar. Bugünkü miktar farklıysa düzeltin."))
+                        Chips(model.frequent, { it.name == draft.mealName }, { "${it.name}, ${it.carbsG?.let { g -> "${formatNumber(g)} g" } ?: tr("miktar yok")}" }, enabled) { model.change(draft.with(it)) }
                     }
                 }
             }
-            EntryType.FINGERSTICK -> BigField("Parmak ucu şekeri", draft.glucose, "mg/dL", Tint.glucose, enabled, KeyboardType.Number,
-                "Ölçüm cihazında gördüğünüz değeri yazın.") { model.change(draft.copy(glucose = it)) }
-            EntryType.INSULIN -> BigField("Verilen doz", draft.units, "ünite", Tint.insulin, enabled, KeyboardType.Decimal,
-                "Yalnız kalem veya enjektörle verilmiş hızlı etkili dozu yazın. Pompanın verdiği dozu yazmayın. Uzun etkili (bazal) insülin bu sürümde girilemez.") {
+            EntryType.FINGERSTICK -> BigField(tr("Parmak ucu şekeri"), draft.glucose, "mg/dL", Tint.glucose, enabled, KeyboardType.Number,
+                tr("Ölçüm cihazında gördüğünüz değeri yazın.")) { model.change(draft.copy(glucose = it)) }
+            EntryType.INSULIN -> BigField(tr("Verilen doz"), draft.units, tr("ünite"), Tint.insulin, enabled, KeyboardType.Decimal,
+                tr("Yalnız kalem veya enjektörle verilmiş hızlı etkili dozu yazın. Pompanın verdiği dozu yazmayın. Uzun etkili (bazal) insülin bu sürümde girilemez.")) {
                 model.change(draft.copy(units = it))
             }
         }
         WhenFields(draft.date, draft.time, enabled, { model.change(draft.copy(date = it)) }, model.now(), { date, time -> model.change(draft.copy(date = date, time = time)) }) { model.change(draft.copy(time = it)) }
-        if (draft.editing) SecondButton("Kaydı sil", enabled) { asking = true }
+        if (draft.editing) SecondButton(tr("Kaydı sil"), enabled) { asking = true }
     }
     if (asking) AlertDialog(
         onDismissRequest = { asking = false },
-        title = { Text("Kayıt silinsin mi?") },
-        text = { Text("Bu kayıt kalıcı olarak silinir ve geri alınamaz.") },
+        title = { Text(tr("Kayıt silinsin mi?")) },
+        text = { Text(tr("Bu kayıt kalıcı olarak silinir ve geri alınamaz.")) },
         confirmButton = {
             TextButton(onClick = {
                 asking = false
                 model.delete()
-            }) { Text("Evet, sil") }
+            }) { Text(tr("Evet, sil")) }
         },
-        dismissButton = { TextButton(onClick = { asking = false }) { Text("Hayır, kalsın") } },
+        dismissButton = { TextButton(onClick = { asking = false }) { Text(tr("Hayır, kalsın")) } },
     )
 }

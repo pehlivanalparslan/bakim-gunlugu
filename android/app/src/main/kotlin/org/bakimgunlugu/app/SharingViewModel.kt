@@ -17,6 +17,7 @@ import org.bakimgunlugu.core.MemberDraft
 import org.bakimgunlugu.core.MemberInput
 import org.bakimgunlugu.core.MembersView
 import org.bakimgunlugu.core.SharePreview
+import org.bakimgunlugu.core.tr
 
 /** Kişiler, izinler, davet ve erişim geçmişi. Yetkiyi sunucu denetler. */
 class SharingViewModel(val day: DayViewModel) : ViewModel() {
@@ -121,7 +122,7 @@ class SharingViewModel(val day: DayViewModel) : ViewModel() {
 
     fun saveName() = submit {
         val name = checkNotNull(ownerName).trim()
-        if (name.isEmpty()) throw InvalidEntry("Adınızı yazın.")
+        if (name.isEmpty()) throw InvalidEntry(tr("Adınızı yazın."))
         day.request { it.nameOwner(name) }
         day.ownerRenamed()
         openedBy = day.who

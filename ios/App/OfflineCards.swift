@@ -65,11 +65,11 @@ struct OfflineCardSheet: View {
     var body: some View {
         Page {
             VStack(alignment: .leading, spacing: 12) {
-                SheetHeader(title: "Acil durum kartı", closeLabel: "Kapat") { OfflineCards.shared.opened = nil }
+                SheetHeader(title: tr("Acil durum kartı"), closeLabel: tr("Kapat")) { OfflineCards.shared.opened = nil }
                 if let card {
                     VStack(alignment: .leading, spacing: 12) {
-                        muted("İnternetsiz kopya. Son eşitleme \(formatDateTime(card.syncedAt)). Sonraki değişiklikler burada görünmez.").padding(.horizontal, 8)
-                        if card.clockWrong(.now) { Notice { WarningText("Telefonun saati yanlış olabilir; planın geçerliliğini kontrol edin.") } }
+                        muted(tr("İnternetsiz kopya. Son eşitleme {0}. Sonraki değişiklikler burada görünmez.", formatDateTime(card.syncedAt))).padding(.horizontal, 8)
+                        if card.clockWrong(.now) { Notice { WarningText(tr("Telefonun saati yanlış olabilir; planın geçerliliğini kontrol edin.")) } }
                         VStack(alignment: .leading, spacing: 10) { CardContent(view: card.card, status: card.status(.now)) }.card()
                     }
                     .padding(.horizontal, 12)
@@ -86,8 +86,8 @@ struct CardContent: View {
 
     var body: some View {
         let card = view.card
-        Text("\(card?.name ?? "Adı yazılmadı"), Tip 1 diyabetli.").type(.bodyStrong)
-        let plan = "Plan: \(planStatuses[status] ?? "Durumu bilinmiyor")"
+        Text(tr("{0}, Tip 1 diyabetli.", card?.name ?? tr("Adı yazılmadı"))).type(.bodyStrong)
+        let plan = tr("Plan: {0}", planStatuses[status] ?? tr("Durumu bilinmiyor"))
         if status == "ok" { muted(plan) } else { Notice { WarningText(plan) } }
         ForEach(lines(card), id: \.self) { Text($0).type(.body) }
         ForEach(view.sections, id: \.title) { section in
@@ -97,15 +97,15 @@ struct CardContent: View {
         ForEach(Array((card?.contacts ?? []).enumerated()), id: \.offset) { _, contact in
             call(contact.name + (contact.role.map { " (\(contactRoles[$0]))" } ?? ""), contact.phone)
         }
-        call("Acil çağrı", "112")
+        call(tr("Acil çağrı"), "112")
     }
 
     private func lines(_ card: CareCard?) -> [String] {
         let fields: [(String, String?)] = [
-            ("Kilo", card?.weightKg.map { "\(formatNumber($0)) kg" }), ("Cihazlar", card?.devices), ("Glukagon", card?.glucagon),
-            ("Malzeme", card?.supplies), ("Not", card?.notes), ("Planı onaylayan", card?.approvedBy),
-            ("Onay tarihi", card?.approvedOn.map(formatDate)), ("Geçerlilik sonu", card?.validUntil.map(formatDate)),
-            ("Son güncelleme", card?.updatedAt.map(formatDateTime)),
+            (tr("Kilo"), card?.weightKg.map { "\(formatNumber($0)) kg" }), (tr("Cihazlar"), card?.devices), (tr("Glukagon"), card?.glucagon),
+            (tr("Malzeme"), card?.supplies), (tr("Not"), card?.notes), (tr("Planı onaylayan"), card?.approvedBy),
+            (tr("Onay tarihi"), card?.approvedOn.map(formatDate)), (tr("Geçerlilik sonu"), card?.validUntil.map(formatDate)),
+            (tr("Son güncelleme"), card?.updatedAt.map(formatDateTime)),
         ]
         return fields.compactMap { label, value in value.map { "\(label): \($0)" } }
     }
