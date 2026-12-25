@@ -12,6 +12,9 @@ final class LiveScreenUITests: XCTestCase {
         app.launchEnvironment["LIBRE_URL"] = "http://localhost:8090"
         app.launchEnvironment["NIGHTSCOUT_URL"] = "http://localhost:8090"
         app.launch()
+        // Önceki test yarıda kaldıysa bağlantısı kalmıştır; onun hatası bu testi de düşürmesin.
+        app.buttons["Canlı"].tap()
+        if !app.buttons["Kaynak seç"].waitForExistence(timeout: 15) { disconnect() }
     }
 
     private func element(containing text: String) -> XCUIElement {
@@ -208,7 +211,11 @@ final class LiveScreenUITests: XCTestCase {
         tap(app.buttons["Bağlan"])
         XCTAssertTrue(element(containing: "123 mg/dL").waitForExistence(timeout: 15))
 
-        // Canlı etkinlik ölçüm göründükten sonra açılır ve yalnız uygulama öndeyken açılabilir; yavaş Mac'te hemen kilitlenirse açılamaz.
+        // Canlı etkinlik yalnız uygulama öndeyken açılabilir. iOS'un "Şifre kaydedilsin mi?" penceresi uygulamayı geri plana iter;
+        // yeniden açılınca pencere kalkar. Ardından etkinliğin açılması beklenir.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(element(containing: "123 mg/dL").waitForExistence(timeout: 30))
         sleep(5)
         // Kilitleme düğmesinin herkese açık bir karşılığı yoktur; yalnız testte kullanılır.
         XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
@@ -223,12 +230,15 @@ final class LiveScreenUITests: XCTestCase {
         // Uygulama arka plana geçerken 123 gösteriyordu; 156 yalnız arka planda okunmuş olabilir.
         let after = onLockScreen("156 mg/dL").waitForExistence(timeout: 45)
         screenshotDevice("kilit-sonra")
+        // Hiç değer yoksa canlı etkinlik açılmamıştır; 123 kaldıysa arka planda güncellenmemiştir.
         XCTAssertTrue(after, visible())
         XCTAssertNotEqual(app.state, .runningForeground)
 
-        XCUIDevice.shared.press(.home)
-        app.activate()
-        // iOS'un "Şifre kaydedilsin mi?" penceresi ekranı örtebilir; yeniden açılınca kalkar.
+        // Ekran beklerken karardıysa ilk basış yalnız aydınlatır, ikincisi kilidi açar.
+        for _ in 0..<2 {
+            XCUIDevice.shared.press(.home)
+            sleep(2)
+        }
         app.terminate()
         app.launch()
         tap(button(containing: "Uygulama dışında göster"))

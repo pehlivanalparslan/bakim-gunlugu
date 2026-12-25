@@ -2,12 +2,14 @@ import ActivityKit
 import AppIntents
 import BakimCore
 import Foundation
+import OSLog
 
 /// Canlı etkinliği açık tutan tek yer.
 actor LiveActivity {
     static let shared = LiveActivity()
 
     private static let key = "canliEtkinlikKapali"
+    private static let log = Logger(subsystem: "org.bakimgunlugu", category: "canli-etkinlik")
 
     /// Kullanıcı kapatmadıkça açıktır.
     static var isOn: Bool {
@@ -18,10 +20,16 @@ actor LiveActivity {
     /// iOS ayarlarında bu uygulama için canlı etkinlikler kapatılmış olabilir.
     static var isAllowed: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
 
+    private static var running: [Activity<GlucoseActivityAttributes>] {
+        Activity<GlucoseActivityAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
+    }
+
+    static var isRunning: Bool { !running.isEmpty }
+
     /// `canStart`: uygulama önde veya kullanıcının kestirmesi çalışıyor. iOS başka durumda başlatmaya izin vermez.
     /// `channel`: uzaktan güncelleme açıksa Apple yayın kanalı. `restart`: kanal değişti, çalışan etkinlik yenilenmeli.
     func show(_ state: LiveState?, person: String?, canStart: Bool, channel: String? = nil, restart: Bool = false) async {
-        let running = Activity<GlucoseActivityAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
+        let running = Self.running
         let current = running.first { $0.attributes.person == person }
         let action = LiveAction.next(shown: Self.isOn && Self.isAllowed, state: state, current: current?.content.state,
                                      startedAt: restart ? current.map { _ in .distantPast } : current?.attributes.startedAt, canStart: canStart, now: .now)
@@ -50,7 +58,13 @@ actor LiveActivity {
             return activity.id
         }
         // Kanal kabul edilmezse de gösterge açılır; yalnız uzaktan güncellenmez.
-        return try? Activity.request(attributes: attributes, content: content(state)).id
+        do {
+            return try Activity.request(attributes: attributes, content: content(state)).id
+        } catch {
+            // Uygulama yeniden öne gelince bir daha denenir.
+            log.error("Canlı etkinlik açılamadı: \(String(describing: error), privacy: .public)")
+            return nil
+        }
     }
 
     private static func content(_ state: LiveState) -> ActivityContent<LiveState> {

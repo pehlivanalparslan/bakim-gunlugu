@@ -272,6 +272,10 @@ final class DiaryUITests: XCTestCase {
         app.buttons["Günlük"].tap()
         removeConnection()
         app.buttons["Bakım"].tap()
+        // Yavaş Mac'te örnek sunucunun yanıtı 10 saniyelik süreyi aşabilir; kişinin yapacağı gibi bir kez yeniden denenir.
+        let loaded = element(containing: "Yapılacaklar"), retry = app.buttons["Yeniden dene"]
+        for _ in 0..<30 where !loaded.exists && !retry.exists { _ = loaded.waitForExistence(timeout: 2) }
+        if retry.exists { retry.tap() }
         waitFor("Yapılacaklar")
         XCTAssertFalse(app.buttons["Acil durum kartını aç"].exists)
     }

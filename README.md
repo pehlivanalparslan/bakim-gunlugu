@@ -389,7 +389,8 @@ Güncellemeyi başlatan yollar:
 3. **İkisi de yoksa:** iOS uygulamayı kendi uygun gördüğü anda uyandırır; değer gecikir.
 
 iOS'un izin vermedikleri: canlı etkinlik 8 saat sonra biter ve yenisi uygulama açılınca, Kestirmeler'deki "Canlı şekeri yenile"
-ile ya da uzaktan güncelleme açıksa sunucudan başlar; uygulama değiştiriciden kapatılan uygulama uyandırılmaz; güncellemenin tam zamanı güvence altında değildir.
+ile ya da uzaktan güncelleme açıksa sunucudan başlar; canlı etkinlik yalnız uygulama öndeyken açılabilir, bu yüzden bağlandıktan hemen sonra iOS'un
+"Şifre kaydedilsin mi?" penceresi açıkken telefon kilitlenirse değer, uygulama yeniden açılana kadar kilit ekranında görünmeyebilir; uygulama değiştiriciden kapatılan uygulama uyandırılmaz; güncellemenin tam zamanı güvence altında değildir.
 
 #### Uzaktan güncellemeyi açmak
 

@@ -70,6 +70,8 @@ jobs:
           setup=$(sed -n 's/.*Kurulum kodu: //p' ../diary.log)
           curl --fail --silent -b cookies -H "X-XSRF-TOKEN: $(awk '/XSRF-TOKEN/ {print $7}' cookies)" -H 'Content-Type: application/json' \
             -d "{\"setupCode\":\"$setup\",\"password\":\"$password\"}" $api/account
+          # İlk HTTPS isteği yavaş Mac'te uygulamanın 10 saniyelik süresini aşabilir; sunucu testten önce ısıtılır. Sertifikayı sunucu kendisi üretti.
+          curl --fail --silent --insecure --retry 5 --retry-delay 2 --max-time 60 -o /dev/null "https://$(ipconfig getifaddr en0):8443/api/v1/session"
           # TEST_RUNNER_ ile başlayanlar arayüz testine geçer. Adres, gerçek telefondaki gibi bilgisayarın ağ adresidir.
           {
             echo "TEST_RUNNER_DIARY_ADDRESS=$(ipconfig getifaddr en0):8443"
