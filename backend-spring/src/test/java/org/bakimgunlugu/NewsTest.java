@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sun.net.httpserver.HttpServer;
@@ -25,6 +26,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -77,16 +80,98 @@ class NewsTest {
                 {"url":"https://news.example/b","title":"Celebrity talks about new film","seendate":"20261224T101500Z","domain":"news.example","language":"English"},
                 {"url":"javascript:alert(1)","title":"Type 1 diabetes news","seendate":"20261224T101500Z","domain":"x","language":"English"},
                 {"url":"https://news.example/c","title":"Type 1 diabetes news","seendate":"dün","domain":"x","language":"English"}]}""");
-        var items = new WorldNews(new NewsHttp(), JSON, url + "/").read();
+        var items = new WorldNews(new NewsHttp(Duration.ofSeconds(10)), JSON, url + "/", Duration.ZERO).read();
         assertEquals(List.of(new NewsSource.Item(NewsSource.Kind.world, "Tip 1 diyabetli öğrenciler", "https://haber.example/a", "haber.example", "tr",
                 Instant.parse("2026-12-24T10:15:00Z"), false)), items);
         assertTrue(URLDecoder.decode(asked.getFirst(), StandardCharsets.UTF_8).contains("\"type 1 diabetes\" OR"));
         assertTrue(Collections.disjoint(headers.getFirst(), Set.of("Cookie", "Authorization", "Referer")));
 
         replies.put("/", "{}");
-        assertTrue(new WorldNews(new NewsHttp(), JSON, url + "/").read().isEmpty());
+        assertTrue(new WorldNews(new NewsHttp(Duration.ofSeconds(10)), JSON, url + "/", Duration.ZERO).read().isEmpty());
+        asked.clear();
         replies.put("/", "Please limit requests to one every 5 seconds");
-        assertThrows(IOException.class, () -> new WorldNews(new NewsHttp(), JSON, url + "/").read());
+        assertThrows(IOException.class, () -> new WorldNews(new NewsHttp(Duration.ofSeconds(10)), JSON, url + "/", Duration.ZERO).read());
+    }
+
+    @Test
+    void worldNewsTriesAgainAfterATemporaryFailure() throws Exception {
+        var http = new NewsHttp(Duration.ofSeconds(10)) {
+            int calls;
+
+            @Override
+            byte[] get(String address, String... extra) throws IOException, InterruptedException {
+                if (++calls < 3) throw new IOException("bağlanamadı");
+                return super.get(address, extra);
+            }
+        };
+        replies.put("/", "{}");
+        assertTrue(new WorldNews(http, JSON, url + "/", Duration.ZERO).read().isEmpty());
+        assertEquals(3, http.calls);
+    }
+
+    /** Başlıkları gönderip gövdede takılan sunucu kaynağı meşgul bırakmaz. */
+    @Test
+    void stalledReplyIsAbandoned() {
+        var release = new CountDownLatch(1);
+        stub.createContext("/takilan", exchange -> {
+            exchange.sendResponseHeaders(200, 100);
+            exchange.getResponseBody().write('{');
+            exchange.getResponseBody().flush();
+            try {
+                release.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            exchange.close();
+        });
+        try {
+            assertTimeoutPreemptively(Duration.ofSeconds(10), () -> assertThrows(IOException.class, () -> new NewsHttp(Duration.ofMillis(300)).get(url + "/takilan")));
+        } finally {
+            release.countDown();
+        }
+    }
+
+    /** Yavaş kaynak ekranı ve diğer kaynağı bekletmez, bir kez okunur; başlıkları gelince görünür. */
+    @Test
+    void slowSourceFinishesInTheBackground() throws Exception {
+        var answer = new CountDownLatch(1);
+        var reads = new AtomicInteger();
+        var now = Instant.parse("2026-12-24T10:00:00Z");
+        var slow = source(NewsSource.Kind.world, () -> {
+            reads.incrementAndGet();
+            answer.await();
+            return List.of(new NewsSource.Item(NewsSource.Kind.world, "Geç gelen", "https://a.example/1", "a", null, now, false));
+        });
+        var fast = source(NewsSource.Kind.research, () -> List.of(new NewsSource.Item(NewsSource.Kind.research, "Hızlı", "https://b.example/1", "b", null, now, false)));
+        var news = new News(List.of(slow, fast), Clock.fixed(now, ZoneOffset.UTC), Duration.ofMillis(500));
+        for (var i = 0; i < 2; i++) {
+            var first = news.headlines();
+            assertEquals(List.of("Hızlı"), first.items().stream().map(NewsSource.Item::title).toList());
+            assertEquals(Set.of(NewsSource.Kind.world), first.failed());
+        }
+        answer.countDown();
+        var later = news.headlines();
+        assertEquals(2, later.items().size());
+        assertTrue(later.failed().isEmpty());
+        assertEquals(1, reads.get());
+    }
+
+    private interface Read {
+        List<NewsSource.Item> get() throws IOException, InterruptedException;
+    }
+
+    private static NewsSource source(NewsSource.Kind kind, Read read) {
+        return new NewsSource() {
+            @Override
+            public Kind kind() {
+                return kind;
+            }
+
+            @Override
+            public List<Item> read() throws IOException, InterruptedException {
+                return read.get();
+            }
+        };
     }
 
     @ParameterizedTest
@@ -110,7 +195,7 @@ class NewsTest {
                 "42":{"title":"Insulin in <i>type 1</i> diabetes, p&lt;0.05.","source":"Diabetes Care","sortpubdate":"2027/02/01 00:00","history":[{"pubstatus":"pubmed","date":"2026/12/21 00:00"},{"pubstatus":"entrez","date":"2026/12/20 06:32"}]},
                 "43":{"error":"cannot get document summary"}}}""");
         assertEquals(List.of(new NewsSource.Item(NewsSource.Kind.research, "Insulin in type 1 diabetes, p<0.05.", "https://pubmed.ncbi.nlm.nih.gov/42/", "Diabetes Care", "en",
-                Instant.parse("2026-12-20T06:32:00Z"), false)), new Research(new NewsHttp(), JSON, url).read());
+                Instant.parse("2026-12-20T06:32:00Z"), false)), new Research(new NewsHttp(Duration.ofSeconds(10)), JSON, url).read());
         assertTrue(asked.get(1).contains("id=42,43"));
     }
 
@@ -121,12 +206,12 @@ class NewsTest {
         for (var i = 0; i < 9; i++) feed.append(item.formatted(i));
         replies.put("/feed", feed.append("</channel></rss>").toString());
         var creator = new Creators.Creator("ornek", "Örnek", "tr", List.of(), List.of(), null, null, url + "/feed", "UCornek");
-        var posts = new BlogPosts(new NewsHttp(), creator).read();
+        var posts = new BlogPosts(new NewsHttp(Duration.ofSeconds(10)), creator).read();
         assertEquals(5, posts.size());
         assertEquals(new NewsSource.Item(NewsSource.Kind.post, "Bazı “notlar”", "https://blog.example/0", "Örnek", "tr", Instant.parse("2026-11-18T04:22:11Z"), false), posts.getFirst());
 
         replies.put("/feed", "<!DOCTYPE rss [<!ENTITY x SYSTEM \"file:///etc/passwd\">]><rss><channel><item><title>&x;</title></item></channel></rss>");
-        assertThrows(IOException.class, () -> new BlogPosts(new NewsHttp(), creator).read());
+        assertThrows(IOException.class, () -> new BlogPosts(new NewsHttp(Duration.ofSeconds(10)), creator).read());
     }
 
     @Test
@@ -135,7 +220,7 @@ class NewsTest {
                 {"items":[{"snippet":{"title":"Yeni sensör"},"contentDetails":{"videoId":"abc-1","videoPublishedAt":"2026-12-01T10:00:00Z"}},
                 {"snippet":{"title":"Private video"},"contentDetails":{"videoId":"abc-2"}}]}""");
         var creator = new Creators.Creator("ornek", "Örnek", "tr", List.of(), List.of(), null, null, null, "UCornek");
-        var videos = new YouTubePosts(new NewsHttp(), JSON, creator, "gizli-anahtar", url).read();
+        var videos = new YouTubePosts(new NewsHttp(Duration.ofSeconds(10)), JSON, creator, "gizli-anahtar", url).read();
         assertEquals(List.of(new NewsSource.Item(NewsSource.Kind.post, "Yeni sensör", "https://www.youtube.com/watch?v=abc-1", "Örnek", "tr", Instant.parse("2026-12-01T10:00:00Z"), true)), videos);
         assertTrue(asked.getFirst().contains("playlistId=UUornek"));
         assertFalse(asked.getFirst().contains("gizli-anahtar"), "Anahtar adreste gitmez");

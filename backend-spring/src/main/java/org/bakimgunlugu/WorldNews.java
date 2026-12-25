@@ -2,6 +2,7 @@ package org.bakimgunlugu;
 
 import java.io.IOException;
 import java.time.DateTimeException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -22,6 +23,11 @@ import tools.jackson.databind.json.JsonMapper;
  */
 class WorldNews implements NewsSource {
     static final String URL = "https://api.gdeltproject.org/api/v2/doc/doc";
+    /** Yanıtı 15 saniyeyi bulabiliyor. */
+    static final Duration LIMIT = Duration.ofSeconds(60);
+    /** GDELT 5 saniyede bir istek ister. */
+    static final Duration PAUSE = Duration.ofSeconds(10);
+    private static final int TRIES = 3;
     private static final String QUERY = "(\"type 1 diabetes\" OR \"type 1 diabetic\" OR \"tip 1 diyabet\")";
     private static final DateTimeFormatter SEEN = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'");
     /** Metninde yalnız adı geçen haberler elenir; başlığın kendisi tip 1 diyabetle ilgili olmalıdır. */
@@ -38,11 +44,13 @@ class WorldNews implements NewsSource {
     private final NewsHttp http;
     private final JsonMapper json;
     private final String url;
+    private final Duration pause;
 
-    WorldNews(NewsHttp http, JsonMapper json, String url) {
+    WorldNews(NewsHttp http, JsonMapper json, String url, Duration pause) {
         this.http = http;
         this.json = json;
         this.url = url;
+        this.pause = pause;
     }
 
     @Override
@@ -50,8 +58,20 @@ class WorldNews implements NewsSource {
         return Kind.world;
     }
 
+    /** Geçici hatada bekleyip yeniden dener; arka planda çalıştığı için ekranı bekletmez. */
     @Override
     public List<Item> read() throws IOException, InterruptedException {
+        for (var left = TRIES - 1; ; left--) {
+            try {
+                return ask();
+            } catch (IOException e) {
+                if (left == 0) throw e;
+                Thread.sleep(pause);
+            }
+        }
+    }
+
+    private List<Item> ask() throws IOException, InterruptedException {
         var body = http.get(url + "?mode=artlist&format=json&sort=datedesc&maxrecords=250&timespan=14d&query=" + NewsHttp.encode(QUERY));
         try {
             var items = new ArrayList<Item>();

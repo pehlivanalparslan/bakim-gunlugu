@@ -1,6 +1,7 @@
 package org.bakimgunlugu;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -50,12 +51,12 @@ class NewsController {
                     if (mode.personal()) throw new IllegalStateException("news.service=test yalnız örnek kipte kullanılır");
                     yield new News(Arrays.stream(NewsSource.Kind.values()).<NewsSource>map(k -> new TestNews(k, clock.instant())).toList(), Clock.systemUTC());
                 }
-                case live -> new News(live(new NewsHttp(), json, creators, youtubeKey.strip()), Clock.systemUTC());
+                case live -> new News(live(new NewsHttp(Duration.ofSeconds(15)), json, creators, youtubeKey.strip()), Clock.systemUTC());
             };
         }
 
         private static List<NewsSource> live(NewsHttp http, JsonMapper json, Creators creators, String youtubeKey) {
-            var sources = new ArrayList<NewsSource>(List.of(new WorldNews(http, json, WorldNews.URL), new Research(http, json, Research.URL)));
+            var sources = new ArrayList<NewsSource>(List.of(new WorldNews(new NewsHttp(WorldNews.LIMIT), json, WorldNews.URL, WorldNews.PAUSE), new Research(http, json, Research.URL)));
             for (var creator : creators.all()) {
                 if (creator.feed() != null) sources.add(new BlogPosts(http, creator));
                 if (creator.youtubeChannel() != null && !youtubeKey.isEmpty()) sources.add(new YouTubePosts(http, json, creator, youtubeKey, YouTubePosts.URL));

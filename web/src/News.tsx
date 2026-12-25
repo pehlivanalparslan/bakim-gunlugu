@@ -11,9 +11,9 @@ const topicNames = (): Record<Topic, string> => ({
 });
 const LINKS: Record<LinkKind, string> = { blog: 'Blog', youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook' };
 const failedText = (kind: NewsKind) =>
-  kind === 'world' ? tr('Haber siteleri şu anda yanıt vermiyor. Liste eksik veya eski olabilir; 10 dakika sonra yeniden denenir.')
-    : kind === 'research' ? tr('PubMed şu anda yanıt vermiyor. Liste eksik veya eski olabilir; 10 dakika sonra yeniden denenir.')
-      : tr('Bazı hesaplar şu anda yanıt vermiyor. Liste eksik veya eski olabilir; 10 dakika sonra yeniden denenir.');
+  kind === 'world' ? tr('Haber siteleri henüz yanıt vermedi. Liste eksik veya eski olabilir; bu ekranı birkaç dakika sonra yeniden açın.')
+    : kind === 'research' ? tr('PubMed henüz yanıt vermedi. Liste eksik veya eski olabilir; bu ekranı birkaç dakika sonra yeniden açın.')
+      : tr('Bazı hesaplar henüz yanıt vermedi. Liste eksik veya eski olabilir; bu ekranı birkaç dakika sonra yeniden açın.');
 
 const languageName = (code: string) => new Intl.DisplayNames([language()], { type: 'language' }).of(code)!;
 
