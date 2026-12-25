@@ -113,16 +113,22 @@ class LiveScreenTest {
         shows("Teyitli insülin")
         click("Canlı")
         click("Kaynak seç")
+        capture("kaynak-secimi.png")
+        click("Dexcom")
         compose.onNodeWithText("Bağlan").assertIsNotEnabled()
         type("E-posta veya kullanıcı adı", " ornek ")
         type("Dexcom şifresi", "yanlis")
         capture("canli-giris.png")
-        click("Bağlan")
+        click("Bağlantıyı dene")
         shows("Dexcom girişi kabul etmedi")
         assertNull(store.load())
 
         type("Dexcom şifresi", "dogru")
         hides("Dexcom girişi kabul etmedi")
+        // Deneme hiçbir şey saklamaz.
+        click("Bağlantıyı dene")
+        shows("Bağlantı çalışıyor. Son ölçüm: ")
+        assertNull(store.load())
         click("Bağlan")
         shows("123")
         shows("mg/dL, yükseliyor")
@@ -140,7 +146,7 @@ class LiveScreenTest {
         restart()
         shows("123")
         click("Kaynağı değiştir")
-        shows("Hesap: ornek")
+        shows("Dexcom · ornek")
         click("Bağlantıyı kes")
         click("Kes ve girişi sil")
         shows("Sensör bağlı değil")
@@ -169,15 +175,59 @@ class LiveScreenTest {
         start()
         click("Canlı")
         click("Kaynak seç")
+        click("Dexcom")
         type("E-posta veya kullanıcı adı", "ornek")
         type("Dexcom şifresi", "dogru")
+        click("Sensör / hesap")
         click("FreeStyle Libre")
         compose.onNodeWithText("Bağlan").assertIsNotEnabled()
+        click("Sensör / hesap")
         click("Nightscout")
         type("Site adresi", "http://ornek.example")
         click("Bağlan")
         shows("Site adresi geçerli değil")
         assertEquals(emptyList<SourceLogin>(), asked)
+    }
+
+    @Test fun `bağlı kaynak şifre yeniden yazılmadan düzenlenir`() {
+        store.save(SavedSource(dexcom, toDiary = true))
+        start()
+        shows("123")
+        click("Kaynağı değiştir")
+        type("İsim", "Deniz")
+        compose.onNodeWithContentDescription("İsim").performScrollTo()
+        capture("kaynak-bagli.png")
+        val real = reply
+        reply = { throw SourceException(SourceError.OFFLINE) }
+        click("Kaydet")
+        // Yalnız ad değişti: kaynağa yeniden giriş yapılmaz, giriş ve günlüğe kaydetme seçimi kalır.
+        shows("Dexcom · Deniz")
+        assertEquals(Triple(dexcom, "Deniz", true), store.load()?.let { Triple(it.login, it.person, it.toDiary) })
+
+        reply = real
+        restart()
+        click("Kaynağı değiştir")
+        click("Bölge")
+        click("Japonya")
+        click("Kaydet")
+        assertEquals(dexcom.copy(region = DexcomRegion.JAPAN), asked.last())
+        shows("Dexcom · Deniz")
+
+        // Başka hesaba geçerken eski şifre gönderilmez.
+        click("Kaynağı değiştir")
+        type("E-posta veya kullanıcı adı", "baska")
+        compose.onNodeWithText("Kaydet").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Vazgeç").performClick()
+        shows("Dexcom · Deniz")
+    }
+
+    @Test @Config(sdk = [36], qualifiers = "w400dp-h900dp-xhdpi", fontScale = 2.0f)
+    fun `büyük yazıda bağlantı ekranı`() {
+        store.save(SavedSource(dexcom))
+        start()
+        click("Kaynağı değiştir")
+        compose.onNodeWithContentDescription("Dexcom şifresi").performScrollTo()
+        capture("kaynak-buyuk-yazi.png")
     }
 
     @Test fun `Nightscout insülini özetlenir, listelenir ve okunamazsa şeker kalır`() {
@@ -199,7 +249,10 @@ class LiveScreenTest {
         val live = LiveViewModel(store, makeSource = { source }, io = Dispatchers.Unconfined)
         compose.setContent { AppTheme { MainScreen(live, diary) } }
         click("Canlı")
-        compose.runOnIdle { live.connectNightscout("ornek.example", "") }
+        click("Kaynak seç")
+        click("Nightscout")
+        type("Site adresi", "ornek.example")
+        click("Bağlan")
         compose.waitForIdle()
         shows("0,15 ünite")
         shows("1,25 ünite/saat")

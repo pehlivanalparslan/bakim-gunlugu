@@ -18,7 +18,7 @@ public struct LivePushRequest: Codable, Equatable, Sendable {
     /// iOS bununla uygulama açılmadan yeni canlı etkinlik başlatır.
     public let startToken: String?
 
-    public init(_ source: SourceLogin, startToken: String?) {
+    public init(_ source: SourceLogin, person: String? = nil, startToken: String?) {
         var login = Login(vendor: source.vendor.rawValue)
         switch source {
         case .dexcom(let d):
@@ -29,7 +29,7 @@ public struct LivePushRequest: Codable, Equatable, Sendable {
             (login.site, login.token) = (n.site, n.token)
         }
         self.login = login
-        person = source.person
+        self.person = person ?? source.person
         self.startToken = startToken
     }
 }

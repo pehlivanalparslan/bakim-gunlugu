@@ -2,7 +2,6 @@
 
 package org.bakimgunlugu.app
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -18,14 +17,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -36,7 +31,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +39,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -53,12 +46,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import java.time.Instant
 import kotlinx.coroutines.delay
-import org.bakimgunlugu.core.DexcomLogin
-import org.bakimgunlugu.core.DexcomRegion
 import org.bakimgunlugu.core.GlucoseReading
 import org.bakimgunlugu.core.SourceLogin
 import org.bakimgunlugu.core.Trend
-import org.bakimgunlugu.core.Vendor
 import org.bakimgunlugu.core.formatAge
 import org.bakimgunlugu.core.formatClock
 import org.bakimgunlugu.core.tr
@@ -106,7 +96,7 @@ private fun Live(model: LiveViewModel, login: SourceLogin, export: GlucoseExport
             Column(Modifier.weight(1f)) {
                 Heading(tr("Canlı şeker"))
                 // Hesap birden çok kişiyi takip edebilir; değerin kime ait olduğu hep görünür.
-                login.person?.let { Small(it) }
+                model.person?.let { Small(it) }
             }
             SquareButton(Icons.refresh, tr("Yenile"), onClick = model::refreshNow)
         }
@@ -124,7 +114,7 @@ private fun Live(model: LiveViewModel, login: SourceLogin, export: GlucoseExport
             if (model.readsInsulin) InsulinSummary(model, login.vendor, now)
             LiveUpdatesCards()
             ExportCard(export)
-            LinkCard(listOfNotNull(login.vendor.title, login.person).joinToString(" · "), tr("Kaynağı değiştir veya bağlantıyı kes"), model::openSignIn)
+            LinkCard(listOfNotNull(login.vendor.title, model.person).joinToString(" · "), tr("Kaynağı değiştir veya bağlantıyı kes"), model::openSignIn)
             Small(tr("Sensörün kendi alarmının yerine geçmez. Sensörün kendi uygulamasını ve takip uygulamasını açık tutun; tedavi kararı için oradaki değere bakın."),
                 Modifier.padding(horizontal = 4.dp))
         }
@@ -143,26 +133,6 @@ private fun ExportCard(export: GlucoseExport) = Panel {
     }
     Small(export.status)
     export.insulinProblem?.let { Small(it) }
-}
-
-@Composable
-private fun SignOut(model: LiveViewModel) {
-    var asking by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
-    SecondButton(tr("Bağlantıyı kes"), enabled = !model.busy) { asking = true }
-    if (asking) AlertDialog(
-        onDismissRequest = { asking = false },
-        title = { Text(tr("Bağlantı kesilsin mi?")) },
-        confirmButton = {
-            TextButton(onClick = {
-                asking = false
-                failed = !model.signOut()
-                if (!failed) model.closeSignIn()
-            }) { Text(tr("Kes ve girişi sil")) }
-        },
-        dismissButton = { TextButton(onClick = { asking = false }) { Text(tr("Vazgeç")) } },
-    )
-    if (failed) Problem(tr("Giriş bilgisi silinemedi. Yeniden deneyin."))
 }
 
 private val Trend.angle get() = when (this) {
@@ -229,99 +199,3 @@ private fun Latest(model: LiveViewModel, login: SourceLogin, now: Instant) {
     }
     if (stale) Notice { NoticeText(staleText(last, now)) }
 }
-
-@Composable
-private fun SourceSignIn(model: LiveViewModel, modifier: Modifier) {
-    var vendor by rememberSaveable { mutableStateOf(model.login?.vendor ?: Vendor.DEXCOM) }
-    var username by rememberSaveable { mutableStateOf("") }
-    var region by rememberSaveable { mutableStateOf(DexcomRegion.OUTSIDE_US) }
-    var site by rememberSaveable { mutableStateOf("") }
-    // Şifre, ekranın kaydedilen durumuna yazılmaz; telefon döndürülürse yeniden girilir.
-    var secret by remember { mutableStateOf("") }
-    val enabled = !model.busy
-    val account = username.trim()
-
-    @Composable
-    fun Input(label: String, value: String, keyboard: KeyboardType, hint: String? = null, onChange: (String) -> Unit) =
-        Field(label, value, enabled, keyboard, hint = hint) { onChange(it); model.formChanged() }
-
-    BackHandler(onBack = model::closeSignIn)
-    val complete = if (vendor == Vendor.NIGHTSCOUT) site.isNotBlank() else account.isNotEmpty() && secret.isNotEmpty()
-    FormPage(modifier, tr("Kaynağa bağlan"), enabled, model::closeSignIn, actions = {
-        Problem(model.message)
-        MainButton(if (model.busy) tr("Bağlanılıyor…") else tr("Bağlan"), enabled && complete) {
-            when (vendor) {
-                Vendor.DEXCOM -> model.connect(DexcomLogin(account, secret, region))
-                Vendor.LIBRE -> model.connectLibre(account, secret)
-                Vendor.NIGHTSCOUT -> model.connectNightscout(site, secret)
-            }
-        }
-    }) {
-        // Seçim, uzun formun altında kalıp gözden kaçmasın diye en üsttedir.
-        if (model.people.isNotEmpty()) {
-            Heading(tr("Kimin değeri gösterilsin?"), style = Type.section)
-            model.people.forEach { person -> SecondButton(person.person, enabled) { model.connect(person) } }
-        }
-        Text(tr("Şeker değeri hangi sistemden gelsin?"), style = Type.section.copy(fontWeight = null))
-        VendorList(vendor, enabled) {
-            vendor = it
-            // Bir kaynağın şifresi yanlışlıkla ötekine gönderilmesin.
-            secret = ""
-            model.formChanged()
-        }
-        when (vendor) {
-            Vendor.DEXCOM -> {
-                Input(tr("E-posta veya kullanıcı adı"), username, KeyboardType.Email, "ornek@eposta.com") { username = it }
-                Input(tr("Dexcom şifresi"), secret, KeyboardType.Password) { secret = it }
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(tr("Bölge"), style = Type.label)
-                    Choice(DexcomRegion.entries, region, { it.title }, enabled = enabled) { region = it; model.formChanged() }
-                }
-            }
-            Vendor.LIBRE -> {
-                Input(tr("LibreLinkUp e-postası"), username, KeyboardType.Email, "ornek@eposta.com") { username = it }
-                Input(tr("LibreLinkUp şifresi"), secret, KeyboardType.Password) { secret = it }
-            }
-            Vendor.NIGHTSCOUT -> {
-                Input(tr("Site adresi"), site, KeyboardType.Uri, "https://") { site = it }
-                Input(tr("Erişim anahtarı (gerekiyorsa)"), secret, KeyboardType.Password) { secret = it }
-            }
-        }
-        Small(vendor.loginNote)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.lock, null, Modifier.size(18.dp), Tint.muted)
-            Small(tr("Giriş bilgisi yalnız bu telefonda, şifrelenmiş olarak saklanır ve yalnız seçtiğiniz kaynağa gönderilir."))
-        }
-        model.login?.let {
-            HorizontalDivider(color = Tint.line)
-            Column(Modifier.semantics(mergeDescendants = true) {}) {
-                Text(tr("Bağlı: {0}", it.vendor.title), style = Type.bodyStrong)
-                Small(tr("Hesap: {0}", it.account))
-            }
-            SignOut(model)
-        }
-    }
-}
-
-@Composable
-private fun VendorList(selected: Vendor, enabled: Boolean, onSelect: (Vendor) -> Unit) =
-    Column(Modifier.fillMaxWidth().clip(CardShape).background(Tint.surface).outlined(CardShape).selectableGroup()) {
-        Vendor.entries.forEachIndexed { i, vendor ->
-            val on = vendor == selected
-            if (i > 0) HorizontalDivider(color = Tint.line)
-            Row(
-                Modifier.fillMaxWidth().background(if (on) Tint.accentSoft else Tint.surface)
-                    .selectable(on, enabled, Role.RadioButton) { onSelect(vendor) }.heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp),
-                Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier.size(26.dp).clip(CircleShape).background(if (on) Tint.accent else Color.Transparent)
-                        .border(2.dp, if (on) Tint.accent else Tint.muted, CircleShape), Alignment.Center,
-                ) { if (on) Icon(Icons.check, null, Modifier.size(16.dp), Tint.onAccent) }
-                Column {
-                    Text(vendor.title, style = Type.bodyStrong)
-                    Small(vendor.via)
-                }
-            }
-        }
-    }

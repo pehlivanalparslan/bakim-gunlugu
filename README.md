@@ -411,6 +411,10 @@ ile ya da uzaktan güncelleme açıksa sunucudan başlar; canlı etkinlik yalnı
 | FreeStyle Libre | LibreLinkUp (takip uygulaması) hesabı. Şifre saklanmaz, yalnız oturum anahtarı saklanır. Son 12 saat görünür. Resmi ve belgelenmiş bir API değildir, haber verilmeden kapanabilir |
 | Nightscout | Kullanıcının kendi sitesi, belgelenmiş API |
 
+Bağlantı ekranında önce kaynak seçilir, sonra o kaynağın hesabı girilir. "Bağlantıyı dene" girişi sınar ve son ölçümü yazar, hiçbir şey
+saklamaz. Bağlıyken aynı ekran dolu açılır: şifre alanı boş kalırsa ve hesap değişmediyse saklanan giriş kullanılır, hesap değiştiyse şifre
+yeniden istenir. "İsim" isteğe bağlıdır; canlı ekranda ve bildirimlerde kaynağın verdiği adın yerine geçer.
+
 Telefonda Nightscout seçildiyse "Canlı" sekmesi son 24 saatin boluslarını ve geçici bazallarını da gösterir. Kayıtlar yalnız
 okunur ve telefona yazılmaz. Toplam hesaplanmaz; eksik miktar "bilinmiyor" görünür, sıfır sayılmaz. Bazal hızı
 verilmiş miktar gibi gösterilmez. Dexcom ve Libre insülin vermez.

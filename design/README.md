@@ -27,3 +27,4 @@ Ekran çizimleri: <https://claude.ai/artifact/4ZbGTTGXiWUeFR5oKzGE1t>. Renk, yaz
 - **Uyarı metinleri kaldırılmaz:** "Alarm vermez…", örnek veri uyarısı ve doz sonucunun altındaki geçerlilik saati ile "Karar sizin; hiçbir cihaza gönderilmez".
 - **Doz hesabı:** Rakam hesabın adımlarıyla birlikte gösterilir, girdi değişince veya ölçüm eskiyince kalkar. Rakam verilmiyorsa nedeni yazılır.
 - **Kaynaklar eşittir:** Dexcom, FreeStyle Libre ve Nightscout aynı biçimde listelenir; marka logosu kullanılmaz.
+- **Bağlantı ekranı:** Kart içinde satırlar; etiket solda, alan sağda, büyük yazıda alt alta. Ana düğme altta sabittir. Saklanan şifre ekrana getirilmez.

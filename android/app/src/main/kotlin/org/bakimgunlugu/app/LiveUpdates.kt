@@ -178,7 +178,7 @@ class LiveService : Service() {
         val saved = store.load()
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         val started = runCatching {
-            ServiceCompat.startForeground(this, NOTIFICATION_ID, liveNotification(this, Glance.of(saved, Instant.now()), saved?.login?.person), type)
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, liveNotification(this, Glance.of(saved, Instant.now()), saved?.person), type)
         }.isSuccess
         if (!started || saved == null || !LiveUpdates.isOn(this)) {
             stopSelf()
@@ -247,7 +247,7 @@ class LiveService : Service() {
             LiveUpdates.sync(this)
             return
         }
-        notify(this, Glance.of(saved, now), saved.login.person)
+        notify(this, Glance.of(saved, now), saved.person)
         Alerts.check(this, saved, recent, now)
         setAlarm(this, nextBackgroundPoll(saved.last?.time, now, failures))
     }

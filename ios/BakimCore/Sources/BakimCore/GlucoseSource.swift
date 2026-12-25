@@ -27,11 +27,20 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
         }
     }
 
+    /// Bağlantı ekranında başlığın altında yazan, hangi hesabın girileceği.
+    public var intro: String {
+        switch self {
+        case .dexcom: tr("Sensörü takan kişinin Dexcom hesabını girin; Follow hesabı olmaz.")
+        case .libre: tr("Takip uygulaması LibreLinkUp'ın hesabını girin.")
+        case .nightscout: tr("Kendi Nightscout sitenizin adresini girin.")
+        }
+    }
+
     public var loginNote: String {
         switch self {
-        case .dexcom: tr("Follow hesabıyla değil, sensörü takan kişinin hesabıyla girin. Telefon numarasıyla açılan hesapta numarayı ülke koduyla yazın (+90…). Bu, Dexcom'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
-        case .libre: tr("Takip uygulaması LibreLinkUp'ın hesabıyla girin. Sensörü takan kişi, Libre uygulamasından bu hesaba davet göndermiş ve davet kabul edilmiş olmalı. Şifreniz saklanmaz. Bu, Abbott'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
-        case .nightscout: tr("Kendi Nightscout sitenizin adresini yazın. Site herkese açık değilse okuma yetkili (readable) bir erişim anahtarı gerekir.")
+        case .dexcom: tr("Telefon numarasıyla açılan hesapta numarayı ülke koduyla yazın (+90…). Bu, Dexcom'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
+        case .libre: tr("Sensörü takan kişi, Libre uygulamasından bu hesaba davet göndermiş ve davet kabul edilmiş olmalı. Şifreniz saklanmaz. Bu, Abbott'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
+        case .nightscout: tr("Site herkese açık değilse okuma yetkili (readable) bir erişim anahtarı gerekir.")
         }
     }
 

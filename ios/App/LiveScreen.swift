@@ -100,7 +100,7 @@ struct LiveScreen: View {
             VStack(alignment: .leading, spacing: 20) {
                 LatestValue(reading: last, stale: stale, now: now)
                 // Hesap birden çok kişiyi takip edebilir; değerin kime ait olduğu yanında yazar.
-                if let person = login.person {
+                if let person = model.person {
                     Text("\(login.vendor.title) · \(person)").type(.bodyStrong)
                 }
                 if stale { staleNotice(last.ageMinutes(now: now)) }

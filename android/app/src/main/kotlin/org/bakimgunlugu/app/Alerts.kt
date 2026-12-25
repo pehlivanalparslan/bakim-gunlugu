@@ -94,7 +94,7 @@ object Alerts {
         if (back) saved(context).edit { remove(AlertKind.NO_DATA.name) }
         if (alert == null || !history(context).allows(alert.kind, now)) return
         save(context, history(context).raised(alert.kind, now))
-        post(context, alert.kind.notificationId, notification(context, alert, source.login.person))
+        post(context, alert.kind.notificationId, notification(context, alert, source.person))
     }
 
     fun snooze(context: Context, kind: AlertKind, now: Instant = Instant.now()) {

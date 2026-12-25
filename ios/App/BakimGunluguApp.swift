@@ -76,7 +76,7 @@ private struct RootView: View {
 
     private struct Said { let command: VoiceCommand; let text: String }
     private struct CareKey: Equatable { let who: String?; let me: Me?; let active: Bool; let language: String }
-    private struct RemoteKey: Equatable { let source: Int; let token: String?; let active: Bool; let language: String }
+    private struct RemoteKey: Equatable { let source: Int; let person: String?; let token: String?; let active: Bool; let language: String }
 
     init() {
         let model = LiveModel.shared
@@ -129,7 +129,7 @@ private struct RootView: View {
                 await export.sendInsulin(insulin, from: source, login, live.export) { live.updateExport(login, $0) }
             }
             // Kaynak değişince, telefonun bildirim anahtarı yenilenince ve uygulama öne gelince sunucu da güncellenir.
-            .task(id: RemoteKey(source: live.connection, token: RemoteUpdate.shared.startToken, active: scenePhase == .active, language: Language.code)) {
+            .task(id: RemoteKey(source: live.connection, person: live.person, token: RemoteUpdate.shared.startToken, active: scenePhase == .active, language: Language.code)) {
                 if scenePhase == .active { await RemoteUpdate.shared.sync(live, day) }
             }
             // Başka cihazda yapılan değişiklik de hatırlatmalara yansısın diye uygulama her açıldığında Bakım bölümü okunur.

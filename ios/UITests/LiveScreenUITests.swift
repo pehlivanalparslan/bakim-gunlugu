@@ -53,9 +53,16 @@ final class LiveScreenUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
+    /// Önce kaynak seçilir, sonra o kaynağın giriş alanları açılır.
+    private func openForm(_ vendor: String) {
+        tap(app.buttons["Kaynak seç"])
+        tap(button(containing: vendor))
+        XCTAssertTrue(app.buttons["Bağlan"].waitForExistence(timeout: 15))
+    }
+
     private func disconnect() {
         tap(button(containing: "Kaynağı değiştir"))
-        // Düğme, alttaki sabit "Bağlan" düğmesinin arkasında kalmasın.
+        // Düğme, alttaki sabit "Kaydet" düğmesinin arkasında kalmasın.
         XCTAssertTrue(app.buttons["Bağlantıyı kes"].waitForExistence(timeout: 15))
         app.swipeUp()
         tap(app.buttons["Bağlantıyı kes"])
@@ -101,8 +108,7 @@ final class LiveScreenUITests: XCTestCase {
 
     func testLibreKisiSecimiVeOlcum() {
         app.buttons["Canlı"].tap()
-        app.buttons["Kaynak seç"].tap()
-        tap(button(containing: "FreeStyle Libre"))
+        openForm("FreeStyle Libre")
 
         let email = app.textFields["LibreLinkUp e-postası"]
         tap(email)
@@ -128,8 +134,7 @@ final class LiveScreenUITests: XCTestCase {
 
     func testNightscoutInsulinKayitlari() {
         app.buttons["Canlı"].tap()
-        app.buttons["Kaynak seç"].tap()
-        tap(button(containing: "Nightscout"))
+        openForm("Nightscout")
 
         let site = app.textFields["Site adresi (https://…)"]
         tap(site)
@@ -161,8 +166,7 @@ final class LiveScreenUITests: XCTestCase {
 
     func testGirisOlcumYenidenAcmaVeCikis() {
         app.buttons["Canlı"].tap()
-        app.buttons["Kaynak seç"].tap()
-        XCTAssertTrue(app.buttons["Bağlan"].waitForExistence(timeout: 15))
+        openForm("Dexcom")
         screenshot("kaynak")
 
         let user = app.textFields["E-posta veya kullanıcı adı"]
@@ -176,15 +180,28 @@ final class LiveScreenUITests: XCTestCase {
 
         tap(password)
         password.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10) + "dogru")
+        // Deneme bağlantı kurmaz; form açık kalır.
+        tap(app.buttons["Bağlantıyı dene"])
+        XCTAssertTrue(element(containing: "Bağlantı çalışıyor. Son ölçüm: 123 mg/dL").waitForExistence(timeout: 15))
         tap(app.buttons["Bağlan"])
         XCTAssertTrue(element(containing: "123 mg/dL").waitForExistence(timeout: 15))
-        XCTAssertTrue(element(containing: "yükseliyor").exists)
+        XCTAssertTrue(element(containing: "yükseliyor").waitForExistence(timeout: 15))
         screenshot("canli")
 
         // Giriş anahtar zincirinde kalır ve uygulama canlı sekmeyle açılır.
         app.terminate()
         app.launch()
         XCTAssertTrue(element(containing: "123 mg/dL").waitForExistence(timeout: 15))
+
+        // Bağlıyken form dolu açılır; şifre yeniden yazılmadan ad değişir.
+        tap(button(containing: "Kaynağı değiştir"))
+        XCTAssertEqual(app.textFields["E-posta veya kullanıcı adı"].value as? String, "ornek")
+        let name = app.textFields["İsim"]
+        tap(name)
+        name.typeText("Deniz")
+        screenshot("kaynak-bagli")
+        tap(app.buttons["Kaydet"])
+        XCTAssertTrue(element(containing: "Dexcom · Deniz").waitForExistence(timeout: 15))
 
         disconnect()
         app.terminate()
@@ -201,7 +218,7 @@ final class LiveScreenUITests: XCTestCase {
         app.launchEnvironment["WAKE_AFTER"] = "14"
         app.launch()
         app.buttons["Canlı"].tap()
-        app.buttons["Kaynak seç"].tap()
+        openForm("Dexcom")
         let user = app.textFields["E-posta veya kullanıcı adı"]
         tap(user)
         user.typeText("bekleyen")
@@ -257,7 +274,7 @@ final class LiveScreenUITests: XCTestCase {
 
     func testEskiOlcumGuncelDegilYazar() {
         app.buttons["Canlı"].tap()
-        app.buttons["Kaynak seç"].tap()
+        openForm("Dexcom")
         let user = app.textFields["E-posta veya kullanıcı adı"]
         tap(user)
         // Sahte sunucu bu hesaba 22 dakika önce kesilen veri verir.

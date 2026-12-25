@@ -10,6 +10,10 @@ public struct SavedSource: Codable, Equatable, Sendable {
     public var export: ExportState?
     /// Ana ekran bileşenindeki küçük grafik için son saatler; eski kayıtlarda yoktur.
     public var recent: [GlucoseReading]?
+    /// Kişinin yazdığı ad; yoksa kaynağın verdiği ad gösterilir.
+    public var name: String?
+
+    public var person: String? { name ?? login.person }
 
     public init(login: SourceLogin, last: GlucoseReading? = nil, export: ExportState? = nil) {
         self.login = login

@@ -18,12 +18,13 @@ import org.bakimgunlugu.core.GlucoseSource
 import org.bakimgunlugu.core.InsulinLog
 import org.bakimgunlugu.core.InsulinSource
 import org.bakimgunlugu.core.LibreLogin
-import org.bakimgunlugu.core.NightscoutLogin
 import org.bakimgunlugu.core.SavedSource
+import org.bakimgunlugu.core.SourceDraft
 import org.bakimgunlugu.core.SourceError
 import org.bakimgunlugu.core.SourceException
 import org.bakimgunlugu.core.SourceLogin
 import org.bakimgunlugu.core.Vendor
+import org.bakimgunlugu.core.connectionResult
 import org.bakimgunlugu.core.nextPoll
 import org.bakimgunlugu.core.tr
 
@@ -40,6 +41,10 @@ class LiveViewModel(
 ) : ViewModel() {
     var login by mutableStateOf<SourceLogin?>(null)
         private set
+    /** Kişinin bağlantı ekranında yazdığı ad. */
+    private var name by mutableStateOf<String?>(null)
+    /** Değerin yanında yazan ad; yazılmadıysa kaynağın verdiği ad. */
+    val person get() = name ?: login?.person
     /** Her bağlanmada yenidir; aynı bilgilerle yeniden girişte de sorgulama baştan başlar. */
     var source by mutableStateOf<GlucoseSource?>(null)
         private set
@@ -73,7 +78,18 @@ class LiveViewModel(
 
     var signingIn by mutableStateOf(false)
         private set
+    /** Şifre içerir; yalnız bellektedir ve form kapanınca silinir. */
+    var draft by mutableStateOf(SourceDraft.of(null))
+        private set
+    /** Yeni bağlantıda önce kaynak seçilir. */
+    var choosingVendor by mutableStateOf(false)
+        private set
     var busy by mutableStateOf(false)
+        private set
+    var checking by mutableStateOf(false)
+        private set
+    /** Başarılı bağlantı denemesinin sonucu. */
+    var checked by mutableStateOf<String?>(null)
         private set
     var message by mutableStateOf<String?>(null)
         private set
@@ -84,6 +100,7 @@ class LiveViewModel(
     init {
         store.load()?.let {
             use(it.login, makeSource(it.login))
+            name = it.name
             error = it.rejected
             toDiary = it.toDiary
             historySent = it.historySent
@@ -93,6 +110,7 @@ class LiveViewModel(
 
     private fun use(newLogin: SourceLogin?, newSource: GlucoseSource?) {
         login = newLogin
+        name = null
         source = newSource
         readings = emptyList()
         error = null
@@ -110,7 +128,7 @@ class LiveViewModel(
     /** Saklanamazsa seçim değişmez. */
     fun saveToDiary(on: Boolean) {
         val login = login ?: return
-        val saved = store.load()?.takeIf { it.login == login } ?: SavedSource(login, error?.takeIf { it.needsSignIn })
+        val saved = store.load()?.takeIf { it.login == login } ?: SavedSource(login, error?.takeIf { it.needsSignIn }, name = name)
         if (runCatching { store.save(saved.copy(toDiary = on, historySent = historySent, insulinSentTo = insulinSentTo?.epochSecond)) }.isSuccess) toDiary = on
     }
 
@@ -124,69 +142,126 @@ class LiveViewModel(
         saveToDiary(toDiary)
     }
 
+    /** Bağlıyken form, şu anki bağlantının bilgileriyle dolu açılır. */
     fun openSignIn() {
-        formChanged()
+        draft = SourceDraft.of(login?.let { SavedSource(it, error, name = name) })
+        choosingVendor = login == null
+        clearOutcome()
         signingIn = true
     }
 
     fun closeSignIn() {
-        if (!busy) signingIn = false
+        if (busy) return
+        signingIn = false
+        draft = SourceDraft.of(null)
     }
 
-    /** Hata ve kişi listesi girilen bilgiye aittir; bilgi değişince geçersizdir. */
-    fun formChanged() {
+    fun changeVendor() {
+        choosingVendor = true
+    }
+
+    /** Bağlantı yokken seçim ekranının gerisi yoktur; form kapanır. */
+    fun closeVendors() {
+        if (login == null) closeSignIn() else choosingVendor = false
+    }
+
+    fun choose(vendor: Vendor) {
+        edit(draft.choose(vendor))
+        choosingVendor = false
+    }
+
+    fun edit(changed: SourceDraft) {
+        // Sonuç, hata ve kişi listesi girilen hesaba aittir; ad değişince geçerli kalır.
+        if (changed.copy(name = draft.name) != draft) clearOutcome()
+        draft = changed
+    }
+
+    private fun clearOutcome() {
         message = null
+        checked = null
         people = emptyList()
     }
 
-    fun connect(login: SourceLogin) = attempt(login.vendor) { signIn(login) }
+    fun save() = attempt { requested()?.let { connect(it) } }
 
-    /** Hesap tek kişiyi takip ediyorsa bağlanır; birden çok kişi varsa seçim ister. */
-    fun connectLibre(email: String, password: String) = attempt(Vendor.LIBRE) {
-        val found = withContext(io) { librePeople(email, password) }
-        if (found.size == 1) signIn(found.single()) else people = found
+    /** Girişi kaynakta dener; hiçbir şey saklanmaz ve şu anki bağlantı değişmez. */
+    fun check() {
+        checking = true
+        attempt {
+            requested()?.let { login ->
+                val found = withContext(io) { makeSource(login).readings(DAY_MINUTES) }
+                checked = connectionResult(found, login.vendor, Instant.now())
+            }
+        }
     }
 
-    fun connectNightscout(site: String, token: String) {
-        val login = NightscoutLogin.parse(site, token)
-        if (login != null) connect(login) else message = tr("Site adresi geçerli değil. Adres https:// ile başlamalı.")
+    fun choosePerson(person: LibreLogin) = attempt { connect(person) }
+
+    /** null dönerse kişinin önce adresi düzeltmesi veya listeden birini seçmesi gerekir. */
+    private suspend fun requested(): SourceLogin? = when (val request = draft.request) {
+        is SourceDraft.Request.Login -> request.login
+        SourceDraft.Request.InvalidSite -> {
+            message = tr("Site adresi geçerli değil. Adres https:// ile başlamalı.")
+            null
+        }
+        is SourceDraft.Request.LibrePeople -> {
+            val found = withContext(io) { librePeople(request.email, request.password) }
+            if (found.size > 1) people = found
+            found.singleOrNull()
+        }
     }
 
-    private fun attempt(vendor: Vendor, block: suspend () -> Unit) {
+    private fun attempt(block: suspend () -> Unit) {
         if (busy) return
         busy = true
         message = null
+        checked = null
         viewModelScope.launch {
             try {
                 block()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: SourceException) {
-                message = e.error.text(vendor)
+                message = e.error.text(draft.vendor)
             } catch (e: Exception) {
                 message = tr("Giriş bu telefona kaydedilemedi. Yeniden deneyin.")
             } finally {
                 busy = false
+                checking = false
             }
         }
     }
 
+    private suspend fun connect(newLogin: SourceLogin) {
+        val newName = draft.chosenName(newLogin)
+        // Yalnız ad değiştiyse kaynağa yeniden giriş yapılmaz.
+        if (newLogin == login && error?.needsSignIn != true) {
+            store.save((store.load()?.takeIf { it.login == newLogin } ?: SavedSource(newLogin)).copy(name = newName))
+            name = newName
+            onChange()
+        } else {
+            signIn(newLogin, newName)
+        }
+        signingIn = false
+        draft = SourceDraft.of(null)
+    }
+
     /** Giriş önce kaynakta denenir; yalnız kabul edilirse saklanır. */
-    private suspend fun signIn(newLogin: SourceLogin) {
+    private suspend fun signIn(newLogin: SourceLogin, newName: String?) {
         val candidate = makeSource(newLogin)
         val first = withContext(io) { candidate.readings(DAY_MINUTES) }
         // Aynı hesaba yeniden girişte seçim korunur; başka kişinin verisi günlüğe kendiliğinden karışmaz.
         val same = login?.let { it.vendor == newLogin.vendor && it.account == newLogin.account && it.person == newLogin.person } == true
         val saved = SavedSource(newLogin, toDiary = same && toDiary, historySent = same && historySent,
-            insulinSentTo = insulinSentTo?.epochSecond?.takeIf { same }).received(first.lastOrNull(), Instant.now())
+            insulinSentTo = insulinSentTo?.epochSecond?.takeIf { same }, name = newName).received(first.lastOrNull(), Instant.now())
         store.save(saved)
         use(newLogin, candidate)
+        name = newName
         toDiary = saved.toDiary
         historySent = saved.historySent
         insulinSentTo = saved.insulinSentTo?.let(Instant::ofEpochSecond)
         readings = first
         loaded = true
-        signingIn = false
         onChange()
     }
 

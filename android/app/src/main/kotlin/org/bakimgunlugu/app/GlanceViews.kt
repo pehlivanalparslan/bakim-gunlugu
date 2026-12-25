@@ -140,13 +140,13 @@ internal fun widgetViews(context: Context, saved: SavedSource?, on: Boolean, now
     })
     views.setTextViewText(R.id.trend, listOfNotNull(current?.trend?.arrow, current?.rangeText).joinToString(" "))
     views.setTextViewText(R.id.detail, detail)
-    views.setTextViewText(R.id.person, saved?.login?.person)
-    views.setViewVisibility(R.id.person, if (saved?.login?.person == null) View.GONE else View.VISIBLE)
+    views.setTextViewText(R.id.person, saved?.person)
+    views.setViewVisibility(R.id.person, if (saved?.person == null) View.GONE else View.VISIBLE)
     val time = glance.reading?.time?.takeIf { !off && it <= now }
     views.setViewVisibility(R.id.age, if (time == null) View.GONE else View.VISIBLE)
     // Yaşı bileşenin kendisi sayar; uygulama durdurulsa bile ilerler.
     if (time != null) views.setChronometer(R.id.age, SystemClock.elapsedRealtime() - Duration.between(time, now).toMillis(), tr("%s önce"), true)
-    views.setContentDescription(R.id.root, if (off) "$title. $detail" else listOfNotNull(saved?.login?.person, glance.spoken).joinToString(", "))
+    views.setContentDescription(R.id.root, if (off) "$title. $detail" else listOfNotNull(saved?.person, glance.spoken).joinToString(", "))
     views.setOnClickPendingIntent(R.id.root, openApp(context))
     return views
 }

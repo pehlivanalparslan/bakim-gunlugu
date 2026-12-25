@@ -42,6 +42,9 @@ struct KeychainItem<Value: Codable> {
 /// Seçilen kaynağın girişi ve son ölçüm. Uygulama ile kilit ekranı bileşeni, yetkilerindeki tek ortak anahtar
 /// zinciri grubu üzerinden aynı kaydı görür.
 enum CredentialStore {
+    /// Değiştirilecek kayıt yok veya yazılamadı.
+    struct Missing: Error {}
+
     /// Bileşen telefon kilitliyken de okur; bu yüzden "yalnız kilit açıkken" seçilemez.
     private static var item: KeychainItem<SavedSource> {
         KeychainItem(service: "org.bakimgunlugu.source", accessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
