@@ -75,6 +75,8 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
     setCarbs(entry.type === 'meal' ? amount : '');
     setGlucose(entry.type === 'fingerstick' ? amount : '');
     setUnits(entry.type === 'insulin' ? amount : '');
+    // Formda önceden seçili kalan tür söylenen doza geçmez.
+    setDelivery(entry.delivery ?? 'bolus');
     setEstimated(undefined);
     setEstimating(false);
     setError(undefined);

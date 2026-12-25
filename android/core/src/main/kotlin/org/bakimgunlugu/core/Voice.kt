@@ -9,13 +9,14 @@ import kotlin.math.floor
 enum class Unsure { AMOUNT, TIME, WEIGHT }
 enum class Asked { GLUCOSE, INSULIN, CARBS, NOW }
 enum class Spot { LIVE, DIARY, REPORT, CARE, TASKS, NEWS, SHARING, SETTINGS, TODAY, PREVIOUS, NEXT }
-enum class Refusal { TWO, NOT_DONE, BASAL, PUMP }
+enum class Refusal { TWO, NOT_DONE, PUMP }
 
 sealed interface Command {
-    /** [time] SS:DD; [minutesAgo] ile birlikte gelmez. */
+    /** [time] SS:DD; [minutesAgo] ile birlikte gelmez. [longActing] insülinin türü söylenmediyse null'dır. */
     data class Entry(
         val type: EntryType, val amount: Double? = null, val name: String? = null,
         val minutesAgo: Long? = null, val time: String? = null, val unsure: List<Unsure> = emptyList(),
+        val longActing: Boolean? = null,
     ) : Command
 
     /** [what] ortak örneklerdeki ad: exercise, hypo, ketone, medicine, change, sleep, weight, pressure, hba1c, note. */
@@ -176,6 +177,10 @@ private val CARBS = Regex("^karb")
 private val MEAL = Regex("^(öğün|yeme[kğ]|kahvalt|atıştır)")
 private val ATE = Regex("^(yedim|yedik|içtim|içti|içtik)$")
 private val BASAL = Regex("^(lantus|levemir|tresiba|toujeo|basaglar|abasaglar|bazal|basal)")
+private val RAPID = Regex("^(novorapid|humalog|fiasp|apidra|lyumjev|bolus|hızlı$)")
+/** Pompanın bazal hızı kalemle yapılan doz değildir. */
+private val BASAL_RATE = Regex("^(hız|hızı|hızım|hızını|hızımı|oran.*|geçici)$")
+private val MEDICINE = Regex("^(ila[cç]|hap|tablet|mg$)")
 private val DO = Regex("^(ekle|kaydet|gir|yaz|yaptım|yaptı|vurdum|aldım|ölçtüm|ölçtü|ölçüm|yedim|içtim)")
 private val CORRECTED = Regex("^(değil|veya|yada|ya|yok|pardon|eksi|çeyrek|bin|belki|galiba|yaklaşık|mmol)$")
 private val NOT_DONE = Regex(
@@ -193,6 +198,7 @@ private val SAYABLE = Regex("^söyleye")
 private val WHAT = Regex("^ne$")
 private val DOABLE = Regex("^yap(aca|ı)")
 private val LONG = Regex("^uzun$")
+private val SHORT = Regex("^kısa$")
 private val ACTING = Regex("^etkili$")
 private val NOT_EATEN = Regex("^ye(me|miye)")
 private val PUMP = Regex("^pompa")
@@ -227,7 +233,9 @@ fun understand(text: String): Command {
     if (all.has(HELP) || all.has(SAYABLE) && all.has(QUESTION)) return Command.Help
     if (all.has(ADVICE) || all.has(WHAT) && all.has(DOABLE)) return Command.Ask(Asked.NOW)
 
-    val insulin = all.has(INSULIN)
+    val longActing = all.has(BASAL) || all.has(LONG) && all.has(ACTING) && (all.has(INSULIN) || !all.has(MEDICINE))
+    val rapid = all.has(RAPID) || all.has(SHORT) && all.has(ACTING)
+    val insulin = all.has(INSULIN) || longActing
     val carbs = all.has(CARBS)
     val ate = all.has(ATE)
     val sugar = all.has(GLUCOSE) && !ate || onlyReading(all)
@@ -237,18 +245,17 @@ fun understand(text: String): Command {
         if (insulin) return Command.Ask(Asked.INSULIN)
         if (carbs) return Command.Ask(Asked.CARBS)
     }
-    val basal = all.has(BASAL) || all.has(LONG) && all.has(ACTING)
     val timed = takeTime(all)
     val rest = timed.rest
     val found = numbers(rest)
-    if ((insulin || basal || sugar || meal || found.isNotEmpty() || all.has(NOT_EATEN)) && all.has(NOT_DONE)) return Command.Refused(Refusal.NOT_DONE)
-    if (basal && (found.isNotEmpty() || all.has(DO))) return Command.Refused(Refusal.BASAL)
-    if (insulin && all.has(PUMP) && found.isNotEmpty()) return Command.Refused(Refusal.PUMP)
+    if ((insulin || sugar || meal || found.isNotEmpty() || all.has(NOT_EATEN)) && all.has(NOT_DONE)) return Command.Refused(Refusal.NOT_DONE)
+    if (insulin && (all.has(PUMP) || all.has(BASAL) && all.has(BASAL_RATE)) && found.isNotEmpty()) return Command.Refused(Refusal.PUMP)
     if (all.has(REFILL) || all.has(CHANGED) && all.has(CHANGEABLE)) return Command.Add("change")
 
     val symptom = all.has(SYMPTOM)
     fun entry(type: EntryType, amount: Double?, notes: List<Unsure>, name: String? = null) =
-        Command.Entry(type, amount, name, timed.minutesAgo, timed.time, if (timed.unsure) notes + Unsure.TIME else notes)
+        Command.Entry(type, amount, name, timed.minutesAgo, timed.time, if (timed.unsure) notes + Unsure.TIME else notes,
+            longActing.takeIf { type == EntryType.INSULIN && (longActing || rapid) })
     /** Doz ve şekerde tek bir sayı söylenmiş olmalı. */
     fun single(type: EntryType): Command {
         val corrected = rest.has(CORRECTED)
@@ -257,7 +264,8 @@ fun understand(text: String): Command {
         return entry(type, sure, if (sure != null) emptyList() else listOf(Unsure.AMOUNT))
     }
     if (found.isNotEmpty() || all.has(DO) && !symptom) {
-        if (insulin && (carbs || ate || sugar && found.size > 1)) return Command.Refused(Refusal.TWO)
+        // İki tür birden söylenirse hangisinin yapıldığı belli değildir.
+        if (insulin && (carbs || ate || sugar && found.size > 1 || longActing && rapid)) return Command.Refused(Refusal.TWO)
         if (sugar && (carbs || ate)) return Command.Refused(Refusal.TWO)
         // "İnsülinden sonra şekerim 90" sözündeki sayı doz değildir.
         if (insulin && (!sugar || all.has(UNITS))) return single(EntryType.INSULIN)

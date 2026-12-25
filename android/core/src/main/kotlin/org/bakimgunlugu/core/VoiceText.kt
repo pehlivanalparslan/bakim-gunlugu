@@ -10,6 +10,8 @@ fun EntryDraft.fill(said: Command.Entry, now: Instant): EntryDraft {
         type = said.type, date = date, time = time, mealName = said.name.orEmpty(), estimate = null, testEstimate = false,
         carbs = amount.takeIf { said.type == EntryType.MEAL }.orEmpty(), glucose = amount.takeIf { said.type == EntryType.FINGERSTICK }.orEmpty(),
         units = amount.takeIf { said.type == EntryType.INSULIN }.orEmpty(),
+        // Formda önceden seçili kalan tür söylenen doza geçmez.
+        longActing = said.longActing == true,
     )
 }
 
@@ -26,7 +28,7 @@ private fun Command.Entry.at(now: Instant): Pair<String, String?> {
 fun readBack(said: Command.Entry, now: Instant): String {
     val time = said.at(now).second
     val what = when (said.type) {
-        EntryType.INSULIN -> tr("İnsülin")
+        EntryType.INSULIN -> if (said.longActing == true) tr("Uzun etkili insülin") else tr("Hızlı etkili insülin")
         EntryType.FINGERSTICK -> tr("Parmak ucu şekeri")
         EntryType.MEAL -> listOfNotNull(tr("Öğün"), said.name).joinToString()
     }
@@ -37,7 +39,8 @@ fun readBack(said: Command.Entry, now: Instant): String {
             EntryType.MEAL -> tr("{0} gram karbonhidrat", formatNumber(it))
         }
     }
-    val notes = said.unsure.map {
+    val untold = tr("Türü söylenmedi, hızlı etkili seçildi. Uzun etkiliyse değiştirin.").takeIf { said.type == EntryType.INSULIN && said.longActing == null }
+    val notes = listOfNotNull(untold) + said.unsure.map {
         when (it) {
             Unsure.AMOUNT -> tr("Miktardan emin olunamadı, boş bırakıldı.")
             Unsure.TIME -> tr("Saat anlaşılamadı, boş bırakıldı.")
@@ -53,7 +56,6 @@ fun notUnderstood() = tr("Bu komut anlaşılamadı. Örneklere bakıp yeniden de
 fun refusalText(why: Refusal) = when (why) {
     Refusal.TWO -> tr("Birden çok kayıt söylendi. Her kaydı ayrı ayrı söyleyin.")
     Refusal.NOT_DONE -> tr("Yapılmamış veya iptal edilmiş bir iş söylendi, kayıt açılmadı.")
-    Refusal.BASAL -> tr("Uzun etkili (bazal) insülin bu sürümde kaydedilemez.")
     Refusal.PUMP -> tr("Pompanın verdiği doz elle kaydedilmez; iki kez sayılabilir.")
 }
 

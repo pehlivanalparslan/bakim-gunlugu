@@ -159,7 +159,7 @@ private final class Phone {
         #expect(model.problem(adding: said) == nil)
         model.add(said, text: "söz")
         #expect(model.draft?.units == "4" && model.draft?.time == "18:10")
-        #expect(model.heard?.read.hasPrefix("Anlaşılan: İnsülin, 4 ünite, saat 18:10. Henüz kaydedilmedi.") == true)
+        #expect(model.heard?.read.hasPrefix("Anlaşılan: Hızlı etkili insülin, 4 ünite, saat 18:10. Türü söylenmedi, hızlı etkili seçildi. Uzun etkiliyse değiştirin. Henüz kaydedilmedi.") == true)
         #expect(await phone.server.entries.isEmpty)
         model.dictate("3 ya da 5 ünite yaptım")
         #expect(model.draft?.units == "")

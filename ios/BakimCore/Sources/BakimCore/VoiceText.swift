@@ -22,7 +22,7 @@ extension SpokenEntry {
     public func readBack(now: Date) -> String {
         let time = moment(now).time
         let subject = switch type {
-        case .insulin: tr("İnsülin")
+        case .insulin: isLongActing == true ? tr("Uzun etkili insülin") : tr("Hızlı etkili insülin")
         case .fingerstick: tr("Parmak ucu şekeri")
         case .meal: [tr("Öğün"), name].compactMap(\.self).joined(separator: ", ")
         }
@@ -40,6 +40,7 @@ extension SpokenEntry {
             case .weight: tr("Söylenen gram yiyeceğin ağırlığı olabilir, karbonhidrat boş bırakıldı.")
             }
         }
+        if type == .insulin, isLongActing == nil { notes.insert(tr("Türü söylenmedi, hızlı etkili seçildi. Uzun etkiliyse değiştirin."), at: 0) }
         if time == nil, !unsure.contains(.time) { notes.append(tr("Söylenen saat henüz gelmedi, boş bırakıldı.")) }
         let understood = tr("Anlaşılan: {0}.", [subject, much, time.map { tr("saat {0}", $0) }].compactMap(\.self).joined(separator: ", "))
         return ([understood] + notes + [tr("Henüz kaydedilmedi. Kontrol edip Kaydet'e basın.")]).joined(separator: " ")
@@ -53,6 +54,8 @@ extension EntryDraft {
         (date, time) = said.moment(now)
         mealName = said.name ?? ""
         clearEstimate()
+        // Formda önceden seçili kalan tür söylenen doza geçmez.
+        isLongActing = said.isLongActing == true
         (carbs, glucose, units) = (said.type == .meal ? said.amountText : "", said.type == .fingerstick ? said.amountText : "", said.type == .insulin ? said.amountText : "")
     }
 }
@@ -62,7 +65,6 @@ extension VoiceCommand.Refusal {
         switch self {
         case .two: tr("Birden çok kayıt söylendi. Her kaydı ayrı ayrı söyleyin.")
         case .notDone: tr("Yapılmamış veya iptal edilmiş bir iş söylendi, kayıt açılmadı.")
-        case .basal: tr("Uzun etkili (bazal) insülin bu sürümde kaydedilemez.")
         case .pump: tr("Pompanın verdiği doz elle kaydedilmez; iki kez sayılabilir.")
         }
     }

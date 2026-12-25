@@ -13,12 +13,14 @@ public struct SpokenEntry: Equatable, Sendable {
     /// SS:DD; `minutesAgo` ile birlikte gelmez.
     public var time: String?
     public var unsure: [Unsure] = []
+    /// İnsülinin türü söylenmediyse nil.
+    public var isLongActing: Bool?
 }
 
 public enum VoiceCommand: Equatable, Sendable {
     public enum Question: String, Sendable { case glucose, insulin, carbs, now }
     public enum Place: String, Sendable { case live, diary, report, care, tasks, news, sharing, settings, today, previous, next }
-    public enum Refusal: String, Sendable { case two, notDone, basal, pump }
+    public enum Refusal: String, Sendable { case two, notDone, pump }
 
     case entry(SpokenEntry)
     case add(AddKind)
@@ -200,6 +202,10 @@ private let carbsWord = Pattern("^karb")
 private let mealWord = Pattern("^(öğün|yeme[kğ]|kahvalt|atıştır)")
 private let ateWord = Pattern("^(yedim|yedik|içtim|içti|içtik)$")
 private let basalWord = Pattern("^(lantus|levemir|tresiba|toujeo|basaglar|abasaglar|bazal|basal)")
+private let rapidWord = Pattern("^(novorapid|humalog|fiasp|apidra|lyumjev|bolus|hızlı$)")
+/// Pompanın bazal hızı kalemle yapılan doz değildir.
+private let basalRate = Pattern("^(hız|hızı|hızım|hızını|hızımı|oran.*|geçici)$")
+private let medicineWord = Pattern("^(ila[cç]|hap|tablet|mg$)")
 private let doWord = Pattern("^(ekle|kaydet|gir|yaz|yaptım|yaptı|vurdum|aldım|ölçtüm|ölçtü|ölçüm|yedim|içtim)")
 private let corrected = Pattern("^(değil|veya|yada|ya|yok|pardon|eksi|çeyrek|bin|belki|galiba|yaklaşık|mmol)$")
 private let notDone = Pattern("((ma|me)(dı|di|du|dü)(m|k)?|(aca|ece)(ğım|ğim|ğız|ğiz)|(ı|i|u|ü)c[ae]m)$|^(yap|vur|al|ye|yi|iç|ver)(y?alım|y?elim|s[ıiuü]n|sa.*|se.*)$"
@@ -215,6 +221,7 @@ private let sayable = Pattern("^söyleye")
 private let what = Pattern("^ne$")
 private let doable = Pattern("^yap(aca|ı)")
 private let long = Pattern("^uzun$")
+private let short = Pattern("^kısa$")
 private let acting = Pattern("^etkili$")
 private let notEaten = Pattern("^ye(me|miye)")
 private let pump = Pattern("^pompa")
@@ -255,23 +262,24 @@ public func understand(_ text: String) -> VoiceCommand {
     if all.has(helpWord) || all.has(sayable) && all.has(question) { return .help }
     if all.has(advice) || all.has(what) && all.has(doable) { return .ask(.now) }
 
-    let insulin = all.has(insulinWord), carbs = all.has(carbsWord), ate = all.has(ateWord)
+    let isLongActing = all.has(basalWord) || all.has(long) && all.has(acting) && (all.has(insulinWord) || !all.has(medicineWord))
+    let rapid = all.has(rapidWord) || all.has(short) && all.has(acting)
+    let insulin = all.has(insulinWord) || isLongActing, carbs = all.has(carbsWord), ate = all.has(ateWord)
     let sugar = all.has(glucoseWord) && !ate || onlyReading(all), meal = carbs || ate || all.has(mealWord)
     if all.has(question) {
         if sugar { return .ask(.glucose) }
         if insulin { return .ask(.insulin) }
         if carbs { return .ask(.carbs) }
     }
-    let basal = all.has(basalWord) || all.has(long) && all.has(acting)
     let timed = takeTime(all), rest = timed.rest, found = numbers(rest)
-    if insulin || basal || sugar || meal || !found.isEmpty || all.has(notEaten), all.has(notDone) { return .refused(.notDone) }
-    if basal, !found.isEmpty || all.has(doWord) { return .refused(.basal) }
-    if insulin, all.has(pump), !found.isEmpty { return .refused(.pump) }
+    if insulin || sugar || meal || !found.isEmpty || all.has(notEaten), all.has(notDone) { return .refused(.notDone) }
+    if insulin, all.has(pump) || all.has(basalWord) && all.has(basalRate), !found.isEmpty { return .refused(.pump) }
     if all.has(refill) || all.has(changed) && all.has(changeable) { return .add(.change) }
 
     let symptom = all.has(symptomWord)
     func entry(_ type: EntryType, _ amount: Decimal?, _ notes: [Unsure], _ name: String? = nil) -> VoiceCommand {
-        .entry(SpokenEntry(type: type, amount: amount, name: name, minutesAgo: timed.minutesAgo, time: timed.time, unsure: notes + (timed.unsure ? [.time] : [])))
+        .entry(SpokenEntry(type: type, amount: amount, name: name, minutesAgo: timed.minutesAgo, time: timed.time, unsure: notes + (timed.unsure ? [.time] : []),
+                           isLongActing: type == .insulin && (isLongActing || rapid) ? isLongActing : nil))
     }
     /// Doz ve şekerde tek bir sayı söylenmiş olmalı.
     func single(_ type: EntryType) -> VoiceCommand {
@@ -281,7 +289,8 @@ public func understand(_ text: String) -> VoiceCommand {
         return entry(type, sure ? first.value : nil, sure ? [] : [.amount])
     }
     if !found.isEmpty || all.has(doWord) && !symptom {
-        if insulin, carbs || ate || sugar && found.count > 1 { return .refused(.two) }
+        // İki tür birden söylenirse hangisinin yapıldığı belli değildir.
+        if insulin, carbs || ate || sugar && found.count > 1 || isLongActing && rapid { return .refused(.two) }
         if sugar, carbs || ate { return .refused(.two) }
         // "İnsülinden sonra şekerim 90" sözündeki sayı doz değildir.
         if insulin, !sugar || all.has(unitsWord) { return single(.insulin) }
