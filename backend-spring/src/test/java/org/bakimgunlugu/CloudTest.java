@@ -13,15 +13,18 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.bakimgunlugu.Model.DayView;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -95,6 +98,26 @@ class CloudTest {
         // Yerel diske hiçbir şey yazılmaz.
         try (var files = Files.list(folder)) {
             assertEquals(0, files.count());
+        }
+    }
+
+    /** Flyway'in kendisi bu durumda yarışır; tek denemede görülmeyebileceği için yinelenir. */
+    @Test
+    void copiesStartedTogetherSetUpEmptyDatabase() throws Exception {
+        var source = new DriverManagerDataSource(DATABASE.getJdbcUrl(), DATABASE.getUsername(), DATABASE.getPassword());
+        try (var pool = Executors.newFixedThreadPool(4)) {
+            for (var round = 0; round < 10; round++) {
+                emptyDatabase();
+                var together = new CyclicBarrier(4);
+                Callable<Void> copy = () -> {
+                    var flyway = Flyway.configure().dataSource(source).baselineOnMigrate(true).baselineVersion("0");
+                    Database.blobType(source).customize(flyway);
+                    together.await();
+                    Database.oneCopyAtATime(source).migrate(flyway.load());
+                    return null;
+                };
+                for (var result : pool.invokeAll(Collections.nCopies(4, copy))) result.get();
+            }
         }
     }
 
