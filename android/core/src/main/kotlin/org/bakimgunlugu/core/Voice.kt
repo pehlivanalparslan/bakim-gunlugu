@@ -34,14 +34,18 @@ private val DIGITS = Regex("""^\d+(\.\d+)?$""")
 private val WHOLE = Regex("""^\d+$""")
 
 private val SUFFIX = Regex("['’][a-zçğıöşü]+")
-private val COMMA = Regex("""(\d),(?=\d)""")
+/** ",5" yarımdır, 5 değil; "1,500" binlik mi ondalık mı belli olmadığından iki sayı sayılır. */
+private val SIGNS = listOf(
+    Regex("""(^|\s)-(?=[\d.,])""") to "$1 eksi ", Regex("""(^|\s)[.,](?=\d)""") to "$1 0.",
+    Regex("""(\d)[.,](?=\d{3}(?!\d))""") to "$1 ", Regex("""(\d),(?=\d)""") to "$1.",
+)
 private val MG = Regex("""mg\s*/\s*dl""")
 private val GLUED = Regex("""(\d)(?=[a-zçğıöşü])""")
 private val BREAK = Regex("""[^\p{L}\d.:]+|[.:](?!\d)|(?<!\d)[.:]""")
 
 /** Kesme işaretinden sonrası ektir; bitişik yazılan birim ayrılır. "12:30" ve "2,5" tek sözcüktür. */
-internal fun words(text: String): List<String> = text.lowercase(turkish)
-    .replace(SUFFIX, " ").replace(COMMA, "$1.").replace(MG, " mg ").replace(GLUED, "$1 ").replace(BREAK, " ")
+internal fun words(text: String): List<String> = SIGNS.fold(text.lowercase(turkish)) { said, (pattern, to) -> said.replace(pattern, to) }
+    .replace(SUFFIX, " ").replace(MG, " mg ").replace(GLUED, "$1 ").replace(BREAK, " ")
     .split(' ').filter { it.isNotEmpty() }
 
 private class Num(val value: Double, val next: Int, val from: Int = 0)
@@ -173,7 +177,7 @@ private val MEAL = Regex("^(öğün|yeme[kğ]|kahvalt|atıştır)")
 private val ATE = Regex("^(yedim|yedik|içtim|içti|içtik)$")
 private val BASAL = Regex("^(lantus|levemir|tresiba|toujeo|basaglar|abasaglar|bazal|basal)")
 private val DO = Regex("^(ekle|kaydet|gir|yaz|yaptım|yaptı|vurdum|aldım|ölçtüm|ölçtü|ölçüm|yedim|içtim)")
-private val CORRECTED = Regex("^(değil|veya|yada|ya|yok|pardon|eksi|çeyrek|bin|belki|galiba|yaklaşık)$")
+private val CORRECTED = Regex("^(değil|veya|yada|ya|yok|pardon|eksi|çeyrek|bin|belki|galiba|yaklaşık|mmol)$")
 private val NOT_DONE = Regex(
     "((ma|me)(dı|di|du|dü)(m|k)?|(aca|ece)(ğım|ğim|ğız|ğiz)|(ı|i|u|ü)c[ae]m)$|^(yap|vur|al|ye|yi|iç|ver)(y?alım|y?elim|s[ıiuü]n|sa.*|se.*)$|" +
         "^(yapacak|vuracak|alacak|verecek)$|^(yapma|kaydetme|ekleme|girme|yazma|vazgeç|iptal|sil|lazım|gerek.*|unut.*)$",
@@ -287,7 +291,7 @@ private fun mealEntry(rest: List<String>, entry: (EntryType, Double?, List<Unsur
         if (at(unit, CARBS)) Num(n.value, unit + 1, n.from) else if (at(n.from - 1, CARBS)) Num(n.value, unit, n.from - 1) else null
     }
     val sure = carbs.singleOrNull()?.value?.takeIf(EntryType.MEAL::allows)
-    val kept = rest.filterIndexed { i, word -> carbs.none { i >= it.from && i < it.next } && !CARBS.containsMatchIn(word) && !ATE.containsMatchIn(word) && !DO.containsMatchIn(word) }
+    val kept = rest.filterIndexed { i, word -> carbs.none { i >= it.from && i < it.next } && !CARBS.containsMatchIn(word) && !ATE.containsMatchIn(word) && !DO.containsMatchIn(word) && word != "bugün" }
     val notes = if (sure != null) emptyList() else if (carbs.isNotEmpty()) listOf(Unsure.AMOUNT) else if (found.any { at(it.next, GRAM) }) listOf(Unsure.WEIGHT) else emptyList()
     return entry(EntryType.MEAL, sure, notes, mealName(kept))
 }
