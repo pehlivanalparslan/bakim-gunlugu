@@ -5,6 +5,7 @@ import SwiftUI
 struct SourceSignIn: View {
     let model: LiveModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var size
     @State private var draft: SourceDraft
     /// Yeni bağlantıda önce kaynak seçilir.
     @State private var choosing: Bool
@@ -93,7 +94,7 @@ struct SourceSignIn: View {
                         section(note: model.login == nil ? nil : tr("Başka bir sensöre geçtiyseniz buradan değiştirin. Günlükteki kayıtlarınız silinmez; ölçümleri günlüğe kaydetmeyi yeni kaynakta yeniden açın.")) {
                             sourceRow
                         }
-                        section(note: vendor.loginNote) { fields }
+                        section(note: vendor.loginNote) { fields }.id("alanlar")
                         if !people.isEmpty { peopleList.id("kisiler") }
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             Image(systemName: "lock").accessibilityHidden(true)
@@ -107,6 +108,12 @@ struct SourceSignIn: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
+            // Küçük telefonda klavye açılınca şifre satırı alttaki düğmenin arkasında kalır; alanlar yukarı alınır.
+            // Çok büyük yazıda alanların hepsi sığmaz, yalnız yazılan alanın görünmesi yeter; onu iOS yapar.
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                guard focus != nil, !size.isAccessibilitySize else { return }
+                withAnimation { proxy.scrollTo("alanlar", anchor: .top) }
+            }
             .onChange(of: people.isEmpty) {
                 if !people.isEmpty { withAnimation { proxy.scrollTo("kisiler", anchor: .center) } }
             }

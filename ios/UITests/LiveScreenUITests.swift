@@ -48,11 +48,28 @@ final class LiveScreenUITests: XCTestCase {
             screenshot("gorunmedi")
             XCTFail("Görünmedi: \(element)", file: file, line: line)
         }
-        for _ in 0..<10 where !element.isHittable { app.swipeUp(velocity: .slow) }
+        for _ in 0..<10 where !element.isHittable || underSubmit(element) {
+            if submit.exists {
+                // Klavye açıkken ekranın ortası gönderme düğmesidir; formun kenar boşluğundan sürüklenir.
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.42))
+                    .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.22)))
+            } else {
+                app.swipeUp(velocity: .slow)
+            }
+        }
         element.tap()
     }
 
-    /// Yavaş Mac'te klavye odağı saniyeler sonra gelebilir; odak yokken yazmak testi düşürür.
+    private var submit: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label IN %@", ["Bağlan", "Kaydet"])).firstMatch
+    }
+
+    /// Sabit düğmenin arkasındaki öğe de "dokunulabilir" görünür, ama dokunuş düğmeye gider.
+    private func underSubmit(_ element: XCUIElement) -> Bool {
+        submit.exists && element.label != submit.label && element.frame.midY > submit.frame.minY - 12
+    }
+
+    /// Yavaş Mac'te klavye odağı geç gelebilir; odak yokken yazmak testi düşürür.
     /// Kaçıncı dokunuşta ve ne kadar sürede geldiği günlüğe yazılır.
     private func write(_ text: String, in field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         let focused = NSPredicate { element, _ in (element as? XCUIElement)?.value(forKey: "hasKeyboardFocus") as? Bool == true }
