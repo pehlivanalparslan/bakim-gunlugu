@@ -20,10 +20,16 @@ actor LiveActivity {
     /// iOS ayarlarında bu uygulama için canlı etkinlikler kapatılmış olabilir.
     static var isAllowed: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
 
+    private static var running: [Activity<GlucoseActivityAttributes>] {
+        Activity<GlucoseActivityAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
+    }
+
+    static var isRunning: Bool { !running.isEmpty }
+
     /// `canStart`: uygulama önde veya kullanıcının kestirmesi çalışıyor. iOS başka durumda başlatmaya izin vermez.
     /// `channel`: uzaktan güncelleme açıksa Apple yayın kanalı. `restart`: kanal değişti, çalışan etkinlik yenilenmeli.
     func show(_ state: LiveState?, person: String?, canStart: Bool, channel: String? = nil, restart: Bool = false) async {
-        let running = Activity<GlucoseActivityAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
+        let running = Self.running
         let current = running.first { $0.attributes.person == person }
         let action = LiveAction.next(shown: Self.isOn && Self.isAllowed, state: state, current: current?.content.state,
                                      startedAt: restart ? current.map { _ in .distantPast } : current?.attributes.startedAt, canStart: canStart, now: .now)
