@@ -11,6 +11,7 @@ import javax.sql.DataSource;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.flyway.autoconfigure.FlywayConfigurationCustomizer;
+import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -18,6 +19,9 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 /** Evde SQLite dosyası; `spring.datasource.url` verilirse Spring'in kurduğu PostgreSQL bağlantısı. */
 @Configuration
 class Database {
+    /** Yalnız bu uygulamanın kopyaları arasında anlamlı, değişmeyen bir sayı. */
+    private static final long MIGRATION_LOCK = 7_203_118_442L;
+
     /** SQLite klasörü oluşturmaz; dosya burada oluşturulur ki en baştan yalnız sahibi okuyabilsin. */
     @Bean
     @ConditionalOnExpression("'${spring.datasource.url:}'.isEmpty()")
@@ -32,6 +36,31 @@ class Database {
     @Bean
     static FlywayConfigurationCustomizer blobType(DataSource source) {
         return flyway -> flyway.placeholders(Map.of("blob", isPostgres(source) ? "BYTEA" : "BLOB"));
+    }
+
+    /**
+     * Birlikte açılan kopyalar tabloları sırayla kurar. Flyway'in kendi kilidi geçmiş tablosu varken işe yarar; boş
+     * veritabanında bu tabloyu kuran kopyalar yarışır ve biri kapanır.
+     */
+    @Bean
+    static FlywayMigrationStrategy oneCopyAtATime(DataSource source) {
+        return flyway -> {
+            if (!isPostgres(source)) {
+                flyway.migrate();
+                return;
+            }
+            // Kilit bağlantıya aittir: kopya yarıda ölürse veritabanı kilidi kendisi bırakır.
+            try (var connection = source.getConnection(); var statement = connection.createStatement()) {
+                statement.execute("SELECT pg_advisory_lock(" + MIGRATION_LOCK + ")");
+                try {
+                    flyway.migrate();
+                } finally {
+                    statement.execute("SELECT pg_advisory_unlock(" + MIGRATION_LOCK + ")");
+                }
+            } catch (SQLException e) {
+                throw new IllegalStateException("Tablolar kurulamadı", e);
+            }
+        };
     }
 
     private static boolean isPostgres(DataSource source) {
