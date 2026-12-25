@@ -22,6 +22,8 @@ struct BakimGunluguApp: App {
         WindowGroup { RootView().environment(\.bigButtons, Ease.shared.prefs.big) }
             .onChange(of: scenePhase) {
                 if scenePhase == .background { Self.enteredBackground() }
+                // Canlı etkinlik uygulama önde değilken açılamamış olabilir; hangi sekme açık olursa olsun yeniden denenir.
+                if scenePhase == .active { Task { await LiveModel.shared.present(canStart: true) } }
             }
             // Sensör yakında değilken tek ücretsiz yol; ne zaman çalışacağına iOS karar verir.
             .backgroundTask(.appRefresh(refreshTask)) {

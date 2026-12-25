@@ -2,12 +2,14 @@ import ActivityKit
 import AppIntents
 import BakimCore
 import Foundation
+import OSLog
 
 /// Canlı etkinliği açık tutan tek yer.
 actor LiveActivity {
     static let shared = LiveActivity()
 
     private static let key = "canliEtkinlikKapali"
+    private static let log = Logger(subsystem: "org.bakimgunlugu", category: "canli-etkinlik")
 
     /// Kullanıcı kapatmadıkça açıktır.
     static var isOn: Bool {
@@ -50,7 +52,13 @@ actor LiveActivity {
             return activity.id
         }
         // Kanal kabul edilmezse de gösterge açılır; yalnız uzaktan güncellenmez.
-        return try? Activity.request(attributes: attributes, content: content(state)).id
+        do {
+            return try Activity.request(attributes: attributes, content: content(state)).id
+        } catch {
+            // Uygulama yeniden öne gelince bir daha denenir.
+            log.error("Canlı etkinlik açılamadı: \(String(describing: error), privacy: .public)")
+            return nil
+        }
     }
 
     private static func content(_ state: LiveState) -> ActivityContent<LiveState> {
