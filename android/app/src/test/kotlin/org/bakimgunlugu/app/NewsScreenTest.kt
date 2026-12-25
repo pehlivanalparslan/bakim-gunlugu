@@ -94,7 +94,7 @@ class NewsScreenTest {
     @Test fun `yanıt vermeyen kaynak boş liste gibi görünmez`() {
         view = view.copy(service = "live", items = emptyList(), failed = listOf("world"))
         start()
-        shows("Haber siteleri henüz yanıt vermedi")
+        shows("Bazı haber siteleri yanıt vermedi")
         hides("haber bulunamadı")
         hides("uydurmadır")
         click("Araştırmalar")

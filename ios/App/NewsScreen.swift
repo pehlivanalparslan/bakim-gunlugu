@@ -79,14 +79,17 @@ struct NewsSheet: View {
         if view.failed.contains(kind) {
             Notice {
                 WarningText(kind == "world"
-                    ? tr("Haber siteleri henüz yanıt vermedi. Liste eksik veya eski olabilir; bu ekranı birkaç dakika sonra yeniden açın.")
-                    : tr("PubMed henüz yanıt vermedi. Liste eksik veya eski olabilir; bu ekranı birkaç dakika sonra yeniden açın."))
+                    ? tr("Bazı haber siteleri yanıt vermedi. Liste eksik veya eski olabilir; daha sonra yeniden bakın.")
+                    : tr("PubMed yanıt vermedi. Liste eksik veya eski olabilir; daha sonra yeniden bakın."))
             }
         }
         let shown = view.items(kind, lang: lang.isEmpty ? nil : lang)
         if shown.isEmpty { note(empty(view, kind)) } else { list(shown).card() }
         if kind == "world" {
-            note(tr("Başlıkları, dünyadaki haber sitelerini tarayan GDELT Project bulur; tarih, haberin ilk görüldüğü zamandır. Haberlerin doğruluğu denetlenmez, siteye bakıp siz değerlendirin."))
+            note(tr("Başlıklar üç haber sitesinden ve dünyadaki siteleri tarayan GDELT Project'ten gelir; tarih, haberin yayımlandığı veya ilk görüldüğü zamandır. Haberlerin doğruluğu denetlenmez, siteye bakıp siz değerlendirin."))
+            out("The Conversation", "https://theconversation.com/")
+            out("Medical Xpress", "https://medicalxpress.com/")
+            out("Science Daily", "https://www.sciencedaily.com/")
             out("GDELT Project", "https://www.gdeltproject.org/")
         } else {
             note(tr("Kaynak: PubMed, ABD Ulusal Tıp Kütüphanesi. Karşılaştırmalı çalışmalar ve derlemeler; tarih, listeye eklendiği gündür. Tek bir çalışma kesin sonuç sayılmaz."))
@@ -97,7 +100,7 @@ struct NewsSheet: View {
     private func empty(_ view: NewsView, _ kind: String) -> String {
         if view.service == "none" { return tr("Haber alma bu sunucuda kapalı.") }
         if view.failed.contains(kind) { return tr("Gösterilecek başlık yok.") }
-        return kind == "world" ? tr("Son iki haftada haber bulunamadı.") : tr("Yeni yayın bulunamadı.")
+        return kind == "world" ? tr("Yeni haber bulunamadı.") : tr("Yeni yayın bulunamadı.")
     }
 
     private func list(_ items: [NewsItem]) -> some View {
@@ -126,7 +129,7 @@ struct NewsSheet: View {
     private func people(_ view: NewsView) -> some View {
         note(tr("Kendi tip 1 diyabetini herkese açık anlatan kişiler. Bu uygulamayla bağları yoktur, uygulamayı önermezler. Yazdıkları kendi deneyimleridir."))
         if view.failed.contains("post") {
-            Notice { WarningText(tr("Bazı hesaplar henüz yanıt vermedi. Liste eksik veya eski olabilir; bu ekranı birkaç dakika sonra yeniden açın.")) }
+            Notice { WarningText(tr("Bazı hesaplar yanıt vermedi. Liste eksik veya eski olabilir; daha sonra yeniden bakın.")) }
         }
         let posts = view.items("post")
         if !posts.isEmpty {

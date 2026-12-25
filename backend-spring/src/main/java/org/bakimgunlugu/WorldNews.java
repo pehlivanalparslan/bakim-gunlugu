@@ -19,15 +19,15 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Dünyadaki haber siteleri: GDELT Project'in ücretsiz ve anahtarsız DOC API'si. Kaynak gösterme şartı vardır.
+ * 5 saniyede en çok bir istek ister ama seyrek istekleri de 429 ile geri çevirebiliyor; bu yüzden tek haber kaynağı değildir (WorldFeed).
  * 65 dili İngilizceye çevirerek taradığı için İngilizce arama diğer dilleri de bulur.
  */
 class WorldNews implements NewsSource {
     static final String URL = "https://api.gdeltproject.org/api/v2/doc/doc";
     /** Yanıtı 15 saniyeyi bulabiliyor. */
     static final Duration LIMIT = Duration.ofSeconds(60);
-    /** GDELT 5 saniyede bir istek ister. */
-    static final Duration PAUSE = Duration.ofSeconds(10);
-    private static final int TRIES = 3;
+    static final Duration PAUSE = Duration.ofSeconds(30);
+    private static final int TRIES = 2;
     private static final String QUERY = "(\"type 1 diabetes\" OR \"type 1 diabetic\" OR \"tip 1 diyabet\")";
     private static final DateTimeFormatter SEEN = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'");
     /** Metninde yalnız adı geçen haberler elenir; başlığın kendisi tip 1 diyabetle ilgili olmalıdır. */
@@ -54,16 +54,23 @@ class WorldNews implements NewsSource {
     }
 
     @Override
+    public Duration fresh() {
+        return Duration.ofHours(3);
+    }
+
+    @Override
     public Kind kind() {
         return Kind.world;
     }
 
-    /** Geçici hatada bekleyip yeniden dener; arka planda çalıştığı için ekranı bekletmez. */
+    /** Zaman aşımında bekleyip bir kez daha dener, "çok sık istek" yanıtında denemez; arka planda çalıştığı için ekranı bekletmez. */
     @Override
     public List<Item> read() throws IOException, InterruptedException {
         for (var left = TRIES - 1; ; left--) {
             try {
                 return ask();
+            } catch (NewsBusy e) {
+                throw e;
             } catch (IOException e) {
                 if (left == 0) throw e;
                 Thread.sleep(pause);
@@ -84,7 +91,7 @@ class WorldNews implements NewsSource {
             }
             return items;
         } catch (JacksonException e) {
-            throw new IOException("GDELT yanıtı okunamadı");
+            throw new NewsBusy("GDELT yanıtı JSON değil");
         }
     }
 

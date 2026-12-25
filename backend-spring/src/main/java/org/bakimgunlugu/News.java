@@ -21,13 +21,16 @@ import java.util.concurrent.TimeoutException;
 import org.slf4j.LoggerFactory;
 
 /**
- * Kaynakları saatte en çok bir kez okur ve bellekte tutar; kaç kişi bakarsa baksın kaynağa giden istek artmaz.
+ * Kaynakları saatte en çok bir kez, GDELT'i daha seyrek okur ve bellekte tutar; kaç kişi bakarsa baksın kaynağa giden istek artmaz.
  * Okuma arka planda sürer: yavaş kaynak ekranı ve diğer kaynakları bekletmez, başlıkları sonraki açılışta görünür.
  * Okunamayan kaynağın eski başlıkları kalır, kaynak `failed` içinde bildirilir.
  */
 class News {
-    static final Duration FRESH = Duration.ofHours(1);
+    /** İlk hatadan sonraki ara. Üst üste her hatada iki katına çıkar. */
     static final Duration RETRY = Duration.ofMinutes(10);
+    /** Kaynak "çok sık istek" dediyse ilk ara. */
+    static final Duration BUSY = Duration.ofHours(1);
+    static final Duration LONGEST = Duration.ofHours(6);
     /** Ekran, süren okumaları en çok bu kadar bekler. */
     static final Duration WAIT = Duration.ofSeconds(4);
     /** Türü başına en çok bu kadar öğe gösterilir. */
@@ -40,7 +43,8 @@ class News {
     private static class Slot {
         List<NewsSource.Item> items = List.of();
         Instant next = Instant.MIN;
-        boolean failed;
+        /** Üst üste başarısız okuma sayısı. */
+        int failures;
         /** Süren okuma; yoksa null. */
         CompletableFuture<Void> reading;
     }
@@ -96,7 +100,7 @@ class News {
         var shown = new EnumMap<NewsSource.Kind, Integer>(NewsSource.Kind.class);
         var seen = new HashSet<String>();
         slots.forEach((source, slot) -> {
-            if (slot.failed || slot.reading != null) failed.add(source.kind());
+            if (slot.failures > 0 || slot.reading != null) failed.add(source.kind());
         });
         // Aynı ajans haberi onlarca sitede aynı başlıkla çıkar; en yenisi kalır.
         var items = slots.values().stream().flatMap(s -> s.items.stream()).sorted(Comparator.comparing(NewsSource.Item::at).reversed())
@@ -105,19 +109,27 @@ class News {
         return new Headlines(items, failed);
     }
 
+    private static Duration longer(Duration pause, int failures) {
+        // 64 kattan sonrası zaten en uzun aradan fazladır.
+        var wait = pause.multipliedBy(1L << Math.min(failures - 1, 6));
+        return wait.compareTo(LONGEST) > 0 ? LONGEST : wait;
+    }
+
     private void refresh(NewsSource source, Slot slot) {
         List<NewsSource.Item> items = null;
+        var pause = RETRY;
         try {
             items = source.read();
         } catch (IOException | RuntimeException e) {
+            if (e instanceof NewsBusy) pause = BUSY;
             LoggerFactory.getLogger(News.class).warn("Haber kaynağı okunamadı: {}", source.getClass().getSimpleName(), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } finally {
             synchronized (this) {
                 if (items != null) slot.items = items;
-                slot.failed = items == null;
-                slot.next = clock.instant().plus(slot.failed ? RETRY : FRESH);
+                slot.failures = items == null ? slot.failures + 1 : 0;
+                slot.next = clock.instant().plus(items == null ? longer(pause, slot.failures) : source.fresh());
                 slot.reading = null;
             }
         }

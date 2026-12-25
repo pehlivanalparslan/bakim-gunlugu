@@ -57,6 +57,7 @@ class NewsController {
 
         private static List<NewsSource> live(NewsHttp http, JsonMapper json, Creators creators, String youtubeKey) {
             var sources = new ArrayList<NewsSource>(List.of(new WorldNews(new NewsHttp(WorldNews.LIMIT), json, WorldNews.URL, WorldNews.PAUSE), new Research(http, json, Research.URL)));
+            for (var site : WorldFeed.SITES) sources.add(new WorldFeed(http, site, Clock.systemUTC()));
             for (var creator : creators.all()) {
                 if (creator.feed() != null) sources.add(new BlogPosts(http, creator));
                 if (creator.youtubeChannel() != null && !youtubeKey.isEmpty()) sources.add(new YouTubePosts(http, json, creator, youtubeKey, YouTubePosts.URL));

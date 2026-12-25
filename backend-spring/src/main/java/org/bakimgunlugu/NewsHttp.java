@@ -46,6 +46,7 @@ class NewsHttp {
         if (headers.length > 0) request.headers(headers);
         var reply = http.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
         try (var body = reply.body()) {
+            if (reply.statusCode() == 429) throw new NewsBusy("Durum 429");
             if (reply.statusCode() != 200) throw new IOException("Durum " + reply.statusCode());
             var bytes = body.readNBytes(MAX_BYTES + 1);
             if (bytes.length > MAX_BYTES) throw new IOException("Yanıt çok büyük");

@@ -52,7 +52,7 @@ test('YouTube açıksa şartları gösterilir', async () => {
 
 test('yanıt vermeyen kaynak boş liste gibi görünmez', async () => {
   await open({ ...sample, service: 'live', items: [], failed: ['world'] });
-  expect(screen.getByText(/Haber siteleri henüz yanıt vermedi/)).toBeTruthy();
+  expect(screen.getByText(/Bazı haber siteleri yanıt vermedi/)).toBeTruthy();
   expect(screen.queryByText(/haber bulunamadı/)).toBeNull();
   expect(screen.queryByText(/uydurmadır/)).toBeNull();
   click('Araştırmalar');

@@ -27,7 +27,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -90,7 +92,8 @@ class NewsTest {
         assertTrue(new WorldNews(new NewsHttp(Duration.ofSeconds(10)), JSON, url + "/", Duration.ZERO).read().isEmpty());
         asked.clear();
         replies.put("/", "Please limit requests to one every 5 seconds");
-        assertThrows(IOException.class, () -> new WorldNews(new NewsHttp(Duration.ofSeconds(10)), JSON, url + "/", Duration.ZERO).read());
+        assertThrows(NewsBusy.class, () -> new WorldNews(new NewsHttp(Duration.ofSeconds(10)), JSON, url + "/", Duration.ZERO).read());
+        assertEquals(1, asked.size(), "Çok sık istek uyarısında hemen yeniden denenmez");
     }
 
     @Test
@@ -100,13 +103,83 @@ class NewsTest {
 
             @Override
             byte[] get(String address, String... extra) throws IOException, InterruptedException {
-                if (++calls < 3) throw new IOException("bağlanamadı");
+                if (++calls < 2) throw new IOException("bağlanamadı");
                 return super.get(address, extra);
             }
         };
         replies.put("/", "{}");
         assertTrue(new WorldNews(http, JSON, url + "/", Duration.ZERO).read().isEmpty());
-        assertEquals(3, http.calls);
+        assertEquals(2, http.calls);
+    }
+
+    @Test
+    void newsSitesAreFilteredByTitleAndAge() throws Exception {
+        var clock = Clock.fixed(Instant.parse("2026-12-25T00:00:00Z"), ZoneOffset.UTC);
+        var http = new NewsHttp(Duration.ofSeconds(10));
+        replies.put("/konu", """
+                <?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Konu</title>
+                <entry><title>Stem cells for diabetes</title><link rel="self" href="https://a.example/x"/><link rel="alternate" type="text/html" href="https://a.example/1"/><published>2026-05-19T10:00:00Z</published></entry>
+                <entry><title>Eski yazı</title><link rel="alternate" href="https://a.example/2"/><published>2025-07-17T10:00:00Z</published></entry></feed>""");
+        assertEquals(List.of(new NewsSource.Item(NewsSource.Kind.world, "Stem cells for diabetes", "https://a.example/1", "Site", "en", Instant.parse("2026-05-19T10:00:00Z"), false)),
+                new WorldFeed(http, new WorldFeed.Site("Site", url + "/konu", "en", true), clock).read());
+        replies.put("/genel", """
+                <rss version="2.0"><channel>
+                <item><title>Type 1 diabetes screening</title><link>https://b.example/1</link><pubDate>Wed, 21 Jan 2026 12:47:41 EST</pubDate></item>
+                <item><title>Type 2 diabetes remission</title><link>https://b.example/2</link><pubDate>Wed, 21 Jan 2026 12:47:41 EST</pubDate></item></channel></rss>""");
+        var items = new WorldFeed(http, new WorldFeed.Site("Site", url + "/genel", "en", false), clock).read();
+        assertEquals(List.of("https://b.example/1"), items.stream().map(NewsSource.Item::url).toList());
+        assertEquals(Instant.parse("2026-01-21T17:47:41Z"), items.getFirst().at());
+        replies.put("/genel", "<html><body>Bakım</body></html>");
+        assertThrows(IOException.class, () -> new WorldFeed(http, new WorldFeed.Site("Site", url + "/genel", "en", false), clock).read());
+    }
+
+    /** 429'dan sonra ara bir saatten başlar, her hatada iki katına çıkar, altı saati geçmez; başarı sayacı sıfırlar. */
+    @Test
+    void busySourceIsLeftAloneLongerEachTime() {
+        var now = new AtomicReference<>(Instant.parse("2026-12-24T10:00:00Z"));
+        var clock = new Clock() {
+            @Override
+            public ZoneId getZone() {
+                return ZoneOffset.UTC;
+            }
+
+            @Override
+            public Clock withZone(ZoneId zone) {
+                return this;
+            }
+
+            @Override
+            public Instant instant() {
+                return now.get();
+            }
+        };
+        var reads = new AtomicInteger();
+        var busy = new AtomicBoolean(true);
+        var news = new News(List.of(source(NewsSource.Kind.world, () -> {
+            reads.incrementAndGet();
+            if (busy.get()) throw new NewsBusy("Durum 429");
+            return List.of();
+        })), clock);
+        news.headlines();
+        for (var hours : List.of(1, 2, 4, 6, 6)) {
+            var before = reads.get();
+            now.updateAndGet(t -> t.plus(Duration.ofHours(hours)).minusSeconds(1));
+            news.headlines();
+            assertEquals(before, reads.get(), hours + " saat dolmadan istek gitmez");
+            now.updateAndGet(t -> t.plusSeconds(1));
+            news.headlines();
+            assertEquals(before + 1, reads.get());
+        }
+        busy.set(false);
+        now.updateAndGet(t -> t.plus(News.LONGEST));
+        assertTrue(news.headlines().failed().isEmpty());
+        busy.set(true);
+        now.updateAndGet(t -> t.plus(Duration.ofHours(1)));
+        news.headlines();
+        var before = reads.get();
+        now.updateAndGet(t -> t.plus(News.BUSY));
+        news.headlines();
+        assertEquals(before + 1, reads.get());
     }
 
     /** Başlıkları gönderip gövdede takılan sunucu kaynağı meşgul bırakmaz. */
@@ -270,7 +343,7 @@ class NewsTest {
         assertEquals(List.of("Aynı Haber", "Başka"), news.headlines().items().stream().map(NewsSource.Item::title).toList());
         news.headlines();
         assertEquals(1, source.reads);
-        clock.now = clock.now.plus(News.FRESH);
+        clock.now = clock.now.plus(source.fresh());
         source.broken = true;
         var stale = news.headlines();
         assertEquals(2, source.reads);
