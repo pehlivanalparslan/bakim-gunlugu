@@ -60,7 +60,10 @@ private let tens = ["", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yet
 private let digits = Pattern(#"^\d+(\.\d+)?$"#)
 private let whole = Pattern(#"^\d+$"#)
 private let cleaning = [
-    (Pattern("['’][a-zçğıöşü]+"), " "), (Pattern(#"(\d),(?=\d)"#), "$1."), (Pattern(#"mg\s*/\s*dl"#), " mg "),
+    // ",5" yarımdır, 5 değil; "1,500" binlik mi ondalık mı belli olmadığından iki sayı sayılır.
+    (Pattern(#"(^|\s)-(?=[\d.,])"#), "$1 eksi "), (Pattern(#"(^|\s)[.,](?=\d)"#), "$1 0."),
+    (Pattern(#"(\d)[.,](?=\d{3}(?!\d))"#), "$1 "), (Pattern(#"(\d),(?=\d)"#), "$1."),
+    (Pattern("['’][a-zçğıöşü]+"), " "), (Pattern(#"mg\s*/\s*dl"#), " mg "),
     (Pattern(#"(\d)(?=[a-zçğıöşü])"#), "$1 "), (Pattern(#"[^\p{L}\d.:]+|[.:](?!\d)|(?<!\d)[.:]"#), " "),
 ]
 
@@ -198,7 +201,7 @@ private let mealWord = Pattern("^(öğün|yeme[kğ]|kahvalt|atıştır)")
 private let ateWord = Pattern("^(yedim|yedik|içtim|içti|içtik)$")
 private let basalWord = Pattern("^(lantus|levemir|tresiba|toujeo|basaglar|abasaglar|bazal|basal)")
 private let doWord = Pattern("^(ekle|kaydet|gir|yaz|yaptım|yaptı|vurdum|aldım|ölçtüm|ölçtü|ölçüm|yedim|içtim)")
-private let corrected = Pattern("^(değil|veya|yada|ya|yok|pardon|eksi|çeyrek|bin|belki|galiba|yaklaşık)$")
+private let corrected = Pattern("^(değil|veya|yada|ya|yok|pardon|eksi|çeyrek|bin|belki|galiba|yaklaşık|mmol)$")
 private let notDone = Pattern("((ma|me)(dı|di|du|dü)(m|k)?|(aca|ece)(ğım|ğim|ğız|ğiz)|(ı|i|u|ü)c[ae]m)$|^(yap|vur|al|ye|yi|iç|ver)(y?alım|y?elim|s[ıiuü]n|sa.*|se.*)$"
     + "|^(yapacak|vuracak|alacak|verecek)$|^(yapma|kaydetme|ekleme|girme|yazma|vazgeç|iptal|sil|lazım|gerek.*|unut.*)$")
 private let refill = Pattern("^(rezervuar|kartuş)")
@@ -316,7 +319,7 @@ private func mealParts(_ rest: [String]) -> (Decimal?, [Unsure], String?) {
         return nil
     }
     let kept = rest.enumerated().filter { i, word in
-        !carbs.contains { i >= $0.from && i < $0.next } && !carbsWord.matches(word) && !ateWord.matches(word) && !doWord.matches(word)
+        !carbs.contains { i >= $0.from && i < $0.next } && !carbsWord.matches(word) && !ateWord.matches(word) && !doWord.matches(word) && word != "bugün"
     }.map(\.element)
     let name = mealName(kept)
     if carbs.count == 1, EntryType.meal.allows(carbs[0].value) { return (carbs[0].value, [], name) }

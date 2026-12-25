@@ -27,6 +27,12 @@
   {"text": "10 5 ünite yaptım", "kind": "entry", "type": "insulin", "unsure": ["amount"]},
   {"text": "150 ünite yaptım", "kind": "entry", "type": "insulin", "unsure": ["amount"]},
   {"text": "eksi 4 ünite", "kind": "entry", "type": "insulin", "unsure": ["amount"]},
+  {"text": "-4 ünite", "kind": "entry", "type": "insulin", "unsure": ["amount"]},
+  {"text": ".5 ünite yaptım", "kind": "entry", "type": "insulin", "amount": 0.5},
+  {"text": ",5 ünite yaptım", "kind": "entry", "type": "insulin", "amount": 0.5},
+  {"text": "1,500 ünite yaptım", "kind": "entry", "type": "insulin", "unsure": ["amount"]},
+  {"text": "şekerim 22 mmol", "kind": "entry", "type": "fingerstick", "unsure": ["amount"]},
+  {"text": "bugün makarna yedim", "kind": "entry", "type": "meal", "name": "Makarna"},
   {"text": "bir çeyrek ünite yaptım", "kind": "entry", "type": "insulin", "unsure": ["amount"]},
 
   {"text": "şekerim 112", "kind": "entry", "type": "fingerstick", "amount": 112},

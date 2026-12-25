@@ -20,10 +20,16 @@ const TENS = ['', 'on', 'yirmi', 'otuz', 'kırk', 'elli', 'altmış', 'yetmiş',
 const DIGITS = /^\d+(\.\d+)?$/;
 const lower = (text: string) => text.toLocaleLowerCase('tr');
 
+/** ",5" yarımdır, 5 değil; "1,500" binlik mi ondalık mı belli olmadığından iki sayı sayılır. */
+const signs = (text: string) => text
+  .replace(/(^|\s)-(?=[\d.,])/g, '$1 eksi ')
+  .replace(/(^|\s)[.,](?=\d)/g, '$1 0.')
+  .replace(/(\d)[.,](?=\d{3}(?!\d))/g, '$1 ')
+  .replace(/(\d),(?=\d)/g, '$1.');
+
 /** Kesme işaretinden sonrası ektir; bitişik yazılan birim ayrılır. "12:30" ve "2,5" tek sözcüktür. */
-export const words = (text: string) => lower(text)
+export const words = (text: string) => signs(lower(text))
   .replace(/['’][a-zçğıöşü]+/g, ' ')
-  .replace(/(\d),(?=\d)/g, '$1.')
   .replace(/mg\s*\/\s*dl/g, ' mg ')
   .replace(/(\d)(?=[a-zçğıöşü])/g, '$1 ')
   .replace(/[^\p{L}\d.:]+|[.:](?!\d)|(?<!\d)[.:]/gu, ' ')
@@ -147,7 +153,7 @@ const MEAL = /^(öğün|yeme[kğ]|kahvalt|atıştır)/;
 const ATE = /^(yedim|yedik|içtim|içti|içtik)$/;
 const BASAL = /^(lantus|levemir|tresiba|toujeo|basaglar|abasaglar|bazal|basal)/;
 const DO = /^(ekle|kaydet|gir|yaz|yaptım|yaptı|vurdum|aldım|ölçtüm|ölçtü|ölçüm|yedim|içtim)/;
-const CORRECTED = /^(değil|veya|yada|ya|yok|pardon|eksi|çeyrek|bin|belki|galiba|yaklaşık)$/;
+const CORRECTED = /^(değil|veya|yada|ya|yok|pardon|eksi|çeyrek|bin|belki|galiba|yaklaşık|mmol)$/;
 const NOT_DONE = /((ma|me)(dı|di|du|dü)(m|k)?|(aca|ece)(ğım|ğim|ğız|ğiz)|(ı|i|u|ü)c[ae]m)$|^(yap|vur|al|ye|yi|iç|ver)(y?alım|y?elim|s[ıiuü]n|sa.*|se.*)$|^(yapacak|vuracak|alacak|verecek)$|^(yapma|kaydetme|ekleme|girme|yazma|vazgeç|iptal|sil|lazım|gerek.*|unut.*)$/;
 const REFILL = /^(rezervuar|kartuş)/;
 const CHANGED = /^(değiş|doldur|tak)/;
@@ -237,7 +243,7 @@ function mealEntry(rest: string[], entry: (type: EntryType, amount: number | und
     return [];
   });
   const sure = carbs.length === 1 && LIMITS.meal(carbs[0].value);
-  const kept = rest.filter((w, i) => !carbs.some((c) => i >= c.from && i < c.to) && !CARBS.test(w) && !ATE.test(w) && !DO.test(w));
+  const kept = rest.filter((w, i) => !carbs.some((c) => i >= c.from && i < c.to) && !CARBS.test(w) && !ATE.test(w) && !DO.test(w) && w !== 'bugün');
   const weight = !carbs.length && found.some((n) => GRAM.test(rest[n.next] ?? ''));
   return entry('meal', sure ? carbs[0].value : undefined, sure ? [] : carbs.length ? ['amount'] : weight ? ['weight'] : [], mealName(kept));
 }
