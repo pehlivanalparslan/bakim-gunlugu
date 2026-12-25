@@ -8,15 +8,41 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /** Haber kaynaklarına giden istek. Herkes için aynıdır; kullanıcı, çerez veya kayıt bilgisi taşımaz. */
 class NewsHttp {
     private static final int MAX_BYTES = 5_000_000;
 
-    private final HttpClient http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(5)).build();
+    private final HttpClient http;
+    private final Duration limit;
+
+    /** @param limit bağlanmaktan yanıtın son baytına kadar geçebilecek süre */
+    NewsHttp(Duration limit) {
+        this.limit = limit;
+        this.http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(limit).build();
+    }
 
     byte[] get(String url, String... headers) throws IOException, InterruptedException {
-        var request = HttpRequest.newBuilder(URI.create(url)).header("User-Agent", "T1DNewsReader/1.0").timeout(Duration.ofSeconds(10));
+        // HttpRequest.timeout yanıtın gövdesini kapsamaz; yarıda takılan yanıt kaynağı sonsuza dek meşgul etmesin.
+        var read = new FutureTask<>(() -> read(url, headers));
+        Thread.startVirtualThread(read);
+        try {
+            return read.get(limit.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            throw new IOException("Yanıt " + limit.toSeconds() + " saniyede gelmedi");
+        } catch (ExecutionException e) {
+            throw e.getCause() instanceof IOException known ? known : new IOException(e.getCause());
+        } finally {
+            read.cancel(true);
+        }
+    }
+
+    private byte[] read(String url, String... headers) throws IOException, InterruptedException {
+        var request = HttpRequest.newBuilder(URI.create(url)).header("User-Agent", "T1DNewsReader/1.0");
         if (headers.length > 0) request.headers(headers);
         var reply = http.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
         try (var body = reply.body()) {

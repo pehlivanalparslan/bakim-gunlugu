@@ -703,7 +703,7 @@ components:
               lang: { type: string, description: Başlığın dili (ISO 639-1); bilinmiyorsa alan yoktur }
               at: { type: string, format: date-time, description: "world: ilk görüldüğü zaman; research: PubMed'e eklendiği zaman; post: yayın zamanı" }
               video: { type: boolean }
-        failed: { type: array, items: { $ref: "#/components/schemas/NewsKind" }, description: Son okumada en az bir kaynağı yanıt vermeyen türler }
+        failed: { type: array, items: { $ref: "#/components/schemas/NewsKind" }, description: En az bir kaynağı yanıt vermeyen veya hâlâ okunan türler }
         creators:
           type: array
           items:

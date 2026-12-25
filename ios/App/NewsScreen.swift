@@ -79,8 +79,8 @@ struct NewsSheet: View {
         if view.failed.contains(kind) {
             Notice {
                 WarningText(kind == "world"
-                    ? tr("Haber siteleri şu anda yanıt vermiyor. Liste eksik veya eski olabilir; 10 dakika sonra yeniden denenir.")
-                    : tr("PubMed şu anda yanıt vermiyor. Liste eksik veya eski olabilir; 10 dakika sonra yeniden denenir."))
+                    ? tr("Haber siteleri henüz yanıt vermedi. Liste eksik veya eski olabilir; bu ekranı birkaç dakika sonra yeniden açın.")
+                    : tr("PubMed henüz yanıt vermedi. Liste eksik veya eski olabilir; bu ekranı birkaç dakika sonra yeniden açın."))
             }
         }
         let shown = view.items(kind, lang: lang.isEmpty ? nil : lang)
@@ -126,7 +126,7 @@ struct NewsSheet: View {
     private func people(_ view: NewsView) -> some View {
         note(tr("Kendi tip 1 diyabetini herkese açık anlatan kişiler. Bu uygulamayla bağları yoktur, uygulamayı önermezler. Yazdıkları kendi deneyimleridir."))
         if view.failed.contains("post") {
-            Notice { WarningText(tr("Bazı hesaplar şu anda yanıt vermiyor. Liste eksik veya eski olabilir; 10 dakika sonra yeniden denenir.")) }
+            Notice { WarningText(tr("Bazı hesaplar henüz yanıt vermedi. Liste eksik veya eski olabilir; bu ekranı birkaç dakika sonra yeniden açın.")) }
         }
         let posts = view.items("post")
         if !posts.isEmpty {

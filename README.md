@@ -421,6 +421,7 @@ Yeni kaynak eklemek için iOS'ta `ios/BakimCore/Sources/BakimCore/GlucoseSource.
 
 Web'de "Haberler" sekmesi, telefonlarda Bakım sekmesinin sonundaki "Haberler ve hesaplar" kartı. Doz ekranlarından ayrıdır, tıbbi öneri değildir.
 Başlıkları sunucu alır (`GET /api/v1/news`), bellekte bir saat tutar ve dışarıya kullanıcıyla ilgili hiçbir bilgi göndermez.
+Ekran yavaş kaynağı en çok 4 saniye bekler; okuma arka planda sürer ve başlıkları sonraki açılışta görünür.
 
 | Tür | Kaynak | Not |
 |---|---|---|

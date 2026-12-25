@@ -165,9 +165,9 @@ private fun Failed(view: NewsView, tab: NewsTab) {
     if (tab.kind !in view.failed) return
     Notice {
         NoticeText(when (tab) {
-            NewsTab.WORLD -> tr("Haber siteleri şu anda yanıt vermiyor. Liste eksik veya eski olabilir; 10 dakika sonra yeniden denenir.")
-            NewsTab.RESEARCH -> tr("PubMed şu anda yanıt vermiyor. Liste eksik veya eski olabilir; 10 dakika sonra yeniden denenir.")
-            NewsTab.PEOPLE -> tr("Bazı hesaplar şu anda yanıt vermiyor. Liste eksik veya eski olabilir; 10 dakika sonra yeniden denenir.")
+            NewsTab.WORLD -> tr("Haber siteleri henüz yanıt vermedi. Liste eksik veya eski olabilir; bu ekranı birkaç dakika sonra yeniden açın.")
+            NewsTab.RESEARCH -> tr("PubMed henüz yanıt vermedi. Liste eksik veya eski olabilir; bu ekranı birkaç dakika sonra yeniden açın.")
+            NewsTab.PEOPLE -> tr("Bazı hesaplar henüz yanıt vermedi. Liste eksik veya eski olabilir; bu ekranı birkaç dakika sonra yeniden açın.")
         })
     }
 }
