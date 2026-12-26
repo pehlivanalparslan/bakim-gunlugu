@@ -2,6 +2,7 @@ package org.bakimgunlugu;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -353,5 +354,19 @@ class NowAdviceTest {
     void doseFromSlightlyFastClockIsNotIgnored() {
         refused(ask(sensor(200, 0), 60, insulin(-3, "started", null, "bolus", "pump", null)), "teyit bekleyen");
         assertEquals(5, ask(sensor(200, 0), 60, insulin(-3, "completed", 3.0, "bolus", "pump", null)).dose().units());
+    }
+
+    /** Ekrandaki rakam yalnız dayandığı kayıtlar değişince eskir; geçen süre özeti değiştirmez. */
+    @Test
+    void basisChangesOnlyWithTheRecords() {
+        var basis = ask(sensor(200, 0), 60, bolus(60, 4), meal(100, 15.0)).basis();
+        assertEquals(basis, ask(sensor(200, 0), 30, bolus(60, 4), meal(100, 15.0)).basis());
+        var events = List.of(bolus(60, 4), meal(100, 15.0));
+        var question = new Question(null, true, null);
+        assertEquals(basis, NowAdvice.of(NOW.plusSeconds(90), sensor(200, 0), events, SETTINGS, null, question).basis());
+        for (var other : List.of(ask(sensor(201, 0), 60, bolus(60, 4), meal(100, 15.0)), ask(sensor(200, 0), 60, bolus(60, 5), meal(100, 15.0)),
+                ask(sensor(200, 0), 60, bolus(60, 4), meal(100, 25.0)), ask(sensor(200, 0), 60, bolus(60, 4)), ask(sensor(200, 0), 60, meal(100, 15.0)))) {
+            assertNotEquals(basis, other.basis());
+        }
     }
 }

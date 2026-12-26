@@ -5,6 +5,7 @@ import { newId } from './EntryForm';
 import { formatDateTime, formatNumber, formatTime, formatUnits, parseNumber, turkeyDay } from './format';
 import { Icon } from './Icon';
 import { actOnTask, createTask, fetchTasks, readTask, type ActionInput, type Task, type TaskInput, type TaskKind, type TasksView } from './shareApi';
+import { newest } from './newest';
 import { useAutoRefresh } from './useAutoRefresh';
 import { tr } from './i18n';
 import { append, Dictate } from './VoiceSheet';
@@ -26,9 +27,14 @@ export function Tasks({ personal = false, onSignedOut = () => {} }: { personal?:
   signedOut.current = onSignedOut;
   const alive = useRef(true);
 
-  const load = () => fetchTasks().then(
-    (next) => { if (alive.current) { setView(next); setFailed(false); } },
-    (e) => { if (e instanceof SignedOut) signedOut.current(); else if (alive.current) setFailed(true); });
+  const [start] = useState(newest);
+
+  const load = () => {
+    const fresh = start();
+    return fetchTasks().then(
+      (next) => { if (alive.current && fresh()) { setView(next); setFailed(false); } },
+      (e) => { if (!fresh()) return; if (e instanceof SignedOut) signedOut.current(); else if (alive.current) setFailed(true); });
+  };
   useEffect(() => { alive.current = true; load(); return () => { alive.current = false; }; }, []);
   useAutoRefresh(personal, !!form, load, onSignedOut);
 

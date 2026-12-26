@@ -137,3 +137,104 @@ test('bütün dozlar onayı süre geçince ve günlükteki dozlar değişince d�
   await act(() => vi.advanceTimersByTimeAsync(2 * 60_000));
   expect(box().checked).toBe(false);
 });
+
+/** Yanıtı sınama bırakana kadar bekletir. */
+function hold() {
+  const real = globalThis.fetch;
+  const waiting: (() => void)[] = [];
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) => new Promise((resolve) => { waiting.push(() => resolve(real(url, init))); }));
+  return { free: async () => { await act(async () => { waiting.splice(0).forEach((go) => go()); await vi.advanceTimersByTimeAsync(0); }); }, off: () => vi.stubGlobal('fetch', real) };
+}
+async function openFrozen() {
+  vi.useFakeTimers();
+  await act(async () => { open(true); await vi.advanceTimersByTimeAsync(0); });
+}
+const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+test('geçerlilik süresi yanıtın gelişinden değil sorudan başlar', async () => {
+  serve(settings, (q) => (q.dosesComplete ? { ...state, dose, noDose: [] } : state));
+  await openFrozen();
+  fireEvent.click(box());
+  let held = hold();
+  click('Hesapla');
+  await pass(20_000);
+  await held.free();
+  held.off();
+  expect(screen.getByTestId('dose')).toBeTruthy();
+  await pass(6 * 60_000 + 39_000);
+  expect(screen.getByTestId('dose')).toBeTruthy();
+  await pass(2_000);
+  expect(screen.queryByTestId('dose')).toBeNull();
+  // Çok geciken yanıtın rakamı hiç görünmez.
+  for (const delay of [40_000, 8 * 60_000]) {
+    fireEvent.click(box());
+    held = hold();
+    click('Hesapla');
+    await pass(delay);
+    await held.free();
+    held.off();
+    expect(screen.queryByTestId('dose')).toBeNull();
+    expect(screen.getByText(/Yanıt geç geldiği için/)).toBeTruthy();
+  }
+});
+
+test('ölçüm veya kayıtlar değişince rakam kalkar', async () => {
+  const same: NowAdvice = { ...state, basis: 'a', dose, noDose: [] };
+  let answer: NowAdvice = same;
+  serve(settings, (q) => (q.dosesComplete ? answer : { ...answer, dose: undefined, noDose: ['Neden'] }));
+  await openFrozen();
+  const changes: [string, NowAdvice][] = [
+    ['başka kayıt', { ...same, basis: 'b' }],
+    ['yeni ölçüm', { ...same, glucose: { ...state.glucose!, at: '2026-12-23T14:02:00+03:00' } }],
+    ['yeni doz', { ...same, activeDoses: [{ at: '2026-12-23T14:01:00+03:00', units: 1, remainingUnits: 1 }] }],
+    ['rakam artık verilmiyor', { ...same, dose: undefined, noDose: ['Son 15 dakikada'] }],
+  ];
+  for (const [name, changed] of changes) {
+    answer = same;
+    fireEvent.click(box());
+    await act(async () => { click('Hesapla'); await vi.advanceTimersByTimeAsync(0); });
+    // Etkisi süren insülinin azalması kayıt değişikliği değildir.
+    answer = { ...same, activeUnits: 0.9, dose: { ...dose, units: 7.5 } };
+    await pass(65_000);
+    expect(screen.getByTestId('dose').textContent, name).toBe('7 ünite');
+    answer = changed;
+    await pass(31_000);
+    expect(screen.queryByTestId('dose'), name).toBeNull();
+    expect(screen.getByText(/Yeniden hesaplayın/), name).toBeTruthy();
+  }
+});
+
+test('kayıtlar denetlenemiyorsa rakam kalmaz', async () => {
+  serve(settings, (q) => (q.dosesComplete ? { ...state, dose, noDose: [] } : state));
+  await openFrozen();
+  fireEvent.click(box());
+  await act(async () => { click('Hesapla'); await vi.advanceTimersByTimeAsync(0); });
+  hold();
+  await pass(32_000);
+  expect(screen.getByTestId('dose')).toBeTruthy();
+  await pass(10_000);
+  expect(screen.queryByTestId('dose')).toBeNull();
+});
+
+test('gizlenen keton seçimi gönderilmez, keton var yanıtı görünür kalır', async () => {
+  let mgDl = 300;
+  const calls = serve(settings, () => ({ ...state, glucose: { ...state.glucose!, mgDl } }));
+  await openFrozen();
+  click('Yok');
+  mgDl = 240;
+  await pass(61_000);
+  expect(screen.queryByRole('group', { name: 'Keton' })).toBeNull();
+  await act(async () => { click('Hesapla'); await vi.advanceTimersByTimeAsync(0); });
+  expect(calls.at(-1)![1]).toEqual({ dosesComplete: false });
+  // Şeker yeniden yükselince eski yanıt seçili gelmez.
+  mgDl = 300;
+  await pass(5 * 60_000 + 1_000);
+  expect(screen.getByRole('button', { name: 'Yok' }).getAttribute('aria-pressed')).toBe('false');
+  // "Var" hesabı durdurur; kişi görüp değiştirebilmelidir.
+  click('Var');
+  mgDl = 240;
+  await pass(61_000);
+  expect(screen.getByRole('button', { name: 'Var' }).getAttribute('aria-pressed')).toBe('true');
+  await act(async () => { click('Hesapla'); await vi.advanceTimersByTimeAsync(0); });
+  expect(calls.at(-1)![1]).toEqual({ dosesComplete: false, ketones: 'present' });
+});

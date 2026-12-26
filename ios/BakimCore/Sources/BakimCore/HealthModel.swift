@@ -30,6 +30,7 @@ public final class HealthModel {
     private var opened: (address: String?, form: HealthForm)?
     /// Paylaşılan dosyalar, günlük açılana kadar (örneğin giriş beklenirken) burada durur.
     private var waiting: [PickedFile] = []
+    private var order = Newest()
     private let shrink: @Sendable (Data) -> Data?
 
     public init(day: DayModel, shrink: @escaping @Sendable (Data) -> Data?) {
@@ -48,13 +49,14 @@ public final class HealthModel {
     public func load() async {
         guard day.may("health") else { return }
         let source = address
+        let turn = order.start()
         do {
             let view = try await day.request { try await $0.health() }
-            guard source == address, !Task.isCancelled else { return }
+            guard source == address, !Task.isCancelled, order.accept(turn) else { return }
             loaded = (source, view)
             failure = nil
         } catch let error as DiaryError {
-            if source == address, !Task.isCancelled { failure = error.problem == .other ? error.message : nil }
+            if source == address, !Task.isCancelled, order.accept(turn) { failure = error.problem == .other ? error.message : nil }
         } catch {}
     }
 

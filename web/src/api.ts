@@ -183,6 +183,8 @@ export interface NowAdvice {
   dose?: { units: number; mealUnits: number; correctionUnits: number; activeSubtracted: number; steps: string[]; validUntil: string };
   noDose: string[];
   notes: string[];
+  /** Hesabın dayandığı ölçüm, doz, öğün ve ayarların özeti; değiştiyse önceki rakam geçersizdir. */
+  basis?: string;
 }
 
 export async function fetchDoseSettings(): Promise<DoseSettings | undefined> {

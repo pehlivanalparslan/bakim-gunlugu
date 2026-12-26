@@ -211,6 +211,84 @@ class NowScreenTest {
         compose.onNode(isToggleable()).assertIsOff()
     }
 
+    @Test fun `geciken yanıtın geçerliliği sorudan sayılır`() {
+        val quick = answer
+        start(personal = true)
+        compose.onNode(isToggleable()).performClick()
+        compose.mainClock.autoAdvance = false
+        answer = { quick(it).also { ShadowSystemClock.advanceBy(Duration.ofSeconds(20)) } }
+        click("Hesapla")
+        answer = quick
+        compose.mainClock.advanceTimeBy(1_000)
+        shows("7 ünite")
+        // Yanıt 20 saniye yolda kaldı; 7 dakikanın 6 dakika 40 saniyesi kaldı.
+        compose.mainClock.advanceTimeBy(6 * 60_000 + 30_000)
+        shows("7 ünite")
+        compose.mainClock.advanceTimeBy(12_000)
+        hides("7 ünite")
+        compose.onNode(isToggleable()).performClick()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeByFrame()
+        answer = { quick(it).also { ShadowSystemClock.advanceBy(Duration.ofSeconds(40)) } }
+        click("Hesapla")
+        answer = quick
+        compose.mainClock.advanceTimeBy(1_000)
+        hides("7 ünite")
+        shows("Yanıt geç geldiği için")
+    }
+
+    @Test fun `kayıtlar değişince rakam kalkar`() {
+        var basis = "a"
+        val quick = answer
+        answer = { quick(it).copy(basis = basis, activeUnits = 1.0 - asked.size / 100.0) }
+        start(personal = true)
+        compose.onNode(isToggleable()).performClick()
+        compose.mainClock.autoAdvance = false
+        click("Hesapla")
+        compose.mainClock.advanceTimeBy(65_000)
+        shows("7 ünite")
+        assertEquals(true, asked.last().dosesComplete)
+        basis = "b"
+        compose.mainClock.advanceTimeBy(31_000)
+        hides("7 ünite")
+        shows("Yeniden hesaplayın")
+    }
+
+    @Test fun `kayıtlar denetlenemiyorsa rakam kalmaz`() {
+        start(personal = true)
+        compose.onNode(isToggleable()).performClick()
+        compose.mainClock.autoAdvance = false
+        click("Hesapla")
+        compose.mainClock.advanceTimeBy(1_000)
+        shows("7 ünite")
+        answer = { throw DiaryException(DiaryProblem.OTHER, "Sunucuya ulaşılamadı.") }
+        compose.mainClock.advanceTimeBy(31_000)
+        hides("7 ünite")
+        shows("Sunucuya ulaşılamadı.")
+    }
+
+    @Test fun `gizlenen keton seçimi gönderilmez`() {
+        var mgDl = 300
+        answer = { state.copy(glucose = state.glucose!!.copy(mgDl = mgDl)) }
+        start()
+        click("Yok")
+        mgDl = 240
+        click("Hesapla")
+        assertEquals("none", asked.last().ketones)
+        hides("Ölçmedim")
+        click("Hesapla")
+        assertEquals(null, asked.last().ketones)
+        mgDl = 300
+        click("Hesapla")
+        click("Var")
+        mgDl = 240
+        click("Hesapla")
+        // "Var" hesabı durdurur; kişi görüp değiştirebilmelidir.
+        shows("Ölçmedim")
+        click("Hesapla")
+        assertEquals("present", asked.last().ketones)
+    }
+
     @Test fun `bağlantı hatasında öneri gösterilmez`() {
         answer = { throw DiaryException(DiaryProblem.OTHER, "Sunucuya ulaşılamadı.") }
         start()

@@ -26,6 +26,7 @@ public final class TaskModel {
     private var loaded: (who: String?, view: TasksView)?
     private var openForm: (who: String?, form: TaskForm)?
     private var read: Set<Read> = []
+    private var order = Newest()
     private var requests = RequestIds()
 
     public init(day: DayModel) { self.day = day }
@@ -50,13 +51,14 @@ public final class TaskModel {
     public func load() async {
         guard day.may("tasks") else { return }
         let who = day.who
+        let turn = order.start()
         do {
             let view = try await day.request { try await $0.tasks() }
-            guard who == day.who, !Task.isCancelled else { return }
+            guard who == day.who, !Task.isCancelled, order.accept(turn) else { return }
             loaded = (who, view)
             failure = nil
         } catch let error as DiaryError {
-            if who == day.who, !Task.isCancelled { failure = error.problem == .other ? error.message : nil }
+            if who == day.who, !Task.isCancelled, order.accept(turn) { failure = error.problem == .other ? error.message : nil }
         } catch {}
     }
 

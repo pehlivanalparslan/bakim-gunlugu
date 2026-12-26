@@ -5,11 +5,15 @@ import static org.bakimgunlugu.Texts.tr;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import org.bakimgunlugu.CareModel.Ketone;
 import org.bakimgunlugu.Glucose.Reading;
@@ -23,7 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 record NowAdvice(String now, Current glucose, String level, String title, String action, Double activeUnits, List<ActiveDose> activeDoses,
-        Dose dose, List<String> noDose, List<String> notes) {
+        Dose dose, List<String> noDose, List<String> notes, String basis) {
 
     /** changePerMinute: son 20 dakikanın eğimi, son 10 dakikada daha hızlı düşüyorsa onun eğimi, mg/dL/dakika; hesaplanamıyorsa yoktur. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -98,7 +102,7 @@ record NowAdvice(String now, Current glucose, String level, String title, String
         var unknown = 0;
         var duplicates = 0;
         for (var e : events) {
-            if (!"insulin".equals(e.type()) || "basal".equals(e.delivery()) || CareRules.LONG_ACTING.equals(e.delivery()) || "recommended".equals(e.status())) continue;
+            if (!fastInsulin(e)) continue;
             var at = CareRules.instant(e.effectiveAt());
             if (at.isAfter(now.plus(CLOCK_SKEW)) || !at.isAfter(now.minus(action))) continue;
             if ("cancelled".equals(e.status()) && e.deliveredUnits() != null && e.deliveredUnits() == 0) continue;
@@ -187,7 +191,35 @@ record NowAdvice(String now, Current glucose, String level, String title, String
             notes.add(tr("Son saatlerde egzersiz yaptıysanız, birazdan yapacaksanız veya alkol aldıysanız daha az insülin gerekebilir."));
         }
         return new NowAdvice(CareRules.iso(now), last == null ? null : new Current(last.mgDl(), CareRules.iso(last.at()), last.source(), trend == null ? null : Report.round(trend)),
-                level, title, advice, known ? hundredth(activeUnits) : null, active, dose, dose == null ? reasons : List.of(), notes);
+                level, title, advice, known ? hundredth(activeUnits) : null, active, dose, dose == null ? reasons : List.of(), notes, basis(now, last, events, settings, action));
+    }
+
+    /**
+     * Hesabın dayandığı son ölçüm, dozlar, öğünler ve ayarların özeti. Zaman geçtikçe değil, kayıt değişince değişir; ekran, gösterdiği rakamın
+     * eskidiğini bununla anlar.
+     */
+    private static String basis(Instant now, Reading last, List<Event> events, DoseSettings settings, Duration action) {
+        var parts = new ArrayList<String>();
+        for (var e : events) {
+            var at = CareRules.instant(e.effectiveAt());
+            if (fastInsulin(e) && at.isAfter(now.minus(action)) || "meal".equals(e.type()) && !at.isBefore(now.minus(MEAL))) {
+                parts.add(String.join("|", e.id(), at.toString(), String.valueOf(e.status()), String.valueOf(e.deliveredUnits()), String.valueOf(e.consumedCarbsG()),
+                        String.valueOf(e.possibleDuplicateOf())));
+            }
+        }
+        parts.sort(null);
+        parts.add(last == null ? "" : last.at() + "|" + last.mgDl());
+        parts.add(settings == null ? "" : settings.targetMgDl() + "|" + settings.actionHours() + "|" + settings.stepUnits() + "|" + settings.maxUnits() + "|" + settings.at(now.atOffset(CareRules.TURKEY).toLocalTime()));
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(String.join("\n", parts).getBytes(StandardCharsets.UTF_8)), 0, 8);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Etkisi hesaba katılan insülin: bazal, uzun etkili ve yalnız önerilmiş doz değil. */
+    private static boolean fastInsulin(Event e) {
+        return "insulin".equals(e.type()) && !"basal".equals(e.delivery()) && !CareRules.LONG_ACTING.equals(e.delivery()) && !"recommended".equals(e.status());
     }
 
     static Duration action(DoseSettings settings) {

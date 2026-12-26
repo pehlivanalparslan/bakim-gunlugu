@@ -1240,6 +1240,7 @@ components:
             validUntil: { type: string, format: date-time, description: Bundan sonra gösterilmez }
         noDose: { type: array, items: { type: string }, description: Doz hesaplanmamasının nedenleri }
         notes: { type: array, items: { type: string } }
+        basis: { type: string, description: "Hesabın dayandığı son ölçüm, doz, öğün ve ayarların özeti. Aynı soruya farklı gelirse önceki rakam artık gösterilmez" }
     Report:
       type: object
       description: "Yüzdeler ölçülen süreye göredir. Ölçüm yoksa ilgili alan bulunmaz; sıfır değildir."

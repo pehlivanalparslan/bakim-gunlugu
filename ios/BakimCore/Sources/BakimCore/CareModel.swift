@@ -23,6 +23,7 @@ public final class CareModel {
 
     private var loaded: (address: String?, view: CareView)?
     private var opened: (address: String?, form: CareForm)?
+    private var order = Newest()
     private let clock: () -> Date
 
     public init(day: DayModel, clock: @escaping () -> Date = { .now }) {
@@ -43,13 +44,14 @@ public final class CareModel {
     public func load() async {
         guard day.may("care") || day.may("card") else { return }
         let source = address
+        let turn = order.start()
         do {
             let view = try await day.request { try await $0.care() }
-            guard source == address, !Task.isCancelled else { return }
+            guard source == address, !Task.isCancelled, order.accept(turn) else { return }
             loaded = (source, view)
             failure = nil
         } catch let error as DiaryError {
-            if source == address, !Task.isCancelled { failure = error.problem == .other ? error.message : nil }
+            if source == address, !Task.isCancelled, order.accept(turn) { failure = error.problem == .other ? error.message : nil }
         } catch {}
     }
 

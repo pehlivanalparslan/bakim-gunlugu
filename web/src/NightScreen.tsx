@@ -1,3 +1,4 @@
+import { newest } from './newest';
 import { useEffect, useRef, useState } from 'react';
 import { SignedOut } from './api';
 import { formatAge, formatTime } from './format';
@@ -55,10 +56,16 @@ export function NightScreen({ onLeft }: { onLeft: () => void }) {
 
   useEffect(() => {
     let ended = false;
-    const load = () => fetchScreen().then(
-      (view) => { if (!ended) { setGot({ view, at: performance.now() }); setClock(performance.now()); setOffline(false); } },
-      (e) => { if (ended) return; if (e instanceof SignedOut) left.current(); else setOffline(true); },
-    );
+    const start = newest();
+    const load = () => {
+      const fresh = start();
+      // Yanıt yolda beklediyse ölçüm o kadar daha eskidir; süre istekten sayılır.
+      const at = performance.now();
+      return fetchScreen().then(
+        (view) => { if (!ended && fresh()) { setGot({ view, at }); setClock(performance.now()); setOffline(false); } },
+        (e) => { if (ended || !fresh()) return; if (e instanceof SignedOut) left.current(); else setOffline(true); },
+      );
+    };
     void load();
     const refresh = setInterval(load, REFRESH_MS);
     // Sunucuya ulaşılamasa da ölçümün yaşı ilerler.
