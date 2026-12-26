@@ -7,7 +7,12 @@ import java.util.List;
 public final class Model {
     private Model() {}
 
-    public record Source(String kind, String name) {}
+    public record Source(String kind, String name) {
+        /** Elle girilen kaydın kaynağı isteğin dilinde; cihaz ve dosya adları olduğu gibi. */
+        Source shown() {
+            return "manual".equals(kind) ? new Source(kind, Texts.trOf(name)) : this;
+        }
+    }
 
     public record PumpEvent(String pumpId, int sequence) {}
 
@@ -34,6 +39,16 @@ public final class Model {
             return new Event(type, id, sourceEventId, source, effectiveAt, receivedAt, verification, unit, value,
                     name, consumedCarbsG, delivery, status, requestedUnits, deliveredUnits, units,
                     rateUnitsPerHour, endsAt, pumpEvent, mergedFrom, carried, estimate, possibleDuplicateOf,
+                    separateConfirmable, separateFrom, editable);
+        }
+
+        /** Yanıtta gösterilecek biçimi. */
+        Event shown() {
+            var others = mergedFrom == null ? null : mergedFrom.stream()
+                    .map(m -> new MergedRecord(m.source().shown(), m.sourceEventId(), m.receivedAt(), m.status(), m.deliveredUnits())).toList();
+            return new Event(type, id, sourceEventId, source.shown(), effectiveAt, receivedAt, verification, unit, value,
+                    name, consumedCarbsG, delivery, status, requestedUnits, deliveredUnits, countedUnits,
+                    rateUnitsPerHour, endsAt, pumpEvent, others, carriedOver, splitEstimate, possibleDuplicateOf,
                     separateConfirmable, separateFrom, editable);
         }
 

@@ -247,7 +247,7 @@ class Tasks {
     }
 
     private static Candidate candidate(Event e) {
-        return new Candidate(e.id(), e.effectiveAt(), e.deliveredUnits(), e.source().name(), List.of("pump", "loop").contains(e.source().kind()));
+        return new Candidate(e.id(), e.effectiveAt(), e.deliveredUnits(), e.source().shown().name(), List.of("pump", "loop").contains(e.source().kind()));
     }
 
     /** Eşleşen kayıt sonradan silindiyse veya değiştiyse görev yeniden incelemeye döner. */

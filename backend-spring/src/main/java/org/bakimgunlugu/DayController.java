@@ -54,7 +54,7 @@ public class DayController {
         var insulin = person.may(Permission.INSULIN);
         var summary = insulin ? CareRules.summarize(ofDay, date, now, CareRules.hasLongActing(all, date)) : new Summary(null, null, null, null, null, null, null, List.of());
         var events = Stream.concat(ofDay.stream().map(e -> CareRules.inDay(e, date, now)), glucose.eventsOf(date).stream())
-                .filter(e -> person.may(shows(e.type())))
+                .filter(e -> person.may(shows(e.type()))).map(Event::shown)
                 .map(e -> "meal".equals(e.type()) && e.name() == null ? e.named(tr("adı yazılmamış")) : e)
                 .sorted(comparing((Event e) -> CareRules.instant(e.effectiveAt())).thenComparing(Event::id)).toList();
         var hidden = Stream.of(Permission.GLUCOSE, Permission.INSULIN, Permission.MEALS).filter(p -> !person.may(p)).map(Permission::code).toList();

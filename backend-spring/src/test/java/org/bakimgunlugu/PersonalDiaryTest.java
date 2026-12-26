@@ -56,6 +56,50 @@ class PersonalDiaryTest {
         }
     }
 
+    /** Tarayıcı not ve malzemenin zamanını kendisi, milisaniyesiyle yazar; saati sunucununkinden biraz ileri de olabilir. */
+    @Test
+    void careRecordMadeRightNowIsNotInTheFuture() {
+        try (var server = new PersonalServer(folder)) {
+            var owner = server.owner();
+            var note = "care/records/1c0f7c1e-6d2a-4f0e-9a53-3c1d2e4f5a61";
+            var supply = "care/records/1c0f7c1e-6d2a-4f0e-9a53-3c1d2e4f5a62";
+            // Saniyenin sonu: sunucu saatini saniyeye kırpınca bu an ileride görünür.
+            var lateInSecond = Instant.now().truncatedTo(ChronoUnit.SECONDS).plusMillis(999);
+            owner.ok("PUT", note, "{\"kind\":\"note\",\"at\":\"" + lateInSecond + "\",\"text\":\"Deneme\"}");
+            owner.ok("PUT", supply, "{\"kind\":\"supply\",\"at\":\"" + Instant.now().plusSeconds(20) + "\",\"name\":\"Sensör\",\"count\":2,\"place\":\"home\"}");
+            var view = owner.get("care");
+            assertEquals(2, view.path("records").size());
+            for (var record : view.path("records")) {
+                assertFalse(CareRules.instant(record.path("at").asString()).isAfter(CareRules.instant(view.path("now").asString())), record.toString());
+            }
+            assertEquals(400, owner.send("PUT", note, "{\"kind\":\"note\",\"at\":\"" + Instant.now().plusSeconds(3600) + "\",\"text\":\"Yarın\"}").status());
+        }
+    }
+
+    /** Kaynağın adı kaydın kimliğine girer: onay veren kişinin dili değişince doz toplamdan düşmez, ad herkese kendi dilinde yazılır. */
+    @Test
+    void separateDoseStaysCountedWhateverTheLanguage() {
+        var first = "0b9f7c1e-6d2a-4f0e-9a53-3c1d2e4f5a61";
+        var second = "0b9f7c1e-6d2a-4f0e-9a53-3c1d2e4f5a62";
+        var dose = "{\"type\":\"insulin\",\"effectiveAt\":\"" + CareRules.iso(Instant.now().minusSeconds(1)) + "\",\"units\":2}";
+        try (var server = new PersonalServer(folder)) {
+            var owner = server.owner();
+            owner.language = "en";
+            owner.ok("PUT", "entries/" + first, dose);
+            owner.ok("PUT", "entries/" + second, dose);
+            var copy = owner.get("days/today").path("events").valueStream().filter(e -> e.has("possibleDuplicateOf")).findFirst().orElseThrow();
+            owner.ok("PUT", "insulin/" + copy.path("id").asString() + "/separate-from/" + copy.path("possibleDuplicateOf").asString(), null);
+            assertEquals("Entered by hand", owner.get("days/today").path("events").get(0).path("source").path("name").asString());
+            owner.language = "tr";
+            assertEquals("Elle giriş", owner.get("days/today").path("events").get(0).path("source").path("name").asString());
+        }
+        try (var server = new PersonalServer(folder)) {
+            var owner = server.phone();
+            owner.ok("POST", "session", "{\"password\":\"" + PersonalServer.PASSWORD + "\"}");
+            for (var event : owner.get("days/today").path("events")) assertEquals(2.0, event.path("countedUnits").asDouble(0), event.toString());
+        }
+    }
+
     @Test
     void keepsRealEntriesSealedAndSurvivesRestart(CapturedOutput output) throws Exception {
         var now = CareRules.iso(Instant.now().minusSeconds(60));

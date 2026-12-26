@@ -91,8 +91,8 @@ class Care {
         }
     }
 
-    void save(UUID id, CareInput input) {
-        var record = input.record(id.toString());
+    void save(UUID id, CareInput input, Instant now) {
+        var record = input.record(id.toString(), now);
         if (record.kind().equals("question") && Boolean.TRUE.equals(record.share())) {
             var selected = records().stream().filter(VisitSummary::isSelectedQuestion).filter(r -> !r.id().equals(record.id())).count();
             CareInput.require(selected < VisitSummary.QUESTIONS, tr("Randevu özetine en çok 3 soru seçilebilir; önce birinin seçimini kaldırın"));

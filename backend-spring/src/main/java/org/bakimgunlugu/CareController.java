@@ -41,9 +41,10 @@ class CareController {
     @PutMapping(path = "/records/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void save(@PathVariable("id") UUID id, @RequestBody CareInput input, Person person) {
-        input.check(now());
+        var now = now();
+        input.check(now);
         care.requireAccess(person, id, input.kind());
-        care.save(id, input);
+        care.save(id, input, now);
     }
 
     @DeleteMapping("/records/{id}")
