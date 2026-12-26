@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Function;
 import org.bakimgunlugu.Model.Event;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
@@ -19,7 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Örnek kayıtlar (yalnız örnek kipte), kullanıcının kendi girdikleri, pompa ve Loop kayıtları ve ayrı doz onayları.
+ * Örnek kayıtlar (yalnız örnek kipte), kullanıcının kendi girdikleri, pompa ve Loop kayıtları, dosyadan alınanlar ve ayrı doz onayları.
  * Tekilleştirilmiş liste bellekte tutulur; sunucunun başka bir kopyası yazdıysa yeniden okunur.
  */
 @Component
@@ -31,16 +32,18 @@ class Diary {
     private final List<Event> samples;
     private final Entries entries;
     private final PumpEvents pumpEvents;
+    private final ImportedRecords imported;
     private final Settings settings;
     private final SharedState shared;
     private long revision = UNKNOWN;
     private List<Event> events;
 
-    Diary(JsonMapper json, Entries entries, PumpEvents pumpEvents, Settings settings, SharedState shared, Mode mode,
+    Diary(JsonMapper json, Entries entries, PumpEvents pumpEvents, ImportedRecords imported, Settings settings, SharedState shared, Mode mode,
             @Value("${separate-doses.file}") String oldFile) throws IOException {
         this.json = json;
         this.entries = entries;
         this.pumpEvents = pumpEvents;
+        this.imported = imported;
         this.settings = settings;
         this.shared = shared;
         samples = mode.personal() ? List.of() : readSamples();
@@ -82,6 +85,15 @@ class Diary {
 
     void replacePumpEvents(PumpEvents.Batch batch, Instant now) {
         change(() -> pumpEvents.replace(batch, now));
+    }
+
+    /** `select`, günlüğün güncel kayıtlarına bakıp dosyadan eklenecekleri seçer. */
+    void addImported(String source, Function<List<Event>, List<ImportedRecords.Stored>> select) {
+        change(() -> imported.add(source, select.apply(events)));
+    }
+
+    void deleteImported(String source) {
+        change(() -> imported.deleteSource(source));
     }
 
     void confirmSeparate(String id, String otherId) {
@@ -130,6 +142,7 @@ class Diary {
         var received = new ArrayList<>(samples);
         received.addAll(entries.all());
         received.addAll(pumpEvents.all());
+        received.addAll(imported.all());
         events = CareRules.reconcile(received, confirmed());
     }
 

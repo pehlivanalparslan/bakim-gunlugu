@@ -1,6 +1,7 @@
 import { useMay, useOwner } from './me';
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
 import { deleteGlucoseSource, fetchMeals, fetchReport, fetchSleep, fetchVisit, saveTarget, SignedOut, type Advice, type Band, type HourBand, type MealOutcomes, type Report, type ReportDay, type SleepReport, type Target, type VisitSummary } from './api';
+import { FileImport } from './FileImport';
 import { formatDuration, formatNumber, formatPercent, formatShortDay } from './format';
 import { MealList } from './Meals';
 import { SleepView, VisitView } from './SleepAndVisit';
@@ -77,6 +78,7 @@ export function ReportView({ personal, onSignedOut }: { personal: boolean; onSig
 function Content({ report, personal, reload }: { report: Report; personal: boolean; reload: () => void }) {
   const { bands, target, previous } = report;
   const inRange = bands.find((b) => b.code === 'IN_RANGE');
+  const write = useMay()('write');
   const change = previous && inRange && Math.round((inRange.percent - previous.inRangePercent) * 10) / 10;
   return (
     <>
@@ -163,6 +165,7 @@ function Content({ report, personal, reload }: { report: Report; personal: boole
         </section>
       )}
       <Sources report={report} personal={personal} reload={reload} />
+      {personal && write && <FileImport onChanged={reload} />}
     </>
   );
 }

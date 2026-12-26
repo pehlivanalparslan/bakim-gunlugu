@@ -262,6 +262,7 @@ summary > .icon { color: var(--text-muted); transition: transform .15s; } detail
 .rise { font-size: 1.5rem; } .low-after { color: var(--range-low); font-weight: 600; } .bolus-mark { fill: var(--text); } .bolus-key { display: inline-block; width: .5rem; height: .5rem; margin-right: .375rem; border-radius: 50%; background: var(--text); vertical-align: .125em; }
 .bar { fill: var(--glucose); } .bar.weak { opacity: .4; }
 .target { display: grid; gap: 1rem; margin-top: 1rem; } .target .when { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+.import-preview { display: grid; gap: .75rem; } .import-preview h3 { font-size: 1.0625rem; font-weight: 600; } .import-preview table { width: 100%; } .import-preview :is(td, thead th:not(:first-child)) { text-align: right; padding-left: .5rem; }
 .sources li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .375rem 0; }
 
 /* Şu anki durum ve doz hesabı */
