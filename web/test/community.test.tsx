@@ -5,7 +5,7 @@ import { App } from '../src/App';
 import type { Me, Post } from '../src/community/api';
 import { Community } from '../src/community/Community';
 
-const adult: Me = { id: 'papatya', name: 'Papatya', space: 'adult', moderator: false };
+const adult: Me = { id: 'papatya', name: 'Papatya', space: 'adult', moderator: false, consentNeeded: false };
 const question: Post = { id: 'q1', space: 'adult', topic: 'daily', title: 'Set değişimi', body: '<img src=x onerror=alert(1)>', at: '2026-12-24T12:00:00+03:00', author: { id: 'lodos', name: 'Lodos', moderator: false }, mine: false, urgent: false, dose: false, answers: 1 };
 
 function serve(me: Me | undefined, routes: Record<string, (body: any) => unknown> = {}) {
@@ -25,6 +25,19 @@ const refusal = (code: string, detail: string, status = 409) => Response.json({ 
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
+
+test('yayımlanan soru hemen açılır', async () => {
+  serve(adult, { 'GET questions': () => [], 'GET questions/*': () => ({ question, answers: [] }), 'PUT questions/*': () => undefined });
+  render(<Community />);
+  await screen.findByRole('button', { name: 'Soru sor' });
+  click('Soru sor');
+  const form = within(screen.getByRole('dialog'));
+  fireEvent.change(form.getByLabelText('Konu'), { target: { value: 'daily' } });
+  fireEvent.change(form.getByLabelText('Başlık'), { target: { value: 'Set değişimi' } });
+  fireEvent.change(form.getByLabelText('Sorunuz'), { target: { value: 'Deneme' } });
+  fireEvent.click(form.getByRole('button', { name: 'Yayımla' }));
+  await screen.findByRole('button', { name: 'Sorulara dön' });
+});
 
 test('acil uyarısı yazı gönderilmeden çıkar; onaylanınca aynı kimlikle gönderilir', async () => {
   let warned = false;
@@ -93,6 +106,47 @@ test('bildirme neden ister ve kimin bildirdiğinin gizli olduğunu söyler', asy
   fireEvent.click(form.getByRole('button', { name: 'Bildir' }));
   await screen.findByText(/Kimin bildirdiği kimseye gösterilmez/);
   expect(calls.at(-1)).toMatchObject({ call: 'PUT posts/q1/reports/*', body: { reason: 'child' } });
+});
+
+test('hesap açarken rıza ayrı onaylanır, kurtarma kodu görülmeden devam edilmez', async () => {
+  const calls = serve(undefined, { 'POST members': () => ({ recoveryCode: 'ABCD-EFGH' }) });
+  render(<Community />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Hesap aç' }));
+  fireEvent.change(screen.getByLabelText(/Takma ad/), { target: { value: 'Elma' } });
+  fireEvent.change(screen.getByLabelText(/Şifre/), { target: { value: 'uzun deneme sifresi' } });
+  fireEvent.change(screen.getByLabelText(/Doğum/), { target: { value: '1990-01-01' } });
+  fireEvent.click(screen.getByLabelText(/Kuralları kabul/));
+  click('Hesap aç');
+  expect(calls.some((c) => c.call === 'POST members')).toBe(false);
+  fireEvent.click(screen.getByLabelText(/açık rıza veriyorum/));
+  click('Hesap aç');
+  await screen.findByText('ABCD-EFGH');
+  expect(calls.at(-1)?.body).toMatchObject({ rules: true, healthConsent: true });
+  const before = calls.length;
+  click('Kodu yazdım, devam et');
+  expect(calls[before]?.call).toBe('GET session');
+});
+
+test('unutulan şifre kurtarma koduyla yenilenir ve yeni kod gösterilir', async () => {
+  const calls = serve(undefined, { 'POST session/recovery': () => ({ recoveryCode: 'YENİ-KOD2' }) });
+  render(<Community />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Şifremi unuttum' }));
+  fireEvent.change(screen.getByLabelText(/Takma ad/), { target: { value: 'Elma' } });
+  fireEvent.change(screen.getByLabelText('Kurtarma kodu'), { target: { value: 'ABCD' } });
+  fireEvent.change(screen.getByLabelText(/Yeni şifre/), { target: { value: 'yepyeni deneme sifresi' } });
+  click('Şifreyi yenile');
+  await screen.findByText('YENİ-KOD2');
+  expect(calls.at(-1)?.body).toEqual({ name: 'Elma', code: 'ABCD', password: 'yepyeni deneme sifresi' });
+});
+
+test('metinler değişince yeniden onay istenir', async () => {
+  const calls = serve({ ...adult, consentNeeded: true }, { 'GET questions': () => [] });
+  render(<Community />);
+  await screen.findByText('Metinler değişti');
+  fireEvent.click(screen.getByLabelText(/Kuralları kabul/));
+  fireEvent.click(screen.getByLabelText(/açık rıza veriyorum/));
+  click('Onayla');
+  await vi.waitFor(() => expect(calls.some((c) => c.call === 'PUT me/consent')).toBe(true));
 });
 
 test('günlükte topluluk bağlantısı yalnız adres ayarlanmışsa görünür ve adresini vermez', async () => {

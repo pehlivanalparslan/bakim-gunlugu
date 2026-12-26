@@ -4,6 +4,7 @@ import { formatDateTime } from '../format';
 import { tr } from '../i18n';
 import { appeal, fetchBlocks, fetchMyData, fetchRemoved, leave, signOut, unblock, type Me } from './api';
 import { Failed, useLoad } from './parts';
+import { Privacy } from './Privacy';
 import { Rules } from './Rules';
 
 export function Account({ me, contact, sample, onSignedOut }: { me: Me; contact: string; sample: boolean; onSignedOut: () => void }) {
@@ -49,7 +50,7 @@ export function Account({ me, contact, sample, onSignedOut }: { me: Me; contact:
         {!blocks.data?.length ? <p className="meta">{tr('Kimseyi engellemediniz.')}</p>
           : <ul className="care-rows">{blocks.data.map((b) => <li key={b.id} className="care-row"><strong>{b.name}</strong><button onClick={() => unblock(b.id).then(blocks.reload, fail)}>{tr('Engeli kaldır')}</button></li>)}</ul>}
       </section>
-      <section className="panel meeting" aria-label={tr('Kurallar')}><h2>{tr('Kurallar')}</h2><Rules /><Contact contact={contact} /></section>
+      <section className="panel meeting" aria-label={tr('Kurallar')}><h2>{tr('Kurallar')}</h2><Rules /><details><summary>{tr('Aydınlatma metni')}</summary><Privacy contact={contact} /></details><Contact contact={contact} /></section>
       {appealing && (
         <Sheet title={tr('Karara itiraz et')} onClose={() => setAppealing(undefined)}>
           <form onSubmit={(e) => { e.preventDefault(); appeal(appealing, note).then(() => { setAppealing(undefined); removed.reload(); }, fail); }}>

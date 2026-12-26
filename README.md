@@ -282,8 +282,8 @@ aralığı hesaplar, sonucu forma yazar. Kaydı kullanıcı kontrol edip kendisi
 ## Topluluk (deneme, kapalı)
 
 Tip 1 diyabetlilerin soru sorduğu, sohbet ettiği ve sesli toplantı yaptığı ayrı bir site. **Varsayılan olarak kapalıdır ve gerçek kişilere
-açılamaz:** yalnız uydurma kişilerle, yalnız bu bilgisayarda çalışır; veriler bellektedir, sunucu kapanınca silinir. `community.open=true`
-yapılırsa sunucu eksikleri yazıp başlamaz (`Launch.java`).
+açılamaz:** yalnız bu bilgisayarda çalışır. Varsayılan kipte kişiler uydurmadır, veriler bellektedir ve sunucu kapanınca silinir. `community.open=true`
+yapılırsa sunucu eksikleri yazıp başlamaz (`Launch.java`): e-Devlet yaş doğrulaması, avukat onaylı metinler ve iletişim adresi gibi.
 
 ```bash
 cd web && npm ci && npm run build:topluluk
@@ -300,12 +300,27 @@ livekit-server --config deploy/topluluk/livekit.yaml
 cd community-spring && mvn spring-boot:run -Dspring-boot.run.arguments="--meetings.browser-url=ws://127.0.0.1:7880 --meetings.server-url=http://127.0.0.1:7880 --meetings.key=deneme --meetings.secret=yalniz-bu-bilgisayarda-deneme-icin-anahtar"
 ```
 
+Kalıcı kip (`kalici` profili) verileri ve oturumları PostgreSQL'de tutar, uydurma kişileri eklemez ve birden çok kopyayla çalışabilir. Bu kip de
+yalnız bu bilgisayardan açılır:
+
+```bash
+cd community-spring && DATABASE_URL=jdbc:postgresql://127.0.0.1:5432/topluluk DATABASE_USER=... DATABASE_PASSWORD=... \
+  mvn spring-boot:run -Dspring-boot.run.profiles=kalici
+```
+
+- **Denetçi atamak:** `community.moderators` ayarına üye kimliklerini virgülle yazın ve sunucuyu yeniden başlatın. Kimlik, üyenin indirdiği verideki
+  `id` alanıdır. Uygulamanın içinden denetçi atanamaz.
+- **Kurallar ve rıza:** kurallar ile aydınlatma metni giriş yapmadan okunur; ikisi de avukatın görmediği **taslaktır**. Sağlık bilgisi için açık rıza
+  ayrı kutudadır, zamanı ve metin sürümü (`Members.TEXTS`) saklanır. Sürüm değişince üye yeniden onaylayana kadar yazamaz.
+- **Kurtarma kodu:** e-posta istenmediği için şifre, hesap açılırken bir kez gösterilen kodla yenilenir. Kod kullanılınca değişir ve eski oturumlar kapanır.
 - **Günlükten ayrılık:** ayrı sunucu, veritabanı, hesap ve adres. Kodlar birbirine bağımlı değildir. Günlük yalnız bağlantıyı gösterir;
   hiçbir kayıt, ad veya adres göndermez. Topluluk tanı, şeker, doz, gerçek ad, e-posta ve telefon sormaz.
 - **Yaş:** 15 yaşından küçükler katılamaz. 15–17 yaş ve yetişkin alanları ayrıdır; iki taraf birbirini göremez ve yazamaz. 18 yaşından
-  küçükler toplantıya katılamaz. Yaş bugün yalnız beyana dayanır. Gençlerin alanı `community.youth=false` ile kapatılır.
+  küçükler toplantıya katılamaz. Yaş bugün yalnız beyana dayanır. Gençlerin alanı varsayılan olarak kapalıdır;
+  denemek için `--community.youth=true` verin.
 - **Özel mesaj yoktur.** Bağlantı, e-posta, telefon ve hesap adı içeren yazı yayımlanmaz. Süzgeç (`PostRules.java`) aşılabilir; asıl denetim kişilerdedir.
-- **Denetim:** üç kişinin bildirdiği yazı (gençlerde tek bildirim) karara kadar gizlenir. Karar gerekçelidir, üye görür ve bir kez itiraz eder.
+- **Denetim:** üç kişinin bildirdiği yazı (gençlerde ve çocuk güvenliği bildiriminde tek bildirim) karara kadar gizlenir.
+  Denetçi kendisiyle ilgili bildirime karar veremez. Karar gerekçelidir, üye görür ve bir kez itiraz eder.
   Sohbet yalnız nöbette denetçi varken yazmaya açılır. Denetçisiz kalan toplantı 2 dakikada kapanır.
 - **Engelleme** iki yönlüdür: iki üye birbirinin yazısını görmez, toplantıda sesini duymaz.
 - **Acil durum:** acil belirti geçen yazı gönderilmeden 112 uyarısı çıkar; yine de gönderilirse denetçinin önüne ilk sırada gelir.
@@ -561,6 +576,7 @@ iki dal aynı numarayı alırsa git bunu çakışma saymaz, sunucu ise açılmaz
 
 ```bash
 cd community-spring && mvn test
+mvn test -Dtest.database=jdbc:postgresql://127.0.0.1:5432/postgres   # aynı testler PostgreSQL'de
 ```
 
 ```bash
@@ -583,7 +599,7 @@ GitHub Actions'ta (şu an kapalı) `iOS` işinde çalışır.
 | Parça | Denenen | Denenmeyen |
 |---|---|---|
 | Spring | Sözleşme testleri; PostgreSQL'i paylaşan iki sunucu kopyası (`CloudTest`, Docker ister); fotoğraf servisi isteği sahte sunucuyla; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; kişiye göre izinler ve erişimin kesilmesi; görevi aynı anda üstlenme, yinelenen istek, iptal ve kısmi doz; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; öğün sonuçları ve hatırlatma zamanları; uyku raporu, randevu özeti, seyahat listesi ve yere göre stok; kişinin kendi besinleri; özel notların başkasına açılmaması; televizyon ekranının eşlenmesi, yetkisi ve kaldırılması; doz hesabı ve rakam verilmeyen durumlar; belge yükleme, süre uyarıları ve sağlık verisi aktarma; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme; haber kaynakları sahte yanıtlarla | Gerçek haber kaynakları (haber siteleri, GDELT, YouTube), gerçek fotoğraf servisi ve tahminin isabeti, gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
-| Topluluk | HTTP üzerinden sunucu testleri (yaş ayrımı, süzgeç, engelleme, bildirme ve itiraz, sohbet nöbeti, hesap silme, toplantı izinleri); Chromium'da dört kişiyle uçtan uca, gerçek LiveKit sunucusuyla sesin karşıya ulaşması | Gerçek kişiler, yük, kalıcı veritabanı, birden çok kopya, internet üzerinden toplantı, telefon tarayıcısı, Safari, Firefox, ekran okuyucu, e-Devlet yaş doğrulaması |
+| Topluluk | HTTP üzerinden sunucu testleri (yaş ayrımı, süzgeç, engelleme, bildirme ve itiraz, sohbet nöbeti, hesap silme, rıza, kurtarma kodu, toplantı izinleri), SQLite ve PostgreSQL ile; Chromium'da dört kişiyle uçtan uca, gerçek LiveKit sunucusuyla sesin karşıya ulaşması; kalıcı kipte yeniden başlatma ve iki kopyada ortak oturum | Gerçek kişiler, yük, internet üzerinden toplantı, telefon tarayıcısı, Safari, Firefox, ekran okuyucu, e-Devlet yaş doğrulaması |
 | Web | Birim testleri; açık, koyu ve yüksek karşıtlık renklerinde otomatik erişilebilirlik denetimi (axe); Chromium'da arka uçla uçtan uca, üç ayrı kişiyle paylaşım ve bakım devri; haberler; televizyon ekranının HTTPS kapısından eşlenmesi ve kaldırılması | Gerçek televizyon ve ekranın uyumaması, gerçek besin etiketi fotoğrafı, Safari, Firefox, ekran okuyucu, gerçek mikrofonla sesli komut |
 | Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker, kişisel günlük, izinler, paylaşım ve bakım devri sahte kaynakla; belge formu ve paylaşılan belge); arka planda yenileme, bildirim, düşük şeker uyarıları ve bileşen sahte kaynakla; bakım hatırlatmaları; haberler ve hesaplar; internetsiz kart ve uyarı denemesi; gece ekranı; Loop durum kartı (sahte kayıtlarla); günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, kamera ve galeri, gerçek besin etiketi, gerçek Health Connect verisi, PDF görüntüleme, uyuyan telefonda yenileme, uyarı, profilin saatinde değişmesi ve hatırlatma, uyarı sesinin sessizde duyulması, gece ekranında parlaklık ve uyumama, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre, Eversense, Medtrum, twiist, Tandem ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek durum kayıtları, TalkBack, gerçek mikrofonla sesli komut |
 | iOS | `BakimCore` testleri (karbonhidrat tahmini hesabı ve besin etiketi kuralları dahil); GitHub Actions üzerinde iPhone simülatöründe 36 arayüz testi (dil seçimi; düşük şeker bildirimi; sesli komut ve erişilebilirlik ayarları; haberler ve hesaplar; bakım devri, kişi davet etme ve kısıtlı kişinin ekranı; gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme, verileri günlüğe aktarma, doz hesabı ve yanlış güvenlik kodu; rapor ve öğün sonuçları; hatırlatmaların kurulması ve kalkması; internetsiz kartın girişsiz açılması, uyarı denemesinin başlatılması, seyahat, not, uyku ve randevu özeti; bakım bölümü, belge ve ölçü formları, egzersiz öncesi kontrol; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm; listeden ve örnek fotoğraftan karbonhidrat tahmini, etiketten besin ekleme); arka planda uyanınca kilit ekranındaki canlı etkinliğin uygulama açılmadan güncellenmesi; bütün göstergelerin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre, Eversense, Medtrum, twiist, Tandem ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, sensörün Bluetooth ile uyandırması, bileşenlerin yenilenme sıklığı, 8 saat sonrası, kamera, belge tarayıcı ve gerçek etiketin okunması, gerçek Apple Sağlık verisi, paylaşılan belge, ücretsiz hesapla HealthKit imzası, sunucudan gelen gerçek bildirim, hatırlatmanın zamanında görünmesi, Apple Watch, gerçek cihaz, yerel ağ izni, VoiceOver, gerçek mikrofonla sesli komut, grafiğe dokunma |
