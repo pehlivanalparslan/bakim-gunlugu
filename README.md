@@ -502,6 +502,9 @@ duruyor, ama Actions sekmesinde kapalıdır ve açılsa bile yalnız elle başla
 cd backend-spring && mvn test
 ```
 
+Birleştirmeden hemen önce `main`'i dala alıp testleri birleşmiş kodda çalıştırın. Veritabanı dosyalarının numarası (`db/migration/V…`) benzersiz olmalıdır;
+iki dal aynı numarayı alırsa git bunu çakışma saymaz, sunucu ise açılmaz.
+
 ```bash
 cd community-spring && mvn test
 ```
