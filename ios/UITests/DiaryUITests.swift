@@ -443,6 +443,24 @@ final class DiaryUITests: XCTestCase {
         app.buttons["Geri"].tap()
         app.buttons["Kapat"].tap()
         waitFor("Kişisel günlük, saat")
+
+        // Şeker düşükken 15 dakika sayacı çıkar; bildirim izni ilk başlatmada sorulur.
+        add("Şeker")
+        write("62", in: app.textFields["Parmak ucu şekeri (mg/dL)"])
+        app.buttons["Kaydet"].tap()
+        waitFor("Kaydedildi")
+        tap(app.buttons["Şimdi ne yapmalı?"])
+        waitFor("15 dakika sayacı")
+        tap(app.buttons["Şeker verdim, sayacı başlat"])
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = system.alerts.buttons.matching(NSPredicate(format: "label IN %@", ["Allow", "İzin Ver"])).firstMatch
+        if allow.waitForExistence(timeout: 10) { allow.tap() }
+        waitFor("Sayaç çalışıyor")
+        screenshot("sayac")
+        tap(app.buttons["Sayacı durdur"])
+        waitFor("Hızlı şekeri verince başlatın")
+        app.buttons["Kapat"].tap()
+        waitFor("Kişisel günlük, saat")
         disconnect()
     }
 

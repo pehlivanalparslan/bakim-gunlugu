@@ -24,6 +24,10 @@ final class LiveModel {
     private(set) var insulinReadAt: Date?
     /// Şeker okunurken insülin okunamayabilir; ayrı gösterilir.
     private(set) var insulinError: SourceError?
+    /// Loop'un kaynağa yazdığı son durum; telefona yazılmaz.
+    private(set) var loop: LoopStatus?
+    private(set) var loopError: SourceError?
+    private var loopReadAt: Date?
     /// Her bağlanma ve kesmede artar; aynı bilgilerle yeniden girişte de sorgulama baştan başlar.
     private(set) var connection = 0
     private(set) var client: (any GlucoseSource)?
@@ -43,6 +47,7 @@ final class LiveModel {
 
     var signedIn: Bool { client != nil }
     var readsInsulin: Bool { client is any InsulinSource }
+    var readsLoop: Bool { client is any LoopStatusSource }
 
     private static func makeClient(_ login: SourceLogin) -> any GlucoseSource {
         #if DEBUG
@@ -74,13 +79,16 @@ final class LiveModel {
         error = nil
         loaded = false
         failures = 0
-        clearInsulin()
+        clearPump()
     }
 
-    private func clearInsulin() {
+    private func clearPump() {
         insulin = nil
         insulinReadAt = nil
         insulinError = nil
+        loop = nil
+        loopReadAt = nil
+        loopError = nil
     }
 
     /// Girişi kaynakta dener; hiçbir şey saklanmaz ve şu anki bağlantı değişmez.
@@ -124,7 +132,7 @@ final class LiveModel {
         export = ExportState()
         readings = []
         error = nil
-        clearInsulin()
+        clearPump()
         WidgetCenter.shared.reloadAllTimelines()
         Task { await present() }
     }
@@ -137,10 +145,11 @@ final class LiveModel {
         if CredentialStore.update(login, { $0.export = changed }) { export = changed }
     }
 
-    /// Elle yenileme: insülin de beklemeden yeniden okunur.
+    /// Elle yenileme: insülin ve Loop durumu da beklemeden yeniden okunur.
     func refresh() async {
         await refreshReadings()
         await refreshInsulin()
+        await refreshLoop()
     }
 
     private func refreshReadings() async {
@@ -184,6 +193,24 @@ final class LiveModel {
         } catch {}
     }
 
+    private func refreshLoop() async {
+        guard let client, let source = client as? any LoopStatusSource, error?.needsSignIn != true else { return }
+        do {
+            let latest = try await source.loopStatus(now: .now)
+            guard client === self.client, !Task.isCancelled else { return }
+            loop = latest
+            loopReadAt = .now
+            loopError = nil
+        } catch let failure as SourceError {
+            guard client === self.client, !Task.isCancelled else { return }
+            loopError = failure
+        } catch {}
+    }
+
+    private var loopDue: Bool {
+        loopError?.needsSignIn != true && (loopReadAt.map { Date.now.timeIntervalSince($0) > 4 * 60 } ?? true)
+    }
+
     /// Kilit ekranı ve Dynamic Island'ı ekrandaki değerle eşitler. Çıkış yapıldıysa kaldırır.
     func present(canStart: Bool = false, restart: Bool = false) async {
         let state = LiveState(readings)
@@ -222,6 +249,7 @@ final class LiveModel {
         while !Task.isCancelled, signedIn, error?.needsSignIn != true {
             await refreshReadings()
             if insulinDue { await refreshInsulin() }
+            if loopDue { await refreshLoop() }
             let wait = nextPoll(lastReading: readings.last?.time, now: .now, failures: failures)
             try? await Task.sleep(for: .seconds(wait))
         }

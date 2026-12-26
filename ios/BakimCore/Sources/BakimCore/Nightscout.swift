@@ -25,9 +25,12 @@ public struct NightscoutLogin: Codable, Equatable, Sendable {
 }
 
 /// Nightscout'un belgelenmiş REST API'si (v1), yalnız okuma.
-final class NightscoutClient: InsulinSource {
+final class NightscoutClient: InsulinSource, LoopStatusSource {
     /// Tek yanıtta istenen en çok tedavi kaydı. 5 dakikada bir mikrobolus ve bazal günde yaklaşık 600 kayıttır.
     static let treatmentLimit = 2000
+
+    /// Kayıtlar tahmin eğrisi de taşır; son durum için birkaç saatlik kayıt yeter.
+    static let statusLimit = 36
 
     private let login: NightscoutLogin
     private let site: URL
@@ -58,6 +61,28 @@ final class NightscoutClient: InsulinSource {
             URLQueryItem(name: "count", value: String(Self.treatmentLimit)),
         ])
         return try parseTreatments(data, since: from, to: to, now: .now, limit: Self.treatmentLimit)
+    }
+
+    func loopStatus(now: Date) async throws -> LoopStatus {
+        func since(_ length: TimeInterval) -> URLQueryItem {
+            URLQueryItem(name: "find[created_at][$gte]", value: ISO8601DateFormatter().string(from: now.addingTimeInterval(-length)))
+        }
+        // Yanıt yeniden eskiye gelir. Aynı yere telefonun pil kaydı gibi başka durumlar da yazılır; yalnız Loop ve OpenAPS kayıtları istenir.
+        var statuses: [Data] = []
+        for kind in ["loop", "openaps"] {
+            statuses.append(try await get("devicestatus.json", [
+                since(LoopStatus.lookback),
+                URLQueryItem(name: "find[\(kind)][$exists]", value: "true"),
+                URLQueryItem(name: "count", value: String(Self.statusLimit)),
+            ]))
+        }
+        let changes = try await get("treatments.json", [
+            since(LoopStatus.changeLookback),
+            // Sorgudaki / işaretleri Nightscout'ta düzenli ifadedir.
+            URLQueryItem(name: "find[eventType]", value: "/^(Sensor|Site) /"),
+            URLQueryItem(name: "count", value: "50"),
+        ])
+        return try parseLoopStatus(statuses, changes: changes, now: now)
     }
 
     private func get(_ path: String, _ items: [URLQueryItem]) async throws -> Data {
@@ -141,7 +166,7 @@ private struct Treatment: Decodable {
     }
 }
 
-private func parseISO(_ text: String) -> Date? {
+func parseISO(_ text: String) -> Date? {
     let formatter = ISO8601DateFormatter()
     if let date = formatter.date(from: text) { return date }
     formatter.formatOptions.insert(.withFractionalSeconds)
