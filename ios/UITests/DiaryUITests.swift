@@ -236,8 +236,24 @@ final class DiaryUITests: XCTestCase {
         // İzin penceresi iOS'undur; telefonun dilinde yazar.
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = system.alerts.buttons.matching(NSPredicate(format: "label IN %@", ["Allow", "İzin Ver"])).firstMatch
-        if allow.waitForExistence(timeout: 30) { allow.tap() }
-        waitFor("kurulu hatırlatma: 0")
+        // İzin daha önce verildiyse pencere çıkmaz; yavaş Mac'te geç de çıkabilir. Bu yüzden ikisi birlikte beklenir.
+        let opened = element(containing: "kurulu hatırlatma: 0")
+        var answered = false
+        let deadline = Date().addingTimeInterval(120)
+        while !opened.waitForExistence(timeout: 2), Date() < deadline {
+            if !answered, allow.exists {
+                allow.tap()
+                answered = true
+            }
+        }
+        if !opened.exists {
+            // Pencere uygulamanın değil iOS'undur; bütün ekran kaydedilir.
+            let screen = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            screen.name = "hatirlatma-acilmadi"
+            screen.lifetime = .keepAlways
+            add(screen)
+            XCTFail(answered ? "İzin verildi ama hatırlatmalar açılmadı" : "Hatırlatmalar açılmadı ve iOS izin penceresi hiç görünmedi")
+        }
         tap(app.buttons["Değişim kaydet"])
         waitFor("Kaç gün kullanılacak?")
         write("3", in: app.textFields["Kaç gün kullanılacak?"])
