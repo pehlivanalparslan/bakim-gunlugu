@@ -131,12 +131,15 @@ public final class DiaryClient: Diary {
     private let baseURL: URL
     private let code: String?
     private let session: URLSession
+    private let cookies = CookieJar()
 
     public init(baseURL: URL, code: String? = nil) {
         self.baseURL = baseURL
         self.code = code
-        // Oturum çerezi ve kayıtlar yalnız bellektedir.
+        // Oturum çerezi ve kayıtlar yalnız bellektedir. Çerezleri CookieJar taşır.
         let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         // Evdeki adres yerel ağdadır; telefonun vekil sunucusu kullanılmaz.
         configuration.connectionProxyDictionary = [:]
@@ -157,7 +160,8 @@ public final class DiaryClient: Diary {
     public func signIn(name: String?, password: String) async throws {
         try await checkServer()
         let answer = try await send("POST", ["session"], body: JSONEncoder().encode(Credentials(password: password, name: name)))
-        if answer.status == 403 {
+        // Yalnız şifre denetimi neden yazar. Nedeni olmayan 403 istek belirtecindendir; saklanan şifre onun yüzünden silinmez.
+        if answer.status == 403, detail(answer) != nil {
             throw DiaryError(name == nil ? tr("Şifre yanlış.") : tr("Ad veya şifre yanlış ya da erişiminiz sona erdi."), .wrongPassword)
         }
         guard answer.status == 204 else { throw failure(answer) }
@@ -180,7 +184,7 @@ public final class DiaryClient: Diary {
     }
 
     public func signOut() async throws {
-        defer { cookies.forEach { session.configuration.httpCookieStorage?.deleteCookie($0) } }
+        defer { cookies.clear() }
         _ = try await send("DELETE", ["session"])
     }
 
@@ -429,24 +433,37 @@ public final class DiaryClient: Diary {
 
     func failure(_ reply: (status: Int, body: Data), _ message: String = unexpected, detailed: (String) -> String = { "\($0)." }) -> DiaryError {
         if reply.status == 401 { return DiaryError(tr("Oturum kapandı. Yeniden giriş yapın."), .signedOut) }
-        let detail = reply.status < 500 ? (try? JSONDecoder().decode(Problem.self, from: reply.body))?.detail : nil
-        return DiaryError(detail.map(detailed) ?? message)
+        return DiaryError(detail(reply).map(detailed) ?? message)
+    }
+
+    private func detail(_ reply: (status: Int, body: Data)) -> String? {
+        reply.status < 500 ? (try? JSONDecoder().decode(Problem.self, from: reply.body))?.detail : nil
     }
 
     func decode<Value: Decodable>(_ body: Data) throws -> Value {
         do { return try JSONDecoder().decode(Value.self, from: body) } catch { throw DiaryError(Self.unexpected) }
     }
 
-    private var cookies: [HTTPCookie] { session.configuration.httpCookieStorage?.cookies(for: baseURL) ?? [] }
-
     func send(_ method: String, _ path: [String], query: [URLQueryItem] = [], body: Data? = nil, type: String = "application/json",
               offline: String = offline, timeout: TimeInterval = 10) async throws -> (status: Int, body: Data) {
+        let reply = try await sendOnce(method, path, query, body, type, offline, timeout)
+        // Belirteç henüz yoksa sunucu isteği işlemeden reddeder ve yanıtla birlikte verir.
+        guard method != "GET", reply.status == 403, detail(reply) == nil else { return reply }
+        return try await sendOnce(method, path, query, body, type, offline, timeout)
+    }
+
+    private func sendOnce(_ method: String, _ path: [String], _ query: [URLQueryItem], _ body: Data?, _ type: String,
+                          _ offline: String, _ timeout: TimeInterval) async throws -> (status: Int, body: Data) {
         var url = path.reduce(baseURL.appending(path: "api/v1")) { $0.appending(component: $1) }
         if !query.isEmpty { url.append(queryItems: query) }
         var request = URLRequest(url: url, timeoutInterval: timeout)
         request.httpMethod = method
         if let language = Language.header { request.setValue(language, forHTTPHeaderField: "App-Language") }
-        if let token = cookies.first(where: { $0.name == "XSRF-TOKEN" })?.value.removingPercentEncoding {
+        // Aynı anda gelen başka yanıt belirteci değiştirebilir. Çerez ve başlık aynı okumadan yazılır; URLSession eklerse uyuşmayabilir.
+        let sent = cookies.values
+        request.httpShouldHandleCookies = false
+        if !sent.isEmpty { request.setValue(sent.map { "\($0)=\($1)" }.joined(separator: "; "), forHTTPHeaderField: "Cookie") }
+        if let token = sent["XSRF-TOKEN"]?.removingPercentEncoding {
             request.setValue(token, forHTTPHeaderField: "X-XSRF-TOKEN")
         }
         if let body {
@@ -455,12 +472,24 @@ public final class DiaryClient: Diary {
         }
         do {
             let (data, response) = try await session.data(for: request)
-            return ((response as? HTTPURLResponse)?.statusCode ?? 0, data)
+            guard let response = response as? HTTPURLResponse else { return (0, data) }
+            cookies.keep(HTTPCookie.cookies(withResponseHeaderFields: response.allHeaderFields as? [String: String] ?? [:], for: url))
+            return (response.statusCode, data)
         } catch {
             try Task.checkCancellation()
             throw DiaryError(Self.unreachable((error as? URLError)?.code, code: code, offline: offline))
         }
     }
+}
+
+/// Tek sunucunun çerezleri; yalnız bellektedir. İstekler aynı anda gidebildiği için kilitlidir.
+private final class CookieJar: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [String: String] = [:]
+
+    var values: [String: String] { lock.withLock { stored } }
+    func keep(_ cookies: [HTTPCookie]) { lock.withLock { cookies.forEach { stored[$0.name] = $0.value.isEmpty ? nil : $0.value } } }
+    func clear() { lock.withLock { stored = [:] } }
 }
 
 /// Sunucunun sertifikasını bir sertifika kuruluşu değil, kullanıcının bilgisayardan okuyup yazdığı kod tanıtır.
