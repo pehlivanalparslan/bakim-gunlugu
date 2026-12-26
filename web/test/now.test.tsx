@@ -24,6 +24,7 @@ function serve(saved: DoseSettings | undefined, answer: (body: Record<string, un
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const type = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const box = () => screen.getByLabelText(/Son 5 saatte/) as HTMLInputElement;
 const open = (personal = false) => render(<NowDialog personal={personal} onClose={() => {}} />);
 
 test('hesap adımlarıyla gösterilir, girdi değişince kalkar', async () => {
@@ -93,10 +94,46 @@ test('ölçüm eskiyince rakam kendiliğinden kalkar', async () => {
   expect(screen.getByTestId('dose')).toBeTruthy();
   await act(() => vi.advanceTimersByTimeAsync(61_000));
   expect(screen.queryByTestId('dose')).toBeNull();
+  fireEvent.click(box());
   // Cihaz uyuduysa zamanlayıcı ilerlemez; uyanınca rakam yine de kalkar.
   await act(async () => { click('Hesapla'); await vi.advanceTimersByTimeAsync(0); });
   expect(screen.getByTestId('dose')).toBeTruthy();
   vi.setSystemTime(Date.now() + 30 * 60_000);
   await act(() => vi.advanceTimersByTimeAsync(1_000));
   expect(screen.queryByTestId('dose')).toBeNull();
+});
+
+test('bütün dozlar onayı her hesapta yeniden istenir', async () => {
+  const calls = serve(settings, (q) => (q.dosesComplete ? { ...state, dose, noDose: [] } : state));
+  open();
+  fireEvent.click(await screen.findByLabelText(/Son 5 saatte/));
+  click('Hesapla');
+  expect(await screen.findByTestId('dose')).toBeTruthy();
+  expect(box().checked).toBe(false);
+  click('Hesapla');
+  await screen.findByText('Neden');
+  expect(calls.at(-1)).toEqual(['POST now', { dosesComplete: false }]);
+  fireEvent.click(box());
+  cleanup();
+  open();
+  await screen.findByLabelText(/Son 5 saatte/);
+  expect(box().checked).toBe(false);
+});
+
+test('bütün dozlar onayı süre geçince ve günlükteki dozlar değişince düşer', async () => {
+  let activeDoses: NowAdvice['activeDoses'] = [{ at: '2026-12-23T13:00:00+03:00', units: 2, remainingUnits: 1.5 }];
+  serve(settings, () => ({ ...state, activeDoses }));
+  vi.useFakeTimers();
+  await act(async () => { open(true); await vi.advanceTimersByTimeAsync(0); });
+  fireEvent.click(box());
+  // Yalnız kalan etkinin azalması yeni doz değildir.
+  activeDoses = [{ ...activeDoses[0], remainingUnits: 1.4 }];
+  await act(() => vi.advanceTimersByTimeAsync(4 * 60_000));
+  expect(box().checked).toBe(true);
+  await act(() => vi.advanceTimersByTimeAsync(61_000));
+  expect(box().checked).toBe(false);
+  fireEvent.click(box());
+  activeDoses = [...activeDoses, { at: '2026-12-23T14:01:00+03:00', units: 1, remainingUnits: 1 }];
+  await act(() => vi.advanceTimersByTimeAsync(2 * 60_000));
+  expect(box().checked).toBe(false);
 });

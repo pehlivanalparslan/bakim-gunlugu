@@ -5,11 +5,11 @@ import Testing
 private let settings = DoseSettings(periods: [.init(from: "00:00", gramsPerUnit: 10, mgDlPerUnit: 50)], targetMgDl: 100, actionHours: 5,
                                     stepUnits: 0.5, maxUnits: 10, automatic: false)
 
-private func advice(_ level: String = "HIGH", mgDl: Int = 200, dose: Bool = false) throws -> NowAdvice {
+private func advice(_ level: String = "HIGH", mgDl: Int = 200, dose: Bool = false, active: String = "[]") throws -> NowAdvice {
     let result = #","dose":{"units":7,"mealUnits":6,"correctionUnits":2,"activeSubtracted":1,"steps":["Öğün"],"validUntil":"2026-12-23T14:07:00+03:00"}"#
     return try JSONDecoder().decode(NowAdvice.self, from: Data("""
     {"now":"2026-12-23T14:00:00+03:00","glucose":{"mgDl":\(mgDl),"at":"2026-12-23T13:57:00+03:00","source":"Sensör"},"level":"\(level)",
-     "title":"Başlık","action":"Yapılacak","activeDoses":[]\(dose ? result : ""),"noDose":\(dose ? "[]" : #"["Neden"]"#),"notes":[]}
+     "title":"Başlık","action":"Yapılacak","activeDoses":\(active)\(dose ? result : ""),"noDose":\(dose ? "[]" : #"["Neden"]"#),"notes":[]}
     """.utf8))
 }
 
@@ -18,15 +18,17 @@ private actor Asked {
     var questions: [NowQuestion] = []
     var saved: DoseSettings?
     var level = "HIGH"
+    var active = "[]"
     var down = false
     init(saved: DoseSettings?) { self.saved = saved }
     func set(level: String) { self.level = level }
+    func set(active: String) { self.active = active }
     func set(down: Bool) { self.down = down }
     func save(_ next: DoseSettings) { saved = next }
     func answer(_ question: NowQuestion) throws -> NowAdvice {
         if down { throw DiaryError("Sunucuya ulaşılamadı.") }
         questions.append(question)
-        return try advice(level, dose: question.dosesComplete == true)
+        return try advice(level, dose: question.dosesComplete == true, active: active)
     }
 }
 
@@ -76,6 +78,50 @@ private struct Saved: DiaryStore {
         now.carbs = "6"
         #expect(!now.calculated)
         #expect(now.lifetime == 60)
+    }
+
+    @Test func butunDozlarOnayiHerHesaptaYenidenIstenir() async throws {
+        let asked = Asked(saved: settings), now = try model(asked)
+        now.refresh()
+        await now.task?.value
+        now.dosesComplete = true
+        now.calculate()
+        await now.task?.value
+        // Sonuç kalır, onay düşer.
+        #expect(now.calculated && now.advice?.dose?.units == 7 && !now.dosesComplete)
+        now.calculate()
+        await now.task?.value
+        #expect(await asked.questions.last?.dosesComplete == false)
+        #expect(now.advice?.dose == nil)
+        // Ekran her açılışta yeni modelle başlar.
+        #expect(try !model(asked).dosesComplete)
+    }
+
+    @Test func butunDozlarOnayiSureVeDozDegisinceDuser() async throws {
+        let asked = Asked(saved: settings), now = try model(asked)
+        await asked.set(active: #"[{"at":"2026-12-23T13:00:00+03:00","units":2,"remainingUnits":1.5}]"#)
+        now.refresh()
+        await now.task?.value
+        now.dosesComplete = true
+        // Yalnız kalan etkinin azalması yeni doz değildir.
+        await asked.set(active: #"[{"at":"2026-12-23T13:00:00+03:00","units":2,"remainingUnits":1.4}]"#)
+        now.refresh()
+        await now.task?.value
+        now.dropOldConfirmation()
+        #expect(now.dosesComplete)
+        await asked.set(active: "[]")
+        now.refresh()
+        await now.task?.value
+        #expect(!now.dosesComplete)
+        now.dosesComplete = true
+        now.confirmedAt = .now - .seconds(301)
+        now.calculate()
+        await now.task?.value
+        #expect(await asked.questions.last?.dosesComplete == false)
+        now.dosesComplete = true
+        now.confirmedAt = .now - .seconds(301)
+        now.dropOldConfirmation()
+        #expect(!now.dosesComplete)
     }
 
     @Test func bekleyenHesapGirdiDegisinceGosterilmez() async throws {

@@ -166,6 +166,7 @@ class NowScreenTest {
         shows("7 ünite")
         compose.mainClock.advanceTimeBy(61_000)
         hides("7 ünite")
+        compose.onNode(isToggleable()).performClick()
         // Telefon uyuduysa bekleme ilerlemez; uyanınca rakam yine de kalkar.
         click("Hesapla")
         compose.mainClock.advanceTimeBy(1_000)
@@ -173,6 +174,41 @@ class NowScreenTest {
         ShadowSystemClock.advanceBy(Duration.ofMinutes(30))
         compose.mainClock.advanceTimeBy(2_000)
         hides("7 ünite")
+    }
+
+    @Test fun `bütün dozlar onayı her hesapta yeniden istenir`() {
+        start()
+        compose.onNode(isToggleable()).performClick()
+        click("Hesapla")
+        shows("7 ünite")
+        compose.onNode(isToggleable()).assertIsOff()
+        click("Hesapla")
+        assertEquals(false, asked.last().dosesComplete)
+        hides("7 ünite")
+        compose.onNode(isToggleable()).performClick().assertIsOn()
+        compose.onNodeWithContentDescription("Vazgeç").performClick()
+        click("Şimdi ne yapmalı?")
+        compose.onNode(isToggleable()).assertIsOff()
+    }
+
+    @Test fun `bütün dozlar onayı süre geçince ve günlükteki dozlar değişince düşer`() {
+        // Sunucunun saati her yanıtta ilerler.
+        var doses = emptyList<NowAdvice.ActiveDose>()
+        answer = { state.copy(now = "2026-12-23T14:%02d:00+03:00".format(asked.size), activeDoses = doses) }
+        start(personal = true)
+        compose.onNode(isToggleable()).performClick()
+        compose.mainClock.autoAdvance = false
+        compose.mainClock.advanceTimeBy(4 * 60_000)
+        compose.onNode(isToggleable()).assertIsOn()
+        compose.mainClock.advanceTimeBy(62_000)
+        compose.onNode(isToggleable()).assertIsOff()
+        compose.onNode(isToggleable()).performClick()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNode(isToggleable()).assertIsOn()
+        doses = listOf(NowAdvice.ActiveDose("2026-12-23T14:01:00+03:00", 1.0))
+        compose.mainClock.advanceTimeBy(2 * 60_000)
+        compose.onNode(isToggleable()).assertIsOff()
     }
 
     @Test fun `bağlantı hatasında öneri gösterilmez`() {

@@ -192,6 +192,7 @@ Kişi karbonhidrat oranını, düzeltme faktörünü, hedefini, insülin etki s�
 - **Rakam verilmez, nedeni yazılır:** ayarlar eksikse; son ölçüm 10 dakikadan eskiyse; şeker düşükse, son 15 dakikada düşük ölçüldüyse veya Bakım bölümüne düşük belirtisi yazıldıysa, hızlı
   düşüyorsa veya yarım saatte 70'in altına inecekse; keton varsa (Bakım bölümünde son 24 saatin son ölçümü 0,6 mmol/L veya üstündeyse ya da kusma işaretliyse de); son saatlerde miktarı bilinmeyen, teyit bekleyen veya olası kopya doz varsa; kişi bütün
   dozların günlükte olduğunu onaylamadıysa; insülini kendisi ayarlayan bir sistem çalışıyorsa; sonuç en yüksek dozu aşıyorsa.
+- "Bütün dozlar günlükte" onayı tek bir hesap içindir: hesap yapılınca, 5 dakika geçince, günlükteki etkisi süren dozlar değişince veya ekran yeniden açılınca kalkar.
 - Hesap kaydedilmez ve hiçbir cihaza gönderilmez. Ayarlar günlükteki kayıtlar gibi şifreli saklanır.
 - Düşük şeker önerisi ADA 2026 (15 g, 15 dakika sonra yeniden ölçüm; otomatik sistemlerde 5–10 g) ve Sağlık Bakanlığı okul rehberine dayanır.
 - Hesap klinik olarak doğrulanmamıştır.
@@ -308,6 +309,7 @@ Mikrofon düğmesi web, Android ve iPhone'da aynı cümleleri anlar: ekran açma
 
 - **Onay:** Söylenen insülin, şeker ve karbonhidrat değeri yalnız formu doldurur ve ne anlaşıldığı yazılır. Kişi ekranda onaylamadan
   hiçbir kayıt yapılmaz. Sesle doz önerilmez, pompaya komut gönderilmez.
+  Planlanan, atlanan, önerilen, sorulan veya yapılmadığı söylenen doz formu doldurmaz. "Sanırım" gibi kuşkulu sözde miktar boş kalır.
   İnsülinin türünü söz belirler, formda önceden seçili tür geçerli olmaz. Tür söylenmezse hızlı etkili seçilir ve bu, formda yazılır.
 - **Ses nerede işlenir:** Yalnız cihazda. Android'de 12 ve üstü, iPhone'da cihazda o dilin tanınması gerekir; web'de tarayıcı cihazda
   tanımayı desteklemiyorsa mikrofon kapalıdır. Her durumda aynı komut yazılarak da verilebilir. Ücretli ya da dış servis kullanılmaz.
