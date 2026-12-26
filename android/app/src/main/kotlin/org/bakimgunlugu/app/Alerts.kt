@@ -11,13 +11,17 @@ import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationChannelCompat
@@ -25,14 +29,21 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
 import java.time.Instant
+import java.time.LocalTime
+import kotlinx.coroutines.delay
 import org.bakimgunlugu.core.Alert
 import org.bakimgunlugu.core.AlertHistory
 import org.bakimgunlugu.core.AlertKind
+import org.bakimgunlugu.core.AlertProfile
+import org.bakimgunlugu.core.AlertProfiles
 import org.bakimgunlugu.core.AlertSettings
+import org.bakimgunlugu.core.ChosenProfile
 import org.bakimgunlugu.core.GlucoseReading
+import org.bakimgunlugu.core.ProfileHours
 import org.bakimgunlugu.core.SavedSource
 import org.bakimgunlugu.core.currentAlert
 import org.bakimgunlugu.core.dataIsBack
+import org.bakimgunlugu.core.formatClock
 import org.bakimgunlugu.core.tr
 
 internal const val GLUCOSE_ALERT_ID = 3
@@ -68,13 +79,42 @@ object Alerts {
         if (on) createChannels(context) else clear(context)
     }
 
-    fun settings(context: Context) = saved(context).run {
+    /** Olağan profilin anahtarları eksizdir: profiller gelmeden önce kaydedilen ayarlar onun olur. */
+    private fun key(profile: AlertProfile, name: String) = if (profile == AlertProfile.DAY) name else "$name-${profile.name}"
+
+    fun profiles(context: Context) = saved(context).run {
         val usual = AlertSettings()
-        AlertSettings(getInt("low", usual.low), getInt("noData", usual.noDataMinutes), getInt("high", usual.high), getInt("highMinutes", usual.highMinutes))
+        AlertProfiles(
+            own = AlertProfile.entries.filter { contains(key(it, "low")) }.associateWith {
+                AlertSettings(
+                    getInt(key(it, "low"), usual.low), getInt(key(it, "noData"), usual.noDataMinutes),
+                    getInt(key(it, "high"), usual.high), getInt(key(it, "highMinutes"), usual.highMinutes),
+                )
+            },
+            hours = AlertProfile.timed.filter { contains(key(it, "from")) && contains(key(it, "to")) }.associateWith {
+                ProfileHours(LocalTime.ofSecondOfDay(getInt(key(it, "from"), 0) * 60L), LocalTime.ofSecondOfDay(getInt(key(it, "to"), 0) * 60L))
+            },
+            chosen = AlertProfile.entries.firstOrNull { it.name == getString("chosen", null) }?.let { ChosenProfile(it, Instant.ofEpochMilli(getLong("chosenUntil", 0))) },
+        )
     }
 
-    fun save(context: Context, settings: AlertSettings) =
-        saved(context).edit { putInt("low", settings.low).putInt("noData", settings.noDataMinutes).putInt("high", settings.high).putInt("highMinutes", settings.highMinutes) }
+    /** Şu an geçerli olan profilin ayarları. */
+    fun settings(context: Context, now: Instant = Instant.now()) = profiles(context).run { settings(active(now).profile) }
+
+    fun save(context: Context, profiles: AlertProfiles) = saved(context).edit {
+        profiles.own.forEach { (profile, own) ->
+            putInt(key(profile, "low"), own.low).putInt(key(profile, "noData"), own.noDataMinutes)
+            putInt(key(profile, "high"), own.high).putInt(key(profile, "highMinutes"), own.highMinutes)
+        }
+        AlertProfile.timed.forEach {
+            val hours = profiles.hours[it]
+            if (hours == null) remove(key(it, "from")).remove(key(it, "to"))
+            else putInt(key(it, "from"), hours.from.toSecondOfDay() / 60).putInt(key(it, "to"), hours.to.toSecondOfDay() / 60)
+        }
+        val chosen = profiles.chosen
+        if (chosen == null) remove("chosen").remove("chosenUntil")
+        else putString("chosen", chosen.profile.name).putLong("chosenUntil", chosen.until.toEpochMilli())
+    }
 
     private fun history(context: Context) = saved(context).run {
         AlertHistory(AlertKind.entries.filter { contains(it.name) }.associateWith { Instant.ofEpochMilli(getLong(it.name, 0)) })
@@ -96,7 +136,7 @@ object Alerts {
         saved(context).edit { putString("account", account) }
         // Yeniden başlayan hizmet geçmişi henüz okumadıysa son bilinen ölçüm yeter; yön hesaplanmaz.
         val readings = recent.takeIf { source.last == null || sameTime(it.lastOrNull(), source.last) } ?: listOfNotNull(source.last)
-        val alert = currentAlert(readings, source.rejected != null, now, settings(context))
+        val alert = currentAlert(readings, source.rejected != null, now, settings(context, now))
         // Geçen durumun bildirimi ekranda kalmaz. Eski ölçümün yeniden gelmesi veri kesintisini bitirmez.
         val back = dataIsBack(readings, source.rejected != null, now)
         NotificationManagerCompat.from(context).run {
@@ -176,10 +216,23 @@ class SnoozeReceiver : BroadcastReceiver() {
 @Composable
 internal fun AlertsCard(on: Boolean, notifications: Boolean, openSettings: () -> Unit, onTurn: (Boolean) -> Unit) {
     val context = LocalContext.current
-    var settings by remember { mutableStateOf(Alerts.settings(context)) }
-    fun change(next: AlertSettings) {
-        settings = next
+    var profiles by remember { mutableStateOf(Alerts.profiles(context)) }
+    var edited by remember { mutableStateOf(AlertProfile.DAY) }
+    var length by remember { mutableIntStateOf(2) }
+    // Süresi dolan veya saati gelen profil ekran açıkken de görünsün.
+    var now by remember { mutableStateOf(Instant.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(15_000)
+            now = Instant.now()
+        }
+    }
+    fun change(next: AlertProfiles) {
+        profiles = next
+        now = Instant.now()
         Alerts.save(context, next)
+        // Yeni sınır, sonraki ölçümü beklemeden uygulanır.
+        LiveUpdates.sync(context)
     }
     Panel {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -193,19 +246,64 @@ internal fun AlertsCard(on: Boolean, notifications: Boolean, openSettings: () ->
                 NoticeText(tr("Bildirim izni kapalı; uyarı gelmez."))
                 TextButton(openSettings, contentPadding = PaddingValues()) { Text(tr("İzin ver"), color = Tint.noticeText) }
             }
+            val active = profiles.active(now)
+            val inUse = profiles.settings(active.profile)
+            Text(active.until?.let { tr("Geçerli profil: {0}, saat {1} olunca biter", active.profile.title, formatClock(it)) } ?: tr("Geçerli profil: {0}", active.profile.title), style = Type.bodyStrong)
+            Small(if (inUse.high == 0) tr("Düşük sınırı {0} mg/dL, yüksek uyarısı kapalı", inUse.low) else tr("Düşük sınırı {0}, yüksek sınırı {1} mg/dL", inUse.low, inUse.high))
+            Text(tr("Şimdi başka profile geç"), style = Type.label)
+            Choice(AlertProfile.entries, active.profile, { it.title }, perRow = 2) { change(profiles.choose(it, length, Instant.now())) }
+            Text(tr("Ne kadar sürsün?"), style = Type.label)
+            Choice(AlertProfiles.lengths, length, { tr("{0} saat", it) }) {
+                length = it
+                if (active.until != null) change(profiles.choose(active.profile, it, Instant.now()))
+            }
+            if (active.until != null) SecondButton(tr("Süreyi beklemeden bitir")) { change(profiles.copy(chosen = null)) }
+
+            Text(tr("Hangi profili ayarlıyorsunuz?"), style = Type.label)
+            Choice(AlertProfile.entries, edited, { tr("{0} ayarları", it.title) }, perRow = 2) { edited = it }
+            if (edited in AlertProfile.timed) ProfileTimes(edited, profiles.hours[edited]) {
+                change(profiles.copy(hours = if (it == null) profiles.hours - edited else profiles.hours + (edited to it)))
+            }
+            val settings = profiles.settings(edited)
+            fun set(next: AlertSettings) = change(profiles.copy(own = profiles.own + (edited to next)))
+            if (edited != AlertProfile.DAY && edited !in profiles.own) Small(tr("Bu profili henüz değiştirmediniz; Olağan profilin sınırlarını kullanıyor."))
             Text(tr("Düşük sınırı (mg/dL)"), style = Type.label)
-            Choice(AlertSettings.lows, settings.low, { "$it" }) { change(settings.copy(low = it)) }
+            Choice(AlertSettings.lows, settings.low, { "$it" }) { set(settings.copy(low = it)) }
             Text(tr("Yüksek sınırı (mg/dL)"), style = Type.label)
-            Choice(AlertSettings.highs, settings.high, { if (it == 0) tr("Kapalı") else "$it" }) { change(settings.copy(high = it)) }
+            Choice(AlertSettings.highs, settings.high, { if (it == 0) tr("Kapalı") else "$it" }) { set(settings.copy(high = it)) }
             if (settings.high > 0) {
                 Text(tr("Ne kadar yüksek kalırsa uyarsın?"), style = Type.label)
-                Choice(AlertSettings.highWaits, settings.highMinutes, { tr("{0} dk", it) }) { change(settings.copy(highMinutes = it)) }
+                Choice(AlertSettings.highWaits, settings.highMinutes, { tr("{0} dk", it) }) { set(settings.copy(highMinutes = it)) }
                 Small(tr("Yüksek uyarısı bildirim sesiyle çalar, sessizdeki telefonda duyulmaz. En çok iki saatte bir yinelenir; şeker hızla iniyorsa çalmaz."))
             }
             Text(tr("Veri kaç dakika gelmezse uyarsın?"), style = Type.label)
-            Choice(AlertSettings.waits, settings.noDataMinutes, { tr("{0} dk", it) }) { change(settings.copy(noDataMinutes = it)) }
-            Small(tr("54 altı her 5 dakikada, düşük her 15 dakikada yeniden çalar. Bildirimdeki düğmeyle bir süre susturabilirsiniz."))
+            Choice(AlertSettings.waits, settings.noDataMinutes, { tr("{0} dk", it) }) { set(settings.copy(noDataMinutes = it)) }
+            Small(tr("54 altı her 5 dakikada, düşük her 15 dakikada yeniden çalar; hiçbir profilde kapatılamaz. Bildirimdeki düğmeyle bir süre susturabilirsiniz."))
             SecondButton(tr("Uyarıları kapat")) { onTurn(false) }
         }
     }
+}
+
+/** Profilin kendiliğinden başladığı saatler. */
+@Composable
+private fun ProfileTimes(profile: AlertProfile, hours: ProfileHours?, onChange: (ProfileHours?) -> Unit) {
+    val context = LocalContext.current
+    val school = profile == AlertProfile.SCHOOL
+    if (hours == null) {
+        Small(if (school) tr("Hafta içi okul saatlerinde kendiliğinden başlatabilirsiniz.") else tr("Her gece uyku saatinde kendiliğinden başlatabilirsiniz."))
+        SecondButton(if (school) tr("Okul saatlerini ekle") else tr("Uyku saatlerini ekle")) {
+            onChange(if (school) ProfileHours(LocalTime.of(8, 30), LocalTime.of(15, 30)) else ProfileHours(LocalTime.of(23, 0), LocalTime.of(7, 0)))
+        }
+        return
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PickField(tr("Başlangıç"), "${hours.from}", true, Modifier.weight(1f)) { pickTime(context, "${hours.from}") { onChange(hours.copy(from = LocalTime.parse(it))) } }
+        PickField(tr("Bitiş"), "${hours.to}", true, Modifier.weight(1f)) { pickTime(context, "${hours.to}") { onChange(hours.copy(to = LocalTime.parse(it))) } }
+    }
+    Small(when {
+        hours.from == hours.to -> tr("Başlangıç ve bitiş aynı; bu profil kendiliğinden başlamaz.")
+        school -> tr("Hafta içi her gün bu saatlerde kendiliğinden geçerli olur. Tatil günlerinde saatleri silin.")
+        else -> tr("Her gün bu saatlerde kendiliğinden geçerli olur.")
+    })
+    SecondButton(tr("Saatleri sil")) { onChange(null) }
 }

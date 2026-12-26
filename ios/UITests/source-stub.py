@@ -8,7 +8,10 @@ from urllib.parse import parse_qs, urlparse
 ID = "11111111-1111-1111-1111-111111111111"
 OLD = "33333333-3333-3333-3333-333333333333"
 LIVE = "44444444-4444-4444-4444-444444444444"
-ACCOUNTS = {"eski": OLD, "bekleyen": LIVE}
+FALLING = "55555555-5555-5555-5555-555555555555"
+# Yeni ölçümü bekleyen hesaplar ve gelecek değer.
+WAITING = {LIVE: (156, "SingleUp"), FALLING: (62, "SingleDown")}
+ACCOUNTS = {"eski": OLD, "bekleyen": LIVE, "dusen": FALLING}
 PEOPLE = {ID: ("Ada", 104), "22222222-2222-2222-2222-222222222222": ("Deniz", 187)}
 
 
@@ -77,11 +80,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply({"status": 2, "error": {"message": "notAuthenticated"}})
         elif "ReadPublisherLatestGlucoseValues" in self.path:
             now = int(time.time() * 1000) - (22 * 60_000 if OLD in self.path else 0)
-            if LIVE in self.path:
-                return self.reply(self.live(now))
+            for account, (value, trend) in WAITING.items():
+                if account in self.path:
+                    return self.reply(self.live(now, value, trend))
             self.reply([{"WT": f"Date({now - i * 300_000})", "Value": 123 + i % 40, "Trend": "FortyFiveUp"} for i in range(288)])
         elif right:
-            if LIVE in (ACCOUNTS.get(body.get("accountName")), body.get("accountId")):
+            if WAITING.keys() & {ACCOUNTS.get(body.get("accountName")), body.get("accountId")}:
                 # Uygulama her açılışta yeniden giriş yapar; bekleme o andan başlar.
                 Handler.live_since = None
             self.reply(ACCOUNTS.get(body.get("accountName"), body.get("accountId") or ID))
@@ -89,11 +93,11 @@ class Handler(BaseHTTPRequestHandler):
             self.reply({"Code": "AccountPasswordInvalid", "Message": "x"}, 500)
 
     @staticmethod
-    def live(now):
-        """Yeni ölçümü bekleyen sensör: son ölçüm 5 dakika önce 123, girişten sonraki ilk sorudan 20 saniye sonra şimdi 156."""
+    def live(now, value, trend):
+        """Yeni ölçümü bekleyen sensör: son ölçüm 5 dakika önce 123, girişten sonraki ilk sorudan 20 saniye sonra yeni değer."""
         live_since = Handler.live_since = Handler.live_since or now
         old = [{"WT": f"Date({live_since - i * 300_000})", "Value": 122 + i, "Trend": "FortyFiveUp"} for i in range(1, 60)]
-        new = [{"WT": f"Date({live_since + 20_000})", "Value": 156, "Trend": "SingleUp"}]
+        new = [{"WT": f"Date({live_since + 20_000})", "Value": value, "Trend": trend}]
         return new + old if now >= live_since + 20_000 else old
 
     def reply(self, body, status=200):

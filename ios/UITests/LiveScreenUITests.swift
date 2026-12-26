@@ -317,6 +317,48 @@ final class LiveScreenUITests: XCTestCase {
         disconnect()
     }
 
+    /// Uygulama arka planda uyanınca düşük değer için bildirim gelmeli.
+    func testDusukSekerBildirimiArkaPlandaGelir() {
+        continueAfterFailure = true
+        app.terminate()
+        app.launchEnvironment["WAKE_AFTER"] = "14"
+        app.launch()
+        app.buttons["Canlı"].tap()
+        openForm("Dexcom")
+        write("dusen", in: app.textFields["E-posta veya kullanıcı adı"])
+        write("dogru", in: app.secureTextFields["Dexcom şifresi"])
+        tap(app.buttons["Bağlan"])
+        XCTAssertTrue(element(containing: "123 mg/dL").waitForExistence(timeout: 15))
+        // Yeniden açılınca iOS'un şifre penceresi kalkar ve sahte sensör baştan 123 verir.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(element(containing: "123 mg/dL").waitForExistence(timeout: 30))
+        reveal(app.buttons["Uyarıyı aç"]).tap()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.alerts.buttons.matching(NSPredicate(format: "label IN %@", ["Allow", "İzin Ver"])).firstMatch
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        XCTAssertTrue(app.buttons["Uyarıyı kapat"].waitForExistence(timeout: 15))
+        XCTAssertTrue(element(containing: "Bu uyarı kaçabilir ve sensörün alarmının yerine geçmez").exists)
+        XCTAssertTrue(element(containing: "Uygulamayı uyandıracak sensör seçilmedi").exists)
+        screenshot("dusuk-uyarisi")
+
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(element(containing: "123 mg/dL").waitForExistence(timeout: 30))
+        XCUIDevice.shared.press(.home)
+        // 62 yalnız uygulama arkadayken okunmuş olabilir.
+        let came = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Şeker düşük: 62 mg/dL")).firstMatch
+        XCTAssertTrue(came.waitForExistence(timeout: 60), "Bildirim gelmedi")
+        screenshotDevice("dusuk-bildirimi")
+        XCTAssertNotEqual(app.state, .runningForeground)
+
+        app.terminate()
+        app.launch()
+        reveal(app.buttons["Uyarıyı kapat"]).tap()
+        XCTAssertTrue(app.buttons["Uyarıyı aç"].waitForExistence(timeout: 15))
+        disconnect()
+    }
+
     private func screenshotDevice(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name

@@ -76,6 +76,7 @@ struct LiveScreen: View {
                     if model.readsInsulin {
                         InsulinSummary(model: model, vendor: login.vendor, now: context.date)
                     }
+                    LowAlertsCard(readings: model.readings) { showDisplay = true }
                     saving(login)
                     source(login)
                 }
@@ -151,7 +152,7 @@ struct LiveScreen: View {
         VStack(alignment: .leading, spacing: 14) {
             row("link", login.vendor.title, tr("Kaynağı değiştir veya bağlantıyı kes")) { showSignIn = true }
             row("lock.iphone", tr("Uygulama dışında göster"), tr("Kilit ekranı, Dynamic Island ve kendiliğinden güncelleme")) { showDisplay = true }
-            Text(tr("Alarm vermez. Sensörün kendi uygulamasını ve takip uygulamasını açık tutun; tedavi kararı için oradaki değere bakın."))
+            Text(tr("Sensör alarmının yerine geçmez. Sensörün kendi uygulamasını ve takip uygulamasını açık tutun; tedavi kararı için oradaki değere bakın."))
                 .type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 4)
         }
     }

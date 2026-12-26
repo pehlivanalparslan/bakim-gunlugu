@@ -15,8 +15,13 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import java.io.File
 import java.time.Instant
+import java.time.LocalTime
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.Dispatchers
+import org.bakimgunlugu.core.AlertProfile
+import org.bakimgunlugu.core.AlertProfiles
+import org.bakimgunlugu.core.AlertSettings
+import org.bakimgunlugu.core.ProfileHours
 import org.bakimgunlugu.core.DexcomLogin
 import org.bakimgunlugu.core.DexcomRegion
 import org.bakimgunlugu.core.GlucoseReading
@@ -235,8 +240,32 @@ class LiveUpdatesTest {
         service.destroy()
     }
 
+    @Test fun `spor profilinin düşük sınırı yalnız spor sürerken geçerlidir`() {
+        // Profiller gelmeden önce kaydedilen ayar olağan profilin olur.
+        app.getSharedPreferences("alerts", 0).edit().putInt("low", 65).putInt("noData", 20).commit()
+        assertEquals(AlertSettings(65, 20), Alerts.profiles(app).settings(AlertProfile.DAY))
+        val own = Alerts.profiles(app).run { copy(own = own + (AlertProfile.SPORT to AlertSettings(80)), hours = mapOf(AlertProfile.SLEEP to ProfileHours(LocalTime.of(23, 0), LocalTime.of(7, 30)))) }
+        Alerts.save(app, own)
+        assertEquals(own, Alerts.profiles(app))
+        // Saate göre seçim denemeyi etkilemesin.
+        Alerts.save(app, own.copy(hours = emptyMap()))
+        reply = { falling(78, 78, 78) }
+        turnOn(reading(6, 78))
+        Alerts.setOn(app, true)
+        val service = run()
+        assertNull(glucoseAlert)
+        val sport = own.copy(hours = emptyMap()).choose(AlertProfile.SPORT, 1, Instant.now())
+        Alerts.save(app, sport)
+        assertEquals(sport.chosen!!.until.toEpochMilli(), Alerts.profiles(app).chosen!!.until.toEpochMilli())
+        LiveUpdates.sync(app)
+        service.startCommand(0, 2)
+        assertEquals("Şeker düşük: 78 mg/dL", glucoseAlert!!.title)
+        assertEquals(65, Alerts.settings(app, Instant.now().plusSeconds(3601)).low)
+        service.destroy()
+    }
+
     @Test fun `uzun süren yüksekte ayrı ve sessiz kanaldan uyarır`() {
-        Alerts.save(app, org.bakimgunlugu.core.AlertSettings(high = 250, highMinutes = 60))
+        Alerts.save(app, AlertProfiles(own = mapOf(AlertProfile.DAY to AlertSettings(high = 250, highMinutes = 60))))
         reply = { falling(*IntArray(13) { 280 }) }
         turnOn(reading(6, 280))
         Alerts.setOn(app, true)
