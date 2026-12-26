@@ -30,7 +30,7 @@ struct LabelScreen: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .bottomBar {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             SubmitBar(title: tr("Etiketle karşılaştırdım, ekle"), message: model.message, enabled: true) {
                 focus = nil
                 Task { await model.addLabel() }
@@ -46,6 +46,8 @@ struct LabelScreen: View {
             }
             .ignoresSafeArea()
         }
+        // Klavye açılınca yükselen uyarı, düzeltilecek alanı örtmesin.
+        .onChange(of: focus) { _, field in if field != nil { model.clearMessage() } }
         .onChange(of: gallery) { _, item in
             guard let item else { return }
             // Aynı fotoğraf yeniden seçilebilsin.

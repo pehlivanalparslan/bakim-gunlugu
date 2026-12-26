@@ -258,6 +258,8 @@ private final class Phone {
         await phone.server.setDown(true)
         await model.addLabel()
         #expect(model.message == "Sunucuya ulaşılamadı." && model.meal?.label != nil && model.meal?.picks.isEmpty == true)
+        model.clearMessage()
+        #expect(model.message == nil && model.meal?.label?.draft.carbs == "62,5")
         await phone.server.setDown(false)
         await model.addLabel()
         #expect(await phone.server.ownFoods.values.map(\.self) == [OwnFood(name: "Yulaflı bisküvi", carbsPer100g: 62.5, portion: 25, measure: .g)])

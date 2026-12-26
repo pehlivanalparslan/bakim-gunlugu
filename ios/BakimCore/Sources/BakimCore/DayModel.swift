@@ -423,6 +423,11 @@ public final class DayModel {
         meal?.label = LabelEntry()
     }
 
+    /// Kişi uyarıyı okuyup düzeltmeye başladı.
+    public func clearMessage() {
+        if !busy { message = nil }
+    }
+
     public func change(label: LabelEntry) {
         guard !busy, meal?.label != nil, meal?.label != label else { return }
         message = nil
