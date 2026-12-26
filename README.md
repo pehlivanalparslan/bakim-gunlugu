@@ -1,6 +1,6 @@
 # Bakım Günlüğü
 
-Tip 1 diyabet için günlük ekranı, iOS ve Android'de canlı şeker değeri, Android'de [düşük şeker uyarısı](#düşük-şeker-uyarısı-android). Cihaza komut göndermez.
+Tip 1 diyabet için günlük ekranı, iOS ve Android'de canlı şeker değeri, Android'de [şeker uyarıları](#şeker-uyarıları-android). Cihaza komut göndermez.
 [Rapor](#rapor) hangi ayarın hangi yönde gözden geçirileceğini söyler, yeni ayar değeri üretmez.
 [Doz hesabı](#şimdi-ne-yapmalı) yalnız kişinin kendi girdiği değerlerle yapılır. Arka uç varsayılan olarak **yalnız sentetik veri** içindir ve
 giriş istemez; gerçek kayıtlar için şifreli [kişisel günlük](#kişisel-günlük) kipi vardır.
@@ -25,6 +25,7 @@ cd backend-spring && mvn spring-boot:run
 ```
 
 Pompa bolusuyla aynı 2 dakika içinde başka kaynaktan gelen doz "olası kopya" sayılır ve toplama girmez.
+Elle girilen iki doz da 2 dakika içinde ve aynı miktardaysa öyledir: aynı dozu iki kişi yazmış olabilir.
 Kullanıcı kaydı açıp ayrı doz olarak onaylarsa sayılır; onay geri alınabilir. Onaylar veritabanında durur,
 yeniden başlatınca kaybolmaz.
 Örnek veride 22 Aralık 19:06 kaydıyla denenebilir.
@@ -199,9 +200,12 @@ Kişi karbonhidrat oranını, düzeltme faktörünü, hedefini, insülin etki s�
 
 - Hesap (`NowAdvice.java`): karbonhidrat ÷ oran + (şeker − hedef) ÷ düzeltme faktörü − etkisi süren insülin; adıma aşağı yuvarlanır ve adımları gösterilir.
   Aralıktaki şekere yalnız düzeltme için insülin hesaplanmaz; şeker düşerken düzeltme eklenmez.
-- Etkisi süren insülin, Loop'un üstel eğrisiyle (en etkili an 75. dakika) hesaplanır. Önce düzeltmeden düşülür; son 3 saatte öğün kaydı yoksa
-  veya şeker düşüyorsa yeni öğünden de düşülür.
-- **Rakam verilmez, nedeni yazılır:** ayarlar eksikse; son ölçüm 10 dakikadan eskiyse; şeker düşükse, son 15 dakikada düşük ölçüldüyse, hızlı
+- Etkisi süren insülin, Loop'un üstel eğrisiyle (en etkili an 75. dakika) hesaplanır. Önce düzeltmeden, kalanı yeni öğünden
+  düşülür. Yalnız son 3 saatteki öğünlere ait sayılan pay yeni öğünden düşülmez: öğünden 30 dakika önce ile 1 saat sonra arasında verilen boluslardan,
+  en çok o öğünün karbonhidratının gerektirdiği insülinin kalan etkisi kadar. Karbonhidratı yazılmamış öğüne pay ayrılmaz; şeker düşüyorsa veya hedefin
+  altındaysa hepsi düşülür. Bu payın sınırları uygulamanın kendi seçimidir.
+- Şekerin yönü son 20 dakikadan bulunur; son 10 dakikada daha hızlı düşüyorsa o geçerlidir.
+- **Rakam verilmez, nedeni yazılır:** ayarlar eksikse; son ölçüm 10 dakikadan eskiyse; şeker düşükse, son 15 dakikada düşük ölçüldüyse veya Bakım bölümüne düşük belirtisi yazıldıysa, hızlı
   düşüyorsa veya yarım saatte 70'in altına inecekse; keton varsa (Bakım bölümünde son 24 saatin son ölçümü 0,6 mmol/L veya üstündeyse ya da kusma işaretliyse de); son saatlerde miktarı bilinmeyen, teyit bekleyen veya olası kopya doz varsa; kişi bütün
   dozların günlükte olduğunu onaylamadıysa; insülini kendisi ayarlayan bir sistem çalışıyorsa; sonuç en yüksek dozu aşıyorsa.
 - Hesap kaydedilmez ve hiçbir cihaza gönderilmez. Ayarlar günlükteki kayıtlar gibi şifreli saklanır.
@@ -373,7 +377,7 @@ bileşeninde görünür. Sistemin garanti etmediği noktalar:
 
 Bu bildirim sessizdir. Wear OS saat uygulaması yoktur; süregelen bildirimler saate aktarılmaz.
 
-### Düşük şeker uyarısı (Android)
+### Şeker uyarıları (Android)
 
 "Canlı" sekmesindeki kartla açılır; aynı arka plan hizmetini kullanır. **Sensörün kendi alarmının yerine geçmez:** telefon
 kapanırsa, internet kesilirse veya uygulama durdurulursa uyarı gelmez. iPhone'da yoktur.
@@ -383,11 +387,15 @@ kapanırsa, internet kesilirse veya uygulama durdurulursa uyarı gelmez. iPhone'
 | Çok düşük | 54 mg/dL altı | 5 dakikada bir | 15 dakika |
 | Düşük | Seçilen sınırın altı (65, 70 veya 80; başlangıçta 70) | 15 dakikada bir | 30 dakika |
 | Düşüyor | Son 20 dakikanın eğimiyle 20 dakika içinde sınırın altına inecekse | 30 dakikada bir | 30 dakika |
+| Yüksek | Seçilen sınırın (200, 250 veya 300) üstünde 30, 60 veya 120 dakika kesintisiz kalırsa; başlangıçta kapalı | 2 saatte bir | 2 saat |
 | Veri yok | 20, 30 veya 60 dakika ölçüm gelmezse (son ölçüm düşükse 15), giriş reddedilirse | Saatte bir | 2 saat |
 
 - Daha önemli durum susturmayı beklemez. Durum geçince bildirim kalkar.
-- Şeker uyarıları alarm sesiyle, telefon sessizdeyken de çalar. Rahatsız Etmeyin alarmlara izin vermiyorsa duyulmaz.
-- Eşikler ve süreler `Alert.kt` dosyasındadır; klinik olarak doğrulanmamıştır. Yüksek şeker uyarısı yoktur.
+- Düşük uyarıları alarm sesiyle, telefon sessizdeyken de çalar. Rahatsız Etmeyin alarmlara izin vermiyorsa duyulmaz. Yüksek uyarısı
+  bildirim sesiyle çalar; şeker dakikada 1 mg/dL veya daha hızlı iniyorsa çalmaz.
+- **15 dakika sayacı:** düşük bildirimindeki veya "Şimdi ne yapmalı?" ekranındaki "Şeker verdim" düğmesiyle başlar, dolunca yeniden ölçmeyi
+  hatırlatır. Sayaç sürerken aynı düşük uyarısı çalmaz, çok düşük uyarısı yine çalar. Uyarılar kapalıyken de çalışır.
+- Eşikler ve süreler `Alert.kt` dosyasındadır; klinik olarak doğrulanmamıştır.
 
 ### iPhone'da uygulama kapalıyken
 

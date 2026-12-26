@@ -294,4 +294,64 @@ class NowAdviceTest {
             assertThrows(ResponseStatusException.class, question::check);
         }
     }
+
+    private static Event meal(int minutesAgo, Double carbs) {
+        var at = CareRules.iso(NOW.minus(Duration.ofMinutes(minutesAgo)));
+        return new Event("meal", "meal" + minutesAgo, "meal" + minutesAgo, new Source("manual", "Elle giriş"), at, at, "verified", "g", null, "Meyve suyu", carbs, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, true);
+    }
+
+    /** 15 g meyve suyu en çok 1,5 ünitelik insülini karşılar; kalan düzeltme insülini yeni öğünden düşülmelidir. */
+    @Test
+    void smallMealDoesNotHideLargeActiveInsulin() {
+        var units = ask(sensor(100, 0), 60, bolus(60, 4), meal(40, 15.0)).dose().units();
+        var without = ask(sensor(100, 0), 60, bolus(60, 4)).dose().units();
+        assertTrue(units < without + 1.5, units + " ünite; meyve suyu yazılmasaydı " + without);
+        // Miktarı 0 veya bilinmeyen öğün hiçbir insülini karşılamış sayılmaz.
+        assertEquals(without, ask(sensor(100, 0), 60, bolus(60, 4), meal(40, 0.0)).dose().units());
+        assertEquals(without, ask(sensor(100, 0), 60, bolus(60, 4), meal(40, null)).dose().units());
+        // Ayrılan pay ve nedeni gösterilir.
+        assertTrue(ask(sensor(100, 0), 60, bolus(60, 4), meal(40, 15.0)).dose().steps().stream().anyMatch(t -> t.contains("önceki öğüne sayılan payı")));
+        assertTrue(ask(sensor(100, 0), 60, bolus(60, 4), meal(40, null)).notes().stream().anyMatch(t -> t.contains("karbonhidratı yazılmamış")));
+        // Yemek yenmeyecekse düşme uyarısı da kaybolmaz.
+        assertTrue(ask(sensor(120, 0), null, bolus(60, 4), meal(40, 15.0)).action().contains("70'in altına indirebilir"));
+    }
+
+    /** Etkisi süren insülin düşülünce sonuç kişinin en yüksek dozuna sığabilir; eskiden 16 ünite çıktığı için rakam verilmezdi. */
+    @Test
+    void correctedFigureMayFitUnderMaximum() {
+        var dose = ask(sensor(100, 0), 160, bolus(60, 4), meal(40, 15.0)).dose();
+        assertTrue(dose.units() > 12 && dose.units() < 15, dose.toString());
+        refused(ask(sensor(100, 0), 160), "en yüksek dozu");
+    }
+
+    /** Karışık durum: önceki öğünün insülini öğüne, sonraki düzeltme yeni hesaba sayılır. */
+    @Test
+    void correctionAfterMealIsNotHiddenByMeal() {
+        var advice = ask(sensor(100, 0), 60, bolus(120, 6), meal(120, 60.0), bolus(20, 3));
+        var correctionLeft = 3 * NowAdvice.remaining(Duration.ofMinutes(20), Duration.ofHours(5));
+        assertEquals(6 - correctionLeft, advice.dose().units(), 0.1);
+    }
+
+    /** Öğünden çok önce verilen düzeltme, sonradan yenen bolussuz ara öğüne sayılmaz. */
+    @Test
+    void earlierCorrectionIsNotAssignedToLaterSnack() {
+        assertEquals(ask(sensor(100, 0), 60, bolus(100, 4)).dose().units(), ask(sensor(100, 0), 60, bolus(100, 4), meal(40, 40.0)).dose().units());
+    }
+
+    /** 20 dakikanın iki ucu yakın olsa da son 10 dakikada hızla düşen şeker. */
+    @Test
+    void turnFromRiseToFastFallStopsCalculation() {
+        var values = List.of(160, 205, 190, 165);
+        var readings = new ArrayList<Reading>();
+        for (var i = 0; i < 4; i++) readings.add(new Reading(NOW.minus(Duration.ofMinutes(17 - 5 * i)), values.get(i), "Sensör"));
+        refused(ask(readings, 60), "hızlı düşüyor");
+    }
+
+    /** Telefonun saati ileriyse pompa dozu birkaç dakika sonrasının saatiyle gelebilir. */
+    @Test
+    void doseFromSlightlyFastClockIsNotIgnored() {
+        refused(ask(sensor(200, 0), 60, insulin(-3, "started", null, "bolus", "pump", null)), "teyit bekleyen");
+        assertEquals(5, ask(sensor(200, 0), 60, insulin(-3, "completed", 3.0, "bolus", "pump", null)).dose().units());
+    }
 }

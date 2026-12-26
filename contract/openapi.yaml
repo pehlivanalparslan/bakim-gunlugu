@@ -1139,7 +1139,7 @@ components:
             mgDl: { type: integer }
             at: { type: string, format: date-time }
             source: { type: string }
-            changePerMinute: { type: number, description: Son 20 dakikanın eğimi; bilinmiyorsa yoktur }
+            changePerMinute: { type: number, description: "Son 20 dakikanın eğimi, son 10 dakikada daha hızlı düşüyorsa onun eğimi; bilinmiyorsa yoktur" }
         level: { type: string, enum: [UNKNOWN, VERY_LOW, LOW, FALLING, IN_RANGE, HIGH, VERY_HIGH] }
         title: { type: string }
         action: { type: string }
@@ -1313,7 +1313,7 @@ components:
         rateUnitsPerHour: { type: number }
         endsAt: { type: string, format: date-time }
         pumpEvent: { type: object, properties: { pumpId: { type: string }, sequence: { type: integer } } }
-        possibleDuplicateOf: { type: string, description: "Başka kaynaktaki bu kimlikli kaydın kopyası olabilir; kesin olmadığı için birleştirilmez ve toplama katılmaz." }
+        possibleDuplicateOf: { type: string, description: "Başka kaynaktaki veya elle girilen bu kimlikli kaydın kopyası olabilir; kesin olmadığı için birleştirilmez ve toplama katılmaz." }
         separateConfirmable: { type: boolean, description: "Olası kopya, kullanıcı onayıyla ayrı doz sayılabilir; yoksa alan bulunmaz" }
         separateFrom: { type: string, description: "Kullanıcının bu kimlikli kayıttan ayrı doz olduğunu onayladığı kayıt" }
         editable: { type: boolean, description: "Kullanıcının girdiği kayıt; /entries/{id} ile düzeltilebilir. Diğerlerinde alan bulunmaz" }

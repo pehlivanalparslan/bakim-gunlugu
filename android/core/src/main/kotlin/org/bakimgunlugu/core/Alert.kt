@@ -13,17 +13,24 @@ enum class AlertKind(val repeat: Duration, val snooze: Duration) {
     LOW(Duration.ofMinutes(15), Duration.ofMinutes(30)),
     VERY_LOW(Duration.ofMinutes(5), Duration.ofMinutes(15)),
     /** Ölçüm gelmiyor veya kaynak girişi reddetti; şeker uyarıları çalışamaz. */
-    NO_DATA(Duration.ofHours(1), Duration.ofHours(2));
+    NO_DATA(Duration.ofHours(1), Duration.ofHours(2)),
+    /** Seçilen süredir sınırın üstünde; acele gerektirmediği için seyrek çalar. */
+    HIGH(Duration.ofHours(2), Duration.ofHours(2));
 
-    /** Veri kesintisi ile şeker uyarıları birbirini susturmaz. */
-    internal fun covers(other: AlertKind) = if (this == NO_DATA || other == NO_DATA) this == other else this >= other
+    /** Veri kesintisi, yüksek ve düşük uyarıları birbirini susturmaz. */
+    internal fun covers(other: AlertKind) = if (this >= NO_DATA || other >= NO_DATA) this == other else this >= other
 }
 
 data class Alert(val kind: AlertKind, val title: String, val detail: String)
 
-/** [low]: kişinin seçtiği düşük sınırı, mg/dL. */
-data class AlertSettings(val low: Int = 70, val noDataMinutes: Int = 30) {
+/** [low] ve [high]: kişinin seçtiği sınırlar, mg/dL. [high] 0 ise yüksek uyarısı kapalıdır; [highMinutes] boyunca yüksek kalınca çalar. */
+data class AlertSettings(val low: Int = 70, val noDataMinutes: Int = 30, val high: Int = 0, val highMinutes: Int = 60) {
+    /** Kaynaktan istenecek geçmiş, dakika: yüksek süresinin tamamı görülebilsin. */
+    val historyMinutes get() = if (high == 0) 60 else maxOf(60, highMinutes + 20)
+
     companion object {
+        val highs = listOf(0, 200, 250, 300)
+        val highWaits = listOf(30, 60, 120)
         val lows = listOf(65, 70, 80)
         val waits = listOf(20, 30, 60)
     }
@@ -35,6 +42,8 @@ data class AlertHistory(val quietUntil: Map<AlertKind, Instant> = emptyMap()) {
     /** Yeni ölçüm geldi, kesinti bitti: sonraki kesinti ayrı bir olaydır ve beklemeden uyarır. */
     fun dataBack() = AlertHistory(quietUntil - AlertKind.NO_DATA)
     fun raised(kind: AlertKind, now: Instant) = AlertHistory(quietUntil + (kind to now + kind.repeat))
+    /** Şeker verildi. Sayaç dolunca iki bildirim birden çalmasın diye biraz daha uzun susar. */
+    fun treated(kind: AlertKind, now: Instant) = AlertHistory(quietUntil + (kind to now + recheckAfter + Duration.ofMinutes(5)))
     fun snoozed(kind: AlertKind, now: Instant) = AlertHistory(quietUntil + (kind to now + kind.snooze))
 }
 
@@ -43,6 +52,10 @@ private const val VERY_LOW = 54
 private const val LOOK_AHEAD_MINUTES = 20
 /** mg/dL/dakika. Bundan yavaş düşüş sensörün oynamasından ayrılamaz. */
 private const val SLOWEST_FALL = -0.5
+/** Bundan uzun boşlukta şekerin yüksek kaldığı bilinemez. Rapordaki kuralın aynısı. */
+private val highGap = Duration.ofMinutes(16)
+/** mg/dL/dakika. Bundan hızlı düşerken yüksek uyarısı verilmez. */
+private const val COMING_DOWN = -1.0
 private val trendWindow = Duration.ofMinutes(20)
 
 /** Son 20 dakikanın eğimi, mg/dL/dakika; en az üç ölçüm ve 9 dakika gerekir. Sunucudaki kuralın aynısı (NowAdvice.java). */
@@ -81,9 +94,43 @@ fun currentAlert(readings: List<GlucoseReading>, rejected: Boolean, now: Instant
     }
     if (last.mgdl < VERY_LOW) return Alert(AlertKind.VERY_LOW, tr("Çok düşük: {0}", last.valueText), tr("{0}. Hemen hızlı şeker verin, 15 dakika sonra yeniden ölçün.", at))
     if (last.mgdl < settings.low) return Alert(AlertKind.LOW, tr("Şeker düşük: {0}", last.valueText), tr("{0}. Düşük şeker adımlarını uygulayın, 15 dakika sonra yeniden ölçün.", at))
+    highAlert(ordered, now, settings)?.let { return it }
     val age = Duration.between(last.time, now)
     if (age > trendAge || age < clockDrift.negated()) return null
     val slope = slope(ordered) ?: return null
     if (slope > SLOWEST_FALL || last.mgdl + slope * LOOK_AHEAD_MINUTES >= settings.low) return null
     return Alert(AlertKind.FALLING, tr("Şeker düşüyor: {0}", last.valueText), tr("{0}. 20 dakika içinde {1} altına inebilir; hızlı şekeri hazırlayın.", at, settings.low))
+}
+
+/** Son ölçüme kadar kesintisiz yüksek geçen süre, dakika; son ölçüm yüksek değilse null. [ordered] zaman sırasındadır. */
+fun highMinutes(ordered: List<GlucoseReading>, high: Int): Long? {
+    val last = ordered.lastOrNull()?.takeIf { it.mgdl > high } ?: return null
+    var first = last
+    for (reading in ordered.asReversed()) {
+        if (reading.mgdl <= high || Duration.between(reading.time, first.time) > highGap) break
+        first = reading
+    }
+    return Duration.between(first.time, last.time).toMinutes()
+}
+
+private fun highAlert(ordered: List<GlucoseReading>, now: Instant, settings: AlertSettings): Alert? {
+    if (settings.high == 0) return null
+    val last = ordered.last()
+    val minutes = highMinutes(ordered.filter { it.time <= now + clockDrift }, settings.high) ?: return null
+    // Ölçümler beş dakikada birdir; süre dolmasına bir ölçümden az kaldıysa dolmuş sayılır.
+    if (minutes < settings.highMinutes - 4 || (slope(ordered) ?: 0.0) <= COMING_DOWN) return null
+    return Alert(
+        AlertKind.HIGH, tr("Şeker uzun süredir yüksek: {0}", last.valueText),
+        tr("Ölçüm {0}. En az {1} dakikadır {2} üstünde. Seti ve etkisi süren insülini kontrol edin, keton ölçün.", formatClock(last.time), minutes, settings.high),
+    )
+}
+
+/** Düşük için şeker verildikten sonra yeniden ölçüm (ADA 2026, bölüm 6). */
+val recheckAfter: Duration = Duration.ofMinutes(15)
+
+/** Süre dolunca gösterilecek metin. Son ölçüm eskiyse değere güvenilmez, parmaktan ölçüm istenir. */
+fun recheckText(last: GlucoseReading?, now: Instant, low: Int = AlertSettings().low): String = when {
+    last == null || last.isStale(now) -> tr("Güncel sensör ölçümü yok. Parmak ucundan ölçün; {0} altındaysa yeniden hızlı şeker verin.", low)
+    last.mgdl < low -> tr("Hâlâ düşük: {0}, ölçüm {1}. Yeniden hızlı şeker verin ve 15 dakika sonra bir daha ölçün.", last.valueText, formatClock(last.time))
+    else -> tr("Son ölçüm {0}, saat {1}. Sensör gecikebilir; belirti sürüyorsa parmak ucundan ölçün.", last.valueText, formatClock(last.time))
 }

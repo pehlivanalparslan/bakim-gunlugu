@@ -171,7 +171,10 @@ internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
         // Sonuç, düğmeye basınca görünsün diye en üsttedir.
         if (calculated) Result(current)
         State(current)
-        if (current.low) return@FormPage
+        if (current.low) {
+            RecheckCard()
+            return@FormPage
+        }
         if (settings == null) {
             Panel {
                 Heading(tr("Doz hesabı"), style = Type.section)
