@@ -166,13 +166,19 @@ public final class CareRules {
     }
 
     private static boolean mayBeSameDose(Event a, Event b) {
-        if (a.source().name().equals(b.source().name()) || !a.delivery().equals(b.delivery())) return false;
+        if (!a.delivery().equals(b.delivery())) return false;
+        if (a.source().name().equals(b.source().name())) return isTypedTwice(a, b);
         // İkisinde de kimlik varsa kesin eşleştirme yukarıda yapılmıştır; kalanlar ayrı dozdur.
         if (a.pumpEvent() != null && b.pumpEvent() != null) return false;
         if (startsTogether(a, b)) return true;
         // Bazal kaynaklarda farklı bölünebilir; aynı anda iki bazal uygulanmayacağı için örtüşme yeterlidir.
         return "basal".equals(a.delivery()) && a.endsAt() != null && b.endsAt() != null
                 && instant(a.effectiveAt()).isBefore(instant(b.endsAt())) && instant(b.effectiveAt()).isBefore(instant(a.endsAt()));
+    }
+
+    /** Aynı dozu iki kişi elle yazmış olabilir. Cihaz kendi kayıtlarını tekrarlamaz; farklı miktarlar da ayrı dozdur. */
+    private static boolean isTypedTwice(Event a, Event b) {
+        return "manual".equals(a.source().kind()) && "manual".equals(b.source().kind()) && a.deliveredUnits().equals(b.deliveredUnits()) && startsTogether(a, b);
     }
 
     private static boolean startsTogether(Event a, Event b) {

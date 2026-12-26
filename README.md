@@ -25,6 +25,7 @@ cd backend-spring && mvn spring-boot:run
 ```
 
 Pompa bolusuyla aynı 2 dakika içinde başka kaynaktan gelen doz "olası kopya" sayılır ve toplama girmez.
+Elle girilen iki doz da 2 dakika içinde ve aynı miktardaysa öyledir: aynı dozu iki kişi yazmış olabilir.
 Kullanıcı kaydı açıp ayrı doz olarak onaylarsa sayılır; onay geri alınabilir. Onaylar veritabanında durur,
 yeniden başlatınca kaybolmaz.
 Örnek veride 22 Aralık 19:06 kaydıyla denenebilir.
@@ -188,7 +189,7 @@ Kişi karbonhidrat oranını, düzeltme faktörünü, hedefini, insülin etki s�
   en çok o öğünün karbonhidratının gerektirdiği insülinin kalan etkisi kadar. Karbonhidratı yazılmamış öğüne pay ayrılmaz; şeker düşüyorsa veya hedefin
   altındaysa hepsi düşülür. Bu payın sınırları uygulamanın kendi seçimidir.
 - Şekerin yönü son 20 dakikadan bulunur; son 10 dakikada daha hızlı düşüyorsa o geçerlidir.
-- **Rakam verilmez, nedeni yazılır:** ayarlar eksikse; son ölçüm 10 dakikadan eskiyse; şeker düşükse, son 15 dakikada düşük ölçüldüyse, hızlı
+- **Rakam verilmez, nedeni yazılır:** ayarlar eksikse; son ölçüm 10 dakikadan eskiyse; şeker düşükse, son 15 dakikada düşük ölçüldüyse veya Bakım bölümüne düşük belirtisi yazıldıysa, hızlı
   düşüyorsa veya yarım saatte 70'in altına inecekse; keton varsa (Bakım bölümünde son 24 saatin son ölçümü 0,6 mmol/L veya üstündeyse ya da kusma işaretliyse de); son saatlerde miktarı bilinmeyen, teyit bekleyen veya olası kopya doz varsa; kişi bütün
   dozların günlükte olduğunu onaylamadıysa; insülini kendisi ayarlayan bir sistem çalışıyorsa; sonuç en yüksek dozu aşıyorsa.
 - Hesap kaydedilmez ve hiçbir cihaza gönderilmez. Ayarlar günlükteki kayıtlar gibi şifreli saklanır.

@@ -47,5 +47,20 @@
  {"name":"hiç verilmeden iptal edilen doz sayılmaz",
   "events":[
    {"type":"insulin","id":"p","sourceEventId":"p","source":{"kind":"pump","name":"Örnek pompa"},"effectiveAt":"2026-12-23T08:00:00+03:00","receivedAt":"2026-12-23T08:00:30+03:00","verification":"verified","delivery":"bolus","status":"cancelled","unit":"U","deliveredUnits":0,"requestedUnits":2,"pumpEvent":{"pumpId":"ORNEK-POMPA-1","sequence":1}}],
-  "expected":{"possibleDuplicates":{},"gaps":["BASAL_HOLE"]}}
+  "expected":{"possibleDuplicates":{},"gaps":["BASAL_HOLE"]}},
+ {"name":"iki kişinin elle girdiği aynı doz ikinci kez sayılmaz",
+  "events":[
+   {"type":"insulin","id":"anne","sourceEventId":"anne","source":{"kind":"manual","name":"Elle giriş"},"effectiveAt":"2026-12-23T08:00:00+03:00","receivedAt":"2026-12-23T08:03:00+03:00","verification":"verified","delivery":"bolus","status":"completed","unit":"U","deliveredUnits":5},
+   {"type":"insulin","id":"baba","sourceEventId":"baba","source":{"kind":"manual","name":"Elle giriş"},"effectiveAt":"2026-12-23T08:02:00+03:00","receivedAt":"2026-12-23T08:05:00+03:00","verification":"verified","delivery":"bolus","status":"completed","unit":"U","deliveredUnits":5}],
+  "expected":{"total":5,"possibleDuplicates":{"baba":"anne"},"gaps":["POSSIBLE_DUPLICATE","BASAL_HOLE"]}},
+ {"name":"elle girilen farklı miktarlar ayrı dozdur",
+  "events":[
+   {"type":"insulin","id":"a","sourceEventId":"a","source":{"kind":"manual","name":"Elle giriş"},"effectiveAt":"2026-12-23T08:00:00+03:00","receivedAt":"2026-12-23T08:03:00+03:00","verification":"verified","delivery":"bolus","status":"completed","unit":"U","deliveredUnits":5},
+   {"type":"insulin","id":"b","sourceEventId":"b","source":{"kind":"manual","name":"Elle giriş"},"effectiveAt":"2026-12-23T08:02:00+03:00","receivedAt":"2026-12-23T08:05:00+03:00","verification":"verified","delivery":"bolus","status":"completed","unit":"U","deliveredUnits":2}],
+  "expected":{"total":7,"possibleDuplicates":{},"gaps":["BASAL_HOLE"]}},
+ {"name":"iki dakikadan uzak elle girilen dozlar ayrı dozdur",
+  "events":[
+   {"type":"insulin","id":"a","sourceEventId":"a","source":{"kind":"manual","name":"Elle giriş"},"effectiveAt":"2026-12-23T08:00:00+03:00","receivedAt":"2026-12-23T08:03:00+03:00","verification":"verified","delivery":"bolus","status":"completed","unit":"U","deliveredUnits":5},
+   {"type":"insulin","id":"b","sourceEventId":"b","source":{"kind":"manual","name":"Elle giriş"},"effectiveAt":"2026-12-23T08:03:00+03:00","receivedAt":"2026-12-23T08:05:00+03:00","verification":"verified","delivery":"bolus","status":"completed","unit":"U","deliveredUnits":5}],
+  "expected":{"total":10,"possibleDuplicates":{},"gaps":["BASAL_HOLE"]}}
 ]

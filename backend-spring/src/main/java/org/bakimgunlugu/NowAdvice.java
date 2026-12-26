@@ -74,14 +74,16 @@ record NowAdvice(String now, Current glucose, String level, String title, String
     private static final double PEAK = 75;
 
     static NowAdvice of(Instant now, List<Reading> readings, List<Event> events, DoseSettings settings, Ketone ketone, Question question) {
-        return of(now, readings, events, settings, ketone, question, List.of());
+        return of(now, readings, events, settings, ketone, question, List.of(), List.of());
     }
 
     /**
      * ketone: Bakım bölümündeki son 24 saatin son ölçümü, yoksa null.
      * openInsulin: bakım görevlerindeki, günlükte kaydı olmayan insülin (Tasks); varsa etkisi süren insülin bilinmiyor sayılır.
+     * hypos: Bakım bölümüne yazılan düşük şeker belirtilerinin zamanları.
      */
-    static NowAdvice of(Instant now, List<Reading> readings, List<Event> events, DoseSettings settings, Ketone ketone, Question question, List<String> openInsulin) {
+    static NowAdvice of(Instant now, List<Reading> readings, List<Event> events, DoseSettings settings, Ketone ketone, Question question, List<String> openInsulin,
+            List<Instant> hypos) {
         var notes = new ArrayList<String>();
         var reasons = new ArrayList<String>();
         var last = latest(now, readings, events);
@@ -152,6 +154,9 @@ record NowAdvice(String now, Current glucose, String level, String title, String
         if (fresh && last.mgDl() >= LOW && lowSince(now.minus(AFTER_LOW), now, readings, events)) {
             reasons.add(tr("Son 15 dakikada şeker 70'in altındaydı. Toparlandığından emin olmak için 15 dakika sonra yeniden ölçün."));
         }
+        if (hypos.stream().anyMatch(at -> !at.isBefore(now.minus(AFTER_LOW)) && !at.isAfter(now))) {
+            reasons.add(tr("Son 15 dakikada düşük şeker belirtisi yazılmış. Sensör gecikebilir; parmak ucundan ölçün ve 15 dakika sonra yeniden bakın."));
+        }
         // Eski yüksek ölçüm "keton yok" sayılmaz; engel ancak yeni ölçüm kaydedilince kalkar.
         var ketoneRaised = ketone != null && !"ok".equals(ketone.advice().level());
         if (ketoneRaised) {
@@ -167,7 +172,7 @@ record NowAdvice(String now, Current glucose, String level, String title, String
         if (automatic) reasons.add(tr("İnsülini kendisi ayarlayan bir sistem çalışıyor. Onun verdiği ve kıstığı insülin burada tam bilinmediği için doz rakamı güvenli olmaz; sistemin kendi hesaplayıcısını kullanın."));
         if (settings == null) reasons.add(tr("Doz ayarlarınız girilmemiş."));
         if (unknown > 0) reasons.add(tr("Son saatlerde miktarı bilinmeyen veya teyit bekleyen {0} insülin kaydı var.", unknown));
-        if (duplicates > 0) reasons.add(tr("Son saatlerde {0} olası kopya doz var. Önce günlükten aynı doz mu, ayrı doz mu olduğunu inceleyin.", duplicates));
+        if (duplicates > 0) reasons.add(tr("Son saatlerde {0} olası kopya doz var. Günlükte açın: aynı dozsa fazla kaydı silin, ayrı dozsa bunu onaylayın.", duplicates));
         reasons.addAll(openInsulin);
         if (!Boolean.TRUE.equals(question.dosesComplete())) reasons.add(tr("Son saatlerde verdiğiniz bütün dozların günlükte olduğunu onaylamadınız."));
 

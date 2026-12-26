@@ -118,6 +118,28 @@ class DoseEstimateTest {
         assertEquals(0, BigDecimal.valueOf(expected).compareTo(actual), "Beklenen " + expected + ", çıkan " + actual);
     }
 
+    /** Aynı dozu iki kişi yazarsa insülin iki katı görünür ve oran yarıya inerdi. */
+    @Test
+    void doseWrittenTwiceDoesNotSuggestMoreInsulin() {
+        var child = child();
+        var written = new ArrayList<Event>();
+        for (var e : child.events) {
+            if (!"insulin".equals(e.type())) {
+                written.add(e);
+                continue;
+            }
+            for (var who : List.of("anne", "baba")) {
+                written.add(new Event("insulin", who + e.id(), who + e.id(), new Source("manual", "Elle giriş"), e.effectiveAt(), e.effectiveAt(), "verified", "U", null, null, null,
+                        "bolus", "completed", null, e.deliveredUnits(), null, null, null, null, null, null, null, null, null, null, true));
+            }
+        }
+        child.events.clear();
+        child.events.addAll(CareRules.reconcile(written));
+        var estimate = child.estimate(settings(RATIO, FACTOR));
+        assertTrue(estimate.rows().stream().allMatch(r -> r.offer() == null), estimate.rows().toString());
+        assertNull(row(estimate, "carbs-06:00").value());
+    }
+
     @Test
     void findsTheRatiosBehindTheRecords() {
         var estimate = child().estimate(null);

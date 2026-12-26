@@ -1,6 +1,7 @@
 package org.bakimgunlugu;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -9,6 +10,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
+import java.util.List;
 import org.bakimgunlugu.Model.DayView;
 import org.bakimgunlugu.Model.Event;
 import org.junit.jupiter.api.AfterAll;
@@ -120,6 +122,52 @@ class EntriesTest {
             assertEquals(14.55, view(server, "2026-12-23").summary().total());
             assertEquals(204, send(server, "PUT", "insulin/" + ID + "/separate-from/pump-3100", null).statusCode());
             assertEquals(16.55, view(server, "2026-12-23").summary().total());
+        }
+    }
+
+    /** Aynı dozu iki kişi yazdıysa kişi tek mi ayrı mı olduğunu söyleyene kadar doz rakamı verilmez. */
+    @Test
+    void doseTypedByTwoPeopleWaitsForAnAnswer() throws Exception {
+        var question = "{\"carbsG\":60,\"dosesComplete\":true}";
+        var reason = "olası kopya doz";
+        try (var server = start(folder)) {
+            var before = view(server, "2026-12-23").summary().total();
+            put(server, ID, """
+                    {"type":"insulin","effectiveAt":"2026-12-23T13:10:00+03:00","units":2.5}""");
+            assertFalse(send(server, "POST", "now", question).body().contains(reason));
+            put(server, OTHER, """
+                    {"type":"insulin","effectiveAt":"2026-12-23T13:11:00+03:00","units":2.5}""");
+            var copy = view(server, "2026-12-23").events().stream().filter(e -> List.of(ID, OTHER).contains(e.id()) && e.possibleDuplicateOf() != null).findFirst().orElseThrow();
+            assertEquals(before + 2.5, view(server, "2026-12-23").summary().total(), 1e-9);
+            assertTrue(send(server, "POST", "now", question).body().contains(reason));
+            // Ayrı dozmuş: ikisi de sayılır.
+            assertEquals(204, send(server, "PUT", "insulin/" + copy.id() + "/separate-from/" + copy.possibleDuplicateOf(), null).statusCode());
+            assertEquals(before + 5, view(server, "2026-12-23").summary().total(), 1e-9);
+            assertFalse(send(server, "POST", "now", question).body().contains(reason));
+            // Aynı dozmuş: onay geri alınıp fazla kayıt silinir.
+            send(server, "DELETE", "insulin/" + copy.id() + "/separate-from/" + copy.possibleDuplicateOf(), null);
+            assertTrue(send(server, "POST", "now", question).body().contains(reason));
+            send(server, "DELETE", "entries/" + copy.id(), null);
+            assertEquals(before + 2.5, view(server, "2026-12-23").summary().total(), 1e-9);
+            assertFalse(send(server, "POST", "now", question).body().contains(reason));
+        }
+    }
+
+    /** Bakım bölümüne yeni yazılan düşük şeker belirtisi, günlükteki ölçüm normal olsa da doz rakamını durdurur. */
+    @Test
+    void recentHypoRecordStopsTheDoseCalculation() throws Exception {
+        try (var server = start(folder)) {
+            put(server, ID, """
+                    {"type":"fingerstick","effectiveAt":"2026-12-23T13:58:00+03:00","glucoseMgDl":110}""");
+            var question = "{\"carbsG\":60,\"dosesComplete\":true}";
+            var reason = "düşük şeker belirtisi";
+            assertFalse(send(server, "POST", "now", question).body().contains(reason));
+            assertEquals(204, send(server, "PUT", "care/records/" + OTHER, """
+                    {"kind":"hypo","at":"2026-12-23T13:50:00+03:00","severe":false}""").statusCode());
+            assertTrue(send(server, "POST", "now", question).body().contains(reason));
+            send(server, "PUT", "care/records/" + OTHER, """
+                    {"kind":"hypo","at":"2026-12-23T13:40:00+03:00","severe":false}""");
+            assertFalse(send(server, "POST", "now", question).body().contains(reason));
         }
     }
 
