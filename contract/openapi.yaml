@@ -1244,7 +1244,7 @@ components:
         rateUnitsPerHour: { type: number }
         endsAt: { type: string, format: date-time }
         pumpEvent: { type: object, properties: { pumpId: { type: string }, sequence: { type: integer } } }
-        possibleDuplicateOf: { type: string, description: "Başka kaynaktaki bu kimlikli kaydın kopyası olabilir; kesin olmadığı için birleştirilmez ve toplama katılmaz." }
+        possibleDuplicateOf: { type: string, description: "Başka kaynaktaki veya elle girilen bu kimlikli kaydın kopyası olabilir; kesin olmadığı için birleştirilmez ve toplama katılmaz." }
         separateConfirmable: { type: boolean, description: "Olası kopya, kullanıcı onayıyla ayrı doz sayılabilir; yoksa alan bulunmaz" }
         separateFrom: { type: string, description: "Kullanıcının bu kimlikli kayıttan ayrı doz olduğunu onayladığı kayıt" }
         editable: { type: boolean, description: "Kullanıcının girdiği kayıt; /entries/{id} ile düzeltilebilir. Diğerlerinde alan bulunmaz" }
