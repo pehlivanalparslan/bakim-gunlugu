@@ -377,9 +377,9 @@ bileşeninde görünür. Sistemin garanti etmediği noktalar:
 
 Bu bildirim sessizdir. Wear OS saat uygulaması yoktur; süregelen bildirimler saate aktarılmaz.
 
-### Loop durumu (Android)
+### Loop durumu
 
-Kaynak Nightscout ise "Canlı" sekmesi Loop'un (veya AndroidAPS, Trio gibi OpenAPS türevlerinin) son çalışmasını, etkisi süren
+Kaynak Nightscout ise telefonların "Canlı" sekmesi Loop'un (veya AndroidAPS, Trio gibi OpenAPS türevlerinin) son çalışmasını, etkisi süren
 insülini (IOB), emilmekte olan karbonhidratı (COB) ve sensör ile set yaşını gösterir. Sayılar sistemin kendi hesabıdır; uygulama
 bunlardan doz hesaplamaz, pompaya komut göndermez.
 
@@ -395,7 +395,7 @@ bunlardan doz hesaplamaz, pompaya komut göndermez.
 Siyah zeminde uzaktan okunan değer, yönü, ölçüm saati ve son 3 saat. Ölçüm 15 dakikadan eskiyse "Güncel değil" yazar ve ok kalkar.
 **Alarm vermez.** Değer renkle yorumlanmaz.
 
-- **Android'de:** "Canlı" sekmesindeki "Gece ekranı". Açık kaldığı sürece telefon uyumaz; "Loş" parlaklığı en aza indirir. Şarja takılı kullanın.
+- **Telefonda:** "Canlı" sekmesindeki "Gece ekranı". Açık kaldığı sürece telefon uyumaz; "Loş" parlaklığı en aza indirir. Şarja takılı kullanın.
 - **Televizyonda veya başka bir tarayıcıda:** kişisel günlük ister. Günlük sahibi web'de Paylaşım sekmesinden "Televizyon bağla" ile 10 dakika geçerli bir kod alır;
   televizyonda günlüğün adresi açılıp "Ekran kodum var" seçilir. "Bu cihazda aç" aynı ekranı o tarayıcıda açar ve günlük oturumunu kapatır.
 - **Yetkisi:** Ekran yalnız şekeri okur; insülin, öğün, ad ve başka kayıtlar için yetkisi yoktur. Listeden kaldırılınca en geç yarım dakika içinde değer ekrandan kalkar
@@ -407,7 +407,7 @@ Siyah zeminde uzaktan okunan değer, yönü, ölçüm saati ve son 3 saat. Ölç
 ### Şeker uyarıları (Android)
 
 "Canlı" sekmesindeki kartla açılır; aynı arka plan hizmetini kullanır. **Sensörün kendi alarmının yerine geçmez:** telefon
-kapanırsa, internet kesilirse veya uygulama durdurulursa uyarı gelmez. iPhone'da yoktur.
+kapanırsa, internet kesilirse veya uygulama durdurulursa uyarı gelmez. iPhone'da yoktur; yalnız 15 dakika sayacı vardır.
 
 | Durum | Ne zaman | Yeniden çalar | "Sustur" süresi |
 |---|---|---|---|
@@ -422,6 +422,7 @@ kapanırsa, internet kesilirse veya uygulama durdurulursa uyarı gelmez. iPhone'
   bildirim sesiyle çalar; şeker dakikada 1 mg/dL veya daha hızlı iniyorsa çalmaz.
 - **15 dakika sayacı:** düşük bildirimindeki veya "Şimdi ne yapmalı?" ekranındaki "Şeker verdim" düğmesiyle başlar, dolunca yeniden ölçmeyi
   hatırlatır. Sayaç sürerken aynı düşük uyarısı çalmaz, çok düşük uyarısı yine çalar. Uyarılar kapalıyken de çalışır.
+  iPhone'da yalnız "Şimdi ne yapmalı?" ekranında, şeker düşükken çıkar ve olağan bildirim sesiyle gelir.
 - Eşikler ve süreler `Alert.kt` dosyasındadır; klinik olarak doğrulanmamıştır.
 
 ### iPhone'da uygulama kapalıyken

@@ -22,7 +22,17 @@ def treatment(minutes_ago, kind, **fields):
     return {"_id": f"{kind}-{minutes_ago}", "eventType": kind, "created_at": clock, "enteredBy": "Loop (sahte)"} | fields
 
 
-def nightscout(path):
+def loop_status(minutes_ago):
+    clock = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - minutes_ago * 60))
+    return {"_id": f"loop-{minutes_ago}", "device": "loop://sahte", "created_at": clock,
+            "loop": {"name": "Loop", "timestamp": clock, "iob": {"timestamp": clock, "iob": 2.35}, "cob": {"timestamp": clock, "cob": 18}}}
+
+
+def nightscout(path, query):
+    if path.endswith("/devicestatus.json"):
+        return [loop_status(3 + i * 5) for i in range(12)] if "find[loop][$exists]" in query else []
+    if "find[eventType]" in query:
+        return [treatment(76 * 60 + 5, "Sensor Change"), treatment(30 * 60 + 5, "Site Change")]
     if path.endswith("/entries/sgv.json"):
         now = int(time.time() * 1000)
         return [{"sgv": 141 + i % 30, "date": now - i * 300_000, "direction": "Flat"} for i in range(288)]
@@ -41,8 +51,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlparse(self.path)
         if url.path.startswith("/api/v1/"):
-            right = parse_qs(url.query).get("token") == ["dogru"]
-            return self.reply(nightscout(url.path), 200) if right else self.reply({"status": 401}, 401)
+            query = parse_qs(url.query)
+            right = query.get("token") == ["dogru"]
+            return self.reply(nightscout(url.path, query), 200) if right else self.reply({"status": 401}, 401)
         if self.headers.get("Authorization") != "Bearer sahte" or not self.headers.get("Account-Id"):
             return self.reply({"message": "x"}, 401)
         if self.path == "/llu/connections":

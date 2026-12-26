@@ -1079,6 +1079,7 @@
   "Humus": "Hummus",
   "Hurma": "Dates",
   "Hâlâ düşük: {0}, ölçüm {1}. Yeniden hızlı şeker verin ve 15 dakika sonra bir daha ölçün.": "Still low: {0}, reading {1}. Give fast sugar again and measure once more in 15 minutes.",
+  "Hâlâ düşükse yeniden hızlı şeker verin ve 15 dakika sonra bir daha ölçün.": "If it is still low, give fast sugar again and measure once more in 15 minutes.",
   "Hız bilinmiyor": "Rate unknown",
   "Hız {0} ünite/saat": "Rate {0} units/hour",
   "Hız, verilen miktar değildir. Programlı bazal burada görünmez.": "The rate is not the amount given. Programmed basal is not shown here.",
