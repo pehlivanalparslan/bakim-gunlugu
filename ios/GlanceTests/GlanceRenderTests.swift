@@ -34,7 +34,8 @@ final class GlanceRenderTests: XCTestCase {
         let readings = (0...36).reversed().map { step in
             GlucoseReading(time: Date.now.addingTimeInterval(Double(-step) * 300 - 60), mgdl: 128 + Int(62 * sin(Double(step) / 7)), trend: .slightUp)
         }
-        let state = try XCTUnwrap(LiveState(readings))
+        var state = try XCTUnwrap(LiveState(readings))
+        state.show(insulin: 1.5, carbs: 20)
         let glances: [Glance] = [state.glance(stale: false), state.glance(stale: true), .noData]
         func sheet(_ scheme: ColorScheme) -> some View {
             VStack(alignment: .leading, spacing: 14) {
@@ -45,6 +46,13 @@ final class GlanceRenderTests: XCTestCase {
                         VStack(alignment: .leading, spacing: 12) {
                             WideGlance(glance: glance, recent: state.recent, person: "Deniz Örnek").frame(height: 84).padding(16).frame(width: 340)
                                 .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22))
+                            LargeGlance(glance: glance, person: "Deniz Örnek", loop: state.loopLine).frame(height: 84).padding(16).frame(width: 340)
+                                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22))
+                            HStack {
+                                WideGlance(glance: glance, recent: state.recent, loop: state.loopLine).frame(height: 84).padding(8).frame(width: 220)
+                                SmallActivity(glance: glance, loop: state.loopLine).frame(width: 150, height: 72)
+                            }
+                            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22))
                             HStack {
                                 HStack { CompactValue(glance: glance); Spacer(); CompactClock(glance: glance) }
                                     .padding(.horizontal, 10).frame(width: 230, height: 37)

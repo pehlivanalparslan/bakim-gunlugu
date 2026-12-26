@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { fetchDay, fetchSession, setSeparate, SignedOut, signOut, type CareEvent, type DayView, type EntryType, type Session } from './api';
 import { addDays, describe, detailFields, formatAge, formatDateTime, formatDay, formatNumber, formatTime, formatUnits, gapText, glucoseText, isGlucose, itemRow, separateChoice, toItems, turkeyDay, type Filter, type Item } from './format';
+import { AttentionCard } from './Attention';
 import { AddMenu, useAddable } from './AddMenu';
 import { Care } from './Care';
 import { DayOverview } from './DayOverview';
@@ -302,6 +303,7 @@ function Day({ personal, view, filter, setFilter, go, open, add, ask }: {
         {may('write') && <button className="primary" onClick={add}><Icon name="plus" />{tr('Kayıt ekle')}</button>}
       </div>}
 
+      {personal && isToday && may('glucose') && <AttentionCard />}
       {view.overview && <DayOverview overview={view.overview} />}
       <div className="columns">
         {!hidden.includes('glucose') && <section className="panel" aria-label={tr('Şeker özeti')}>

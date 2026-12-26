@@ -69,6 +69,11 @@ public protocol Diary: HealthDiary {
     func sleep(days: Int) async throws -> SleepReport
     func saveSleepHours(_ hours: SleepHours) async throws
     func visit(days: Int) async throws -> VisitSummary
+    /// Şekeri izleyen kişilerin son haberi.
+    func attention() async throws -> AttentionView
+    func tell(_ kind: AttentionKind) async throws
+    /// Yalnız kendi haberini geri alır.
+    func withdrawAttention() async throws
 }
 
 public struct DiaryError: Error, Equatable {
@@ -214,6 +219,14 @@ public final class DiaryClient: Diary {
     public func news() async throws -> NewsView { try await get(["news"]) }
     public func visit(days: Int) async throws -> VisitSummary { try await get(["visit-summary", String(days)]) }
     public func saveSleepHours(_ hours: SleepHours) async throws { try await put(["sleep-hours"], hours) }
+
+    // MARK: Haberler
+
+    public func attention() async throws -> AttentionView { try await get(["attention"]) }
+    public func tell(_ kind: AttentionKind) async throws {
+        _ = try await ask("PUT", ["attention"], body: JSONEncoder().encode(AttentionInput(kind: kind)), failed: tr("Haber verildiği doğrulanamadı. Yeniden deneyin."))
+    }
+    public func withdrawAttention() async throws { try await delete(["attention"]) }
 
     // MARK: Bakım devri ve paylaşım
 

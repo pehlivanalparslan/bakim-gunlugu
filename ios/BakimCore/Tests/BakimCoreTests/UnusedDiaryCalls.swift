@@ -28,6 +28,9 @@ extension Diary {
     func saveSleepHours(_ hours: SleepHours) async throws { throw unexpected }
     func visit(days: Int) async throws -> VisitSummary { throw unexpected }
     func foods() async throws -> FoodTable { throw unexpected }
+    func attention() async throws -> AttentionView { throw unexpected }
+    func tell(_ kind: AttentionKind) async throws { throw unexpected }
+    func withdrawAttention() async throws { throw unexpected }
     func news() async throws -> NewsView { throw unexpected }
     func health() async throws -> HealthView { throw unexpected }
     func saveDocument(id: String, _ document: DocumentInput) async throws { throw unexpected }

@@ -53,6 +53,8 @@ private struct ValueBlock: View {
     let glance: Glance
     var person: String?
     var size: CGFloat = 44
+    /// Loop'un IOB ve COB sayıları; eski ölçümün yanında yazılmaz.
+    var loop: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
@@ -70,8 +72,13 @@ private struct ValueBlock: View {
                     // Sınır dışı değer geniştir; birim onu kısaltmasın.
                     if (40...400).contains(r.mgdl) { Text("mg/dL").font(.caption2).foregroundStyle(.secondary).fixedSize() }
                 }
-                Text(tr("Ölçüm {0}", clock(r))).font(.caption)
-                AgeText(time: r.time).font(.caption).foregroundStyle(.secondary)
+                if let loop {
+                    AgeText(time: r.time).font(.caption)
+                    Text(loop).font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text(tr("Ölçüm {0}", clock(r))).font(.caption)
+                    AgeText(time: r.time).font(.caption).foregroundStyle(.secondary)
+                }
             case .stale(let r):
                 Text(tr("Güncel değil")).font(.headline)
                 Text(tr("Son: {0} mg/dL, {1}", short(r), clock(r))).font(.caption)
@@ -81,7 +88,7 @@ private struct ValueBlock: View {
         .lineLimit(1)
         .minimumScaleFactor(0.6)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([person, spoken(glance)].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel([person, spoken(glance), glance.isStale ? nil : loop].compactMap { $0 }.joined(separator: ", "))
     }
 }
 
@@ -116,13 +123,54 @@ struct WideGlance: View {
     let glance: Glance
     let recent: [GlucoseReading]
     var person: String?
+    var loop: String?
 
     var body: some View {
         HStack(spacing: 14) {
-            ValueBlock(glance: glance, person: person).frame(width: 156, alignment: .leading)
+            ValueBlock(glance: glance, person: person, loop: loop).frame(width: 156, alignment: .leading)
             if glance.hasReading, recent.count > 1 { GlanceChart(readings: recent, stale: glance.isStale) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Kilit ekranında grafik yerine uzaktan okunan değer.
+struct LargeGlance: View {
+    let glance: Glance
+    var person: String?
+    var loop: String?
+
+    var body: some View {
+        if case .current(let r) = glance {
+            HStack(spacing: 12) {
+                Text(short(r)).font(.system(size: 76, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).layoutPriority(1)
+                if let trend = r.trend { TrendArrow(trend: trend).font(.system(size: 34, weight: .bold)) }
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 2) {
+                    if let person { Text(person).font(.caption.weight(.semibold)) }
+                    AgeText(time: r.time).font(.caption).multilineTextAlignment(.trailing)
+                    if let loop { Text(loop).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.trailing).lineLimit(2) }
+                }
+                .frame(maxWidth: 110, alignment: .trailing)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel([person, spoken(glance), loop].compactMap { $0 }.joined(separator: ", "))
+        } else {
+            ValueBlock(glance: glance, person: person).frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// Apple Watch'ın akıllı yığını ve CarPlay: küçük alanda önce değer.
+struct SmallActivity: View {
+    let glance: Glance
+    var person: String?
+    var loop: String?
+
+    var body: some View {
+        ValueBlock(glance: glance, person: person, size: 34, loop: loop)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
     }
 }
 

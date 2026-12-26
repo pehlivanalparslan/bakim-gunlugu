@@ -9,4 +9,6 @@ struct GlucoseActivityAttributes: ActivityAttributes {
     /// Hesap birden çok kişiyi takip edebiliyorsa değerin kime ait olduğu.
     let person: String?
     let startedAt: Date
+    /// Grafik yerine büyük değer; sunucunun başlattığı etkinlikte yoktur.
+    var large: Bool?
 }

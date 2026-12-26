@@ -54,14 +54,14 @@ import org.bakimgunlugu.core.formatClock
 import org.bakimgunlugu.core.tr
 
 @Composable
-fun LiveScreen(model: LiveViewModel, export: GlucoseExport) {
+fun LiveScreen(model: LiveViewModel, export: GlucoseExport, attention: AttentionViewModel? = null) {
     val login = model.login
     Scaffold { insets ->
         val body = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
         when {
             model.signingIn -> SourceSignIn(model, body)
             model.showInsulin -> InsulinHistory(model, body)
-            login != null -> Followed(model) { now -> if (model.showNight) NightScreen(model, now, Modifier.fillMaxSize()) else Live(model, login, now, export, body) }
+            login != null -> Followed(model) { now -> if (model.showNight) NightScreen(model, now, Modifier.fillMaxSize()) else Live(model, login, now, export, attention, body) }
             else -> Column(body.verticalScroll(rememberScrollState())) {
                 TopBar(tr("Canlı şeker"))
                 Column(Modifier.padding(20.dp), gap) {
@@ -95,7 +95,7 @@ private fun Followed(model: LiveViewModel, content: @Composable (Instant) -> Uni
 }
 
 @Composable
-private fun Live(model: LiveViewModel, login: SourceLogin, now: Instant, export: GlucoseExport, modifier: Modifier) {
+private fun Live(model: LiveViewModel, login: SourceLogin, now: Instant, export: GlucoseExport, attention: AttentionViewModel?, modifier: Modifier) {
     Column(modifier.verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 18.dp, top = 12.dp), gap, Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -117,6 +117,7 @@ private fun Live(model: LiveViewModel, login: SourceLogin, now: Instant, export:
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp)) { SecondButton(tr("Gece ekranı")) { model.showNight = true } }
         if (model.readings.isNotEmpty()) LiveChart(model.readings, now, login.vendor.historyHours)
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 24.dp), Arrangement.spacedBy(14.dp)) {
+            attention?.let { AttentionCard(it) }
             if (model.readsLoop) LoopCard(model, login.vendor, now)
             if (model.readsInsulin) InsulinSummary(model, login.vendor, now)
             LiveUpdatesCards()

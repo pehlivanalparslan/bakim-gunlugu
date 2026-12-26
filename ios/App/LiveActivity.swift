@@ -1,5 +1,4 @@
 import ActivityKit
-import AppIntents
 import BakimCore
 import Foundation
 import OSLog
@@ -15,6 +14,12 @@ actor LiveActivity {
     static var isOn: Bool {
         get { !UserDefaults.standard.bool(forKey: key) }
         set { UserDefaults.standard.set(!newValue, forKey: key) }
+    }
+
+    /// Kilit ekranında grafik yerine uzaktan okunan büyük değer.
+    static var isLarge: Bool {
+        get { UserDefaults.standard.bool(forKey: "canliEtkinlikBuyuk") }
+        set { UserDefaults.standard.set(newValue, forKey: "canliEtkinlikBuyuk") }
     }
 
     /// iOS ayarlarında bu uygulama için canlı etkinlikler kapatılmış olabilir.
@@ -52,7 +57,7 @@ actor LiveActivity {
     }
 
     private static func request(_ state: LiveState, _ person: String?, _ channel: String?) -> String? {
-        let attributes = GlucoseActivityAttributes(person: person, startedAt: .now)
+        let attributes = GlucoseActivityAttributes(person: person, startedAt: .now, large: isLarge)
         if #available(iOS 18, *), let channel,
            let activity = try? Activity.request(attributes: attributes, content: content(state), pushType: .channel(channel)) {
             return activity.id
@@ -69,17 +74,5 @@ actor LiveActivity {
 
     private static func content(_ state: LiveState) -> ActivityContent<LiveState> {
         ActivityContent(state: state, staleDate: state.staleDate)
-    }
-}
-
-/// Kestirmeler uygulamasında görünür. "Her gün şu saatte" otomasyonuna eklenirse iOS'un 8 saatlik sınırı,
-/// uygulama açılmadan aşılır.
-struct ShowLiveGlucoseIntent: LiveActivityIntent {
-    static let title: LocalizedStringResource = "Canlı şekeri yenile"
-    static let description = IntentDescription("Kilit ekranındaki canlı şekeri yeniden başlatır ve son ölçümü alır.")
-
-    func perform() async throws -> some IntentResult {
-        await LiveModel.shared.showLive()
-        return .result()
     }
 }

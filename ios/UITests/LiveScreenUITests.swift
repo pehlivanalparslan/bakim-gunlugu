@@ -340,6 +340,7 @@ final class LiveScreenUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Uyarıyı kapat"].waitForExistence(timeout: 15))
         XCTAssertTrue(element(containing: "Bu uyarı kaçabilir ve sensörün alarmının yerine geçmez").exists)
         XCTAssertTrue(element(containing: "Uygulamayı uyandıracak sensör seçilmedi").exists)
+        XCTAssertTrue(element(containing: "Geçerli profil: Olağan").exists)
         screenshot("dusuk-uyarisi")
 
         app.terminate()
@@ -349,6 +350,8 @@ final class LiveScreenUITests: XCTestCase {
         // 62 yalnız uygulama arkadayken okunmuş olabilir.
         let came = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Şeker düşük: 62 mg/dL")).firstMatch
         XCTAssertTrue(came.waitForExistence(timeout: 60), "Bildirim gelmedi")
+        // Dynamic Island'ı olan telefonda değer de yenilenir; uyarı ekrandan önce gönderilir.
+        if island("123 mg/dL").exists { XCTAssertTrue(island("62 mg/dL").waitForExistence(timeout: 15), "Dynamic Island eski değerde kaldı") }
         screenshotDevice("dusuk-bildirimi")
         XCTAssertNotEqual(app.state, .runningForeground)
 
@@ -356,6 +359,45 @@ final class LiveScreenUITests: XCTestCase {
         app.launch()
         reveal(app.buttons["Uyarıyı kapat"]).tap()
         XCTAssertTrue(app.buttons["Uyarıyı aç"].waitForExistence(timeout: 15))
+        disconnect()
+    }
+
+    /// Dynamic Island'daki değer; bildirimin başlığı başka sözcükle başlar.
+    private func island(_ value: String) -> XCUIElement {
+        XCUIApplication(bundleIdentifier: "com.apple.springboard").descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@", value)).firstMatch
+    }
+
+    /// Profil elle seçilir ve bitirilir; yüksek sınırı ile saatler o profile yazılır.
+    func testUyariProfilleri() {
+        continueAfterFailure = true
+        app.buttons["Canlı"].tap()
+        openForm("Dexcom")
+        write("bekleyen", in: app.textFields["E-posta veya kullanıcı adı"])
+        write("dogru", in: app.secureTextFields["Dexcom şifresi"])
+        tap(app.buttons["Bağlan"])
+        XCTAssertTrue(element(containing: "123 mg/dL").waitForExistence(timeout: 15))
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(element(containing: "123 mg/dL").waitForExistence(timeout: 30))
+        reveal(app.buttons["Uyarıyı aç"]).tap()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.matching(NSPredicate(format: "label IN %@", ["Allow", "İzin Ver"])).firstMatch
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        XCTAssertTrue(app.buttons["Uyarıyı kapat"].waitForExistence(timeout: 15))
+
+        // İlk "Uyku" geçiş, ikincisi ayarlanacak profil düğmesidir.
+        reveal(app.buttons.matching(identifier: "Uyku").element(boundBy: 0)).tap()
+        XCTAssertTrue(element(containing: "Geçerli profil: Uyku, saat").waitForExistence(timeout: 10))
+        reveal(app.buttons["Süreyi beklemeden bitir"]).tap()
+        XCTAssertTrue(element(containing: "Geçerli profil: Olağan").waitForExistence(timeout: 10))
+        reveal(app.buttons.matching(identifier: "Okul").element(boundBy: 1)).tap()
+        reveal(app.buttons["Okul saatlerini ekle"]).tap()
+        reveal(app.buttons["Saatleri sil"]).tap()
+        XCTAssertTrue(app.buttons["Okul saatlerini ekle"].waitForExistence(timeout: 10))
+        reveal(app.buttons["250"]).tap()
+        XCTAssertTrue(element(containing: "En çok iki saatte bir yinelenir").waitForExistence(timeout: 10))
+        screenshot("uyari-profili")
+        reveal(app.buttons["Uyarıyı kapat"]).tap()
         disconnect()
     }
 

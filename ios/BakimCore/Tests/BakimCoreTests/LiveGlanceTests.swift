@@ -78,3 +78,16 @@ private func readings(_ count: Int, every minutes: Double) -> [GlucoseReading] {
     let login = try #require((JSONSerialization.jsonObject(with: JSONEncoder().encode(site)) as? [String: Any])?["login"] as? [String: String])
     #expect(login == ["vendor": "nightscout", "site": "https://ornek.example"])
 }
+
+@Test func kilitEkranindaEskiIobYazilmaz() throws {
+    func line(insulin: Double?, carbs: Double?) throws -> String? {
+        var state = try #require(LiveState(readings(3, every: 5)))
+        func reported(_ value: Double, _ minutes: Double?) -> LoopStatus.Reported? { minutes.map { .init(value: value, time: now.addingTimeInterval(-$0 * 60)) } }
+        state.add(LoopStatus(lastRun: now, failedSince: false, insulin: reported(1.25, insulin), carbs: reported(20, carbs), sensorAt: nil, setAt: nil), now: now)
+        #expect(try JSONDecoder().decode(LiveState.self, from: JSONEncoder().encode(state)) == state)
+        return state.loopLine
+    }
+    #expect(try line(insulin: 5, carbs: 5) == "IOB 1,25 ünite · COB 20 g")
+    #expect(try line(insulin: 11, carbs: 5) == "COB 20 g")
+    #expect(try line(insulin: nil, carbs: 20) == nil)
+}

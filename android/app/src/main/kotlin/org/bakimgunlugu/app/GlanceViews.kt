@@ -65,7 +65,7 @@ private fun numberIcon(text: String): IconCompat {
 }
 
 /** Süregelen, sessiz bildirim. Ölçümün yaşını sistem kendisi sayar; uygulama durdurulsa bile değer yeni görünmez. */
-internal fun liveNotification(context: Context, glance: Glance, person: String?): Notification {
+internal fun liveNotification(context: Context, glance: Glance, person: String?, loop: String? = null): Notification {
     NotificationManagerCompat.from(context).createNotificationChannel(
         // Sessiz önem düzeyi kilit ekranında gizlenebilir; bu yüzden olağan düzeyde ama sessizdir.
         NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT)
@@ -73,7 +73,7 @@ internal fun liveNotification(context: Context, glance: Glance, person: String?)
             .setSound(null, null).setVibrationEnabled(false).setShowBadge(false).build(),
     )
     val builder = NotificationCompat.Builder(context, CHANNEL)
-        .setContentTitle(glance.title).setContentText(glance.detail).setSubText(person)
+        .setContentTitle(glance.title).setContentText(if (glance is Glance.Current) listOfNotNull(loop, glance.detail).joinToString(" · ") else glance.detail).setSubText(person)
         .setContentIntent(openApp(context))
         .setOngoing(glance != Glance.NeedsApp).setOnlyAlertOnce(true)
         .setCategory(NotificationCompat.CATEGORY_STATUS)
@@ -94,8 +94,8 @@ internal fun liveNotification(context: Context, glance: Glance, person: String?)
     return builder.build()
 }
 
-internal fun notify(context: Context, glance: Glance, person: String?) =
-    post(context, if (glance == Glance.NeedsApp) SIGN_IN_ID else NOTIFICATION_ID, liveNotification(context, glance, person))
+internal fun notify(context: Context, glance: Glance, person: String?, loop: String? = null) =
+    post(context, if (glance == Glance.NeedsApp) SIGN_IN_ID else NOTIFICATION_ID, liveNotification(context, glance, person, loop))
 
 /** İzin yoksa göndermez. */
 internal fun post(context: Context, id: Int, notification: Notification, tag: String? = null) {
