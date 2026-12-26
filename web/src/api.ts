@@ -281,8 +281,11 @@ export async function send(path: string, method: string, body: unknown, failure:
   throw new Error(problem?.detail ? `${prefix}${problem.detail}.` : failure);
 }
 
-export interface Food { id: string; name: string; carbsPer100g: number; margin: number; portions: { label: string; grams: number }[] }
-export interface FoodTable { photo: 'none' | 'test' | 'claude'; weighedMargin: number; photoMargin: number; foods: Food[] }
+export type Measure = 'g' | 'ml';
+/** `own`: günlüğe kaydedilen kendi besini. `measure` yazılmazsa gramdır. */
+export interface Food { id: string; name: string; carbsPer100g: number; margin: number; portions: { label: string; grams: number }[]; measure?: Measure; own?: boolean }
+/** `labelMargin`: etiketin kendi payı; eski sunucu göndermez. */
+export interface FoodTable { photo: 'none' | 'test' | 'claude'; weighedMargin: number; photoMargin: number; labelMargin?: number; foods: Food[] }
 export interface PhotoItem { food?: string; name: string; grams: number; carbsPer100g: number; margin: number }
 
 const SIGNED_OUT = () => tr('Oturum kapandı. Bu pencereyi kapatıp yeniden giriş yapın.');
@@ -293,6 +296,12 @@ export async function fetchFoods(): Promise<FoodTable> {
   if (!response?.ok) throw new Error(tr('Yiyecek listesi alınamadı. Pencereyi kapatıp yeniden deneyin.'));
   return response.json();
 }
+
+/** Aynı adla kaydedilen eskisinin yerine geçer. */
+export const saveFood = (id: string, food: { name: string; carbsPer100g: number; portion?: number; measure: Measure }) =>
+  send(`foods/${id}`, 'PUT', food, tr('Besin kaydedildiği doğrulanamadı. Yeniden deneyin.'), tr('Kaydedilmedi: '));
+export const deleteFood = (id: string) =>
+  send(`foods/${id}`, 'DELETE', undefined, tr('Silindiği doğrulanamadı. Yeniden deneyin.'), tr('Silinmedi: '));
 
 /** Fotoğraf saklanmaz; `test` doğruysa sonuç uydurmadır. */
 export async function readPhoto(jpeg: Blob): Promise<{ test: boolean; items: PhotoItem[] }> {

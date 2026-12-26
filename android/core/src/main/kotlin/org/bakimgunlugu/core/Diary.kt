@@ -28,6 +28,9 @@ interface Diary : HealthDiary {
     fun deleteEntry(id: String)
     fun setSeparate(id: String, otherId: String, separate: Boolean)
     fun foods(): FoodTable
+    /** Aynı adla kaydedilen besin eskisinin yerine geçer. */
+    fun saveFood(id: String, food: OwnFood)
+    fun deleteFood(id: String)
     /** Günlükteki kayıtlardan bağımsızdır; sunucu dışarıya kullanıcıyla ilgili bilgi göndermez. */
     fun news(): NewsView
     /** Fotoğraf sunucuda saklanmaz; gerçek servis bağlıysa oradan servise gider. */
@@ -320,6 +323,9 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
         if (reply.status != 200) fail(reply, UNEXPECTED)
         return decode(reply.body)
     }
+
+    override fun saveFood(id: String, food: OwnFood) = put("foods/${pathPart(id)}", json.encodeToString(OwnFood.serializer(), food))
+    override fun deleteFood(id: String) = delete("foods/${pathPart(id)}")
 
     override fun readPhoto(jpeg: ByteArray): PhotoResult {
         val failed = tr("Fotoğraf incelenemedi. Yeniden deneyin veya yiyecekleri listeden seçin.")

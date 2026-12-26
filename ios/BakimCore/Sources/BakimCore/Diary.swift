@@ -40,6 +40,9 @@ public protocol Diary: HealthDiary {
     /// Sunucuda kayıt oluşturmaz.
     func now(_ question: NowQuestion) async throws -> NowAdvice
     func foods() async throws -> FoodTable
+    /// Aynı adla kaydedilen besin eskisinin yerine geçer.
+    func saveFood(id: String, _ food: OwnFood) async throws
+    func deleteFood(id: String) async throws
     /// Günlükteki kayıtlardan bağımsızdır; sunucu dışarıya kullanıcıyla ilgili bilgi göndermez.
     func news() async throws -> NewsView
     /// Sunucu fotoğrafı ve sonucu saklamaz.
@@ -381,6 +384,9 @@ public final class DiaryClient: Diary {
         guard reply.status == 200 else { throw failure(reply) }
         return try decode(reply.body)
     }
+
+    public func saveFood(id: String, _ food: OwnFood) async throws { try await put(["foods", id], food) }
+    public func deleteFood(id: String) async throws { try await delete(["foods", id]) }
 
     public func readPhoto(_ jpeg: Data) async throws -> PhotoResult {
         let failed = tr("Fotoğraf incelenemedi. Yeniden deneyin veya yiyecekleri listeden seçin.")

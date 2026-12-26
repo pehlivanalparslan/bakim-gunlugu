@@ -396,10 +396,11 @@ public final class DayModel {
         meal?.picks = picks
     }
 
+    /// Etiket açıkken yalnız etiketi kapatır.
     public func closeMeal() {
         guard !busy else { return }
         message = nil
-        meal = nil
+        if meal?.label != nil { meal?.label = nil } else { meal = nil }
     }
 
     /// `load` fotoğrafı küçültülmüş JPEG olarak verir; açılamazsa nil. Yeni fotoğraf öncekinin sonucunun yerine geçer.
@@ -413,6 +414,65 @@ public final class DayModel {
             guard let table = meal?.table else { return }
             meal?.picks += result.items.map { FoodPick($0, table, test: result.test) }
             if result.items.isEmpty { message = tr("Fotoğrafta yiyecek bulunamadı. Listeden seçebilirsiniz.") }
+        }
+    }
+
+    public func openLabel() {
+        guard !busy else { return }
+        message = nil
+        meal?.label = LabelEntry()
+    }
+
+    /// Kişi uyarıyı okuyup düzeltmeye başladı.
+    public func clearMessage() {
+        if !busy { message = nil }
+    }
+
+    public func change(label: LabelEntry) {
+        guard !busy, meal?.label != nil, meal?.label != label else { return }
+        message = nil
+        meal?.label = label
+    }
+
+    /// `load` etiketi telefonda okur; açılamazsa nil. Önceki fotoğrafın sayısı yenisinin yanında kalmaz.
+    public func readLabel(_ load: @MainActor () async -> LabelPhoto?) async {
+        guard let name = meal?.label?.draft.name else { return }
+        await submit {
+            meal?.label?.draft = LabelDraft()
+            meal?.label?.draft.name = name
+            meal?.label?.reading = nil
+            meal?.label?.strip = nil
+            guard let photo = await load() else {
+                throw DiaryError(tr("Fotoğraf okunamadı. Başka bir fotoğraf deneyin veya değerleri etikete bakıp yazın."))
+            }
+            let reading = BakimCore.readLabel(photo.words)
+            meal?.label?.reading = reading
+            meal?.label?.strip = photo.strip(reading)
+            if let reading { meal?.label?.draft.fill(reading) }
+            if reading?.carbs.any == nil {
+                message = tr("Karbonhidrat sayısı okunamadı. Etikete bakıp yazın veya daha yakından, düz ve aydınlık bir fotoğraf çekin.")
+            }
+        }
+    }
+
+    /// Kişinin etiketle karşılaştırıp onayladığı besini tahmine katar; isterse besinlerine kaydeder.
+    public func addLabel() async {
+        guard let label = meal?.label else { return }
+        await submit {
+            let own = try label.draft.food()
+            if label.keep { try await ask { try await $0.saveFood(id: label.id, own) } }
+            guard let table = meal?.table else { return }
+            let food = Food(id: label.id, own, margin: table.labelMargin ?? 0.2, own: label.keep)
+            if label.keep { meal?.table.add(food) }
+            meal?.picks.append(FoodPick(food))
+            meal?.label = nil
+        }
+    }
+
+    public func delete(food: Food) async {
+        await submit {
+            try await ask { try await $0.deleteFood(id: food.id) }
+            meal?.table.foods.removeAll { $0.id == food.id }
         }
     }
 

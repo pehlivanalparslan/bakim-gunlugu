@@ -155,6 +155,10 @@ select { font: inherit; height: 3.25rem; width: 100%; min-width: 0; padding: 0 .
 .photo input { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: pointer; }
 .photo:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
 .preview { width: 100%; max-height: 14rem; object-fit: cover; border-radius: .875rem; }
+.label-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: 1.125rem; }
+.strip { width: 100%; max-height: 16rem; object-fit: contain; border-radius: .5rem; background: var(--segment-track); }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; align-items: end; }
+.own { display: flex; gap: .5rem; margin-top: .5rem; } .own > button:first-child { flex: 1; text-align: left; }
 .matches { display: flex; flex-wrap: wrap; gap: .5rem; }
 .food { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: .5rem .75rem; padding: 1rem 0; border-top: 1px solid var(--line); }
 .food > div { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: .75rem; }

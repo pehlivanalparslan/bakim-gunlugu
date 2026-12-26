@@ -45,7 +45,7 @@ final class DiaryUITests: XCTestCase {
     /// Küçük ekranda klavyenin üstündeki gönderme düğmesi alttaki öğeyi örter; öğe düğmenin üstüne kaydırılır.
     /// Kenar boşluğundan sürüklenir; yazı alanının üstünden sürüklenirse imleç kayabilir.
     private func raiseAboveSubmit(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        let submit = app.buttons.matching(NSPredicate(format: "label IN %@", ["Bağlan", "Giriş yap", "Kaydet", "Katıl", "Önizle", "Bildir", "Hesapla", "Ayarları kaydet", "Tahmini forma yaz"])).firstMatch
+        let submit = app.buttons.matching(NSPredicate(format: "label IN %@", ["Bağlan", "Giriş yap", "Kaydet", "Katıl", "Önizle", "Bildir", "Hesapla", "Ayarları kaydet", "Tahmini forma yaz", "Etiketle karşılaştırdım, ekle"])).firstMatch
         func drag(from start: CGFloat, to end: CGFloat) {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: start))
                 // Sonunda durup beklenir; hızla bırakılırsa form kaymayı sürdürür ve yavaş Mac'te alan iki yöne savrulup durur.
@@ -57,7 +57,9 @@ final class DiaryUITests: XCTestCase {
         for _ in 0..<12 {
             let top = settings.exists && settings.isHittable && settings.frame.maxY < 140 ? settings.frame.maxY : 56
             if element.frame.maxY > submit.frame.minY - 16 {
-                drag(from: 0.36, to: 0.2)
+                // Büyük telefonda klavye açıkken formun üst bölümünden sürüklemek kaydırmayabiliyor; düğmenin hemen üstünden başlanır.
+                let start = min(0.46, max(0.36, (submit.frame.minY - 24) / app.frame.height))
+                drag(from: start, to: start - 0.16)
             } else if element.frame.minY < top {
                 // Fazla kayıp formun üst kenarının dışında kaldı; orada dokunulamaz.
                 drag(from: 0.2, to: 0.3)
@@ -382,6 +384,34 @@ final class DiaryUITests: XCTestCase {
         waitFor("Tahmin yazıldı: 48–64 g arası olabilir.")
         XCTAssertEqual(app.textFields["Karbonhidrat (gram)"].value as? String, "56")
         XCTAssertEqual(app.textFields["Ne yendi?"].value as? String, "Pirinç pilavı")
+    }
+
+    /// Etiket fotoğrafsız, elle doldurulur; onaylanan besin listeye girer ve silinir.
+    func testEtikettenBesinKaydedilir() {
+        openEstimate()
+        let open = app.buttons["Paketli besinin etiketini oku"]
+        raiseAboveSubmit(open)
+        open.tap()
+        waitFor("Besin etiketi")
+        app.buttons["Etiketle karşılaştırdım, ekle"].tap()
+        waitFor("Besinin adını yazın.")
+        write("Deneme bisküvisi", in: app.textFields["Besinin adı"])
+        write("15", in: app.textFields["Etiketteki karbonhidrat (g)"])
+        let portion = app.buttons["Bir porsiyon için"]
+        raiseAboveSubmit(portion)
+        portion.tap()
+        write("25", in: app.textFields["Bir porsiyon (g)"])
+        waitFor("100 g içinde 60 g karbonhidrat eder.")
+        screenshot("besin-etiketi")
+        app.buttons["Etiketle karşılaştırdım, ekle"].tap()
+        waitFor("≈ 15 g, 12–18 g arası olabilir")
+        let remove = app.buttons["Deneme bisküvisi: listeden sil"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 15))
+        raiseAboveSubmit(remove)
+        screenshot("besinlerim")
+        remove.tap()
+        tap(app.buttons["Evet, sil"])
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 15))
     }
 
     /// Simülatörün örnek fotoğraflarından biri sunucuya gider; örnek kipte sonuç uydurmadır ve öyle yazar.

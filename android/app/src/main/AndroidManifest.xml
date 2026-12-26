@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Android 17 ve sonrası: evdeki bilgisayarda çalışan günlük sunucusuna bağlanmak için kullanıcıdan istenir. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
@@ -72,6 +72,8 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/photo_paths" />
         </provider>
+        <!-- Yazı tanıma kitaplığı fotoğrafı göndermez ama kullanım istatistiğini Google'a gönderir. Göndereni kaldırınca istatistik telefonda kalır. -->
+        <service android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery" tools:node="remove" />
         <service android:name=".LiveService" android:exported="false" android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
