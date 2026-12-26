@@ -198,7 +198,7 @@ class LiveUpdatesTest {
         assertTrue(first === glucoseAlert)
 
         // Susturulan düşük sessiz kalır, çok düşük beklemez.
-        glucoseAlert!!.actions.single().actionIntent.send()
+        glucoseAlert!!.actions.single { "sustur" in it.title }.actionIntent.send()
         shadowOf(android.os.Looper.getMainLooper()).idle()
         assertNull(glucoseAlert)
         next(65, 64, 63)
@@ -207,6 +207,50 @@ class LiveUpdatesTest {
         assertEquals("Çok düşük: 50 mg/dL", glucoseAlert!!.title)
         next(80, 100, 115)
         assertNull(glucoseAlert)
+        service.destroy()
+    }
+
+    @Test fun `şeker verildi düğmesi 15 dakika sayar, sonra yeniden ölçmeyi hatırlatır`() {
+        reply = { falling(85, 75, 65) }
+        turnOn(reading(6, 85))
+        Alerts.setOn(app, true)
+        val service = run()
+        glucoseAlert!!.actions.single { "Şeker verdim" in it.title }.actionIntent.send()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertNull(glucoseAlert)
+        val at = Recheck.at(app)!!
+        assertTrue(java.time.Duration.between(Instant.now(), at).toMinutes() in 14..15)
+        assertTrue(alarms.scheduledAlarms.any { it.type == AlarmManager.RTC_WAKEUP && it.triggerAtMs == at.toEpochMilli() })
+        AlarmReceiver().onReceive(app, Intent())
+        assertNull(glucoseAlert)
+
+        RecheckReceiver().onReceive(app, Intent())
+        assertEquals("15 dakika doldu: yeniden ölçün", notification(RECHECK_ID)!!.title)
+        assertNull(Recheck.at(app))
+        Recheck.start(app)
+        assertNull(notification(RECHECK_ID))
+        Recheck.stop(app)
+        RecheckReceiver().onReceive(app, Intent())
+        assertNull(notification(RECHECK_ID))
+        service.destroy()
+    }
+
+    @Test fun `uzun süren yüksekte ayrı ve sessiz kanaldan uyarır`() {
+        Alerts.save(app, org.bakimgunlugu.core.AlertSettings(high = 250, highMinutes = 60))
+        reply = { falling(*IntArray(13) { 280 }) }
+        turnOn(reading(6, 280))
+        Alerts.setOn(app, true)
+        val service = run()
+        val shown = notification(HIGH_ALERT_ID)!!
+        assertEquals("Şeker uzun süredir yüksek: 280 mg/dL", shown.title)
+        assertNull(glucoseAlert)
+        assertEquals(1, shown.actions.size)
+        val channel = app.getSystemService(NotificationManager::class.java).getNotificationChannel(shown.channelId)
+        assertEquals(android.media.AudioAttributes.USAGE_NOTIFICATION, channel.audioAttributes.usage)
+        store.save(SavedSource(login, last = reading(6, 280)))
+        reply = { falling(200, 190, 180) }
+        AlarmReceiver().onReceive(app, Intent())
+        assertNull(notification(HIGH_ALERT_ID))
         service.destroy()
     }
 

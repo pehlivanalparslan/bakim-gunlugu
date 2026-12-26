@@ -132,6 +132,7 @@ class BootReceiver : BroadcastReceiver() {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         LiveUpdates.sync(context)
         Reminders.show(context)
+        Recheck.schedule(context)
         AlertCheck.remind(context)
     }
 }
@@ -140,7 +141,7 @@ class LiveService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val store by lazy { LiveUpdates.openStore(this) }
     private var source: Pair<SourceLogin, GlucoseSource>? = null
-    /** Son bir saatin ölçümleri; şekerin yönü buradan hesaplanır. */
+    /** Son ölçümler; şekerin yönü ve yüksek kaldığı süre buradan hesaplanır. */
     private var recent = emptyList<GlucoseReading>()
     private var failures = 0
     private var checking = false
@@ -223,8 +224,10 @@ class LiveService : Service() {
             source = login to it
             recent = emptyList()
         }
+        // Yüksek uyarısı seçilen sürenin tamamını görmek ister.
+        val minutes = if (Alerts.isOn(this)) Alerts.settings(this).historyMinutes else 60
         try {
-            val readings = inOrder(withContext(LiveUpdates.io) { current.readings(60) })
+            val readings = inOrder(withContext(LiveUpdates.io) { current.readings(minutes) })
             val latest = readings.lastOrNull()
             failures = 0
             if (latest != null) recent = readings
