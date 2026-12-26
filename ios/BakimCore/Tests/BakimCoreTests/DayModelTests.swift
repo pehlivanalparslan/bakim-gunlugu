@@ -9,6 +9,7 @@ private let signedOut = DiaryError("Oturum kapandı. Yeniden giriş yapın.", .s
 private actor Server {
     var entries: [String: Entry] = [:]
     var sessions: Set<UUID> = []
+    var ownFoods: [String: OwnFood] = [:]
     var pumpEvents: [PumpEvents] = []
     var glucose: [GlucoseUpload] = []
     var password = BakimCoreTests.password
@@ -20,6 +21,10 @@ private actor Server {
     func setLoseReply(_ value: Bool) { loseReply = value }
     func setDown(_ value: Bool) { down = value }
     func put(_ id: String, _ entry: Entry) { entries[id] = entry }
+    func save(_ session: UUID, _ id: String, _ food: OwnFood?) throws {
+        try check(session)
+        ownFoods[id] = food
+    }
     func endSessions() { sessions = [] }
 
     func signIn(_ id: UUID, _ given: String) throws {
@@ -94,6 +99,8 @@ private struct FakeDiary: Diary {
     func saveDoseSettings(_ settings: DoseSettings) async throws { throw DiaryError("Beklenmeyen çağrı") }
     func now(_ question: NowQuestion) async throws -> NowAdvice { throw DiaryError("Beklenmeyen çağrı") }
     func foods() async throws -> FoodTable { try contractTable() }
+    func saveFood(id food: String, _ value: OwnFood) async throws { try await server.save(id, food, value) }
+    func deleteFood(id food: String) async throws { try await server.save(id, food, nil as OwnFood?) }
     func readPhoto(_ jpeg: Data) async throws -> PhotoResult {
         try await server.check(id)
         return PhotoResult(test: true, items: jpeg.isEmpty ? [] : [ricePhoto])
@@ -224,6 +231,50 @@ private final class Phone {
         #expect(await phone.server.entries.isEmpty)
         #expect(await phone.save())
         #expect(model.notice == "Kaydedildi: 23 Aralık 18:30, Öğün: Beyaz ekmek, 13 g karbonhidrat.")
+    }
+
+    @Test func etikettenOkunanBesinOnaylanincaEklenir() async throws {
+        try await phone.connect()
+        model.add(today: false)
+        await model.openMeal()
+        model.openLabel()
+        func edit(_ change: (inout LabelEntry) -> Void) throws {
+            var label = try #require(model.meal?.label)
+            change(&label)
+            model.change(label: label)
+        }
+        try edit { $0.draft.name = "Yulaflı bisküvi" }
+        func word(_ text: String, _ x: Double, _ y: Double) -> LabelWord { LabelWord(text, x0: x, y0: y, x1: x + 15 * Double(text.count), y1: y, h: 24) }
+        let words = [word("100 g", 420, 50), word("Porsiyon (25 g)", 560, 50), word("Karbonhidrat", 20, 110), word("62 g", 420, 110)]
+        await model.readLabel { LabelPhoto(words: words) { $0 == nil ? nil : Data([1]) } }
+        #expect(model.meal?.label?.draft.carbs == "62" && model.meal?.label?.draft.basis == .per100 && model.meal?.label?.draft.portion == "25")
+        #expect(model.meal?.label?.strip == Data([1]) && model.meal?.label?.reading?.line == "Karbonhidrat 62 g" && model.message == nil)
+        // Okunamayan yeni fotoğraf öncekinin sayısını bırakmaz; yazılan ad kalır.
+        await model.readLabel { nil }
+        #expect(model.message?.hasPrefix("Fotoğraf okunamadı.") == true)
+        #expect(model.meal?.label?.draft.carbs == "" && model.meal?.label?.strip == nil && model.meal?.label?.draft.name == "Yulaflı bisküvi")
+        await model.readLabel { LabelPhoto(words: words) { _ in nil } }
+        try edit { $0.draft.carbs = "62,5" }
+        await phone.server.setDown(true)
+        await model.addLabel()
+        #expect(model.message == "Sunucuya ulaşılamadı." && model.meal?.label != nil && model.meal?.picks.isEmpty == true)
+        await phone.server.setDown(false)
+        await model.addLabel()
+        #expect(await phone.server.ownFoods.values.map(\.self) == [OwnFood(name: "Yulaflı bisküvi", carbsPer100g: 62.5, portion: 25, measure: .g)])
+        #expect(model.meal?.label == nil && model.meal?.total?.range == "13–19")
+        await model.delete(food: try #require(model.meal?.table.own.first))
+        #expect(await phone.server.ownFoods.isEmpty)
+        #expect(model.meal?.table.own.isEmpty == true && model.meal?.picks.count == 1)
+
+        // Kaydedilmesi istenmeyen besin yalnız bu tahmine girer.
+        model.openLabel()
+        try edit { ($0.draft.name, $0.draft.carbs, $0.draft.basis, $0.keep) = ("Süt", "10", .per100, false) }
+        await model.addLabel()
+        #expect(await phone.server.ownFoods.isEmpty)
+        #expect(model.meal?.table.own.isEmpty == true && model.meal?.picks.last?.name == "Süt")
+        model.openLabel()
+        model.closeMeal()
+        #expect(model.meal != nil && model.meal?.label == nil)
     }
 
     @Test func eklenenGunDogrudur() async throws {

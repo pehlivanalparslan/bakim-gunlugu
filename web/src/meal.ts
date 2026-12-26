@@ -1,14 +1,14 @@
-import type { Food, FoodTable, PhotoItem } from './api';
+import type { Food, FoodTable, Measure, PhotoItem } from './api';
 import { parseNumber } from './format';
 import { tr } from './i18n';
 
 /** Miktarın nasıl belirlendiği; belirsizlik payı buna bağlıdır. Sayı, porsiyon listesindeki sıradır. */
 export type Unit = 'photo' | 'weighed' | number;
 /** `seen`: yiyecek fotoğraftan geldi; `test` ise uydurmadır ve miktarı düzeltilse de öyle kalır. */
-export interface Pick { name: string; carbsPer100g: number; margin: number; portions: Food['portions']; amount: string; unit: Unit; seen?: 'photo' | 'test' }
+export interface Pick { name: string; carbsPer100g: number; margin: number; portions: Food['portions']; amount: string; unit: Unit; measure?: Measure; seen?: 'photo' | 'test' }
 export interface Total { carbs: number; low: number; high: number }
 
-export const fromList = (f: Food): Pick => ({ ...f, amount: '1', unit: 0 });
+export const fromList = (f: Food): Pick => (f.portions.length ? { ...f, amount: '1', unit: 0 } : { ...f, amount: '', unit: 'weighed' });
 
 export const fromPhoto = (item: PhotoItem, table: FoodTable, test = false): Pick => ({
   ...item, portions: table.foods.find((f) => f.id === item.food)?.portions ?? [], amount: String(item.grams), unit: 'photo', seen: test ? 'test' : 'photo',

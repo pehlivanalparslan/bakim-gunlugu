@@ -39,6 +39,8 @@ extension Diary {
     func deleteMeasure(id: String) async throws { throw unexpected }
     func importHealth(_ data: HealthImport) async throws { throw unexpected }
     func deleteImported(source: String) async throws { throw unexpected }
+    func saveFood(id: String, _ food: OwnFood) async throws { throw unexpected }
+    func deleteFood(id: String) async throws { throw unexpected }
     func readPhoto(_ jpeg: Data) async throws -> PhotoResult { throw unexpected }
     func join(invite: String, password: String) async throws -> String { throw unexpected }
     /// Kısıtlama yok.

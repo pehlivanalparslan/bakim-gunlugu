@@ -5,12 +5,36 @@ public struct Portion: Decodable, Hashable, Sendable {
     public let grams: Double
 }
 
+/// İçecek etiketleri mililitreye göre yazılır; değerler o zaman 100 ml içindir.
+public enum FoodUnit: String, Codable, Sendable { case g, ml }
+
 public struct Food: Decodable, Equatable, Sendable {
     public let id: String
     public let name: String
     public let carbsPer100g: Double
     public let margin: Double
     public let portions: [Portion]
+    private var measure: FoodUnit?
+    private var own: Bool?
+
+    public var unit: FoodUnit { measure ?? .g }
+    /// Kişinin etiketten kaydettiği besin; listeden silinebilir.
+    public var isOwn: Bool { own ?? false }
+}
+
+extension Food {
+    init(id: String, _ food: OwnFood, margin: Double, own: Bool) {
+        self.init(id: id, name: food.name, carbsPer100g: food.carbsPer100g, margin: margin,
+                  portions: food.portion.map { [Portion(label: tr("porsiyon"), grams: $0)] } ?? [], measure: food.measure, own: own)
+    }
+}
+
+/// Etiketten kaydedilen besin. `carbsPer100g`, ölçü mililitreyse 100 ml içindir.
+public struct OwnFood: Encodable, Equatable, Sendable {
+    let name: String
+    let carbsPer100g: Double
+    let portion: Double?
+    let measure: FoodUnit
 }
 
 /// Fotoğrafı inceleyen servis; `test` fotoğrafa bakmaz, uydurma sonuç verir.
@@ -21,7 +45,16 @@ public struct FoodTable: Decodable, Sendable {
     public let photo: PhotoService
     public let weighedMargin: Double
     public let photoMargin: Double
-    public let foods: [Food]
+    public internal(set) var foods: [Food]
+    var labelMargin: Double?
+
+    public var own: [Food] { foods.filter(\.isOwn) }
+
+    /// Aynı adla kaydedilmiş eski besinin yerine geçer; sunucu da öyle yapar.
+    mutating func add(_ food: Food) {
+        func key(_ food: Food) -> String { food.name.lowercased(with: Locale(identifier: "tr_TR")) }
+        foods = [food] + foods.filter { !$0.isOwn || key($0) != key(food) }
+    }
 
     /// Türkçe harf yazılmasa da bulur; adı aramayla başlayan önce gelir.
     public func search(_ text: String) -> [Food] {
@@ -55,11 +88,11 @@ public struct PhotoResult: Decodable, Sendable {
 public enum AmountUnit: Hashable, Sendable {
     case photo, weighed, portion(Portion)
 
-    public var label: String {
+    public func label(_ measure: FoodUnit) -> String {
         switch self {
         case .photo: tr("gram, tahmin")
-        case .weighed: tr("gram, tartıldı")
-        case .portion(let portion): "\(portion.label) (\(formatNumber(portion.grams)) g)"
+        case .weighed: measure == .ml ? tr("ml, ölçüldü") : tr("gram, tartıldı")
+        case .portion(let portion): "\(portion.label) (\(formatNumber(portion.grams)) \(measure.rawValue))"
         }
     }
 }
@@ -95,6 +128,7 @@ public struct FoodPick: Equatable, Sendable {
     public let carbsPer100g: Double
     public let margin: Double
     public let portions: [Portion]
+    public let measure: FoodUnit
     public var amount: String
     public private(set) var unit: AmountUnit
     /// Fotoğraftan geldi.
@@ -107,6 +141,7 @@ public struct FoodPick: Equatable, Sendable {
         carbsPer100g = food.carbsPer100g
         margin = food.margin
         portions = food.portions
+        measure = food.unit
         amount = food.portions.isEmpty ? "" : "1"
         unit = food.portions.first.map(AmountUnit.portion) ?? .weighed
         seen = false
@@ -118,6 +153,7 @@ public struct FoodPick: Equatable, Sendable {
         carbsPer100g = item.carbsPer100g
         margin = item.margin
         portions = table.foods.first { $0.id == item.food }?.portions ?? []
+        measure = .g
         amount = formatNumber(item.grams)
         unit = .photo
         seen = true
@@ -149,10 +185,12 @@ public struct FoodPick: Equatable, Sendable {
 
 /// Karbonhidrat tahmininde seçilenler.
 public struct MealEstimate: Sendable {
-    public let table: FoodTable
+    public internal(set) var table: FoodTable
     public var picks: [FoodPick] = []
     /// Son seçilen, küçültülmüş fotoğraf; yalnız bellektedir.
     public internal(set) var photo: Data?
+    /// Açıksa kişi bir paketin etiketini okutuyor.
+    public internal(set) var label: LabelEntry?
 
     public var total: CarbEstimate? { CarbEstimate(picks, table) }
     public var test: Bool { picks.contains(where: \.test) }

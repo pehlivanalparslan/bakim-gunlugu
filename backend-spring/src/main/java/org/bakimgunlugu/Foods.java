@@ -2,6 +2,7 @@ package org.bakimgunlugu;
 
 import static org.bakimgunlugu.Texts.trOf;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.io.IOException;
 import java.util.List;
@@ -18,9 +19,12 @@ class Foods {
     /**
      * @param photo yiyeceğin İngilizce tanımı; yalnız fotoğraf tanımada kullanılır, istemciye gönderilmez
      * @param margin miktar porsiyonla seçilince karbonhidratın iki yana sapabileceği oran
+     * @param measure miktarın birimi: g veya ml; null ise gram
+     * @param own kişinin kendi kaydettiği besin
      */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     record Food(String id, String name, @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) String photo,
-                double carbsPer100g, double margin, List<Portion> portions) {}
+                double carbsPer100g, double margin, List<Portion> portions, String measure, Boolean own) {}
 
     private final List<Food> all;
 
@@ -40,6 +44,6 @@ class Foods {
 
     /** Yiyecek ve porsiyon adları da contract/i18n içindedir. */
     private static Food translated(Food f) {
-        return new Food(f.id(), trOf(f.name()), f.photo(), f.carbsPer100g(), f.margin(), f.portions().stream().map(p -> new Portion(trOf(p.label()), p.grams())).toList());
+        return new Food(f.id(), trOf(f.name()), f.photo(), f.carbsPer100g(), f.margin(), f.portions().stream().map(p -> new Portion(trOf(p.label()), p.grams())).toList(), f.measure(), f.own());
     }
 }

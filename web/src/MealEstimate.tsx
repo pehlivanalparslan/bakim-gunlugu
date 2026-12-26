@@ -1,7 +1,8 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
-import { fetchFoods, readPhoto, type FoodTable } from './api';
+import { deleteFood, fetchFoods, readPhoto, type Food, type FoodTable } from './api';
 import { formatNumber } from './format';
 import { Icon } from './Icon';
+import { LabelForm } from './LabelForm';
 import { estimate, fromList, fromPhoto, search, shrink, total, type Pick, type Total, type Unit } from './meal';
 import { tr } from './i18n';
 
@@ -13,6 +14,8 @@ export function MealEstimate({ onUse, onClose }: { onUse: (total: Total, names: 
   const [preview, setPreview] = useState<string>();
   const [looking, setLooking] = useState(false);
   const [message, setMessage] = useState<string>();
+  const [label, setLabel] = useState(false);
+  const [removing, setRemoving] = useState<Food>();
 
   useEffect(() => { fetchFoods().then(setTable, (e: Error) => setMessage(e.message)); }, []);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
@@ -41,6 +44,24 @@ export function MealEstimate({ onUse, onClose }: { onUse: (total: Total, names: 
     }
   };
 
+  /** Etiketten eklenen besin; kaydedildiyse listede de görünür, aynı adlı eskisinin yerine geçer. */
+  const addLabel = (food: Food) => {
+    if (food.own) setTable((old) => old && { ...old, foods: [food, ...old.foods.filter((f) => !f.own || f.name.toLocaleLowerCase('tr') !== food.name.toLocaleLowerCase('tr'))] });
+    add([fromList(food)]);
+    setLabel(false);
+  };
+  const remove = async (food: Food) => {
+    setMessage(undefined);
+    try {
+      await deleteFood(food.id);
+      setTable((old) => old && { ...old, foods: old.foods.filter((f) => f.id !== food.id) });
+    } catch (error) {
+      setMessage((error as Error).message);
+    }
+    setRemoving(undefined);
+  };
+
+  const own = table?.foods.filter((f) => f.own) ?? [];
   const test = picks.some((p) => p.seen === 'test');
   const sum = table && total(picks, table);
   return (
@@ -63,6 +84,8 @@ export function MealEstimate({ onUse, onClose }: { onUse: (total: Total, names: 
           </p>
         </>
       )}
+      {table && (label ? <LabelForm margin={table.labelMargin ?? 0.2} onAdd={addLabel} onClose={() => setLabel(false)} />
+        : <button type="button" className="with-icon" onClick={() => setLabel(true)}><Icon name="camera" />{' '}{tr('Paketli besinin etiketini oku')}</button>)}
       {preview && <img className="preview" src={preview} alt={tr('Seçilen öğün fotoğrafı')} />}
       {test && <p className="banner"><strong>{tr('Test verisi.')}</strong>{' '}{tr('Fotoğraf sonucu uydurmadır, fotoğrafınıza bakılmadı. Bu sayıyla insülin yapmayın.')}</p>}
       {message && <p role="alert" className="banner">{message}</p>}
@@ -76,6 +99,24 @@ export function MealEstimate({ onUse, onClose }: { onUse: (total: Total, names: 
                 <button key={f.id} type="button" onClick={() => { add([fromList(f)]); setQuery(''); }}>{f.name}</button>
               ))}
               {!search(table.foods, query).length && <p className="meta">{tr('Listede yok. Karbonhidratı paketinden veya bir besin tablosundan yazabilirsiniz.')}</p>}
+            </div>
+          )}
+        </div>
+      )}
+      {own.length > 0 && !query.trim() && (
+        <div role="group" aria-label={tr('Besinlerim')}>
+          <h3>{tr('Besinlerim')}</h3>
+          {own.map((f) => (
+            <div key={f.id} className="own">
+              <button type="button" onClick={() => add([fromList(f)])}>{f.name} <span className="meta">{tr('100 {0}: {1} g', f.measure ?? 'g', formatNumber(f.carbsPer100g))}</span></button>
+              <button type="button" className="square" aria-label={tr('{0}: listeden sil', f.name)} onClick={() => setRemoving(f)}><Icon name="close" /></button>
+            </div>
+          ))}
+          {removing && (
+            <div role="alert" className="banner">
+              <p>{tr('{0} besinlerinizden silinsin mi? Eklenmiş öğünler değişmez.', removing.name)}</p>
+              <button type="button" onClick={() => remove(removing)}>{tr('Evet, sil')}</button>
+              <button type="button" onClick={() => setRemoving(undefined)}>{tr('Vazgeç')}</button>
             </div>
           )}
         </div>
@@ -97,8 +138,8 @@ export function MealEstimate({ onUse, onClose }: { onUse: (total: Total, names: 
                     change(p.key, { unit, amount: typeof unit === 'number' ? '1' : typeof p.unit === 'number' ? '' : p.amount });
                   }}>
                     {p.unit === 'photo' && <option value="photo">{tr('gram, fotoğraftan tahmin')}</option>}
-                    {p.portions.map((o, i) => <option key={o.label} value={i}>{o.label} ({formatNumber(o.grams)} g)</option>)}
-                    <option value="weighed">{tr('gram, tartıldı')}</option>
+                    {p.portions.map((o, i) => <option key={o.label} value={i}>{o.label} ({formatNumber(o.grams)} {p.measure ?? 'g'})</option>)}
+                    <option value="weighed">{p.measure === 'ml' ? tr('ml, ölçüldü') : tr('gram, tartıldı')}</option>
                   </select>
                 </label>
                 <p className="meta">{part ? tr('{0} g karbonhidrat ({1}–{2} g)', Math.round(part.carbs), Math.round(part.low), Math.round(part.high)) : tr('Miktarı sayı olarak yazın.')}</p>

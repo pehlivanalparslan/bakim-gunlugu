@@ -35,6 +35,8 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.core)
     implementation(libs.health.connect)
+    // Yazı tanıma modeli uygulamanın içindedir; fotoğraf telefondan çıkmaz.
+    implementation(libs.text.recognition)
     implementation(libs.lifecycle.viewmodel.compose)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)

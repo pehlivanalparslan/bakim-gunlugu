@@ -1,6 +1,10 @@
 package org.bakimgunlugu.app
 
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.view.inputmethod.EditorInfo
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -16,6 +20,7 @@ import java.time.Instant
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.Json
+import org.bakimgunlugu.core.Basis
 import org.bakimgunlugu.core.CareEvent
 import org.bakimgunlugu.core.DayView
 import org.bakimgunlugu.core.DiaryException
@@ -23,8 +28,12 @@ import org.bakimgunlugu.core.DiaryLogin
 import org.bakimgunlugu.core.DiaryProblem
 import org.bakimgunlugu.core.Entry
 import org.bakimgunlugu.core.FoodTable
+import org.bakimgunlugu.core.FoodUnit
 import org.bakimgunlugu.core.FrequentMeal
 import org.bakimgunlugu.core.Gap
+import org.bakimgunlugu.core.LabelDraft
+import org.bakimgunlugu.core.LabelWord
+import org.bakimgunlugu.core.OwnFood
 import org.bakimgunlugu.core.PhotoItem
 import org.bakimgunlugu.core.PhotoResult
 import org.bakimgunlugu.core.PhotoService
@@ -38,6 +47,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -48,6 +58,7 @@ private val signedOut get() = DiaryException(DiaryProblem.SIGNED_OUT, "Oturum ka
 /** Bellekteki sahte günlük sunucusu; oturum her bağlantıda ayrıdır. */
 private class Server {
     val entries = linkedMapOf<String, Entry>()
+    val ownFoods = linkedMapOf<String, OwnFood>()
     var sessions = mutableSetOf<Any>()
     var password = PASSWORD
     var signIns = 0
@@ -84,6 +95,14 @@ private class Server {
         override fun foods(): FoodTable {
             check()
             return FoodTable(PhotoService.TEST, 0.15, 0.35, Json { ignoreUnknownKeys = true }.decodeFromString(File("../../contract/foods.json").readText()))
+        }
+        override fun saveFood(id: String, food: OwnFood) {
+            check()
+            ownFoods[id] = food
+        }
+        override fun deleteFood(id: String) {
+            check()
+            ownFoods -= id
         }
         override fun readPhoto(jpeg: ByteArray): PhotoResult {
             check()
@@ -240,6 +259,66 @@ class PersonalDiaryTest {
         assertEquals(0, server.entries.size)
         click("Kaydet")
         assertEquals(Entry("meal", "2026-12-23T18:30:00+03:00", mealName = "Pirinç pilavı, Beyaz ekmek", carbsG = 60.0), server.entries.values.single())
+    }
+
+    @Test fun `etiketten okunan besin onaylanınca eklenir ve kaydedilir`() {
+        start()
+        connect()
+        compose.add("Öğün")
+        click("Karbonhidratı tahmin et")
+        click("Paketli besinin etiketini oku")
+        compose.runOnIdle { model!!.readLabel { null } }
+        shows("Fotoğraf okunamadı")
+
+        // Uydurma etiket; porsiyon sütunundaki değer okunamamıştır.
+        val rows = listOf(listOf("Besin öğeleri" to 20f, "100 g" to 420f, "Porsiyon (25 g)" to 560f), listOf("Şekerler" to 20f, "21 g" to 420f, "5,3 g" to 560f), listOf("Karbonhidrat" to 20f, "62 g" to 420f))
+        val image = Bitmap.createBitmap(800, 240, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(image).apply { drawColor(Color.WHITE) }
+        val paint = Paint().apply { textSize = 30f; isAntiAlias = true }
+        val words = rows.flatMapIndexed { i, row ->
+            row.map { (text, x) ->
+                val y = 60f + i * 60
+                canvas.drawText(text, x, y, paint)
+                LabelWord(text, x.toDouble(), y - 10.0, x + paint.measureText(text).toDouble(), y - 10.0, 24.0)
+            }
+        }
+        compose.runOnIdle { model!!.readLabel { LabelPhoto(words, image) } }
+        shows("Okunan satır: \"Karbonhidrat 62 g\"")
+        assertEquals(LabelDraft("", "62", Basis.PER100, "25", FoodUnit.G), model!!.meal!!.label!!.draft)
+        click("Etiketle karşılaştırdım, ekle")
+        shows("Besinin adını yazın.")
+        assertEquals(0, server.ownFoods.size)
+        type("Besinin adı", "Yulaflı bisküvi")
+        // Kişi okunanı düzeltebilir; şekerden az karbonhidrat uyarır.
+        type("Etiketteki karbonhidrat", "12")
+        shows("Etiketteki şeker bu sayıdan fazla")
+        type("Etiketteki karbonhidrat", "62,5")
+        hides("Etiketteki şeker bu sayıdan fazla")
+        capture("besin-etiketi.png")
+        click("Etiketle karşılaştırdım, ekle")
+        assertEquals(listOf(OwnFood("Yulaflı bisküvi", 62.5, 25.0, FoodUnit.G)), server.ownFoods.values.toList())
+        shows("≈ 16 g, 13–19 g arası olabilir")
+        shows("Besinlerim")
+        capture("besinlerim.png")
+        click("Yulaflı bisküvi: listeden sil")
+        click("Evet, sil")
+        assertEquals(0, server.ownFoods.size)
+        hides("Besinlerim")
+        click("Tahmini forma yaz")
+        assertEquals("16", model!!.draft!!.carbs)
+    }
+
+    @Test fun `yan veya ters çekilen etiketin yönü yazıdan bulunur`() {
+        fun word(x: Double, y: Double) = listOf(LabelWord("a", 0.0, 0.0, x, y, 10.0))
+        assertEquals(listOf(0, 1, 2, 3, 0), listOf(word(50.0, 5.0), word(3.0, 50.0), word(-50.0, 0.0), word(0.0, -50.0), emptyList()).map(::quarterTurns))
+    }
+
+    /** Kitaplık güncellenince gönderen başka bir adla geri gelebilir. */
+    @Test @Suppress("DEPRECATION") fun `yazı tanıma kitaplığının istatistik göndereni uygulamada yoktur`() {
+        val app = RuntimeEnvironment.getApplication()
+        val services = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_SERVICES or PackageManager.GET_META_DATA).services.orEmpty()
+        assert(services.any { "mlkit" in it.name })
+        assertEquals(emptyList<String>(), services.filter { s -> s.metaData?.keySet().orEmpty().any { it.startsWith("backend:") } }.map { it.name })
     }
 
     @Test fun `uzun etkili insülin ayrı kaydedilir, düzeltirken türü korunur`() {

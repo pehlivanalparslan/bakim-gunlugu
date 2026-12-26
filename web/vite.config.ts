@@ -8,5 +8,7 @@ export default defineConfig({
   // Çeviriler web klasörünün dışındadır (contract/i18n).
   server: { proxy, fs: { allow: ['.', '../contract/i18n'] } },
   preview: { proxy },
+  // Okuyucu, dil dosyasını adıyla arar (labelPhoto.ts).
+  build: { rolldownOptions: { output: { assetFileNames: (file) => (file.names[0]?.endsWith('.traineddata.gz') ? 'assets/[name][extname]' : 'assets/[name]-[hash][extname]') } } },
   test: { environment: 'jsdom' },
 });

@@ -11,16 +11,26 @@ struct MealScreen: View {
     @State private var query = ""
     @State private var gallery: PhotosPickerItem?
     @State private var camera = false
+    @State private var removing: Food?
     @FocusState private var focus: Field?
 
     private enum Field: Hashable { case amount(Int), search }
 
     var body: some View {
+        if let label = meal.label { LabelScreen(model: model, label: label) } else { estimate }
+    }
+
+    private var estimate: some View {
         Page {
             VStack(alignment: .leading, spacing: 20) {
                 SheetHeader(title: tr("Karbonhidrat tahmini"), closeLabel: tr("Forma dön")) { model.closeMeal() }
                 VStack(alignment: .leading, spacing: 16) {
                     if meal.table.photo != .none { photo }
+                    Button(tr("Paketli besinin etiketini oku")) {
+                        focus = nil
+                        model.openLabel()
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
                     if meal.test {
                         Notice {
                             VStack(alignment: .leading, spacing: 4) {
@@ -31,6 +41,7 @@ struct MealScreen: View {
                     }
                     ForEach(Array(meal.picks.enumerated()), id: \.offset) { index, pick in card(pick, index) }
                     search
+                    if query.isEmpty && !meal.table.own.isEmpty { own }
                     if !meal.picks.isEmpty {
                         note(tr("Yağ, sos ve tarif farkı fotoğrafta görünmez. Mutfak terazisiyle tartmak aralığı en çok daraltan adımdır. Buradan insülin dozu hesaplanmaz."))
                     }
@@ -58,6 +69,10 @@ struct MealScreen: View {
         }
         .disabled(model.busy)
         .interactiveDismissDisabled()
+        .alert(tr("{0} silinsin mi?", removing?.name ?? ""), isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, presenting: removing) { food in
+            Button(tr("Evet, sil"), role: .destructive) { Task { await model.delete(food: food) } }
+            Button(tr("Hayır, kalsın"), role: .cancel) {}
+        } message: { _ in Text(tr("Besinlerinizden silinir. Eklenmiş öğünler değişmez.")) }
         .fullScreenCover(isPresented: $camera) {
             CameraView { image in
                 camera = false
@@ -137,11 +152,11 @@ struct MealScreen: View {
             }
             Menu {
                 ForEach(pick.units, id: \.self) { unit in
-                    Button(unit.label) { change(index) { $0.change(to: unit) } }
+                    Button(unit.label(pick.measure)) { change(index) { $0.change(to: unit) } }
                 }
             } label: {
                 HStack {
-                    Text(pick.unit.label).multilineTextAlignment(.leading)
+                    Text(pick.unit.label(pick.measure)).multilineTextAlignment(.leading)
                     Spacer()
                     Image(systemName: "chevron.up.chevron.down").foregroundStyle(Palette.textMuted).accessibilityHidden(true)
                 }
@@ -152,7 +167,7 @@ struct MealScreen: View {
                 .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.textMuted) }
                 .contentShape(Rectangle())
             }
-            .accessibilityLabel(tr("{0}: birim, {1}", pick.name, pick.unit.label))
+            .accessibilityLabel(tr("{0}: birim, {1}", pick.name, pick.unit.label(pick.measure)))
             note(pick.estimate(meal.table).map { tr("{0} g karbonhidrat ({1} g)", $0.amount, $0.range) } ?? tr("Miktarı sayı olarak yazın."))
         }
         .card()
@@ -164,6 +179,29 @@ struct MealScreen: View {
         guard next.indices.contains(index) else { return }
         edit(&next[index])
         model.change(picks: next)
+    }
+
+    /// Kişinin etiketten kaydettikleri; dokununca tahmine eklenir.
+    private var own: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(tr("Besinlerim")).sectionTitle()
+            ForEach(meal.table.own, id: \.id) { food in
+                HStack(spacing: 12) {
+                    Button { model.change(picks: meal.picks + [FoodPick(food)]) } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(food.name).type(.bodyStrong).multilineTextAlignment(.leading)
+                            note(tr("100 {0}: {1} g", food.unit.rawValue, formatNumber(food.carbsPer100g)))
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(tr("{0}: ekle", food.name))
+                    SquareButton(symbol: "xmark", label: tr("{0}: listeden sil", food.name)) { removing = food }
+                }
+            }
+        }
+        .card()
     }
 
     @ViewBuilder
@@ -209,7 +247,7 @@ struct MealScreen: View {
 }
 
 /// Sistemin kamera ekranı; vazgeçilirse nil verir.
-private struct CameraView: UIViewControllerRepresentable {
+struct CameraView: UIViewControllerRepresentable {
     let done: (UIImage?) -> Void
 
     func makeUIViewController(context: Context) -> UIImagePickerController {

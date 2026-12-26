@@ -384,6 +384,34 @@ final class DiaryUITests: XCTestCase {
         XCTAssertEqual(app.textFields["Ne yendi?"].value as? String, "Pirinç pilavı")
     }
 
+    /// Etiket fotoğrafsız, elle doldurulur; onaylanan besin listeye girer ve silinir.
+    func testEtikettenBesinKaydedilir() {
+        openEstimate()
+        let open = app.buttons["Paketli besinin etiketini oku"]
+        raiseAboveSubmit(open)
+        open.tap()
+        waitFor("Besin etiketi")
+        app.buttons["Etiketle karşılaştırdım, ekle"].tap()
+        waitFor("Besinin adını yazın.")
+        write("Deneme bisküvisi", in: app.textFields["Besinin adı"])
+        write("15", in: app.textFields["Etiketteki karbonhidrat (g)"])
+        let portion = app.buttons["Bir porsiyon için"]
+        raiseAboveSubmit(portion)
+        portion.tap()
+        write("25", in: app.textFields["Bir porsiyon (g)"])
+        waitFor("100 g içinde 60 g karbonhidrat eder.")
+        screenshot("besin-etiketi")
+        app.buttons["Etiketle karşılaştırdım, ekle"].tap()
+        waitFor("≈ 15 g, 12–18 g arası olabilir")
+        let remove = app.buttons["Deneme bisküvisi: listeden sil"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 15))
+        raiseAboveSubmit(remove)
+        screenshot("besinlerim")
+        remove.tap()
+        tap(app.buttons["Evet, sil"])
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 15))
+    }
+
     /// Simülatörün örnek fotoğraflarından biri sunucuya gider; örnek kipte sonuç uydurmadır ve öyle yazar.
     func testFotograftanKarbonhidratTahmini() {
         openEstimate()

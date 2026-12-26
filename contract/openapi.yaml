@@ -54,6 +54,32 @@ paths:
       summary: Karbonhidrat tahmininde kullanılan yiyecek tablosu ve belirsizlik payları
       responses:
         "200": { description: Tablo, content: { application/json: { schema: { $ref: "#/components/schemas/FoodTable" } } } }
+  /api/v1/foods/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      summary: Kişinin etiketten kaydettiği besin
+      description: Aynı adla kaydedilmiş besinin yerine geçer. Öğünleri görme ve kayıt ekleme izni ister. Fotoğraf sunucuya gelmez.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, carbsPer100g, measure]
+              properties:
+                name: { type: string, maxLength: 100 }
+                carbsPer100g: { type: number, minimum: 0, maximum: 150, description: "100 g'daki, measure ml ise 100 ml'deki karbonhidrat; g için en çok 100" }
+                portion: { type: [number, "null"], exclusiveMinimum: 0, maximum: 2000, description: Etiketteki porsiyonun gramı veya mililitresi }
+                measure: { enum: [g, ml] }
+      responses:
+        "204": { description: Kaydedildi }
+        "400": { description: Değer olanaksız }
+    delete:
+      summary: Kaydedilen besini listeden siler
+      description: Yinelenebilir. Eklenmiş öğünler değişmez.
+      responses:
+        "204": { description: Silindi }
   /api/v1/news:
     get:
       summary: Tip 1 diyabet haberleri, bilimsel yayınlar ve kendi diyabetini herkese açık anlatan kişilerin hesapları
@@ -790,6 +816,7 @@ components:
         photo: { enum: [none, test, claude], description: "none: fotoğraf gönderilemez; test: sonuç uydurmadır; claude: fotoğraf Anthropic'e gönderilir" }
         weighedMargin: { type: number }
         photoMargin: { type: number }
+        labelMargin: { type: number, description: Etiketten okunan besinin payı }
         foods:
           type: array
           items:
@@ -801,6 +828,8 @@ components:
               carbsPer100g: { type: number }
               margin: { type: number }
               portions: { type: array, items: { type: object, required: [label, grams], properties: { label: { type: string }, grams: { type: number } } } }
+              measure: { enum: [g, ml], description: "Yoksa g. ml ise carbsPer100g 100 ml içindir ve grams mililitredir" }
+              own: { type: boolean, description: true ise kişinin kendi kaydettiği besindir; silinebilir }
     NewsKind: { enum: [world, research, post], description: "world: haber siteleri; research: PubMed; post: listedeki kişinin blog yazısı veya videosu" }
     NewsView:
       type: object

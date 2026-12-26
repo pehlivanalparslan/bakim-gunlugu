@@ -329,7 +329,7 @@ private fun Options(label: String, selected: String, options: List<Pair<String, 
 }
 
 @Composable
-private fun Confirm(title: String, text: String, onClose: () -> Unit, onYes: () -> Unit) = AlertDialog(
+internal fun Confirm(title: String, text: String, onClose: () -> Unit, onYes: () -> Unit) = AlertDialog(
     onDismissRequest = onClose,
     title = { Text(title) },
     text = { Text(text) },

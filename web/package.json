@@ -13,9 +13,12 @@
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^5.3.1",
+    "@tesseract.js-data/tur": "^1.0.0",
     "livekit-client": "^2.26.3",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0",
+    "tesseract.js-core": "^7.0.0"
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.3",

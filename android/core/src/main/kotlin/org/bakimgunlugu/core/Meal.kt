@@ -10,8 +10,22 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class Portion(val label: String, val grams: Double)
 
+/** İçecek etiketleri mililitreye göre yazılır; değerler o zaman 100 ml içindir. */
 @Serializable
-data class Food(val id: String, val name: String, val carbsPer100g: Double, val margin: Double, val portions: List<Portion>)
+enum class FoodUnit(val wireName: String) {
+    @SerialName("g") G("g"), @SerialName("ml") ML("ml")
+}
+
+/** @property own kişinin etiketten kaydettiği besin; listeden silinebilir */
+@Serializable
+data class Food(
+    val id: String, val name: String, val carbsPer100g: Double, val margin: Double, val portions: List<Portion>,
+    val measure: FoodUnit = FoodUnit.G, val own: Boolean = false,
+)
+
+/** Etiketten kaydedilen besin. [carbsPer100g], ölçü mililitreyse 100 ml içindir. */
+@Serializable
+data class OwnFood(val name: String, val carbsPer100g: Double, val portion: Double?, val measure: FoodUnit)
 
 /** Fotoğrafı inceleyen servis; [TEST] fotoğrafa bakmaz, uydurma sonuç verir. */
 @Serializable
@@ -21,7 +35,18 @@ enum class PhotoService {
 
 /** Karbonhidrat tahmininin yiyecek tablosu ve belirsizlik payları; sunucudan gelir. */
 @Serializable
-data class FoodTable(val photo: PhotoService, val weighedMargin: Double, val photoMargin: Double, val foods: List<Food>)
+data class FoodTable(
+    val photo: PhotoService, val weighedMargin: Double, val photoMargin: Double, val foods: List<Food>, val labelMargin: Double = 0.2,
+) {
+    val own get() = foods.filter { it.own }
+    fun without(id: String) = copy(foods = foods.filter { it.id != id })
+
+    /** Aynı adla kaydedilmiş eski besinin yerine geçer; sunucu da öyle yapar. */
+    fun with(food: Food): FoodTable {
+        fun key(f: Food) = f.name.lowercase(Locale.forLanguageTag("tr"))
+        return copy(foods = listOf(food) + foods.filter { !it.own || key(it) != key(food) })
+    }
+}
 
 @Serializable
 data class PhotoItem(val food: String? = null, val name: String, val grams: Double, val carbsPer100g: Double, val margin: Double)
@@ -46,7 +71,7 @@ data class CarbEstimate(val carbs: Double, val low: Double, val high: Double)
  */
 data class FoodPick(
     val name: String, val carbsPer100g: Double, val margin: Double, val portions: List<Portion>,
-    val amount: String, val unit: AmountUnit, val seen: Boolean = false, val test: Boolean = false,
+    val amount: String, val unit: AmountUnit, val seen: Boolean = false, val test: Boolean = false, val measure: FoodUnit = FoodUnit.G,
 ) {
     /** Miktar okunamazsa null. */
     fun estimate(table: FoodTable): CarbEstimate? {
@@ -64,7 +89,12 @@ data class FoodPick(
     fun with(next: AmountUnit) = copy(unit = next, amount = if (next is AmountUnit.Of) "1" else if (unit is AmountUnit.Of) "" else amount)
 
     companion object {
-        fun of(food: Food) = FoodPick(food.name, food.carbsPer100g, food.margin, food.portions, "1", AmountUnit.Of(food.portions.first()))
+        /** Porsiyonu bilinmeyen besinin miktarı boş kalır; kişi tartıp yazar. */
+        fun of(food: Food): FoodPick {
+            val portion = food.portions.firstOrNull()
+            return FoodPick(food.name, food.carbsPer100g, food.margin, food.portions, if (portion == null) "" else "1",
+                portion?.let(AmountUnit::Of) ?: AmountUnit.Weighed, measure = food.measure)
+        }
         fun of(item: PhotoItem, table: FoodTable, test: Boolean) = FoodPick(item.name, item.carbsPer100g, item.margin,
             table.foods.firstOrNull { it.id == item.food }?.portions.orEmpty(), formatNumber(item.grams), AmountUnit.Photo, seen = true, test = test)
     }

@@ -5,11 +5,18 @@ import static org.bakimgunlugu.Texts.tr;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
+import java.util.UUID;
+import java.util.stream.Stream;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -23,21 +30,44 @@ class MealController {
     /** Fotoğraftan gram tahmininin en küçük payı. Varsayımdır; gerçek servis bağlanınca tartılmış öğünlerle ölçülmelidir. */
     private static final double PHOTO_MARGIN = 0.35;
 
-    record FoodTable(MealPhoto.Kind photo, double weighedMargin, double photoMargin, List<Foods.Food> foods) {}
+    /**
+     * Etiketteki değerin kendi payı. Avrupa Komisyonu'nun kılavuzu 100 g'da 10-40 g karbonhidrat için %20 sapmayı kabul eder; daha az veya çok
+     * karbonhidratlıda sınır gramla verilir (2 g ve 8 g).
+     * https://assets.publishing.service.gov.uk/media/5a7cc3eced915d63cc65cb79/EU-Guidance-on-Tolerance.pdf
+     */
+    static final double LABEL_MARGIN = 0.2;
+
+    record FoodTable(MealPhoto.Kind photo, double weighedMargin, double photoMargin, double labelMargin, List<Foods.Food> foods) {}
 
     record PhotoResult(boolean test, List<MealPhoto.Item> items) {}
 
     private final Foods foods;
+    private final OwnFoods own;
     private final MealPhoto photo;
 
-    MealController(Foods foods, MealPhoto photo) {
+    MealController(Foods foods, OwnFoods own, MealPhoto photo) {
         this.foods = foods;
+        this.own = own;
         this.photo = photo;
     }
 
     @GetMapping("/api/v1/foods")
-    FoodTable foods() {
-        return new FoodTable(photo.kind(), WEIGHED_MARGIN, PHOTO_MARGIN, foods.all());
+    FoodTable foods(Person person) {
+        // Kişinin kendi besinleri ne yediğini gösterir; öğünleri göremeyen onları da göremez.
+        var all = Stream.concat(person.may(Permission.MEALS) ? own.all().stream() : Stream.empty(), foods.all().stream()).toList();
+        return new FoodTable(photo.kind(), WEIGHED_MARGIN, PHOTO_MARGIN, LABEL_MARGIN, all);
+    }
+
+    @PutMapping(path = "/api/v1/foods/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void saveFood(@PathVariable("id") UUID id, @RequestBody OwnFoods.Input food) {
+        own.save(id, food);
+    }
+
+    @DeleteMapping("/api/v1/foods/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void deleteFood(@PathVariable("id") UUID id) {
+        own.delete(id);
     }
 
     @PostMapping(path = "/api/v1/meal-photo", consumes = MediaType.IMAGE_JPEG_VALUE)

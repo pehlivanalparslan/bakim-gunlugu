@@ -42,7 +42,7 @@ targets:
         UIBackgroundModes: [bluetooth-central, fetch]
         BGTaskSchedulerPermittedIdentifiers: [org.bakimgunlugu.app.yenile]
         NSBluetoothAlwaysUsageDescription: Seçtiğiniz sensör yakındayken yeni ölçümde uygulamayı uyandırır; kilit ekranındaki değer kendiliğinden güncellenir. Sensöre komut gönderilmez.
-        NSCameraUsageDescription: Öğünün fotoğrafından karbonhidrat tahmini yapmak için. Bakım bölümünde kamera, tıbbi belgeyi tarayıp günlüğünüze eklemek için de kullanılır; öğün fotoğrafı kaydedilmez.
+        NSCameraUsageDescription: Öğünün fotoğrafından karbonhidrat tahmini yapmak ve paketli besinin etiketini telefonda okumak için. Bakım bölümünde kamera, tıbbi belgeyi tarayıp günlüğünüze eklemek için de kullanılır; öğün ve etiket fotoğrafı kaydedilmez.
         # Sesli komut: konuşma yalnız telefonun içinde tanınır.
         NSMicrophoneUsageDescription: Sesli komut verdiğinizde sizi dinler. Ses kaydedilmez ve telefondan çıkmaz.
         NSSpeechRecognitionUsageDescription: Söylediğiniz komut telefonun içinde yazıya çevrilir; Apple'a veya başka bir yere gönderilmez.

@@ -106,6 +106,15 @@ class MembersTest {
             assertEquals(403, parent.status("GET", "members"));
             assertEquals(403, parent.status("GET", "live-push"));
 
+            // Kendi besinleri de ne yendiğini gösterir.
+            var food = "foods/" + UUID.randomUUID();
+            var body = "{\"name\":\"Bisküvi\",\"carbsPer100g\":62.5,\"measure\":\"g\"}";
+            assertEquals(403, carer.send("PUT", food, body).status());
+            assertEquals(204, parent.send("PUT", food, body).status());
+            assertEquals(403, carer.send("DELETE", food, null).status());
+            assertTrue(owner.get("foods").toString().contains("Bisküvi"));
+            assertFalse(carer.get("foods").toString().contains("\"own\""));
+
             var me = carer.get("session").get("me");
             assertEquals("Teyze", me.get("name").asString());
             assertFalse(me.get("owner").asBoolean());

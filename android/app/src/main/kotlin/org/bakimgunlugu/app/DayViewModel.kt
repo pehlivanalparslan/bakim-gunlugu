@@ -1,5 +1,6 @@
 package org.bakimgunlugu.app
 
+import android.graphics.Bitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -7,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.Duration
 import java.time.Instant
+import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -22,17 +24,22 @@ import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DiaryLogin
 import org.bakimgunlugu.core.DiaryProblem
 import org.bakimgunlugu.core.EntryDraft
-import org.bakimgunlugu.core.FoodPick
 import org.bakimgunlugu.core.EntryType
+import org.bakimgunlugu.core.Food
+import org.bakimgunlugu.core.FoodPick
 import org.bakimgunlugu.core.FoodTable
 import org.bakimgunlugu.core.FrequentMeal
 import org.bakimgunlugu.core.InvalidEntry
+import org.bakimgunlugu.core.LabelDraft
+import org.bakimgunlugu.core.LabelReading
 import org.bakimgunlugu.core.Me
+import org.bakimgunlugu.core.Portion
 import org.bakimgunlugu.core.SeparateChoice
 import org.bakimgunlugu.core.addDays
 import org.bakimgunlugu.core.fill
 import org.bakimgunlugu.core.instantOf
 import org.bakimgunlugu.core.readBack
+import org.bakimgunlugu.core.readLabel
 import org.bakimgunlugu.core.refusalText
 import org.bakimgunlugu.core.savedText
 import org.bakimgunlugu.core.total
@@ -50,9 +57,16 @@ sealed interface DayState {
     data object SignedOut : DayState
 }
 
+/** Etiketi okunan besin; kişi onaylayana kadar tahmine girmez. [strip], etiketin okunan bölümüdür. */
+data class LabelEntry(
+    val draft: LabelDraft = LabelDraft(), val reading: LabelReading? = null, val strip: Bitmap? = null, val keep: Boolean = true,
+    val id: String = UUID.randomUUID().toString(),
+)
+
 /** Karbonhidrat tahmininde seçilenler. [photo] son çekilen, küçültülmüş fotoğraftır; yalnız bellektedir. */
-class MealEstimate(val table: FoodTable, val picks: List<FoodPick> = emptyList(), val photo: ByteArray? = null) {
-    fun copy(picks: List<FoodPick> = this.picks, photo: ByteArray? = this.photo) = MealEstimate(table, picks, photo)
+class MealEstimate(val table: FoodTable, val picks: List<FoodPick> = emptyList(), val photo: ByteArray? = null, val label: LabelEntry? = null) {
+    fun copy(table: FoodTable = this.table, picks: List<FoodPick> = this.picks, photo: ByteArray? = this.photo, label: LabelEntry? = this.label) =
+        MealEstimate(table, picks, photo, label)
 }
 
 /** Söylenen söz ve ondan anlaşılan. */
@@ -385,9 +399,14 @@ class DayViewModel(
         meal = next
     }
 
+    /** Etiket açıkken yalnız etiketi kapatır. */
     fun closeMeal() {
         if (busy) return
         message = null
+        if (meal?.label != null) {
+            meal = meal?.copy(label = null)
+            return
+        }
         meal = null
     }
 
@@ -402,6 +421,42 @@ class DayViewModel(
         val result = ask { it.readPhoto(jpeg) }
         meal = meal?.let { m -> m.copy(picks = m.picks + result.items.map { FoodPick.of(it, m.table, result.test) }) }
         if (result.items.isEmpty()) message = tr("Fotoğrafta yiyecek bulunamadı. Listeden seçebilirsiniz.")
+    }
+
+    fun openLabel() = changeLabel(LabelEntry())
+
+    fun changeLabel(next: LabelEntry) {
+        message = null
+        meal = meal?.copy(label = next)
+    }
+
+    /** [load] etiketi telefonda okur; açılamazsa null. Önceki fotoğrafın sayısı yenisinin yanında kalmaz. */
+    fun readLabel(load: () -> LabelPhoto?) = submit {
+        val old = meal?.label ?: return@submit
+        val empty = old.copy(draft = LabelDraft(old.draft.name), reading = null, strip = null)
+        meal = meal?.copy(label = empty)
+        val (reading, strip) = withContext(io) { load()?.let { photo -> readLabel(photo.words).let { it to photo.strip(it) } } } ?: run {
+            message = tr("Fotoğraf okunamadı. Başka bir fotoğraf deneyin veya değerleri etikete bakıp yazın.")
+            return@submit
+        }
+        meal = meal?.copy(label = empty.copy(draft = reading?.let(empty.draft::filled) ?: empty.draft, reading = reading, strip = strip))
+        if (reading?.carbs?.any == null) message = tr("Karbonhidrat sayısı okunamadı. Etikete bakıp yazın veya daha yakından, düz ve aydınlık bir fotoğraf çekin.")
+    }
+
+    /** Kişinin etiketle karşılaştırıp onayladığı besini tahmine katar; isterse besinlerine kaydeder. */
+    fun addLabel() = submit {
+        val label = meal?.label ?: return@submit
+        val own = label.draft.toFood()
+        if (label.keep) ask { it.saveFood(label.id, own) }
+        meal = meal?.let { m ->
+            val food = Food(label.id, own.name, own.carbsPer100g, m.table.labelMargin, listOfNotNull(own.portion?.let { Portion(tr("porsiyon"), it) }), own.measure, own = label.keep)
+            m.copy(table = if (label.keep) m.table.with(food) else m.table, picks = m.picks + FoodPick.of(food), label = null)
+        }
+    }
+
+    fun deleteFood(food: Food) = submit {
+        ask { it.deleteFood(food.id) }
+        meal = meal?.let { it.copy(table = it.table.without(food.id)) }
     }
 
     /** Tahmini forma yazar; kaydı kullanıcı ayrıca onaylar. */
