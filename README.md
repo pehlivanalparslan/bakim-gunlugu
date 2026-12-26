@@ -611,6 +611,8 @@ cd android && ./gradlew test
 cd ios/BakimCore && swift test
 ```
 
+Bu komut Linux'ta da çalışır (Swift 6.1, `zlib1g-dev`); ilk seferde swift-crypto indirilir. SwiftUI ekranları yalnız macOS'ta derlenir.
+
 iOS arayüz testleri (`ios/UITests`) çalışan bir arka uç ve `python3 ios/UITests/source-stub.py` ister; Xcode'da `Cmd+U` ile ya da
 GitHub Actions'ta (şu an kapalı) `iOS` işinde çalışır.
 
