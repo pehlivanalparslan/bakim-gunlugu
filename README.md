@@ -484,7 +484,7 @@ kapanırsa, internet kesilirse veya uygulama durdurulursa uyarı gelmez. iPhone'
 - Uygulama açıkken "Canlı" sekmesinde (web'de günün başında) 30 saniyede bir okunur.
 - Uygulama kapalıyken yalnız kişi açarsa ve günlüğün şifresi telefonda saklıysa, yeni ölçüm için uyanınca okunur; bu yüzden gecikir. iPhone günlüğün şifresini
   kilitliyken okutmaz: telefon yeniden başladıysa uygulama bir kez açılana kadar haber gelmez. Anında haber, ücretli Apple üyeliği ister.
-- Düşük şeker bildirimine "Ben ilgileniyorum" düğmesi eklenir. Haber gönderilemezse bu da bildirilir.
+- Düşük şeker bildirimine "Ben ilgileniyorum" düğmesi eklenir. Haber gönderilemezse bu da bildirilir. Bildirimdeki düğme denenmedi.
 
 ### Siri, simge ve Apple Sağlık (iPhone)
 
@@ -504,6 +504,7 @@ kapanırsa, internet kesilirse veya uygulama durdurulursa uyarı gelmez. iPhone'
 - Uygulama açıkken her ölçümde yenilenir. Saat yüzündeki değeri iOS ve watchOS sınırlar: telefon saati günde en çok 50 kez uyandırabilir, bu yüzden 30 dakikada bir ve
   değer belirgin değişince uyandırır (`WatchSetup.swift`). Ölçüm saati her zaman yazar, 15 dakikadan eski değer gösterilmez.
 - Kendi alarmı yoktur; telefonun uyarısı saate bildirim olarak gelir.
+- **Denenmedi:** Uygulama ve saat yüzü bileşeni yalnız derlendi, hiç çalıştırılmadı. Girişin telefondan saate geçmesi ve ücretsiz Apple hesabıyla kurulum da denenmedi.
 
 ### iPhone'da uygulama kapalıyken
 
