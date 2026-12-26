@@ -158,9 +158,13 @@ function Content({ report, personal, reload }: { report: Report; personal: boole
         <section className="panel" aria-label={tr('Özet değerler')}>
           <dl className="tiles">
             <div><dt className="meta">{tr('Ortalama şeker')}</dt><dd>{formatNumber(Math.round(report.averageMgDl))} <small>mg/dL</small></dd></div>
+            {report.deviationMgDl !== undefined && <div><dt className="meta">{tr('Standart sapma')}</dt><dd>{formatNumber(Math.round(report.deviationMgDl))} <small>mg/dL</small></dd></div>}
             <div><dt className="meta">{tr('Değişkenlik (hedef en çok %36)')}</dt><dd>{formatPercent(report.variationPercent!)}</dd></div>
             <div><dt className="meta">{tr('Sensöre göre tahmini A1c')}</dt><dd>{report.estimatedA1cPercent === undefined ? <small>{tr('En az 14 günün %70\'i ölçülünce hesaplanır')}</small> : formatPercent(report.estimatedA1cPercent)}</dd></div>
+            {report.lowEpisodes !== undefined && <div><dt className="meta">{tr('Düşük dönem')}</dt><dd>{tr('{0} kez', report.lowEpisodes)}</dd></div>}
+            {report.highEpisodes !== undefined && <div><dt className="meta">{tr('Yüksek dönem')}</dt><dd>{tr('{0} kez', report.highEpisodes)}</dd></div>}
           </dl>
+          {report.lowEpisodes !== undefined && <p className="meta last">{tr('En az 15 dakika hedefin altında veya üstünde kalınan her dönem bir kez sayılır.')}</p>}
           <p className="meta last">{tr('Tahmini A1c laboratuvar sonucunun yerini tutmaz.')}</p>
         </section>
       )}

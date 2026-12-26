@@ -78,7 +78,19 @@ private final class Presenter: NSObject, UNUserNotificationCenterDelegate {
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         let id = notification.request.identifier
         if id == AlertCheck.id { await AlertCheck.shared.cameInApp() }
+        // Yalnız simgedeki eski sayıyı kaldırır.
+        if id == IconBadge.id { return [.badge] }
         return [.banner, .list, .sound]
+    }
+
+    /// iOS yanıtın bittiğini ana iş parçacığından bekler; bu yüzden tamamlayıcılı biçimi kullanılır.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
+        struct Completion: @unchecked Sendable { let call: () -> Void }
+        let end = Completion(call: done), action = response.actionIdentifier
+        Task { @MainActor in
+            if action == Attentions.answer { await Attentions.shared.tell(.handling) }
+            end.call()
+        }
     }
 }
 

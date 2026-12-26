@@ -3,7 +3,7 @@ import { languageHeader, tr } from '../i18n';
 
 export type Space = 'adult' | 'youth';
 export interface Author { id: string; name: string; moderator: boolean }
-export interface Me { id: string; name: string; space: Space; moderator: boolean; suspendedUntil?: string; suspendedReason?: string }
+export interface Me { id: string; name: string; space: Space; moderator: boolean; suspendedUntil?: string; suspendedReason?: string; consentNeeded: boolean }
 export interface State { contact: string; youth: boolean; meetings: boolean; samples: { id: string; name: string; space: Space; moderator: boolean }[]; me?: Me }
 /** author yoksa üye ayrılmıştır; title yoksa soru silinmiştir. */
 export interface Post { id: string; space: Space; topic?: string; title?: string; body: string; at: string; author?: Author; mine: boolean; urgent: boolean; dose: boolean; answers: number }
@@ -40,7 +40,10 @@ export const fetchState = () => read<State>('session');
 export const signIn = (name: string, password: string) => call('session', 'POST', { name, password });
 export const signInAs = (id: string) => call(`session/sample/${id}`, 'POST');
 export const signOut = () => call('session', 'DELETE');
-export const join = (input: { name: string; password: string; born: string; rules: boolean }) => call('members', 'POST', input);
+/** Kurtarma kodu yalnız bu yanıtlarda gelir. */
+export const join = (input: { name: string; password: string; born: string; rules: boolean; healthConsent: boolean }) => read<{ recoveryCode: string }>('members', 'POST', input);
+export const recover = (name: string, code: string, password: string) => read<{ recoveryCode: string }>('session/recovery', 'POST', { name, code, password });
+export const consent = () => call('me/consent', 'PUT');
 export const leave = (password: string) => call('me', 'DELETE', { password });
 export const fetchMyData = () => read<unknown>('me/data');
 export const fetchRemoved = () => read<Removed[]>('me/removed');

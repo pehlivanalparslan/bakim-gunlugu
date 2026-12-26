@@ -87,8 +87,11 @@ export interface Report {
   daysWithData: number;
   bands: Band[];
   averageMgDl?: number;
+  deviationMgDl?: number;
   variationPercent?: number;
   estimatedA1cPercent?: number;
+  lowEpisodes?: number;
+  highEpisodes?: number;
   previous?: { inRangePercent: number; coveragePercent: number };
   hours: HourBand[];
   daily: ReportDay[];

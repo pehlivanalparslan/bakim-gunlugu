@@ -44,6 +44,12 @@ data class LoopStatus(
     }
 }
 
+/** Kilit ekranındaki kısa satır: "IOB 1,2 ünite · COB 20 g". Eski veya okunmayan sayı yazılmaz; hiçbiri yoksa null. */
+fun LoopStatus.line(now: Instant): String? = listOfNotNull(
+    insulin?.takeIf { !it.isStale(now) }?.let { tr("IOB {0} ünite", formatNumber(it.value)) },
+    carbs?.takeIf { !it.isStale(now) }?.let { tr("COB {0} g", formatNumber(it.value)) },
+).joinToString(" · ").ifEmpty { null }
+
 /** "3 gün 4 saat" */
 fun formatDays(from: Instant, now: Instant): String {
     val hours = Duration.between(from, now).toHours().coerceAtLeast(0)

@@ -576,6 +576,18 @@ final class DiaryUITests: XCTestCase {
         waitFor("Son kayıt ")
         screenshot("gunluge-kaydet")
 
+        // Günlüğe bağlı kişi, şekeri izleyen diğerlerine haber verebilir.
+        reopen()
+        app.buttons["Canlı"].tap()
+        waitFor("141 mg/dL")
+        tap(app.buttons["Bakabilir misiniz?"])
+        waitFor("Yardım istediniz")
+        tap(app.buttons["Ben ilgileniyorum"])
+        waitFor("İlgilendiğinizi haber verdiniz")
+        screenshot("kim-ilgileniyor")
+        tap(app.buttons["Haberi geri al"])
+        waitFor("Şeker düştüğünde ilgilendiğinizi buradan yazın")
+
         reopen()
         app.buttons["Günlük"].tap()
         waitFor("Kişisel günlük, saat")

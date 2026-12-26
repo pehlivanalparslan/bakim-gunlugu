@@ -121,6 +121,27 @@ class AlertTest {
         assertTrue("En az 60 dakikadır 250 üstünde" in alert.detail)
     }
 
+    @Test fun `beklemeden uyarma seçildiyse tek yüksek ölçüm yeter`() {
+        val now = high.copy(highMinutes = 0)
+        assertEquals("Şeker yüksek: 251 mg/dL", currentAlert(readings(251), false, this.now, now)!!.title)
+        assertNull(kind(readings(250), now))
+        assertNull(kind(readings(300, 280, 260), now))
+    }
+
+    @Test fun `hızlı değişim yalnız açıksa uyarır, düşükten çıkarken uyarmaz`() {
+        val fast = AlertSettings(fast = 2)
+        assertNull(kind(readings(150, 160, 170)))
+        assertEquals(AlertKind.RISING, kind(readings(150, 160, 170), fast))
+        assertNull(kind(readings(150, 160, 170), fast.copy(fast = 3)))
+        assertEquals(AlertKind.DROPPING, kind(readings(200, 190, 180), fast))
+        assertNull(kind(readings(80, 100, 120), fast))
+        assertEquals(AlertKind.FALLING, kind(readings(120, 110, 100), fast))
+        assertNull(kind(readings(150, 160, 170, age = 11), fast))
+        val quiet = AlertHistory().raised(AlertKind.RISING, now)
+        assertTrue(quiet.allows(AlertKind.LOW, now) && quiet.allows(AlertKind.HIGH, now) && quiet.allows(AlertKind.DROPPING, now))
+        assertFalse(quiet.allows(AlertKind.RISING, now + Duration.ofMinutes(59)))
+    }
+
     @Test fun `istenen geçmiş yüksek süresini kapsar`() {
         assertEquals(60, AlertSettings().historyMinutes)
         assertEquals(80, high.historyMinutes)

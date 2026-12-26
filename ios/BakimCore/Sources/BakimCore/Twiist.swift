@@ -101,10 +101,10 @@ private func twiistTrend(_ name: String?) -> GlucoseReading.Trend? {
 
 /// base64 içinde başlıksız deflate; her kayıt 8 bayt: 2008'den beri saniye ve mg/dL'nin 100 katı.
 private func twiistRecords(_ blob: String) throws -> [GlucoseReading] {
-    guard let packed = Data(base64Encoded: blob), let plain = try? (packed as NSData).decompressed(using: .zlib) as Data,
+    guard let packed = Data(base64Encoded: blob), let plain = inflated(packed),
           !plain.isEmpty, plain.count % 8 == 0 else { throw SourceError.serviceChanged }
     let bytes = [UInt8](plain)
-    func number(_ at: Int) -> UInt32 { (0..<4).reduce(0) { $0 | UInt32(bytes[at + $1]) << (8 * UInt32($1)) } }
+    func number(_ at: Int) -> UInt32 { bytes[at..<at + 4].reversed().reduce(0) { $0 << 8 | UInt32($1) } }
     return try stride(from: 0, to: bytes.count, by: 8).compactMap {
         let hundredths = number($0 + 4)
         if hundredths == 0 { return nil }

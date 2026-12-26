@@ -16,6 +16,7 @@ struct BakimGunluguApp: App {
         SensorWake.shared.start()
         RemoteUpdate.shared.start()
         Reminders.shared.start()
+        Attentions.shared.start()
     }
 
     var body: some Scene {
@@ -64,6 +65,7 @@ private struct RootView: View {
     @State private var health: HealthModel
     @State private var news: NewsModel
     @State private var export: DiaryExport
+    @State private var attention: AttentionModel
     @State private var tab: Tab
     @State private var adding = false
     @State private var listening = false
@@ -86,6 +88,7 @@ private struct RootView: View {
         let diary = DayModel(store: DiaryKeychain(), sample: DiaryClient(baseURL: sample))
         _day = State(initialValue: diary)
         _export = State(initialValue: DiaryExport(diary: diary))
+        _attention = State(initialValue: AttentionModel(day: diary))
         _care = State(initialValue: CareModel(day: diary))
         _tasks = State(initialValue: TaskModel(day: diary))
         _sharing = State(initialValue: SharingModel(day: diary))
@@ -144,6 +147,7 @@ private struct RootView: View {
             .onChange(of: day.who) {
                 Reminders.shared.clear()
                 OfflineCards.shared.turnOff()
+                Task { await Attentions.shared.forget() }
             }
             // Geri alınan iznin hatırlatması ve kartı telefonda kalmaz. İzinler henüz bilinmiyorsa (internetsiz açılış) dokunulmaz.
             .onChange(of: day.me) {
@@ -171,7 +175,7 @@ private struct RootView: View {
             tools
             // Sistemin sekme çubuğu ortada "+" düğmesine izin vermez; yerini TabBar alır.
             TabView(selection: $tab) {
-                LiveScreen(model: live, day: day, export: export).toolbar(.hidden, for: .tabBar).tag(Tab.live)
+                LiveScreen(model: live, day: day, export: export, attention: attention).toolbar(.hidden, for: .tabBar).tag(Tab.live)
                 DailyScreen(model: day, sharing: sharing).toolbar(.hidden, for: .tabBar).tag(Tab.daily)
                 ReportScreen(model: day, visible: tab == .report).toolbar(.hidden, for: .tabBar).tag(Tab.report)
                 CareScreen(model: care, tasks: tasks, health: health, news: news).toolbar(.hidden, for: .tabBar).tag(Tab.care)

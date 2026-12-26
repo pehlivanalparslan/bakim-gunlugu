@@ -2,7 +2,7 @@ import BakimCore
 import Foundation
 @preconcurrency import HealthKit
 
-/// iPhone'un Sağlık uygulaması. Yalnız okunur. Şeker, insülin ve karbonhidrat bilerek alınmaz: günlüğe sensör ve pompa
+/// iPhone'un Sağlık uygulamasından okunanlar; yazılan tek şey şekerdir (HealthGlucose). Şeker, insülin ve karbonhidrat bilerek alınmaz: günlüğe sensör ve pompa
 /// bağlantısından gelirler, buradan da gelseler iki kez sayılırlardı.
 enum AppleHealth {
     static var name: String { tr("Apple Sağlık") }

@@ -214,6 +214,8 @@ class DiaryClientTest {
         }
         val entry = Entry("meal", "2026-12-23T08:00:00+03:00", mealName = "Çorba")
         assertEquals(DiaryProblem.WRONG_PASSWORD, failure(403, """{"detail":"Şifre yanlış"}""") { it.signIn("x") }.problem)
+        // Nedeni olmayan 403 şifreyle ilgili değildir; saklanan şifre silinmez.
+        assertEquals(DiaryProblem.OTHER, failure(403, """{"error":"Forbidden"}""") { it.signIn("x") }.problem)
         assertEquals("Çok fazla yanlış deneme.", failure(429, """{"detail":"Çok fazla yanlış deneme"}""") { it.signIn("x") }.message)
         assertEquals("Kaydedilmedi: Kayıt zamanı gelecekte olamaz.", failure(400, """{"detail":"Kayıt zamanı gelecekte olamaz"}""") { it.saveEntry("a", entry) }.message)
         assertTrue("iki kez eklenmez" in failure(500, """{"detail":"iç hata"}""") { it.saveEntry("a", entry) }.message)

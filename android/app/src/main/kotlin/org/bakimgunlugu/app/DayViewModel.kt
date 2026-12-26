@@ -35,6 +35,7 @@ import org.bakimgunlugu.core.LabelReading
 import org.bakimgunlugu.core.Me
 import org.bakimgunlugu.core.Portion
 import org.bakimgunlugu.core.SeparateChoice
+import org.bakimgunlugu.core.SharedSignIn
 import org.bakimgunlugu.core.addDays
 import org.bakimgunlugu.core.fill
 import org.bakimgunlugu.core.instantOf
@@ -101,7 +102,12 @@ class DayViewModel(
     val entryTypes get() = if (!may("write")) emptyList() else EntryType.entries.filter {
         may(when (it) { EntryType.MEAL -> "meals"; EntryType.FINGERSTICK -> "glucose"; EntryType.INSULIN -> "insulin" })
     }
+    private var entrance = SharedSignIn()
     private var diary = login?.let(makeDiary) ?: sample
+        set(value) {
+            field = value
+            entrance = SharedSignIn()
+        }
 
     var state by mutableStateOf<DayState>(DayState.Loading)
         private set
@@ -191,15 +197,8 @@ class DayViewModel(
     private suspend fun <T> ask(action: (Diary) -> T): T {
         val current = diary
         val password = login?.password
-        return withContext(io) {
-            try {
-                action(current)
-            } catch (e: DiaryException) {
-                if (e.problem != DiaryProblem.SIGNED_OUT || password == null) throw e
-                current.signIn(password)
-                action(current)
-            }
-        }
+        val shared = entrance
+        return withContext(io) { shared.ask(current, password, action) }
     }
 
     /** Rapor ve ölçüm aktarma gibi günlük ekranı dışındaki istekler. Oturum kapandıysa giriş istenir ve hata yine fırlatılır. */

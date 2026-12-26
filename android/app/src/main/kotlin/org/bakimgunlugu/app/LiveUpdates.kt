@@ -32,10 +32,13 @@ import kotlinx.coroutines.withContext
 import org.bakimgunlugu.core.Glance
 import org.bakimgunlugu.core.GlucoseReading
 import org.bakimgunlugu.core.GlucoseSource
+import org.bakimgunlugu.core.LoopStatus
+import org.bakimgunlugu.core.LoopStatusSource
 import org.bakimgunlugu.core.SavedSource
 import org.bakimgunlugu.core.SourceException
 import org.bakimgunlugu.core.SourceLogin
 import org.bakimgunlugu.core.inOrder
+import org.bakimgunlugu.core.line
 import org.bakimgunlugu.core.nextBackgroundPoll
 
 // Uygulama kapalıyken yenileme: ön plan hizmeti süreci yaşatır, çalar saat (AlarmManager) telefonu bir sonraki
@@ -143,6 +146,8 @@ class LiveService : Service() {
     private var source: Pair<SourceLogin, GlucoseSource>? = null
     /** Son ölçümler; şekerin yönü ve yüksek kaldığı süre buradan hesaplanır. */
     private var recent = emptyList<GlucoseReading>()
+    /** Loop'un son yazdığı durum; telefona yazılmaz. */
+    private var loop: LoopStatus? = null
     private var failures = 0
     private var checking = false
     private var askedAt = 0L
@@ -209,6 +214,8 @@ class LiveService : Service() {
                     if (fresh && enough) failures = 0 else ask(saved)
                 }
                 show()
+                // Uyarı önce gelir; günlük bilgisayarı kapalıysa beklenmez.
+                Attentions.check(this@LiveService)
             } finally {
                 checking = false
                 Awake.release()
@@ -223,6 +230,7 @@ class LiveService : Service() {
         val current = source?.takeIf { it.first == login }?.second ?: LiveUpdates.makeSource(login).also {
             source = login to it
             recent = emptyList()
+            loop = null
         }
         // Yüksek uyarısı seçilen sürenin tamamını görmek ister.
         val minutes = if (Alerts.isOn(this)) Alerts.settings(this).historyMinutes else 60
@@ -232,6 +240,8 @@ class LiveService : Service() {
             failures = 0
             if (latest != null) recent = readings
             if (latest != null) store.update(login) { it.received(latest, Instant.now()) }
+            // Okunamazsa eskisi, süresi dolana kadar kalır.
+            if (current is LoopStatusSource) loop = runCatching { withContext(LiveUpdates.io) { current.loopStatus(Instant.now()) } }.onFailure { if (it is CancellationException) throw it }.getOrNull() ?: loop
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -250,7 +260,7 @@ class LiveService : Service() {
             LiveUpdates.sync(this)
             return
         }
-        notify(this, Glance.of(saved, now), saved.person)
+        notify(this, Glance.of(saved, now), saved.person, loop?.line(now))
         Alerts.check(this, saved, recent, now)
         setAlarm(this, nextBackgroundPoll(saved.last?.time, now, failures))
     }

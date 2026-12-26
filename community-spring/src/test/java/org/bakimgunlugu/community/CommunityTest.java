@@ -26,7 +26,10 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-/** Gerçek HTTP üzerinden, her biri ayrı oturumdaki uydurma kişilerle. Toplantı sunucusu sahtedir. */
+/**
+ * Gerçek HTTP üzerinden, her biri ayrı oturumdaki uydurma kişilerle. Toplantı sunucusu sahtedir.
+ * -Dtest.database=jdbc:postgresql://... verilirse aynı testler PostgreSQL ve veritabanındaki oturumlarla çalışır.
+ */
 class CommunityTest {
     private static class MovingClock extends Clock {
         private Duration ahead = Duration.ZERO;
@@ -68,16 +71,24 @@ class CommunityTest {
             exchange.close();
         });
         meetingServer.start();
-        app = run();
+        app = run("--community.youth=true");
         port = Integer.parseInt(app.getEnvironment().getProperty("local.server.port"));
     }
 
     private ConfigurableApplicationContext run(String... extra) {
         return new SpringApplicationBuilder(CommunityApplication.class)
                 .initializers(context -> ((GenericApplicationContext) context).registerBean("testClock", Clock.class, () -> clock, d -> d.setPrimary(true)))
-                .run(Stream.concat(Stream.of("server.port=0", "spring.datasource.url=jdbc:sqlite:file:" + UUID.randomUUID() + "?mode=memory&cache=shared", "meetings.browser-url=ws://localhost:7880",
-                        "meetings.server-url=http://127.0.0.1:" + meetingServer.getAddress().getPort(), "meetings.key=anahtar", "meetings.secret=deneme-sirri-deneme-sirri-deneme-sirri", "meetings.check=1h")
+                .run(Stream.concat(Stream.concat(database(), Stream.of("server.port=0", "meetings.browser-url=ws://localhost:7880",
+                        "meetings.server-url=http://127.0.0.1:" + meetingServer.getAddress().getPort(), "meetings.key=anahtar", "meetings.secret=deneme-sirri-deneme-sirri-deneme-sirri", "meetings.check=1h"))
                         .map(a -> "--" + a), Stream.of(extra)).toArray(String[]::new));
+    }
+
+    /** Her açılışın kendi veritabanı veya şeması vardır. */
+    private static Stream<String> database() {
+        var storage = "t" + UUID.randomUUID().toString().replace("-", "");
+        var postgres = System.getProperty("test.database");
+        if (postgres == null) return Stream.of("spring.datasource.url=jdbc:sqlite:file:" + storage + "?mode=memory&cache=shared");
+        return Stream.of("spring.profiles.active=kalici", "community.samples=true", "DATABASE_URL=" + postgres + "?currentSchema=" + storage, "DATABASE_USER=postgres", "DATABASE_PASSWORD=", "spring.flyway.schemas=" + storage);
     }
 
     @AfterEach
@@ -214,7 +225,7 @@ class CommunityTest {
         assertFalse(sees(first, post), "Bildiren kişi artık görmez");
         assertTrue(sees(as("zeytin"), post), "Tek bildirimle herkese kapanmaz");
         assertEquals(204, reportPost(as("zeytin"), post, "abuse"));
-        for (var name : List.of("Rüzgar", "Yağmur")) assertEquals(204, new Browser(port).send("POST", "members", member(name, "1990-05-05")).status());
+        for (var name : List.of("Rüzgar", "Yağmur")) assertEquals(200, new Browser(port).send("POST", "members", member(name, "1990-05-05")).status());
         var fourth = new Browser(port);
         assertEquals(204, fourth.send("POST", "session", "{\"name\":\"RÜZGAR\",\"password\":\"uzun deneme sifresi\"}").status());
         fourth.get("session");
@@ -269,7 +280,7 @@ class CommunityTest {
     }
 
     private static String member(String name, String born) {
-        return "{\"name\":\"" + name + "\",\"password\":\"uzun deneme sifresi\",\"born\":\"" + born + "\",\"rules\":true}";
+        return "{\"name\":\"" + name + "\",\"password\":\"uzun deneme sifresi\",\"born\":\"" + born + "\",\"rules\":true,\"healthConsent\":true}";
     }
 
     @Test
@@ -279,11 +290,12 @@ class CommunityTest {
         assertEquals("too-young", child.send("POST", "members", member("Kivi", today.minusYears(15).plusDays(1).toString())).code());
         assertEquals("too-young", child.send("POST", "members", member("Kivi", "1980-01-01")).code(), "Tarihi değiştirip yeniden deneyemez");
         var young = new Browser(port);
-        assertEquals(204, young.send("POST", "members", member("Kivi", today.minusYears(15).toString())).status());
+        assertEquals(200, young.send("POST", "members", member("Kivi", today.minusYears(15).toString())).status());
         assertEquals("youth", young.get("session").body().path("me").path("space").asString());
         assertEquals("name-taken", new Browser(port).send("POST", "members", member("KİVİ", "1980-01-01")).code());
         assertEquals("name-misleading", new Browser(port).send("POST", "members", member("Doktor Can", "1980-01-01")).code());
-        assertEquals("rules", new Browser(port).send("POST", "members", member("Elma", "1980-01-01").replace("true", "false")).code());
+        assertEquals("rules", new Browser(port).send("POST", "members", member("Elma", "1980-01-01").replace("\"rules\":true", "\"rules\":false")).code());
+        assertEquals("health-consent", new Browser(port).send("POST", "members", member("Elma", "1980-01-01").replace("healthConsent\":true", "healthConsent\":false")).code());
         var stranger = new Browser(port);
         for (var i = 0; i < 5; i++) assertEquals(403, stranger.send("POST", "session", "{\"name\":\"Kivi\",\"password\":\"yanlis\"}").status());
         assertEquals(429, stranger.send("POST", "session", "{\"name\":\"Kivi\",\"password\":\"uzun deneme sifresi\"}").status());
@@ -291,9 +303,80 @@ class CommunityTest {
     }
 
     @Test
+    void forgottenPasswordIsRenewedWithTheCode() throws Exception {
+        var who = new Browser(port);
+        var code = who.send("POST", "members", member("Ayva", "1985-03-03")).body().path("recoveryCode").asString();
+        who.get("session");
+        assertEquals(200, who.get("questions").status());
+        var forgetful = new Browser(port);
+        var body = "{\"name\":\"ayva\",\"code\":\"%s\",\"password\":\"yepyeni deneme sifresi\"}";
+        assertEquals("wrong-login", forgetful.send("POST", "session/recovery", body.formatted("AAAA-BBBB-CCCC-DDDD-EEEE")).code());
+        assertEquals("wrong-login", forgetful.send("POST", "session/recovery", body.formatted(code).replace("ayva", "papatya")).code(), "Uydurma kişinin kodu yoktur");
+        var renewed = forgetful.send("POST", "session/recovery", body.formatted(code.toLowerCase().replace("-", " ")));
+        assertEquals(200, renewed.status());
+        assertEquals("Ayva", forgetful.get("session").body().path("me").path("name").asString());
+        assertEquals(401, who.get("questions").status(), "Eski oturum düşer");
+        assertFalse(who.get("session").body().has("me"));
+        assertEquals("wrong-login", new Browser(port).send("POST", "session/recovery", body.formatted(code)).code(), "Kod bir kez kullanılır");
+        assertEquals(403, new Browser(port).send("POST", "session", "{\"name\":\"Ayva\",\"password\":\"uzun deneme sifresi\"}").status());
+        assertEquals(204, new Browser(port).send("POST", "session", "{\"name\":\"Ayva\",\"password\":\"yepyeni deneme sifresi\"}").status());
+    }
+
+    @Test
+    void changedTextsNeedConsentAgain() throws Exception {
+        var who = as("papatya");
+        app.getBean(JdbcClient.class).sql("UPDATE member SET texts_version = 'eski' WHERE id = 'papatya'").update();
+        assertTrue(who.get("session").body().path("me").path("consentNeeded").asBoolean());
+        assertEquals("consent", who.send("PUT", "questions/" + UUID.randomUUID(), post("Soru", "Metin")).code());
+        assertEquals(204, who.send("PUT", "me/consent", null).status());
+        assertFalse(who.get("session").body().path("me").path("consentNeeded").asBoolean());
+        ask(who, "Soru", "Metin");
+        assertEquals(Members.TEXTS, who.get("me/data").body().path("textsVersion").asString());
+    }
+
+    @Test
+    void childSafetyReportHidesAtOnceAndNobodyJudgesThemselves() throws Exception {
+        var post = ask(as("papatya"), "Şüpheli", "Metin");
+        reportPost(as("lodos"), post, "child");
+        assertFalse(sees(as("zeytin"), post));
+
+        var moderator = as("nar");
+        var own = ask(moderator, "Denetçinin yazısı", "Metin");
+        reportPost(as("lodos"), own, "abuse");
+        assertEquals("own-case", moderator.send("POST", "moderation/decisions", "{\"postId\":\"" + own + "\",\"remove\":false,\"suspendDays\":0}").code());
+        as("lodos").send("PUT", "members/nar/reports/" + UUID.randomUUID(), report("abuse"));
+        assertEquals("own-case", moderator.send("POST", "moderation/decisions", "{\"memberId\":\"nar\",\"remove\":false,\"suspendDays\":0}").code());
+        assertEquals(3, moderator.get("moderation").body().path("items").size(), "Reddedilen karar bildirimi kapatmaz");
+    }
+
+    @Test
+    void moderatorsAreAppointedOnlyBySettings() throws Exception {
+        var who = new Browser(port);
+        who.send("POST", "members", member("Nane", "1985-03-03"));
+        who.get("session");
+        var id = who.get("me/data").body().path("id").asString();
+        assertEquals(403, who.get("moderation").status());
+        new Appointments(app.getBean(JdbcClient.class), app.getBean(Members.class), List.of(id, "yok"), clock).run(null);
+        assertEquals(200, who.get("moderation").status());
+        new Appointments(app.getBean(JdbcClient.class), app.getBean(Members.class), List.of(), clock).run(null);
+        assertEquals(403, who.get("moderation").status());
+        assertEquals(200, as("nar").get("moderation").status(), "Uydurma denetçi kalır");
+    }
+
+    @Test
+    void youthSpaceIsClosedUnlessTurnedOn() throws Exception {
+        app.close();
+        app = run("--community.youth=false");
+        port = Integer.parseInt(app.getEnvironment().getProperty("local.server.port"));
+        var born = app.getBean(Members.class).today().minusYears(16).toString();
+        assertEquals("adults-only", new Browser(port).send("POST", "members", member("Kivi", born)).code());
+        assertEquals(404, new Browser(port).send("POST", "session/sample/mavi", null).status());
+    }
+
+    @Test
     void deletingTheAccountRemovesEverything() throws Exception {
         var who = new Browser(port);
-        assertEquals(204, who.send("POST", "members", member("Erik", "1985-03-03")).status());
+        assertEquals(200, who.send("POST", "members", member("Erik", "1985-03-03")).status());
         who.get("session");
         var answered = ask(who, "Cevaplanan", "Gizli ayrıntı");
         var alone = ask(who, "Cevapsız", "Gizli ayrıntı");
@@ -367,6 +450,10 @@ class CommunityTest {
     void meetingEndsWhenItsServerIsUnreachable() throws Exception {
         var moderator = as("nar");
         var meeting = moderator.get("meetings").body().get(0).path("id").asString();
+        meetingServerUp = false;
+        assertEquals("meeting-server-down", moderator.send("POST", "meetings/" + meeting + "/open", null).code());
+        assertEquals("planned", moderator.get("meetings").body().get(0).path("state").asString());
+        meetingServerUp = true;
         moderator.send("POST", "meetings/" + meeting + "/open", null);
         meetingServerUp = false;
         clock.ahead = Duration.ofMinutes(3);
