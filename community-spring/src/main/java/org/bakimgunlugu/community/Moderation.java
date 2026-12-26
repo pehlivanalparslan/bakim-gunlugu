@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 class Moderation {
     static final Set<String> REASONS = Set.of("danger", "child", "abuse", "privacy", "sale", "spam", "other");
-    /** Yazı bu kadar farklı kişi bildirince karar beklemeden gizlenir; gençlerin alanında tek bildirim yeter. */
+    /** Yazı bu kadar farklı kişi bildirince karar beklemeden gizlenir; gençlerin alanında ve çocuk güvenliğinde tek bildirim yeter. */
     private static final int HIDE_AFTER = 3;
     private static final int MAX_NOTE = 500;
     private static final int MAX_REASON = 300;
@@ -62,7 +62,7 @@ class Moderation {
         if (post.mine()) throw Refusal.invalid("own", tr("Kendi yazınızı bildiremezsiniz, silebilirsiniz"));
         add(id.toString(), post.id(), post.author() == null ? null : post.author().id(), me.id(), post.space(), input.reason(), input.note(), Posts.join(post.title(), post.body()));
         var people = db.sql("SELECT COUNT(DISTINCT reporter_id) FROM report WHERE post_id = :post AND decided_at IS NULL AND reason NOT IN ('urgent', 'appeal')").param("post", post.id()).query(Integer.class).single();
-        if (people >= (post.space() == Space.YOUTH ? 1 : HIDE_AFTER)) db.sql("UPDATE post SET state = 'hidden' WHERE id = :id AND state = 'visible'").param("id", post.id()).update();
+        if (people >= (post.space() == Space.YOUTH || "child".equals(input.reason()) ? 1 : HIDE_AFTER)) db.sql("UPDATE post SET state = 'hidden' WHERE id = :id AND state = 'visible'").param("id", post.id()).update();
     }
 
     /** Toplantıdaki davranış gibi, yazıya bağlı olmayan bildirim. */
@@ -137,6 +137,7 @@ class Moderation {
             if (input.remove()) db.sql("UPDATE post SET state = 'removed', reason = :reason, decided_at = :now WHERE id = :id").param("reason", reason).param("now", now).param("id", input.postId()).update();
             else db.sql("UPDATE post SET state = 'visible', reason = NULL, decided_at = NULL WHERE id = :id").param("id", input.postId()).update();
         }
+        requireOtherCase(me, member, input.postId());
         var name = member == null ? null : db.sql("SELECT name FROM member WHERE id = :id").param("id", member).query(String.class).optional().orElse(null);
         if (input.suspendDays() > 0) {
             var done = db.sql("UPDATE member SET suspended_until = :until, suspended_reason = :reason WHERE id = :id AND moderator = 0")
@@ -147,6 +148,13 @@ class Moderation {
                 .param("now", now).param("post", input.postId() == null ? "" : input.postId()).param("member", input.memberId()).update();
         log(me, input.postId() == null ? Action.REVIEWED : input.remove() ? Action.REMOVED : Action.KEPT, name, null, reason);
         if (input.suspendDays() > 0) log(me, Action.SUSPENDED, name, String.valueOf(input.suspendDays()), reason);
+    }
+
+    /** Denetçi kendisi hakkındaki bildirime karar veremez; kendi yazısındaki kendiliğinden acil işaretini kapatabilir. */
+    private void requireOtherCase(Member me, String member, String post) {
+        if (me.id().equals(member) && (post == null || db.sql("SELECT COUNT(*) FROM report WHERE post_id = :post AND decided_at IS NULL AND reason <> 'urgent'").param("post", post).query(Integer.class).single() > 0)) {
+            throw Refusal.forbidden("own-case", tr("Kendinizle ilgili bildirime karar veremezsiniz; başka bir denetçi incelemeli"));
+        }
     }
 
     /** about: gün sayısı veya toplantının adı. */

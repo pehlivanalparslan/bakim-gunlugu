@@ -78,7 +78,7 @@ class Security implements WebMvcConfigurer {
 
             @Override
             public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer container, NativeWebRequest request, WebDataBinderFactory binder) {
-                var member = members.find(SecurityContextHolder.getContext().getAuthentication().getName())
+                var member = members.signedIn(SecurityContextHolder.getContext().getAuthentication().getName())
                         .orElseThrow(() -> new Refusal(HttpStatus.UNAUTHORIZED, "signed-out", tr("Oturum kapandı")));
                 moderation.seen(member);
                 return member;

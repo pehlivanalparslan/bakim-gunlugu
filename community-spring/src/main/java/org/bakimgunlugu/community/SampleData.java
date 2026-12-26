@@ -5,11 +5,13 @@ import java.time.Duration;
 import java.util.UUID;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /** Uydurma kişiler ve yazılar. Hiçbiri gerçek bir kişiye ait değildir. */
 @Component
+@ConditionalOnBooleanProperty("community.samples")
 class SampleData implements ApplicationRunner {
     private final JdbcClient db;
     private final Members members;

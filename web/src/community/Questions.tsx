@@ -62,8 +62,7 @@ function Ask({ space, onClose, onDone }: { space: Space; onClose: () => void; on
   const [topic, setTopic] = useState('');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
-  const [sent, setSent] = useState('');
-  const writer = useWriter((id, notUrgent) => { setSent(id); return ask(space, id, post(body, notUrgent, { topic, title })); }, () => onDone(sent));
+  const writer = useWriter((id, notUrgent) => ask(space, id, post(body, notUrgent, { topic, title })), onDone);
   return (
     <Sheet title={tr('Soru sor')} onClose={onClose}>
       <form onSubmit={writer.onSubmit}>
@@ -100,7 +99,7 @@ function Question({ id, me, onBack, onSignedOut }: { id: string; me: Me; onBack:
           {data.question.author && !me.suspendedUntil && (
             <form className="panel" onSubmit={writer.onSubmit}>
               <label>{tr('Cevabınız')}<textarea value={body} required rows={3} maxLength={2000} onChange={(e) => setBody(e.target.value)} /></label>
-        <Dictate onText={(said) => setBody((old) => append(old, said, 2000))} />
+              <Dictate onText={(said) => setBody((old) => append(old, said, 2000))} />
               {writer.alerts}
               {!writer.urgent && <button type="submit" className="primary" disabled={writer.busy}>{tr('Cevapla')}</button>}
             </form>

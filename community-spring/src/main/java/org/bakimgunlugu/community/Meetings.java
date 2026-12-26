@@ -15,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClientException;
 
 /**
  * Yalnız sesli toplantı. 18 yaş altı katılamaz. Denetçi başlatır; denetçisiz kalan toplantı kendiliğinden kapanır. Kayıt alınmaz.
@@ -78,7 +79,12 @@ class Meetings {
         requireServer();
         var meeting = find(id).filter(m -> !"ended".equals(m.state())).orElseThrow(Refusal::missing);
         if ("open".equals(meeting.state())) return;
-        server.create(meeting.id(), MAX_PEOPLE);
+        try {
+            server.create(meeting.id(), MAX_PEOPLE);
+        } catch (RestClientException e) {
+            LoggerFactory.getLogger(Meetings.class).warn("Toplantı odası açılamadı: {}", e.getClass().getSimpleName());
+            throw new Refusal(HttpStatus.SERVICE_UNAVAILABLE, "meeting-server-down", tr("Toplantı sunucusuna ulaşılamadı. Biraz sonra yeniden deneyin"));
+        }
         db.sql("UPDATE meeting SET state = 'open', moderator_seen_at = :now WHERE id = :id AND state = 'planned'").param("now", clock.millis()).param("id", meeting.id()).update();
         moderation.log(me, Moderation.Action.MEETING_OPENED, null, meeting.title(), null);
     }
