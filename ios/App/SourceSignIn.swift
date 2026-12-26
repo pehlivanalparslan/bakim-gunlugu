@@ -9,8 +9,8 @@ struct SourceSignIn: View {
     @State private var draft: SourceDraft
     /// Yeni bağlantıda önce kaynak seçilir.
     @State private var choosing: Bool
-    /// Libre hesabı birden çok kişiyi takip ediyorsa seçim için gösterilir.
-    @State private var people: [LibreLogin] = []
+    /// Takip hesabı birden çok kişiyi takip ediyorsa seçim için gösterilir.
+    @State private var people: [SourceLogin] = []
     @State private var busy: Work?
     @State private var result: String?
     @State private var message: String?
@@ -94,6 +94,7 @@ struct SourceSignIn: View {
                         section(note: model.login == nil ? nil : tr("Başka bir sensöre geçtiyseniz buradan değiştirin. Günlükteki kayıtlarınız silinmez; ölçümleri günlüğe kaydetmeyi yeni kaynakta yeniden açın.")) {
                             sourceRow
                         }
+                        if let note = vendor.untriedNote { Notice { WarningText(note) } }
                         section(note: vendor.loginNote) { fields }.id("alanlar")
                         if !people.isEmpty { peopleList.id("kisiler") }
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -151,7 +152,7 @@ struct SourceSignIn: View {
     @ViewBuilder
     private var fields: some View {
         FormRow(label: tr("İsim"), onTap: { focus = .name }) {
-            TextField(tr("İsim"), text: $draft.name, prompt: Text(vendor == .libre ? tr("servisten gelsin") : tr("isteğe bağlı")))
+            TextField(tr("İsim"), text: $draft.name, prompt: Text(vendor.asksPerson ? tr("servisten gelsin") : tr("isteğe bağlı")))
                 .accessibilityLabel(tr("İsim"))
                 .textInputAutocapitalization(.words).autocorrectionDisabled()
                 .submitLabel(.next)
@@ -162,19 +163,11 @@ struct SourceSignIn: View {
         case .dexcom:
             accountRow(tr("Kullanıcı adı"), spoken: tr("E-posta veya kullanıcı adı"))
             secretRow(tr("Şifre"), spoken: tr("Dexcom şifresi"))
-            Menu {
-                Picker(tr("Bölge"), selection: $draft.region) {
-                    ForEach(DexcomRegion.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-            } label: {
-                FormRow(label: tr("Bölge")) { chosen(draft.region.title, "chevron.up.chevron.down") }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(tr("Bölge"))
-            .accessibilityValue(draft.region.title)
-        case .libre:
-            accountRow(tr("E-posta"), spoken: tr("LibreLinkUp e-postası"))
-            secretRow(tr("Şifre"), spoken: tr("LibreLinkUp şifresi"))
+            regionRow
+        case .libre, .eversense, .medtrum, .twiist, .tandem:
+            accountRow(tr("E-posta"), spoken: tr("{0} e-postası", vendor.app))
+            secretRow(tr("Şifre"), spoken: tr("{0} şifresi", vendor.app))
+            if !vendor.regions.isEmpty { regionRow }
         case .nightscout:
             FormRow(label: tr("Site adresi"), onTap: { focus = .account }) {
                 TextField(tr("Site adresi (https://…)"), text: $draft.account, prompt: Text(verbatim: "https://"))
@@ -185,6 +178,19 @@ struct SourceSignIn: View {
             }
             secretRow(tr("Erişim anahtarı"), spoken: tr("Erişim anahtarı (gerekiyorsa)"), hint: tr("gerekiyorsa"))
         }
+    }
+
+    private var regionRow: some View {
+        Menu {
+            Picker(tr("Bölge"), selection: $draft.region) {
+                ForEach(vendor.regions, id: \.self) { Text($0.title).tag($0) }
+            }
+        } label: {
+            FormRow(label: tr("Bölge")) { chosen(draft.region.title, "chevron.up.chevron.down") }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tr("Bölge"))
+        .accessibilityValue(draft.region.title)
     }
 
     private func accountRow(_ label: String, spoken: String) -> some View {
@@ -212,7 +218,7 @@ struct SourceSignIn: View {
     }
 
     private var storageNote: String {
-        RemoteUpdate.shared.isOn
+        RemoteUpdate.shared.isOn && vendor.updatesRemotely
             ? tr("Giriş bilgisi bu telefonun anahtar zincirinde saklanır. \"Uzaktan güncelle\" açık olduğu için seçtiğiniz kaynakla birlikte kişisel günlüğünüzün sunucusuna da gönderilir.")
             : tr("Giriş bilgisi yalnız bu telefonun anahtar zincirinde saklanır ve yalnız seçtiğiniz kaynağa gönderilir.")
     }
@@ -236,10 +242,10 @@ struct SourceSignIn: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(tr("Kimin değeri gösterilsin?")).sectionTitle()
             VStack(spacing: 0) {
-                ForEach(people) { person in
-                    Button { run(.saving) { try await connect(.libre(person)) } } label: {
+                ForEach(people, id: \.personId) { person in
+                    Button { run(.saving) { try await connect(person) } } label: {
                         HStack {
-                            Text(person.person).type(.bodyStrong)
+                            Text(person.person ?? "").type(.bodyStrong)
                             Spacer()
                             Image(systemName: "chevron.right").foregroundStyle(Palette.textMuted).accessibilityHidden(true)
                         }
@@ -249,7 +255,7 @@ struct SourceSignIn: View {
                         .rowLine()
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(person.person)
+                    .accessibilityLabel(person.person ?? "")
                 }
             }
             .rowCard()
@@ -298,9 +304,9 @@ struct SourceSignIn: View {
         case .invalidSite:
             message = tr("Site adresi geçerli değil. Adres https:// ile başlamalı.")
             return nil
-        case .librePeople(let email, let password):
-            let found = try await LiveModel.librePeople(email: email, password: password)
-            if found.count == 1 { return .libre(found[0]) }
+        case .people(let vendor, let email, let password, let us):
+            let found = try await LiveModel.findPeople(vendor, email: email, password: password, us: us)
+            if found.count == 1 { return found[0] }
             people = found
             return nil
         }
