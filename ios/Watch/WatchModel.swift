@@ -25,7 +25,7 @@ final class WatchModel: NSObject {
     func follow() async {
         while !Task.isCancelled {
             let before = saved
-            _ = await GlancePlan.make(saved: before, update: { CredentialStore.update($0, $1) })
+            _ = await GlancePlan.make(saved: before, update: { @Sendable in CredentialStore.update($0, $1) })
             reload(changedFrom: before)
             try? await Task.sleep(for: .seconds(max(15, nextPoll(lastReading: saved?.last?.time, now: .now, failures: 0))))
         }
