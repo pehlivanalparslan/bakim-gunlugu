@@ -9,6 +9,8 @@ import { tr } from './i18n';
 const COLOR: Record<NowAdvice['level'], string> = {
   UNKNOWN: '', VERY_LOW: 'very-low', LOW: 'low', FALLING: 'low', IN_RANGE: 'in-range', HIGH: 'high', VERY_HIGH: 'very-high',
 };
+/** "Bütün dozlar günlükte" onayı bu kadar sonra düşer. */
+const CONFIRMED_FOR = 5 * 60_000;
 const KETONES = (): [NonNullable<NowQuestion['ketones']>, string][] => [['none', tr('Yok')], ['present', tr('Var')], ['unknown', tr('Ölçmedim')]];
 
 const trendText = (perMinute?: number) =>
@@ -34,6 +36,8 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
   // Yalnız son sorunun yanıtı gösterilir; girdi değişince bekleyen yanıt da geçersizdir.
   const latest = useRef(0);
   const calculating = useRef(false);
+  /** Son yanıttaki dozlar; değiştiyse onay eskimiştir. */
+  const doses = useRef<string>(undefined);
 
   const ask = (question: NowQuestion, dose: boolean) => {
     const turn = ++latest.current;
@@ -41,8 +45,16 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
     setBusy(true);
     setError(undefined);
     setCalculated(false);
-    askNow(question).then((a) => { if (turn === latest.current) { setAdvice(a); setCalculated(dose); } },
-      (e: Error) => { if (turn === latest.current) { setAdvice(undefined); setError(e.message); } })
+    askNow(question).then((a) => {
+      if (turn !== latest.current) return;
+      setAdvice(a);
+      setCalculated(dose);
+      const next = JSON.stringify(a.activeDoses.map((d) => [d.at, d.units]));
+      // Onay tek bir hesap içindir: hesaptan sonra doz verilmiş olabilir.
+      if (dose || (doses.current !== undefined && doses.current !== next)) setComplete(false);
+      doses.current = next;
+    },
+      (e: Error) => { if (turn === latest.current) { setAdvice(undefined); setComplete(false); setError(e.message); } })
       .finally(() => { if (turn === latest.current) setBusy(false); });
   };
   const load = () => {
@@ -71,6 +83,13 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
     }, 1000);
     return () => clearInterval(timer);
   }, [advice, calculated, personal]);
+
+  useEffect(() => {
+    if (!complete) return;
+    const since = Date.now();
+    const timer = setInterval(() => { if (Date.now() - since >= CONFIRMED_FOR) setComplete(false); }, 1000);
+    return () => clearInterval(timer);
+  }, [complete]);
 
   /** Girdi değişince eski sonuç ve bekleyen hesap kalkar; durumun kendiliğinden yenilenmesi sürer. */
   const change = (apply: () => void) => {
@@ -138,9 +157,10 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
                 </div>
               )}
               <label className="check">
-                <input type="checkbox" checked={complete} onChange={(e) => change(() => setComplete(e.target.checked))} />
+                <input type="checkbox" checked={complete} aria-describedby="now-complete" onChange={(e) => change(() => setComplete(e.target.checked))} />
                 <span>{tr('Son {0} saatte verilen bütün hızlı etkili dozlar (kalem ve pompa) günlükte', formatNumber(settings.actionHours))}</span>
               </label>
+              <p id="now-complete" className="meta">{tr('Her hesaptan önce yeniden işaretleyin.')}</p>
               <button type="submit" className="primary" disabled={busy}>{tr('Hesapla')}</button>
             </form>
           )}

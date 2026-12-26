@@ -431,6 +431,9 @@ final class DiaryUITests: XCTestCase {
         app.buttons["Hesapla"].tap()
         waitFor("Öğün: 60 g ÷ 10 = 6 ünite")
         screenshot("doz")
+        // Onay tek bir hesap içindir.
+        raiseAboveSubmit(complete)
+        XCTAssertEqual(complete.value as? String, "0")
         let estimate = app.buttons["K/İ ve İDF'yi kayıtlardan hesapla"]
         raiseAboveSubmit(estimate)
         estimate.tap()

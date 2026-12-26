@@ -34,6 +34,11 @@ public struct NowAdvice: Decodable, Sendable {
         public let changePerMinute: Double?
     }
 
+    public struct ActiveDose: Decodable, Equatable, Sendable {
+        public let at: String
+        public let units: Double
+    }
+
     public struct Dose: Decodable, Sendable {
         public let units: Double
         public let steps: [String]
@@ -46,6 +51,7 @@ public struct NowAdvice: Decodable, Sendable {
     public let title: String
     public let action: String
     public let activeUnits: Double?
+    public let activeDoses: [ActiveDose]
     public let dose: Dose?
     public let noDose: [String]
     public let notes: [String]
@@ -85,9 +91,19 @@ public final class NowModel {
     public private(set) var answers = 0
 
     public var carbs = "" { didSet { if carbs != oldValue { changed() } } }
-    public var dosesComplete = false { didSet { if dosesComplete != oldValue { changed() } } }
+    /// "Bütün dozlar günlükte" onayı. Tek bir hesap içindir; hesap yapılınca, süresi dolunca veya günlükteki dozlar değişince düşer.
+    public var dosesComplete: Bool {
+        get { confirmedAt != nil }
+        set {
+            guard newValue != dosesComplete else { return }
+            confirmedAt = newValue ? .now : nil
+            changed()
+        }
+    }
     public var ketones: String? { didSet { if ketones != oldValue { changed() } } }
 
+    /// Telefon uyurken de ilerler.
+    var confirmedAt: ContinuousClock.Instant?
     private var settingsKnown = false
     /// Telefon uyurken de ilerler.
     private var answeredAt = ContinuousClock.now
@@ -105,6 +121,7 @@ public final class NowModel {
     public func refresh() { ask(NowQuestion(), calculate: false) }
 
     public func calculate() {
+        dropOldConfirmation()
         let amount = parseNumber(carbs)
         if amount == nil, !carbs.trimmingCharacters(in: .whitespaces).isEmpty {
             error = tr("Karbonhidratı sayı olarak yazın, örneğin 45. Yemeyecekseniz boş bırakın.")
@@ -124,6 +141,16 @@ public final class NowModel {
     /// `lifetime` süresinden kalan; sıfır veya altıysa yanıt eskimiştir.
     public var remaining: Double? {
         lifetime.map { $0 - Double((ContinuousClock.now - answeredAt).components.seconds) }
+    }
+
+    /// Onayın düşmesine kalan saniye; onay yoksa nil.
+    public var confirmationLeft: Double? {
+        confirmedAt.map { 300 - Double((ContinuousClock.now - $0).components.seconds) }
+    }
+
+    /// Gösterilen sonuç kalır, yalnız süresi dolan onay düşer.
+    public func dropOldConfirmation() {
+        if let left = confirmationLeft, left <= 0 { confirmedAt = nil }
     }
 
     /// Kaydedildiyse nil, olmadıysa nedeni.
@@ -163,11 +190,13 @@ public final class NowModel {
                 }
                 let answer = try await day.request { try await $0.now(question) }
                 guard !Task.isCancelled else { return }
+                if calculate || advice.map({ $0.activeDoses != answer.activeDoses }) == true { confirmedAt = nil }
                 advice = answer
                 calculated = calculate
             } catch {
                 guard !Task.isCancelled else { return }
                 advice = nil
+                confirmedAt = nil
                 self.error = (error as? DiaryError)?.message ?? tr("Öneri alınamadı. Yeniden deneyin.")
             }
             answeredAt = .now

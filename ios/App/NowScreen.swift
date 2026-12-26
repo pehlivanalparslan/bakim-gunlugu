@@ -43,6 +43,13 @@ struct NowScreen: View {
             }
             model.refresh()
         }
+        .task(id: LifeKey(answers: 0, calculated: model.dosesComplete, active: scenePhase == .active)) {
+            guard scenePhase == .active, let left = model.confirmationLeft else { return }
+            if left > 0 {
+                do { try await Task.sleep(for: .seconds(left)) } catch { return }
+            }
+            model.dropOldConfirmation()
+        }
         .onChange(of: day.signedOut) { if !day.signedOut { model.refresh() } }
         .onDisappear { model.stop() }
         .sheet(isPresented: $editing, onDismiss: { estimated = nil }) { DoseSettingsForm(model: model, estimated: estimated) }
@@ -178,6 +185,7 @@ struct NowScreen: View {
         Toggle(tr("Son {0} saatte verilen bütün hızlı etkili dozlar (kalem ve pompa) günlükte", formatNumber(model.settings?.actionHours ?? 0)),
                isOn: $model.dosesComplete)
             .type(.bodyStrong)
+        Text(tr("Her hesaptan önce yeniden işaretleyin.")).type(.secondary).foregroundStyle(Palette.textMuted)
         estimateButton
         if model.day.may("settings") {
             Button(tr("Doz ayarlarımı değiştir")) { editing = true }.buttonStyle(SecondaryButtonStyle())

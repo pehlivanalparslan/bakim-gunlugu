@@ -63,7 +63,11 @@ data class NowQuestion(val carbsG: Double? = null, val dosesComplete: Boolean? =
 data class NowAdvice(
     val now: String, val glucose: Current? = null, val level: String, val title: String, val action: String,
     val activeUnits: Double? = null, val dose: Dose? = null, val noDose: List<String>, val notes: List<String>,
+    val activeDoses: List<ActiveDose> = emptyList(),
 ) {
+    @Serializable
+    data class ActiveDose(val at: String, val units: Double)
+
     @Serializable
     data class Current(val mgDl: Int, val at: String, val source: String, val changePerMinute: Double? = null)
 

@@ -212,11 +212,13 @@ private val RAPID = Regex("^(novorapid|humalog|fiasp|apidra|lyumjev|bolus|hızl�
 private val BASAL_RATE = Regex("^(hız|hızı|hızım|hızını|hızımı|oran.*|geçici)$")
 private val MEDICINE = Regex("^(ila[cç]|hap|tablet|mg$)")
 private val DO = Regex("^(ekle|kaydet|gir|yaz|yaptım|yaptı|vurdum|aldım|ölçtüm|ölçtü|ölçüm|yedim|içtim)")
-private val CORRECTED = Regex("^(değil|veya|yada|ya|yok|pardon|eksi|çeyrek|bin|belki|galiba|yaklaşık|mmol)$")
+private val CORRECTED = Regex("^(değil|veya|yada|ya|yok|pardon|eksi|çeyrek|bin|belki|galiba|yaklaşık|sanırım|herhalde|olabilir.*|sız(dı|mış).*|boşa|dök.*|mmol)$")
 private val NOT_DONE = Regex(
     "((ma|me)(dı|di|du|dü)(m|k)?|(aca|ece)(ğım|ğim|ğız|ğiz)|(ı|i|u|ü)c[ae]m)$|^(yap|vur|al|ye|yi|iç|ver)(y?alım|y?elim|s[ıiuü]n|sa.*|se.*)$|" +
         "^(yapacak|vuracak|alacak|verecek)$|^(yapma|kaydetme|ekleme|girme|yazma|vazgeç|iptal|sil|lazım|gerek.*|unut.*)$",
 )
+/** Planlanan, atlanan, önerilen, vazgeçilen veya kalemde kalan doz da verilmiş doz değildir. */
+private val PLANNED = Regex("^((yap|vur|al|ver)(ıl|ul|ın|il)?(aca|ece)k|(yap|vur|al|ver|yiy|iç)(aca|ece)(kt[ıi]|ks[ıi]n)|(yap|vur|al|iç|ver)[ae]?m[ae](?!k|dan|den)|yeme(m$|m[ıi]ş|z)|(yap|vur|al|ye|iç|ver)m[ıiuü]yor|(yap|vur|al|ver)(ar|ur|ır|ir)([ıiuü][mz]|d[ıi].*|s[ıiuü]n.*|lar)?$|(yap|vur|al|iç|ver|yiy)[ae]bil|(yap|vur|al|ver)(ıl|ul|ın|il)s[ıiuü]n|(yap|vur|al|ver)[ıiuü]yordu|üzere|niyet|dedi(m|ler)?$|söyledi|plan|düşün[dmü]|ist(e|iyor)|hedefl|öner|atla|kaçır|unut|ertele|vazgeç|hazırla|eğer$|yarın|neredeyse|kalsın|kal(dı|mış|an)|san(dım|mış|ıyor))")
 private val REFILL = Regex("^(rezervuar|kartuş)")
 private val CHANGED = Regex("^(değiş|doldur|tak)")
 private val CHANGEABLE = Regex("^(set|sensör|kateter|pil)")
@@ -279,7 +281,7 @@ fun understand(text: String): Command {
     val timed = takeTime(all)
     val rest = timed.rest
     val found = numbers(rest)
-    if ((insulin || sugar || meal || found.isNotEmpty() || all.has(NOT_EATEN)) && all.has(NOT_DONE)) return Command.Refused(Refusal.NOT_DONE)
+    if ((insulin || sugar || meal || found.isNotEmpty() || all.has(NOT_EATEN)) && (all.has(NOT_DONE) || all.has(PLANNED))) return Command.Refused(Refusal.NOT_DONE)
     if (insulin && (all.has(PUMP) || all.has(BASAL) && all.has(BASAL_RATE)) && found.isNotEmpty()) return Command.Refused(Refusal.PUMP)
     if (all.has(REFILL) || all.has(CHANGED) && all.has(CHANGEABLE)) return Command.Add("change")
 

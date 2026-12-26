@@ -199,6 +199,12 @@ final class DailyScreenUITests: XCTestCase {
         app.buttons["Vazgeç"].tap()
         XCTAssertTrue(app.buttons["Vazgeç"].waitForNonExistence(timeout: 15))
 
+        command("5 ünite yapacaktım")
+        XCTAssertTrue(element(containing: "kayıt açılmadı").waitForExistence(timeout: 15))
+        XCTAssertFalse(app.textFields["Verilen doz (ünite)"].exists)
+        app.buttons["Kapat"].tap()
+        XCTAssertTrue(app.buttons["Kapat"].waitForNonExistence(timeout: 15))
+
         command("şekerim kaç")
         XCTAssertTrue(element(containing: "Son şeker 176 mg/dL, sensör, saat 13:55").waitForExistence(timeout: 15))
         screenshot("sesli-komut")
