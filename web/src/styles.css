@@ -394,3 +394,23 @@ dialog > .primary { width: 100%; }
   main.care > :not(.care-grid), .care-grid > :not(.emergency-card) { display: none; }
   main.care, .care-grid { display: block; columns: auto; padding: 0; }
 }
+
+/* Gece ve televizyon ekranı: tema ayarından bağımsız siyah zemin; boyutlar ekranın kendisine göredir. */
+.night { --text: #EAF1F4; --text-muted: #9FB2BC; --line: #2A3C46; --surface: #14222A; --glucose: #35A9BA; --glucose-band: #10303A; --notice-text: #F6D78D;
+  position: fixed; inset: 0; overflow: auto; max-width: none; margin: 0; padding: 4vmin; display: flex; flex-direction: column; gap: 2vmin; background: #000; color: var(--text); }
+.night.dim .night-body { opacity: .45; }
+.night-body { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 2vmin; }
+.night-value { display: flex; flex-wrap: wrap; align-items: center; column-gap: 4vmin; }
+.night-value strong { font-size: min(44vmin, 30vw); line-height: .95; font-weight: 600; letter-spacing: -.04em; }
+.night-value span { font-size: max(1.25rem, 5vmin); color: var(--text-muted); }
+.night-value.stale strong { font-size: min(26vmin, 20vw); color: var(--text-muted); }
+.night-arrow { width: 18vmin; height: 18vmin; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.night-time, .night-note { font-size: max(1.125rem, 4.5vmin); }
+.night-warning { font-size: max(1.125rem, 4vmin); color: var(--notice-text); border-left: .3em solid currentColor; padding-left: .6em; }
+.night-chart { margin: 0; height: max(10rem, 36vh); display: flex; flex-direction: column; gap: 2.2em; font-size: max(.875rem, 2.4vmin); color: var(--text-muted); }
+.night-plot { position: relative; flex: 1; min-height: 0; margin-right: 2.5em; }
+.night-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; } .night-plot path { vector-effect: non-scaling-stroke; }
+.night-plot .line { stroke-width: max(2.5px, .35vmin); } .night-dots { stroke: var(--glucose); stroke-width: max(7px, .9vmin); stroke-linecap: round; }
+.night-level { position: absolute; left: calc(100% + .5em); transform: translateY(-50%); } .night-hour { position: absolute; top: calc(100% + .3em); transform: translateX(-50%); }
+.night-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; font-size: max(.875rem, 2.2vmin); color: var(--text-muted); }
+.night-foot button { background: transparent; color: inherit; } .night-foot button[aria-pressed="true"] { border-color: currentColor; }

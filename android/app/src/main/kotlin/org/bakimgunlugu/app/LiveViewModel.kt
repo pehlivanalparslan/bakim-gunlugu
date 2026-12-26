@@ -75,6 +75,8 @@ class LiveViewModel(
     var insulinError by mutableStateOf<SourceError?>(null)
         private set
     var showInsulin by mutableStateOf(false)
+    /** Başucunda açık duran siyah ekran. */
+    var showNight by mutableStateOf(false)
 
     var signingIn by mutableStateOf(false)
         private set
@@ -120,6 +122,7 @@ class LiveViewModel(
         insulinReadAt = null
         insulinError = null
         showInsulin = false
+        showNight = false
         toDiary = false
         historySent = false
         insulinSentTo = null

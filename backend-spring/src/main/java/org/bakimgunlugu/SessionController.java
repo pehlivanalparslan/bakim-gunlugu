@@ -12,6 +12,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,9 +23,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 class SessionController {
-    /** me: giriş yapan kişi ve izinleri; istemci paylaşılmayan bölümü göstermez. communityUrl: ayrı topluluk sunucusunun adresi; kapalıysa yoktur. */
+    /** me: giriş yapan kişi ve izinleri; istemci paylaşılmayan bölümü göstermez. communityUrl: ayrı topluluk sunucusunun adresi; kapalıysa yoktur.
+     *  screen: bu cihaz eşlenmiş bir televizyon veya gece ekranıysa true, değilse yoktur. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record State(boolean personal, boolean accountExists, boolean signedIn, Person.View me, String communityUrl) {}
+    record State(boolean personal, boolean accountExists, boolean signedIn, Person.View me, String communityUrl, Boolean screen) {}
 
     /** name boşsa günlük sahibi girer. */
     record Login(String name, String password) {}
@@ -36,20 +38,23 @@ class SessionController {
     private final Mode mode;
     private final Account account;
     private final Members members;
+    private final Screens screens;
     private final String communityUrl;
     private final HttpSessionSecurityContextRepository sessions = new HttpSessionSecurityContextRepository();
 
-    SessionController(Mode mode, Account account, Members members, @Value("${community.url}") String communityUrl) {
+    SessionController(Mode mode, Account account, Members members, Screens screens, @Value("${community.url}") String communityUrl) {
         this.mode = mode;
         this.account = account;
         this.members = members;
+        this.screens = screens;
         if (!communityUrl.isEmpty() && !communityUrl.matches("https?://\\S+")) throw new IllegalStateException("community.url http:// veya https:// ile başlamalı");
         this.communityUrl = communityUrl.isEmpty() ? null : communityUrl;
     }
 
     @GetMapping("/api/v1/session")
-    State state(Person person) {
-        return new State(mode.personal(), account.exists(), person != null, person == null ? null : person.view(), communityUrl);
+    State state(Person person, @CookieValue(name = ScreenController.COOKIE, required = false) String screen) {
+        return new State(mode.personal(), account.exists(), person != null, person == null ? null : person.view(), communityUrl,
+                mode.personal() && screens.known(screen) ? true : null);
     }
 
     @PostMapping(path = "/api/v1/account", consumes = MediaType.APPLICATION_JSON_VALUE)

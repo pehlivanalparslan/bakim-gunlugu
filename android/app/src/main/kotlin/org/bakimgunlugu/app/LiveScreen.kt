@@ -61,7 +61,7 @@ fun LiveScreen(model: LiveViewModel, export: GlucoseExport) {
         when {
             model.signingIn -> SourceSignIn(model, body)
             model.showInsulin -> InsulinHistory(model, body)
-            login != null -> Live(model, login, export, body)
+            login != null -> Followed(model) { now -> if (model.showNight) NightScreen(model, now, Modifier.fillMaxSize()) else Live(model, login, now, export, body) }
             else -> Column(body.verticalScroll(rememberScrollState())) {
                 TopBar(tr("Canlı şeker"))
                 Column(Modifier.padding(20.dp), gap) {
@@ -74,8 +74,9 @@ fun LiveScreen(model: LiveViewModel, export: GlucoseExport) {
     }
 }
 
+/** Ekran açıkken kaynağı izler ve geçen dakikayı ekrana bildirir. */
 @Composable
-private fun Live(model: LiveViewModel, login: SourceLogin, export: GlucoseExport, modifier: Modifier) {
+private fun Followed(model: LiveViewModel, content: @Composable (Instant) -> Unit) {
     var now by remember { mutableStateOf(Instant.now()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, model.source, model.error?.needsSignIn == true) {
@@ -90,7 +91,11 @@ private fun Live(model: LiveViewModel, login: SourceLogin, export: GlucoseExport
             }
         }
     }
+    content(now)
+}
 
+@Composable
+private fun Live(model: LiveViewModel, login: SourceLogin, now: Instant, export: GlucoseExport, modifier: Modifier) {
     Column(modifier.verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 18.dp, top = 12.dp), gap, Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -109,6 +114,7 @@ private fun Live(model: LiveViewModel, login: SourceLogin, export: GlucoseExport
                 }
             }
         }
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp)) { SecondButton(tr("Gece ekranı")) { model.showNight = true } }
         if (model.readings.isNotEmpty()) LiveChart(model.readings, now, login.vendor.historyHours)
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 24.dp), Arrangement.spacedBy(14.dp)) {
             if (model.readsInsulin) InsulinSummary(model, login.vendor, now)
@@ -135,7 +141,7 @@ private fun ExportCard(export: GlucoseExport) = Panel {
     export.insulinProblem?.let { Small(it) }
 }
 
-private val Trend.angle get() = when (this) {
+internal val Trend.angle get() = when (this) {
     Trend.DOUBLE_UP, Trend.UP -> -90f
     Trend.SLIGHT_UP -> -45f
     Trend.FLAT -> 0f
@@ -143,7 +149,7 @@ private val Trend.angle get() = when (this) {
     Trend.DOWN, Trend.DOUBLE_DOWN -> 90f
 }
 
-private fun staleText(last: GlucoseReading, now: Instant): String {
+internal fun staleText(last: GlucoseReading, now: Instant): String {
     if (last.time > now) return tr("Ölçümün saati telefonun saatinden ileride. Telefonun saat ayarını kontrol edin; şu anki değer için sensörün kendi uygulamasına bakın.")
     val age = last.ageMinutes(now)
     return tr("{0} yeni ölçüm gelmedi. Şu anki değer için sensörün kendi uygulamasına bakın.", (if (age < 60) tr("{0} dakikadır", age) else tr("{0} saattir", age / 60)))

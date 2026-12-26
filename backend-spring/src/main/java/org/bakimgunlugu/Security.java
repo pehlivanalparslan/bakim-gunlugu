@@ -54,6 +54,8 @@ class Security {
                         .requestMatchers(HttpMethod.GET, "/api/v1/session").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/session", "/api/v1/account", "/api/v1/join").permitAll()
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/session").authenticated()
+                        // Televizyon ekranı oturum açmaz; ScreenController çerezindeki anahtara bakar.
+                        .requestMatchers("/api/v1/screen").permitAll()
                         .anyRequest().access(rules))
                 .build();
     }
