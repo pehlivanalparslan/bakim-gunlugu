@@ -1,6 +1,6 @@
 # Bakım Günlüğü
 
-Tip 1 diyabet için günlük ekranı, iOS ve Android'de canlı şeker değeri, Android'de [düşük şeker uyarısı](#düşük-şeker-uyarısı-android). Cihaza komut göndermez.
+Tip 1 diyabet için günlük ekranı, iOS ve Android'de canlı şeker değeri, Android'de [şeker uyarıları](#şeker-uyarıları-android). Cihaza komut göndermez.
 [Rapor](#rapor) hangi ayarın hangi yönde gözden geçirileceğini söyler, yeni ayar değeri üretmez.
 [Doz hesabı](#şimdi-ne-yapmalı) yalnız kişinin kendi girdiği değerlerle yapılır. Arka uç varsayılan olarak **yalnız sentetik veri** içindir ve
 giriş istemez; gerçek kayıtlar için şifreli [kişisel günlük](#kişisel-günlük) kipi vardır.
@@ -357,7 +357,7 @@ bileşeninde görünür. Sistemin garanti etmediği noktalar:
 
 Bu bildirim sessizdir. Wear OS saat uygulaması yoktur; süregelen bildirimler saate aktarılmaz.
 
-### Düşük şeker uyarısı (Android)
+### Şeker uyarıları (Android)
 
 "Canlı" sekmesindeki kartla açılır; aynı arka plan hizmetini kullanır. **Sensörün kendi alarmının yerine geçmez:** telefon
 kapanırsa, internet kesilirse veya uygulama durdurulursa uyarı gelmez. iPhone'da yoktur.
@@ -367,11 +367,15 @@ kapanırsa, internet kesilirse veya uygulama durdurulursa uyarı gelmez. iPhone'
 | Çok düşük | 54 mg/dL altı | 5 dakikada bir | 15 dakika |
 | Düşük | Seçilen sınırın altı (65, 70 veya 80; başlangıçta 70) | 15 dakikada bir | 30 dakika |
 | Düşüyor | Son 20 dakikanın eğimiyle 20 dakika içinde sınırın altına inecekse | 30 dakikada bir | 30 dakika |
+| Yüksek | Seçilen sınırın (200, 250 veya 300) üstünde 30, 60 veya 120 dakika kesintisiz kalırsa; başlangıçta kapalı | 2 saatte bir | 2 saat |
 | Veri yok | 20, 30 veya 60 dakika ölçüm gelmezse (son ölçüm düşükse 15), giriş reddedilirse | Saatte bir | 2 saat |
 
 - Daha önemli durum susturmayı beklemez. Durum geçince bildirim kalkar.
-- Şeker uyarıları alarm sesiyle, telefon sessizdeyken de çalar. Rahatsız Etmeyin alarmlara izin vermiyorsa duyulmaz.
-- Eşikler ve süreler `Alert.kt` dosyasındadır; klinik olarak doğrulanmamıştır. Yüksek şeker uyarısı yoktur.
+- Düşük uyarıları alarm sesiyle, telefon sessizdeyken de çalar. Rahatsız Etmeyin alarmlara izin vermiyorsa duyulmaz. Yüksek uyarısı
+  bildirim sesiyle çalar; şeker dakikada 1 mg/dL veya daha hızlı iniyorsa çalmaz.
+- **15 dakika sayacı:** düşük bildirimindeki veya "Şimdi ne yapmalı?" ekranındaki "Şeker verdim" düğmesiyle başlar, dolunca yeniden ölçmeyi
+  hatırlatır. Sayaç sürerken aynı düşük uyarısı çalmaz, çok düşük uyarısı yine çalar. Uyarılar kapalıyken de çalışır.
+- Eşikler ve süreler `Alert.kt` dosyasındadır; klinik olarak doğrulanmamıştır.
 
 ### iPhone'da uygulama kapalıyken
 

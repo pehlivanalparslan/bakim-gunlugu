@@ -97,4 +97,55 @@ class AlertTest {
         val ahead = saved.received(readings(300, age = -60).last(), now)
         assertEquals(110, ahead.received(readings(110).last(), now).last!!.mgdl)
     }
+
+    private val high = AlertSettings(high = 250, highMinutes = 60)
+    private fun steady(value: Int, count: Int) = IntArray(count) { value }
+
+    @Test fun `yüksek uyarısı yalnız açıksa ve süre dolunca çalar`() {
+        // 13 ölçüm: 60 dakika.
+        assertNull(kind(readings(*steady(280, 13))))
+        assertEquals(AlertKind.HIGH, kind(readings(*steady(280, 13)), high))
+        assertNull(kind(readings(*steady(280, 6)), high))
+        assertEquals(AlertKind.HIGH, kind(readings(*steady(280, 7)), high.copy(highMinutes = 30)))
+        assertNull(kind(readings(*steady(250, 13)), high))
+        // Arada sınıra inen ölçüm süreyi baştan başlatır.
+        assertNull(kind(readings(*steady(280, 6), 240, *steady(280, 6)), high))
+        // Uzun boşlukta yüksek kaldığı varsayılmaz.
+        assertNull(kind(readings(*steady(280, 3), age = 60) + readings(*steady(280, 3)), high))
+        // Dakikada 2 düşüyor: insülin çalışıyor.
+        assertNull(kind(readings(*steady(330, 10), 320, 310, 300), high))
+        assertEquals(AlertKind.NO_DATA, kind(readings(*steady(280, 13), age = 31), high))
+        assertEquals(AlertKind.HIGH, kind(readings(*steady(401, 13)), high))
+        val alert = currentAlert(readings(*steady(280, 13)), false, now, high)!!
+        assertEquals("Şeker uzun süredir yüksek: 280 mg/dL", alert.title)
+        assertTrue("En az 60 dakikadır 250 üstünde" in alert.detail)
+    }
+
+    @Test fun `istenen geçmiş yüksek süresini kapsar`() {
+        assertEquals(60, AlertSettings().historyMinutes)
+        assertEquals(80, high.historyMinutes)
+        assertEquals(140, high.copy(highMinutes = 120).historyMinutes)
+    }
+
+    @Test fun `yüksek ile düşük birbirini susturmaz`() {
+        val quiet = AlertHistory().snoozed(AlertKind.HIGH, now)
+        assertTrue(quiet.allows(AlertKind.LOW, now) && quiet.allows(AlertKind.FALLING, now) && quiet.allows(AlertKind.NO_DATA, now))
+        assertFalse(quiet.allows(AlertKind.HIGH, now + Duration.ofMinutes(119)))
+        assertTrue(AlertHistory().snoozed(AlertKind.VERY_LOW, now).allows(AlertKind.HIGH, now))
+    }
+
+    @Test fun `şeker verilince düşük susar, çok düşük yine çalar`() {
+        val treated = AlertHistory().treated(AlertKind.LOW, now)
+        assertFalse(treated.allows(AlertKind.LOW, now + Duration.ofMinutes(19)))
+        assertTrue(treated.allows(AlertKind.LOW, now + Duration.ofMinutes(20)))
+        assertTrue(treated.allows(AlertKind.VERY_LOW, now + Duration.ofMinutes(1)))
+    }
+
+    @Test fun `sayaç dolunca metin son ölçüme bakar`() {
+        assertTrue("Hâlâ düşük: 65" in recheckText(readings(65).last(), now))
+        assertTrue("Son ölçüm 90" in recheckText(readings(90).last(), now))
+        assertTrue("Parmak ucundan ölçün" in recheckText(readings(90, age = 20).last(), now))
+        assertTrue("Parmak ucundan ölçün" in recheckText(null, now))
+        assertTrue("Hâlâ düşük" in recheckText(readings(75).last(), now, low = 80))
+    }
 }

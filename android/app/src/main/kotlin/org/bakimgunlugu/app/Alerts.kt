@@ -39,13 +39,25 @@ internal const val GLUCOSE_ALERT_ID = 3
 internal const val DATA_ALERT_ID = 4
 /** Gerçek uyarının yerine geçmesin ve ölçüm gelince kalkmasın diye ayrı bildirimdir. */
 internal const val TEST_ALERT_ID = 6
+/** Yüksek uyarısı düşük uyarısının bildirimini örtmesin diye ayrıdır. */
+internal const val HIGH_ALERT_ID = 9
 private const val GLUCOSE_CHANNEL = "alert-glucose"
 private const val DATA_CHANNEL = "alert-data"
-private const val KIND = "kind"
+private const val HIGH_CHANNEL = "alert-high"
+internal const val KIND = "kind"
 
-private val AlertKind.notificationId get() = if (this == AlertKind.NO_DATA) DATA_ALERT_ID else GLUCOSE_ALERT_ID
+private val AlertKind.notificationId get() = when (this) {
+    AlertKind.NO_DATA -> DATA_ALERT_ID
+    AlertKind.HIGH -> HIGH_ALERT_ID
+    else -> GLUCOSE_ALERT_ID
+}
+private val AlertKind.channel get() = when (this) {
+    AlertKind.NO_DATA -> DATA_CHANNEL
+    AlertKind.HIGH -> HIGH_CHANNEL
+    else -> GLUCOSE_CHANNEL
+}
 
-/** Düşük, düşüyor ve veri yok uyarıları. Ölçümü LiveService alır; ne zaman çalacağı core/Alert.kt dosyasındadır. */
+/** Düşük, düşüyor, yüksek ve veri yok uyarıları. Ölçümü LiveService alır; ne zaman çalacağı core/Alert.kt dosyasındadır. */
 object Alerts {
     private fun saved(context: Context) = context.getSharedPreferences("alerts", Context.MODE_PRIVATE)
 
@@ -58,11 +70,11 @@ object Alerts {
 
     fun settings(context: Context) = saved(context).run {
         val usual = AlertSettings()
-        AlertSettings(getInt("low", usual.low), getInt("noData", usual.noDataMinutes))
+        AlertSettings(getInt("low", usual.low), getInt("noData", usual.noDataMinutes), getInt("high", usual.high), getInt("highMinutes", usual.highMinutes))
     }
 
     fun save(context: Context, settings: AlertSettings) =
-        saved(context).edit { putInt("low", settings.low).putInt("noData", settings.noDataMinutes) }
+        saved(context).edit { putInt("low", settings.low).putInt("noData", settings.noDataMinutes).putInt("high", settings.high).putInt("highMinutes", settings.highMinutes) }
 
     private fun history(context: Context) = saved(context).run {
         AlertHistory(AlertKind.entries.filter { contains(it.name) }.associateWith { Instant.ofEpochMilli(getLong(it.name, 0)) })
@@ -73,7 +85,7 @@ object Alerts {
 
     /** Uyarılar kapandı veya kaynak değişti: eski uyarı ve susturma yeni kaynağa taşınmaz. */
     fun clear(context: Context) {
-        NotificationManagerCompat.from(context).run { cancel(GLUCOSE_ALERT_ID); cancel(DATA_ALERT_ID) }
+        NotificationManagerCompat.from(context).run { cancel(GLUCOSE_ALERT_ID); cancel(HIGH_ALERT_ID); cancel(DATA_ALERT_ID) }
         saved(context).edit { AlertKind.entries.forEach { remove(it.name) } }
     }
 
@@ -88,7 +100,7 @@ object Alerts {
         // Geçen durumun bildirimi ekranda kalmaz. Eski ölçümün yeniden gelmesi veri kesintisini bitirmez.
         val back = dataIsBack(readings, source.rejected != null, now)
         NotificationManagerCompat.from(context).run {
-            if (alert?.kind?.notificationId != GLUCOSE_ALERT_ID) cancel(GLUCOSE_ALERT_ID)
+            listOf(GLUCOSE_ALERT_ID, HIGH_ALERT_ID).filter { it != alert?.kind?.notificationId }.forEach { cancel(it) }
             if (back) cancel(DATA_ALERT_ID)
         }
         if (back) saved(context).edit { remove(AlertKind.NO_DATA.name) }
@@ -102,6 +114,12 @@ object Alerts {
         NotificationManagerCompat.from(context).cancel(kind.notificationId)
     }
 
+    /** Şeker verildi: 15 dakika sayacı haber verene kadar aynı uyarı çalmaz. Daha önemlisi yine çalar. */
+    internal fun treated(context: Context, kind: AlertKind, now: Instant) {
+        save(context, history(context).treated(kind, now))
+        NotificationManagerCompat.from(context).cancel(kind.notificationId)
+    }
+
     /** Sesin ve izinlerin gerçekten çalıştığını kişinin kendisi duyabilsin. */
     fun test(context: Context) = post(context, TEST_ALERT_ID, notification(context, Alert(AlertKind.LOW, tr("Deneme uyarısı"), tr("Gerçek ölçüm değil. Nasıl fark ettiğinizi uygulamaya yazın.")), null, canSnooze = false))
 
@@ -109,6 +127,11 @@ object Alerts {
     internal fun channel(context: Context): NotificationChannelCompat? {
         createChannels(context)
         return NotificationManagerCompat.from(context).getNotificationChannelCompat(GLUCOSE_CHANNEL)
+    }
+
+    internal fun glucoseChannel(context: Context): String {
+        createChannels(context)
+        return GLUCOSE_CHANNEL
     }
 
     private fun createChannels(context: Context) {
@@ -119,6 +142,7 @@ object Alerts {
         NotificationManagerCompat.from(context).createNotificationChannelsCompat(listOf(
             // Alarm sesi, telefon sessizdeyken de alarm düzeyinde çalar.
             channel(GLUCOSE_CHANNEL, tr("Düşük şeker uyarısı"), tr("Şeker düşükken veya düşerken çalar."), AudioAttributes.USAGE_ALARM, Settings.System.DEFAULT_ALARM_ALERT_URI),
+            channel(HIGH_CHANNEL, tr("Yüksek şeker uyarısı"), tr("Şeker seçtiğiniz süre boyunca yüksek kalınca çalar."), AudioAttributes.USAGE_NOTIFICATION, Settings.System.DEFAULT_NOTIFICATION_URI),
             channel(DATA_CHANNEL, tr("Veri yok uyarısı"), tr("Yeni ölçüm gelmediğinde çalar."), AudioAttributes.USAGE_NOTIFICATION, Settings.System.DEFAULT_NOTIFICATION_URI),
         ))
     }
@@ -130,12 +154,13 @@ object Alerts {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val minutes = alert.kind.snooze.toMinutes()
-        return NotificationCompat.Builder(context, if (alert.kind == AlertKind.NO_DATA) DATA_CHANNEL else GLUCOSE_CHANNEL)
+        return NotificationCompat.Builder(context, alert.kind.channel)
             .setSmallIcon(R.drawable.ic_drop).setContentTitle(alert.title).setContentText(alert.detail).setSubText(person)
             .setStyle(NotificationCompat.BigTextStyle().bigText(alert.detail))
             .setCategory(NotificationCompat.CATEGORY_ALARM).setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(openApp(context))
+            .apply { if (canSnooze && alert.kind in listOf(AlertKind.LOW, AlertKind.VERY_LOW)) addAction(0, Recheck.TREATED, Recheck.treatedIntent(context, alert.kind)) }
             .apply { if (canSnooze) addAction(0, if (minutes < 60) tr("{0} dakika sustur", minutes) else tr("{0} saat sustur", minutes / 60), snooze) }
             .build()
     }
@@ -158,7 +183,7 @@ internal fun AlertsCard(on: Boolean, notifications: Boolean, openSettings: () ->
     }
     Panel {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Heading(tr("Düşük şeker uyarısı"), style = Type.section)
+            Heading(tr("Şeker uyarıları"), style = Type.section)
             Small(tr("Şeker düşükken, 20 dakika içinde düşecek gibi görünürken ve veri kesilince telefon çalar. Sensörün kendi alarmını kapatmayın: telefon kapanırsa, internet yoksa veya uygulama durdurulursa bu uyarı gelmez."))
             if (!on) {
                 SecondButton(tr("Uyarıları aç")) { onTurn(true) }
@@ -170,6 +195,13 @@ internal fun AlertsCard(on: Boolean, notifications: Boolean, openSettings: () ->
             }
             Text(tr("Düşük sınırı (mg/dL)"), style = Type.label)
             Choice(AlertSettings.lows, settings.low, { "$it" }) { change(settings.copy(low = it)) }
+            Text(tr("Yüksek sınırı (mg/dL)"), style = Type.label)
+            Choice(AlertSettings.highs, settings.high, { if (it == 0) tr("Kapalı") else "$it" }) { change(settings.copy(high = it)) }
+            if (settings.high > 0) {
+                Text(tr("Ne kadar yüksek kalırsa uyarsın?"), style = Type.label)
+                Choice(AlertSettings.highWaits, settings.highMinutes, { tr("{0} dk", it) }) { change(settings.copy(highMinutes = it)) }
+                Small(tr("Yüksek uyarısı bildirim sesiyle çalar, sessizdeki telefonda duyulmaz. En çok iki saatte bir yinelenir; şeker hızla iniyorsa çalmaz."))
+            }
             Text(tr("Veri kaç dakika gelmezse uyarsın?"), style = Type.label)
             Choice(AlertSettings.waits, settings.noDataMinutes, { tr("{0} dk", it) }) { change(settings.copy(noDataMinutes = it)) }
             Small(tr("54 altı her 5 dakikada, düşük her 15 dakikada yeniden çalar. Bildirimdeki düğmeyle bir süre susturabilirsiniz."))
