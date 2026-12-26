@@ -45,7 +45,7 @@ final class DiaryUITests: XCTestCase {
     /// Küçük ekranda klavyenin üstündeki gönderme düğmesi alttaki öğeyi örter; öğe düğmenin üstüne kaydırılır.
     /// Kenar boşluğundan sürüklenir; yazı alanının üstünden sürüklenirse imleç kayabilir.
     private func raiseAboveSubmit(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        let submit = app.buttons.matching(NSPredicate(format: "label IN %@", ["Bağlan", "Giriş yap", "Kaydet", "Katıl", "Önizle", "Bildir", "Hesapla", "Ayarları kaydet", "Tahmini forma yaz"])).firstMatch
+        let submit = app.buttons.matching(NSPredicate(format: "label IN %@", ["Bağlan", "Giriş yap", "Kaydet", "Katıl", "Önizle", "Bildir", "Hesapla", "Ayarları kaydet", "Tahmini forma yaz", "Etiketle karşılaştırdım, ekle"])).firstMatch
         func drag(from start: CGFloat, to end: CGFloat) {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: start))
                 // Sonunda durup beklenir; hızla bırakılırsa form kaymayı sürdürür ve yavaş Mac'te alan iki yöne savrulup durur.

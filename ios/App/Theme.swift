@@ -142,6 +142,18 @@ struct Page<Content: View>: View {
     }
 }
 
+extension View {
+    /// Kaydırılan formun altında duran gönderme çubuğu. `safeAreaInset` ile konursa, klavye açılırken çubuktaki uyarı kalkınca form kaymaz oluyordu;
+    /// ayrı durunca çubuğun boyu formun yalnız yüksekliğini değiştirir.
+    func bottomBar(@ViewBuilder _ bar: () -> some View) -> some View {
+        VStack(spacing: 0) {
+            frame(maxHeight: .infinity)
+            bar()
+        }
+        .background(Palette.background)
+    }
+}
+
 struct SquareButton: View {
     let symbol: String
     let label: String

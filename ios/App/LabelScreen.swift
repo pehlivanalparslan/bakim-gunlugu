@@ -30,7 +30,7 @@ struct LabelScreen: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .bottomBar {
             SubmitBar(title: tr("Etiketle karşılaştırdım, ekle"), message: model.message, enabled: true) {
                 focus = nil
                 Task { await model.addLabel() }
@@ -90,12 +90,13 @@ struct LabelScreen: View {
         }
         PhotosPicker(selection: $gallery, matching: .images) { Text(tr("Galeriden seç")) }
             .buttonStyle(SecondaryButtonStyle())
-        note(tr("Fotoğraf telefonda okunur; hiçbir yere gönderilmez ve saklanmaz. Besin değerleri tablosunu düz ve yakından çekin. İsterseniz fotoğraf çekmeden yazabilirsiniz."))
+        // Okunan etiket geldikten sonra alanlar yukarıda kalsın diye açıklama kalkar.
+        if label.strip == nil { note(tr("Fotoğraf telefonda okunur; hiçbir yere gönderilmez ve saklanmaz. Besin değerleri tablosunu düz ve yakından çekin. İsterseniz fotoğraf çekmeden yazabilirsiniz.")) }
         if let image = label.strip.flatMap(UIImage.init(data:)) {
             Image(uiImage: image)
                 .resizable()
                 .scaledToFit()
-                .frame(maxWidth: .infinity, maxHeight: 320)
+                .frame(maxWidth: .infinity, maxHeight: 200)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .accessibilityLabel(label.reading == nil ? tr("Çekilen etiket") : tr("Etiketin karbonhidrat satırı"))
         }
