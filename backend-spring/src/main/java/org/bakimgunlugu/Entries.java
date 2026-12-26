@@ -1,6 +1,6 @@
 package org.bakimgunlugu;
 
-import static org.bakimgunlugu.Texts.tr;
+import static org.bakimgunlugu.Texts.trKey;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
@@ -16,9 +16,8 @@ import tools.jackson.databind.json.JsonMapper;
 /** Kullanıcının elle girdiği kayıtların şifreli veritabanı. */
 @Repository
 class Entries {
-    private static Source source() {
-        return new Source("manual", tr("Elle giriş"));
-    }
+    /** Çevrilmez: kayıtlar bellekte bütün dillere ortaktır ve ad, ayrı doz onayında kaydın kimliğine girer. */
+    private static final Source SOURCE = new Source("manual", trKey("Elle giriş"));
 
     /** Şifrelenen içerik. Boş alan yazılmaz; okununca sıfır olmaz. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -62,7 +61,7 @@ class Entries {
     private static Event event(String id, Payload p) {
         var insulin = "insulin".equals(p.type());
         var unit = insulin ? "U" : "meal".equals(p.type()) ? "g" : "mg/dL";
-        return new Event(p.type(), id, id, source(), p.effectiveAt(), p.receivedAt(), "verified", unit,
+        return new Event(p.type(), id, id, SOURCE, p.effectiveAt(), p.receivedAt(), "verified", unit,
                 p.glucoseMgDl(), p.mealName(), number(p.carbsG()),
                 insulin ? p.delivery() == null ? "bolus" : p.delivery() : null, insulin ? "completed" : null, null, number(p.units()), null,
                 null, null, null, null, null, null, null, null, null, true);

@@ -3,6 +3,7 @@ package org.bakimgunlugu;
 import static org.bakimgunlugu.Texts.tr;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -20,6 +21,8 @@ record CareInput(
         String name, Integer minutes, String test, Integer everyMonths, BigDecimal valuePercent, Integer count, LocalDate expires,
         String place, String text, Boolean share, LocalDate startsOn, LocalDate endsOn, List<String> done, Boolean severe) {
     private static final Instant EARLIEST = CareRules.instant("2000-01-01T00:00:00+03:00");
+    /** Tarayıcı milisaniye gönderir, sunucu saniyeye kırpar; cihazların saati de birkaç saniye ayrı olabilir. */
+    private static final Duration CLOCK_DIFFERENCE = Duration.ofSeconds(30);
     private static final int MAX_NAME = 100;
     private static final int MAX_TEXT = 500;
     private static final int MAX_CONTACTS = 5;
@@ -28,7 +31,7 @@ record CareInput(
 
     void check(Instant now) {
         require(at != null, tr("Tarih ve saat gerekli"));
-        require(!at.toInstant().isAfter(now), tr("Kayıt zamanı gelecekte olamaz"));
+        require(!at.toInstant().isAfter(now.plus(CLOCK_DIFFERENCE)), tr("Kayıt zamanı gelecekte olamaz"));
         require(!at.toInstant().isBefore(EARLIEST), tr("Kayıt tarihi çok eski"));
         switch (kind == null ? "" : kind) {
             case "change" -> {
@@ -91,8 +94,10 @@ record CareInput(
         }
     }
 
-    CareRecord record(String id) {
-        return new CareRecord(id, kind, CareRules.iso(at.toInstant()), item, lastsDays, site, ketoneMmolL, vomiting,
+    /** Saat farkıyla biraz ileride görünen kayıt [now] anına yazılır; günlükte ileri tarihli kayıt durmaz. */
+    CareRecord record(String id, Instant now) {
+        var time = at.toInstant().isAfter(now) ? now : at.toInstant();
+        return new CareRecord(id, kind, CareRules.iso(time), item, lastsDays, site, ketoneMmolL, vomiting,
                 name == null ? null : name.strip(), minutes, test, everyMonths, valuePercent, count, expires, true, place,
                 text == null ? null : text.strip(), share, startsOn, endsOn, done, severe);
     }
