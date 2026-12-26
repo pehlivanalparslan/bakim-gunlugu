@@ -8,6 +8,10 @@ struct LiveDisplay: View {
     @State private var remote = RemoteUpdate.shared
     @State private var wake = SensorWake.shared
     @State private var isOn = LiveActivity.isOn
+    @State private var large = LiveActivity.isLarge
+    @State private var badge = IconBadge.shared
+    @State private var health = HealthGlucose.shared
+    @State private var deleting = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -18,11 +22,13 @@ struct LiveDisplay: View {
                     lockScreen
                     nearby
                     far
+                    if AppleHealth.available { appleHealth }
                     limits
                 }
                 .padding(.horizontal, 20)
             }
         }
+        .task { await badge.refresh() }
         .onDisappear { wake.stopSearch() }
     }
 
@@ -43,6 +49,23 @@ struct LiveDisplay: View {
             if isOn, !LiveActivity.isAllowed {
                 Notice { WarningText(tr("iPhone Ayarları'nda Bakım Günlüğü için Canlı Etkinlikler kapalı. Açmadan kilit ekranında görünmez.")) }
             }
+            if isOn {
+                Segments(label: tr("Kilit ekranında ne görünsün?"), options: [(false, tr("Değer ve grafik")), (true, tr("Büyük değer"))],
+                         selection: Binding { large } set: { next in
+                    large = next
+                    LiveActivity.isLarge = next
+                    Task { await model.present(canStart: true, restart: true) }
+                })
+            }
+            Toggle(isOn: Binding { badge.on } set: { on in Task { await badge.turn(on, model.readings.last) } }) {
+                VStack(alignment: .leading) {
+                    Text(tr("Uygulama simgesinde göster")).type(.bodyStrong)
+                    Text(tr("Simgenin köşesinde son değer; 15 dakika yeni ölçüm gelmezse kalkar")).type(.secondary).foregroundStyle(Palette.textMuted)
+                }
+            }
+            .tint(Palette.accent)
+            .card()
+            if badge.on, !badge.allowed { Notice { WarningText(tr("iPhone Ayarları'nda Bakım Günlüğü için bildirim işaretleri kapalı. Açmadan simgede görünmez.")) } }
             Text(tr("Telefona bakan herkes değeri görebilir. Ana ekrana eklemek için boş bir yere basılı tutup \"Canlı şeker\" bileşenini seçin."))
                 .type(.secondary).foregroundStyle(Palette.textMuted)
         }
@@ -102,6 +125,27 @@ struct LiveDisplay: View {
                 Notice { Text(tr("{0} uzaktan güncellenemez; giriş bilgisi sunucuya gönderilmez.", vendor.title)) }
             }
             if let problem = remote.problem { Notice { WarningText(problem) } }
+        }
+    }
+
+    private var appleHealth: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(tr("Apple Sağlık")).sectionTitle()
+            Text(tr("Yeni sensör ölçümlerini Sağlık uygulamasına da yazar. Sensörün kendi uygulaması zaten yazıyorsa aynı ölçüm iki kez görünür."))
+                .type(.secondary).foregroundStyle(Palette.textMuted)
+            Notice { WarningText(tr("Sağlık'taki kayıtlar bu telefonun sahibine ait sayılır. Başka birinin, örneğin çocuğunuzun şekerini izliyorsanız açmayın.")) }
+            Toggle(tr("Şekeri Apple Sağlık'a yaz"), isOn: Binding { health.on } set: { on in if on { Task { await health.turnOn() } } else { health.turnOff() } })
+                .type(.bodyStrong).tint(Palette.accent).disabled(health.busy || !model.signedIn).card()
+            if let problem = health.problem { Notice { WarningText(problem) } }
+            Button(tr("Yazılan ölçümleri Sağlık'tan sil")) { deleting = true }
+                .buttonStyle(SecondaryButtonStyle())
+                .disabled(health.busy)
+                .confirmationDialog(tr("Bu uygulamanın yazdığı ölçümler silinsin mi?"), isPresented: $deleting, titleVisibility: .visible) {
+                    Button(tr("Evet, sil"), role: .destructive) { Task { await health.deleteWritten() } }
+                    Button(tr("Hayır, kalsın"), role: .cancel) {}
+                } message: {
+                    Text(tr("Yalnız Bakım Günlüğü'nün yazdığı şeker ölçümleri silinir. Günlükteki kayıtlar kalır."))
+                }
         }
     }
 

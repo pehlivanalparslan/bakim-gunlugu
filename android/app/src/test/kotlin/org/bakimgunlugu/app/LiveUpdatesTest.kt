@@ -21,7 +21,15 @@ import kotlinx.coroutines.Dispatchers
 import org.bakimgunlugu.core.AlertProfile
 import org.bakimgunlugu.core.AlertProfiles
 import org.bakimgunlugu.core.AlertSettings
+import org.bakimgunlugu.core.AttentionKind
+import org.bakimgunlugu.core.AttentionView
+import org.bakimgunlugu.core.DiaryException
+import org.bakimgunlugu.core.DiaryLogin
+import org.bakimgunlugu.core.DiaryProblem
+import org.bakimgunlugu.core.LoopStatus
+import org.bakimgunlugu.core.LoopStatusSource
 import org.bakimgunlugu.core.ProfileHours
+import org.bakimgunlugu.core.formatIso
 import org.bakimgunlugu.core.DexcomLogin
 import org.bakimgunlugu.core.DexcomRegion
 import org.bakimgunlugu.core.GlucoseReading
@@ -66,6 +74,8 @@ class LiveUpdatesTest {
 
     private val realStore = LiveUpdates.openStore
     private val realSource = LiveUpdates.makeSource
+    private val realDiaries = Attentions.openStore
+    private val realDiary = Attentions.makeDiary
 
     @Before fun setUp() {
         LiveUpdates.openStore = { store }
@@ -77,6 +87,8 @@ class LiveUpdatesTest {
     @After fun tearDown() {
         LiveUpdates.openStore = realStore
         LiveUpdates.makeSource = realSource
+        Attentions.openStore = realDiaries
+        Attentions.makeDiary = realDiary
         LiveUpdates.io = Dispatchers.IO
     }
 
@@ -280,6 +292,113 @@ class LiveUpdatesTest {
         reply = { falling(200, 190, 180) }
         AlarmReceiver().onReceive(app, Intent())
         assertNull(notification(HIGH_ALERT_ID))
+        service.destroy()
+    }
+
+    @Test fun `hızlı değişimde ayrı bildirimle uyarır`() {
+        Alerts.save(app, AlertProfiles(own = mapOf(AlertProfile.DAY to AlertSettings(fast = 2))))
+        assertEquals(2, Alerts.settings(app).fast)
+        reply = { falling(150, 162, 174) }
+        turnOn(reading(6, 150))
+        Alerts.setOn(app, true)
+        val service = run()
+        assertEquals("Şeker hızlı yükseliyor: 174 mg/dL", notification(CHANGE_ALERT_ID)!!.title)
+        assertNull(glucoseAlert)
+        store.save(SavedSource(login, last = reading(6, 174)))
+        reply = { falling(174, 175, 176) }
+        AlarmReceiver().onReceive(app, Intent())
+        assertNull(notification(CHANGE_ALERT_ID))
+        service.destroy()
+    }
+
+    @Test fun `loop değerleri bildirime yazılır, eskiyince kalkar`() {
+        var written = Instant.now()
+        LiveUpdates.makeSource = {
+            object : LoopStatusSource {
+                override fun readings(minutes: Int) = reply()
+                override fun loopStatus(now: Instant) = LoopStatus(written, false, LoopStatus.Reported(1.5, written), LoopStatus.Reported(20.0, written), null, null)
+            }
+        }
+        turnOn(reading(6, 120))
+        val service = run()
+        val text = { notification()!!.extras.getCharSequence(Notification.EXTRA_TEXT).toString() }
+        assertTrue(text(), "IOB 1,5 ünite · COB 20 g" in text())
+        written = Instant.now().minusSeconds(16 * 60)
+        store.save(SavedSource(login, last = reading(6)))
+        AlarmReceiver().onReceive(app, Intent())
+        assertFalse(text(), "IOB" in text())
+        service.destroy()
+    }
+
+    /** Günlük sunucusu: oturum kapalı başlar, şifreyle açılır. */
+    private class Shared(var view: AttentionView, val password: String = "dogru") : FakeDiary() {
+        var signIns = 0
+        val told = mutableListOf<AttentionKind>()
+        private var open = false
+        override fun signIn(password: String) {
+            signIns++
+            if (password != this.password) throw DiaryException(DiaryProblem.WRONG_PASSWORD, "Şifre yanlış.")
+            open = true
+        }
+        private fun check() { if (!open) throw DiaryException(DiaryProblem.SIGNED_OUT, "Oturum kapandı.") }
+        override fun attention(): AttentionView { check(); return view }
+        override fun tell(kind: AttentionKind) { check(); told += kind }
+    }
+
+    private fun signal(id: String, kind: AttentionKind, mine: Boolean = false) = AttentionView(formatIso(Instant.now()),
+        AttentionView.Signal(id, kind, "Teyze", mine, formatIso(Instant.now()), formatIso(Instant.now().plusSeconds(1800))))
+
+    private fun share(diary: Shared, password: String? = "dogru") {
+        val diaries = CredentialStore(File(folder.root, "diary"), DiaryLogin.serializer()) { SecretKeySpec(ByteArray(32) { 7 }, "AES") }
+        diaries.save(DiaryLogin("ev:8443", "ABCDEFGHJKLMNP23", password, "Baba-${diary.hashCode()}"))
+        Attentions.openStore = { diaries }
+        Attentions.makeDiary = { diary }
+        Attentions.setOn(app, true)
+    }
+
+    @Test fun `başkasının haberi bir kez bildirilir, düğmeyle yanıtlanır`() {
+        val diary = Shared(signal("a", AttentionKind.HELP))
+        share(diary)
+        reply = { falling(85, 75, 65) }
+        turnOn(reading(6, 85))
+        Alerts.setOn(app, true)
+        val service = run()
+        val shown = notification(ATTENTION_ID)!!
+        assertEquals("Teyze bakmanızı istiyor", shown.title)
+        AlarmReceiver().onReceive(app, Intent())
+        assertTrue(shown === notification(ATTENTION_ID))
+
+        glucoseAlert!!.actions.single { it.title == "Ben ilgileniyorum" }.actionIntent.send()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertEquals(listOf(AttentionKind.HANDLING), diary.told)
+        assertEquals("Haber verildi", notification(ATTENTION_ID)!!.title)
+        // Haber vermek uyarıyı susturmaz.
+        assertNotNull(glucoseAlert)
+        diary.view = signal("b", AttentionKind.HANDLING, mine = true)
+        AlarmReceiver().onReceive(app, Intent())
+        assertEquals("Haber verildi", notification(ATTENTION_ID)!!.title)
+        diary.view = AttentionView(formatIso(Instant.now()))
+        AlarmReceiver().onReceive(app, Intent())
+        assertNull(notification(ATTENTION_ID))
+        assertEquals(1, diary.signIns)
+        service.destroy()
+    }
+
+    @Test fun `yanlış şifre bir kez denenir, verilemeyen haber söylenir`() {
+        val diary = Shared(signal("a", AttentionKind.HANDLING), password = "baska")
+        share(diary)
+        turnOn(reading(6))
+        val service = run()
+        AlarmReceiver().onReceive(app, Intent())
+        assertEquals(1, diary.signIns)
+        assertNull(notification(ATTENTION_ID))
+        Attentions.tellIntent(app, AttentionKind.HANDLING).send()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertEquals("Haber verilemedi", notification(ATTENTION_ID)!!.title)
+        assertEquals(1, diary.signIns)
+        // Şifre saklanmadıysa arka planda okunmaz ve düğme çıkmaz.
+        share(diary, password = null)
+        assertFalse(Attentions.isOn(app))
         service.destroy()
     }
 

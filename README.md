@@ -436,14 +436,15 @@ Siyah zeminde uzaktan okunan değer, yönü, ölçüm saati ve son 3 saat. Ölç
 ### Şeker uyarıları (Android)
 
 "Canlı" sekmesindeki kartla açılır; aynı arka plan hizmetini kullanır. **Sensörün kendi alarmının yerine geçmez:** telefon
-kapanırsa, internet kesilirse veya uygulama durdurulursa uyarı gelmez. iPhone'daki uyarı [ayrıdır](#düşük-şeker-uyarısı-iphone) ve daha az güvenilirdir.
+kapanırsa, internet kesilirse veya uygulama durdurulursa uyarı gelmez. iPhone'daki uyarı [ayrıdır](#şeker-uyarıları-iphone) ve daha az güvenilirdir.
 
 | Durum | Ne zaman | Yeniden çalar | "Sustur" süresi |
 |---|---|---|---|
 | Çok düşük | 54 mg/dL altı | 5 dakikada bir | 15 dakika |
 | Düşük | Seçilen sınırın altı (65, 70 veya 80; başlangıçta 70) | 15 dakikada bir | 30 dakika |
 | Düşüyor | Son 20 dakikanın eğimiyle 20 dakika içinde sınırın altına inecekse | 30 dakikada bir | 30 dakika |
-| Yüksek | Seçilen sınırın (200, 250 veya 300) üstünde 30, 60 veya 120 dakika kesintisiz kalırsa; başlangıçta kapalı | 2 saatte bir | 2 saat |
+| Yüksek | Seçilen sınırın (200, 250 veya 300) üstünde seçilen süre (hemen, 30, 60 veya 120 dakika) kesintisiz kalırsa; başlangıçta kapalı | 2 saatte bir | 2 saat |
+| Hızlı değişim | Son 20 dakikanın eğimi dakikada 2 veya 3 mg/dL'yi geçerse; yükselişte yalnız 140 ve üstünde. Başlangıçta kapalı | Saatte bir | 1 saat |
 | Veri yok | 20, 30 veya 60 dakika ölçüm gelmezse (son ölçüm düşükse 15), giriş reddedilirse | Saatte bir | 2 saat |
 
 - Daha önemli durum susturmayı beklemez. Durum geçince bildirim kalkar.
@@ -457,17 +458,36 @@ kapanırsa, internet kesilirse veya uygulama durdurulursa uyarı gelmez. iPhone'
   iPhone'da yalnız "Şimdi ne yapmalı?" ekranında, şeker düşükken çıkar ve olağan bildirim sesiyle gelir.
 - Eşikler ve süreler `Alert.kt` dosyasındadır; klinik olarak doğrulanmamıştır.
 
-### Düşük şeker uyarısı (iPhone)
+### Şeker uyarıları (iPhone)
 
 "Canlı" sekmesindeki kartla açılır, başlangıçta kapalıdır. **Kaçabilir ve sensörün kendi alarmının yerine geçmez;** kart da bunu yazar. Ücretli Apple üyeliği istemez.
 
-- Uygulama ölçümü okuduğu an, arka planda uyandığında da, telefonun kendi bildirimini gönderir. Çok düşük, düşük ve düşüyor kuralları Android'dekiyle aynıdır
-  (`LowAlert.swift`); 5, 15 ve 30 dakikada bir yinelenir. Yüksek uyarısı ve profil yoktur.
+- Uygulama ölçümü okuduğu an, arka planda uyandığında da, telefonun kendi bildirimini gönderir. Bütün uyarı ve profil kuralları
+  Android'dekiyle aynıdır (`GlucoseAlert.swift`, `AlertProfile.swift`). Profil Kestirmeler'den de değiştirilir.
 - Uygulamayı sensörün Bluetooth bağlantısı uyandırır; bunun için sensör "Uygulama dışında göster" ekranında seçilmelidir. Sensör uzaktaysa, internet yoksa veya
   uygulama değiştiriciden kapatıldıysa uyarı gelmez. Uzaktan güncelleme bu uyarıyı çalıştırmaz.
 - Olağan bildirim sesiyle gelir; sessizde ve Odak açıkken duyulmaz.
 - Her yeni ölçümde, 30 dakika sonrasına "uyarı çalışmıyor" bildirimi kurulur ve sonraki ölçümde ertelenir. Uygulama hiç uyanmasa da bu bildirim gelir.
 - Uyanma gerçek sensörle ve telefonla denenmedi; ne sıklıkta kaçtığı bilinmiyor.
+
+### Kim ilgileniyor?
+
+Şekeri izleyenler "Ben ilgileniyorum" veya "Bakabilir misiniz?" diyebilir (`/api/v1/attention`). Yalnız son haber şifreli saklanır ve 30 dakika sonra gösterilmez.
+Şeker verildiği anlamına gelmez ve **kimsenin uyarısını susturmaz.** Şekeri görme izni olan herkes görür ve verir.
+
+- Uygulama açıkken "Canlı" sekmesinde (web'de günün başında) 30 saniyede bir okunur.
+- Uygulama kapalıyken yalnız kişi açarsa ve günlüğün şifresi telefonda saklıysa, yeni ölçüm için uyanınca okunur; bu yüzden gecikir. iPhone günlüğün şifresini
+  kilitliyken okutmaz: telefon yeniden başladıysa uygulama bir kez açılana kadar haber gelmez. Anında haber, ücretli Apple üyeliği ister.
+- Düşük şeker bildirimine "Ben ilgileniyorum" düğmesi eklenir. Haber gönderilemezse bu da bildirilir.
+
+### Siri, simge ve Apple Sağlık (iPhone)
+
+- **Siri ve Kestirmeler:** "Bakım Günlüğü şekerim kaç" son ölçümü yaşıyla söyler; kilitli telefonda önce kilit açılır. Uyarı profili de buradan değiştirilir.
+- **Simgede değer:** isteğe bağlıdır. Ölçüm 15 dakikayı geçince sayı, uygulama uyanmasa da kalkar.
+- **Kilit ekranı:** grafik veya büyük değer seçilir. Loop kullanılıyorsa IOB ve COB da yazar; ölçümden 10 dakikadan eskiyse yazılmaz. iOS 18'den itibaren Apple Watch'ta,
+  iOS 26'dan itibaren CarPlay'de küçük düzen kullanılır.
+- **Apple Sağlık'a şeker yazma:** kapalı gelir, yalnız açıldıktan sonraki ölçümler yazılır. Kayıt telefonun sahibine ait sayılır; başkasını izleyen telefonda açılmamalıdır.
+  Kaynak değişince kendiliğinden kapanır. Uygulama Sağlık'taki şekeri okumaz.
 
 ### iPhone'da uygulama kapalıyken
 

@@ -217,8 +217,14 @@ private struct ReportContent: View {
     private func figures(_ average: Double) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             figure(tr("Ortalama şeker"), "\(Int(average.rounded())) mg/dL")
+            if let deviation = report.deviationMgDl { figure(tr("Standart sapma"), "\(Int(deviation.rounded())) mg/dL") }
             if let variation = report.variationPercent { figure(tr("Değişkenlik (en çok %36)"), formatPercent(variation)) }
             figure(tr("Tahmini A1c"), report.estimatedA1cPercent.map(formatPercent) ?? tr("Yeterli veri yok"))
+            if let low = report.lowEpisodes, let high = report.highEpisodes {
+                figure(tr("Düşük dönem"), tr("{0} kez", low))
+                figure(tr("Yüksek dönem"), tr("{0} kez", high))
+                muted(tr("En az 15 dakika hedefin altında veya üstünde kalınan her dönem bir kez sayılır."))
+            }
             muted(tr("Tahmini A1c en az 14 günün %70'i ölçülünce hesaplanır; laboratuvar sonucunun yerini tutmaz."))
         }
     }

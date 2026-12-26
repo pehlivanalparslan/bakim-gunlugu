@@ -10,7 +10,10 @@ private var utc: Calendar {
     return calendar
 }
 
-public func date(_ iso: String) -> Date { ISO8601DateFormatter().date(from: iso) ?? .distantPast }
+/// Sunucu anı saniyenin kesriyle de yazar; ISO8601DateFormatter kesri okumaz.
+public func date(_ iso: String) -> Date {
+    ISO8601DateFormatter().date(from: iso.replacingOccurrences(of: #"\.\d+"#, with: "", options: .regularExpression)) ?? .distantPast
+}
 
 private func local(_ date: Date) -> DateComponents {
     utc.dateComponents([.year, .month, .day, .hour, .minute, .second, .weekday], from: date.addingTimeInterval(turkeyOffset))

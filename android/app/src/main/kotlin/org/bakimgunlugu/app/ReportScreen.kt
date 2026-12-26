@@ -207,9 +207,13 @@ private fun Content(report: Report, model: DayViewModel, reload: () -> Unit) {
         Panel {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Figure(tr("Ortalama şeker"), "${average.roundToInt()} mg/dL")
+                report.deviationMgDl?.let { Figure(tr("Standart sapma"), "${it.roundToInt()} mg/dL") }
                 report.variationPercent?.let { Figure(tr("Değişkenlik (en çok %36)"), formatPercent(it)) }
                 Figure(tr("Tahmini A1c"), report.estimatedA1cPercent?.let(::formatPercent) ?: tr("Yeterli veri yok"))
+                report.lowEpisodes?.let { Figure(tr("Düşük dönem"), tr("{0} kez", it)) }
+                report.highEpisodes?.let { Figure(tr("Yüksek dönem"), tr("{0} kez", it)) }
             }
+            if (report.lowEpisodes != null) Small(tr("En az 15 dakika hedefin altında veya üstünde kalınan her dönem bir kez sayılır."), Modifier.padding(top = 10.dp))
             Small(tr("Tahmini A1c en az 14 günün %70'i ölçülünce hesaplanır; laboratuvar sonucunun yerini tutmaz."), Modifier.padding(top = 10.dp))
         }
     }

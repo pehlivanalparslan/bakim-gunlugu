@@ -85,6 +85,9 @@ open class FakeDiary : Diary {
     /** Örnek kip ve eski sunucu gibi: kısıtlama yok. */
     override fun me(): Me? = null
     override fun tasks(): TasksView = TasksView("2026-12-23T14:00:00+03:00", emptyList(), emptyList())
+    override fun attention(): org.bakimgunlugu.core.AttentionView = org.bakimgunlugu.core.AttentionView("2026-12-23T14:00:00+03:00")
+    override fun tell(kind: org.bakimgunlugu.core.AttentionKind): Unit = error("beklenmeyen çağrı")
+    override fun withdrawAttention(): Unit = error("beklenmeyen çağrı")
     override fun createTask(id: String, task: TaskInput): Unit = error("beklenmeyen çağrı")
     override fun readTask(id: String): Unit = error("beklenmeyen çağrı")
     override fun actOnTask(id: String, request: String, action: TaskAction): Unit = error("beklenmeyen çağrı")

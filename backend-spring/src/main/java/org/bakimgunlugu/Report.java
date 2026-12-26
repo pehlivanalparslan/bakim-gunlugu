@@ -21,7 +21,7 @@ import org.bakimgunlugu.Model.Event;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 record Report(int days, String from, String to, String now, Target target, long measuredMinutes, double coveragePercent, int daysWithData,
-        List<Band> bands, Double averageMgDl, Double variationPercent, Double estimatedA1cPercent, Previous previous,
+        List<Band> bands, Double averageMgDl, Double deviationMgDl, Double variationPercent, Double estimatedA1cPercent, Integer lowEpisodes, Integer highEpisodes, Previous previous,
         List<Hour> hours, List<Day> daily, List<SourceCount> sources, int adviceDays, List<Advice.Item> advice) {
 
     /** Sınırlar dahildir; açık uçta alan yoktur. percent, ölçülen sürenin payıdır. */
@@ -57,6 +57,11 @@ record Report(int days, String from, String to, String now, Target target, long 
     static final double ENOUGH_COVERAGE = 70;
     private static final int ENOUGH_DAYS = 14;
 
+    /** En az bu kadar süren düşük veya yüksek bir dönem sayılır; aralıkta bu kadar kalınca biter (Danne ve ark. 2017, uluslararası CGM uzlaşısı). */
+    private static final double EPISODE = 15;
+    /** Bundan uzun boşlukta aynı dönemin sürdüğü varsayılmaz. */
+    private static final double EPISODE_GAP = 30;
+
     static Report of(int days, Instant now, Target target, List<Reading> readings, List<Event> events) {
         var today = now.atOffset(CareRules.TURKEY).toLocalDate();
         var first = today.minusDays(days - 1L);
@@ -88,11 +93,12 @@ record Report(int days, String from, String to, String now, Target target, long 
         var counts = new TreeMap<String, Integer>();
         readings.stream().filter(r -> !r.at().isBefore(start) && !r.at().isAfter(now)).forEach(r -> counts.merge(r.source(), 1, Integer::sum));
 
-        Double average = null, variation = null, a1c = null;
+        Double average = null, deviation = null, variation = null, a1c = null;
         if (!spans.isEmpty()) {
             var mean = spans.stream().mapToDouble(s -> s.mgDl() * s.minutes()).sum() / measured;
             var variance = spans.stream().mapToDouble(s -> (s.mgDl() - mean) * (s.mgDl() - mean) * s.minutes()).sum() / measured;
             average = round(mean);
+            deviation = round(Math.sqrt(variance));
             variation = round(100 * Math.sqrt(variance) / mean);
             // GMI: Bergenstal ve ark. 2018. Az veriyle yanıltıcı olur.
             if (days >= ENOUGH_DAYS && coverage >= ENOUGH_COVERAGE) a1c = round(3.31 + 0.02392 * mean);
@@ -103,7 +109,8 @@ record Report(int days, String from, String to, String now, Target target, long 
         var recent = spans.stream().filter(s -> !s.at().isBefore(adviceStart)).toList();
         var recentEvents = events.stream().filter(e -> !CareRules.instant(e.effectiveAt()).isBefore(adviceStart)).toList();
         return new Report(days, first.toString(), today.toString(), CareRules.iso(now), target, Math.round(measured), round(coverage),
-                (int) daily.stream().filter(d -> d.measuredMinutes() > 0).count(), bands, average, variation, a1c,
+                (int) daily.stream().filter(d -> d.measuredMinutes() > 0).count(), bands, average, deviation, variation, a1c,
+                spans.isEmpty() ? null : episodes(spans, v -> v < target.lowMgDl()), spans.isEmpty() ? null : episodes(spans, v -> v > target.highMgDl()),
                 comparable ? new Previous(percent(before, inRange), round(beforeCoverage)) : null, hours, daily,
                 counts.entrySet().stream().map(c -> new SourceCount(c.getKey(), c.getValue())).toList(),
                 adviceDays, Advice.of(recent, recentEvents, target, coverage(minutes(recent), adviceStart, now)));
@@ -137,6 +144,23 @@ record Report(int days, String from, String to, String now, Target target, long 
 
     static double minutes(List<Span> spans) {
         return spans.stream().mapToDouble(Span::minutes).sum();
+    }
+
+    /** Art arda düşük veya yüksek ölçümler tek dönemdir; kısa süre aralığa girip çıkmak onu ikiye bölmez. */
+    static int episodes(List<Span> spans, IntPredicate inside) {
+        var count = 0;
+        double in = 0, out = 0;
+        Instant last = null;
+        for (var s : spans) {
+            if (last != null && between(last, s.at()) > EPISODE_GAP) in = out = 0;
+            last = s.at();
+            if (inside.test(s.mgDl())) {
+                if (in < EPISODE && in + s.minutes() >= EPISODE) count++;
+                in += s.minutes();
+                out = 0;
+            } else if ((out += s.minutes()) >= EPISODE) in = 0;
+        }
+        return count;
     }
 
     /** Ölçüm yoksa null: yüzde sıfır değildir. */

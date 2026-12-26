@@ -15,22 +15,31 @@ enum class AlertKind(val repeat: Duration, val snooze: Duration) {
     /** Ölçüm gelmiyor veya kaynak girişi reddetti; şeker uyarıları çalışamaz. */
     NO_DATA(Duration.ofHours(1), Duration.ofHours(2)),
     /** Seçilen süredir sınırın üstünde; acele gerektirmediği için seyrek çalar. */
-    HIGH(Duration.ofHours(2), Duration.ofHours(2));
+    HIGH(Duration.ofHours(2), Duration.ofHours(2)),
+    /** Seçilen hızdan daha hızlı düşüyor ama 20 dakika içinde düşük sınırına inmesi beklenmiyor. */
+    DROPPING(Duration.ofHours(1), Duration.ofHours(1)),
+    /** Seçilen hızdan daha hızlı yükseliyor. */
+    RISING(Duration.ofHours(1), Duration.ofHours(1));
 
-    /** Veri kesintisi, yüksek ve düşük uyarıları birbirini susturmaz. */
+    /** Veri kesintisi, yüksek, hızlı değişim ve düşük uyarıları birbirini susturmaz. */
     internal fun covers(other: AlertKind) = if (this >= NO_DATA || other >= NO_DATA) this == other else this >= other
 }
 
 data class Alert(val kind: AlertKind, val title: String, val detail: String)
 
-/** [low] ve [high]: kişinin seçtiği sınırlar, mg/dL. [high] 0 ise yüksek uyarısı kapalıdır; [highMinutes] boyunca yüksek kalınca çalar. */
-data class AlertSettings(val low: Int = 70, val noDataMinutes: Int = 30, val high: Int = 0, val highMinutes: Int = 60) {
+/**
+ * [low] ve [high]: kişinin seçtiği sınırlar, mg/dL. [high] 0 ise yüksek uyarısı kapalıdır; [highMinutes] boyunca yüksek kalınca çalar,
+ * 0 ise beklemez. [fast]: hızlı değişim uyarısının hızı, mg/dL/dakika; 0 ise kapalıdır.
+ */
+data class AlertSettings(val low: Int = 70, val noDataMinutes: Int = 30, val high: Int = 0, val highMinutes: Int = 60, val fast: Int = 0) {
     /** Kaynaktan istenecek geçmiş, dakika: yüksek süresinin tamamı görülebilsin. */
     val historyMinutes get() = if (high == 0) 60 else maxOf(60, highMinutes + 20)
 
     companion object {
         val highs = listOf(0, 200, 250, 300)
-        val highWaits = listOf(30, 60, 120)
+        val highWaits = listOf(0, 30, 60, 120)
+        /** Sensörlerin tek (2) ve çift (3) dik okunun başladığı hızlar. */
+        val fasts = listOf(0, 2, 3)
         val lows = listOf(65, 70, 80)
         val waits = listOf(20, 30, 60)
     }
@@ -56,6 +65,8 @@ private const val SLOWEST_FALL = -0.5
 private val highGap = Duration.ofMinutes(16)
 /** mg/dL/dakika. Bundan hızlı düşerken yüksek uyarısı verilmez. */
 private const val COMING_DOWN = -1.0
+/** Bunun altındayken hızlı yükselme uyarı değildir: düşük için verilen şeker etkisini gösteriyordur. */
+private const val RISING_FROM = 140
 private val trendWindow = Duration.ofMinutes(20)
 
 /** Son 20 dakikanın eğimi, mg/dL/dakika; en az üç ölçüm ve 9 dakika gerekir. Sunucudaki kuralın aynısı (NowAdvice.java). */
@@ -98,8 +109,17 @@ fun currentAlert(readings: List<GlucoseReading>, rejected: Boolean, now: Instant
     val age = Duration.between(last.time, now)
     if (age > trendAge || age < clockDrift.negated()) return null
     val slope = slope(ordered) ?: return null
-    if (slope > SLOWEST_FALL || last.mgdl + slope * LOOK_AHEAD_MINUTES >= settings.low) return null
+    if (slope > SLOWEST_FALL || last.mgdl + slope * LOOK_AHEAD_MINUTES >= settings.low) return fastAlert(last, slope, settings.fast, at)
     return Alert(AlertKind.FALLING, tr("Şeker düşüyor: {0}", last.valueText), tr("{0}. 20 dakika içinde {1} altına inebilir; hızlı şekeri hazırlayın.", at, settings.low))
+}
+
+private fun fastAlert(last: GlucoseReading, slope: Double, fast: Int, at: String): Alert? = when {
+    fast == 0 -> null
+    slope <= -fast -> Alert(AlertKind.DROPPING, tr("Şeker hızlı düşüyor: {0}", last.valueText),
+        tr("{0}. Dakikada yaklaşık {1} mg/dL düşüyor. Etkisi süren insülini kontrol edin, hızlı şeker yanınızda olsun.", at, Math.round(-slope)))
+    slope >= fast && last.mgdl >= RISING_FROM -> Alert(AlertKind.RISING, tr("Şeker hızlı yükseliyor: {0}", last.valueText),
+        tr("{0}. Dakikada yaklaşık {1} mg/dL yükseliyor. Yemek yendiyse insülinin verilip verilmediğine, yenmediyse sete bakın. Etkisi süren insülini hesaba katmadan ek doz vermeyin.", at, Math.round(slope)))
+    else -> null
 }
 
 /** Son ölçüme kadar kesintisiz yüksek geçen süre, dakika; son ölçüm yüksek değilse null. [ordered] zaman sırasındadır. */
@@ -119,6 +139,10 @@ private fun highAlert(ordered: List<GlucoseReading>, now: Instant, settings: Ale
     val minutes = highMinutes(ordered.filter { it.time <= now + clockDrift }, settings.high) ?: return null
     // Ölçümler beş dakikada birdir; süre dolmasına bir ölçümden az kaldıysa dolmuş sayılır.
     if (minutes < settings.highMinutes - 4 || (slope(ordered) ?: 0.0) <= COMING_DOWN) return null
+    if (settings.highMinutes == 0) return Alert(
+        AlertKind.HIGH, tr("Şeker yüksek: {0}", last.valueText),
+        tr("Ölçüm {0}. Seçtiğiniz {1} sınırının üstünde. Yemekten sonra yükselmesi beklenir; etkisi süren insülini kontrol edin.", formatClock(last.time), settings.high),
+    )
     return Alert(
         AlertKind.HIGH, tr("Şeker uzun süredir yüksek: {0}", last.valueText),
         tr("Ölçüm {0}. En az {1} dakikadır {2} üstünde. Seti ve etkisi süren insülini kontrol edin, keton ölçün.", formatClock(last.time), minutes, settings.high),

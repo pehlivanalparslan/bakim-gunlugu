@@ -37,6 +37,7 @@ import org.bakimgunlugu.core.AlertKind
 import org.bakimgunlugu.core.AlertProfile
 import org.bakimgunlugu.core.AlertProfiles
 import org.bakimgunlugu.core.AlertSettings
+import org.bakimgunlugu.core.AttentionKind
 import org.bakimgunlugu.core.ChosenProfile
 import org.bakimgunlugu.core.GlucoseReading
 import org.bakimgunlugu.core.ProfileHours
@@ -52,19 +53,24 @@ internal const val DATA_ALERT_ID = 4
 internal const val TEST_ALERT_ID = 6
 /** Yüksek uyarısı düşük uyarısının bildirimini örtmesin diye ayrıdır. */
 internal const val HIGH_ALERT_ID = 9
+/** Hızlı yükselme ve düşme. */
+internal const val CHANGE_ALERT_ID = 10
 private const val GLUCOSE_CHANNEL = "alert-glucose"
 private const val DATA_CHANNEL = "alert-data"
 private const val HIGH_CHANNEL = "alert-high"
+private const val CHANGE_CHANNEL = "alert-change"
 internal const val KIND = "kind"
 
 private val AlertKind.notificationId get() = when (this) {
     AlertKind.NO_DATA -> DATA_ALERT_ID
     AlertKind.HIGH -> HIGH_ALERT_ID
+    AlertKind.DROPPING, AlertKind.RISING -> CHANGE_ALERT_ID
     else -> GLUCOSE_ALERT_ID
 }
 private val AlertKind.channel get() = when (this) {
     AlertKind.NO_DATA -> DATA_CHANNEL
     AlertKind.HIGH -> HIGH_CHANNEL
+    AlertKind.DROPPING, AlertKind.RISING -> CHANGE_CHANNEL
     else -> GLUCOSE_CHANNEL
 }
 
@@ -88,7 +94,7 @@ object Alerts {
             own = AlertProfile.entries.filter { contains(key(it, "low")) }.associateWith {
                 AlertSettings(
                     getInt(key(it, "low"), usual.low), getInt(key(it, "noData"), usual.noDataMinutes),
-                    getInt(key(it, "high"), usual.high), getInt(key(it, "highMinutes"), usual.highMinutes),
+                    getInt(key(it, "high"), usual.high), getInt(key(it, "highMinutes"), usual.highMinutes), getInt(key(it, "fast"), usual.fast),
                 )
             },
             hours = AlertProfile.timed.filter { contains(key(it, "from")) && contains(key(it, "to")) }.associateWith {
@@ -104,7 +110,7 @@ object Alerts {
     fun save(context: Context, profiles: AlertProfiles) = saved(context).edit {
         profiles.own.forEach { (profile, own) ->
             putInt(key(profile, "low"), own.low).putInt(key(profile, "noData"), own.noDataMinutes)
-            putInt(key(profile, "high"), own.high).putInt(key(profile, "highMinutes"), own.highMinutes)
+            putInt(key(profile, "high"), own.high).putInt(key(profile, "highMinutes"), own.highMinutes).putInt(key(profile, "fast"), own.fast)
         }
         AlertProfile.timed.forEach {
             val hours = profiles.hours[it]
@@ -125,7 +131,7 @@ object Alerts {
 
     /** Uyarılar kapandı veya kaynak değişti: eski uyarı ve susturma yeni kaynağa taşınmaz. */
     fun clear(context: Context) {
-        NotificationManagerCompat.from(context).run { cancel(GLUCOSE_ALERT_ID); cancel(HIGH_ALERT_ID); cancel(DATA_ALERT_ID) }
+        NotificationManagerCompat.from(context).run { cancel(GLUCOSE_ALERT_ID); cancel(HIGH_ALERT_ID); cancel(CHANGE_ALERT_ID); cancel(DATA_ALERT_ID) }
         saved(context).edit { AlertKind.entries.forEach { remove(it.name) } }
     }
 
@@ -140,7 +146,7 @@ object Alerts {
         // Geçen durumun bildirimi ekranda kalmaz. Eski ölçümün yeniden gelmesi veri kesintisini bitirmez.
         val back = dataIsBack(readings, source.rejected != null, now)
         NotificationManagerCompat.from(context).run {
-            listOf(GLUCOSE_ALERT_ID, HIGH_ALERT_ID).filter { it != alert?.kind?.notificationId }.forEach { cancel(it) }
+            listOf(GLUCOSE_ALERT_ID, HIGH_ALERT_ID, CHANGE_ALERT_ID).filter { it != alert?.kind?.notificationId }.forEach { cancel(it) }
             if (back) cancel(DATA_ALERT_ID)
         }
         if (back) saved(context).edit { remove(AlertKind.NO_DATA.name) }
@@ -183,6 +189,7 @@ object Alerts {
             // Alarm sesi, telefon sessizdeyken de alarm düzeyinde çalar.
             channel(GLUCOSE_CHANNEL, tr("Düşük şeker uyarısı"), tr("Şeker düşükken veya düşerken çalar."), AudioAttributes.USAGE_ALARM, Settings.System.DEFAULT_ALARM_ALERT_URI),
             channel(HIGH_CHANNEL, tr("Yüksek şeker uyarısı"), tr("Şeker seçtiğiniz süre boyunca yüksek kalınca çalar."), AudioAttributes.USAGE_NOTIFICATION, Settings.System.DEFAULT_NOTIFICATION_URI),
+            channel(CHANGE_CHANNEL, tr("Hızlı değişim uyarısı"), tr("Şeker hızla yükselirken veya düşerken çalar."), AudioAttributes.USAGE_NOTIFICATION, Settings.System.DEFAULT_NOTIFICATION_URI),
             channel(DATA_CHANNEL, tr("Veri yok uyarısı"), tr("Yeni ölçüm gelmediğinde çalar."), AudioAttributes.USAGE_NOTIFICATION, Settings.System.DEFAULT_NOTIFICATION_URI),
         ))
     }
@@ -201,6 +208,7 @@ object Alerts {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(openApp(context))
             .apply { if (canSnooze && alert.kind in listOf(AlertKind.LOW, AlertKind.VERY_LOW)) addAction(0, Recheck.TREATED, Recheck.treatedIntent(context, alert.kind)) }
+            .apply { if (canSnooze && alert.kind in listOf(AlertKind.LOW, AlertKind.VERY_LOW, AlertKind.FALLING) && Attentions.isOn(context)) addAction(0, AttentionKind.HANDLING.label, Attentions.tellIntent(context, AttentionKind.HANDLING)) }
             .apply { if (canSnooze) addAction(0, if (minutes < 60) tr("{0} dakika sustur", minutes) else tr("{0} saat sustur", minutes / 60), snooze) }
             .build()
     }
@@ -273,9 +281,12 @@ internal fun AlertsCard(on: Boolean, notifications: Boolean, openSettings: () ->
             Choice(AlertSettings.highs, settings.high, { if (it == 0) tr("Kapalı") else "$it" }) { set(settings.copy(high = it)) }
             if (settings.high > 0) {
                 Text(tr("Ne kadar yüksek kalırsa uyarsın?"), style = Type.label)
-                Choice(AlertSettings.highWaits, settings.highMinutes, { tr("{0} dk", it) }) { set(settings.copy(highMinutes = it)) }
+                Choice(AlertSettings.highWaits, settings.highMinutes, { if (it == 0) tr("Hemen") else tr("{0} dk", it) }) { set(settings.copy(highMinutes = it)) }
                 Small(tr("Yüksek uyarısı bildirim sesiyle çalar, sessizdeki telefonda duyulmaz. En çok iki saatte bir yinelenir; şeker hızla iniyorsa çalmaz."))
             }
+            Text(tr("Hızlı değişim (dakikada mg/dL)"), style = Type.label)
+            Choice(AlertSettings.fasts, settings.fast, { if (it == 0) tr("Kapalı") else "$it" }) { set(settings.copy(fast = it)) }
+            if (settings.fast > 0) Small(tr("Bu hızla düşerken, 140 üstündeyken de bu hızla yükselirken bildirim sesiyle çalar. En çok saatte bir yinelenir."))
             Text(tr("Veri kaç dakika gelmezse uyarsın?"), style = Type.label)
             Choice(AlertSettings.waits, settings.noDataMinutes, { tr("{0} dk", it) }) { set(settings.copy(noDataMinutes = it)) }
             Small(tr("54 altı her 5 dakikada, düşük her 15 dakikada yeniden çalar; hiçbir profilde kapatılamaz. Bildirimdeki düğmeyle bir süre susturabilirsiniz."))

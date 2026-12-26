@@ -47,8 +47,11 @@
   }
  ],
  "averageMgDl": 139.6,
+ "deviationMgDl": 33.2,
  "variationPercent": 23.8,
  "estimatedA1cPercent": 6.6,
+ "lowEpisodes": 3,
+ "highEpisodes": 20,
  "previous": {
   "inRangePercent": 85.4,
   "coveragePercent": 98.2

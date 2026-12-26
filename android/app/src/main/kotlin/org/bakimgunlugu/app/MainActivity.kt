@@ -173,6 +173,7 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
         }
     }
     val states = rememberSaveableStateHolder()
+    val attention = viewModel(key = "attention") { AttentionViewModel(diary) }
     val export = remember(live, diary) { GlucoseExport(live, diary) }
     LaunchedEffect(live.readings, live.toDiary, diary.login, diary.me, diary.state is DayState.SignedOut) { export.run() }
     LaunchedEffect(live.insulin, live.toDiary, diary.login, diary.me, diary.state is DayState.SignedOut) { export.runInsulin() }
@@ -258,7 +259,7 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
         ) {
             states.SaveableStateProvider(tab) {
                 when (tab) {
-                    Tab.LIVE -> LiveScreen(live, export)
+                    Tab.LIVE -> LiveScreen(live, export, attention)
                     Tab.DAILY -> DailyScreen(diary, sharing)
                     Tab.REPORT -> ReportScreen(diary)
                     Tab.CARE -> CareScreen(care, tasks, health, news)
