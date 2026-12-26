@@ -17,7 +17,6 @@ import org.bakimgunlugu.core.GlucoseReading
 import org.bakimgunlugu.core.GlucoseSource
 import org.bakimgunlugu.core.InsulinLog
 import org.bakimgunlugu.core.InsulinSource
-import org.bakimgunlugu.core.LibreLogin
 import org.bakimgunlugu.core.LoopStatus
 import org.bakimgunlugu.core.LoopStatusSource
 import org.bakimgunlugu.core.SavedSource
@@ -27,6 +26,7 @@ import org.bakimgunlugu.core.SourceException
 import org.bakimgunlugu.core.SourceLogin
 import org.bakimgunlugu.core.Vendor
 import org.bakimgunlugu.core.connectionResult
+import org.bakimgunlugu.core.findPeople
 import org.bakimgunlugu.core.nextPoll
 import org.bakimgunlugu.core.tr
 
@@ -36,7 +36,7 @@ private const val DAY_MINUTES = 1440
 class LiveViewModel(
     private val store: CredentialStore<SavedSource>,
     private val makeSource: (SourceLogin) -> GlucoseSource = { it.makeSource() },
-    private val librePeople: (email: String, password: String) -> List<LibreLogin> = { email, password -> LibreLogin.signIn(email, password) },
+    private val askPeople: (SourceDraft.Request.People) -> List<SourceLogin> = { findPeople(it) },
     val io: CoroutineDispatcher = Dispatchers.IO,
     /** Giriş veya son ölçüm değişti; bildirim ve bileşen yenilenir. */
     private val onChange: () -> Unit = {},
@@ -103,8 +103,8 @@ class LiveViewModel(
         private set
     var message by mutableStateOf<String?>(null)
         private set
-    /** Libre hesabı birden çok kişiyi takip ediyorsa seçim için gösterilir. */
-    var people by mutableStateOf(emptyList<LibreLogin>())
+    /** Takip hesabı birden çok kişiyi takip ediyorsa seçim için gösterilir. */
+    var people by mutableStateOf(emptyList<SourceLogin>())
         private set
 
     init {
@@ -209,7 +209,7 @@ class LiveViewModel(
         }
     }
 
-    fun choosePerson(person: LibreLogin) = attempt { connect(person) }
+    fun choosePerson(person: SourceLogin) = attempt { connect(person) }
 
     /** null dönerse kişinin önce adresi düzeltmesi veya listeden birini seçmesi gerekir. */
     private suspend fun requested(): SourceLogin? = when (val request = draft.request) {
@@ -218,8 +218,8 @@ class LiveViewModel(
             message = tr("Site adresi geçerli değil. Adres https:// ile başlamalı.")
             null
         }
-        is SourceDraft.Request.LibrePeople -> {
-            val found = withContext(io) { librePeople(request.email, request.password) }
+        is SourceDraft.Request.People -> {
+            val found = withContext(io) { askPeople(request) }
             if (found.size > 1) people = found
             found.singleOrNull()
         }

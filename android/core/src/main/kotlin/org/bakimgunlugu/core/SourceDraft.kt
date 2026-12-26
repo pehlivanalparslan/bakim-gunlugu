@@ -19,7 +19,7 @@ data class SourceDraft(
     sealed interface Request {
         data class Login(val login: SourceLogin) : Request
         /** Hesabın takip ettiği kişiler önce sunucudan sorulur. */
-        class LibrePeople(val email: String, val password: String) : Request
+        class People(val vendor: Vendor, val email: String, val password: String, val us: Boolean) : Request
         data object InvalidSite : Request
     }
 
@@ -36,23 +36,31 @@ data class SourceDraft(
         return when (login) {
             is DexcomLogin -> login.copy(region = region).takeIf { login.username == account.trim() }
             is LibreLogin -> login.takeIf { it.email == account.trim() }
+            is AccountLogin -> login.takeIf { it.email == account.trim() && it.us == us }
             is NightscoutLogin -> login.takeIf { NightscoutLogin.parse(account, "")?.site == it.site }
         }
     }
 
+    private val us get() = region == DexcomRegion.US
+
     val usesSavedSecret get() = reused != null
     val complete get() = account.isNotBlank() && (vendor == Vendor.NIGHTSCOUT || secret.isNotEmpty() || usesSavedSecret)
 
+    /** Hesap başkalarını takip eder; ad yazılmazsa hizmetteki ad kullanılır. */
+    val asksPerson get() = vendor in listOf(Vendor.LIBRE, Vendor.EVERSENSE, Vendor.MEDTRUM, Vendor.TWIIST)
+
     val request: Request get() = reused?.let(Request::Login) ?: when (vendor) {
         Vendor.DEXCOM -> Request.Login(DexcomLogin(account.trim(), secret, region))
-        Vendor.LIBRE -> Request.LibrePeople(account.trim(), secret)
         Vendor.NIGHTSCOUT -> NightscoutLogin.parse(account, secret)?.let(Request::Login) ?: Request.InvalidSite
+        // Pompa hesabı takip hesabı değildir; kişi seçilmez.
+        Vendor.TANDEM -> Request.Login(AccountLogin(vendor, account.trim(), secret, us))
+        Vendor.LIBRE, Vendor.EVERSENSE, Vendor.MEDTRUM, Vendor.TWIIST -> Request.People(vendor, account.trim(), secret, us)
     }
 
-    /** Kişinin yazdığı ad; yazmadıysa null. Aynı Libre hesabında başka biri seçildiyse öncekinin adı ona verilmez. */
+    /** Kişinin yazdığı ad; yazmadıysa null. Aynı hesapta başka biri seçildiyse öncekinin adı ona verilmez. */
     fun chosenName(login: SourceLogin): String? {
         val old = saved?.login
-        if (login is LibreLogin && old is LibreLogin && login.patientId != old.patientId && name == saved?.name) return null
+        if (login.vendor == old?.vendor && login.personId != old.personId && name == saved.name) return null
         return name.trim().take(40).ifEmpty { null }
     }
 
@@ -66,7 +74,11 @@ data class SourceDraft(
             val login = saved?.login?.takeIf { it.vendor == vendor }
             return SourceDraft(
                 vendor, name, if (login is NightscoutLogin) login.site else login?.account.orEmpty(), secret = "",
-                (login as? DexcomLogin)?.region ?: DexcomRegion.OUTSIDE_US, saved,
+                when {
+                    login is DexcomLogin -> login.region
+                    login is AccountLogin && login.us -> DexcomRegion.US
+                    else -> DexcomRegion.OUTSIDE_US
+                }, saved,
             )
         }
     }

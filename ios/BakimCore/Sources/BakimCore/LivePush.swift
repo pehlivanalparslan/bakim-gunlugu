@@ -18,13 +18,15 @@ public struct LivePushRequest: Codable, Equatable, Sendable {
     /// iOS bununla uygulama açılmadan yeni canlı etkinlik başlatır.
     public let startToken: String?
 
-    public init(_ source: SourceLogin, person: String? = nil, startToken: String?) {
+    /// Sunucu kaynağı okuyamıyorsa nil; giriş telefondan çıkmaz.
+    public init?(_ source: SourceLogin, person: String? = nil, startToken: String?) {
         var login = Login(vendor: source.vendor.rawValue)
         switch source {
         case .dexcom(let d):
             (login.username, login.password, login.region) = (d.username, d.password, d.region.rawValue)
         case .libre(let l):
             (login.server, login.token, login.accountId, login.patientId) = (l.server, l.token, l.accountId, l.patientId)
+        case .account: return nil
         case .nightscout(let n):
             (login.site, login.token) = (n.site, n.token)
         }

@@ -175,6 +175,21 @@ final class LiveScreenUITests: XCTestCase {
         disconnect()
     }
 
+    /// Gerçek sunuculara gidilmez; yalnız seçim ve form denetlenir.
+    func testDenenmemisKaynaklarBunuYazar() {
+        app.buttons["Canlı"].tap()
+        for (vendor, account) in [("Eversense", "Eversense NOW"), ("Medtrum", "EasyFollow"), ("twiist", "twiist insiight"), ("Tandem", "Tandem Source")] {
+            openForm(vendor)
+            XCTAssertTrue(element(containing: "gerçek bir hesapla henüz denenmedi").waitForExistence(timeout: 15))
+            XCTAssertTrue(app.textFields["\(account) e-postası"].exists)
+            XCTAssertTrue(app.secureTextFields["\(account) şifresi"].exists)
+            XCTAssertEqual(app.buttons["Bölge"].exists, ["Eversense", "Tandem"].contains(vendor))
+            XCTAssertFalse(submit.isEnabled)
+            screenshot("denenmemis-\(vendor)")
+            app.buttons["Vazgeç"].firstMatch.tap()
+        }
+    }
+
     func testNightscoutInsulinKayitlari() {
         app.buttons["Canlı"].tap()
         openForm("Nightscout")

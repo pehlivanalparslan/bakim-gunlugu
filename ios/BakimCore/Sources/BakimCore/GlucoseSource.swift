@@ -8,21 +8,43 @@ import FoundationNetworking
 // istemci InsulinSource'u da uygular (Insulin.swift).
 
 public enum Vendor: String, CaseIterable, Codable, Sendable {
-    case dexcom, libre, nightscout
+    case dexcom, libre, eversense, medtrum, twiist, tandem, nightscout
 
     public var title: String {
         switch self {
         case .dexcom: "Dexcom"
         case .libre: "FreeStyle Libre"
+        case .eversense: "Eversense"
+        case .medtrum: "Medtrum"
+        case .twiist: "twiist"
+        case .tandem: "Tandem"
         case .nightscout: "Nightscout"
         }
     }
 
+    /// Hesabın kullanıldığı uygulama; iletilerde bu ad yazar.
+    public var app: String {
+        switch self {
+        case .libre: "LibreLinkUp"
+        case .eversense: "Eversense NOW"
+        case .medtrum: "EasyFollow"
+        case .twiist: "twiist insiight"
+        case .tandem: "Tandem Source"
+        case .dexcom, .nightscout: title
+        }
+    }
+
     /// Kaynak listesinde adın altında yazan kısa açıklama.
-    public var via: String {
+    public var via: String { untried ? tr("{0} · henüz denenmedi", account) : account }
+
+    private var account: String {
         switch self {
         case .dexcom: tr("G7 dahil, Dexcom hesabıyla")
         case .libre: tr("LibreLinkUp hesabıyla")
+        case .eversense: tr("Eversense NOW hesabıyla")
+        case .medtrum: tr("EasyFollow hesabıyla")
+        case .twiist: tr("twiist insiight hesabıyla")
+        case .tandem: tr("Tandem Source hesabıyla, canlı değil")
         case .nightscout: tr("Kendi sitenizden")
         }
     }
@@ -32,6 +54,10 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
         switch self {
         case .dexcom: tr("Sensörü takan kişinin Dexcom hesabını girin; Follow hesabı olmaz.")
         case .libre: tr("Takip uygulaması LibreLinkUp'ın hesabını girin.")
+        case .eversense: tr("Takip uygulaması Eversense NOW'ın hesabını girin.")
+        case .medtrum: tr("Takip uygulaması EasyFollow'un hesabını girin.")
+        case .twiist: tr("Takip uygulaması twiist insiight'ın hesabını girin.")
+        case .tandem: tr("Pompayı kullanan kişinin Tandem Source hesabını girin.")
         case .nightscout: tr("Kendi Nightscout sitenizin adresini girin.")
         }
     }
@@ -40,6 +66,10 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
         switch self {
         case .dexcom: tr("Telefon numarasıyla açılan hesapta numarayı ülke koduyla yazın (+90…). Bu, Dexcom'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
         case .libre: tr("Sensörü takan kişi, Libre uygulamasından bu hesaba davet göndermiş ve davet kabul edilmiş olmalı. Şifreniz saklanmaz. Bu, Abbott'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
+        case .eversense: tr("Sensörü takan kişi bu hesaba davet göndermiş ve davet kabul edilmiş olmalı. Şifre üç kez yanlış girilirse Eversense hesabı 30 dakika kilitler. Bu, Eversense'in resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
+        case .medtrum: tr("Sensörü takan kişi, Medtrum uygulamasından bu hesaba takip izni vermiş olmalı. Bu, Medtrum'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
+        case .twiist: tr("Pompayı kullanan kişi verisini bu hesapla paylaşmış olmalı. Yalnız şeker değeri okunur, insülin okunmaz. Bu, twiist'in resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
+        case .tandem: tr("Tandem canlı değer vermez: pompanın verisi yaklaşık saatte bir yüklenir. Değer çoğu zaman \"Güncel değil\" görünür ve düşük şeker uyarısı zamanında gelmez; canlı takip için sensörün kendi kaynağını seçin. Pompanın saati bu telefonun saatiyle aynı olmalı. Yalnız şeker değeri okunur, insülin okunmaz. Bu, Tandem'in resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
         case .nightscout: tr("Site herkese açık değilse okuma yetkili (readable) bir erişim anahtarı gerekir.")
         }
     }
@@ -47,25 +77,50 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
     public var emptyNote: String {
         switch self {
         case .dexcom: tr("Dexcom uygulamasında Paylaşım'ın açık ve en az bir takipçi ekli olduğunu kontrol edin.")
-        case .libre: tr("Sensörü takan kişinin telefonunun internete bağlı olduğunu ve LibreLinkUp uygulamasında değerin göründüğünü kontrol edin.")
+        case .tandem: tr("Pompanın telefon uygulamasının veri yüklediğini ve ölçümlerin Tandem Source sitesinde göründüğünü kontrol edin.")
+        case .libre, .eversense, .medtrum, .twiist: tr("Sensörü takan kişinin telefonunun internete bağlı olduğunu ve {0} uygulamasında değerin göründüğünü kontrol edin.", app)
         case .nightscout: tr("Nightscout sitenize veri gelip gelmediğini kontrol edin.")
         }
     }
 
     /// Kaynağın verdiği ve ekranda gösterilen geçmiş.
     public var historyHours: Int { self == .libre ? 12 : 24 }
+
+    /// Kişinin seçebileceği bölgeler; tek adres varsa boştur.
+    public var regions: [DexcomRegion] {
+        switch self {
+        case .dexcom: DexcomRegion.allCases
+        case .eversense, .tandem: [.outsideUS, .us]
+        case .libre, .medtrum, .twiist, .nightscout: []
+        }
+    }
+
+    /// Gerçek bir hesapla hiç denenmedi; bağlantı ekranında yazar. Denendikten sonra kaldırılır.
+    var untried: Bool { [.eversense, .medtrum, .twiist, .tandem].contains(self) }
+
+    public var untriedNote: String? {
+        untried ? tr("Bu bağlantı gerçek bir hesapla henüz denenmedi. İlk kullanımda değeri, saati ve yönü sensörün kendi uygulamasıyla karşılaştırın; farklıysa bu bağlantıyı kullanmayın.") : nil
+    }
+
+    /// Hesap başkalarını takip eder; ad yazılmazsa hizmetteki ad kullanılır.
+    public var asksPerson: Bool { [.libre, .eversense, .medtrum, .twiist].contains(self) }
+
+    /// Kişisel günlüğün sunucusu bu kaynağı okuyabilir. Ötekilerin girişi sunucuya hiç gönderilmez.
+    public var updatesRemotely: Bool { [.dexcom, .libre, .nightscout].contains(self) }
 }
 
 /// Kullanıcının seçtiği kaynak ve giriş bilgisi. Yalnız telefonun anahtar zincirinde saklanır.
 public enum SourceLogin: Codable, Equatable, Sendable {
     case dexcom(DexcomCredentials)
     case libre(LibreLogin)
+    case account(AccountLogin)
     case nightscout(NightscoutLogin)
 
     public var vendor: Vendor {
         switch self {
         case .dexcom: .dexcom
         case .libre: .libre
+        case .account(let login): login.vendor
         case .nightscout: .nightscout
         }
     }
@@ -75,13 +130,27 @@ public enum SourceLogin: Codable, Equatable, Sendable {
         switch self {
         case .dexcom(let login): login.username
         case .libre(let login): login.email
+        case .account(let login): login.email
         case .nightscout(let login): login.site.host() ?? ""
         }
     }
 
     /// Bir hesap birden çok kişiyi takip edebiliyorsa değerin kime ait olduğu; ekranda değerin yanında yazılır.
     public var person: String? {
-        if case .libre(let login) = self { login.person } else { nil }
+        switch self {
+        case .libre(let login): login.person
+        case .account(let login): login.person
+        case .dexcom, .nightscout: nil
+        }
+    }
+
+    /// Aynı hesaptaki kişileri ayırır.
+    public var personId: String? {
+        switch self {
+        case .libre(let login): login.patientId.uuidString
+        case .account(let login): login.personId
+        case .dexcom, .nightscout: nil
+        }
     }
 
     /// Adresler yalnız arayüz testleri içindir.
@@ -89,6 +158,7 @@ public enum SourceLogin: Codable, Equatable, Sendable {
         switch self {
         case .dexcom(let login): DexcomShareClient(credentials: login, baseURL: dexcomURL)
         case .libre(let login): LibreLinkUpClient(login: login)
+        case .account(let login): login.makeSource()
         case .nightscout(let login): NightscoutClient(login: login, baseURL: nightscoutURL)
         }
     }
@@ -112,12 +182,14 @@ public enum SourceError: String, Error, Codable, Sendable {
     case offline
     /// Beklenmeyen yanıt: hizmet değişmiş veya geçici olarak bozuk olabilir.
     case serviceChanged
+    /// Pompanın saati telefonunkiyle uyuşmuyor; ölçümün saati bilinemez, değer gösterilmez.
+    case pumpClock
 
     /// Doğruysa sorgulama durur; kişinin yeniden giriş yapması gerekir.
     public var needsSignIn: Bool {
         switch self {
         case .badLogin, .locked, .sessionEnded, .actionNeeded, .noPerson: true
-        case .offline, .serviceChanged: false
+        case .offline, .serviceChanged, .pumpClock: false
         }
     }
 
@@ -126,10 +198,11 @@ public enum SourceError: String, Error, Codable, Sendable {
         case .badLogin: tr("{0} girişi kabul etmedi. Bilgileri kontrol edin.", vendor.title)
         case .locked: tr("Çok fazla hatalı deneme yapıldı. {0} girişi bir süre kapattı; daha sonra yeniden deneyin.", vendor.title)
         case .sessionEnded: tr("{0} oturumu sona erdi. Yeniden giriş yapın.", vendor.title)
-        case .actionNeeded: tr("Hesabınızda bekleyen bir onay var. LibreLinkUp uygulamasını açıp onaylayın, sonra yeniden giriş yapın.")
-        case .noPerson: tr("Bu hesap henüz kimseyi takip etmiyor. Sensörü takan kişi LibreLinkUp daveti göndermeli, siz de daveti kabul etmelisiniz.")
+        case .actionNeeded: tr("Hesabınızda bekleyen bir onay var. {0} uygulamasını açıp onaylayın, sonra yeniden giriş yapın.", vendor.app)
+        case .noPerson: tr("Bu hesap henüz kimseyi takip etmiyor. Sensörü takan kişi {0} daveti göndermeli, siz de daveti kabul etmelisiniz.", vendor.app)
         case .offline: tr("{0} sunucusuna ulaşılamıyor. İnternet bağlantısını kontrol edin.", vendor.title)
         case .serviceChanged: tr("{0} beklenmeyen bir yanıt verdi. Güncel değer için sensörün kendi uygulamasına bakın.", vendor.title)
+        case .pumpClock: tr("Pompanın saati bu telefonun saatiyle uyuşmuyor; ölçümlerin ne zaman yapıldığı bilinemiyor. Pompanın saatini düzeltin veya başka bir kaynak seçin.")
         }
     }
 }
@@ -229,7 +302,7 @@ func defaultTransport() -> Transport {
     }
 }
 
-func perform(_ request: URLRequest, _ send: Transport) async throws -> (Data, Int) {
+func perform<Reply>(_ request: URLRequest, _ send: (URLRequest) async throws -> Reply) async throws -> Reply {
     do {
         return try await send(request)
     } catch let error as URLError where error.code == .cancelled {
