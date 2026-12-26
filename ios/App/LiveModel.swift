@@ -114,20 +114,19 @@ final class LiveModel {
         saved.name = name
         saved.keep(first)
         try CredentialStore.save(saved)
-        if !same { LowAlerts.shared.clear() }
+        if !same { forgetPerson() }
         use(login, candidate)
         self.name = name
         export = kept
         readings = first
         loaded = true
         WidgetCenter.shared.reloadAllTimelines()
-        await LowAlerts.shared.check(first)
-        await present()
+        await spread(first)
     }
 
     func signOut() throws {
         try CredentialStore.delete()
-        LowAlerts.shared.clear()
+        forgetPerson()
         client = nil
         connection += 1
         login = nil
@@ -138,6 +137,21 @@ final class LiveModel {
         clearPump()
         WidgetCenter.shared.reloadAllTimelines()
         Task { await present() }
+    }
+
+    /// Eski kişinin değeri ve seçimleri yeni kaynağa taşınmaz.
+    private func forgetPerson() {
+        GlucoseAlerts.shared.clear()
+        IconBadge.shared.clear()
+        HealthGlucose.shared.turnOff()
+    }
+
+    /// Yeni ölçümü uygulama dışındaki yerlere dağıtır. Arka planda süre kısadır; uyarı önce gelir.
+    private func spread(_ latest: [GlucoseReading]) async {
+        await GlucoseAlerts.shared.check(latest)
+        await present()
+        await IconBadge.shared.show(latest.last)
+        await HealthGlucose.shared.write(latest)
     }
 
     /// Yalnız `login` hâlâ bağlıysa değiştirir. Saklanamazsa seçim değişmez.
@@ -172,9 +186,7 @@ final class LiveModel {
             error = nil
             loaded = true
             failures = 0
-            // Arka planda süre kısadır; uyarı ekrandan önce gelir.
-            await LowAlerts.shared.check(latest)
-            await present()
+            await spread(latest)
         } catch let failure as SourceError {
             guard client === self.client, !Task.isCancelled else { return }
             error = failure
@@ -206,6 +218,7 @@ final class LiveModel {
             loop = latest
             loopReadAt = .now
             loopError = nil
+            await present()
         } catch let failure as SourceError {
             guard client === self.client, !Task.isCancelled else { return }
             loopError = failure
@@ -218,7 +231,8 @@ final class LiveModel {
 
     /// Kilit ekranı ve Dynamic Island'ı ekrandaki değerle eşitler. Çıkış yapıldıysa kaldırır.
     func present(canStart: Bool = false, restart: Bool = false) async {
-        let state = LiveState(readings)
+        var state = LiveState(readings)
+        state?.add(loop, now: .now)
         // Uygulama arka planda yeni açıldıysa henüz ölçüm okunmamıştır; görünen değere dokunulmaz.
         guard state != nil || !signedIn else { return }
         await LiveActivity.shared.show(state, person: person,
@@ -232,11 +246,26 @@ final class LiveModel {
         await present(canStart: true)
     }
 
+    /// Siri'nin yanıtı; kaynak o an sorulur. Okunamazsa bilinen son ölçüm yaşıyla söylenir.
+    func spokenAnswer() async -> String {
+        guard signedIn else { return tr("Sensör bağlı değil. Önce Bakım Günlüğü'nü açıp kaynağa bağlanın.") }
+        if error?.needsSignIn != true { await refreshReadings() }
+        guard let last = readings.last ?? CredentialStore.load()?.last else { return tr("Şeker ölçümü okunamadı.") }
+        return liveAnswer(last, now: .now)
+    }
+
     /// Arka planda uyanınca yeni ölçüm gelene kadar birkaç kez sorar. Giriş reddedildiyse sormaz.
     func wake() async {
         let before = readings.last?.time ?? CredentialStore.load()?.last?.time
         guard signedIn, wakeDue(lastReading: before, lastTry: lastWake, now: .now) else { return }
         lastWake = .now
+        async let news: Void = Attentions.shared.check()
+        await waitForReading(after: before)
+        if loopDue { await refreshLoop() }
+        await news
+    }
+
+    private func waitForReading(after before: Date?) async {
         for wait in wakeWaits {
             guard (try? await Task.sleep(for: .seconds(wait))) != nil, error?.needsSignIn != true else { return }
             await refreshReadings()

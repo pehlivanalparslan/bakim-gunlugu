@@ -50,7 +50,8 @@ public final class DayModel {
     private var fetchedAt = Date.distantPast
     private var fetching = false
     private(set) var task: Task<Void, Never>?
-    private var diary: any Diary
+    private var diary: any Diary { didSet { entrance = SharedSignIn() } }
+    private var entrance = SharedSignIn()
     private let sample: any Diary
     private let store: any DiaryStore
     private let makeDiary: (DiaryLogin) -> any Diary
@@ -171,16 +172,7 @@ public final class DayModel {
 
     /// Oturum kapandıysa ve şifre saklıysa bir kez yeniden giriş yapıp isteği yineler.
     func ask<Value: Sendable>(_ action: @Sendable (any Diary) async throws -> Value) async throws -> Value {
-        let current = diary, name = login?.name, password = login?.password
-        do {
-            return try await action(current)
-        } catch let error as DiaryError {
-            guard error.problem == .signedOut, let password else { throw error }
-            // Bu sırada çıkış yapıldıysa yeniden giriş yapılmaz.
-            try Task.checkCancellation()
-            try await current.signIn(name: name, password: password)
-            return try await action(current)
-        }
+        try await entrance.ask(diary, name: login?.name, password: login?.password, action)
     }
 
     /// Kayıt aktarma gibi günlük ekranı dışındaki istekler. Oturum kapandıysa giriş istenir ve hata yine fırlatılır.

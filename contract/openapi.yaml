@@ -49,6 +49,31 @@ paths:
       summary: Elle girilen kaydı kalıcı olarak siler
       responses:
         "204": { description: Kayıt yok }
+  /api/v1/attention:
+    get:
+      summary: Düşük şekerle kimin ilgilendiği veya kimin yardım istediği
+      description: Şekeri görme izni ister. Haber 30 dakika geçerlidir; yalnız en sonuncusu döner. Şeker verildiği anlamına gelmez.
+      responses:
+        "200": { description: Haber yoksa signal alanı yoktur, content: { application/json: { schema: { $ref: "#/components/schemas/AttentionView" } } } }
+    put:
+      summary: Diğer kişilere "ben ilgileniyorum" veya "bakabilir misiniz?" der
+      description: Öncekinin yerine geçer. Aynı kişinin bir dakika içindeki aynı haberi yeni sayılmaz. Kimsenin uyarısını susturmaz.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind]
+              properties:
+                kind: { enum: [handling, help] }
+      responses:
+        "204": { description: Kaydedildi }
+        "400": { description: Tür eksik veya bilinmiyor }
+    delete:
+      summary: Kişinin kendi haberini geri alır
+      responses:
+        "204": { description: Geri alındı veya kişinin geçerli haberi yok }
   /api/v1/foods:
     get:
       summary: Karbonhidrat tahmininde kullanılan yiyecek tablosu ve belirsizlik payları
@@ -808,6 +833,21 @@ components:
         actions: { type: array, description: Kişinin şu anda yapabileceği işlemler, items: { type: string } }
         candidates: { type: array, description: "Bildirilen zamana 30 dakikadan yakın, verilmiş boluslar. Yalnız insulin izni olana gösterilir", items: { type: object, required: [eventId, at, units, source, device], properties: { eventId: { type: string }, at: { type: string, format: date-time }, units: { type: number }, source: { type: string }, device: { type: boolean, description: Pompa veya Loop kaydı } } } }
         history: { type: array, items: { $ref: "#/components/schemas/HistoryLine" } }
+    AttentionView:
+      type: object
+      required: [now]
+      properties:
+        now: { type: string, format: date-time }
+        signal:
+          type: object
+          required: [id, kind, person, mine, at, until]
+          properties:
+            id: { type: string, format: uuid }
+            kind: { enum: [handling, help] }
+            person: { type: string }
+            mine: { type: boolean, description: Haberi isteği yapan kişi verdi }
+            at: { type: string, format: date-time }
+            until: { type: string, format: date-time }
     FoodTable:
       description: "Karbonhidrat = gram × carbsPer100g / 100. Pay, sonucun iki yana sapabileceği orandır: tartılan yiyecekte weighedMargin, porsiyonla seçilende yiyeceğin margin değeri, fotoğraftan gelen gramda margin ve photoMargin'in büyüğü."
       type: object
@@ -1267,7 +1307,10 @@ components:
               minutes: { type: integer }
               percent: { type: number }
         averageMgDl: { type: number }
+        deviationMgDl: { type: number, description: Standart sapma }
         variationPercent: { type: number, description: Değişim katsayısı }
+        lowEpisodes: { type: integer, description: En az 15 dakika hedefin altında kalınan dönemlerin sayısı; hedefte 15 dakika kalınca dönem biter }
+        highEpisodes: { type: integer, description: En az 15 dakika hedefin üstünde kalınan dönemlerin sayısı }
         estimatedA1cPercent: { type: number, description: "GMI; yalnız en az 14 günlük dönemin %70'i ölçüldüyse" }
         previous: { type: object, description: "Aynı uzunluktaki önceki dönem; yalnız iki dönemin de %70'i ölçüldüyse", properties: { inRangePercent: { type: number }, coveragePercent: { type: number } } }
         hours:

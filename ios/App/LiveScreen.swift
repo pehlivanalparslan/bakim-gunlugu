@@ -5,6 +5,7 @@ struct LiveScreen: View {
     @Bindable var model: LiveModel
     let day: DayModel
     let export: DiaryExport
+    let attention: AttentionModel
     @State private var showSignIn = false
     @State private var showDisplay = false
     @State private var showNight = false
@@ -76,7 +77,8 @@ struct LiveScreen: View {
                     if model.readsInsulin {
                         InsulinSummary(model: model, vendor: login.vendor, now: context.date)
                     }
-                    LowAlertsCard(readings: model.readings) { showDisplay = true }
+                    AttentionCard(model: attention, day: day)
+                    GlucoseAlertsCard(readings: model.readings, now: context.date) { showDisplay = true }
                     saving(login)
                     source(login)
                 }

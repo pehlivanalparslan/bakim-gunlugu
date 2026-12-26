@@ -14,6 +14,9 @@ public struct LiveState: Codable, Hashable, Sendable {
     let mgdl: Int
     let trend: GlucoseReading.Trend?
     let dots: [Dot]
+    /// Loop'un bildirdiği IOB ve COB; sunucudan gelen içerikte yoktur.
+    var insulin: Double?
+    var carbs: Double?
 
     /// Grafikte görünen geçmiş.
     public static let historyMinutes = 180
@@ -38,6 +41,22 @@ public struct LiveState: Codable, Hashable, Sendable {
 
     public var recent: [GlucoseReading] {
         dots.map { GlucoseReading(time: reading.time.addingTimeInterval(Double(-$0.ago) * 60), mgdl: $0.mgdl, trend: nil) } + [reading]
+    }
+
+    /// Loop'un sayıları ölçümle birlikte eskir; bu yüzden yalnız ölçüme yakın olanlar alınır.
+    public mutating func add(_ loop: LoopStatus?, now: Date) {
+        func near(_ reported: LoopStatus.Reported?) -> Double? {
+            reported.flatMap { !$0.isStale(now: now) && $0.time > reading.time.addingTimeInterval(-10 * 60) ? $0.value : nil }
+        }
+        show(insulin: near(loop?.insulin), carbs: near(loop?.carbs))
+    }
+
+    public mutating func show(insulin: Double?, carbs: Double?) { (self.insulin, self.carbs) = (insulin, carbs) }
+
+    /// "IOB 1,5 ünite · COB 20 g"; bilinmiyorsa nil.
+    public var loopLine: String? {
+        let parts = [insulin.map { tr("IOB {0} ünite", formatNumber($0)) }, carbs.map { tr("COB {0} g", formatNumber($0)) }].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     /// Bu anda iOS görünümü kendiliğinden "Güncel değil"e çevirir.

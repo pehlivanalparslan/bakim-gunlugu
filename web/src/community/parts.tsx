@@ -50,7 +50,7 @@ export function EmergencySteps() {
 }
 
 /** Yazma kutusunun ortak kısmı: hata, bekleme ve acil durum uyarısı. */
-export function useWriter(send: (id: string, notUrgent: boolean) => Promise<unknown>, done: () => void) {
+export function useWriter(send: (id: string, notUrgent: boolean) => Promise<unknown>, done: (id: string) => void) {
   const [id, setId] = useState(newId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -58,7 +58,7 @@ export function useWriter(send: (id: string, notUrgent: boolean) => Promise<unkn
   const submit = (notUrgent: boolean) => {
     setBusy(true);
     setError(undefined);
-    send(id, notUrgent).then(() => { setId(newId()); setUrgent(false); done(); }, (e: Problem) => {
+    send(id, notUrgent).then(() => { setId(newId()); setUrgent(false); done(id); }, (e: Problem) => {
       if (e.code === 'urgent') setUrgent(true);
       else { setUrgent(false); setError(e.message); }
     }).finally(() => setBusy(false));

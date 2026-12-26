@@ -1,2 +1,14 @@
 "Canlı şekeri yenile" = "Refresh live glucose";
 "Kilit ekranındaki canlı şekeri yeniden başlatır ve son ölçümü alır." = "Restarts the live glucose on the lock screen and gets the latest reading.";
+"Şekerim kaç?" = "What's my glucose?";
+"Son ölçümü saatiyle birlikte söyler. Yorum ve doz önerisi içermez." = "Says the latest reading and its time. It gives no interpretation or dose advice.";
+"Uyarı profili" = "Alert profile";
+"Olağan" = "Usual";
+"Uyku" = "Sleep";
+"Okul" = "School";
+"Spor" = "Sport";
+"Uyarı profilini değiştir" = "Change alert profile";
+"Şeker uyarılarının sınırlarını seçilen süre boyunca başka profile geçirir. Süre dolunca kendiliğinden biter." = "Switches the glucose alert limits to another profile for the chosen time. It ends by itself when the time is up.";
+"Profil" = "Profile";
+"Süre (saat)" = "Duration (hours)";
+"${hours} saat boyunca ${profile} profiline geç" = "Switch to ${profile} profile for ${hours} hours";

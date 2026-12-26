@@ -1,0 +1,6 @@
+"${applicationName} şekerim kaç" = "What's my glucose in ${applicationName}";
+"${applicationName} şeker kaç" = "Glucose in ${applicationName}";
+"${applicationName} ile şekerimi söyle" = "Tell me my glucose with ${applicationName}";
+"${applicationName} uyarı profilini değiştir" = "Change alert profile in ${applicationName}";
+"${applicationName} profil değiştir" = "Change profile in ${applicationName}";
+"${applicationName} canlı şekeri yenile" = "Refresh live glucose in ${applicationName}";

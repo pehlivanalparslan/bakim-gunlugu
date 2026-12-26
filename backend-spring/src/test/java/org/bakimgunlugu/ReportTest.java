@@ -65,6 +65,20 @@ class ReportTest {
     }
 
     @Test
+    void countsEpisodes() {
+        // Her gün: 20 dakika düşük, 10 dakika aralıkta, 20 dakika düşük = tek dönem; öğleden sonra ayrı bir dönem; akşam 10 dakikalık düşük sayılmaz.
+        IntUnaryOperator day = m -> m >= 120 && m < 140 || m >= 150 && m < 170 || m >= 800 && m < 830 || m >= 1200 && m < 1210 ? 60 : m >= 600 && m < 700 ? 220 : 100;
+        var report = report(7, days(7, day));
+        assertEquals(14, report.lowEpisodes());
+        assertEquals(7, report.highEpisodes());
+        assertEquals(50, report(14, days(14, m -> m < 720 ? 50 : 150)).deviationMgDl(), .1);
+        assertNull(report(7, List.of()).lowEpisodes());
+        // Uzun boşluğun iki yanı aynı dönem sayılmaz.
+        var gap = days(1, m -> 60).stream().filter(r -> r.at().atOffset(CareRules.TURKEY).getHour() != 5).toList();
+        assertEquals(2, report(1, gap).lowEpisodes());
+    }
+
+    @Test
     void limitsBelongToRange() {
         assertEquals(100, band(report(7, days(7, m -> m < 720 ? 70 : 180)), "IN_RANGE").percent());
         var edges = report(7, days(7, m -> m < 360 ? 53 : m < 720 ? 54 : m < 1080 ? 250 : 251));

@@ -71,6 +71,11 @@ interface Diary : HealthDiary {
     fun join(invite: String, password: String): String
     /** Giriş yapan kişi ve izinleri. Örnek kipte ve eski sunucuda null: kısıtlama yoktur. */
     fun me(): Me?
+    fun attention(): AttentionView
+    /** Diğer kişilere haber verir; öncekinin yerine geçer. */
+    fun tell(kind: AttentionKind)
+    /** Kişinin kendi haberini geri alır. */
+    fun withdrawAttention()
     fun tasks(): TasksView
     fun createTask(id: String, task: TaskInput)
     fun readTask(id: String)
@@ -163,7 +168,8 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
     override fun signIn(password: String) {
         checkServer()
         val reply = send("POST", "session", json.encodeToString(Login.serializer(), Login(password, name.ifBlank { null })), OFFLINE)
-        if (reply.status == 403) throw DiaryException(DiaryProblem.WRONG_PASSWORD, if (name.isBlank()) tr("Şifre yanlış.") else tr("Ad veya şifre yanlış ya da erişiminiz sona erdi."))
+        // Yalnız şifre denetimi neden yazar; nedeni olmayan 403 yüzünden saklanan şifre silinmez.
+        if (reply.status == 403 && detail(reply) != null) throw DiaryException(DiaryProblem.WRONG_PASSWORD, if (name.isBlank()) tr("Şifre yanlış.") else tr("Ad veya şifre yanlış ya da erişiminiz sona erdi."))
         if (reply.status != 204) fail(reply, UNEXPECTED)
     }
 
@@ -180,6 +186,10 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
         if (session.personal && !session.signedIn) throw DiaryException(DiaryProblem.SIGNED_OUT, tr("Oturum kapandı. Yeniden giriş yapın."))
         return session.me
     }
+
+    override fun attention(): AttentionView = get("attention")
+    override fun tell(kind: AttentionKind) = act("PUT", "attention", json.encodeToString(AttentionInput.serializer(), AttentionInput(kind)), tr("Haber verildiği doğrulanamadı. Yeniden deneyin."))
+    override fun withdrawAttention() = act("DELETE", "attention", null, tr("Geri alındığı doğrulanamadı. Yeniden deneyin."))
 
     override fun tasks(): TasksView = get("tasks")
     override fun createTask(id: String, task: TaskInput) = put("tasks/${pathPart(id)}", json.encodeToString(TaskInput.serializer(), task))
@@ -405,9 +415,10 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
 
     private fun fail(reply: Reply, message: String, detailed: (String) -> String = { "$it." }): Nothing {
         if (reply.status == 401) throw DiaryException(DiaryProblem.SIGNED_OUT, tr("Oturum kapandı. Yeniden giriş yapın."))
-        val detail = if (reply.status < 500) decodeOrNull(Problem.serializer(), reply.body)?.detail else null
-        throw DiaryException(DiaryProblem.OTHER, detail?.let(detailed) ?: message)
+        throw DiaryException(DiaryProblem.OTHER, detail(reply)?.let(detailed) ?: message)
     }
+
+    private fun detail(reply: Reply) = if (reply.status < 500) decodeOrNull(Problem.serializer(), reply.body)?.detail else null
 
     private inline fun <reified T> decode(body: String): T =
         try { json.decodeFromString<T>(body) } catch (e: IllegalArgumentException) { throw DiaryException(DiaryProblem.OTHER, UNEXPECTED) }

@@ -80,6 +80,10 @@ public struct Report: Decodable, Sendable {
     public let bands: [Band]
     public let averageMgDl: Double?
     public let variationPercent: Double?
+    /// Eski sunucuda yoktur.
+    public let deviationMgDl: Double?
+    public let lowEpisodes: Int?
+    public let highEpisodes: Int?
     public let estimatedA1cPercent: Double?
     public let previous: Previous?
     public let hours: [HourBand]

@@ -53,6 +53,7 @@ data class Report(
     val days: Int, val from: String, val to: String, val now: String, val target: Target,
     val measuredMinutes: Int, val coveragePercent: Double, val daysWithData: Int, val bands: List<Band>,
     val averageMgDl: Double? = null, val variationPercent: Double? = null, val estimatedA1cPercent: Double? = null,
+    val deviationMgDl: Double? = null, val lowEpisodes: Int? = null, val highEpisodes: Int? = null,
     val previous: PreviousPeriod? = null, val hours: List<HourBand>, val daily: List<ReportDay>, val sources: List<SourceCount>,
     val adviceDays: Int, val advice: List<Advice>,
 ) {
