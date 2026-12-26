@@ -7,7 +7,7 @@ final class DailyScreenUITests: XCTestCase {
 
     override func setUp() async throws {
         continueAfterFailure = false
-        app = XCUIApplication()
+        app = .turkish()
         app.launch()
         let today = element(containing: "Bugün, 23 Aralık 2026")
         let retry = app.buttons["Yeniden dene"]

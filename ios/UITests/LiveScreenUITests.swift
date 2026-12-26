@@ -7,7 +7,8 @@ final class LiveScreenUITests: XCTestCase {
 
     override func setUp() async throws {
         continueAfterFailure = false
-        app = XCUIApplication()
+        // Dil seçimi testi, telefonun dilini zorlamadan açılır.
+        app = name.contains("testDilSecimi") ? XCUIApplication() : .turkish()
         app.launchEnvironment["DEXCOM_URL"] = "http://localhost:8090"
         app.launchEnvironment["LIBRE_URL"] = "http://localhost:8090"
         app.launchEnvironment["NIGHTSCOUT_URL"] = "http://localhost:8090"

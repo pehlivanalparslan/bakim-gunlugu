@@ -8,7 +8,7 @@ final class DiaryUITests: XCTestCase {
 
     override func setUp() async throws {
         continueAfterFailure = false
-        app = XCUIApplication()
+        app = .turkish()
         // Sahte kaynak sunucusu (source-stub.py).
         app.launchEnvironment["NIGHTSCOUT_URL"] = "http://localhost:8090"
         app.launch()

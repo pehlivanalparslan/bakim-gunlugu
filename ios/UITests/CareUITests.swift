@@ -7,7 +7,7 @@ final class CareUITests: XCTestCase {
 
     override func setUp() async throws {
         continueAfterFailure = false
-        app = XCUIApplication()
+        app = .turkish()
         app.launch()
         let tab = app.buttons["Bakım"]
         XCTAssertTrue(tab.waitForExistence(timeout: 15))
