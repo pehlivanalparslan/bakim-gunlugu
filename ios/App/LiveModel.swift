@@ -114,17 +114,20 @@ final class LiveModel {
         saved.name = name
         saved.keep(first)
         try CredentialStore.save(saved)
+        if !same { LowAlerts.shared.clear() }
         use(login, candidate)
         self.name = name
         export = kept
         readings = first
         loaded = true
         WidgetCenter.shared.reloadAllTimelines()
+        await LowAlerts.shared.check(first)
         await present()
     }
 
     func signOut() throws {
         try CredentialStore.delete()
+        LowAlerts.shared.clear()
         client = nil
         connection += 1
         login = nil
@@ -169,6 +172,8 @@ final class LiveModel {
             error = nil
             loaded = true
             failures = 0
+            // Arka planda süre kısadır; uyarı ekrandan önce gelir.
+            await LowAlerts.shared.check(latest)
             await present()
         } catch let failure as SourceError {
             guard client === self.client, !Task.isCancelled else { return }

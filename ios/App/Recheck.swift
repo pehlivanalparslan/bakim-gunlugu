@@ -12,6 +12,7 @@ final class Recheck {
     private(set) var allowed = true
 
     func start() async {
+        LowAlerts.shared.treated()
         allowed = await RecheckCenter.schedule()
         save(allowed ? .now.addingTimeInterval(RecheckCenter.wait) : nil)
     }

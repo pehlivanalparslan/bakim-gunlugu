@@ -152,7 +152,7 @@ struct AlertCheckCard: View {
                 }
                 .buttonStyle(SecondaryButtonStyle())
             }
-            muted(tr("Düğmeye basınca telefonu kilitleyin; {0} saniye sonra örnek bildirim gelir. Deneme yalnız bakım hatırlatmalarının yolunu kapsar. iPhone'da bu uygulama düşük şeker alarmı vermez; sensörün kendi alarmını açık bırakın. En az ayda bir, yazılım güncellemesinden ve kulaklık bağladıktan sonra yineleyin.", Int(AlertTrial.wait)))
+            muted(tr("Düğmeye basınca telefonu kilitleyin; {0} saniye sonra örnek bildirim gelir. Deneme yalnız bildirimin görünüp duyulduğunu sınar; uygulamanın yeni ölçümde uyanacağını göstermez. Sensörün kendi alarmını açık bırakın. En az ayda bir, yazılım güncellemesinden ve kulaklık bağladıktan sonra yineleyin.", Int(AlertTrial.wait)))
         }
         .card()
         // Uygulama öne gelince ve denemenin süresi dolunca sonuç yeniden okunur.

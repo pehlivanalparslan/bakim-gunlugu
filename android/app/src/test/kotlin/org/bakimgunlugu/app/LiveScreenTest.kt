@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import org.bakimgunlugu.core.Basal
 import org.bakimgunlugu.core.BasalRate
 import org.bakimgunlugu.core.Bolus
+import org.bakimgunlugu.core.AlertProfile
 import org.bakimgunlugu.core.AlertSettings
 import org.bakimgunlugu.core.DexcomLogin
 import org.bakimgunlugu.core.DexcomRegion
@@ -401,6 +402,23 @@ class LiveScreenTest {
             click("80")
             click("20 dk")
             assertEquals(AlertSettings(80, 20), Alerts.settings(app))
+            // Uyku profili ayrı ayarlanır; seçilen profil süresiyle birlikte görünür.
+            click("Uyku ayarları")
+            shows("Bu profili henüz değiştirmediniz")
+            click("Uyku saatlerini ekle")
+            click("70")
+            val profiles = Alerts.profiles(app)
+            assertEquals(70, profiles.settings(AlertProfile.SLEEP).low)
+            assertEquals(80, profiles.settings(AlertProfile.DAY).low)
+            assertEquals("23:00", "${profiles.hours[AlertProfile.SLEEP]!!.from}")
+            click("Saatleri sil")
+            click("Spor")
+            assertEquals(AlertProfile.SPORT, Alerts.profiles(app).active(java.time.Instant.now()).profile)
+            shows("Geçerli profil: Spor, saat")
+            compose.onNodeWithText("Şimdi başka profile geç").performScrollTo()
+            capture("uyari-profili.png")
+            click("Süreyi beklemeden bitir")
+            assertEquals(null, Alerts.profiles(app).chosen)
             compose.onNodeWithText("Uyarıları kapat").performScrollTo()
             capture("uyari-karti.png")
             click("Göstermeyi kapat")
