@@ -59,6 +59,19 @@ import org.bakimgunlugu.core.trendText
 private val ketoneOptions get() = listOf("none" to tr("Yok"), "present" to tr("Var"), "unknown" to tr("Ölçmedim"))
 private val steps = listOf(0.05, 0.1, 0.5, 1.0)
 
+/** "Bütün dozlar günlükte" onayı bu kadar sonra düşer. */
+private const val CONFIRMED_FOR = 5 * 60_000L
+
+/** Telefon uyuyunca delay da durur; geçen süre ayrıca saatten ölçülür ki uyanınca eski değer kalmasın. */
+private suspend fun wait(millis: Long) {
+    val since = SystemClock.elapsedRealtime()
+    var waited = 0L
+    while (waited < millis && SystemClock.elapsedRealtime() - since < millis) {
+        delay(1_000)
+        waited += 1_000
+    }
+}
+
 /** Şu anki duruma göre öneri ve kişinin kendi ayarlarıyla doz hesabı. Hesap kaydedilmez, hiçbir cihaza gönderilmez. */
 @Composable
 internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
@@ -93,10 +106,15 @@ internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
                     settings = model.request { it.doseSettings() }
                     settingsKnown = true
                 }
-                advice = model.request { it.now(question) }
+                val before = advice?.activeDoses
+                val answer = model.request { it.now(question) }
+                advice = answer
                 calculated = dose
+                // Onay tek bir hesap içindir: hesaptan sonra doz verilmiş olabilir. Günlükteki dozlar değiştiyse de eskimiştir.
+                if (dose || before != null && before != answer.activeDoses) complete = false
             } catch (e: DiaryException) {
                 advice = null
+                complete = false
                 error = e.message
             }
             busy = false
@@ -122,14 +140,13 @@ internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
             dose == null -> 300_000L
             else -> Duration.between(instantOf(shown.now), instantOf(dose.validUntil)).toMillis().coerceAtLeast(1_000)
         }
-        // Telefon uyuyunca delay da durur; geçen süre ayrıca saatten ölçülür ki uyanınca eski rakam kalmasın.
-        val shownAt = SystemClock.elapsedRealtime()
-        var waited = 0L
-        while (waited < life && SystemClock.elapsedRealtime() - shownAt < life) {
-            delay(1_000)
-            waited += 1_000
-        }
+        wait(life)
         ask(NowQuestion(), false)
+    }
+    LaunchedEffect(complete) {
+        if (!complete) return@LaunchedEffect
+        wait(CONFIRMED_FOR)
+        complete = false
     }
 
     if (editing) {
@@ -205,6 +222,7 @@ internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
             Checkbox(complete, onCheckedChange = null)
             Text(tr("Son {0} saatte verilen bütün hızlı etkili dozlar (kalem ve pompa) günlükte", formatNumber(settings!!.actionHours)), style = Type.label)
         }
+        Small(tr("Her hesaptan önce yeniden işaretleyin."))
         if (model.may("history")) SecondButton(ESTIMATE) { estimating = true }
         if (model.may("settings")) SecondButton(tr("Doz ayarlarımı değiştir")) { editing = true }
     }

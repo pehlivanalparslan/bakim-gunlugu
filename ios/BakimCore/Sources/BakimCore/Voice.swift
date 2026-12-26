@@ -246,9 +246,11 @@ private let rapidWord = Pattern("^(novorapid|humalog|fiasp|apidra|lyumjev|bolus|
 private let basalRate = Pattern("^(hız|hızı|hızım|hızını|hızımı|oran.*|geçici)$")
 private let medicineWord = Pattern("^(ila[cç]|hap|tablet|mg$)")
 private let doWord = Pattern("^(ekle|kaydet|gir|yaz|yaptım|yaptı|vurdum|aldım|ölçtüm|ölçtü|ölçüm|yedim|içtim)")
-private let corrected = Pattern("^(değil|veya|yada|ya|yok|pardon|eksi|çeyrek|bin|belki|galiba|yaklaşık|mmol)$")
+private let corrected = Pattern("^(değil|veya|yada|ya|yok|pardon|eksi|çeyrek|bin|belki|galiba|yaklaşık|sanırım|herhalde|olabilir.*|sız(dı|mış).*|boşa|dök.*|mmol)$")
 private let notDone = Pattern("((ma|me)(dı|di|du|dü)(m|k)?|(aca|ece)(ğım|ğim|ğız|ğiz)|(ı|i|u|ü)c[ae]m)$|^(yap|vur|al|ye|yi|iç|ver)(y?alım|y?elim|s[ıiuü]n|sa.*|se.*)$"
     + "|^(yapacak|vuracak|alacak|verecek)$|^(yapma|kaydetme|ekleme|girme|yazma|vazgeç|iptal|sil|lazım|gerek.*|unut.*)$")
+/// Planlanan, atlanan, önerilen, vazgeçilen veya kalemde kalan doz da verilmiş doz değildir.
+private let planned = Pattern("^((yap|vur|al|ver)(ıl|ul|ın|il)?(aca|ece)k|(yap|vur|al|ver|yiy|iç)(aca|ece)(kt[ıi]|ks[ıi]n)|(yap|vur|al|iç|ver)[ae]?m[ae](?!k|dan|den)|yeme(m$|m[ıi]ş|z)|(yap|vur|al|ye|iç|ver)m[ıiuü]yor|(yap|vur|al|ver)(ar|ur|ır|ir)([ıiuü][mz]|d[ıi].*|s[ıiuü]n.*|lar)?$|(yap|vur|al|iç|ver|yiy)[ae]bil|(yap|vur|al|ver)(ıl|ul|ın|il)s[ıiuü]n|(yap|vur|al|ver)[ıiuü]yordu|üzere|niyet|dedi(m|ler)?$|söyledi|plan|düşün[dmü]|ist(e|iyor)|hedefl|öner|atla|kaçır|unut|ertele|vazgeç|hazırla|eğer$|yarın|neredeyse|kalsın|kal(dı|mış|an)|san(dım|mış|ıyor))")
 private let refill = Pattern("^(rezervuar|kartuş)")
 private let changed = Pattern("^(değiş|doldur|tak)")
 private let changeable = Pattern("^(set|sensör|kateter|pil)")
@@ -311,7 +313,7 @@ public func understand(_ text: String, _ phrasebook: Phrasebook? = .current) -> 
         if carbs { return .ask(.carbs) }
     }
     let timed = takeTime(all), rest = timed.rest, found = numbers(rest)
-    if insulin || sugar || meal || !found.isEmpty || all.has(notEaten), all.has(notDone) { return .refused(.notDone) }
+    if insulin || sugar || meal || !found.isEmpty || all.has(notEaten), all.has(notDone) || all.has(planned) { return .refused(.notDone) }
     if insulin, all.has(pump) || all.has(basalWord) && all.has(basalRate), !found.isEmpty { return .refused(.pump) }
     if all.has(refill) || all.has(changed) && all.has(changeable) { return .add(.change) }
 

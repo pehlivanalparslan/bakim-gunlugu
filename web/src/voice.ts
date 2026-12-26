@@ -177,8 +177,10 @@ const RAPID = /^(novorapid|humalog|fiasp|apidra|lyumjev|bolus|hızlı$)/;
 const BASAL_RATE = /^(hız|hızı|hızım|hızını|hızımı|oran.*|geçici)$/;
 const MEDICINE = /^(ila[cç]|hap|tablet|mg$)/;
 const DO = /^(ekle|kaydet|gir|yaz|yaptım|yaptı|vurdum|aldım|ölçtüm|ölçtü|ölçüm|yedim|içtim)/;
-const CORRECTED = /^(değil|veya|yada|ya|yok|pardon|eksi|çeyrek|bin|belki|galiba|yaklaşık|mmol)$/;
+const CORRECTED = /^(değil|veya|yada|ya|yok|pardon|eksi|çeyrek|bin|belki|galiba|yaklaşık|sanırım|herhalde|olabilir.*|sız(dı|mış).*|boşa|dök.*|mmol)$/;
 const NOT_DONE = /((ma|me)(dı|di|du|dü)(m|k)?|(aca|ece)(ğım|ğim|ğız|ğiz)|(ı|i|u|ü)c[ae]m)$|^(yap|vur|al|ye|yi|iç|ver)(y?alım|y?elim|s[ıiuü]n|sa.*|se.*)$|^(yapacak|vuracak|alacak|verecek)$|^(yapma|kaydetme|ekleme|girme|yazma|vazgeç|iptal|sil|lazım|gerek.*|unut.*)$/;
+/** Planlanan, atlanan, önerilen, vazgeçilen veya kalemde kalan doz da verilmiş doz değildir. */
+const PLANNED = /^((yap|vur|al|ver)(ıl|ul|ın|il)?(aca|ece)k|(yap|vur|al|ver|yiy|iç)(aca|ece)(kt[ıi]|ks[ıi]n)|(yap|vur|al|iç|ver)[ae]?m[ae](?!k|dan|den)|yeme(m$|m[ıi]ş|z)|(yap|vur|al|ye|iç|ver)m[ıiuü]yor|(yap|vur|al|ver)(ar|ur|ır|ir)([ıiuü][mz]|d[ıi].*|s[ıiuü]n.*|lar)?$|(yap|vur|al|iç|ver|yiy)[ae]bil|(yap|vur|al|ver)(ıl|ul|ın|il)s[ıiuü]n|(yap|vur|al|ver)[ıiuü]yordu|üzere|niyet|dedi(m|ler)?$|söyledi|plan|düşün[dmü]|ist(e|iyor)|hedefl|öner|atla|kaçır|unut|ertele|vazgeç|hazırla|eğer$|yarın|neredeyse|kalsın|kal(dı|mış|an)|san(dım|mış|ıyor))/;
 const REFILL = /^(rezervuar|kartuş)/;
 const CHANGED = /^(değiş|doldur|tak)/;
 const ADVICE = /^(yapmalı|yapayım|yapsam|vurayım|vursam|vurmalı|alayım|almalı|yemeli|yiyeyim|yesem|hesapla)/;
@@ -220,7 +222,7 @@ export function understand(text: string): Command {
   }
   const { rest, minutesAgo, time, unsure: vague } = takeTime(all);
   const found = numbers(rest);
-  if ((insulin || sugar || meal || found.length || any(/^ye(me|miye)/)) && any(NOT_DONE)) return { kind: 'refused', why: 'notDone' };
+  if ((insulin || sugar || meal || found.length || any(/^ye(me|miye)/)) && (any(NOT_DONE) || any(PLANNED))) return { kind: 'refused', why: 'notDone' };
   if (insulin && (any(/^pompa/) || (any(BASAL) && any(BASAL_RATE))) && found.length) return { kind: 'refused', why: 'pump' };
   if (any(REFILL) || (any(CHANGED) && any(/^(set|sensör|kateter|pil)/))) return { kind: 'add', what: 'change' };
 
