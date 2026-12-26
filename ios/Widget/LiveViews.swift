@@ -149,7 +149,8 @@ struct LargeGlance: View {
                 VStack(alignment: .trailing, spacing: 2) {
                     if let person { Text(person).font(.caption.weight(.semibold)) }
                     AgeText(time: r.time).font(.caption).multilineTextAlignment(.trailing)
-                    if let loop { Text(loop).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.trailing).lineLimit(2) }
+                    // Dar sütunda IOB ve COB ayrı satırdadır.
+                    if let loop { Text(loop.replacingOccurrences(of: " · ", with: "\n")).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.trailing).lineLimit(2) }
                 }
                 .frame(maxWidth: 110, alignment: .trailing)
             }

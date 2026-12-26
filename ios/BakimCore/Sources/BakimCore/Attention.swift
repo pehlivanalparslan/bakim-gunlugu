@@ -50,23 +50,19 @@ public struct AttentionView: Decodable, Equatable, Sendable {
 @MainActor
 public final class DiarySession {
     private let makeDiary: (DiaryLogin) -> any Diary
-    private var current: (login: DiaryLogin, diary: any Diary)?
+    private var current: (login: DiaryLogin, diary: any Diary, entrance: SharedSignIn)?
     private var rejected: DiaryLogin?
 
     public init(makeDiary: @escaping (DiaryLogin) -> any Diary = { $0.makeDiary() }) { self.makeDiary = makeDiary }
 
     public func ask<Value: Sendable>(_ login: DiaryLogin, _ action: @Sendable (any Diary) async throws -> Value) async throws -> Value {
         guard let password = login.password, login != rejected else { throw DiaryError(tr("Oturum kapandı. Yeniden giriş yapın."), .wrongPassword) }
-        let diary = current?.login == login ? current!.diary : makeDiary(login)
-        current = (login, diary)
+        if current?.login != login { current = (login, makeDiary(login), SharedSignIn()) }
         do {
-            return try await action(diary)
-        } catch let error as DiaryError where error.problem == .signedOut {
-            do { try await diary.signIn(name: login.name, password: password) } catch let error as DiaryError {
-                if error.problem == .wrongPassword { rejected = login }
-                throw error
-            }
-            return try await action(diary)
+            return try await current!.entrance.ask(current!.diary, name: login.name, password: password, action)
+        } catch let error as DiaryError {
+            if error.problem == .wrongPassword { rejected = login }
+            throw error
         }
     }
 }

@@ -45,6 +45,7 @@ import org.bakimgunlugu.core.Diary
 import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DiaryLogin
 import org.bakimgunlugu.core.DiaryProblem
+import org.bakimgunlugu.core.SharedSignIn
 import org.bakimgunlugu.core.detail
 import org.bakimgunlugu.core.news
 import org.bakimgunlugu.core.title
@@ -64,7 +65,7 @@ object Attentions {
     internal var makeDiary: (DiaryLogin) -> Diary = { it.makeDiary() }
 
     /** Aynı oturum sürer; her okumada yeniden giriş yapılmaz. */
-    private var diary: Pair<DiaryLogin, Diary>? = null
+    private var diary: Triple<DiaryLogin, Diary, SharedSignIn>? = null
     /** Yanlış şifre yeniden denenirse sunucu girişi kilitler. */
     private var rejected: DiaryLogin? = null
 
@@ -82,20 +83,12 @@ object Attentions {
 
     private suspend fun <T> ask(login: DiaryLogin, action: (Diary) -> T): T {
         if (login == rejected) throw DiaryException(DiaryProblem.WRONG_PASSWORD, tr("Oturum kapandı. Yeniden giriş yapın."))
-        val current = diary?.takeIf { it.first == login }?.second ?: makeDiary(login).also { diary = login to it }
-        return withContext(LiveUpdates.io) {
-            try {
-                action(current)
-            } catch (e: DiaryException) {
-                if (e.problem != DiaryProblem.SIGNED_OUT) throw e
-                try {
-                    current.signIn(login.password!!)
-                } catch (e: DiaryException) {
-                    if (e.problem == DiaryProblem.WRONG_PASSWORD) rejected = login
-                    throw e
-                }
-                action(current)
-            }
+        val (_, current, entrance) = diary?.takeIf { it.first == login } ?: Triple(login, makeDiary(login), SharedSignIn()).also { diary = it }
+        return try {
+            withContext(LiveUpdates.io) { entrance.ask(current, login.password, action) }
+        } catch (e: DiaryException) {
+            if (e.problem == DiaryProblem.WRONG_PASSWORD) rejected = login
+            throw e
         }
     }
 

@@ -71,3 +71,52 @@ private struct DoorDiary: Diary {
     for _ in 0..<3 { await #expect(throws: DiaryError.self) { try await session.ask(login) { try await $0.tell(.handling) } } }
     #expect(await door.tries == 1)
 }
+
+@Test func haberinSaatiKesirliSaniyeyleDeOkunur() throws {
+    let view = try JSONDecoder().decode(AttentionView.self, from: Data("""
+    {"now":"2026-12-26T04:01:00.25+03:00","signal":{"id":"a","kind":"help","person":"Teyze","mine":false,"at":"2026-12-26T04:00:00.123+03:00","until":"2026-12-26T04:30:00.123456789+03:00"}}
+    """.utf8))
+    #expect(view.news(seen: nil, now: at)?.id == "a")
+    #expect(view.signal?.detail.contains(formatClock(at)) == true)
+    #expect(date("2026-12-26T01:00:00.5Z") == at)
+}
+
+/// Gerçek sunucu gibi her girişte eski oturumu geçersiz kılar.
+private actor Changing {
+    private var valid = 0
+    private(set) var tries = 0
+    var token: Int { tries }
+
+    func signIn() async throws {
+        try await Task.sleep(for: .milliseconds(20))
+        tries += 1
+        valid = tries
+    }
+    func check(_ token: Int) throws { if token == 0 || token != valid { throw DiaryError("Oturum kapandı.", .signedOut) } }
+}
+
+private struct ChangingDiary: Diary {
+    let server: Changing
+    func signIn(name: String?, password: String) async throws { try await server.signIn() }
+    func signOut() async throws {}
+    func day(_ day: String) async throws -> DayView { throw DiaryError("Beklenmeyen çağrı") }
+    func saveEntry(id: String, _ entry: Entry) async throws {}
+    func deleteEntry(id: String) async throws {}
+    func setSeparate(id: String, otherId: String, separate: Bool) async throws {}
+    func tell(_ kind: AttentionKind) async throws {
+        let token = await server.token
+        try await Task.sleep(for: .milliseconds(kind == .help ? 15 : 1))
+        try await server.check(token)
+    }
+}
+
+@MainActor @Test func ayniAndakiIsteklerBirKezGirisYapar() async throws {
+    let server = Changing(), entrance = SharedSignIn()
+    try await withThrowingTaskGroup(of: Void.self) { group in
+        for step in 0..<6 {
+            group.addTask { try await entrance.ask(ChangingDiary(server: server), name: nil, password: "x") { try await $0.tell(step.isMultiple(of: 2) ? .help : .handling) } }
+        }
+        try await group.waitForAll()
+    }
+    #expect(await server.tries == 1)
+}
