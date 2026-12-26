@@ -39,7 +39,8 @@ struct GlucoseChart: View {
     let zone: TimeZone
     private let gaps: [Date]
     private let domain: ClosedRange<Date>
-    /// Parmak ucu değerleri ve şeritteki miktarlar, işaret kimliğiyle.
+    private let hourMarks: [Date]
+    /// Saatler, parmak ucu değerleri ve şeritteki miktarlar, işaret kimliğiyle.
     private let labels: [String: ChartLabel]
     @State private var selectedTime: Date?
     @State private var position: Date
@@ -60,16 +61,19 @@ struct GlucoseChart: View {
             let length = b.time.timeIntervalSince(a.time)
             return length > 45 * 60 ? a.time.addingTimeInterval(length / 2) : nil
         }
-        // Kenardaki saat etiketi ve son nokta kesilmesin diye iki yanda pay bırakılır.
-        domain = start.addingTimeInterval(-900)...max(end, start.addingTimeInterval(visibleSeconds)).addingTimeInterval(900)
-        let span = domain
+        // İlk ve son nokta kesilmesin diye iki yanda pay bırakılır.
+        let span = start.addingTimeInterval(-900)...max(end, start.addingTimeInterval(visibleSeconds)).addingTimeInterval(900)
+        domain = span
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        hourMarks = chartHours(span, calendar: calendar)
         let sticks = points.filter { !$0.sensor }.map {
             ChartLabel(id: $0.id, time: $0.time, text: "\($0.value)", trailing: true, domain: span)
         }
         let amounts = (lanes ?? []).filter { !$0.label.isEmpty }.map {
             ChartLabel(id: $0.id, time: $0.time, text: $0.label, trailing: $0.shifted, fixed: $0.shifted, domain: span)
         }
-        labels = Dictionary((sticks + amounts).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        labels = Dictionary((sticks + amounts + hourMarks.map(ChartLabel.init(hour:))).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let newest = span.upperBound.addingTimeInterval(-visibleSeconds)
         _position = State(initialValue: newest)
         _shown = State(initialValue: Self.fitting(labels, at: newest))
@@ -225,11 +229,11 @@ struct GlucoseChart: View {
     }
 
     private var hours: some AxisContent {
-        AxisMarks(values: .stride(by: .hour)) { mark in
+        AxisMarks(values: hourMarks) { mark in
             AxisGridLine().foregroundStyle(Palette.line)
             AxisValueLabel(anchor: .top) {
-                // Kenara sığmayan etiket "…" diye kısalır; yazılmaz.
-                if let time = mark.as(Date.self), domain.upperBound.timeIntervalSince(time) > 720 {
+                // Kenarda kesilen "20:00", "00" diye okunur; ancak bütünüyle görünüyorsa yazılır.
+                if let time = mark.as(Date.self), shown.contains(ChartLabel(hour: time).id) {
                     Text(formatClock(time, timeZone: zone)).type(.chartLabel).foregroundStyle(Palette.textMuted)
                 }
             }
