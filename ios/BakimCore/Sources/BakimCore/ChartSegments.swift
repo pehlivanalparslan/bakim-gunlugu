@@ -14,6 +14,12 @@ public func chartSegments(_ times: [Date]) -> [Int] {
     }
 }
 
+/// `domain` içindeki saat başları.
+public func chartHours(_ domain: ClosedRange<Date>, calendar: Calendar) -> [Date] {
+    guard let first = calendar.dateInterval(of: .hour, for: domain.lowerBound)?.start else { return [] }
+    return stride(from: first, through: domain.upperBound, by: 3600).filter { domain.contains($0) }
+}
+
 /// Grafikteki genel aralık. Kişisel hedef değildir; değerler buna göre yorumlanmaz.
 public let generalRange = 70...180
 
@@ -31,6 +37,20 @@ public struct ChartLabel: Equatable, Identifiable, Sendable {
     public let text: String
     /// true: işaretin sağında; false: solunda.
     public let trailing: Bool
+    /// Saat yazısı: işaretin ortasında durur, iki yanda da yer ister.
+    private let centered: Bool
+
+    /// Ortalanan saat yazısının bir yanda kapladığı süre.
+    public static let hourRoom: TimeInterval = 20 * 60
+
+    /// Grafiğin altındaki saat yazısı.
+    public init(hour: Date) {
+        id = "saat-\(Int(hour.timeIntervalSince1970))"
+        time = hour
+        text = ""
+        trailing = false
+        centered = true
+    }
 
     /// Grafiğin başında soldaki, sonunda sağdaki yazı hiçbir kaydırmada sığmaz; orada öteki yana geçer.
     /// `fixed` ise (eşinin yanındaki olası kopya) yer değiştirmez.
@@ -38,6 +58,7 @@ public struct ChartLabel: Equatable, Identifiable, Sendable {
         self.id = id
         self.time = time
         self.text = text
+        centered = false
         let room = Self.room(text)
         self.trailing = fixed ? trailing
             : trailing ? domain.upperBound.timeIntervalSince(time) >= room : time.timeIntervalSince(domain.lowerBound) < room
@@ -47,6 +68,7 @@ public struct ChartLabel: Equatable, Identifiable, Sendable {
     private static func room(_ text: String) -> TimeInterval { Double(12 + 7 * text.count) * 60 }
 
     public func fits(from start: Date, to end: Date) -> Bool {
+        if centered { return time.addingTimeInterval(-Self.hourRoom) >= start && time.addingTimeInterval(Self.hourRoom) <= end }
         let room = Self.room(text)
         return trailing ? time >= start && time.addingTimeInterval(room) <= end
             : time.addingTimeInterval(-room) >= start && time <= end
