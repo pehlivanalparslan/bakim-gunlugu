@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import org.bakimgunlugu.CareModel.Ketone;
 import org.bakimgunlugu.Glucose.Reading;
@@ -24,11 +25,18 @@ import org.springframework.web.server.ResponseStatusException;
 record NowAdvice(String now, Current glucose, String level, String title, String action, Double activeUnits, List<ActiveDose> activeDoses,
         Dose dose, List<String> noDose, List<String> notes) {
 
-    /** changePerMinute: son 15–20 dakikanın eğimi, mg/dL/dakika; hesaplanamıyorsa yoktur. */
+    /** changePerMinute: son 20 dakikanın eğimi, son 10 dakikada daha hızlı düşüyorsa onun eğimi, mg/dL/dakika; hesaplanamıyorsa yoktur. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Current(int mgDl, String at, String source, Double changePerMinute) {}
 
     record ActiveDose(String at, double units, double remainingUnits) {}
+
+    /** covered: etkisi süren insülinin önceki öğünlere ait sayılan payı. unwritten: karbonhidratı yazılmadığı için pay ayrılamayan öğün var. */
+    private record Active(double units, double covered, boolean unwritten) {
+        double free() {
+            return units - covered;
+        }
+    }
 
     /** units = karşılanacak öğün + düzeltme − düşülen aktif insülin, adıma aşağı yuvarlanmış. */
     record Dose(double units, double mealUnits, double correctionUnits, double activeSubtracted, List<String> steps, String validUntil) {}
@@ -49,9 +57,14 @@ record NowAdvice(String now, Current glucose, String level, String title, String
     /** Bundan eski normal ölçüm, şeker çok yüksekken yeterli sayılmaz. */
     private static final Duration KETONE_FRESH = Duration.ofHours(2);
     private static final Duration AFTER_LOW = Duration.ofMinutes(15);
-    private static final Duration TREND = Duration.ofMinutes(20);
+    /** Yükselişten düşüşe dönen şekerde uzun aralığın iki ucu birbirine yakın kalır; bu yüzden kısa aralığa da bakılır. */
+    private static final Duration TREND = Duration.ofMinutes(20), RECENT_TREND = Duration.ofMinutes(11);
+    /** Pompayı okuyan telefonun saati bu kadar ileri olabilir (PumpEvents); o doz verilmiş sayılır. */
+    private static final Duration CLOCK_SKEW = Duration.ofMinutes(5);
     /** Bir öğünün karbonhidratı yaklaşık bu süre emilmeye devam eder. */
     private static final Duration MEAL = Duration.ofHours(3);
+    /** Öğünün insülini sayılabilecek bolus: öğünden en çok bu kadar önce veya sonra. */
+    private static final Duration BOLUS_BEFORE = Duration.ofMinutes(30), BOLUS_AFTER = Duration.ofHours(1);
     private static final int LOW = 70, VERY_LOW = 54, HIGH = 180, VERY_HIGH = 250;
     private static final int SENSOR_LOWEST = 40, SENSOR_HIGHEST = 400;
     /** mg/dL/dakika: oklu sensörlerde "düşüyor" ve "hızlı düşüyor" eşikleri. */
@@ -85,7 +98,7 @@ record NowAdvice(String now, Current glucose, String level, String title, String
         for (var e : events) {
             if (!"insulin".equals(e.type()) || "basal".equals(e.delivery()) || CareRules.LONG_ACTING.equals(e.delivery()) || "recommended".equals(e.status())) continue;
             var at = CareRules.instant(e.effectiveAt());
-            if (at.isAfter(now) || !at.isAfter(now.minus(action))) continue;
+            if (at.isAfter(now.plus(CLOCK_SKEW)) || !at.isAfter(now.minus(action))) continue;
             if ("cancelled".equals(e.status()) && e.deliveredUnits() != null && e.deliveredUnits() == 0) continue;
             var units = CareRules.countedUnits(e, CareRules.day(e.effectiveAt()), now);
             if (units == null) {
@@ -97,6 +110,7 @@ record NowAdvice(String now, Current glucose, String level, String title, String
             activeUnits += remaining;
             active.add(new ActiveDose(e.effectiveAt(), units, hundredth(remaining)));
         }
+        var insulin = settings == null ? new Active(activeUnits, 0, false) : active(activeUnits, active, events, settings, now, action);
         var known = unknown == 0 && duplicates == 0 && openInsulin.isEmpty();
 
         // Durum: rakamdan bağımsız, her zaman gösterilir.
@@ -129,9 +143,9 @@ record NowAdvice(String now, Current glucose, String level, String title, String
         } else {
             level = "IN_RANGE";
             title = tr("Şeker aralıkta");
-            var expected = settings == null || !known || recentMeal(events, now) ? last.mgDl()
-                    : last.mgDl() - activeUnits * settings.at(now.atOffset(CareRules.TURKEY).toLocalTime()).mgDlPerUnit().doubleValue();
-            advice = expected < LOW ? tr("Etkisi süren {0} ünite insülin, yemek yemezseniz şekeri 70'in altına indirebilir. Hızlı karbonhidratı yanınızda tutun, yarım saatte bir bakın.", number(activeUnits))
+            var expected = settings == null || !known ? last.mgDl()
+                    : last.mgDl() - insulin.free() * settings.at(now.atOffset(CareRules.TURKEY).toLocalTime()).mgDlPerUnit().doubleValue();
+            advice = expected < LOW ? tr("Etkisi süren {0} ünite insülin, yemek yemezseniz şekeri 70'in altına indirebilir. Hızlı karbonhidratı yanınızda tutun, yarım saatte bir bakın.", number(insulin.free()))
                     : tr("Yemek yemeyecekseniz şu anda bir şey yapmanız gerekmiyor.");
         }
 
@@ -159,7 +173,7 @@ record NowAdvice(String now, Current glucose, String level, String title, String
 
         Dose dose = null;
         if (reasons.isEmpty()) {
-            dose = dose(now, last, trend, events, settings, question, activeUnits, notes, reasons);
+            dose = dose(now, last, trend, settings, question, insulin, notes, reasons);
         }
         if (dose != null) {
             var ketoneNormal = "none".equals(question.ketones()) || ketone != null && CareRules.instant(ketone.at()).isAfter(now.minus(KETONE_FRESH));
@@ -175,7 +189,7 @@ record NowAdvice(String now, Current glucose, String level, String title, String
         return settings == null ? Duration.ofHours(6) : Duration.ofSeconds(settings.actionHours().multiply(new BigDecimal(3600)).longValue());
     }
 
-    private static Dose dose(Instant now, Reading last, Double trend, List<Event> events, DoseSettings settings, Question question, double activeUnits,
+    private static Dose dose(Instant now, Reading last, Double trend, DoseSettings settings, Question question, Active active,
             List<String> notes, List<String> reasons) {
         var period = settings.at(now.atOffset(CareRules.TURKEY).toLocalTime());
         double grams = question.carbsG() == null ? 0 : question.carbsG().doubleValue();
@@ -198,11 +212,15 @@ record NowAdvice(String now, Current glucose, String level, String title, String
             steps.add(tr("Düzeltme: ({0} − {1}) ÷ {2} = {3} ünite", last.mgDl(), settings.targetMgDl(), number(factor), number(correction)));
         }
 
-        // Aktif insülin önce düzeltmeden düşülür. Artanı yakındaki bir öğünü karşılıyor olabilir; öğün yoksa veya şeker düşüyorsa yeni öğünden de düşülür.
-        var subtracted = recentMeal(events, now) && correction >= 0 && !falling ? Math.min(activeUnits, correction) : Math.min(activeUnits, Math.max(0, meal + correction));
-        if (activeUnits >= 0.01) {
-            steps.add(tr("Etkisi süren insülin: {0} ünite, bunun {1} ünitesi düşüldü", number(activeUnits), number(subtracted)));
-            if (recentMeal(events, now) && activeUnits - subtracted >= 0.1) notes.add(tr("Etkisi süren insülinin kalanı son 3 saatteki öğüne sayıldı. O öğün yenmediyse bu doz fazla gelir."));
+        // Önce düzeltmeden düşülür. Önceki öğünlere ait sayılan payı yeni öğünden düşülmez; şeker düşüyorsa veya hedefin altındaysa hepsi düşülür.
+        var needed = Math.max(0, meal + correction);
+        var subtracted = correction < 0 || falling ? Math.min(active.units(), needed) : Math.max(Math.min(active.units(), correction), Math.min(active.free(), needed));
+        if (active.units() >= 0.01) {
+            var kept = Math.min(active.covered(), active.units() - subtracted);
+            if (kept >= 0.01) steps.add(tr("Etkisi süren insülinin önceki öğüne sayılan payı: {0} ünite, düşülmedi", number(kept)));
+            steps.add(tr("Etkisi süren insülin: {0} ünite, bunun {1} ünitesi düşüldü", number(active.units()), number(subtracted)));
+            if (kept >= 0.1) notes.add(tr("Etkisi süren insülinin {0} ünitesi son 3 saatteki öğüne sayıldı. O öğün yenmediyse bu doz fazla gelir.", number(kept)));
+            if (active.unwritten()) notes.add(tr("Son 3 saatteki bir öğünün karbonhidratı yazılmamış. Ne kadar insülinin o öğüne ait olduğu bilinmediği için ona pay ayrılmadı; doz az gelebilir."));
         }
         var total = Math.max(0, meal + correction - subtracted);
         var step = settings.stepUnits();
@@ -217,9 +235,29 @@ record NowAdvice(String now, Current glucose, String level, String title, String
         return new Dose(rounded.doubleValue(), hundredth(meal), hundredth(correction), hundredth(subtracted), steps, CareRules.iso(last.at().plus(FRESH)));
     }
 
-    private static boolean recentMeal(List<Event> events, Instant now) {
-        return events.stream().anyMatch(e -> "meal".equals(e.type()) && !CareRules.instant(e.effectiveAt()).isBefore(now.minus(MEAL))
-                && CareRules.instant(e.effectiveAt()).isBefore(now.minus(Duration.ofMinutes(15))));
+    /**
+     * Etkisi süren insülinin ne kadarının son öğünlere ait olduğu. Bir öğün en çok kendi karbonhidratının gerektirdiği insülinin kalan etkisini, o da
+     * yalnız yakınında verilen boluslardan alır: düşük için içilen meyve suyu, büyük bir düzeltme dozunu yeni hesaptan gizlemesin.
+     * Az önce yazılan öğün şimdi hesaplanan öğün olabilir, sayılmaz.
+     */
+    private static Active active(double units, List<ActiveDose> doses, List<Event> events, DoseSettings settings, Instant now, Duration action) {
+        var meals = events.stream().filter(e -> "meal".equals(e.type()) && !CareRules.instant(e.effectiveAt()).isBefore(now.minus(MEAL))
+                && CareRules.instant(e.effectiveAt()).isBefore(now.minus(Duration.ofMinutes(15)))).toList();
+        var near = new HashMap<Event, Double>();
+        for (var d : doses) {
+            var at = CareRules.instant(d.at());
+            meals.stream().filter(m -> !at.isBefore(CareRules.instant(m.effectiveAt()).minus(BOLUS_BEFORE)) && !at.isAfter(CareRules.instant(m.effectiveAt()).plus(BOLUS_AFTER)))
+                    .min(Comparator.comparing(m -> Duration.between(CareRules.instant(m.effectiveAt()), at).abs()))
+                    .ifPresent(m -> near.merge(m, d.units() * remaining(Duration.between(at, now), action), Double::sum));
+        }
+        var covered = 0.0;
+        for (var m : near.keySet()) {
+            if (m.consumedCarbsG() == null) continue;
+            var at = CareRules.instant(m.effectiveAt());
+            var ratio = settings.at(at.atOffset(CareRules.TURKEY).toLocalTime()).gramsPerUnit().doubleValue();
+            covered += Math.min(near.get(m), m.consumedCarbsG() / ratio * remaining(Duration.between(at, now), action));
+        }
+        return new Active(units, Math.min(units, covered), near.keySet().stream().anyMatch(m -> m.consumedCarbsG() == null));
     }
 
     /** ADA Standards of Care 2026, bölüm 6: 15 g, 15 dakika sonra yeniden ölçüm; otomatik sistemlerde 5–10 g. Çocuk miktarı: Sağlık Bakanlığı okul rehberi. */
@@ -246,15 +284,23 @@ record NowAdvice(String now, Current glucose, String level, String title, String
         return last;
     }
 
-    /** Aynı sensörün son 20 dakikadaki en az üç ölçümünden; daha azı yön göstermez. */
+    /** Aynı sensörün son 20 dakikadaki en az üç ölçümünden; daha azı yön göstermez. Son 10 dakikada daha hızlı düşüyorsa o geçerlidir. */
     private static Double trend(Reading last, List<Reading> readings) {
         var source = readings.stream().filter(r -> !r.at().isAfter(last.at()) && r.at().isAfter(last.at().minus(TREND)))
                 .reduce((a, b) -> b.at().isBefore(a.at()) ? a : b).map(Reading::source).orElse(null);
         var recent = readings.stream().filter(r -> r.source().equals(source) && !r.at().isAfter(last.at()) && r.at().isAfter(last.at().minus(TREND)))
                 .filter(r -> r.mgDl() >= SENSOR_LOWEST && r.mgDl() <= SENSOR_HIGHEST).sorted(Comparator.comparing(Reading::at)).toList();
-        if (recent.size() < 3) return null;
-        var minutes = Duration.between(recent.getFirst().at(), recent.getLast().at()).toSeconds() / 60.0;
-        return minutes < 9 ? null : (recent.getLast().mgDl() - recent.getFirst().mgDl()) / minutes;
+        var whole = slope(recent);
+        if (whole == null) return null;
+        var from = recent.getLast().at().minus(RECENT_TREND);
+        var end = slope(recent.stream().filter(r -> !r.at().isBefore(from)).toList());
+        return end != null && end <= FALLING && end < whole ? end : whole;
+    }
+
+    private static Double slope(List<Reading> readings) {
+        if (readings.size() < 3) return null;
+        var minutes = Duration.between(readings.getFirst().at(), readings.getLast().at()).toSeconds() / 60.0;
+        return minutes < 9 ? null : (readings.getLast().mgDl() - readings.getFirst().mgDl()) / minutes;
     }
 
     private static boolean automatic(List<Event> events, Instant now, Duration action) {

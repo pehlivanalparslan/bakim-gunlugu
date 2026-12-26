@@ -1070,7 +1070,7 @@ components:
             mgDl: { type: integer }
             at: { type: string, format: date-time }
             source: { type: string }
-            changePerMinute: { type: number, description: Son 20 dakikanın eğimi; bilinmiyorsa yoktur }
+            changePerMinute: { type: number, description: "Son 20 dakikanın eğimi, son 10 dakikada daha hızlı düşüyorsa onun eğimi; bilinmiyorsa yoktur" }
         level: { type: string, enum: [UNKNOWN, VERY_LOW, LOW, FALLING, IN_RANGE, HIGH, VERY_HIGH] }
         title: { type: string }
         action: { type: string }
