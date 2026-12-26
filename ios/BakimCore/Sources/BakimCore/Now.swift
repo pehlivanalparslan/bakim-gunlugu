@@ -55,6 +55,13 @@ public struct NowAdvice: Decodable, Sendable {
     public let dose: Dose?
     public let noDose: [String]
     public let notes: [String]
+    /// Hesabın dayandığı ölçüm, doz, öğün ve ayarların özeti.
+    public let basis: String?
+
+    /// Kayıtlar ve ölçüm aynıysa doğrudur; etkisi süren insülinin zamanla azalması değişiklik sayılmaz.
+    func sameBasis(as other: NowAdvice) -> Bool {
+        basis == other.basis && activeDoses == other.activeDoses && glucose?.at == other.glucose?.at && glucose?.mgDl == other.glucose?.mgDl
+    }
 
     public var low: Bool { level == "LOW" || level == "VERY_LOW" }
 }
@@ -87,6 +94,8 @@ public final class NowModel {
     public private(set) var calculated = false
     public private(set) var busy = false
     public private(set) var error: String?
+    /// Rakamın neden kalktığı; yeni hesap veya değişiklikte silinir.
+    public private(set) var gone: String?
     /// Her yanıtta artar; ekrandaki süre bununla yeniden başlar.
     public private(set) var answers = 0
 
@@ -96,17 +105,32 @@ public final class NowModel {
         get { confirmedAt != nil }
         set {
             guard newValue != dosesComplete else { return }
-            confirmedAt = newValue ? .now : nil
+            confirmedAt = newValue ? clock() : nil
             changed()
         }
     }
-    public var ketones: String? { didSet { if ketones != oldValue { changed() } } }
+    public var ketones: String? {
+        get { chosenKetones }
+        set {
+            guard newValue != chosenKetones else { return }
+            chosenKetones = newValue
+            changed()
+        }
+    }
+    private var chosenKetones: String?
 
     /// Telefon uyurken de ilerler.
     var confirmedAt: ContinuousClock.Instant?
     private var settingsKnown = false
+    /// Gösterilen rakamın dayandığı kayıtlar bu aralıkla (saniye) yeniden sorulur; bundan geç gelen yanıtın rakamı gösterilmez.
+    static let checkEvery = 30.0
     /// Telefon uyurken de ilerler.
-    private var answeredAt = ContinuousClock.now
+    var clock: () -> ContinuousClock.Instant = { .now }
+    /// Gösterilen yanıtın sorusu ve sorulduğu an; geçerlilik yanıtın gelişinden değil buradan sayılır.
+    private var asked = NowQuestion()
+    private var askedAt = ContinuousClock.now
+    /// Rakamın kayıtlarla son karşılaştırıldığı an.
+    private var checkedAt = ContinuousClock.now
     private var calculating = false
     private(set) var task: Task<Void, Never>?
     public let day: DayModel
@@ -115,7 +139,7 @@ public final class NowModel {
 
     public var canCalculate: Bool { advice.map { !$0.low } == true && settings != nil }
     public var needsSettings: Bool { advice.map { !$0.low } == true && settingsKnown && settings == nil }
-    public var asksKetones: Bool { (advice?.glucose?.mgDl ?? 0) > 250 }
+    public var asksKetones: Bool { (advice?.glucose?.mgDl ?? 0) > 250 || ketones == "present" }
 
     /// Durumu hesapsız yeniler.
     public func refresh() { ask(NowQuestion(), calculate: false) }
@@ -127,7 +151,8 @@ public final class NowModel {
             error = tr("Karbonhidratı sayı olarak yazın, örneğin 45. Yemeyecekseniz boş bırakın.")
             return
         }
-        ask(NowQuestion(carbsG: amount, dosesComplete: dosesComplete, ketones: ketones), calculate: true)
+        gone = nil
+        ask(NowQuestion(carbsG: amount, dosesComplete: dosesComplete, ketones: asksKetones ? ketones : nil), calculate: true)
     }
 
     /// Yanıtın ekranda kalacağı süre; ölçüm eskiyince rakam kalkar. Örnek kipte saat ilerlemez.
@@ -140,12 +165,63 @@ public final class NowModel {
 
     /// `lifetime` süresinden kalan; sıfır veya altıysa yanıt eskimiştir.
     public var remaining: Double? {
-        lifetime.map { $0 - Double((ContinuousClock.now - answeredAt).components.seconds) }
+        lifetime.map { $0 - seconds(since: askedAt) }
+    }
+
+    private func seconds(since start: ContinuousClock.Instant) -> Double {
+        let time = (clock() - start).components
+        return Double(time.seconds) + Double(time.attoseconds) / 1e18
+    }
+
+    /// Yanıt eskiyince durumu yeniler. Rakam gösteriliyorsa arada kayıtları denetler; ekran öne gelince yeniden çağrılır.
+    public func watch() async {
+        while let remaining {
+            if remaining <= 0 { return refresh() }
+            let checks = calculated && advice?.dose != nil
+            let pause = checks ? min(remaining, Self.checkEvery - seconds(since: checkedAt)) : remaining
+            if pause > 0 {
+                do { try await Task.sleep(for: .seconds(pause)) } catch { return }
+                continue
+            }
+            guard await check() else { return }
+        }
+    }
+
+    /// Gösterilen rakam başkasının girdiği kayıtla veya yeni ölçümle eskiyebilir. Yeni rakam gösterilmez, yalnız eskisi kalkar.
+    func check() async -> Bool {
+        guard calculated, let shown = advice, shown.dose != nil else { return false }
+        let turn = answers, question = asked, sent = clock()
+        do {
+            let again = try await day.request { try await $0.now(question) }
+            guard !Task.isCancelled, calculated, answers == turn else { return false }
+            if again.dose != nil, again.sameBasis(as: shown) {
+                checkedAt = sent
+                return true
+            }
+            show(again, NowQuestion(), at: sent, calculate: false)
+            gone = tr("Şeker ölçümü veya günlükteki kayıtlar değişti, önceki rakam kaldırıldı. Yeniden hesaplayın.")
+        } catch {
+            guard !Task.isCancelled, calculated, answers == turn else { return false }
+            advice = nil
+            calculated = false
+            self.error = (error as? DiaryError)?.message ?? tr("Öneri alınamadı. Yeniden deneyin.")
+        }
+        confirmedAt = nil
+        answers += 1
+        return false
+    }
+
+    private func show(_ answer: NowAdvice, _ question: NowQuestion, at sent: ContinuousClock.Instant, calculate: Bool) {
+        advice = answer
+        calculated = calculate
+        (asked, askedAt, checkedAt) = (question, sent, sent)
+        // Gizlenen yanıt saklanmaz ve gönderilmez. "Var" hesabı durdurduğu için kişi değiştirene kadar görünür kalır.
+        if !asksKetones, ketones != nil { chosenKetones = nil }
     }
 
     /// Onayın düşmesine kalan saniye; onay yoksa nil.
     public var confirmationLeft: Double? {
-        confirmedAt.map { 300 - Double((ContinuousClock.now - $0).components.seconds) }
+        confirmedAt.map { 300 - seconds(since: $0) }
     }
 
     /// Gösterilen sonuç kalır, yalnız süresi dolan onay düşer.
@@ -176,10 +252,13 @@ public final class NowModel {
     /// Yalnız son sorunun yanıtı gösterilir.
     private func ask(_ question: NowQuestion, calculate: Bool) {
         task?.cancel()
+        // Hesabın yanıtı beklenirken durum yenilendi; geç gelecek rakam gösterilmez.
+        if busy, calculating, !calculate { gone = tr("Yanıt geç geldiği için doz rakamı gösterilmedi. Yeniden hesaplayın.") }
         busy = true
         calculating = calculate
         error = nil
         calculated = false
+        let sent = clock()
         task = Task {
             do {
                 if !settingsKnown {
@@ -191,15 +270,16 @@ public final class NowModel {
                 let answer = try await day.request { try await $0.now(question) }
                 guard !Task.isCancelled else { return }
                 if calculate || advice.map({ $0.activeDoses != answer.activeDoses }) == true { confirmedAt = nil }
-                advice = answer
-                calculated = calculate
+                let late = day.personal && calculate && answer.dose != nil && seconds(since: sent) >= Self.checkEvery
+                show(answer, question, at: sent, calculate: calculate && !late)
+                if late { gone = tr("Yanıt geç geldiği için doz rakamı gösterilmedi. Yeniden hesaplayın.") }
             } catch {
                 guard !Task.isCancelled else { return }
                 advice = nil
                 confirmedAt = nil
+                askedAt = sent
                 self.error = (error as? DiaryError)?.message ?? tr("Öneri alınamadı. Yeniden deneyin.")
             }
-            answeredAt = .now
             answers += 1
             busy = false
         }
@@ -209,6 +289,7 @@ public final class NowModel {
     private func changed() {
         calculated = false
         error = nil
+        gone = nil
         guard busy, calculating else { return }
         task?.cancel()
         busy = false

@@ -11,6 +11,14 @@ const COLOR: Record<NowAdvice['level'], string> = {
 };
 /** "Bütün dozlar günlükte" onayı bu kadar sonra düşer. */
 const CONFIRMED_FOR = 5 * 60_000;
+/** Gösterilen rakamın dayandığı kayıtlar bu aralıkla yeniden sorulur; bundan geç gelen yanıtın rakamı gösterilmez. */
+const CHECK_EVERY = 30_000;
+/** Denetim yanıtı bu kadar gecikirse rakam kalkar. */
+const CHECK_WAIT = 10_000;
+/** Bunun üstünde keton sorulur. */
+const ASK_KETONES = 250;
+const basisOf = (a: NowAdvice) => JSON.stringify([a.basis, a.glucose?.at, a.glucose?.mgDl, a.activeDoses.map((d) => [d.at, d.units])]);
+const late = () => tr('Yanıt geç geldiği için doz rakamı gösterilmedi. Yeniden hesaplayın.');
 const KETONES = (): [NonNullable<NowQuestion['ketones']>, string][] => [['none', tr('Yok')], ['present', tr('Var')], ['unknown', tr('Ölçmedim')]];
 
 const trendText = (perMinute?: number) =>
@@ -32,6 +40,8 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
   const [complete, setComplete] = useState(false);
   const [ketones, setKetones] = useState<NowQuestion['ketones']>();
   const [error, setError] = useState<string>();
+  /** Rakamın neden kalktığı; yeni hesap veya değişiklikte silinir. */
+  const [gone, setGone] = useState<string>();
   const [busy, setBusy] = useState(false);
   // Yalnız son sorunun yanıtı gösterilir; girdi değişince bekleyen yanıt da geçersizdir.
   const latest = useRef(0);
@@ -39,23 +49,37 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
   /** Son yanıttaki dozlar; değiştiyse onay eskimiştir. */
   const doses = useRef<string>(undefined);
 
+  /** Gösterilen yanıtın sorusu ve sorulduğu an; geçerlilik yanıtın gelişinden değil buradan sayılır. */
+  const asked = useRef<{ question: NowQuestion; at: number }>({ question: {}, at: 0 });
+
+  const show = (a: NowAdvice, question: NowQuestion, at: number, dose: boolean) => {
+    asked.current = { question, at };
+    setAdvice(a);
+    setCalculated(dose);
+    // Gizlenen yanıt saklanmaz ve gönderilmez. "Var" hesabı durdurduğu için kişi değiştirene kadar görünür kalır.
+    if (!((a.glucose?.mgDl ?? 0) > ASK_KETONES)) setKetones((k) => (k === 'present' ? k : undefined));
+  };
   const ask = (question: NowQuestion, dose: boolean) => {
     const turn = ++latest.current;
+    const at = Date.now();
+    // Hesabın yanıtı beklenirken durum yenilendi; geç gelecek rakam gösterilmez.
+    if (!dose && calculating.current) setGone(late());
     calculating.current = dose;
     setBusy(true);
     setError(undefined);
     setCalculated(false);
     askNow(question).then((a) => {
       if (turn !== latest.current) return;
-      setAdvice(a);
-      setCalculated(dose);
+      const tooLate = personal && dose && !!a.dose && Date.now() - at >= CHECK_EVERY;
+      show(a, question, at, dose && !tooLate);
+      if (tooLate) setGone(late());
       const next = JSON.stringify(a.activeDoses.map((d) => [d.at, d.units]));
       // Onay tek bir hesap içindir: hesaptan sonra doz verilmiş olabilir.
       if (dose || (doses.current !== undefined && doses.current !== next)) setComplete(false);
       doses.current = next;
     },
       (e: Error) => { if (turn === latest.current) { setAdvice(undefined); setComplete(false); setError(e.message); } })
-      .finally(() => { if (turn === latest.current) setBusy(false); });
+      .finally(() => { if (turn === latest.current) { calculating.current = false; setBusy(false); } });
   };
   const load = () => {
     ask({}, false);
@@ -74,14 +98,40 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
   useEffect(() => {
     if (!personal || !advice) return;
     const until = !calculated ? 60_000 : advice.dose ? Date.parse(advice.dose.validUntil) - Date.parse(advice.now) : 5 * 60_000;
+    const { question, at } = asked.current;
+    let checked = at;
+    let pending: number | undefined;
+    let ended = false;
+    const stop = () => { ended = true; clearInterval(timer); };
+    // Gösterilen rakam başkasının girdiği kayıtla veya yeni ölçümle eskiyebilir. Yeni rakam gösterilmez, yalnız eskisi kalkar.
+    const check = () => {
+      const sent = pending = Date.now();
+      askNow(question).then((a) => {
+        if (ended) return;
+        pending = undefined;
+        checked = sent;
+        if (a.dose && basisOf(a) === basisOf(advice)) return;
+        stop();
+        show(a, {}, sent, false);
+        setComplete(false);
+        setGone(tr('Şeker ölçümü veya günlükteki kayıtlar değişti, önceki rakam kaldırıldı. Yeniden hesaplayın.'));
+      }, (e: Error) => {
+        if (ended) return;
+        stop();
+        setAdvice(undefined);
+        setComplete(false);
+        setError(e.message);
+      });
+    };
     // Cihaz uyuyunca zamanlayıcı da durur; geçen süre saatten ölçülür ki uyanınca eski rakam kalmasın.
-    const shownAt = Date.now();
     const timer = setInterval(() => {
-      if (Date.now() - shownAt < until) return;
-      clearInterval(timer);
-      ask({}, false);
+      const now = Date.now();
+      if (now - at >= until || (pending !== undefined && now - pending >= CHECK_WAIT)) {
+        stop();
+        ask({}, false);
+      } else if (calculated && advice.dose && pending === undefined && now - checked >= CHECK_EVERY) check();
     }, 1000);
-    return () => clearInterval(timer);
+    return stop;
   }, [advice, calculated, personal]);
 
   useEffect(() => {
@@ -96,16 +146,19 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
     apply();
     setCalculated(false);
     setError(undefined);
-    if (busy && calculating.current) { latest.current++; setBusy(false); }
+    setGone(undefined);
+    if (busy && calculating.current) { latest.current++; calculating.current = false; setBusy(false); }
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const carbsG = carbs.trim() ? parseNumber(carbs) : undefined;
     if (Number.isNaN(carbsG)) return setError(tr('Karbonhidratı sayı olarak yazın, örneğin 45. Yemeyecekseniz boş bırakın.'));
-    ask({ carbsG, dosesComplete: complete, ketones }, true);
+    setGone(undefined);
+    ask({ carbsG, dosesComplete: complete, ketones: asksKetones ? ketones : undefined }, true);
   };
 
   const glucose = advice?.glucose;
+  const asksKetones = (glucose?.mgDl ?? 0) > ASK_KETONES || ketones === 'present';
   const low = advice?.level === 'LOW' || advice?.level === 'VERY_LOW';
   return (
     <dialog ref={ref} onClose={onClose} aria-labelledby="now-title" className="now-sheet">
@@ -134,6 +187,7 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
               <p className="meta">{tr('Etkisi süren insülin: {0}', advice.activeUnits === undefined ? tr('bilinmiyor, belirsiz kayıt var') : tr('{0} (günlükteki kayıtlara göre)', formatUnits(advice.activeUnits)))}</p>
             </section>
           )}
+          {gone && <p role="alert" className="banner">{gone}</p>}
           {error && <p role="alert" className="banner">{error} {!advice && <button onClick={load}>{tr('Yeniden dene')}</button>}</p>}
           {advice && !low && settings === null && (
             <section className="panel" aria-label={tr('Doz hesabı')}>
@@ -148,7 +202,7 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
                 <label>{tr('Şimdi yiyeceğim karbonhidrat (g)')}<input value={carbs} inputMode="decimal" autoComplete="off" aria-describedby="now-carbs" onChange={(e) => change(() => setCarbs(e.target.value))} /></label>
                 <p id="now-carbs" className="meta">{tr('Yemeyecekseniz boş bırakın; yalnız düzeltme hesaplanır.')}</p>
               </div>
-              {(glucose?.mgDl ?? 0) > 250 && (
+              {asksKetones && (
                 <div role="group" aria-label={tr('Keton')}>
                   <p className="group-title">{tr('Keton')}</p>
                   <div className="segments">

@@ -8,6 +8,7 @@ import { formatDateTime, formatDay, formatNumber, formatPercent } from './format
 import { HealthPanels } from './Health';
 import { Icon } from './Icon';
 import { useMay, useOwner } from './me';
+import { newest } from './newest';
 import { useAutoRefresh } from './useAutoRefresh';
 import { tr } from './i18n';
 
@@ -32,14 +33,18 @@ export function Care({ personal = false, onSignedOut = () => {} }: { personal?: 
 
   useEffect(() => {
     const abort = new AbortController();
-    load.current = () => fetchCare(abort.signal).then(
-      (next) => { if (!abort.signal.aborted) { setView(next); setFailed(false); setLoads((n) => n + 1); } },
-      (e) => {
-        if (abort.signal.aborted) return;
-        if (e instanceof SignedOut) signedOut.current();
-        else setFailed(true);
-      },
-    );
+    const start = newest();
+    load.current = () => {
+      const fresh = start();
+      return fetchCare(abort.signal).then(
+        (next) => { if (!abort.signal.aborted && fresh()) { setView(next); setFailed(false); setLoads((n) => n + 1); } },
+        (e) => {
+          if (abort.signal.aborted || !fresh()) return;
+          if (e instanceof SignedOut) signedOut.current();
+          else setFailed(true);
+        },
+      );
+    };
     load.current();
     return () => abort.abort();
   }, []);

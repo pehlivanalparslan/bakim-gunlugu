@@ -5,11 +5,11 @@ import Testing
 private let settings = DoseSettings(periods: [.init(from: "00:00", gramsPerUnit: 10, mgDlPerUnit: 50)], targetMgDl: 100, actionHours: 5,
                                     stepUnits: 0.5, maxUnits: 10, automatic: false)
 
-private func advice(_ level: String = "HIGH", mgDl: Int = 200, dose: Bool = false, active: String = "[]") throws -> NowAdvice {
+private func advice(_ level: String = "HIGH", mgDl: Int = 200, dose: Bool = false, active: String = "[]", basis: String = "a") throws -> NowAdvice {
     let result = #","dose":{"units":7,"mealUnits":6,"correctionUnits":2,"activeSubtracted":1,"steps":["Öğün"],"validUntil":"2026-12-23T14:07:00+03:00"}"#
     return try JSONDecoder().decode(NowAdvice.self, from: Data("""
     {"now":"2026-12-23T14:00:00+03:00","glucose":{"mgDl":\(mgDl),"at":"2026-12-23T13:57:00+03:00","source":"Sensör"},"level":"\(level)",
-     "title":"Başlık","action":"Yapılacak","activeDoses":\(active)\(dose ? result : ""),"noDose":\(dose ? "[]" : #"["Neden"]"#),"notes":[]}
+     "title":"Başlık","action":"Yapılacak","activeDoses":\(active)\(dose ? result : ""),"noDose":\(dose ? "[]" : #"["Neden"]"#),"notes":[],"basis":"\(basis)"}
     """.utf8))
 }
 
@@ -19,16 +19,20 @@ private actor Asked {
     var saved: DoseSettings?
     var level = "HIGH"
     var active = "[]"
+    var basis = "a"
+    var mgDl = 200
     var down = false
     init(saved: DoseSettings?) { self.saved = saved }
     func set(level: String) { self.level = level }
     func set(active: String) { self.active = active }
+    func set(basis: String) { self.basis = basis }
+    func set(mgDl: Int) { self.mgDl = mgDl }
     func set(down: Bool) { self.down = down }
     func save(_ next: DoseSettings) { saved = next }
     func answer(_ question: NowQuestion) throws -> NowAdvice {
         if down { throw DiaryError("Sunucuya ulaşılamadı.") }
         questions.append(question)
-        return try advice(level, dose: question.dosesComplete == true, active: active)
+        return try advice(level, mgDl: mgDl, dose: question.dosesComplete == true, active: active, basis: basis)
     }
 }
 
@@ -122,6 +126,85 @@ private struct Saved: DiaryStore {
         now.confirmedAt = .now - .seconds(301)
         now.dropOldConfirmation()
         #expect(!now.dosesComplete)
+    }
+
+    @Test func gecikenYanitinGecerliligiSorudanSayilir() async throws {
+        let asked = Asked(saved: settings), now = try model(asked)
+        let start = ContinuousClock.now
+        var passed = 0.0
+        now.clock = { start + .seconds(passed) }
+        now.refresh()
+        await now.task?.value
+        now.dosesComplete = true
+        now.calculate()
+        passed = 20
+        await now.task?.value
+        #expect(now.calculated && now.remaining == 400)
+        passed = 420
+        await now.watch()
+        await now.task?.value
+        #expect(!now.calculated)
+        now.dosesComplete = true
+        now.calculate()
+        passed = 460
+        await now.task?.value
+        #expect(!now.calculated && now.gone?.contains("geç geldiği") == true)
+    }
+
+    @Test func kayitlarDegisinceRakamKalkar() async throws {
+        let asked = Asked(saved: settings), now = try model(asked)
+        now.refresh()
+        await now.task?.value
+        func calculate() async {
+            now.dosesComplete = true
+            now.calculate()
+            await now.task?.value
+        }
+        await calculate()
+        #expect(await now.check())
+        #expect(now.calculated && now.gone == nil)
+        await asked.set(basis: "b")
+        #expect(await !now.check())
+        #expect(!now.calculated && now.gone?.contains("Yeniden hesaplayın") == true)
+        await calculate()
+        #expect(now.calculated && now.gone == nil)
+        await asked.set(mgDl: 190)
+        #expect(await !now.check())
+        #expect(!now.calculated)
+        await calculate()
+        // Denetlenemeyen rakam kalmaz.
+        await asked.set(down: true)
+        #expect(await !now.check())
+        #expect(now.advice == nil && !now.calculated && now.error == "Sunucuya ulaşılamadı.")
+    }
+
+    @Test func gizlenenKetonSecimiGonderilmez() async throws {
+        let asked = Asked(saved: settings), now = try model(asked)
+        func answered(_ mgDl: Int) async {
+            await asked.set(mgDl: mgDl)
+            now.refresh()
+            await now.task?.value
+        }
+        await answered(300)
+        now.ketones = "none"
+        await answered(240)
+        #expect(!now.asksKetones && now.ketones == nil)
+        await answered(300)
+        now.ketones = "present"
+        await answered(240)
+        // "Var" hesabı durdurur; kişi görüp değiştirebilmelidir.
+        #expect(now.asksKetones && now.ketones == "present")
+        now.calculate()
+        await now.task?.value
+        #expect(await asked.questions.last?.ketones == "present")
+    }
+
+    @Test func eskiYanitYenisininYerineGecmez() {
+        var order = Newest()
+        let old = order.start(), next = order.start()
+        #expect(order.accept(next) && !order.accept(old))
+        let slow = order.start(), last = order.start()
+        #expect(order.accept(slow) && order.accept(last))
     }
 
     @Test func bekleyenHesapGirdiDegisinceGosterilmez() async throws {

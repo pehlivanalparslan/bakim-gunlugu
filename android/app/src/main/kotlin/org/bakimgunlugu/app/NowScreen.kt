@@ -62,6 +62,12 @@ private val steps = listOf(0.05, 0.1, 0.5, 1.0)
 /** "Bütün dozlar günlükte" onayı bu kadar sonra düşer. */
 private const val CONFIRMED_FOR = 5 * 60_000L
 
+/** Gösterilen rakamın dayandığı kayıtlar bu aralıkla yeniden sorulur; bundan geç gelen yanıtın rakamı gösterilmez. */
+private const val CHECK_EVERY = 30_000L
+
+/** Bunun üstünde keton sorulur. */
+private const val ASK_KETONES = 250
+
 /** Telefon uyuyunca delay da durur; geçen süre ayrıca saatten ölçülür ki uyanınca eski değer kalmasın. */
 private suspend fun wait(millis: Long) {
     val since = SystemClock.elapsedRealtime()
@@ -89,13 +95,31 @@ internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
     var complete by remember { mutableStateOf(false) }
     var ketones by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    /** Rakamın neden kalktığı; yeni hesap veya değişiklikte silinir. */
+    var gone by remember { mutableStateOf<String?>(null) }
+    /** Gösterilen yanıtın sorusu ve sorulduğu an; geçerlilik yanıtın gelişinden değil buradan sayılır. */
+    var asked by remember { mutableStateOf(NowQuestion()) }
+    var askedAt by remember { mutableStateOf(0L) }
+    /** Her yanıtta artar; süre bununla yeniden başlar. */
+    var answers by remember { mutableStateOf(0) }
     var job by remember { mutableStateOf<Job?>(null) }
     var busy by remember { mutableStateOf(false) }
     var calculating by remember { mutableStateOf(false) }
 
+    fun show(answer: NowAdvice, question: NowQuestion, at: Long, dose: Boolean) {
+        advice = answer
+        calculated = dose
+        asked = question
+        askedAt = at
+        answers++
+        // Gizlenen yanıt saklanmaz ve gönderilmez. "Var" hesabı durdurduğu için kişi değiştirene kadar görünür kalır.
+        if ((answer.glucose?.mgDl ?: 0) <= ASK_KETONES && ketones != "present") ketones = null
+    }
     // Yalnız son sorunun yanıtı gösterilir.
     fun ask(question: NowQuestion, dose: Boolean) {
         job?.cancel()
+        // Hesabın yanıtı beklenirken durum yenilendi; geç gelecek rakam gösterilmez.
+        if (busy && calculating && !dose) gone = tr("Yanıt geç geldiği için doz rakamı gösterilmedi. Yeniden hesaplayın.")
         busy = true
         calculating = dose
         error = null
@@ -107,9 +131,11 @@ internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
                     settingsKnown = true
                 }
                 val before = advice?.activeDoses
+                val at = SystemClock.elapsedRealtime()
                 val answer = model.request { it.now(question) }
-                advice = answer
-                calculated = dose
+                val late = model.personal && dose && answer.dose != null && SystemClock.elapsedRealtime() - at >= CHECK_EVERY
+                show(answer, question, at, dose && !late)
+                if (late) gone = tr("Yanıt geç geldiği için doz rakamı gösterilmedi. Yeniden hesaplayın.")
                 // Onay tek bir hesap içindir: hesaptan sonra doz verilmiş olabilir. Günlükteki dozlar değiştiyse de eskimiştir.
                 if (dose || before != null && before != answer.activeDoses) complete = false
             } catch (e: DiaryException) {
@@ -124,6 +150,7 @@ internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
     fun changed() {
         calculated = false
         error = null
+        gone = null
         if (busy && calculating) {
             job?.cancel()
             busy = false
@@ -131,7 +158,7 @@ internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
     }
     LaunchedEffect(Unit) { ask(NowQuestion(), false) }
     // Ölçüm eskiyince rakam ekranda kalmaz. Örnek kipte saat ilerlemez.
-    LaunchedEffect(advice, calculated) {
+    LaunchedEffect(answers, calculated) {
         val shown = advice ?: return@LaunchedEffect
         if (!model.personal) return@LaunchedEffect
         val dose = shown.dose
@@ -140,7 +167,32 @@ internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
             dose == null -> 300_000L
             else -> Duration.between(instantOf(shown.now), instantOf(dose.validUntil)).toMillis().coerceAtLeast(1_000)
         }
-        wait(life)
+        fun left() = life - (SystemClock.elapsedRealtime() - askedAt)
+        // Gösterilen rakam başkasının girdiği kayıtla veya yeni ölçümle eskiyebilir. Yeni rakam gösterilmez, yalnız eskisi kalkar.
+        var remaining = left()
+        while (calculated && dose != null && remaining > CHECK_EVERY) {
+            wait(CHECK_EVERY)
+            remaining = minOf(remaining - CHECK_EVERY, left())
+            if (remaining <= 0) break
+            val at = SystemClock.elapsedRealtime()
+            val again = try {
+                model.request { it.now(asked) }
+            } catch (e: DiaryException) {
+                if (!calculated) return@LaunchedEffect
+                advice = null
+                calculated = false
+                complete = false
+                error = e.message
+                return@LaunchedEffect
+            }
+            if (!calculated) return@LaunchedEffect
+            if (again.dose != null && again.sameBasis(shown)) continue
+            show(again, NowQuestion(), at, false)
+            complete = false
+            gone = tr("Şeker ölçümü veya günlükteki kayıtlar değişti, önceki rakam kaldırıldı. Yeniden hesaplayın.")
+            return@LaunchedEffect
+        }
+        wait(remaining)
         ask(NowQuestion(), false)
     }
     LaunchedEffect(complete) {
@@ -168,15 +220,19 @@ internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
     }
     BackHandler(onBack = model::closeAdvice)
     val current = advice
+    val asksKetones = (current?.glucose?.mgDl ?: 0) > ASK_KETONES || ketones == "present"
     val ready = current != null && !current.low && settings != null
     FormPage(modifier, tr("Şimdi ne yapmalı?"), true, model::closeAdvice, actions = {
-        Problem(error)
+        Problem(error ?: gone)
         when {
             current == null && !busy -> MainButton(tr("Yeniden dene")) { ask(NowQuestion(), false) }
             ready -> MainButton(if (busy) tr("Hesaplanıyor…") else tr("Hesapla"), !busy) {
                 val amount = parseNumber(carbs)
                 if (carbs.isNotBlank() && amount == null) error = tr("Karbonhidratı sayı olarak yazın, örneğin 45. Yemeyecekseniz boş bırakın.")
-                else ask(NowQuestion(amount, complete, ketones), true)
+                else {
+                    gone = null
+                    ask(NowQuestion(amount, complete, ketones.takeIf { asksKetones }), true)
+                }
             }
         }
     }) {
@@ -206,7 +262,7 @@ internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
             carbs = it
             changed()
         }
-        if ((current.glucose?.mgDl ?: 0) > 250) Labelled(tr("Keton")) {
+        if (asksKetones) Labelled(tr("Keton")) {
             Choice(ketoneOptions, ketoneOptions.firstOrNull { it.first == ketones }, { it!!.second }) {
                 ketones = it!!.first
                 changed()

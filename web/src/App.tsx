@@ -16,6 +16,7 @@ import { Settings, SettingsButton } from './Settings';
 import { Sharing } from './Sharing';
 import { SignIn } from './SignIn';
 import { Tasks } from './Tasks';
+import { newest } from './newest';
 import { useAutoRefresh } from './useAutoRefresh';
 import { language, onLanguageChange, tr } from './i18n';
 import type { Addable, Command, SpokenEntry } from './voice';
@@ -162,14 +163,18 @@ export function Diary({ tab = 'diary', personal = false, onSignedOut = () => {},
 
   useEffect(() => {
     const abort = new AbortController();
-    load.current = () => fetchDay(requested, abort.signal).then(
-      (view) => { if (!abort.signal.aborted) setResult({ requested, view }); },
-      (e) => {
-        if (abort.signal.aborted) return;
-        if (e instanceof SignedOut) signedOut.current();
-        else setResult({ requested, error: true });
-      },
-    );
+    const start = newest();
+    load.current = () => {
+      const fresh = start();
+      return fetchDay(requested, abort.signal).then(
+        (view) => { if (!abort.signal.aborted && fresh()) setResult({ requested, view }); },
+        (e) => {
+          if (abort.signal.aborted || !fresh()) return;
+          if (e instanceof SignedOut) signedOut.current();
+          else setResult({ requested, error: true });
+        },
+      );
+    };
     setResult(undefined);
     load.current();
     return () => abort.abort();

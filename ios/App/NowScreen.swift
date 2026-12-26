@@ -37,11 +37,8 @@ struct NowScreen: View {
         .task { model.refresh() }
         .task(id: LifeKey(answers: model.answers, calculated: model.calculated, active: scenePhase == .active)) {
             // Kalan süre telefon uyurken de azalır; uygulama öne gelince süresi geçmiş rakam hemen kalkar.
-            guard scenePhase == .active, let remaining = model.remaining else { return }
-            if remaining > 0 {
-                do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
-            }
-            model.refresh()
+            guard scenePhase == .active else { return }
+            await model.watch()
         }
         .task(id: LifeKey(answers: 0, calculated: model.dosesComplete, active: scenePhase == .active)) {
             guard scenePhase == .active, let left = model.confirmationLeft else { return }
@@ -81,7 +78,7 @@ struct NowScreen: View {
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if model.canCalculate {
-                SubmitBar(title: model.busy ? tr("Hesaplanıyor…") : tr("Hesapla"), message: model.error, enabled: !model.busy) {
+                SubmitBar(title: model.busy ? tr("Hesaplanıyor…") : tr("Hesapla"), message: model.error ?? model.gone, enabled: !model.busy) {
                     focus = nil
                     model.calculate()
                 }

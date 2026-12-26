@@ -209,6 +209,9 @@ Kişi karbonhidrat oranını, düzeltme faktörünü, hedefini, insülin etki s�
   düşüyorsa veya yarım saatte 70'in altına inecekse; keton varsa (Bakım bölümünde son 24 saatin son ölçümü 0,6 mmol/L veya üstündeyse ya da kusma işaretliyse de); son saatlerde miktarı bilinmeyen, teyit bekleyen veya olası kopya doz varsa; kişi bütün
   dozların günlükte olduğunu onaylamadıysa; insülini kendisi ayarlayan bir sistem çalışıyorsa; sonuç en yüksek dozu aşıyorsa.
 - "Bütün dozlar günlükte" onayı tek bir hesap içindir: hesap yapılınca, 5 dakika geçince, günlükteki etkisi süren dozlar değişince veya ekran yeniden açılınca kalkar.
+- Rakamın geçerliliği yanıtın gelişinden değil sorulduğu andan sayılır; 30 saniyeden geç gelen yanıtın rakamı gösterilmez. Kişisel günlükte ekran, dayandığı
+  ölçüm ve kayıtları 30 saniyede bir yeniden sorar: değiştiyse veya denetlenemiyorsa rakam kalkar, yerine yenisi kendiliğinden gösterilmez.
+- Keton sorusu 250 mg/dL üstünde görünür. Şeker inip soru gizlenince yanıt unutulur; "Var" ise kişi değiştirene kadar görünür kalır ve hesabı durdurur.
 - Hesap kaydedilmez ve hiçbir cihaza gönderilmez. Ayarlar günlükteki kayıtlar gibi şifreli saklanır.
 - Düşük şeker önerisi ADA 2026 (15 g, 15 dakika sonra yeniden ölçüm; otomatik sistemlerde 5–10 g) ve Sağlık Bakanlığı okul rehberine dayanır.
 - Hesap klinik olarak doğrulanmamıştır.

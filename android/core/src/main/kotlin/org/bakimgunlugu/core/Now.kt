@@ -64,7 +64,13 @@ data class NowAdvice(
     val now: String, val glucose: Current? = null, val level: String, val title: String, val action: String,
     val activeUnits: Double? = null, val dose: Dose? = null, val noDose: List<String>, val notes: List<String>,
     val activeDoses: List<ActiveDose> = emptyList(),
+    /** Hesabın dayandığı ölçüm, doz, öğün ve ayarların özeti. */
+    val basis: String? = null,
 ) {
+    /** Kayıtlar ve ölçüm aynıysa doğrudur; etkisi süren insülinin zamanla azalması değişiklik sayılmaz. */
+    fun sameBasis(other: NowAdvice) =
+        basis == other.basis && activeDoses == other.activeDoses && glucose?.at == other.glucose?.at && glucose?.mgDl == other.glucose?.mgDl
+
     @Serializable
     data class ActiveDose(val at: String, val units: Double)
 
