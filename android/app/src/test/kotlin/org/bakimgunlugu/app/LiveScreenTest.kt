@@ -192,7 +192,7 @@ class LiveScreenTest {
         shows("Bu bağlantı gerçek bir hesapla henüz denenmedi")
         type("Eversense NOW e-postası", "ornek@example.com")
         type("Eversense NOW şifresi", "dogru")
-        click("Türkiye ve ABD dışı")
+        click("Türkiye ve diğer ülkeler")
         hides("Japonya")
         compose.onNodeWithText("ABD").performClick()
         capture("canli-eversense-giris.png")
