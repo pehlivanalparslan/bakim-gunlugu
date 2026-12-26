@@ -183,8 +183,11 @@ Kişi karbonhidrat oranını, düzeltme faktörünü, hedefini, insülin etki s�
 
 - Hesap (`NowAdvice.java`): karbonhidrat ÷ oran + (şeker − hedef) ÷ düzeltme faktörü − etkisi süren insülin; adıma aşağı yuvarlanır ve adımları gösterilir.
   Aralıktaki şekere yalnız düzeltme için insülin hesaplanmaz; şeker düşerken düzeltme eklenmez.
-- Etkisi süren insülin, Loop'un üstel eğrisiyle (en etkili an 75. dakika) hesaplanır. Önce düzeltmeden düşülür; son 3 saatte öğün kaydı yoksa
-  veya şeker düşüyorsa yeni öğünden de düşülür.
+- Etkisi süren insülin, Loop'un üstel eğrisiyle (en etkili an 75. dakika) hesaplanır. Önce düzeltmeden, kalanı yeni öğünden
+  düşülür. Yalnız son 3 saatteki öğünlere ait sayılan pay yeni öğünden düşülmez: öğünden 30 dakika önce ile 1 saat sonra arasında verilen boluslardan,
+  en çok o öğünün karbonhidratının gerektirdiği insülinin kalan etkisi kadar. Karbonhidratı yazılmamış öğüne pay ayrılmaz; şeker düşüyorsa veya hedefin
+  altındaysa hepsi düşülür. Bu payın sınırları uygulamanın kendi seçimidir.
+- Şekerin yönü son 20 dakikadan bulunur; son 10 dakikada daha hızlı düşüyorsa o geçerlidir.
 - **Rakam verilmez, nedeni yazılır:** ayarlar eksikse; son ölçüm 10 dakikadan eskiyse; şeker düşükse, son 15 dakikada düşük ölçüldüyse, hızlı
   düşüyorsa veya yarım saatte 70'in altına inecekse; keton varsa (Bakım bölümünde son 24 saatin son ölçümü 0,6 mmol/L veya üstündeyse ya da kusma işaretliyse de); son saatlerde miktarı bilinmeyen, teyit bekleyen veya olası kopya doz varsa; kişi bütün
   dozların günlükte olduğunu onaylamadıysa; insülini kendisi ayarlayan bir sistem çalışıyorsa; sonuç en yüksek dozu aşıyorsa.
