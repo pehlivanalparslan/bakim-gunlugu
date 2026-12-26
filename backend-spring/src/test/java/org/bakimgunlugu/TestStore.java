@@ -30,6 +30,6 @@ record TestStore(JdbcClient db, Seal seal, JsonMapper json, TransactionTemplate 
     }
 
     Diary diary(String oldFile) throws Exception {
-        return new Diary(json, entries(), pumpEvents(), new Settings(db, seal, json), new SharedState(db, transaction), new Mode(false, false), oldFile);
+        return new Diary(json, entries(), pumpEvents(), new ImportedRecords(db, seal, json), new Settings(db, seal, json), new SharedState(db, transaction), new Mode(false, false), oldFile);
     }
 }

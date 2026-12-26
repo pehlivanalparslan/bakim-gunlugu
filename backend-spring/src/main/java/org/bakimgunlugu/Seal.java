@@ -29,7 +29,7 @@ class Seal {
     Seal(JdbcClient db, KeySource source) throws IOException {
         var empty = db.sql("SELECT (SELECT COUNT(*) FROM sealed_entry) + (SELECT COUNT(*) FROM sealed_glucose_day) + (SELECT COUNT(*) FROM sealed_setting) "
                 + "+ (SELECT COUNT(*) FROM sealed_care) + (SELECT COUNT(*) FROM sealed_insulin_day) + (SELECT COUNT(*) FROM sealed_health) "
-                + "+ (SELECT COUNT(*) FROM sealed_document)")
+                + "+ (SELECT COUNT(*) FROM sealed_document) + (SELECT COUNT(*) FROM sealed_import_day)")
                 .query(Integer.class).single() == 0;
         var text = source.read().orElse(null);
         if (text == null) {

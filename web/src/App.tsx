@@ -9,6 +9,7 @@ import { GlucoseChart } from './GlucoseChart';
 import { Icon, type IconName } from './Icon';
 import { may, MeContext, useMay, type Me } from './me';
 import { News } from './News';
+import { NightScreen } from './NightScreen';
 import { NowDialog } from './Now';
 import { ReportView } from './Report';
 import { Settings, SettingsButton } from './Settings';
@@ -42,6 +43,7 @@ export function App() {
   }, [attempt]);
 
   if (session && session !== 'error' && session.signedIn) return <MeContext value={session.me}><Sections personal={session.personal} me={session.me} communityUrl={session.communityUrl} onSignedOut={check} /></MeContext>;
+  if (session && session !== 'error' && session.screen) return <NightScreen onLeft={check} />;
   return (
     <main className="signin">
       <div className="tools"><SettingsButton /></div>

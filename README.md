@@ -157,6 +157,22 @@ dağılım, önceki dönemle karşılaştırma ve öneriler. Hedef aralık deği
   verdiği için uygulama günde en az iki kez açılmalıdır; Nightscout'tan son 90 gün bir kez alınır.
 - Örnek kipte yaklaşık altı aylık sentetik geçmiş vardır.
 
+### Dosyadan aktarma
+
+Web'de "Rapor" sekmesinin altındaki "Dosyadan aktarma", Dexcom Clarity, LibreView ve Medtronic CareLink'ten indirilen CSV dosyasını günlüğe ekler
+(`FileImport.java`). Yalnız kişisel günlükte çalışır. Önce ne ekleneceği gösterilir; dosyanın kendisi saklanmaz. Aktarılanlar telefonlarda da görünür.
+
+- **Alınanlar:** sensör ve parmak ucu ölçümleri, karbonhidrat, hızlı ve uzun etkili dozlar. "Low" ve "High" yazan ölçümler 40 altı ve 400 üstü
+  olarak alınır. Alınmayan satırlar nedenleriyle sayılır. Miktarı yazmayan doz sıfır sayılmaz, "miktarı bilinmiyor" görünür.
+- **İki kez sayılmaz:** canlı ölçümün 2,5 dakika yakınındaki dosya ölçümü kullanılmaz. 15 dakika içinde günlükte aynı miktarda doz, aynı parmak ucu değeri
+  veya bir öğün varsa dosyadaki eklenmez; günlükteki bir kayıt dosyadan yalnız birini karşılar. Farklı miktarda ama 2 dakika yakındaki doz
+  "olası kopya" olur. Aynı dosya yeniden seçilebilir.
+- **Bazal alınmaz:** CareLink yalnız bazal hızını ve günlük otomatik insülin toplamını yazar; o günlerin toplamında bazal boşluğu bildirilir.
+- **Tarihler:** saatler Türkiye saati sayılır. "03-04-2026" gibi yazımda sıra dosyadan anlaşılamıyorsa sorulur.
+- **Silmek:** bir kaynağın dosyadan gelen bütün kayıtları tek düğmeyle silinir; elle girilenler ve canlı ölçümler kalır.
+- **Sınır:** Biçimler yayımlanmış açıklamalara göre yazıldı ve uydurma dosyalarla sınandı; gerçek bir hesabın dosyasıyla denenmedi.
+  CareLink dosyası İngilizce indirilmelidir.
+
 ### Öğün sonuçları
 
 "Rapor" sekmesindeki "Öğünler", her öğünden sonra şekerin ne kadar yükseldiğini ve bolusun yemekten kaç dakika önce yapıldığını gösterir
@@ -363,6 +379,20 @@ bileşeninde görünür. Sistemin garanti etmediği noktalar:
 
 Bu bildirim sessizdir. Wear OS saat uygulaması yoktur; süregelen bildirimler saate aktarılmaz.
 
+### Gece ve televizyon ekranı
+
+Siyah zeminde uzaktan okunan değer, yönü, ölçüm saati ve son 3 saat. Ölçüm 15 dakikadan eskiyse "Güncel değil" yazar ve ok kalkar.
+**Alarm vermez.** Değer renkle yorumlanmaz.
+
+- **Android'de:** "Canlı" sekmesindeki "Gece ekranı". Açık kaldığı sürece telefon uyumaz; "Loş" parlaklığı en aza indirir. Şarja takılı kullanın.
+- **Televizyonda veya başka bir tarayıcıda:** kişisel günlük ister. Günlük sahibi web'de Paylaşım sekmesinden "Televizyon bağla" ile 10 dakika geçerli bir kod alır;
+  televizyonda günlüğün adresi açılıp "Ekran kodum var" seçilir. "Bu cihazda aç" aynı ekranı o tarayıcıda açar ve günlük oturumunu kapatır.
+- **Yetkisi:** Ekran yalnız şekeri okur; insülin, öğün, ad ve başka kayıtlar için yetkisi yoktur. Listeden kaldırılınca en geç yarım dakika içinde değer ekrandan kalkar
+  (sunucuya ulaşamıyorsa son değer yaşıyla kalır). Bağlantı 180 gün sonra kendiliğinden biter.
+- **Ölçümler nereden gelir:** Telefonda "Verileri kişisel günlüğe kaydet" açık olmalıdır; telefon günlüğe yazmazsa ekran eskir ve bunu söyler.
+- **Evdeki bilgisayarla:** `cd web && npm run build`, sonra sunucuyu `kisisel,telefon` profiliyle başlatın; televizyonda `https://<bilgisayarın adresi>:8443` açılır.
+  Sertifikayı sunucu kendisi ürettiği için tarayıcı uyarır. Uyarıyı geçirmeyen televizyonda bu yol çalışmaz; [buluttaki](deploy/README.md) sunucuda uyarı çıkmaz.
+
 ### Şeker uyarıları (Android)
 
 "Canlı" sekmesindeki kartla açılır; aynı arka plan hizmetini kullanır. **Sensörün kendi alarmının yerine geçmez:** telefon
@@ -497,8 +527,8 @@ GitHub Actions'ta (şu an kapalı) `iOS` işinde çalışır.
 
 | Parça | Denenen | Denenmeyen |
 |---|---|---|
-| Spring | Sözleşme testleri; PostgreSQL'i paylaşan iki sunucu kopyası (`CloudTest`, Docker ister); fotoğraf servisi isteği sahte sunucuyla; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; kişiye göre izinler ve erişimin kesilmesi; görevi aynı anda üstlenme, yinelenen istek, iptal ve kısmi doz; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; öğün sonuçları ve hatırlatma zamanları; uyku raporu, randevu özeti, seyahat listesi ve yere göre stok; özel notların başkasına açılmaması; doz hesabı ve rakam verilmeyen durumlar; belge yükleme, süre uyarıları ve sağlık verisi aktarma; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme; haber kaynakları sahte yanıtlarla | Gerçek haber kaynakları (haber siteleri, GDELT, YouTube), gerçek fotoğraf servisi ve tahminin isabeti, gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
+| Spring | Sözleşme testleri; PostgreSQL'i paylaşan iki sunucu kopyası (`CloudTest`, Docker ister); fotoğraf servisi isteği sahte sunucuyla; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; kişiye göre izinler ve erişimin kesilmesi; görevi aynı anda üstlenme, yinelenen istek, iptal ve kısmi doz; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; öğün sonuçları ve hatırlatma zamanları; uyku raporu, randevu özeti, seyahat listesi ve yere göre stok; özel notların başkasına açılmaması; televizyon ekranının eşlenmesi, yetkisi ve kaldırılması; doz hesabı ve rakam verilmeyen durumlar; belge yükleme, süre uyarıları ve sağlık verisi aktarma; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme; haber kaynakları sahte yanıtlarla | Gerçek haber kaynakları (haber siteleri, GDELT, YouTube), gerçek fotoğraf servisi ve tahminin isabeti, gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
 | Topluluk | HTTP üzerinden sunucu testleri (yaş ayrımı, süzgeç, engelleme, bildirme ve itiraz, sohbet nöbeti, hesap silme, toplantı izinleri); Chromium'da dört kişiyle uçtan uca, gerçek LiveKit sunucusuyla sesin karşıya ulaşması | Gerçek kişiler, yük, kalıcı veritabanı, birden çok kopya, internet üzerinden toplantı, telefon tarayıcısı, Safari, Firefox, ekran okuyucu, e-Devlet yaş doğrulaması |
-| Web | Birim testleri; açık, koyu ve yüksek karşıtlık renklerinde otomatik erişilebilirlik denetimi (axe); Chromium'da arka uçla uçtan uca, üç ayrı kişiyle paylaşım ve bakım devri; haberler | Safari, Firefox, ekran okuyucu, gerçek mikrofonla sesli komut |
-| Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker, kişisel günlük, izinler, paylaşım ve bakım devri sahte kaynakla; belge formu ve paylaşılan belge); arka planda yenileme, bildirim, düşük şeker uyarıları ve bileşen sahte kaynakla; bakım hatırlatmaları; haberler ve hesaplar; internetsiz kart ve uyarı denemesi; günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, kamera ve galeri, gerçek Health Connect verisi, PDF görüntüleme, uyuyan telefonda yenileme, uyarı ve hatırlatma, uyarı sesinin sessizde duyulması, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack, gerçek mikrofonla sesli komut |
+| Web | Birim testleri; açık, koyu ve yüksek karşıtlık renklerinde otomatik erişilebilirlik denetimi (axe); Chromium'da arka uçla uçtan uca, üç ayrı kişiyle paylaşım ve bakım devri; haberler; televizyon ekranının HTTPS kapısından eşlenmesi ve kaldırılması | Gerçek televizyon ve ekranın uyumaması, Safari, Firefox, ekran okuyucu, gerçek mikrofonla sesli komut |
+| Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker, kişisel günlük, izinler, paylaşım ve bakım devri sahte kaynakla; belge formu ve paylaşılan belge); arka planda yenileme, bildirim, düşük şeker uyarıları ve bileşen sahte kaynakla; bakım hatırlatmaları; haberler ve hesaplar; internetsiz kart ve uyarı denemesi; gece ekranı; günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, kamera ve galeri, gerçek Health Connect verisi, PDF görüntüleme, uyuyan telefonda yenileme, uyarı ve hatırlatma, uyarı sesinin sessizde duyulması, gece ekranında parlaklık ve uyumama, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, TalkBack, gerçek mikrofonla sesli komut |
 | iOS | `BakimCore` testleri (karbonhidrat tahmini hesabı dahil); GitHub Actions üzerinde iPhone simülatöründe 33 arayüz testi (dil seçimi; sesli komut ve erişilebilirlik ayarları; haberler ve hesaplar; bakım devri, kişi davet etme ve kısıtlı kişinin ekranı; gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme, verileri günlüğe aktarma, doz hesabı ve yanlış güvenlik kodu; rapor ve öğün sonuçları; hatırlatmaların kurulması ve kalkması; internetsiz kartın girişsiz açılması, uyarı denemesinin başlatılması, seyahat, not, uyku ve randevu özeti; bakım bölümü, belge ve ölçü formları, egzersiz öncesi kontrol; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm; listeden ve örnek fotoğraftan karbonhidrat tahmini); arka planda uyanınca kilit ekranındaki canlı etkinliğin uygulama açılmadan güncellenmesi; bütün göstergelerin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, sensörün Bluetooth ile uyandırması, bileşenlerin yenilenme sıklığı, 8 saat sonrası, kamera ve belge tarayıcı, gerçek Apple Sağlık verisi, paylaşılan belge, ücretsiz hesapla HealthKit imzası, sunucudan gelen gerçek bildirim, hatırlatmanın zamanında görünmesi, Apple Watch, gerçek cihaz, yerel ağ izni, VoiceOver, gerçek mikrofonla sesli komut, grafiğe dokunma |

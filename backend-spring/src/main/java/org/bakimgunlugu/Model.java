@@ -37,6 +37,13 @@ public final class Model {
                     separateConfirmable, separateFrom, editable);
         }
 
+        Event named(String newName) {
+            return new Event(type, id, sourceEventId, source, effectiveAt, receivedAt, verification, unit, value,
+                    newName, consumedCarbsG, delivery, status, requestedUnits, deliveredUnits, countedUnits,
+                    rateUnitsPerHour, endsAt, pumpEvent, mergedFrom, carriedOver, splitEstimate, possibleDuplicateOf,
+                    separateConfirmable, separateFrom, editable);
+        }
+
         Event withStatus(String newStatus) {
             return new Event(type, id, sourceEventId, source, effectiveAt, receivedAt, verification, unit, value,
                     name, consumedCarbsG, delivery, newStatus, requestedUnits, deliveredUnits, countedUnits,

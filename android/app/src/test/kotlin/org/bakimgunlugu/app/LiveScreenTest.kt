@@ -270,6 +270,34 @@ class LiveScreenTest {
         assertNull(live.error)
     }
 
+    @Test fun `gece ekranı değeri ve son saatleri gösterir, eskiyince söyler`() {
+        store.save(SavedSource(dexcom))
+        start()
+        click("Gece ekranı")
+        shows("123")
+        shows("mg/dL, yükseliyor")
+        shows("Bu ekran alarm vermez")
+        hides("Ayarlar")
+        capture("gece.png")
+        click("Loş")
+        reply = { history(150, minutesAgo = 20) }
+        compose.mainClock.advanceTimeBy(600_000)
+        shows("Güncel değil")
+        hides("yükseliyor")
+        capture("gece-eski.png")
+        click("Kapat")
+        shows("Ayarlar")
+    }
+
+    @Test @Config(sdk = [36], qualifiers = "w800dp-h360dp-land-xhdpi", fontScale = 2.0f)
+    fun `gece ekranı yatayda ve büyük yazıda`() {
+        store.save(SavedSource(dexcom))
+        start()
+        click("Gece ekranı")
+        shows("123")
+        capture("gece-yatay.png")
+    }
+
     @Test fun `eski ölçüm işaretlenir ve yönü gösterilmez`() {
         store.save(SavedSource(dexcom))
         reply = { history(150, minutesAgo = 20) }
