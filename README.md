@@ -381,6 +381,12 @@ cd ios && xcodegen generate && open BakimGunlugu.xcodeproj
 
 Simülatör `localhost:8080` adresini kullanır.
 
+Apple Watch uygulamasını da derlemek için Xcode'un watchOS desteği (Settings > Components) gerekir:
+
+```bash
+cd ios && xcodegen generate --spec project-watch.yml && open BakimGunlugu.xcodeproj
+```
+
 ## Canlı şeker
 
 "Canlı" sekmesinde kullanıcı verinin geleceği kaynağı seçer. Telefon kaynağa doğrudan bağlanır; giriş
@@ -478,7 +484,7 @@ kapanırsa, internet kesilirse veya uygulama durdurulursa uyarı gelmez. iPhone'
 - Uygulama açıkken "Canlı" sekmesinde (web'de günün başında) 30 saniyede bir okunur.
 - Uygulama kapalıyken yalnız kişi açarsa ve günlüğün şifresi telefonda saklıysa, yeni ölçüm için uyanınca okunur; bu yüzden gecikir. iPhone günlüğün şifresini
   kilitliyken okutmaz: telefon yeniden başladıysa uygulama bir kez açılana kadar haber gelmez. Anında haber, ücretli Apple üyeliği ister.
-- Düşük şeker bildirimine "Ben ilgileniyorum" düğmesi eklenir. Haber gönderilemezse bu da bildirilir.
+- Düşük şeker bildirimine "Ben ilgileniyorum" düğmesi eklenir. Haber gönderilemezse bu da bildirilir. Bildirimdeki düğme denenmedi.
 
 ### Siri, simge ve Apple Sağlık (iPhone)
 
@@ -488,6 +494,17 @@ kapanırsa, internet kesilirse veya uygulama durdurulursa uyarı gelmez. iPhone'
   iOS 26'dan itibaren CarPlay'de küçük düzen kullanılır.
 - **Apple Sağlık'a şeker yazma:** kapalı gelir, yalnız açıldıktan sonraki ölçümler yazılır. Kayıt telefonun sahibine ait sayılır; başkasını izleyen telefonda açılmamalıdır.
   Kaynak değişince kendiliğinden kapanır. Uygulama Sağlık'taki şekeri okumaz.
+
+### Apple Watch uygulaması
+
+[`project-watch.yml`](#ios) ile derlenince saate de kurulur. Son değeri, yönünü ve üç saatlik grafiği gösterir; saat yüzüne "Canlı şeker" bileşeni eklenir. watchOS 10 ister.
+
+- iPhone'daki "Uygulama dışında göster" ekranından açılır, kapalı gelir. Kaynağın girişi saatin anahtar zincirine kopyalanır, kapatınca saat bağlandığında silinir.
+- Saat kaynağı kendi internetiyle okur; telefon yanında olmasa da çalışır. Saatte giriş yapılmaz.
+- Uygulama açıkken her ölçümde yenilenir. Saat yüzündeki değeri iOS ve watchOS sınırlar: telefon saati günde en çok 50 kez uyandırabilir, bu yüzden 30 dakikada bir ve
+  değer belirgin değişince uyandırır (`WatchSetup.swift`). Ölçüm saati her zaman yazar, 15 dakikadan eski değer gösterilmez.
+- Kendi alarmı yoktur; telefonun uyarısı saate bildirim olarak gelir.
+- **Denenmedi:** Uygulama ve saat yüzü bileşeni yalnız derlendi, hiç çalıştırılmadı. Girişin telefondan saate geçmesi ve ücretsiz Apple hesabıyla kurulum da denenmedi.
 
 ### iPhone'da uygulama kapalıyken
 
@@ -520,6 +537,17 @@ ile ya da uzaktan güncelleme açıksa sunucudan başlar; canlı etkinlik yalnı
    her yerde güncellenir. Bilgisayar kapanırsa güncelleme durur.
 
 `.p8` dosyasını depoya koymayın.
+
+#### Uyarıları sunucudan göndermek
+
+Şeker uyarısı ve "Kim ilgileniyor?" haberi, telefonun uyanmasını beklemeden sunucudan da gelebilir (`/api/v1/phone-alerts`). Kapalı gelir. Yukarıdaki adımlardan sonra
+`ios/project.yml` içinde `BakimRemoteAlerts` değerini `true` yapın; "Uygulama dışında göster" ekranında yeni bir seçenek çıkar.
+
+- Sunucu, "Uzaktan güncelle" için okuduğu ölçüme telefondaki profil ve sınırları uygular. Kurallar iki yerdedir; `contract/alert-cases.json` ikisini aynı örneklerle sınar.
+- Telefon aynı uyarıyı kendisi de bulduysa ikinci kez çalmaz. Bildirimin içinde şeker değeri vardır ve Apple'ın hizmetinden geçer.
+- **Sessizde çalan çok düşük uyarısı** Apple'ın ayrıca onayladığı "Critical Alerts" iznini ister. Onaydan sonra `critical-alerts` satırı ve `BakimCriticalAlerts`,
+  sunucuda `push.critical=true` açılır.
+- Gerçek Apple hizmetiyle denenmedi.
 
 | Kaynak | Bağlantı |
 |---|---|
@@ -624,4 +652,4 @@ GitHub Actions'ta (şu an kapalı) `iOS` işinde çalışır.
 | Topluluk | HTTP üzerinden sunucu testleri (yaş ayrımı, süzgeç, engelleme, bildirme ve itiraz, sohbet nöbeti, hesap silme, rıza, kurtarma kodu, toplantı izinleri), SQLite ve PostgreSQL ile; Chromium'da dört kişiyle uçtan uca, gerçek LiveKit sunucusuyla sesin karşıya ulaşması; kalıcı kipte yeniden başlatma ve iki kopyada ortak oturum | Gerçek kişiler, yük, internet üzerinden toplantı, telefon tarayıcısı, Safari, Firefox, ekran okuyucu, e-Devlet yaş doğrulaması |
 | Web | Birim testleri; açık, koyu ve yüksek karşıtlık renklerinde otomatik erişilebilirlik denetimi (axe); Chromium'da arka uçla uçtan uca, üç ayrı kişiyle paylaşım ve bakım devri; haberler; televizyon ekranının HTTPS kapısından eşlenmesi ve kaldırılması | Gerçek televizyon ve ekranın uyumaması, gerçek besin etiketi fotoğrafı, Safari, Firefox, ekran okuyucu, gerçek mikrofonla sesli komut |
 | Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker, kişisel günlük, izinler, paylaşım ve bakım devri sahte kaynakla; belge formu ve paylaşılan belge); arka planda yenileme, bildirim, düşük şeker uyarıları ve bileşen sahte kaynakla; bakım hatırlatmaları; haberler ve hesaplar; internetsiz kart ve uyarı denemesi; gece ekranı; Loop durum kartı (sahte kayıtlarla); günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, kamera ve galeri, gerçek besin etiketi, gerçek Health Connect verisi, PDF görüntüleme, uyuyan telefonda yenileme, uyarı, profilin saatinde değişmesi ve hatırlatma, uyarı sesinin sessizde duyulması, gece ekranında parlaklık ve uyumama, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre, Eversense, Medtrum, twiist, Tandem ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek durum kayıtları, TalkBack, gerçek mikrofonla sesli komut |
-| iOS | `BakimCore` testleri (karbonhidrat tahmini hesabı ve besin etiketi kuralları dahil); GitHub Actions üzerinde iPhone simülatöründe 36 arayüz testi (dil seçimi; düşük şeker bildirimi; sesli komut ve erişilebilirlik ayarları; haberler ve hesaplar; bakım devri, kişi davet etme ve kısıtlı kişinin ekranı; gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme, verileri günlüğe aktarma, doz hesabı ve yanlış güvenlik kodu; rapor ve öğün sonuçları; hatırlatmaların kurulması ve kalkması; internetsiz kartın girişsiz açılması, uyarı denemesinin başlatılması, seyahat, not, uyku ve randevu özeti; bakım bölümü, belge ve ölçü formları, egzersiz öncesi kontrol; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm; listeden ve örnek fotoğraftan karbonhidrat tahmini, etiketten besin ekleme); arka planda uyanınca kilit ekranındaki canlı etkinliğin uygulama açılmadan güncellenmesi; bütün göstergelerin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre, Eversense, Medtrum, twiist, Tandem ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, sensörün Bluetooth ile uyandırması, bileşenlerin yenilenme sıklığı, 8 saat sonrası, kamera, belge tarayıcı ve gerçek etiketin okunması, gerçek Apple Sağlık verisi, paylaşılan belge, ücretsiz hesapla HealthKit imzası, sunucudan gelen gerçek bildirim, hatırlatmanın zamanında görünmesi, Apple Watch, gerçek cihaz, yerel ağ izni, VoiceOver, gerçek mikrofonla sesli komut, grafiğe dokunma |
+| iOS | `BakimCore` testleri (karbonhidrat tahmini hesabı ve besin etiketi kuralları dahil); GitHub Actions üzerinde iPhone simülatöründe 36 arayüz testi (dil seçimi; düşük şeker bildirimi; sesli komut ve erişilebilirlik ayarları; haberler ve hesaplar; bakım devri, kişi davet etme ve kısıtlı kişinin ekranı; gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme, verileri günlüğe aktarma, doz hesabı ve yanlış güvenlik kodu; rapor ve öğün sonuçları; hatırlatmaların kurulması ve kalkması; internetsiz kartın girişsiz açılması, uyarı denemesinin başlatılması, seyahat, not, uyku ve randevu özeti; bakım bölümü, belge ve ölçü formları, egzersiz öncesi kontrol; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm; listeden ve örnek fotoğraftan karbonhidrat tahmini, etiketten besin ekleme); arka planda uyanınca kilit ekranındaki canlı etkinliğin uygulama açılmadan güncellenmesi; bütün göstergelerin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre, Eversense, Medtrum, twiist, Tandem ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, sensörün Bluetooth ile uyandırması, bileşenlerin yenilenme sıklığı, 8 saat sonrası, kamera, belge tarayıcı ve gerçek etiketin okunması, gerçek Apple Sağlık verisi, paylaşılan belge, ücretsiz hesapla HealthKit imzası, sunucudan gelen gerçek bildirim, hatırlatmanın zamanında görünmesi, Apple Watch uygulaması ve bileşeni, gerçek cihaz, yerel ağ izni, VoiceOver, gerçek mikrofonla sesli komut, grafiğe dokunma |

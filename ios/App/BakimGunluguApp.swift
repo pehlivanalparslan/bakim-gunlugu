@@ -17,11 +17,13 @@ struct BakimGunluguApp: App {
         RemoteUpdate.shared.start()
         Reminders.shared.start()
         Attentions.shared.start()
+        WatchLink.shared.start()
     }
 
     var body: some Scene {
         WindowGroup { RootView().environment(\.bigButtons, Ease.shared.prefs.big) }
             .onChange(of: scenePhase) {
+                if scenePhase == .active { RemoteAlerts.shared.start() }
                 if scenePhase == .background { Self.enteredBackground() }
                 // Canlı etkinlik uygulama önde değilken açılamamış olabilir; hangi sekme açık olursa olsun yeniden denenir.
                 // Çalışana dokunulmaz: uzaktan gelen ölçüm bellektekinden yeni olabilir.

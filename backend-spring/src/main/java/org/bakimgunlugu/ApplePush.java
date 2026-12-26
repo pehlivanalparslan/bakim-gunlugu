@@ -47,6 +47,20 @@ class ApplePush {
         }
     }
 
+    /** Rahatsız Etme sırasında da görünmesi istenen uyarı iki üst düzeydedir; Apple'ın izni yoksa olağan bildirim olarak gelir. */
+    enum Level {
+        USUAL("active"), URGENT("time-sensitive");
+
+        private final String apple;
+
+        Level(String apple) {
+            this.apple = apple;
+        }
+    }
+
+    /** id: telefondaki aynı adlı bildirimin yerine geçer. critical: Apple izin verdiyse sessizde de çalar. answer: "Ben ilgileniyorum" düğmesi. */
+    record Alert(String id, String title, String text, Level level, boolean critical, boolean answer) {}
+
     private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_2).connectTimeout(Duration.ofSeconds(10)).build();
     private final JsonMapper json;
     private final String keyId;
@@ -54,13 +68,15 @@ class ApplePush {
     private final String app;
     private final String sendUrl;
     private final String channelUrl;
+    private final boolean critical;
     private final PrivateKey key;
     private String token;
     private Instant tokenMade = Instant.MIN;
 
     ApplePush(JsonMapper json, @Value("${push.apple-key-file}") String file, @Value("${push.apple-key-id}") String keyId,
             @Value("${push.apple-team-id}") String teamId, @Value("${push.apple-app}") String app,
-            @Value("${push.apple-send-url}") String sendUrl, @Value("${push.apple-channel-url}") String channelUrl)
+            @Value("${push.apple-send-url}") String sendUrl, @Value("${push.apple-channel-url}") String channelUrl,
+            @Value("${push.critical}") boolean critical)
             throws IOException, GeneralSecurityException {
         this.json = json;
         this.keyId = keyId;
@@ -68,6 +84,7 @@ class ApplePush {
         this.app = app;
         this.sendUrl = sendUrl;
         this.channelUrl = channelUrl;
+        this.critical = critical;
         if (file.isBlank()) {
             key = null;
             return;
@@ -109,6 +126,18 @@ class ApplePush {
         aps.put("attributes", attributes);
         aps.put("alert", Map.of("title", tr("Canlı şeker"), "body", tr("Kilit ekranındaki gösterge yenilendi.")));
         send(sendUrl + "/3/device/" + startToken, Map.of("aps", aps), headers(state, "apns-topic", app + ".push-type.liveactivity"));
+    }
+
+    /** Telefona görünür bildirim. 15 dakikada ulaşmayan uyarı hiç ulaşmaz. */
+    void alert(String token, Alert alert) throws IOException, InterruptedException {
+        var loud = critical && alert.critical();
+        var aps = new LinkedHashMap<String, Object>();
+        aps.put("alert", Map.of("title", alert.title(), "body", alert.text()));
+        aps.put("sound", loud ? Map.of("critical", 1, "name", "default", "volume", 1.0) : "default");
+        aps.put("interruption-level", loud ? "critical" : alert.level().apple);
+        if (alert.answer()) aps.put("category", "ilgilen");
+        send(sendUrl + "/3/device/" + token, Map.of("aps", aps), Map.of("apns-push-type", "alert", "apns-priority", "10", "apns-topic", app,
+                "apns-expiration", "" + Instant.now().plus(LiveReading.STALE).getEpochSecond(), "apns-collapse-id", alert.id()));
     }
 
     private void broadcast(String channel, LiveReading.State state, Map<String, Object> aps) throws IOException, InterruptedException {

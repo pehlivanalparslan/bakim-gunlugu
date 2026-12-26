@@ -100,6 +100,7 @@ final class LiveModel {
     func rename(_ name: String?) async throws {
         guard let login, CredentialStore.update(login, { $0.name = name }) else { throw CredentialStore.Missing() }
         self.name = name
+        WatchLink.shared.sync()
         await present()
     }
 
@@ -136,6 +137,7 @@ final class LiveModel {
         error = nil
         clearPump()
         WidgetCenter.shared.reloadAllTimelines()
+        WatchLink.shared.sync()
         Task { await present() }
     }
 
@@ -150,6 +152,7 @@ final class LiveModel {
     private func spread(_ latest: [GlucoseReading]) async {
         await GlucoseAlerts.shared.check(latest)
         await present()
+        WatchLink.shared.sync()
         await IconBadge.shared.show(latest.last)
         await HealthGlucose.shared.write(latest)
     }

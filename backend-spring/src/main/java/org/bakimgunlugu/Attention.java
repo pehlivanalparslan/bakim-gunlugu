@@ -58,14 +58,16 @@ class Attention {
         }).orElse(null));
     }
 
-    void tell(Person person, Kind kind) {
+    /** Yeni bir haberse true. */
+    boolean tell(Person person, Kind kind) {
         var now = clock.instant();
         var again = last().filter(s -> s.kind() == kind && s.personId().equals(person.id()) && s.at() > now.minus(SAME).toEpochMilli());
-        if (again.isPresent()) return;
+        if (again.isPresent()) return false;
         var next = new Stored(UUID.randomUUID().toString(), kind, person.id(), person.name(), now.toEpochMilli());
         db.sql("INSERT INTO sealed_attention (id, expires, payload) VALUES (1, :expires, :payload) "
                         + "ON CONFLICT (id) DO UPDATE SET expires = excluded.expires, payload = excluded.payload")
                 .param("expires", now.plus(LIFE).toEpochMilli()).param("payload", seal.close("attention", json.writeValueAsBytes(next))).update();
+        return true;
     }
 
     /** Kişi yalnız kendi haberini geri alır. */

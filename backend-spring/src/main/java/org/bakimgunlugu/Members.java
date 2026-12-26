@@ -285,6 +285,12 @@ class Members {
 
     // Saklama
 
+    /** Erişimi süren kişi. İzinleri şu ankidir. */
+    Optional<Person> active(String id) {
+        if (Person.OWNER.equals(id)) return Optional.of(owner());
+        return find(id).filter(m -> m.joinedAt() != null && m.open(clock.instant())).map(Member::person);
+    }
+
     private List<Member> all() {
         return db.sql("SELECT id, payload FROM sealed_member").query((r, n) -> open(r.getString("id"), r.getBytes("payload"))).list();
     }

@@ -8,7 +8,7 @@ const json = (path: string) => JSON.parse(readFileSync(resolve(root, 'contract/i
 const languages: { code: string }[] = json('languages.json');
 
 /** tr() çağrısı içeren bütün kaynaklar. Yeni bir klasör açılırsa buraya eklenir. */
-const SOURCES = ['web/src', 'backend-spring/src/main/java', 'community-spring/src/main/java', 'android/core/src/main/kotlin', 'android/app/src/main/kotlin', 'ios/App', 'ios/BakimCore/Sources', 'ios/Shared', 'ios/Widget'];
+const SOURCES = ['web/src', 'backend-spring/src/main/java', 'community-spring/src/main/java', 'android/core/src/main/kotlin', 'android/app/src/main/kotlin', 'ios/App', 'ios/BakimCore/Sources', 'ios/Shared', 'ios/Widget', 'ios/Watch', 'ios/WatchWidget'];
 /** tr() işlevinin kendisi. */
 const DEFINITIONS = /\/(i18n\.ts|Texts\.java|Language\.kt|Language\.swift)$/;
 
