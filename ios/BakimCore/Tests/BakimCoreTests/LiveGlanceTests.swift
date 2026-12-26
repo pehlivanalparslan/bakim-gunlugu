@@ -70,11 +70,12 @@ private func readings(_ count: Int, every minutes: Double) -> [GlucoseReading] {
 }
 
 @Test func uzaktanGuncellemeIstegiYalnizKaynaginAlanlariniTasir() throws {
-    let dexcom = LivePushRequest(.dexcom(DexcomCredentials(username: "ornek", password: "x", region: .outsideUS)), startToken: "ab")
+    let dexcom = try #require(LivePushRequest(.dexcom(DexcomCredentials(username: "ornek", password: "x", region: .outsideUS)), startToken: "ab"))
     let body = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(dexcom)) as? [String: Any])
     #expect(body["login"] as? [String: String] == ["vendor": "dexcom", "username": "ornek", "password": "x", "region": "outsideUS"])
     #expect(body["startToken"] as? String == "ab" && body["person"] == nil)
-    let site = LivePushRequest(.nightscout(try #require(NightscoutLogin(site: "ornek.example", token: ""))), startToken: nil)
+    let nightscout = try #require(NightscoutLogin(site: "ornek.example", token: ""))
+    let site = try #require(LivePushRequest(.nightscout(nightscout), startToken: nil))
     let login = try #require((JSONSerialization.jsonObject(with: JSONEncoder().encode(site)) as? [String: Any])?["login"] as? [String: String])
     #expect(login == ["vendor": "nightscout", "site": "https://ornek.example"])
 }

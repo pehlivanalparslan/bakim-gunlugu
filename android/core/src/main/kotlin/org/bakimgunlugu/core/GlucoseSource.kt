@@ -22,44 +22,81 @@ import kotlinx.serialization.json.Json
 
 enum class Vendor(
     val title: String,
+    /** Hesabın kullanıldığı uygulama; iletilerde bu ad yazar. */
+    val app: String,
     /** Seçim listesinde adın altındaki açıklama. */
     private val viaKey: String,
     private val introKey: String,
     private val loginNoteKey: String,
-    private val emptyNoteKey: String,
+    /** Yoksa takip uygulamasına bakılması istenir. */
+    private val emptyNoteKey: String? = null,
     /** Kaynağın verdiği ve ekranda gösterilen geçmiş. */
-    val historyHours: Int,
+    val historyHours: Int = 24,
+    /** Kişinin seçebileceği bölgeler; tek adres varsa boştur. */
+    val regions: List<DexcomRegion> = emptyList(),
+    /** Gerçek bir hesapla hiç denenmedi; bağlantı ekranında yazar. Denendikten sonra kaldırılır. */
+    val untried: Boolean = false,
 ) {
     DEXCOM(
-        "Dexcom",
+        "Dexcom", "Dexcom",
         trKey("G7 dahil, Dexcom hesabıyla"),
         trKey("Sensörü takan kişinin Dexcom hesabını girin; Follow hesabı olmaz."),
         trKey("Telefon numarasıyla açılan hesapta numarayı ülke koduyla yazın (+90…). Bu, Dexcom'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir."),
         trKey("Dexcom uygulamasında Paylaşım'ın açık ve en az bir takipçi ekli olduğunu kontrol edin."),
-        24,
+        regions = DexcomRegion.entries,
     ),
     LIBRE(
-        "FreeStyle Libre",
+        "FreeStyle Libre", "LibreLinkUp",
         trKey("LibreLinkUp hesabıyla"),
         trKey("Takip uygulaması LibreLinkUp'ın hesabını girin."),
         trKey("Sensörü takan kişi, Libre uygulamasından bu hesaba davet göndermiş ve davet kabul edilmiş olmalı. Şifreniz saklanmaz. Bu, Abbott'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir."),
-        trKey("Sensörü takan kişinin telefonunun internete bağlı olduğunu ve LibreLinkUp uygulamasında değerin göründüğünü kontrol edin."),
-        12,
+        historyHours = 12,
+    ),
+    EVERSENSE(
+        "Eversense", "Eversense NOW",
+        trKey("Eversense NOW hesabıyla"),
+        trKey("Takip uygulaması Eversense NOW'ın hesabını girin."),
+        trKey("Sensörü takan kişi bu hesaba davet göndermiş ve davet kabul edilmiş olmalı. Şifre üç kez yanlış girilirse Eversense hesabı 30 dakika kilitler. Bu, Eversense'in resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir."),
+        regions = listOf(DexcomRegion.OUTSIDE_US, DexcomRegion.US), untried = true,
+    ),
+    MEDTRUM(
+        "Medtrum", "EasyFollow",
+        trKey("EasyFollow hesabıyla"),
+        trKey("Takip uygulaması EasyFollow'un hesabını girin."),
+        trKey("Sensörü takan kişi, Medtrum uygulamasından bu hesaba takip izni vermiş olmalı. Bu, Medtrum'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir."),
+        untried = true,
+    ),
+    TWIIST(
+        "twiist", "twiist insiight",
+        trKey("twiist insiight hesabıyla"),
+        trKey("Takip uygulaması twiist insiight'ın hesabını girin."),
+        trKey("Pompayı kullanan kişi verisini bu hesapla paylaşmış olmalı. Yalnız şeker değeri okunur, insülin okunmaz. Bu, twiist'in resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir."),
+        untried = true,
+    ),
+    TANDEM(
+        "Tandem", "Tandem Source",
+        trKey("Tandem Source hesabıyla, canlı değil"),
+        trKey("Pompayı kullanan kişinin Tandem Source hesabını girin."),
+        trKey("Tandem canlı değer vermez: pompanın verisi yaklaşık saatte bir yüklenir. Değer çoğu zaman \"Güncel değil\" görünür ve düşük şeker uyarısı zamanında gelmez; canlı takip için sensörün kendi kaynağını seçin. Pompanın saati bu telefonun saatiyle aynı olmalı. Yalnız şeker değeri okunur, insülin okunmaz. Bu, Tandem'in resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir."),
+        trKey("Pompanın telefon uygulamasının veri yüklediğini ve ölçümlerin Tandem Source sitesinde göründüğünü kontrol edin."),
+        regions = listOf(DexcomRegion.OUTSIDE_US, DexcomRegion.US), untried = true,
     ),
     NIGHTSCOUT(
-        "Nightscout",
+        "Nightscout", "Nightscout",
         trKey("Kendi sitenizden"),
         trKey("Kendi Nightscout sitenizin adresini girin."),
         trKey("Site herkese açık değilse okuma yetkili (readable) bir erişim anahtarı gerekir."),
         trKey("Nightscout sitenize veri gelip gelmediğini kontrol edin."),
-        24,
     );
 
-    val via get() = trOf(viaKey)
+    val via get() = if (untried) tr("{0} · henüz denenmedi", trOf(viaKey)) else trOf(viaKey)
     /** Bağlantı ekranında başlığın altında yazan, hangi hesabın girileceği. */
     val intro get() = trOf(introKey)
     val loginNote get() = trOf(loginNoteKey)
-    val emptyNote get() = trOf(emptyNoteKey)
+    val untriedNote get() = if (untried)
+        tr("Bu bağlantı gerçek bir hesapla henüz denenmedi. İlk kullanımda değeri, saati ve yönü sensörün kendi uygulamasıyla karşılaştırın; farklıysa bu bağlantıyı kullanmayın.") else null
+    val emptyNote get() = emptyNoteKey?.let(::trOf)
+        ?: tr("Sensörü takan kişinin telefonunun internete bağlı olduğunu ve {0} uygulamasında değerin göründüğünü kontrol edin.", app)
 }
 
 /** Kullanıcının seçtiği kaynak ve giriş bilgisi. Yalnız telefonda, şifrelenmiş olarak saklanır. */
@@ -70,6 +107,8 @@ sealed interface SourceLogin {
     val account: String
     /** Bir hesap birden çok kişiyi takip edebiliyorsa değerin kime ait olduğu; ekranda değerin yanında yazılır. */
     val person: String? get() = null
+    /** Aynı hesaptaki kişileri ayırır. */
+    val personId: String? get() = null
 
     fun makeSource(): GlucoseSource
 }
@@ -129,16 +168,19 @@ enum class SourceError(val needsSignIn: Boolean) {
     NO_PERSON(true),
     OFFLINE(false),
     /** Beklenmeyen yanıt: hizmet değişmiş veya geçici olarak bozuk olabilir. */
-    SERVICE_CHANGED(false);
+    SERVICE_CHANGED(false),
+    /** Pompanın saati telefonunkiyle uyuşmuyor; ölçümün saati bilinemez, değer gösterilmez. */
+    PUMP_CLOCK(false);
 
     fun text(vendor: Vendor) = when (this) {
         BAD_LOGIN -> tr("{0} girişi kabul etmedi. Bilgileri kontrol edin.", vendor.title)
         LOCKED -> tr("Çok fazla hatalı deneme yapıldı. {0} girişi bir süre kapattı; daha sonra yeniden deneyin.", vendor.title)
         SESSION_ENDED -> tr("{0} oturumu sona erdi. Yeniden giriş yapın.", vendor.title)
-        ACTION_NEEDED -> tr("Hesabınızda bekleyen bir onay var. LibreLinkUp uygulamasını açıp onaylayın, sonra yeniden giriş yapın.")
-        NO_PERSON -> tr("Bu hesap henüz kimseyi takip etmiyor. Sensörü takan kişi LibreLinkUp daveti göndermeli, siz de daveti kabul etmelisiniz.")
+        ACTION_NEEDED -> tr("Hesabınızda bekleyen bir onay var. {0} uygulamasını açıp onaylayın, sonra yeniden giriş yapın.", vendor.app)
+        NO_PERSON -> tr("Bu hesap henüz kimseyi takip etmiyor. Sensörü takan kişi {0} daveti göndermeli, siz de daveti kabul etmelisiniz.", vendor.app)
         OFFLINE -> tr("{0} sunucusuna ulaşılamıyor. İnternet bağlantısını kontrol edin.", vendor.title)
         SERVICE_CHANGED -> tr("{0} beklenmeyen bir yanıt verdi. Güncel değer için sensörün kendi uygulamasına bakın.", vendor.title)
+        PUMP_CLOCK -> tr("Pompanın saati bu telefonun saatiyle uyuşmuyor; ölçümlerin ne zaman yapıldığı bilinemiyor. Pompanın saatini düzeltin veya başka bir kaynak seçin.")
     }
 }
 
@@ -199,8 +241,12 @@ fun nextPoll(lastReading: Instant?, now: Instant, failures: Int): Duration {
     return minOf(untilNext, Duration.ofSeconds(315))
 }
 
-internal class HttpRequest(val url: String, val headers: Map<String, String>, val body: String? = null)
-internal class HttpReply(val body: String, val status: Int)
+internal class HttpRequest(
+    val url: String, val headers: Map<String, String>, val body: String? = null,
+    /** Yanlışsa yönlendirme izlenmez, yanıtın kendisi döner. */
+    val follow: Boolean = true,
+)
+internal class HttpReply(val body: String, val status: Int, val headers: Map<String, List<String>> = emptyMap())
 
 /** İstek gönderir; gövde varsa POST, yoksa GET. Bağlantı kurulamazsa IOException fırlatır. Testlerde değiştirilir. */
 internal typealias Transport = (HttpRequest) -> HttpReply
@@ -212,6 +258,7 @@ internal fun sendHttp(request: HttpRequest): HttpReply {
         connection.readTimeout = 20_000
         // Şifre ve sağlık verisi önbelleğe yazılmaz.
         connection.useCaches = false
+        connection.instanceFollowRedirects = request.follow
         request.headers.forEach(connection::setRequestProperty)
         request.body?.let { body ->
             // Şifre taşıyan istek başka bir adrese kendiliğinden yönlenmez.
@@ -222,7 +269,9 @@ internal fun sendHttp(request: HttpRequest): HttpReply {
         }
         val status = connection.responseCode
         val stream = if (status < 400) connection.inputStream else connection.errorStream
-        return HttpReply(stream?.use { it.readBytes().decodeToString() }.orEmpty(), status)
+        return HttpReply(stream?.use { it.readBytes().decodeToString() }.orEmpty(), status,
+            // Durum satırının adı null gelir.
+            connection.headerFields.filterKeys { name: String? -> name != null })
     } finally {
         connection.disconnect()
     }
