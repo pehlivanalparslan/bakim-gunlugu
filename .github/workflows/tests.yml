@@ -1,16 +1,9 @@
 name: Testler
-# İş dalları pull request üzerinden, main doğrudan sınanır; aynı commit iki kez çalışmaz.
-# Depo herkese açıkken ücretsizdir. Depo gizlenmeden önce push ve pull_request tetikleyicilerini kaldırın.
+# Yalnız elle başlatılır; Alparslan GitHub'da test ve hata e-postası istemiyor (2026-12-26). Actions sekmesinde de kapalıdır.
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: testler-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
 jobs:
   spring:
     name: Spring

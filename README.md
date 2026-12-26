@@ -457,8 +457,8 @@ yalnız güvendiğiniz ağda ve sentetik veriyle yapın.
 
 ## Testler
 
-Spring, web ve Android testleri her pull request'te ve `main`'e her gönderimde GitHub Actions'taki `Testler` işinde
-kendiliğinden çalışır. Elle çalıştırmak için:
+Testler GitHub'da çalışmaz; birleştirmeden önce aşağıdaki komutlarla çalıştırın. `Testler` ve `iOS` iş akışları depoda
+duruyor, ama Actions sekmesinde kapalıdır ve açılsa bile yalnız elle başlar.
 
 ```bash
 cd backend-spring && mvn test
@@ -481,7 +481,7 @@ cd ios/BakimCore && swift test
 ```
 
 iOS arayüz testleri (`ios/UITests`) çalışan bir arka uç ve `python3 ios/UITests/source-stub.py` ister; Xcode'da `Cmd+U` ile ya da
-GitHub Actions'taki `iOS` işinde çalışır.
+GitHub Actions'ta (şu an kapalı) `iOS` işinde çalışır.
 
 ## Neler denendi
 
