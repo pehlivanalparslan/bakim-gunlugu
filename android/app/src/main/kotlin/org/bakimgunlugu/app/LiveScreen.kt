@@ -117,6 +117,7 @@ private fun Live(model: LiveViewModel, login: SourceLogin, now: Instant, export:
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp)) { SecondButton(tr("Gece ekranı")) { model.showNight = true } }
         if (model.readings.isNotEmpty()) LiveChart(model.readings, now, login.vendor.historyHours)
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 24.dp), Arrangement.spacedBy(14.dp)) {
+            if (model.readsLoop) LoopCard(model, login.vendor, now)
             if (model.readsInsulin) InsulinSummary(model, login.vendor, now)
             LiveUpdatesCards()
             ExportCard(export)

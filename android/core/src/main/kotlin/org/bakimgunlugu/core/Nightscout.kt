@@ -3,6 +3,7 @@ package org.bakimgunlugu.core
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URLEncoder
+import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
@@ -11,6 +12,7 @@ import kotlin.math.roundToInt
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -41,7 +43,7 @@ data class NightscoutLogin internal constructor(internal val site: String, inter
 }
 
 /** Nightscout'un belgelenmiş REST API'si (v1), yalnız okuma. */
-internal class NightscoutClient(private val login: NightscoutLogin, private val send: Transport = ::sendHttp) : InsulinSource {
+internal class NightscoutClient(private val login: NightscoutLogin, private val send: Transport = ::sendHttp) : InsulinSource, LoopStatusSource {
     override fun readings(minutes: Int): List<GlucoseReading> {
         val since = Instant.now().minusSeconds(minutes * 60L).toEpochMilli()
         // Bazı sensörler dakikada bir ölçer; count buna göredir.
@@ -54,6 +56,16 @@ internal class NightscoutClient(private val login: NightscoutLogin, private val 
         // Aralıktan önce başlayıp süren bazal ve onu bitiren sonraki kayıt da gelsin diye iki yandan 12 saat fazla istenir.
         val body = get("treatments.json?${limit("gte", from.minusSeconds(MARGIN))}&${limit("lte", to.plusSeconds(MARGIN))}&count=$TREATMENT_LIMIT")
         return parseTreatments(body, from, Instant.now(), TREATMENT_LIMIT).copy(to = to)
+    }
+
+    override fun loopStatus(now: Instant): LoopStatus {
+        fun since(time: Instant) = "find%5Bcreated_at%5D%5B%24gte%5D=" + URLEncoder.encode(time.truncatedTo(ChronoUnit.SECONDS).toString(), "UTF-8")
+        // Yanıt yeniden eskiye gelir. Aynı yere telefonun pil kaydı gibi başka durumlar da yazılır; yalnız Loop ve OpenAPS kayıtları istenir.
+        fun statuses(kind: String) = get("devicestatus.json?${since(now.minus(LoopStatus.LOOKBACK))}&find%5B$kind%5D%5B%24exists%5D=true&count=$STATUS_LIMIT")
+        val both = listOf("loop", "openaps").map { decodeOrNull(JsonArray.serializer(), statuses(it)) ?: serviceChanged() }.flatten()
+        // Sorgudaki / işaretleri Nightscout'ta düzenli ifadedir.
+        val changes = get("treatments.json?${since(now.minus(Duration.ofDays(LoopStatus.CHANGE_DAYS)))}&find%5BeventType%5D=%2F%5E%28Sensor%7CSite%29%20%2F&count=50")
+        return parseLoopStatus(JsonArray(both).toString(), changes, now)
     }
 
     private fun get(path: String): String {
@@ -70,6 +82,8 @@ internal class NightscoutClient(private val login: NightscoutLogin, private val 
         const val MARGIN = 12 * 3600L
         /** Tek yanıtta istenen en çok tedavi kaydı. 5 dakikada bir mikrobolus ve bazal günde yaklaşık 600 kayıttır. */
         const val TREATMENT_LIMIT = 2000
+        /** Kayıtlar tahmin eğrisi de taşır; son durum için birkaç saatlik kayıt yeter. */
+        const val STATUS_LIMIT = 36
     }
 }
 

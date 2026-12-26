@@ -18,6 +18,8 @@ import org.bakimgunlugu.core.GlucoseSource
 import org.bakimgunlugu.core.InsulinLog
 import org.bakimgunlugu.core.InsulinSource
 import org.bakimgunlugu.core.LibreLogin
+import org.bakimgunlugu.core.LoopStatus
+import org.bakimgunlugu.core.LoopStatusSource
 import org.bakimgunlugu.core.SavedSource
 import org.bakimgunlugu.core.SourceDraft
 import org.bakimgunlugu.core.SourceError
@@ -74,6 +76,12 @@ class LiveViewModel(
     /** Şeker okunurken insülin okunamayabilir; ayrı gösterilir. */
     var insulinError by mutableStateOf<SourceError?>(null)
         private set
+    val readsLoop get() = source is LoopStatusSource
+    var loop by mutableStateOf<LoopStatus?>(null)
+        private set
+    private var loopReadAt: Instant? = null
+    var loopError by mutableStateOf<SourceError?>(null)
+        private set
     var showInsulin by mutableStateOf(false)
     /** Başucunda açık duran siyah ekran. */
     var showNight by mutableStateOf(false)
@@ -121,6 +129,9 @@ class LiveViewModel(
         insulin = null
         insulinReadAt = null
         insulinError = null
+        loop = null
+        loopReadAt = null
+        loopError = null
         showInsulin = false
         showNight = false
         toDiary = false
@@ -281,6 +292,7 @@ class LiveViewModel(
         viewModelScope.launch {
             refresh()
             refreshInsulin()
+            refreshLoop()
         }
     }
 
@@ -297,6 +309,23 @@ class LiveViewModel(
             if (current === source) insulinError = e.error
         }
     }
+
+    private suspend fun refreshLoop() {
+        val current = source as? LoopStatusSource ?: return
+        if (error?.needsSignIn == true) return
+        try {
+            val latest = withContext(io) { current.loopStatus(Instant.now()) }
+            if (current !== source) return
+            loop = latest
+            loopReadAt = Instant.now()
+            loopError = null
+        } catch (e: SourceException) {
+            if (current === source) loopError = e.error
+        }
+    }
+
+    private val loopDue get() = loopError?.needsSignIn != true &&
+        loopReadAt.let { it == null || Duration.between(it, Instant.now()) > Duration.ofMinutes(4) }
 
     /** İnsülin 5 dakikada bir okunur. İzin verilmediyse kendiliğinden yeniden denenmez. */
     private val insulinDue get() = insulinError?.needsSignIn != true &&
@@ -338,6 +367,7 @@ class LiveViewModel(
         while (source != null && error?.needsSignIn != true) {
             refresh()
             if (insulinDue) refreshInsulin()
+            if (loopDue) refreshLoop()
             delay(nextPoll(readings.lastOrNull()?.time, Instant.now(), failures).toMillis())
         }
     }
