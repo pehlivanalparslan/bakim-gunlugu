@@ -16,7 +16,7 @@ import kotlinx.serialization.json.intOrNull
 // Uç noktalar ve uygulama kimlikleri açık kaynaklı pydexcom ile aynıdır.
 
 enum class DexcomRegion(private val titleKey: String, internal val baseUrl: String, internal val applicationId: String) {
-    OUTSIDE_US(trKey("Türkiye ve ABD dışı"), "https://shareous1.dexcom.com/ShareWebServices/Services", "d89443d2-327c-4a6f-89e5-496bbb0317db"),
+    OUTSIDE_US(trKey("Türkiye ve diğer ülkeler"), "https://shareous1.dexcom.com/ShareWebServices/Services", "d89443d2-327c-4a6f-89e5-496bbb0317db"),
     US(trKey("ABD"), "https://share2.dexcom.com/ShareWebServices/Services", "d89443d2-327c-4a6f-89e5-496bbb0317db"),
     JAPAN(trKey("Japonya"), "https://share.dexcom.jp/ShareWebServices/Services", "d8665ade-9673-4e27-9ff6-92db4ce13d13");
 

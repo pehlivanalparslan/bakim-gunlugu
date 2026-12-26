@@ -12,6 +12,7 @@ import java.io.File
 import java.time.Instant
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.Dispatchers
+import org.bakimgunlugu.core.AccountLogin
 import org.bakimgunlugu.core.Basal
 import org.bakimgunlugu.core.BasalRate
 import org.bakimgunlugu.core.Bolus
@@ -28,6 +29,7 @@ import org.bakimgunlugu.core.LoopStatus
 import org.bakimgunlugu.core.LoopStatusSource
 import org.bakimgunlugu.core.NightscoutLogin
 import org.bakimgunlugu.core.SavedSource
+import org.bakimgunlugu.core.SourceDraft
 import org.bakimgunlugu.core.SourceError
 import org.bakimgunlugu.core.SourceException
 import org.bakimgunlugu.core.SourceLogin
@@ -65,6 +67,7 @@ class LiveScreenTest {
         if ((login as? DexcomLogin)?.password == "yanlis") throw SourceException(SourceError.BAD_LOGIN)
         history(if (login.person == "Deniz Örnek") 187 else 123)
     }
+    private var found: (SourceDraft.Request.People) -> List<SourceLogin> = { listOf(person("Ada Örnek"), person("Deniz Örnek")) }
     private var model by mutableStateOf<LiveViewModel?>(null)
 
     private val diary by lazy { sampleModel(object : FakeDiary() { override fun day(day: String) = expected("2026-12-23") }) }
@@ -76,7 +79,7 @@ class LiveScreenTest {
                 override fun readings(minutes: Int) = reply(login.also { asked += it })
             }
         },
-        librePeople = { _, _ -> listOf(person("Ada Örnek"), person("Deniz Örnek")) },
+        askPeople = { found(it) },
         io = Dispatchers.Unconfined,
     )
 
@@ -173,6 +176,52 @@ class LiveScreenTest {
         shows("FreeStyle Libre · Deniz Örnek")
         shows("Son 12 saat")
         capture("canli-libre.png")
+    }
+
+    @Test fun `denenmemiş kaynak bunu yazar ve seçilen bölgeye giriş yapar`() {
+        val requests = mutableListOf<SourceDraft.Request.People>()
+        found = { request ->
+            requests += request
+            listOf("7" to "Ada Örnek", "8" to "Deniz Örnek").map { (id, name) -> AccountLogin(request.vendor, request.email, request.password, request.us, name, id) }
+        }
+        start()
+        click("Canlı")
+        click("Kaynak seç")
+        shows("Tandem Source hesabıyla, canlı değil · henüz denenmedi")
+        click("Eversense")
+        shows("Bu bağlantı gerçek bir hesapla henüz denenmedi")
+        type("Eversense NOW e-postası", "ornek@example.com")
+        type("Eversense NOW şifresi", "dogru")
+        click("Türkiye ve diğer ülkeler")
+        hides("Japonya")
+        compose.onNodeWithText("ABD").performClick()
+        capture("canli-eversense-giris.png")
+        click("Bağlan")
+        shows("Kimin değeri gösterilsin?")
+        assertEquals(listOf(true), requests.map { it.us })
+        click("Deniz Örnek")
+        shows("187")
+        shows("Eversense · Deniz Örnek")
+        assertEquals("8", store.load()?.login?.personId)
+    }
+
+    @Test fun `Tandem kendi hesabıyla kişi sormadan bağlanır`() {
+        found = { error("kişi sorulmamalı") }
+        start()
+        click("Canlı")
+        click("Kaynak seç")
+        click("Tandem")
+        shows("Tandem canlı değer vermez")
+        type("Tandem Source e-postası", "ornek@example.com")
+        type("Tandem Source şifresi", "dogru")
+        capture("canli-tandem-giris.png")
+        reply = { throw SourceException(SourceError.PUMP_CLOCK) }
+        click("Bağlan")
+        shows("Pompanın saati bu telefonun saatiyle uyuşmuyor")
+        assertNull(store.load())
+        reply = { history(123, minutesAgo = 40) }
+        click("Bağlan")
+        shows("Güncel değil")
     }
 
     @Test fun `kaynak değişince şifre silinir ve şifresiz adres kabul edilmez`() {

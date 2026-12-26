@@ -33,6 +33,7 @@ data class LibreLogin(
 ) : SourceLogin {
     override val vendor get() = Vendor.LIBRE
     override val account get() = email
+    override val personId get() = patientId
     override fun makeSource(): GlucoseSource = LibreLinkUpClient(this)
     override fun toString() = "LibreLogin"
 

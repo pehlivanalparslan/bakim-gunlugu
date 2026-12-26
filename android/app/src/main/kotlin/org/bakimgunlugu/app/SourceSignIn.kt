@@ -112,7 +112,7 @@ private fun SourceForm(model: LiveViewModel, modifier: Modifier) {
         // Seçim, uzun formun altında kalıp gözden kaçmasın diye en üsttedir.
         if (model.people.isNotEmpty()) {
             Heading(tr("Kimin değeri gösterilsin?"), style = Type.section)
-            model.people.forEach { person -> SecondButton(person.person, enabled) { model.choosePerson(person) } }
+            model.people.forEach { person -> SecondButton(person.person.orEmpty(), enabled) { model.choosePerson(person) } }
         }
         Text(vendor.intro, color = Tint.muted, style = Type.section.copy(fontWeight = null))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -126,7 +126,7 @@ private fun SourceForm(model: LiveViewModel, modifier: Modifier) {
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Rows {
-                Input(tr("İsim"), tr("İsim"), draft.name, KeyboardType.Text, if (vendor == Vendor.LIBRE) tr("servisten gelsin") else tr("isteğe bağlı")) { draft.copy(name = it) }
+                Input(tr("İsim"), tr("İsim"), draft.name, KeyboardType.Text, if (draft.asksPerson) tr("servisten gelsin") else tr("isteğe bağlı")) { draft.copy(name = it) }
                 HorizontalDivider(color = Tint.line)
                 when (vendor) {
                     Vendor.DEXCOM -> {
@@ -134,12 +134,16 @@ private fun SourceForm(model: LiveViewModel, modifier: Modifier) {
                         HorizontalDivider(color = Tint.line)
                         Secret(tr("Şifre"), tr("Dexcom şifresi"))
                         HorizontalDivider(color = Tint.line)
-                        Region(draft.region, enabled) { model.edit(draft.copy(region = it)) }
+                        Region(draft.region, vendor.regions, enabled) { model.edit(draft.copy(region = it)) }
                     }
-                    Vendor.LIBRE -> {
-                        Input(tr("E-posta"), tr("LibreLinkUp e-postası"), draft.account, KeyboardType.Email, "ornek@eposta.com") { draft.copy(account = it) }
+                    Vendor.LIBRE, Vendor.EVERSENSE, Vendor.MEDTRUM, Vendor.TWIIST, Vendor.TANDEM -> {
+                        Input(tr("E-posta"), tr("{0} e-postası", vendor.app), draft.account, KeyboardType.Email, "ornek@eposta.com") { draft.copy(account = it) }
                         HorizontalDivider(color = Tint.line)
-                        Secret(tr("Şifre"), tr("LibreLinkUp şifresi"))
+                        Secret(tr("Şifre"), tr("{0} şifresi", vendor.app))
+                        if (vendor.regions.isNotEmpty()) {
+                            HorizontalDivider(color = Tint.line)
+                            Region(draft.region, vendor.regions, enabled) { model.edit(draft.copy(region = it)) }
+                        }
                     }
                     Vendor.NIGHTSCOUT -> {
                         Input(tr("Site adresi"), tr("Site adresi"), draft.account, KeyboardType.Uri, "https://") { draft.copy(account = it) }
@@ -148,6 +152,7 @@ private fun SourceForm(model: LiveViewModel, modifier: Modifier) {
                     }
                 }
             }
+            Problem(vendor.untriedNote)
             Small(vendor.loginNote, Modifier.padding(horizontal = 4.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -243,12 +248,12 @@ private fun ChoiceRow(label: String, value: String, enabled: Boolean, onClick: (
     }
 
 @Composable
-private fun Region(region: DexcomRegion, enabled: Boolean, onSelect: (DexcomRegion) -> Unit) {
+private fun Region(region: DexcomRegion, choices: List<DexcomRegion>, enabled: Boolean, onSelect: (DexcomRegion) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         ChoiceRow(tr("Bölge"), region.title, enabled) { open = true }
         DropdownMenu(open, { open = false }, containerColor = Tint.surface) {
-            DexcomRegion.entries.forEach {
+            choices.forEach {
                 DropdownMenuItem(
                     { Text(it.title, style = Type.section.copy(fontWeight = null)) },
                     onClick = {

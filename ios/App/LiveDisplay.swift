@@ -90,11 +90,16 @@ struct LiveDisplay: View {
                 .type(.secondary).foregroundStyle(Palette.textMuted)
             if #unavailable(iOS 18) {
                 Notice { Text(tr("iOS 18 veya yenisi gerekir.")) }
+            } else if let vendor = model.login?.vendor, !vendor.updatesRemotely, !remote.isOn {
+                Notice { Text(tr("{0} uzaktan güncellenemez; giriş bilgisi sunucuya gönderilmez.", vendor.title)) }
             } else if day.personal || remote.isOn {
                 Toggle(tr("Uzaktan güncelle"), isOn: Binding { remote.isOn } set: { on in Task { await remote.turn(on, model, day) } })
                     .type(.bodyStrong).tint(Palette.accent).disabled(remote.busy).card()
             } else {
                 Notice { Text(tr("Önce Günlük sekmesinden kişisel günlüğe bağlanın.")) }
+            }
+            if let vendor = model.login?.vendor, !vendor.updatesRemotely, remote.isOn {
+                Notice { Text(tr("{0} uzaktan güncellenemez; giriş bilgisi sunucuya gönderilmez.", vendor.title)) }
             }
             if let problem = remote.problem { Notice { WarningText(problem) } }
         }

@@ -6,7 +6,7 @@ public struct SourceDraft: Equatable, Sendable {
     public enum Request: Equatable, Sendable {
         case login(SourceLogin)
         /// Hesabın takip ettiği kişiler önce sunucudan sorulur.
-        case librePeople(email: String, password: String)
+        case people(Vendor, email: String, password: String, us: Bool)
         case invalidSite
     }
 
@@ -47,6 +47,7 @@ public struct SourceDraft: Equatable, Sendable {
         switch saved {
         case .dexcom(let login): (account, region) = (login.username, login.region)
         case .libre(let login): account = login.email
+        case .account(let login): (account, region) = (login.email, login.us ? .us : .outsideUS)
         case .nightscout(let login): account = login.site.absoluteString
         }
     }
@@ -60,10 +61,13 @@ public struct SourceDraft: Equatable, Sendable {
         case (.dexcom, .dexcom(let login)) where login.username == trimmed:
             return .dexcom(DexcomCredentials(username: login.username, password: login.password, region: region))
         case (.libre, .libre(let login)) where login.email == trimmed: return saved
+        case (_, .account(let login)) where login.vendor == vendor && login.email == trimmed && login.us == us: return saved
         case (.nightscout, .nightscout(let login)) where NightscoutLogin(site: account, token: "")?.site == login.site: return saved
         default: return nil
         }
     }
+
+    private var us: Bool { region == .us }
 
     public var usesSavedSecret: Bool { reused != nil }
 
@@ -73,16 +77,18 @@ public struct SourceDraft: Equatable, Sendable {
         if let reused { return .login(reused) }
         switch vendor {
         case .dexcom: return .login(.dexcom(DexcomCredentials(username: trimmed, password: secret, region: region)))
-        case .libre: return .librePeople(email: trimmed, password: secret)
+        case .libre, .eversense, .medtrum, .twiist: return .people(vendor, email: trimmed, password: secret, us: us)
+        // Pompa hesabı takip hesabı değildir; kişi seçilmez.
+        case .tandem: return .login(.account(AccountLogin(vendor: vendor, email: trimmed, password: secret, us: us)))
         case .nightscout: return NightscoutLogin(site: account, token: secret).map { .login(.nightscout($0)) } ?? .invalidSite
         }
     }
 
-    /// Kişinin yazdığı ad; yazmadıysa nil. Aynı Libre hesabında başka biri seçildiyse öncekinin adı ona verilmez.
+    /// Kişinin yazdığı ad; yazmadıysa nil. Aynı hesapta başka biri seçildiyse öncekinin adı ona verilmez.
     public func chosenName(for login: SourceLogin) -> String? {
         let text = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40))
         if text.isEmpty { return nil }
-        if case .libre(let new) = login, case .libre(let old)? = saved, new.patientId != old.patientId, name == savedName { return nil }
+        if let saved, saved.vendor == login.vendor, saved.personId != login.personId, name == savedName { return nil }
         return text
     }
 }
