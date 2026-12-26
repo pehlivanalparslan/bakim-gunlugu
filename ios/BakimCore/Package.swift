@@ -18,7 +18,7 @@ let linking: [LinkerSetting] = []
 
 let package = Package(
     name: "BakimCore",
-    platforms: [.iOS(.v17), .macOS(.v14)],
+    platforms: [.iOS(.v17), .macOS(.v14), .watchOS(.v10)],
     products: [.library(name: "BakimCore", targets: ["BakimCore"])],
     dependencies: packages,
     targets: [

@@ -43,6 +43,7 @@ class LivePushWorker {
     private final ApplePush apple;
     private final ObservationRegistry observations;
     private final LivePushStore store;
+    private final PhoneAlerts alerts;
     private final String sourceUrl;
     private final Duration retry;
     private final Duration poll;
@@ -58,13 +59,14 @@ class LivePushWorker {
     private volatile Instant lastSent = Instant.MIN;
     private int failures;
 
-    LivePushWorker(Mode mode, JsonMapper json, ApplePush apple, LivePushStore store, @Value("${push.source-url}") String sourceUrl,
+    LivePushWorker(Mode mode, JsonMapper json, ApplePush apple, LivePushStore store, PhoneAlerts alerts, @Value("${push.source-url}") String sourceUrl,
             @Value("${push.retry}") Duration retry, @Value("${push.poll}") Duration poll,
             ObservationRegistry observations, MeterRegistry meters) {
         this.mode = mode;
         this.json = json;
         this.apple = apple;
         this.store = store;
+        this.alerts = alerts;
         this.sourceUrl = sourceUrl.isEmpty() ? null : sourceUrl;
         this.retry = retry;
         this.poll = poll;
@@ -132,6 +134,8 @@ class LivePushWorker {
             if (store.revision() != revision) return Duration.ZERO;
             var wait = retry;
             if (!readings.isEmpty()) {
+                // Uyarı kilit ekranını beklemez.
+                alerts.glucose(readings);
                 push(readings);
                 var next = Duration.between(Instant.now(), readings.getLast().time().plus(PERIOD));
                 if (next.isPositive()) wait = next.compareTo(PERIOD) < 0 ? next : PERIOD;

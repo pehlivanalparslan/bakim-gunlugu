@@ -18,9 +18,11 @@ class AttentionController {
     record Input(Attention.Kind kind) {}
 
     private final Attention attention;
+    private final PhoneAlerts phones;
 
-    AttentionController(Attention attention) {
+    AttentionController(Attention attention, PhoneAlerts phones) {
         this.attention = attention;
+        this.phones = phones;
     }
 
     @GetMapping
@@ -32,7 +34,7 @@ class AttentionController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void tell(Person person, @RequestBody Input input) {
         if (input.kind() == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, tr("Haberin türü eksik"));
-        attention.tell(person, input.kind());
+        if (attention.tell(person, input.kind())) phones.news(person, input.kind());
     }
 
     @DeleteMapping

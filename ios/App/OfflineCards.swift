@@ -125,8 +125,11 @@ struct CardContent: View {
     }
 }
 
-/// Uygulama simgesine basılı tutunca çıkan "Acil durum kartı" kısayolu.
+/// Uygulama simgesine basılı tutunca çıkan "Acil durum kartı" kısayolu ve iOS'un bildirim anahtarı.
 final class ShortcutDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) { RemoteAlerts.shared.received(token) }
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) { RemoteAlerts.shared.failed() }
+
     func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         if options.shortcutItem != nil { OfflineCards.shared.open() }

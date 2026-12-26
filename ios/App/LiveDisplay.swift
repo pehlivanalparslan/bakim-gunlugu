@@ -6,6 +6,8 @@ struct LiveDisplay: View {
     let model: LiveModel
     let day: DayModel
     @State private var remote = RemoteUpdate.shared
+    @State private var alerts = RemoteAlerts.shared
+    @State private var watch = WatchLink.shared
     @State private var wake = SensorWake.shared
     @State private var isOn = LiveActivity.isOn
     @State private var large = LiveActivity.isLarge
@@ -20,6 +22,7 @@ struct LiveDisplay: View {
                 SheetHeader(title: tr("Uygulama dışında göster"), closeLabel: tr("Kapat")) { dismiss() }
                 VStack(alignment: .leading, spacing: 28) {
                     lockScreen
+                    if watch.installed { appleWatch }
                     nearby
                     far
                     if AppleHealth.available { appleHealth }
@@ -121,10 +124,37 @@ struct LiveDisplay: View {
             } else {
                 Notice { Text(tr("Önce Günlük sekmesinden kişisel günlüğe bağlanın.")) }
             }
+            if RemoteAlerts.available {
+                Toggle(isOn: Binding { alerts.on } set: { alerts.turn($0) }) {
+                    VStack(alignment: .leading) {
+                        Text(tr("Uyarıları ve haberleri sunucu da göndersin")).type(.bodyStrong)
+                        Text(tr("Canlı sekmesinde açtığınız şeker uyarısı ve haberler, telefon uyanmasa da gelir. Uzaktan güncelleme de açık olmalıdır."))
+                            .type(.secondary).foregroundStyle(Palette.textMuted)
+                    }
+                }
+                .tint(Palette.accent).card()
+                if let problem = alerts.problem { Notice { WarningText(problem) } }
+            }
             if let vendor = model.login?.vendor, !vendor.updatesRemotely, remote.isOn {
                 Notice { Text(tr("{0} uzaktan güncellenemez; giriş bilgisi sunucuya gönderilmez.", vendor.title)) }
             }
             if let problem = remote.problem { Notice { WarningText(problem) } }
+        }
+    }
+
+    private var appleWatch: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(tr("Apple Watch")).sectionTitle()
+            Toggle(isOn: Binding { watch.on } set: { watch.turn($0) }) {
+                VStack(alignment: .leading) {
+                    Text(tr("Saatteki uygulamada göster")).type(.bodyStrong)
+                    Text(tr("Kaynağın girişi saate de kopyalanır; telefon yanınızda olmasa da saat kendi internetiyle okur. Kapatınca saatten silinir."))
+                        .type(.secondary).foregroundStyle(Palette.textMuted)
+                }
+            }
+            .tint(Palette.accent).disabled(!model.signedIn && !watch.on).card()
+            Text(tr("Saat yüzüne eklemek için saat yüzüne basılı tutup Düzenle'yi, sonra \"Canlı şeker\"i seçin. Uyarı saate telefondaki bildirimle gelir."))
+                .type(.secondary).foregroundStyle(Palette.textMuted)
         }
     }
 

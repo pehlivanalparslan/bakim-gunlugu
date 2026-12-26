@@ -1,0 +1,41 @@
+{
+  "alerts": [
+    {"name": "olağan", "readings": [[11, 120], [6, 118], [1, 121]], "limits": {"low": 70, "high": 0, "highMinutes": 60, "fast": 0}, "kind": null},
+    {"name": "düşük", "readings": [[11, 80], [6, 75], [1, 69]], "limits": {"low": 70, "high": 0, "highMinutes": 60, "fast": 0}, "kind": "low"},
+    {"name": "sınırda", "readings": [[11, 70], [6, 70], [1, 70]], "limits": {"low": 70, "high": 0, "highMinutes": 60, "fast": 0}, "kind": null},
+    {"name": "çok düşük", "readings": [[1, 53]], "limits": {"low": 70, "high": 0, "highMinutes": 60, "fast": 0}, "kind": "veryLow"},
+    {"name": "54 çok düşük değildir", "readings": [[1, 54]], "limits": {"low": 70, "high": 0, "highMinutes": 60, "fast": 0}, "kind": "low"},
+    {"name": "ölçülemeyecek kadar düşük", "readings": [[1, 39]], "limits": {"low": 70, "high": 0, "highMinutes": 60, "fast": 0}, "kind": "veryLow"},
+    {"name": "düşüyor", "readings": [[11, 120], [6, 110], [1, 100]], "limits": {"low": 70, "high": 0, "highMinutes": 60, "fast": 0}, "kind": "falling"},
+    {"name": "uzakta düşüyor", "readings": [[11, 180], [6, 170], [1, 160]], "limits": {"low": 70, "high": 0, "highMinutes": 60, "fast": 0}, "kind": null},
+    {"name": "çok yavaş", "readings": [[11, 74], [6, 73], [1, 71]], "limits": {"low": 70, "high": 0, "highMinutes": 60, "fast": 0}, "kind": null},
+    {"name": "iki ölçüm yön göstermez", "readings": [[6, 110], [1, 100]], "limits": {"low": 70, "high": 0, "highMinutes": 60, "fast": 0}, "kind": null},
+    {"name": "kişinin düşük sınırı", "readings": [[1, 78]], "limits": {"low": 80, "high": 0, "highMinutes": 60, "fast": 0}, "kind": "low"},
+    {"name": "eski ölçüm", "readings": [[16, 60]], "limits": {"low": 70, "high": 0, "highMinutes": 60, "fast": 0}, "kind": null},
+    {"name": "eski yön", "readings": [[21, 120], [16, 110], [11, 100]], "limits": {"low": 70, "high": 0, "highMinutes": 60, "fast": 0}, "kind": null},
+    {"name": "yüksek kapalı", "readings": [[66, 260], [61, 260], [56, 260], [51, 260], [46, 260], [41, 260], [36, 260], [31, 260], [26, 260], [21, 260], [16, 260], [11, 260], [6, 260], [1, 260]], "limits": {"low": 70, "high": 0, "highMinutes": 60, "fast": 0}, "kind": null},
+    {"name": "bir saat yüksek", "readings": [[61, 260], [56, 260], [51, 260], [46, 260], [41, 260], [36, 260], [31, 260], [26, 260], [21, 260], [16, 260], [11, 260], [6, 260], [1, 260]], "limits": {"low": 70, "high": 250, "highMinutes": 60, "fast": 0}, "kind": "high"},
+    {"name": "yeterince uzun değil", "readings": [[26, 260], [21, 260], [16, 260], [11, 260], [6, 260], [1, 260]], "limits": {"low": 70, "high": 250, "highMinutes": 60, "fast": 0}, "kind": null},
+    {"name": "hemen", "readings": [[6, 200], [1, 255]], "limits": {"low": 70, "high": 250, "highMinutes": 0, "fast": 0}, "kind": "high"},
+    {"name": "inerken yüksek çalmaz", "readings": [[61, 300], [56, 300], [51, 300], [46, 300], [41, 300], [36, 300], [31, 300], [26, 300], [21, 300], [16, 300], [11, 290], [6, 280], [1, 270]], "limits": {"low": 70, "high": 250, "highMinutes": 60, "fast": 0}, "kind": null},
+    {"name": "boşluk", "readings": [[65, 260], [60, 260], [30, 260], [25, 260], [6, 260], [1, 260]], "limits": {"low": 70, "high": 250, "highMinutes": 60, "fast": 0}, "kind": null},
+    {"name": "hızlı düşüş", "readings": [[11, 200], [6, 190], [1, 180]], "limits": {"low": 70, "high": 0, "highMinutes": 60, "fast": 2}, "kind": "dropping"},
+    {"name": "hızlı düşüş kapalı", "readings": [[11, 200], [6, 190], [1, 180]], "limits": {"low": 70, "high": 0, "highMinutes": 60, "fast": 0}, "kind": null},
+    {"name": "hız yetmez", "readings": [[11, 200], [6, 190], [1, 180]], "limits": {"low": 70, "high": 0, "highMinutes": 60, "fast": 3}, "kind": null},
+    {"name": "hızlı yükseliş", "readings": [[11, 120], [6, 135], [1, 150]], "limits": {"low": 70, "high": 0, "highMinutes": 60, "fast": 2}, "kind": "rising"},
+    {"name": "düşükten çıkış", "readings": [[11, 90], [6, 105], [1, 120]], "limits": {"low": 70, "high": 0, "highMinutes": 60, "fast": 2}, "kind": null},
+    {"name": "düşük, hızlı düşüşten önce gelir", "readings": [[11, 120], [6, 105], [1, 90]], "limits": {"low": 70, "high": 0, "highMinutes": 60, "fast": 2}, "kind": "falling"}
+  ],
+  "profiles": [
+    {"name": "olağan", "at": "2026-12-22T20:00:00+03:00", "profiles": {"own": {"day": {"low": 70, "high": 0, "highMinutes": 60, "fast": 0}, "sleep": {"low": 80, "high": 0, "highMinutes": 60, "fast": 0}, "school": {"low": 65, "high": 0, "highMinutes": 60, "fast": 0}}, "timed": {"sleep": {"from": 1380, "to": 420}, "school": {"from": 510, "to": 930}}}, "low": 70},
+    {"name": "gece", "at": "2026-12-22T23:00:00+03:00", "profiles": {"own": {"day": {"low": 70, "high": 0, "highMinutes": 60, "fast": 0}, "sleep": {"low": 80, "high": 0, "highMinutes": 60, "fast": 0}, "school": {"low": 65, "high": 0, "highMinutes": 60, "fast": 0}}, "timed": {"sleep": {"from": 1380, "to": 420}, "school": {"from": 510, "to": 930}}}, "low": 80},
+    {"name": "sabaha sarkar", "at": "2026-12-23T06:59:00+03:00", "profiles": {"own": {"day": {"low": 70, "high": 0, "highMinutes": 60, "fast": 0}, "sleep": {"low": 80, "high": 0, "highMinutes": 60, "fast": 0}, "school": {"low": 65, "high": 0, "highMinutes": 60, "fast": 0}}, "timed": {"sleep": {"from": 1380, "to": 420}, "school": {"from": 510, "to": 930}}}, "low": 80},
+    {"name": "bitiş dahil değil", "at": "2026-12-23T07:00:00+03:00", "profiles": {"own": {"day": {"low": 70, "high": 0, "highMinutes": 60, "fast": 0}, "sleep": {"low": 80, "high": 0, "highMinutes": 60, "fast": 0}, "school": {"low": 65, "high": 0, "highMinutes": 60, "fast": 0}}, "timed": {"sleep": {"from": 1380, "to": 420}, "school": {"from": 510, "to": 930}}}, "low": 70},
+    {"name": "okul", "at": "2026-12-23T09:00:00+03:00", "profiles": {"own": {"day": {"low": 70, "high": 0, "highMinutes": 60, "fast": 0}, "sleep": {"low": 80, "high": 0, "highMinutes": 60, "fast": 0}, "school": {"low": 65, "high": 0, "highMinutes": 60, "fast": 0}}, "timed": {"sleep": {"from": 1380, "to": 420}, "school": {"from": 510, "to": 930}}}, "low": 65},
+    {"name": "hafta sonu okul yok", "at": "2026-12-26T09:00:00+03:00", "profiles": {"own": {"day": {"low": 70, "high": 0, "highMinutes": 60, "fast": 0}, "sleep": {"low": 80, "high": 0, "highMinutes": 60, "fast": 0}, "school": {"low": 65, "high": 0, "highMinutes": 60, "fast": 0}}, "timed": {"sleep": {"from": 1380, "to": 420}, "school": {"from": 510, "to": 930}}}, "low": 70},
+    {"name": "elle seçilen öne geçer", "at": "2026-12-23T09:00:00+03:00", "profiles": {"own": {"day": {"low": 70, "high": 0, "highMinutes": 60, "fast": 0}, "sleep": {"low": 80, "high": 0, "highMinutes": 60, "fast": 0}, "school": {"low": 65, "high": 0, "highMinutes": 60, "fast": 0}}, "timed": {"sleep": {"from": 1380, "to": 420}, "school": {"from": 510, "to": 930}}, "chosen": {"profile": "sleep", "until": 1798012800}}, "low": 80},
+    {"name": "süresi dolan seçim", "at": "2026-12-23T12:00:00+03:00", "profiles": {"own": {"day": {"low": 70, "high": 0, "highMinutes": 60, "fast": 0}, "sleep": {"low": 80, "high": 0, "highMinutes": 60, "fast": 0}, "school": {"low": 65, "high": 0, "highMinutes": 60, "fast": 0}}, "timed": {"sleep": {"from": 1380, "to": 420}, "school": {"from": 510, "to": 930}}, "chosen": {"profile": "sleep", "until": 1798012800}}, "low": 65},
+    {"name": "değiştirilmemiş profil", "at": "2026-12-23T09:00:00+03:00", "profiles": {"own": {"day": {"low": 70, "high": 0, "highMinutes": 60, "fast": 0}}, "timed": {"sleep": {"from": 1380, "to": 420}, "school": {"from": 510, "to": 930}}}, "low": 70},
+    {"name": "hiç ayar yok", "at": "2026-12-23T09:00:00+03:00", "profiles": {"own": {}, "timed": {}}, "low": 70}
+  ]
+}

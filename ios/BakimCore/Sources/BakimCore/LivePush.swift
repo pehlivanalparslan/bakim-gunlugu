@@ -70,3 +70,30 @@ extension DayModel {
         }
     }
 }
+
+/// Şeker uyarısını ve haberleri telefonun uyanmasını beklemeden sunucu göndersin diye verilen ayar. `profiles` nil ise şeker uyarısı istenmez.
+public struct PhoneAlertsRequest: Codable, Equatable, Sendable {
+    let token, zone: String
+    let news: Bool
+    let profiles: AlertProfiles?
+
+    public init(token: String, news: Bool, profiles: AlertProfiles?, zone: TimeZone = .current) {
+        self.token = token
+        self.zone = zone.identifier
+        self.news = news
+        self.profiles = profiles
+    }
+}
+
+public protocol PhoneAlertsServer: Sendable {
+    func savePhoneAlerts(_ request: PhoneAlertsRequest) async throws
+}
+
+extension DiaryClient: PhoneAlertsServer {
+    public func savePhoneAlerts(_ request: PhoneAlertsRequest) async throws {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .secondsSince1970
+        let reply = try await send("PUT", ["phone-alerts"], body: encoder.encode(request))
+        guard reply.status == 204 else { throw failure(reply) }
+    }
+}

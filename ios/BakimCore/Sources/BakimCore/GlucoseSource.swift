@@ -109,7 +109,7 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
     public var updatesRemotely: Bool { [.dexcom, .libre, .nightscout].contains(self) }
 }
 
-/// Kullanıcının seçtiği kaynak ve giriş bilgisi. Yalnız telefonun anahtar zincirinde saklanır.
+/// Kullanıcının seçtiği kaynak ve giriş bilgisi. Telefonun, kişi açarsa Apple Watch’ın anahtar zincirinde de saklanır.
 public enum SourceLogin: Codable, Equatable, Sendable {
     case dexcom(DexcomCredentials)
     case libre(LibreLogin)

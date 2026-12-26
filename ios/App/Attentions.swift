@@ -12,7 +12,7 @@ final class Attentions {
     private static let id = "haber"
 
     private(set) var on = UserDefaults.standard.bool(forKey: "attention")
-    @ObservationIgnored private let session = DiarySession()
+    @ObservationIgnored let session = DiarySession()
     /// Günlüğün bağlantısı telefon kilitliyken okunamaz; uygulama arkada yaşadığı sürece son okunan kullanılır.
     @ObservationIgnored private var login: DiaryLogin?
 
@@ -34,6 +34,7 @@ final class Attentions {
             login = nil
             dismiss()
         }
+        RemoteAlerts.shared.sync()
     }
 
     /// Günlükten çıkıldı veya başka kişi girdi.

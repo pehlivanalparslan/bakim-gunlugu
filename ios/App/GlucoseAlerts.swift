@@ -29,6 +29,7 @@ final class GlucoseAlerts {
         await AlertNotices.ask()
         on = true
         UserDefaults.standard.set(true, forKey: "low-alerts")
+        RemoteAlerts.shared.sync()
         await refresh()
         await check(readings)
     }
@@ -37,12 +38,14 @@ final class GlucoseAlerts {
         on = false
         UserDefaults.standard.set(false, forKey: "low-alerts")
         clear()
+        RemoteAlerts.shared.sync()
     }
 
     /// Yeni sınır, sonraki ölçümü beklemeden uygulanır.
     func change(_ readings: [GlucoseReading], _ change: (inout AlertProfiles) -> Void) async {
         change(&profiles)
         UserDefaults.standard.set(try? JSONEncoder().encode(profiles), forKey: "alert-profiles")
+        RemoteAlerts.shared.sync()
         await check(readings)
     }
 
@@ -102,8 +105,10 @@ enum AlertNotices {
     }
 
     private static let silentId = "uyarilar-durdu"
+    /// Çok düşük uyarısı sessizde de çalar. Apple'ın verdiği "Critical Alerts" izni ister; project.yml içinde açılır.
+    private static let critical = Bundle.main.object(forInfoDictionaryKey: "BakimCriticalAlerts") as? Bool == true
 
-    static func ask() async { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) }
+    static func ask() async { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: critical ? [.alert, .sound, .criticalAlert] : [.alert, .sound]) }
 
     static func read() async -> Phone {
         let settings = await UNUserNotificationCenter.current().notificationSettings()
@@ -111,7 +116,10 @@ enum AlertNotices {
     }
 
     static func post(_ alert: GlucoseAlert) async -> Bool {
-        await add(alert.kind.group.rawValue, alert.title, alert.text, trigger: nil, answers: alert.kind.group == .low)
+        // Sunucu aynı uyarıyı az önce gönderdiyse ikinci kez çalmaz.
+        let recent = await UNUserNotificationCenter.current().deliveredNotifications()
+            .contains { $0.request.identifier == alert.kind.group.rawValue && $0.date.timeIntervalSinceNow > -4 * 60 && $0.request.content.title == alert.title }
+        return recent ? true : await add(alert.kind.group.rawValue, alert.title, alert.text, trigger: nil, answers: alert.kind.group == .low, loud: alert.kind == .veryLow)
     }
 
     /// Yeni ölçüm gelirse aynı adla yeniden kurulur ve eskisinin yerine geçer.
@@ -123,11 +131,13 @@ enum AlertNotices {
     }
 
     /// `answers`: haberler açıksa bildirime "Ben ilgileniyorum" düğmesi eklenir.
-    private static func add(_ id: String, _ title: String, _ text: String, trigger: UNNotificationTrigger?, answers: Bool = false) async -> Bool {
+    private static func add(_ id: String, _ title: String, _ text: String, trigger: UNNotificationTrigger?, answers: Bool = false, loud: Bool = false) async -> Bool {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = text
-        content.sound = .default
+        content.sound = loud && critical ? .defaultCritical : .default
+        // Apple izin vermediyse iOS bunları olağan bildirim sayar.
+        content.interruptionLevel = loud && critical ? .critical : answers ? .timeSensitive : .active
         if answers, Attentions.shared.on { content.categoryIdentifier = Attentions.category }
         return (try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))) != nil
     }

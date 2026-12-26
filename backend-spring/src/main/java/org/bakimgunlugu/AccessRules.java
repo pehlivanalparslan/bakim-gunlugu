@@ -42,6 +42,8 @@ class AccessRules implements AuthorizationManager<RequestAuthorizationContext> {
             all(GET, "/api/v1/attention", null, GLUCOSE),
             all(PUT, "/api/v1/attention", trKey("Uyarıyla ilgilenme"), GLUCOSE),
             all(DELETE, "/api/v1/attention", trKey("Uyarıyla ilgilenme"), GLUCOSE),
+            // Kişinin kendi telefonunun ayarıdır.
+            all(PUT, "/api/v1/phone-alerts", null, GLUCOSE),
             // Dosya her türden geçmiş kayıt taşır; hepsini göremeyen kişi aktaramaz.
             all(GET, "/api/v1/imports", null, GLUCOSE, INSULIN, MEALS, HISTORY, WRITE),
             all(POST, "/api/v1/imports/preview", null, GLUCOSE, INSULIN, MEALS, HISTORY, WRITE),
