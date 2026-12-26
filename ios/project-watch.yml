@@ -1,0 +1,51 @@
+# iPhone uygulaması ve Apple Watch uygulaması birlikte: xcodegen generate --spec project-watch.yml
+# Xcode'da watchOS desteği kurulu olmalıdır (Settings > Components). Kurulu değilse project.yml kullanılır.
+include: project.yml
+options:
+  deploymentTarget: { watchOS: "10.0" }
+targets:
+  BakimGunlugu:
+    dependencies: [{ target: BakimGunluguWatch }]
+  BakimGunluguWatch:
+    type: application
+    platform: watchOS
+    sources: [Watch, Shared/AppLanguage.swift, Shared/CredentialStore.swift, Widget/GlanceViews.swift, Widget/LiveViews.swift, { path: ../contract/i18n, buildPhase: resources }]
+    dependencies: [{ package: BakimCore }, { target: BakimGunluguWatchWidget }]
+    entitlements:
+      path: Watch/Watch.entitlements
+      properties:
+        # Saat uygulaması ve saat yüzü bileşeni girişi bu grupla paylaşır.
+        keychain-access-groups: ["$(AppIdentifierPrefix)org.bakimgunlugu.shared"]
+    info:
+      path: Watch/Info.plist
+      properties:
+        CFBundleDisplayName: Bakım Günlüğü
+        CFBundleDevelopmentRegion: tr
+        CFBundleLocalizations: [tr, en]
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: org.bakimgunlugu.app
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.bakimgunlugu.app.watch
+        SWIFT_VERSION: "6.0"
+  BakimGunluguWatchWidget:
+    type: app-extension
+    platform: watchOS
+    sources: [WatchWidget, Shared/AppLanguage.swift, Shared/CredentialStore.swift, Widget/GlanceViews.swift, { path: ../contract/i18n, buildPhase: resources }]
+    dependencies: [{ package: BakimCore }]
+    entitlements:
+      path: WatchWidget/WatchWidget.entitlements
+      properties:
+        keychain-access-groups: ["$(AppIdentifierPrefix)org.bakimgunlugu.shared"]
+    info:
+      path: WatchWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Canlı şeker
+        CFBundleDevelopmentRegion: tr
+        CFBundleLocalizations: [tr, en]
+        NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.bakimgunlugu.app.watch.widget
+        SWIFT_VERSION: "6.0"

@@ -459,6 +459,28 @@ paths:
                     name: { type: string }
                     carbsG: { type: number, description: Bu adla en son yazılan miktar; hiç yazılmadıysa bulunmaz }
                     times: { type: integer }
+  /api/v1/phone-alerts:
+    put:
+      summary: iPhone'a sunucudan gönderilecek uyarı ve haberler; Apple anahtarı gerekir
+      description: Şekeri görme izni ister, yalnız kişisel kiptedir. news false ve profiles yoksa telefon silinir. Kurallar alert-cases.json ile telefondakiyle aynı tutulur.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, zone, news]
+              properties:
+                token: { type: string, description: "iOS'un bildirim anahtarı, onaltılık" }
+                zone: { type: string, description: Profil saatlerinin saat dilimi, examples: [Europe/Istanbul] }
+                news: { type: boolean, description: Diğer kişilerin haberleri gelsin }
+                profiles:
+                  type: object
+                  description: "Telefonda seçilen uyarı profilleri: own (sınırlar), timed (gece yarısından beri dakika), chosen (until 1970'ten beri saniye)"
+      responses:
+        "204": { description: Kaydedildi }
+        "400": { description: Telefon anahtarı veya uyarı ayarı geçersiz }
+        "409": { description: Sunucuda Apple bildirim anahtarı ayarlı değil }
   /api/v1/live-push:
     get:
       summary: Uzaktaki iPhone'un kilit ekranı güncellemesinin durumu

@@ -26,6 +26,7 @@ struct LanguageSetting: View {
         // iOS'un kendi düğmeleri ve izin soruları uygulamanın bir sonraki açılışında bu dile geçer.
         UserDefaults.standard.set([code], forKey: "AppleLanguages")
         WidgetCenter.shared.reloadAllTimelines()
+        WatchLink.shared.sync()
         Task { await LiveModel.shared.present(restart: true) }
     }
 }

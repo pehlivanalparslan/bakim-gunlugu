@@ -205,6 +205,43 @@ class LivePushTest {
         }
     }
 
+    /** Şeker uyarısı ve haber, telefonun uyanmasını beklemeden gelir. */
+    @Test
+    void sendsAlertsAndNewsToPhones() throws Exception {
+        var now = Instant.now();
+        readings = List.of(new LiveReading(now.minusSeconds(660), 64, null), new LiveReading(now.minusSeconds(360), 61, null));
+        var limits = json.readValue("{\"own\":{\"day\":{\"low\":70,\"high\":0,\"highMinutes\":60,\"fast\":0}},\"timed\":{}}", GlucoseAlert.Profiles.class);
+        var mother = Person.owner("Anne");
+        try (var server = start()) {
+            var phones = server.getBean(PhoneAlerts.class);
+            phones.save(mother, new PhoneAlerts.Input("cd".repeat(32), "Europe/Istanbul", true, limits));
+            // Erişimi olmayan kişinin telefonuna değer gitmez.
+            phones.save(new Person("silinen", "Teyze", Role.CARER, java.util.Set.of(Permission.GLUCOSE), null), new PhoneAlerts.Input("ef".repeat(32), "Europe/Istanbul", true, limits));
+            server.getBean(LivePush.class).turnOn(new Request(DEXCOM, null, null));
+            next();
+            var alert = next();
+            assertEquals("/apple/3/device/" + "cd".repeat(32), alert.path());
+            assertEquals("alert", alert.type());
+            assertEquals("Şeker düşük: 61 mg/dL", alert.aps().at("/alert/title").asString());
+            assertEquals("time-sensitive", alert.aps().path("interruption-level").asString());
+            assertEquals("ilgilen", alert.aps().path("category").asString());
+            assertEquals("update", next().aps().path("event").asString());
+            // Durum sürerken her ölçümde yeniden çalmaz; ayar yeniden gönderilse de susma süresi korunur.
+            phones.save(mother, new PhoneAlerts.Input("cd".repeat(32), "Europe/Istanbul", true, limits));
+            readings = List.of(readings.getLast(), new LiveReading(Instant.now(), 60, null));
+            assertEquals("liveactivity", next().type());
+
+            phones.news(mother, Attention.Kind.HELP);
+            assertNull(apple.poll(500, TimeUnit.MILLISECONDS), "Haberi veren kişinin kendisine gitmemeli");
+            phones.news(new Person("teyze", "Teyze", Role.CARER, java.util.Set.of(), null), Attention.Kind.HELP);
+            assertEquals("Teyze bakmanızı istiyor", next().aps().at("/alert/title").asString());
+
+            phones.save(mother, new PhoneAlerts.Input("cd".repeat(32), "Europe/Istanbul", false, null));
+            phones.news(new Person("teyze", "Teyze", Role.CARER, java.util.Set.of(), null), Attention.Kind.HELP);
+            assertNull(apple.poll(500, TimeUnit.MILLISECONDS), "Kapatılan telefona gitmemeli");
+        }
+    }
+
     @Test
     void acceptsOnlyCompleteLoginsToKnownAddresses() {
         var id = UUID.randomUUID();
