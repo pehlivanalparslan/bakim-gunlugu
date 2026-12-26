@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 /** Topluluk üyesi. `name` takma addır; gerçek ad istenmez. */
-record Member(String id, String name, String adultFrom, boolean moderator, long suspendedUntil, String suspendedReason) {
+record Member(String id, String name, String adultFrom, boolean moderator, long suspendedUntil, String suspendedReason, String textsVersion) {
     /** Yaş dolunca üye kendiliğinden yetişkin alanına geçer. */
     boolean adult(Instant now) {
         return !LocalDate.ofInstant(now, Launch.TURKEY).isBefore(LocalDate.parse(adultFrom));
@@ -26,7 +26,13 @@ record Member(String id, String name, String adultFrom, boolean moderator, long 
         if (!moderator) throw Refusal.forbidden("moderator-only", tr("Bu işlemi yalnız denetçi yapabilir"));
     }
 
+    /** Metinler değişince üye yenisini onaylayana kadar yazamaz. */
+    boolean consentNeeded() {
+        return !Members.TEXTS.equals(textsVersion);
+    }
+
     void requireActive(Instant now) {
+        if (consentNeeded()) throw Refusal.forbidden("consent", tr("Yazmadan önce güncel aydınlatma metnini ve kuralları onaylayın"));
         if (suspended(now)) throw Refusal.forbidden("suspended", tr("Hesabınız askıda olduğu için yazamaz ve toplantıya katılamazsınız"));
     }
 }

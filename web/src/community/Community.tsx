@@ -6,6 +6,7 @@ import { SettingsButton } from '../Settings';
 import { Account } from './Account';
 import { fetchState, type Space, type State } from './api';
 import { Chat } from './Chat';
+import { Consent } from './Consent';
 import { Join } from './Join';
 import { Meetings } from './Meetings';
 import { Moderation } from './Moderation';
@@ -47,6 +48,7 @@ export function Community() {
         {state && me && (
           <>
             {me.suspendedUntil && <p role="status" className="banner">{tr('Hesabınız {0} zamanına kadar askıda; okuyabilir ama yazamazsınız. Neden: {1}', formatDateTime(me.suspendedUntil), me.suspendedReason ?? '')}</p>}
+            {me.consentNeeded && <Consent contact={state.contact} onDone={load} />}
             {me.moderator && state.youth && (tab === 'questions' || tab === 'chat') && (
               <div className="segments" role="group" aria-label={tr('Yaş alanı')}>
                 <button aria-pressed={space === 'adult'} onClick={() => setSpace('adult')}>{tr('Yetişkin')}</button>

@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -36,9 +37,14 @@ class SessionController {
     record Sample(String id, String name, Space space, boolean moderator) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Me(String id, String name, Space space, boolean moderator, String suspendedUntil, String suspendedReason) {}
+    record Me(String id, String name, Space space, boolean moderator, String suspendedUntil, String suspendedReason, boolean consentNeeded) {}
 
     record Login(String name, String password) {}
+
+    record Recover(String name, String code, String password) {}
+
+    /** Yalnız bu yanıtta görünür. */
+    record Code(String recoveryCode) {}
 
     record Leave(String password) {}
 
@@ -58,8 +64,8 @@ class SessionController {
     @GetMapping("/session")
     State state(Authentication who) {
         var now = clock.instant();
-        var me = who == null ? null : members.find(who.getName()).map(m -> new Me(m.id(), m.name(), m.space(null, now), m.moderator(),
-                m.suspended(now) ? Times.iso(m.suspendedUntil()) : null, m.suspended(now) ? m.suspendedReason() : null)).orElse(null);
+        var me = who == null ? null : members.signedIn(who.getName()).map(m -> new Me(m.id(), m.name(), m.space(null, now), m.moderator(),
+                m.suspended(now) ? Times.iso(m.suspendedUntil()) : null, m.suspended(now) ? m.suspendedReason() : null, m.consentNeeded())).orElse(null);
         return new State(launch.contact(), launch.youth(), meetings.ready(), members.samples().stream().filter(m -> launch.youth() || m.adult(now))
                 .map(m -> new Sample(m.id(), m.name(), m.space(null, now), m.moderator())).toList(), me);
     }
@@ -86,13 +92,28 @@ class SessionController {
         if (session != null) session.invalidate();
     }
 
+    @PostMapping("/session/recovery")
+    Code recover(@RequestBody Recover input, HttpServletRequest request, HttpServletResponse response) {
+        return begin(members.recover(input.name(), input.code(), input.password()), request, response);
+    }
+
     @PostMapping("/members")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    void join(@RequestBody Members.NewMember input, HttpServletRequest request, HttpServletResponse response) {
+    Code join(@RequestBody Members.NewMember input, HttpServletRequest request, HttpServletResponse response) {
         var session = request.getSession();
         if (session.getAttribute(TOO_YOUNG) != null) throw Refusal.forbidden(TOO_YOUNG, tr("Topluluk 15 yaşından küçüklere açık değildir. Anne veya babanız kendi adına katılabilir"));
         if (input.born() != null && Members.tooYoung(input.born(), members.today())) session.setAttribute(TOO_YOUNG, true);
-        start(members.join(input), request, response);
+        return begin(members.join(input), request, response);
+    }
+
+    private Code begin(Members.Joined member, HttpServletRequest request, HttpServletResponse response) {
+        start(member.id(), request, response);
+        return new Code(member.recoveryCode());
+    }
+
+    @PutMapping("/me/consent")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void consent(Member me) {
+        members.consent(me);
     }
 
     @DeleteMapping("/me")
@@ -129,7 +150,7 @@ class SessionController {
     private void start(String id, HttpServletRequest request, HttpServletResponse response) {
         if (request.getSession(false) != null) request.changeSessionId();
         var context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(id, null, AuthorityUtils.NO_AUTHORITIES));
+        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(members.session(id), null, AuthorityUtils.NO_AUTHORITIES));
         SecurityContextHolder.setContext(context);
         sessions.saveContext(context, request, response);
     }
