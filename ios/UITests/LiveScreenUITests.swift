@@ -191,6 +191,19 @@ final class LiveScreenUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(element(containing: "141 mg/dL").waitForExistence(timeout: 15))
 
+        reveal(app.buttons["Gece ekranı"]).tap()
+        XCTAssertTrue(element(containing: "Bu ekran alarm vermez").waitForExistence(timeout: 15))
+        reveal(app.buttons["Loş"]).tap()
+        XCTAssertTrue(app.buttons["Loş"].isSelected)
+        screenshot("gece")
+        app.buttons["Kapat"].tap()
+
+        // Loop kartı insülinden öncedir.
+        reveal(element(containing: "2,35 ünite"))
+        reveal(element(containing: "3 gün 4 saat"))
+        XCTAssertFalse(element(containing: "Loop çalışması görünmüyor").exists)
+        screenshot("loop")
+
         // İnsülin şekerden sonra yüklenir; satırlar yukarıdan aşağıya sırayla aranır.
         reveal(element(containing: "0,15 ünite"))
         reveal(element(containing: "1,25 ünite/saat"))

@@ -68,6 +68,7 @@ struct NowScreen: View {
                     if let advice = model.advice {
                         if model.calculated { result(advice) }
                         state(advice)
+                        if advice.low { RecheckCard() }
                         if model.needsSettings { invitation }
                         if model.canCalculate { questions }
                     } else if model.busy {

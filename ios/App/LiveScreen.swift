@@ -7,6 +7,7 @@ struct LiveScreen: View {
     let export: DiaryExport
     @State private var showSignIn = false
     @State private var showDisplay = false
+    @State private var showNight = false
     @State private var refreshing = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -25,6 +26,7 @@ struct LiveScreen: View {
         }
         .sheet(isPresented: $showSignIn) { SourceSignIn(model: model) }
         .sheet(isPresented: $showDisplay) { LiveDisplay(model: model, day: day) }
+        .fullScreenCover(isPresented: $showNight) { NightScreen(model: model) }
     }
 
     private var title: some View { Text(tr("Canlı şeker")).type(.title).accessibilityAddTraits(.isHeader) }
@@ -68,7 +70,9 @@ struct LiveScreen: View {
                     }
                     latest(login, now: context.date)
                     if let error = model.error { problem(error, login.vendor) }
+                    Button(tr("Gece ekranı")) { showNight = true }.buttonStyle(SecondaryButtonStyle())
                     if !model.readings.isEmpty { chart(login.vendor, now: context.date) }
+                    if model.readsLoop { LoopCard(model: model, vendor: login.vendor, now: context.date) }
                     if model.readsInsulin {
                         InsulinSummary(model: model, vendor: login.vendor, now: context.date)
                     }
@@ -103,7 +107,7 @@ struct LiveScreen: View {
                 if let person = model.person {
                     Text("\(login.vendor.title) · \(person)").type(.bodyStrong)
                 }
-                if stale { staleNotice(last.ageMinutes(now: now)) }
+                if stale { Notice { WarningText(staleText(last, now: now)) } }
             }
         } else if model.loaded {
             Text(tr("Son {0} saatte ölçüm yok. {1}", login.vendor.historyHours, login.vendor.emptyNote)).type(.body)
@@ -111,14 +115,6 @@ struct LiveScreen: View {
             ProgressView(tr("Yükleniyor…"))
         } else {
             Text(tr("Veri yok")).type(.question)
-        }
-    }
-
-    private func staleNotice(_ age: Int) -> some View {
-        Notice {
-            WarningText(age > 0
-                ? tr("{0} yeni ölçüm gelmedi. Şu anki değer için sensörün kendi uygulamasına bakın.", formatDuration(age))
-                : tr("Ölçümün saati telefonun saatinden ileride. Telefonun saatini kontrol edin; şu anki değer için sensörün kendi uygulamasına bakın."))
         }
     }
 
@@ -181,6 +177,13 @@ struct LiveScreen: View {
         }
         .buttonStyle(.plain)
     }
+}
+
+func staleText(_ reading: GlucoseReading, now: Date) -> String {
+    let age = reading.ageMinutes(now: now)
+    return age > 0
+        ? tr("{0} yeni ölçüm gelmedi. Şu anki değer için sensörün kendi uygulamasına bakın.", formatDuration(age))
+        : tr("Ölçümün saati telefonun saatinden ileride. Telefonun saatini kontrol edin; şu anki değer için sensörün kendi uygulamasına bakın.")
 }
 
 /// Büyük değer, yönü ve yaşı. Eski ölçüm küçülür, soluklaşır ve yön oku kalkar.
