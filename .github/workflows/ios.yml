@@ -1,20 +1,12 @@
 name: iOS
-# Depo herkese açıkken ücretsizdir. Depo gizlenmeden önce push ve pull_request tetikleyicilerini kaldırın.
+# Yalnız elle başlatılır; Alparslan GitHub'da test ve hata e-postası istemiyor (2026-12-26). Actions sekmesinde de kapalıdır.
 on:
-  # Ücretsiz Mac sayısı az: pull request'te yalnız iPhone'u ilgilendiren değişiklikler sınanır (PR'ın tamamına bakılır).
-  # Arka uç değişikliğinin iPhone'a etkisi main'de sınanır.
-  pull_request:
-    paths: ['ios/**', 'contract/expected/**', 'contract/sample-events.json', 'contract/voice-*.json', '.github/workflows/ios.yml']
-  push:
-    branches: [main]
-    paths: ['ios/**', 'contract/**', 'backend-spring/**', '!backend-spring/src/test/**', '.github/workflows/ios.yml']
   workflow_dispatch:
 permissions:
   contents: read
-# Aynı PR'a yeni gönderim gelince eskisi iptal olur. main'de süren çalışma biter, sırada yalnız en yenisi bekler.
 concurrency:
   group: ios-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: true
 jobs:
   build:
     # Apple işlemcili ücretsiz Mac'ler sırada bekleyip iptal oluyor; Intel olanlar hemen açılıyor.
