@@ -89,6 +89,8 @@ class MembersTest {
             assertTrue(day.at("/overview").has("readings"));
             assertFalse(day.at("/overview").has("meals"), "Paylaşılmayan öğünler sıfır görünmez");
             assertEquals(403, carer.status("GET", "frequent-meals"));
+            assertEquals(403, carer.status("GET", "imports"));
+            assertEquals(403, carer.status("DELETE", "imports?source=CareLink"));
             assertEquals(403, carer.status("GET", "days/2026-01-01"));
             assertEquals(403, carer.send("DELETE", "entries/" + insulin, null).status(), "Göremediği dozu silemez");
             assertEquals(403, carer.send("PUT", "entries/" + UUID.randomUUID(), "{\"type\":\"insulin\",\"effectiveAt\":\"" + now + "\",\"units\":1}").status());

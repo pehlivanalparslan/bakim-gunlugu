@@ -38,6 +38,11 @@ class AccessRules implements AuthorizationManager<RequestAuthorizationContext> {
             all(DELETE, "/api/v1/insulin/*/separate-from/*", DIARY, INSULIN, WRITE),
             all(PUT, "/api/v1/glucose", trKey("Sensör ölçümleri"), GLUCOSE, WRITE),
             all(DELETE, "/api/v1/glucose", trKey("Sensör ölçümleri"), GLUCOSE, HISTORY, WRITE),
+            // Dosya her türden geçmiş kayıt taşır; hepsini göremeyen kişi aktaramaz.
+            all(GET, "/api/v1/imports", null, GLUCOSE, INSULIN, MEALS, HISTORY, WRITE),
+            all(POST, "/api/v1/imports/preview", null, GLUCOSE, INSULIN, MEALS, HISTORY, WRITE),
+            all(PUT, "/api/v1/imports", trKey("Dosyadan aktarma"), GLUCOSE, INSULIN, MEALS, HISTORY, WRITE),
+            all(DELETE, "/api/v1/imports", trKey("Dosyadan aktarma"), GLUCOSE, INSULIN, MEALS, HISTORY, WRITE),
             all(PUT, "/api/v1/pump-events", trKey("Pompa kayıtları"), INSULIN, WRITE),
             all(GET, "/api/v1/reports/**", trKey("Rapor"), GLUCOSE, INSULIN, MEALS, HISTORY),
             all(GET, "/api/v1/meals/**", trKey("Rapor"), GLUCOSE, INSULIN, MEALS, HISTORY),

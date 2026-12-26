@@ -157,6 +157,22 @@ dağılım, önceki dönemle karşılaştırma ve öneriler. Hedef aralık deği
   verdiği için uygulama günde en az iki kez açılmalıdır; Nightscout'tan son 90 gün bir kez alınır.
 - Örnek kipte yaklaşık altı aylık sentetik geçmiş vardır.
 
+### Dosyadan aktarma
+
+Web'de "Rapor" sekmesinin altındaki "Dosyadan aktarma", Dexcom Clarity, LibreView ve Medtronic CareLink'ten indirilen CSV dosyasını günlüğe ekler
+(`FileImport.java`). Yalnız kişisel günlükte çalışır. Önce ne ekleneceği gösterilir; dosyanın kendisi saklanmaz. Aktarılanlar telefonlarda da görünür.
+
+- **Alınanlar:** sensör ve parmak ucu ölçümleri, karbonhidrat, hızlı ve uzun etkili dozlar. "Low" ve "High" yazan ölçümler 40 altı ve 400 üstü
+  olarak alınır. Alınmayan satırlar nedenleriyle sayılır. Miktarı yazmayan doz sıfır sayılmaz, "miktarı bilinmiyor" görünür.
+- **İki kez sayılmaz:** canlı ölçümün 2,5 dakika yakınındaki dosya ölçümü kullanılmaz. 15 dakika içinde günlükte aynı miktarda doz, aynı parmak ucu değeri
+  veya bir öğün varsa dosyadaki eklenmez; günlükteki bir kayıt dosyadan yalnız birini karşılar. Farklı miktarda ama 2 dakika yakındaki doz
+  "olası kopya" olur. Aynı dosya yeniden seçilebilir.
+- **Bazal alınmaz:** CareLink yalnız bazal hızını ve günlük otomatik insülin toplamını yazar; o günlerin toplamında bazal boşluğu bildirilir.
+- **Tarihler:** saatler Türkiye saati sayılır. "03-04-2026" gibi yazımda sıra dosyadan anlaşılamıyorsa sorulur.
+- **Silmek:** bir kaynağın dosyadan gelen bütün kayıtları tek düğmeyle silinir; elle girilenler ve canlı ölçümler kalır.
+- **Sınır:** Biçimler yayımlanmış açıklamalara göre yazıldı ve uydurma dosyalarla sınandı; gerçek bir hesabın dosyasıyla denenmedi.
+  CareLink dosyası İngilizce indirilmelidir.
+
 ### Öğün sonuçları
 
 "Rapor" sekmesindeki "Öğünler", her öğünden sonra şekerin ne kadar yükseldiğini ve bolusun yemekten kaç dakika önce yapıldığını gösterir

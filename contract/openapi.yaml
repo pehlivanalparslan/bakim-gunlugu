@@ -267,6 +267,49 @@ paths:
       responses:
         "204": { description: Kaynağın ölçümü yok }
         "409": { description: Örnek kip }
+  /api/v1/imports/preview:
+    post:
+      summary: Clarity, LibreView veya CareLink CSV dosyasından nelerin ekleneceğini gösterir (yalnız kişisel kip); hiçbir şey saklamaz
+      parameters: [{ $ref: "#/components/parameters/DateOrder" }]
+      requestBody: { required: true, content: { application/octet-stream: { schema: { type: string, format: binary, maxLength: 30000000 } } } }
+      responses:
+        "200": { description: Ön izleme, content: { application/json: { schema: { $ref: "#/components/schemas/ImportResult" } } } }
+        "400": { description: Dosya tanınmadı veya okunamadı }
+        "409": { description: Örnek kip }
+  /api/v1/imports:
+    get:
+      summary: Dosyadan aktarılmış kayıtların kaynakları
+      responses:
+        "200":
+          description: Kaynaklar
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [source, readings, records, from, to]
+                  properties:
+                    source: { type: string, enum: [Dexcom Clarity, LibreView, CareLink] }
+                    readings: { type: integer, description: Sensör ölçümleri }
+                    records: { type: integer, description: "Öğün, doz ve parmak ucu kayıtları" }
+                    from: { type: string, format: date }
+                    to: { type: string, format: date }
+    put:
+      summary: Dosyadaki kayıtları ekler (yalnız kişisel kip); günlükte zaten olan kayıt ve yeniden gönderilen dosya ikinci kez sayılmaz
+      parameters: [{ $ref: "#/components/parameters/DateOrder" }]
+      requestBody: { required: true, content: { application/octet-stream: { schema: { type: string, format: binary, maxLength: 30000000 } } } }
+      responses:
+        "200": { description: Eklenenler, content: { application/json: { schema: { $ref: "#/components/schemas/ImportResult" } } } }
+        "400": { description: Dosya okunamadı veya tarih sırası seçilmedi; hiçbir şey eklenmez }
+        "409": { description: Örnek kip }
+    delete:
+      summary: Kaynağın dosyadan aktarılmış bütün kayıtlarını siler
+      parameters:
+        - { name: source, in: query, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Kaynağın kaydı yok }
+        "409": { description: Örnek kip }
   /api/v1/target:
     put:
       summary: Raporun hedef aralığını değiştirir
@@ -574,7 +617,33 @@ paths:
         "409": { description: Şifre zaten var }
         "429": { description: Çok fazla yanlış deneme }
 components:
+  parameters:
+    DateOrder:
+      name: dateOrder
+      in: query
+      description: Tarihlerde önce günün mü ayın mı yazdığı; yalnız dosyadan anlaşılamıyorsa kullanılır
+      schema: { type: string, enum: [dayFirst, monthFirst] }
   schemas:
+    ImportResult:
+      type: object
+      required: [lines, added, low, high, skipped]
+      properties:
+        source: { type: string, enum: [Dexcom Clarity, LibreView, CareLink] }
+        person: { type: string, description: Dosyada yazan ad; saklanmaz }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        dateChoices:
+          type: array
+          description: Varsa gün ve ayın sırası anlaşılamamıştır; kişi seçmeden dosya okunmaz
+          items: { type: object, required: [order, from, to], properties: { order: { type: string, enum: [dayFirst, monthFirst] }, from: { type: string, format: date }, to: { type: string, format: date } } }
+        lines:
+          type: array
+          items: { type: object, required: [title, found, added, known], properties: { title: { type: string }, found: { type: integer }, added: { type: integer }, known: { type: integer, description: Günlükte zaten var } } }
+        added: { type: integer }
+        low: { type: integer, description: 'Sayı yerine "Low" yazan ölçümler; 39 olarak alınır' }
+        high: { type: integer, description: 'Sayı yerine "High" yazan ölçümler; 401 olarak alınır' }
+        skipped: { type: array, items: { type: object, required: [text, count], properties: { text: { type: string }, count: { type: integer } } } }
+        possibleDuplicates: { type: integer, description: Eklendikten sonra olası kopya sayılıp toplama girmeyen dozlar }
     Permission: { enum: [glucose, insulin, meals, history, card, care, health, tasks, write, dose, settings, sharing] }
     Me:
       type: object

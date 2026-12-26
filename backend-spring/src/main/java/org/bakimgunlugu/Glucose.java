@@ -1,13 +1,19 @@
 package org.bakimgunlugu;
 
 import static java.util.Comparator.comparing;
+import static java.util.stream.Collectors.groupingBy;
+import static java.util.stream.Collectors.toList;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import org.bakimgunlugu.Model.Event;
 import org.bakimgunlugu.Model.Source;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -27,6 +33,8 @@ class Glucose {
 
     /** Aynı günü iki kopya birden okuyup yazarsa ölçüm kaybolmasın. */
     private static final String SHARED = "glucose";
+    /** Sensörler beş dakikada bir ölçer; bunun yarısından yakın iki ölçüm aynı an sayılır. */
+    private static final Duration SAME_READING = Duration.ofSeconds(150);
 
     private final JdbcClient db;
     private final Seal seal;
@@ -47,14 +55,16 @@ class Glucose {
      * aynı ölçüm yeniden gönderilebilir.
      */
     void add(GlucoseInput input, Instant now) {
+        add(input.source(), input.readings().stream().map(r -> new Reading(r.at().toInstant(), r.mgDl().intValueExact(), input.source())).toList(), now);
+    }
+
+    void add(String source, List<Reading> readings, Instant now) {
         var byDay = new TreeMap<LocalDate, List<Stored>>();
-        for (var r : input.readings()) {
-            var at = r.at().toInstant();
-            byDay.computeIfAbsent(at.atOffset(CareRules.TURKEY).toLocalDate(), d -> new ArrayList<>())
-                    .add(new Stored(at.getEpochSecond(), r.mgDl().intValueExact(), now.getEpochSecond()));
+        for (var r : readings) {
+            byDay.computeIfAbsent(day(r.at()), d -> new ArrayList<>()).add(new Stored(r.at().getEpochSecond(), r.mgDl(), now.getEpochSecond()));
         }
         shared.change(SHARED, previous -> {
-            byDay.forEach((date, added) -> merge(date, input.source(), added));
+            byDay.forEach((date, added) -> merge(date, source, added));
             return null;
         });
     }
@@ -71,6 +81,13 @@ class Glucose {
         save(day);
     }
 
+    /** Kaynağa ve güne göre ölçüm sayısı. */
+    Map<String, Map<String, Integer>> sources() {
+        var result = new TreeMap<String, Map<String, Integer>>();
+        for (var day : all()) day.sources().forEach((source, list) -> result.computeIfAbsent(source, s -> new TreeMap<>()).put(day.day(), list.size()));
+        return result;
+    }
+
     /** Yanlış hesaptan aktarılan ölçümler geri alınabilsin diye kaynağın bütün ölçümlerini siler. */
     void deleteSource(String source) {
         shared.change(SHARED, previous -> {
@@ -83,21 +100,57 @@ class Glucose {
         });
     }
 
-    /** İki gün de dahil, zaman sırasında. */
+    /** İki gün de dahil, zaman sırasında. Dosyadan alınmış kopyalar katılmaz. */
     List<Reading> between(LocalDate first, LocalDate last) {
+        return withoutCopies(first.datesUntil(last.plusDays(1)).flatMap(date -> stored(date).stream()).toList());
+    }
+
+    /** Verilen günlerde saklanan bütün ölçümler, kopyalar da dahil. */
+    List<Reading> on(Set<LocalDate> days) {
+        return days.stream().flatMap(date -> stored(date).stream()).toList();
+    }
+
+    static LocalDate day(Instant at) {
+        return at.atOffset(CareRules.TURKEY).toLocalDate();
+    }
+
+    private List<Reading> stored(LocalDate date) {
         var result = new ArrayList<Reading>();
-        for (var date = first; !date.isAfter(last); date = date.plusDays(1)) {
-            load(date).sources().forEach((source, list) ->
-                    list.forEach(s -> result.add(new Reading(Instant.ofEpochSecond(s.at()), s.mgDl(), source))));
+        load(date).sources().forEach((source, list) -> list.forEach(s -> result.add(new Reading(Instant.ofEpochSecond(s.at()), s.mgDl(), source))));
+        return result;
+    }
+
+    /**
+     * Aynı sensör hem canlı hem dosyadan gelebilir. Dosyadaki ölçümün yakınında canlı ölçüm varsa canlı olan geçerlidir. Saklanırken
+     * değil okunurken ayıklanır: canlı ölçümler dosyadan sonra da gelebilir, kaynak silinince ötekinin ölçümleri geri görünür.
+     */
+    static List<Reading> withoutCopies(List<Reading> readings) {
+        var bySource = readings.stream().collect(groupingBy(Reading::source, TreeMap::new, toList()));
+        var result = new ArrayList<Reading>();
+        var taken = new TreeSet<Instant>();
+        bySource.forEach((source, list) -> {
+            if (!ImportFile.SOURCES.contains(source)) result.addAll(list);
+        });
+        result.forEach(r -> taken.add(r.at()));
+        for (var source : ImportFile.SOURCES) {
+            var kept = bySource.getOrDefault(source, List.of()).stream().filter(r -> !isNear(taken, r.at())).toList();
+            result.addAll(kept);
+            kept.forEach(r -> taken.add(r.at()));
         }
         result.sort(comparing(Reading::at).thenComparing(Reading::source));
         return result;
     }
 
+    static boolean isNear(TreeSet<Instant> taken, Instant at) {
+        var next = taken.ceiling(at.minus(SAME_READING));
+        return next != null && !next.isAfter(at.plus(SAME_READING));
+    }
+
     /** Günlük ekranında sensör kaydı olarak görünür. */
     List<Event> eventsOf(LocalDate date) {
+        var shown = new HashSet<>(withoutCopies(stored(date)));
         var result = new ArrayList<Event>();
-        load(date).sources().forEach((source, list) -> list.forEach(s -> result.add(new Event("sensor", "glucose-" + source + "-" + s.at(),
+        load(date).sources().forEach((source, list) -> list.stream().filter(s -> shown.contains(new Reading(Instant.ofEpochSecond(s.at()), s.mgDl(), source))).forEach(s -> result.add(new Event("sensor", "glucose-" + source + "-" + s.at(),
                 String.valueOf(s.at()), new Source("sensor", source), CareRules.iso(Instant.ofEpochSecond(s.at())),
                 CareRules.iso(Instant.ofEpochSecond(s.receivedAt())), "verified", "mg/dL", s.mgDl(), null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, null, null, null))));
