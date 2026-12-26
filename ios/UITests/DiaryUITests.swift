@@ -57,7 +57,9 @@ final class DiaryUITests: XCTestCase {
         for _ in 0..<12 {
             let top = settings.exists && settings.isHittable && settings.frame.maxY < 140 ? settings.frame.maxY : 56
             if element.frame.maxY > submit.frame.minY - 16 {
-                drag(from: 0.36, to: 0.2)
+                // Büyük telefonda klavye açıkken formun üst bölümünden sürüklemek kaydırmayabiliyor; düğmenin hemen üstünden başlanır.
+                let start = min(0.46, max(0.36, (submit.frame.minY - 24) / app.frame.height))
+                drag(from: start, to: start - 0.16)
             } else if element.frame.minY < top {
                 // Fazla kayıp formun üst kenarının dışında kaldı; orada dokunulamaz.
                 drag(from: 0.2, to: 0.3)
