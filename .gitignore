@@ -11,3 +11,4 @@ local.properties
 .kotlin/
 data/
 .env
+ios/BakimCore/Package.resolved
