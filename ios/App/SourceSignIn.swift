@@ -1,93 +1,235 @@
 import BakimCore
 import SwiftUI
 
-/// Kaynak seçimi, giriş ve bağlantıyı kesme.
+/// Kaynak seçimi, giriş, deneme ve bağlantıyı kesme. Bağlıyken aynı ekran, dolu alanlarla düzenleme için açılır.
 struct SourceSignIn: View {
     let model: LiveModel
     @Environment(\.dismiss) private var dismiss
-    @State private var vendor = Vendor.dexcom
-    @State private var username = ""
-    @State private var region = DexcomRegion.outsideUS
-    @State private var site = ""
-    @State private var secret = ""
+    @Environment(\.dynamicTypeSize) private var size
+    @State private var draft: SourceDraft
+    /// Yeni bağlantıda önce kaynak seçilir.
+    @State private var choosing: Bool
     /// Libre hesabı birden çok kişiyi takip ediyorsa seçim için gösterilir.
     @State private var people: [LibreLogin] = []
-    @State private var busy = false
+    @State private var busy: Work?
+    @State private var result: String?
     @State private var message: String?
     @FocusState private var focus: Field?
     @State private var confirmSignOut = false
     @State private var signOutFailed = false
 
-    private enum Field { case account, secret }
+    private enum Field { case name, account, secret }
+    private enum Work { case testing, saving }
+
+    init(model: LiveModel) {
+        self.model = model
+        _draft = State(initialValue: SourceDraft(saved: model.login, name: model.name, rejected: model.error?.needsSignIn == true))
+        _choosing = State(initialValue: model.login == nil)
+    }
+
+    private var vendor: Vendor { draft.vendor }
 
     var body: some View {
+        Group { if choosing { chooser } else { form } }
+            .disabled(busy != nil)
+            .interactiveDismissDisabled(busy != nil)
+            // Sonuç, hata ve kişi listesi girilen bilgiye aittir; bilgi değişince geçersizdir. Ad bunları etkilemez.
+            .onChange(of: [vendor.rawValue, draft.account, draft.secret, draft.region.rawValue]) {
+                people = []
+                result = nil
+                message = nil
+            }
+    }
+
+    private var chooser: some View {
+        Page {
+            VStack(alignment: .leading, spacing: 18) {
+                SheetHeader(title: tr("Kaynak seçin"), closeLabel: tr("Vazgeç")) { if model.login == nil { dismiss() } else { choosing = false } }
+                VStack(alignment: .leading, spacing: 18) {
+                    Text(tr("Şeker değeri hangi sistemden gelsin?")).type(TypeStyle(size: 17))
+                    VStack(spacing: 0) {
+                        ForEach(Vendor.allCases, id: \.self) { option in
+                            vendorRow(option, on: model.login != nil && option == vendor)
+                        }
+                    }
+                    .rowCard()
+                }
+                .padding(.horizontal, 20)
+            }
+        }
+    }
+
+    private func vendorRow(_ option: Vendor, on: Bool) -> some View {
+        Button {
+            draft.choose(option)
+            choosing = false
+        } label: {
+            HStack(spacing: 14) {
+                VStack(alignment: .leading) {
+                    Text(option.title).type(.bodyStrong)
+                    Text(option.via).type(.secondary).foregroundStyle(Palette.textMuted)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: on ? "checkmark" : "chevron.right")
+                    .font(.system(size: on ? 18 : 14, weight: .semibold)).foregroundStyle(on ? Palette.accent : Palette.textMuted)
+            }
+            .padding(.vertical, 12)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 72)
+            .contentShape(Rectangle())
+            .rowLine()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(option.title), \(option.via)")
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private var form: some View {
         ScrollViewReader { proxy in
             Page {
                 VStack(alignment: .leading, spacing: 18) {
-                    SheetHeader(title: tr("Kaynağa bağlan"), closeLabel: tr("Vazgeç")) { dismiss() }
-                    VStack(alignment: .leading, spacing: 18) {
-                        Text(tr("Şeker değeri hangi sistemden gelsin?")).type(TypeStyle(size: 17))
-                        vendors
-                        fields
-                        Text(vendor.loginNote).type(.secondary).foregroundStyle(Palette.textMuted)
+                    SheetHeader(title: vendor.title, closeLabel: tr("Vazgeç")) { dismiss() }
+                    VStack(alignment: .leading, spacing: 22) {
+                        Text(vendor.intro).type(TypeStyle(size: 17)).foregroundStyle(Palette.textMuted)
+                        section(note: model.login == nil ? nil : tr("Başka bir sensöre geçtiyseniz buradan değiştirin. Günlükteki kayıtlarınız silinmez; ölçümleri günlüğe kaydetmeyi yeni kaynakta yeniden açın.")) {
+                            sourceRow
+                        }
+                        section(note: vendor.loginNote) { fields }.id("alanlar")
                         if !people.isEmpty { peopleList.id("kisiler") }
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             Image(systemName: "lock").accessibilityHidden(true)
-                            Text(tr("Giriş bilgisi yalnız bu telefonun anahtar zincirinde saklanır ve yalnız seçtiğiniz kaynağa gönderilir."))
+                            Text(storageNote)
                         }
                         .type(.secondary).foregroundStyle(Palette.textMuted)
+                        tester
                         if let login = model.login { current(login) }
                     }
                     .padding(.horizontal, 20)
                 }
             }
             .scrollDismissesKeyboard(.interactively)
+            // Küçük telefonda klavye açılınca şifre satırı alttaki düğmenin arkasında kalır; alanlar yukarı alınır.
+            // Çok büyük yazıda alanların hepsi sığmaz, yalnız yazılan alanın görünmesi yeter; onu iOS yapar.
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                guard focus != nil, !size.isAccessibilitySize else { return }
+                withAnimation { proxy.scrollTo("alanlar", anchor: .top) }
+            }
             .onChange(of: people.isEmpty) {
                 if !people.isEmpty { withAnimation { proxy.scrollTo("kisiler", anchor: .center) } }
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            SubmitBar(title: busy ? tr("Bağlanılıyor…") : tr("Bağlan"), message: message, enabled: complete, action: signIn)
+            SubmitBar(title: busy == .saving ? tr("Bağlanılıyor…") : model.login == nil ? tr("Bağlan") : tr("Kaydet"),
+                      message: message, enabled: draft.complete, action: save)
         }
-        .disabled(busy)
-        .interactiveDismissDisabled(busy)
-        .onChange(of: vendor) {
-            // Bir kaynağın şifresi yanlışlıkla ötekine gönderilmesin.
-            secret = ""
-            message = nil
-        }
-        // Liste, girilen hesaba aittir; bilgi değişince geçersizdir.
-        .onChange(of: [vendor.rawValue, username, secret]) { people = [] }
-        .onAppear { if let current = model.login { vendor = current.vendor } }
     }
 
-    private var vendors: some View {
-        VStack(spacing: 0) {
-            ForEach(Vendor.allCases, id: \.self) { option in
-                let on = option == vendor
-                Button { vendor = option } label: {
-                    HStack(spacing: 14) {
-                        Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                            .font(.system(size: 24)).foregroundStyle(on ? Palette.accent : Palette.textMuted)
-                        VStack(alignment: .leading) {
-                            Text(option.title).type(.bodyStrong)
-                            Text(option.via).type(.secondary).foregroundStyle(Palette.textMuted)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.vertical, 12)
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 72)
-                    .background(on ? Palette.accentSoft : Palette.surface)
-                    .contentShape(Rectangle())
-                    .rowLine()
+    private func section(note: String?, @ViewBuilder rows: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(spacing: 0, content: rows).rowCard()
+            if let note { Text(note).type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 4) }
+        }
+    }
+
+    private var sourceRow: some View {
+        Button { choosing = true } label: {
+            FormRow(label: tr("Sensör / hesap")) { chosen(vendor.title, "chevron.right") }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(tr("Sensör / hesap")), \(vendor.title)")
+    }
+
+    private func chosen(_ title: String, _ symbol: String) -> some View {
+        HStack(spacing: 8) {
+            Text(title).multilineTextAlignment(.trailing)
+            Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
+        }
+        .foregroundStyle(Palette.textMuted)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    @ViewBuilder
+    private var fields: some View {
+        FormRow(label: tr("İsim"), onTap: { focus = .name }) {
+            TextField(tr("İsim"), text: $draft.name, prompt: Text(vendor == .libre ? tr("servisten gelsin") : tr("isteğe bağlı")))
+                .accessibilityLabel(tr("İsim"))
+                .textInputAutocapitalization(.words).autocorrectionDisabled()
+                .submitLabel(.next)
+                .onSubmit { focus = .account }
+                .focused($focus, equals: .name)
+        }
+        switch vendor {
+        case .dexcom:
+            accountRow(tr("Kullanıcı adı"), spoken: tr("E-posta veya kullanıcı adı"))
+            secretRow(tr("Şifre"), spoken: tr("Dexcom şifresi"))
+            Menu {
+                Picker(tr("Bölge"), selection: $draft.region) {
+                    ForEach(DexcomRegion.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(option.title), \(option.via)")
-                .accessibilityAddTraits(on ? .isSelected : [])
+            } label: {
+                FormRow(label: tr("Bölge")) { chosen(draft.region.title, "chevron.up.chevron.down") }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(tr("Bölge"))
+            .accessibilityValue(draft.region.title)
+        case .libre:
+            accountRow(tr("E-posta"), spoken: tr("LibreLinkUp e-postası"))
+            secretRow(tr("Şifre"), spoken: tr("LibreLinkUp şifresi"))
+        case .nightscout:
+            FormRow(label: tr("Site adresi"), onTap: { focus = .account }) {
+                TextField(tr("Site adresi (https://…)"), text: $draft.account, prompt: Text(verbatim: "https://"))
+                    .accessibilityLabel(tr("Site adresi (https://…)"))
+                    .textContentType(.URL).keyboardType(.URL)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .focused($focus, equals: .account)
+            }
+            secretRow(tr("Erişim anahtarı"), spoken: tr("Erişim anahtarı (gerekiyorsa)"), hint: tr("gerekiyorsa"))
+        }
+    }
+
+    private func accountRow(_ label: String, spoken: String) -> some View {
+        FormRow(label: label, onTap: { focus = .account }) {
+            TextField(spoken, text: $draft.account, prompt: Text(verbatim: "ornek@eposta.com"))
+                .accessibilityLabel(spoken)
+                .textContentType(.username).keyboardType(.emailAddress)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .submitLabel(.next)
+                .onSubmit { focus = .secret }
+                .focused($focus, equals: .account)
+        }
+    }
+
+    private func secretRow(_ label: String, spoken: String, hint: String = "") -> some View {
+        FormRow(label: label, onTap: { focus = .secret }) {
+            // Saklanan şifre ekrana getirilmez; boş bırakılırsa onun kullanılacağı yazar.
+            SecureField(spoken, text: $draft.secret, prompt: Text(draft.usesSavedSecret ? tr("değişmedi") : hint))
+                .accessibilityLabel(spoken)
+                .textContentType(vendor == .nightscout ? nil : .password)
+                .submitLabel(.go)
+                .onSubmit { if draft.complete { save() } }
+                .focused($focus, equals: .secret)
+        }
+    }
+
+    private var storageNote: String {
+        RemoteUpdate.shared.isOn
+            ? tr("Giriş bilgisi bu telefonun anahtar zincirinde saklanır. \"Uzaktan güncelle\" açık olduğu için seçtiğiniz kaynakla birlikte kişisel günlüğünüzün sunucusuna da gönderilir.")
+            : tr("Giriş bilgisi yalnız bu telefonun anahtar zincirinde saklanır ve yalnız seçtiğiniz kaynağa gönderilir.")
+    }
+
+    private var tester: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button(busy == .testing ? tr("Deneniyor…") : result == nil ? tr("Bağlantıyı dene") : tr("Tekrar dene"), action: test)
+                .buttonStyle(SecondaryButtonStyle())
+                .disabled(!draft.complete)
+                .opacity(draft.complete ? 1 : 0.5)
+            if let result {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.accent).accessibilityHidden(true)
+                    Text(result).type(.body)
+                }
             }
         }
-        .rowCard()
     }
 
     private var peopleList: some View {
@@ -95,7 +237,7 @@ struct SourceSignIn: View {
             Text(tr("Kimin değeri gösterilsin?")).sectionTitle()
             VStack(spacing: 0) {
                 ForEach(people) { person in
-                    Button { connect { .libre(person) } } label: {
+                    Button { run(.saving) { try await connect(.libre(person)) } } label: {
                         HStack {
                             Text(person.person).type(.bodyStrong)
                             Spacer()
@@ -134,98 +276,88 @@ struct SourceSignIn: View {
         .padding(.top, 10)
     }
 
-    @ViewBuilder
-    private var fields: some View {
-        switch vendor {
-        case .dexcom:
-            accountField(tr("E-posta veya kullanıcı adı"))
-            secretField(tr("Dexcom şifresi")).textContentType(.password)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(tr("Bölge")).type(TypeStyle(size: 15, weight: .semibold))
-                Segments(label: tr("Bölge"), options: DexcomRegion.allCases.map { ($0, $0.title) }, selection: $region)
-            }
-        case .libre:
-            accountField(tr("LibreLinkUp e-postası"))
-            secretField(tr("LibreLinkUp şifresi")).textContentType(.password)
-        case .nightscout:
-            InputField(label: tr("Site adresi (https://…)"), focused: focus == .account) {
-                TextField(tr("Site adresi (https://…)"), text: $site, prompt: Text(verbatim: "https://"))
-                    .accessibilityLabel(tr("Site adresi (https://…)"))
-                    .textContentType(.URL).keyboardType(.URL)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .focused($focus, equals: .account)
-            }
-            secretField(tr("Erişim anahtarı (gerekiyorsa)"))
+    private func save() {
+        run(.saving) {
+            guard let login = try await requested() else { return }
+            try await connect(login)
         }
     }
 
-    private func accountField(_ label: String) -> some View {
-        InputField(label: label, focused: focus == .account) {
-            TextField(label, text: $username, prompt: Text(verbatim: "ornek@eposta.com"))
-                .accessibilityLabel(label)
-                .textContentType(.username).keyboardType(.emailAddress)
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-                .submitLabel(.next)
-                .onSubmit { focus = .secret }
-                .focused($focus, equals: .account)
+    private func test() {
+        run(.testing) {
+            guard let login = try await requested() else { return }
+            result = connectionResult(try await LiveModel.check(login), vendor, now: .now)
+            if let result { AccessibilityNotification.Announcement(result).post() }
         }
     }
 
-    private func secretField(_ label: String) -> some View {
-        InputField(label: label, focused: focus == .secret) {
-            SecureField(label, text: $secret, prompt: Text(verbatim: ""))
-                .accessibilityLabel(label)
-                .submitLabel(.go)
-                .onSubmit { if complete { signIn() } }
-                .focused($focus, equals: .secret)
+    /// nil dönerse kişinin önce adresi düzeltmesi veya listeden birini seçmesi gerekir.
+    private func requested() async throws -> SourceLogin? {
+        switch draft.request {
+        case .login(let login): return login
+        case .invalidSite:
+            message = tr("Site adresi geçerli değil. Adres https:// ile başlamalı.")
+            return nil
+        case .librePeople(let email, let password):
+            let found = try await LiveModel.librePeople(email: email, password: password)
+            if found.count == 1 { return .libre(found[0]) }
+            people = found
+            return nil
         }
     }
 
-    private var complete: Bool {
-        switch vendor {
-        case .dexcom, .libre: !username.isEmpty && !secret.isEmpty
-        case .nightscout: !site.isEmpty
+    private func connect(_ login: SourceLogin) async throws {
+        let name = draft.chosenName(for: login)
+        // Yalnız ad değiştiyse kaynağa yeniden giriş yapılmaz.
+        if login == model.login, model.error?.needsSignIn != true {
+            try await model.rename(name)
+        } else {
+            try await model.signIn(login, name: name)
         }
+        dismiss()
     }
 
-    private func signIn() {
+    private func run(_ work: Work, _ action: @escaping @MainActor () async throws -> Void) {
         // Klavye kapanır; hata iletisi görünür kalır.
         focus = nil
-        let account = username.trimmingCharacters(in: .whitespacesAndNewlines)
-        switch vendor {
-        case .dexcom:
-            connect { .dexcom(DexcomCredentials(username: account, password: secret, region: region)) }
-        case .libre:
-            connect {
-                let found = try await LiveModel.librePeople(email: account, password: secret)
-                if found.count == 1 { return .libre(found[0]) }
-                people = found
-                return nil
-            }
-        case .nightscout:
-            guard let login = NightscoutLogin(site: site, token: secret) else {
-                message = tr("Site adresi geçerli değil. Adres https:// ile başlamalı.")
-                return
-            }
-            connect { .nightscout(login) }
-        }
-    }
-
-    /// `login` nil dönerse kişinin önce bir seçim yapması gerekir.
-    private func connect(_ login: @escaping @MainActor () async throws -> SourceLogin?) {
-        busy = true
+        busy = work
         message = nil
+        result = nil
         Task {
-            defer { busy = false }
+            defer { busy = nil }
             do {
-                guard let login = try await login() else { return }
-                try await model.signIn(login)
-                dismiss()
+                try await action()
             } catch let error as SourceError {
                 message = error.text(vendor)
             } catch {
                 message = tr("Giriş bu telefona kaydedilemedi. Yeniden deneyin.")
             }
         }
+    }
+}
+
+/// Kart içindeki satır: solda etiket, sağda alan. Çok büyük yazıda alan etiketin altına iner.
+private struct FormRow<Content: View>: View {
+    let label: String
+    /// Yazı alanı satırın yalnız bir parçasıdır; etikete veya boşluğa dokunmak da alanı açar.
+    var onTap: (() -> Void)?
+    @ViewBuilder let content: Content
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            // Etiketi alanın kendisi okur; iki kez okunmasın.
+            Text(label).type(TypeStyle(size: 17)).foregroundStyle(Palette.text).accessibilityHidden(true)
+                .frame(width: size.isAccessibilitySize ? nil : 126, alignment: .leading)
+            content.type(TypeStyle(size: 17))
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tall(58)
+        .contentShape(Rectangle())
+        .gesture(TapGesture().onEnded { onTap?() }, including: onTap == nil ? .subviews : .all)
+        .rowLine()
     }
 }

@@ -262,7 +262,11 @@ class ReportScreenTest {
         assertEquals(2, uploads.size)
 
         // Başka hesaba geçince izin kendiliğinden sürmez.
-        compose.runOnIdle { live.connect(dexcom.copy(username = "baskasi")) }
+        compose.runOnIdle {
+            live.openSignIn()
+            live.edit(live.draft.copy(account = "baskasi", secret = "dogru"))
+            live.save()
+        }
         compose.waitForIdle()
         assertFalse(live.toDiary)
         assertEquals(2, uploads.size)

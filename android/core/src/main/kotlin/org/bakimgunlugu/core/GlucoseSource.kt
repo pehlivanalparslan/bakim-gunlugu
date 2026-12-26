@@ -24,6 +24,7 @@ enum class Vendor(
     val title: String,
     /** Seçim listesinde adın altındaki açıklama. */
     private val viaKey: String,
+    private val introKey: String,
     private val loginNoteKey: String,
     private val emptyNoteKey: String,
     /** Kaynağın verdiği ve ekranda gösterilen geçmiş. */
@@ -32,26 +33,31 @@ enum class Vendor(
     DEXCOM(
         "Dexcom",
         trKey("G7 dahil, Dexcom hesabıyla"),
-        trKey("Follow hesabıyla değil, sensörü takan kişinin hesabıyla girin. Telefon numarasıyla açılan hesapta numarayı ülke koduyla yazın (+90…). Bu, Dexcom'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir."),
+        trKey("Sensörü takan kişinin Dexcom hesabını girin; Follow hesabı olmaz."),
+        trKey("Telefon numarasıyla açılan hesapta numarayı ülke koduyla yazın (+90…). Bu, Dexcom'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir."),
         trKey("Dexcom uygulamasında Paylaşım'ın açık ve en az bir takipçi ekli olduğunu kontrol edin."),
         24,
     ),
     LIBRE(
         "FreeStyle Libre",
         trKey("LibreLinkUp hesabıyla"),
-        trKey("Takip uygulaması LibreLinkUp'ın hesabıyla girin. Sensörü takan kişi, Libre uygulamasından bu hesaba davet göndermiş ve davet kabul edilmiş olmalı. Şifreniz saklanmaz. Bu, Abbott'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir."),
+        trKey("Takip uygulaması LibreLinkUp'ın hesabını girin."),
+        trKey("Sensörü takan kişi, Libre uygulamasından bu hesaba davet göndermiş ve davet kabul edilmiş olmalı. Şifreniz saklanmaz. Bu, Abbott'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir."),
         trKey("Sensörü takan kişinin telefonunun internete bağlı olduğunu ve LibreLinkUp uygulamasında değerin göründüğünü kontrol edin."),
         12,
     ),
     NIGHTSCOUT(
         "Nightscout",
         trKey("Kendi sitenizden"),
-        trKey("Kendi Nightscout sitenizin adresini yazın. Site herkese açık değilse okuma yetkili (readable) bir erişim anahtarı gerekir."),
+        trKey("Kendi Nightscout sitenizin adresini girin."),
+        trKey("Site herkese açık değilse okuma yetkili (readable) bir erişim anahtarı gerekir."),
         trKey("Nightscout sitenize veri gelip gelmediğini kontrol edin."),
         24,
     );
 
     val via get() = trOf(viaKey)
+    /** Bağlantı ekranında başlığın altında yazan, hangi hesabın girileceği. */
+    val intro get() = trOf(introKey)
     val loginNote get() = trOf(loginNoteKey)
     val emptyNote get() = trOf(emptyNoteKey)
 }
@@ -82,7 +88,11 @@ data class SavedSource(
     val insulinSentTo: Long? = null,
     /** [last] ölçümünün telefona ulaştığı an (epoch milisaniye). */
     val arrivedAt: Long? = null,
+    /** Kişinin yazdığı ad; yoksa kaynağın verdiği ad gösterilir. */
+    val name: String? = null,
 ) {
+    val person get() = name ?: login.person
+
     /** Aynı eski ölçüm yeniden indirilince ulaşma anı değişmez. */
     fun received(reading: GlucoseReading?, now: Instant) = when {
         reading == null -> this

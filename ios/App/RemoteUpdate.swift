@@ -49,7 +49,7 @@ final class RemoteUpdate {
         guard !busy else { return }
         let sent = Self.item.load()
         // Anahtar henüz gelmediyse öncekiyle sürer.
-        let wanted = isOn ? live.login.map { LivePushRequest($0, startToken: startToken ?? sent?.request.startToken) } : nil
+        let wanted = isOn ? live.login.map { LivePushRequest($0, person: live.person, startToken: startToken ?? sent?.request.startToken) } : nil
         guard wanted != sent?.request || wanted != nil && Language.code != sent?.language ?? "tr" else {
             problem = nil
             return

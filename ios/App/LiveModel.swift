@@ -10,6 +10,10 @@ final class LiveModel {
     static let shared = LiveModel()
 
     private(set) var login: SourceLogin?
+    /// Kişinin bağlantı ekranında yazdığı ad.
+    private(set) var name: String?
+    /// Değerin yanında yazan ad; yazılmadıysa kaynağın verdiği ad.
+    var person: String? { name ?? login?.person }
     private(set) var readings: [GlucoseReading] = []
     /// Son ölçümün bu uygulamaya ulaştığı an; uygulama yeniden açılınca bilinmez.
     private(set) var arrivedAt: Date?
@@ -31,6 +35,7 @@ final class LiveModel {
     private init() {
         if let saved = CredentialStore.load() {
             use(saved.login, Self.makeClient(saved.login))
+            name = saved.name
             error = saved.rejected
             export = saved.export ?? ExportState()
         }
@@ -78,17 +83,31 @@ final class LiveModel {
         insulinError = nil
     }
 
+    /// Girişi kaynakta dener; hiçbir şey saklanmaz ve şu anki bağlantı değişmez.
+    static func check(_ login: SourceLogin) async throws -> [GlucoseReading] {
+        try await makeClient(login).readings(minutes: 1440)
+    }
+
+    /// Yalnız adı değiştirir; kaynağa sorulmaz.
+    func rename(_ name: String?) async throws {
+        guard let login, CredentialStore.update(login, { $0.name = name }) else { throw CredentialStore.Missing() }
+        self.name = name
+        await present()
+    }
+
     /// Giriş önce kaynakta denenir; yalnız kabul edilirse saklanır.
-    func signIn(_ login: SourceLogin) async throws {
+    func signIn(_ login: SourceLogin, name: String?) async throws {
         let candidate = Self.makeClient(login)
         let first = try await candidate.readings(minutes: 1440)
         // Aynı hesaba yeniden girişte seçim korunur; başka kişinin verisi günlüğe kendiliğinden karışmaz.
         let same = self.login.map { ($0.vendor, $0.account, $0.person) == (login.vendor, login.account, login.person) } ?? false
         let kept = same ? export : ExportState()
         var saved = SavedSource(login: login, export: kept)
+        saved.name = name
         saved.keep(first)
         try CredentialStore.save(saved)
         use(login, candidate)
+        self.name = name
         export = kept
         readings = first
         loaded = true
@@ -101,6 +120,7 @@ final class LiveModel {
         client = nil
         connection += 1
         login = nil
+        name = nil
         export = ExportState()
         readings = []
         error = nil
@@ -169,7 +189,7 @@ final class LiveModel {
         let state = LiveState(readings)
         // Uygulama arka planda yeni açıldıysa henüz ölçüm okunmamıştır; görünen değere dokunulmaz.
         guard state != nil || !signedIn else { return }
-        await LiveActivity.shared.show(state, person: login?.person,
+        await LiveActivity.shared.show(state, person: person,
                                        canStart: canStart || UIApplication.shared.applicationState == .active,
                                        channel: RemoteUpdate.shared.channel, restart: restart)
     }

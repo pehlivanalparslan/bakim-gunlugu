@@ -1,0 +1,96 @@
+import Foundation
+
+/// Bağlantı ekranındaki alanlar. Bağlı kaynak düzenlenirken şifre yeniden istenmez: boş bırakılırsa ve hesap
+/// değişmediyse saklanan kullanılır. Android'deki karşılığı: SourceDraft.kt.
+public struct SourceDraft: Equatable, Sendable {
+    public enum Request: Equatable, Sendable {
+        case login(SourceLogin)
+        /// Hesabın takip ettiği kişiler önce sunucudan sorulur.
+        case librePeople(email: String, password: String)
+        case invalidSite
+    }
+
+    public private(set) var vendor: Vendor
+    /// Ekranda ve bildirimlerde değerin yanında yazan ad.
+    public var name: String
+    /// Kullanıcı adı, e-posta veya Nightscout sitesinin adresi.
+    public var account = ""
+    public var secret = ""
+    public var region = DexcomRegion.outsideUS
+
+    private let saved: SourceLogin?
+    private let savedName: String
+    private let savedWorks: Bool
+
+    /// `rejected`: kaynak saklanan girişi reddetti; hesap kilitlenmesin diye aynı şifre yeniden denenmez.
+    public init(saved: SourceLogin? = nil, name: String? = nil, rejected: Bool = false) {
+        self.saved = saved
+        savedName = name ?? ""
+        savedWorks = saved != nil && !rejected
+        self.name = savedName
+        vendor = saved?.vendor ?? .dexcom
+        fill()
+    }
+
+    /// Bir kaynağın şifresi yanlışlıkla ötekine gönderilmesin diye hesap alanları boşalır; ad kalır.
+    public mutating func choose(_ vendor: Vendor) {
+        guard vendor != self.vendor else { return }
+        self.vendor = vendor
+        fill()
+    }
+
+    private mutating func fill() {
+        account = ""
+        secret = ""
+        region = .outsideUS
+        guard let saved, saved.vendor == vendor else { return }
+        switch saved {
+        case .dexcom(let login): (account, region) = (login.username, login.region)
+        case .libre(let login): account = login.email
+        case .nightscout(let login): account = login.site.absoluteString
+        }
+    }
+
+    private var trimmed: String { account.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// Şifre yazılmadıysa kullanılacak giriş. Hesap veya site değiştiyse yoktur; saklanan şifre başka yere gitmez.
+    private var reused: SourceLogin? {
+        guard savedWorks, let saved, secret.isEmpty else { return nil }
+        switch (vendor, saved) {
+        case (.dexcom, .dexcom(let login)) where login.username == trimmed:
+            return .dexcom(DexcomCredentials(username: login.username, password: login.password, region: region))
+        case (.libre, .libre(let login)) where login.email == trimmed: return saved
+        case (.nightscout, .nightscout(let login)) where NightscoutLogin(site: account, token: "")?.site == login.site: return saved
+        default: return nil
+        }
+    }
+
+    public var usesSavedSecret: Bool { reused != nil }
+
+    public var complete: Bool { !trimmed.isEmpty && (vendor == .nightscout || !secret.isEmpty || usesSavedSecret) }
+
+    public var request: Request {
+        if let reused { return .login(reused) }
+        switch vendor {
+        case .dexcom: return .login(.dexcom(DexcomCredentials(username: trimmed, password: secret, region: region)))
+        case .libre: return .librePeople(email: trimmed, password: secret)
+        case .nightscout: return NightscoutLogin(site: account, token: secret).map { .login(.nightscout($0)) } ?? .invalidSite
+        }
+    }
+
+    /// Kişinin yazdığı ad; yazmadıysa nil. Aynı Libre hesabında başka biri seçildiyse öncekinin adı ona verilmez.
+    public func chosenName(for login: SourceLogin) -> String? {
+        let text = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40))
+        if text.isEmpty { return nil }
+        if case .libre(let new) = login, case .libre(let old)? = saved, new.patientId != old.patientId, name == savedName { return nil }
+        return text
+    }
+}
+
+/// Bağlantı denemesinin sonucu; giriş kabul edildikten sonra yazılır.
+public func connectionResult(_ readings: [GlucoseReading], _ vendor: Vendor, now: Date) -> String {
+    guard let last = readings.last else {
+        return tr("Giriş kabul edildi, ama son {0} saatte ölçüm yok. {1}", vendor.historyHours, vendor.emptyNote)
+    }
+    return tr("Bağlantı çalışıyor. Son ölçüm: {0}, {1}.", last.valueText, formatAge(last.ageMinutes(now: now)))
+}
