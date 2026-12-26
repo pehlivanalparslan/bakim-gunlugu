@@ -56,9 +56,16 @@ final class DailyScreenUITests: XCTestCase {
         app.buttons["Önceki gün"].tap()
         XCTAssertTrue(element(containing: "22 Aralık 2026, Salı").waitForExistence(timeout: 15))
         screenshot("gunluk-dun")
+        // Saat satırı alt çubuğun arkasında açılır; altındaki açıklama görününce resmi alınır.
+        let note = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "genel aralıktır")).firstMatch
+        reveal(note)
+        screenshot("gunluk-dun-saatler")
+        for _ in 0..<20 where !app.buttons["Sonraki gün"].isHittable { app.swipeDown() }
         app.buttons["Sonraki gün"].tap()
         XCTAssertTrue(element(containing: "Bugün, 23 Aralık 2026").waitForExistence(timeout: 15))
         XCTAssertFalse(app.buttons["Sonraki gün"].isEnabled)
+        reveal(note)
+        screenshot("gunluk-bugun-saatler")
     }
 
     func testRapor() {

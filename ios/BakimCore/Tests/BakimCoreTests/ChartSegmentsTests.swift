@@ -19,8 +19,9 @@ private func times(_ minutes: [Double]) -> [Date] { minutes.map { Date(timeInter
 @Test func kenardaKesilecekSaatYazilmaz() {
     let start = date("2026-12-23T08:00:00Z"), end = date("2026-12-23T12:00:00Z")
     func fits(_ iso: String) -> Bool { ChartLabel(hour: date(iso)).fits(from: start, to: end) }
-    #expect(!fits("2026-12-23T08:00:00Z") && !fits("2026-12-23T08:19:00Z") && fits("2026-12-23T08:20:00Z"))
-    #expect(fits("2026-12-23T11:40:00Z") && !fits("2026-12-23T11:41:00Z") && !fits("2026-12-23T12:00:00Z"))
+    // Yazı çizginin sağındadır; solda yer istemez.
+    #expect(!fits("2026-12-23T07:59:00Z") && fits("2026-12-23T08:00:00Z"))
+    #expect(fits("2026-12-23T11:18:00Z") && !fits("2026-12-23T11:19:00Z") && !fits("2026-12-23T12:00:00Z"))
 }
 
 @Test func saatBaslariSaatDilimineGoreBulunur() {

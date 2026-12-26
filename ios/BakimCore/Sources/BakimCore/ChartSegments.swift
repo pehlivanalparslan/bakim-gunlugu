@@ -37,11 +37,11 @@ public struct ChartLabel: Equatable, Identifiable, Sendable {
     public let text: String
     /// true: işaretin sağında; false: solunda.
     public let trailing: Bool
-    /// Saat yazısı: işaretin ortasında durur, iki yanda da yer ister.
-    private let centered: Bool
+    private let isHour: Bool
 
-    /// Ortalanan saat yazısının bir yanda kapladığı süre.
-    public static let hourRoom: TimeInterval = 20 * 60
+    /// Swift Charts saat yazısını çizginin sağına koyar: iPhone 17 Pro'da çizgiden 4 dakika sonra başlayıp 28. dakikada
+    /// biter. En dar telefonda ve en büyük yazıda yaklaşık 41 dakika tutar.
+    static let hourRoom: TimeInterval = 42 * 60
 
     /// Grafiğin altındaki saat yazısı.
     public init(hour: Date) {
@@ -49,7 +49,7 @@ public struct ChartLabel: Equatable, Identifiable, Sendable {
         time = hour
         text = ""
         trailing = false
-        centered = true
+        isHour = true
     }
 
     /// Grafiğin başında soldaki, sonunda sağdaki yazı hiçbir kaydırmada sığmaz; orada öteki yana geçer.
@@ -58,7 +58,7 @@ public struct ChartLabel: Equatable, Identifiable, Sendable {
         self.id = id
         self.time = time
         self.text = text
-        centered = false
+        isHour = false
         let room = Self.room(text)
         self.trailing = fixed ? trailing
             : trailing ? domain.upperBound.timeIntervalSince(time) >= room : time.timeIntervalSince(domain.lowerBound) < room
@@ -68,7 +68,7 @@ public struct ChartLabel: Equatable, Identifiable, Sendable {
     private static func room(_ text: String) -> TimeInterval { Double(12 + 7 * text.count) * 60 }
 
     public func fits(from start: Date, to end: Date) -> Bool {
-        if centered { return time.addingTimeInterval(-Self.hourRoom) >= start && time.addingTimeInterval(Self.hourRoom) <= end }
+        if isHour { return time >= start && time.addingTimeInterval(Self.hourRoom) <= end }
         let room = Self.room(text)
         return trailing ? time >= start && time.addingTimeInterval(room) <= end
             : time.addingTimeInterval(-room) >= start && time <= end

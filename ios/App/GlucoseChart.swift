@@ -61,9 +61,8 @@ struct GlucoseChart: View {
             let length = b.time.timeIntervalSince(a.time)
             return length > 45 * 60 ? a.time.addingTimeInterval(length / 2) : nil
         }
-        // Kenardaki saat etiketi ve son nokta kesilmesin diye iki yanda pay bırakılır.
-        let margin = ChartLabel.hourRoom + 60
-        let span = start.addingTimeInterval(-margin)...max(end, start.addingTimeInterval(visibleSeconds)).addingTimeInterval(margin)
+        // İlk ve son nokta kesilmesin diye iki yanda pay bırakılır.
+        let span = start.addingTimeInterval(-900)...max(end, start.addingTimeInterval(visibleSeconds)).addingTimeInterval(900)
         domain = span
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
