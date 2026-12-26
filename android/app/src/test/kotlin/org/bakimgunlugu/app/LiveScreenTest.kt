@@ -23,6 +23,9 @@ import org.bakimgunlugu.core.GlucoseSource
 import org.bakimgunlugu.core.InsulinLog
 import org.bakimgunlugu.core.InsulinSource
 import org.bakimgunlugu.core.LibreLogin
+import org.bakimgunlugu.core.LoopStatus
+import org.bakimgunlugu.core.LoopStatusSource
+import org.bakimgunlugu.core.NightscoutLogin
 import org.bakimgunlugu.core.SavedSource
 import org.bakimgunlugu.core.SourceError
 import org.bakimgunlugu.core.SourceException
@@ -266,6 +269,41 @@ class LiveScreenTest {
         compose.onNodeWithContentDescription("Yenile").performClick()
         shows("insülin kayıtlarını okuma izni vermedi")
         shows("0,15 ünite")
+        shows("123")
+        assertNull(live.error)
+    }
+
+    @Test fun `Loop durumu gösterilir, durunca kontrol listesi çıkar`() {
+        fun ago(minutes: Long) = Instant.now().minusSeconds(minutes * 60 + 5)
+        var status = LoopStatus(ago(3), false, LoopStatus.Reported(1.25, ago(3)), LoopStatus.Reported(18.0, ago(3)), ago(60 * 76), null)
+        var loop: () -> LoopStatus = { status }
+        val source = object : LoopStatusSource {
+            override fun readings(minutes: Int) = history(123)
+            override fun loopStatus(now: Instant) = loop()
+        }
+        store.save(SavedSource(NightscoutLogin.parse("ornek.example", "")!!))
+        val live = LiveViewModel(store, makeSource = { source }, io = Dispatchers.Unconfined)
+        compose.setContent { AppTheme { MainScreen(live, diary) } }
+        compose.waitForIdle()
+        shows("3 dakika önce")
+        shows("1,25 ünite")
+        shows("3 gün 4 saat")
+        hides("Kontrol edin")
+        compose.onNodeWithText("Set veya pod yaşı").performScrollTo()
+        capture("loop.png")
+
+        status = status.copy(lastRun = ago(25), insulin = LoopStatus.Reported(1.25, ago(25)))
+        compose.onNodeWithContentDescription("Yenile").performScrollTo().performClick()
+        compose.waitForIdle()
+        shows("25 dakikadır Loop çalışması görünmüyor")
+        shows("Güncel değil. ")
+        compose.onNodeWithText("Düzelene kadar").performScrollTo()
+        capture("loop-durdu.png")
+
+        loop = { throw SourceException(SourceError.BAD_LOGIN) }
+        compose.onNodeWithContentDescription("Yenile").performScrollTo().performClick()
+        compose.waitForIdle()
+        shows("Loop durumunu okuma izni vermedi")
         shows("123")
         assertNull(live.error)
     }
