@@ -489,6 +489,7 @@ paths:
                   signedIn: { type: boolean, description: Örnek kipte her zaman true }
                   me: { $ref: "#/components/schemas/Me" }
                   communityUrl: { type: string, description: Ayrı topluluk sayfasının adresi; topluluk kapalıysa yoktur }
+                  screen: { type: boolean, description: "Bu cihaz eşlenmiş bir gece veya televizyon ekranıysa true, değilse yoktur" }
     post:
       summary: Şifreyle oturum açar (yalnız kişisel kip)
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [password], properties: { name: { type: string, description: Davetle katılan kişinin adı; boşsa günlük sahibi }, password: { type: string } } } } } }
@@ -557,6 +558,54 @@ paths:
         "200":
           description: Son satırlar
           content: { application/json: { schema: { type: object, required: [days, lines], properties: { days: { type: integer, description: Satırların saklandığı gün sayısı }, lines: { type: array, items: { $ref: "#/components/schemas/HistoryLine" } } } } } }
+  /api/v1/screens:
+    get:
+      summary: Gece ve televizyon ekranları (yalnız günlük sahibi, yalnız kişisel kip)
+      responses:
+        "200":
+          description: Kod bekleyen ve bağlı ekranlar
+          content: { application/json: { schema: { type: array, items: { type: object, required: [id, name, paired, until], properties: { id: { type: string, format: uuid }, name: { type: string }, paired: { type: boolean, description: false ise kod henüz yazılmadı }, until: { type: string, format: date-time, description: Kodun veya bağlantının bitişi } } } } } }
+    post:
+      summary: Ekran için 10 dakika geçerli, tek kullanımlık kod üretir
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string, maxLength: 40 } } } } } }
+      responses:
+        "200":
+          description: Kod yalnız bu yanıtta görünür
+          content: { application/json: { schema: { type: object, required: [id, code, validUntil], properties: { id: { type: string, format: uuid }, code: { type: string }, validUntil: { type: string, format: date-time } } } } }
+        "409": { description: En çok 20 ekran eklenebilir }
+  /api/v1/screens/{id}:
+    delete:
+      summary: Ekranı kaldırır; ekranın sonraki isteği geri çevrilir
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "204": { description: Kaldırıldı }
+  /api/v1/screen:
+    get:
+      summary: Son 3 saatin sensör ölçümleri. Oturum istemez, eşlemede verilen EKRAN çerezine bakar; şekerden başka bilgi vermez
+      responses:
+        "200":
+          description: Ölçümler eskiden yeniye, tek kaynaktan
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [now, readings]
+                properties:
+                  now: { type: string, format: date-time }
+                  readings: { type: array, items: { type: object, required: [at, mgDl], properties: { at: { type: string, format: date-time }, mgDl: { type: integer } } } }
+                  trend: { type: string, enum: [doubleUp, up, slightUp, flat, slightDown, down, doubleDown], description: Son 20 dakikanın yönü; en az üç ölçüm yoksa yoktur }
+        "401": { description: Ekran bağlı değil, kaldırıldı veya 180 günü doldu }
+    post:
+      summary: Kodla ekranı bağlar ve EKRAN çerezini verir
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [code], properties: { code: { type: string } } } } } }
+      responses:
+        "204": { description: Bağlandı }
+        "403": { description: "Kod yanlış, kullanılmış veya süresi dolmuş" }
+        "429": { description: Çok fazla yanlış deneme }
+    delete:
+      summary: Ekranı kendi üzerinden kapatır
+      responses:
+        "204": { description: Kapandı }
   /api/v1/tasks:
     get:
       summary: Kişinin görebildiği bakım görevleri; açık olanlar ve son 7 günde kapananlar (tasks izni)

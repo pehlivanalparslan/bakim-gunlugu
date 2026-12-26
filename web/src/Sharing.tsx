@@ -5,6 +5,7 @@ import { newId } from './EntryForm';
 import { formatDateTime, formatTime, turkeyDay } from './format';
 import { Icon } from './Icon';
 import type { Me, Permission } from './me';
+import { Screens } from './Screens';
 import { fetchLog, fetchMembers, inviteMember, nameOwner, previewMember, saveMember, withdrawMember, type Invite, type Line, type Member, type MemberInput, type MembersView, type PermissionInfo, type Preview } from './shareApi';
 import { tr } from './i18n';
 
@@ -56,6 +57,7 @@ export function Sharing({ me, onSignedOut = () => {} }: { me?: Me; onSignedOut?:
             </ul>
             <p className="meta">{tr('Her kişi kendi şifresini belirler. İzinler yaşa göre kendiliğinden genişlemez; süre dolunca yeniden değerlendirirsiniz.')}</p>
           </section>
+          {me?.owner && <Screens onSignedOut={onSignedOut} />}
           <section className="panel care-panel" aria-label={tr('Erişim geçmişi')}>
             <div className="panel-top"><h2>{tr('Erişim geçmişi')}</h2><button onClick={() => fetchLog().then(setLog, fail)}>{log ? tr('Yenile') : tr('Göster')}</button></div>
             {log && (

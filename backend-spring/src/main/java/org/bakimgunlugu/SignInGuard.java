@@ -22,7 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 class SignInGuard {
     /** Her sayacın kendi tablosu vardır; adlar koddan gelir. */
     enum Counter {
-        OWNER("account", "account_attempts"), MEMBERS("members", "member_attempts");
+        OWNER("account", "account_attempts"), MEMBERS("members", "member_attempts"), SCREENS("screen-attempts", "screen_attempts");
 
         private final String subject;
         private final String table;

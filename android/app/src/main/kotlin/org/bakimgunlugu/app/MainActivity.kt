@@ -178,7 +178,7 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
     LaunchedEffect(live.insulin, live.toDiary, diary.login, diary.me, diary.state is DayState.SignedOut) { export.runInsulin() }
     // Form açıkken sekmeler gizlenir; klavyeye yer kalır.
     val showTabs = when (tab) {
-        Tab.LIVE -> !live.signingIn && !live.showInsulin
+        Tab.LIVE -> !live.signingIn && !live.showInsulin && !(live.showNight && live.login != null)
         Tab.DAILY -> !diary.formOpen && !sharing.formOpen
         Tab.REPORT -> true
         Tab.CARE -> !care.formOpen && !health.formOpen && !(tasks.opened && tasks.formOpen) && diary.state !is DayState.SignedOut
