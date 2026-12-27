@@ -12,6 +12,7 @@ x-server: &server
     DATABASE_URL: jdbc:postgresql://database:5432/gunluk
     DATABASE_USER: gunluk
     DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+    DIARY_CONSENT: "false"
     TELEMETRY: "true"
     OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
     LOGGING_STRUCTURED_FORMAT_FILE: ecs

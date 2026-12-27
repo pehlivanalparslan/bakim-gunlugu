@@ -49,8 +49,9 @@ export interface FrequentMeal { name: string; carbsG?: number; times: number }
 /** Oturum kapanmış; giriş ekranı gösterilir. */
 export class SignedOut extends Error {}
 
-/** me: giriş yapan kişi ve izinleri. communityUrl: ayrı topluluk sayfası; kapalıysa yoktur. screen: cihaz eşlenmiş bir gece veya televizyon ekranıdır. */
-export interface Session { personal: boolean; accountExists: boolean; signedIn: boolean; me?: Me; communityUrl?: string; screen?: boolean }
+/** me: giriş yapan kişi ve izinleri. communityUrl: ayrı topluluk sayfası; kapalıysa yoktur. screen: cihaz eşlenmiş bir gece veya televizyon ekranıdır.
+ *  consent: açık rıza isteniyorsa vardır; givenAt yoksa kayıt alınmaz. */
+export interface Session { personal: boolean; accountExists: boolean; signedIn: boolean; me?: Me; communityUrl?: string; screen?: boolean; consent?: { version: string; controller: string; place: string; givenAt?: string } }
 
 export async function fetchSession(signal?: AbortSignal): Promise<Session> {
   const response = await fetch('/api/v1/session', { signal, headers: languageHeader() });
@@ -271,6 +272,10 @@ export const signIn = (name: string, password: string) => send('session', 'POST'
 export const join = (code: string, password: string) => send('join', 'POST', { code, password }, OFFLINE());
 export const createAccount = (setupCode: string, password: string) => send('account', 'POST', { setupCode, password }, OFFLINE());
 export const signOut = () => send('session', 'DELETE', undefined, tr('Çıkış yapılamadı. Yeniden deneyin.'));
+
+/** Üç onay da formda ayrı ayrı işaretlenir. */
+export const giveConsent = (version: string) => send('consent', 'PUT', { version, health: true, abroad: true, entitled: true }, OFFLINE());
+export const withdrawConsent = () => send('consent', 'DELETE', undefined, OFFLINE());
 
 /** Hata iletisi kullanıcıya gösterilir: sunucu isteği geri çevirdiyse nedeni, yoksa genel ileti. */
 export async function send(path: string, method: string, body: unknown, failure: string, prefix = ''): Promise<Response> {

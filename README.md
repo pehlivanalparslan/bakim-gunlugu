@@ -14,7 +14,7 @@ giriş istemez; gerçek kayıtlar için şifreli [kişisel günlük](#kişisel-g
 | `design/` | Üç uygulamanın ortak renk, yazı ve boşluk değerleri, tasarım kuralları |
 | `android/` | Kotlin, Jetpack Compose (`core`: Android'siz mantık, `app`: ekran) |
 | `ios/` | SwiftUI (`BakimCore`: arayüzsüz mantık, `App`: ekran) |
-| `deploy/` | Konteyner, Kubernetes, Google Cloud ve AWS kurulumu, izleme: [rehber](deploy/README.md) |
+| `deploy/` | Konteyner, Kubernetes, Google Cloud ve AWS kurulumu, izleme: [rehber](deploy/README.md). 4-5 kişi için ücretsiz sınırlar içinde: [rehber](deploy/google/ucretsiz/README.md). Telefonlara dağıtma: [Android](android/YAYIN.md), [iPhone](ios/TESTFLIGHT.md) |
 
 Tekilleştirme ve teslim toplamı kuralları yalnız arka uçtadır; istemciler sonucu gösterir.
 

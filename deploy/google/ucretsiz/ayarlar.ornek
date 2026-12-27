@@ -1,0 +1,17 @@
+# Kopyalayıp doldurun: cp ayarlar.ornek ayarlar     ("ayarlar" git'e girmez; gizli değer içermez ama adınızı ve adresinizi içerir)
+PROJE=
+# Cloud Run ve Supabase yan yana olsun: europe-west9 ile Supabase "West EU (Paris)".
+BOLGE=europe-west9
+# Supabase > Connect > Session pooler satırındaki sunucu ve proje kodu (postgres.KOD).
+SUPABASE_SUNUCU=aws-0-eu-west-3.pooler.supabase.com
+SUPABASE_KOD=
+# Supabase > Database > Settings > SSL Configuration > Download certificate
+SUPABASE_SERTIFIKA=supabase-ca.crt
+# Aydınlatma metninde yazar. Yalnız kendi aileniz için kurarken gunluk.sh'ı ONAY=false ile çalıştırın.
+VERI_SORUMLUSU=
+VERININ_YERI="Veritabanı Supabase (Paris), sunucu ve yedekler Google Cloud (Paris)"
+
+# iPhone'a bildirim (ücretli Apple üyeliği alınınca). .p8 dosyasının yolu, anahtar kimliği ve takım kimliği; boşsa kapalıdır.
+APPLE_ANAHTAR=
+APPLE_ANAHTAR_KIMLIGI=
+APPLE_TAKIM=
