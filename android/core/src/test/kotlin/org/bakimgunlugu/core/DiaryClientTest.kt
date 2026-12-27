@@ -299,6 +299,7 @@ class DiaryClientTest {
         slow.executor = Executors.newCachedThreadPool()
         slow.createContext("/api/v1/") { exchange ->
             val text = if (exchange.requestURI.path.endsWith("/now/ai")) {
+                assertEquals("again=true", exchange.requestURI.query)
                 waiting.countDown()
                 release.await(20, TimeUnit.SECONDS)
                 """{"by":"ai","test":false,"summary":"Yorum","points":[],"proposals":[]}"""
@@ -310,7 +311,7 @@ class DiaryClientTest {
         val pool = Executors.newSingleThreadExecutor()
         try {
             val diary = DiaryClient("http://127.0.0.1:${slow.address.port}")
-            val comment = pool.submit<AiAnswer> { diary.askAiNow() }
+            val comment = pool.submit<AiAnswer> { diary.askAiNow(again = true) }
             assertTrue(waiting.await(10, TimeUnit.SECONDS))
             assertTrue(diary.ai().on)
             assertTrue(!comment.isDone)

@@ -54,8 +54,9 @@ interface Diary : HealthDiary, PeopleDiary {
     fun ai(): AiView
     fun saveAi(on: Boolean): AiView
     /** Yanıtı uzun sürebilir; diğer istekleri bekletmez. */
-    fun askAiNow(): AiAnswer
-    fun askAiEstimate(): AiAnswer
+    /** again: aynı kayıtlar için saklanan yorum yerine yenisi istenir. */
+    fun askAiNow(again: Boolean = false): AiAnswer
+    fun askAiEstimate(again: Boolean = false): AiAnswer
 
     /** Yalnız seçilenleri uygular; değer artık geçerli değilse hiçbiri uygulanmaz. */
     fun applyEstimate(changes: DoseChanges): DoseSettings
@@ -454,12 +455,12 @@ class DiaryClient(
 
     override fun ai(): AiView = get("ai")
     override fun saveAi(on: Boolean): AiView = decode(ask("PUT", "ai", json.encodeToString(AiChoice.serializer(), AiChoice(on)), tr("Yapay zeka ayarı değiştirilemedi. Yeniden deneyin.")))
-    override fun askAiNow() = comment("now/ai")
-    override fun askAiEstimate() = comment("dose-estimate/ai")
+    override fun askAiNow(again: Boolean) = comment("now/ai", again)
+    override fun askAiEstimate(again: Boolean) = comment("dose-estimate/ai", again)
 
     /** Sıraya girmez: yanıt beklenirken doz rakamının denetimi gecikmesin. */
-    private fun comment(path: String): AiAnswer {
-        val reply = exchange("POST", path, null, "application/json", UNEXPECTED, 60_000)
+    private fun comment(path: String, again: Boolean): AiAnswer {
+        val reply = exchange("POST", if (again) "$path?again=true" else path, null, "application/json", UNEXPECTED, 60_000)
         if (reply.status != 200) fail(reply, UNEXPECTED)
         return decode(reply.body)
     }

@@ -67,8 +67,8 @@ class NowScreenTest {
     private val fake = object : FakeDiary() {
         override fun ai() = ai
         override fun saveAi(on: Boolean) = ai.copy(on = on).also { ai = it }
-        override fun askAiNow() = comment().also { comments++ }
-        override fun askAiEstimate() = comment().also { comments++ }
+        override fun askAiNow(again: Boolean) = comment().also { comments++ }
+        override fun askAiEstimate(again: Boolean) = comment().also { comments++ }
         override fun day(day: String) = expected("2026-12-23")
         override fun doseSettings() = saved
         override fun saveDoseSettings(settings: DoseSettings) { saved = settings }
@@ -405,6 +405,12 @@ class NowScreenTest {
         compose.onAllNodes(isToggleable()).assertCountEquals(3)
         capture("yapay-zeka-oranlar.png")
         click("12 yerine 11 g kullan")
+        click("12 yerine 11,5 g kullan (yapay zeka)")
+        // Yeniden sorulunca yapay zekanın değeri yeniden seçilmelidir.
+        val before = comments
+        click("Yeniden yorumla")
+        assertEquals(before + 1, comments)
+        shows("Uygulamak istediklerinizi seçin")
         click("12 yerine 11,5 g kullan (yapay zeka)")
         click("Seçilenleri uygula (1)")
         assertEquals(listOf(DoseChanges(listOf(DoseChanges.Change("carbs-06:00", 12.0, 11.5, true)))), applied)

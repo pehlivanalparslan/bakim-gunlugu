@@ -23,7 +23,7 @@ function serve(options: { ai?: AiView; answer?: () => Promise<Response> | Respon
     calls.push([path, body]);
     if (path === 'PUT ai') { ai = { ...ai!, on: body.on }; return Response.json(ai); }
     if (path === 'GET ai') return ai ? Response.json(ai) : new Response(null, { status: 404 });
-    if (path.endsWith('/ai')) return options.answer!();
+    if (/\/ai(\?|$)/.test(path)) return options.answer!();
     if (path === 'POST now') return Response.json(options.now?.() ?? state);
     if (path === 'GET dose-estimate') return Response.json(estimate);
     return Response.json(settings);
@@ -32,7 +32,7 @@ function serve(options: { ai?: AiView; answer?: () => Promise<Response> | Respon
 }
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 const open = (personal = false) => render(<NowDialog personal={personal} onClose={() => {}} />);
-const asked = (calls: [string, unknown][]) => calls.filter(([c]) => /^POST .*\/ai$/.test(c)).length;
+const asked = (calls: [string, unknown][]) => calls.filter(([c]) => /^POST .*\/ai(\?|$)/.test(c)).length;
 
 test('kapalıyken sorulmaz, bilgi gösterilip açılınca yorum gelir, kapatılınca kalkar', async () => {
   const calls = serve({ ai: { ...view, on: false }, answer: () => Response.json(comment) });
@@ -44,6 +44,10 @@ test('kapalıyken sorulmaz, bilgi gösterilip açılınca yorum gelir, kapatıl�
   expect(await screen.findByText('Şeker durağan.')).toBeTruthy();
   expect(screen.getByText(/Bunu yapay zeka yazdı/)).toBeTruthy();
   expect(asked(calls)).toBe(1);
+  // Yorum dururken de yenisi istenebilir.
+  fireEvent.click(screen.getByRole('button', { name: 'Yeniden yorumla' }));
+  expect(await screen.findByText('Şeker durağan.')).toBeTruthy();
+  expect(calls.filter(([c]) => /\/ai/.test(c)).map(([c]) => c)).toEqual(['POST now/ai', 'POST now/ai?again=true']);
   fireEvent.click(screen.getByRole('button', { name: 'Yapay zekayı kapat', hidden: true }));
   await screen.findByRole('button', { name: 'Kabul ediyorum, aç', hidden: true });
   expect(screen.queryByText('Şeker durağan.')).toBeNull();
@@ -105,6 +109,18 @@ test('sorulmayacak durumda önceki yorum kalkar, yeniden yorumlama önerilmez', 
   expect(screen.getByText('Şeker durağan.')).toBeTruthy();
 });
 
+test('yapılacak bir şey varken aralıktaki şeker uyarı rengindedir', async () => {
+  let rulesOnly = true;
+  serve({ now: () => ({ ...state, level: 'IN_RANGE', title: 'Keton yüksek, şeker aralıkta', rulesOnly }) });
+  open();
+  const card = async () => (await screen.findByRole('region', { name: 'Şu anki durum' })).className.split(' ');
+  expect(await card()).toContain('low');
+  cleanup();
+  rulesOnly = false;
+  open();
+  expect(await card()).toContain('in-range');
+});
+
 test('sorulmadıysa yalnız nedeni yazar', async () => {
   serve({ ai: view, answer: () => Response.json({ by: 'rules', test: false, note: 'Bu durumda sorulmaz.', points: [], proposals: [], retry: false, basis: 'a' }) });
   open();
@@ -134,6 +150,21 @@ test('yapay zekanın değeri ayrı seçilir ve işaretiyle gönderilir', async (
   expect(calls.filter(([c]) => c.startsWith('PUT'))).toEqual([['PUT dose-estimate/applied', { changes: [{ id: 'carbs-06:00', from: 12, to: 11.5, ai: true }] }]]);
   // Değerler yenilendi: eski yorum kalkar.
   expect(screen.queryByText(/Sabah kayıtları/)).toBeNull();
+});
+
+test('yeniden sorulunca yapay zekanın seçili değeri düşer, uygulamanınki durur', async () => {
+  await openEstimate({ id: 'carbs-06:00', from: 12, to: 11.5, reason: 'Sabah kayıtları dağınık.' });
+  const again = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Yeniden yorumla' }));
+    await screen.findByText(/Sabah kayıtları/);
+  };
+  fireEvent.click(screen.getByLabelText('12 yerine 11,5 g kullan (yapay zeka)'));
+  await again();
+  expect((screen.getByLabelText('12 yerine 11,5 g kullan (yapay zeka)') as HTMLInputElement).checked).toBe(false);
+  expect(screen.getByRole('button', { name: 'Uygulamak istediklerinizi seçin' })).toBeTruthy();
+  fireEvent.click(screen.getByLabelText('12 yerine 11 g kullan'));
+  await again();
+  expect((screen.getByLabelText('12 yerine 11 g kullan') as HTMLInputElement).checked).toBe(true);
 });
 
 test('aynı değeri öneriyorsa ikinci seçenek çıkmaz', async () => {

@@ -99,7 +99,9 @@ public final class EstimateModel {
     public init(day: DayModel, changed: @escaping (DoseSettings) -> Void) {
         self.day = day
         self.changed = changed
-        ai = AiModel(day: day) { try await $0.askAiEstimate() }
+        ai = AiModel(day: day) { try await $0.askAiEstimate(again: $1) }
+        // Yeni yorumun değeri, önceki seçimle kendiliğinden uygulanmasın.
+        ai.asking = { [weak self] in self?.dropAiChoices() }
     }
 
     public var editable: Bool { day.may("settings") }
@@ -125,6 +127,8 @@ public final class EstimateModel {
         guard !busy, editable else { return }
         chosen[id] = chosen[id] == source ? nil : source
     }
+
+    private func dropAiChoices() { chosen = chosen.filter { $0.value == .app } }
 
     public func load() async {
         busy = true

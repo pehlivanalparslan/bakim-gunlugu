@@ -17,8 +17,8 @@ extension Diary {
     /// Yapay zekasız sunucu gibi.
     func ai() async throws -> AiView { AiView(service: "none", on: false, mayChange: true, consent: []) }
     func saveAi(on: Bool) async throws -> AiView { throw unexpected }
-    func askAiNow() async throws -> AiAnswer { throw unexpected }
-    func askAiEstimate() async throws -> AiAnswer { throw unexpected }
+    func askAiNow(again: Bool) async throws -> AiAnswer { throw unexpected }
+    func askAiEstimate(again: Bool) async throws -> AiAnswer { throw unexpected }
     func doseEstimate() async throws -> DoseEstimate { throw unexpected }
     func applyEstimate(_ changes: DoseChanges) async throws -> DoseSettings { throw unexpected }
     func restoreRatios() async throws -> DoseSettings { throw unexpected }

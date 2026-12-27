@@ -39,8 +39,9 @@ public protocol Diary: HealthDiary, PeopleDiary {
     /// İsteğe bağlı yapay zeka yorumu; eski sunucuda yoktur.
     func ai() async throws -> AiView
     func saveAi(on: Bool) async throws -> AiView
-    func askAiNow() async throws -> AiAnswer
-    func askAiEstimate() async throws -> AiAnswer
+    /// `again`: aynı kayıtlar için saklanan yorum yerine yenisi istenir.
+    func askAiNow(again: Bool) async throws -> AiAnswer
+    func askAiEstimate(again: Bool) async throws -> AiAnswer
     /// Yalnız seçilenleri uygular; değer artık geçerli değilse hiçbiri uygulanmaz.
     func applyEstimate(_ changes: DoseChanges) async throws -> DoseSettings
     /// Oranları son değişiklikten öncekine döndürür.
@@ -463,12 +464,12 @@ public final class DiaryClient: Diary {
         return try decode(reply.body)
     }
 
-    public func askAiNow() async throws -> AiAnswer { try await comment(["now", "ai"]) }
-    public func askAiEstimate() async throws -> AiAnswer { try await comment(["dose-estimate", "ai"]) }
+    public func askAiNow(again: Bool) async throws -> AiAnswer { try await comment(["now", "ai"], again) }
+    public func askAiEstimate(again: Bool) async throws -> AiAnswer { try await comment(["dose-estimate", "ai"], again) }
 
-    private func comment(_ path: [String]) async throws -> AiAnswer {
+    private func comment(_ path: [String], _ again: Bool) async throws -> AiAnswer {
         // Sunucu servisi 45 saniye bekler.
-        let reply = try await send("POST", path, timeout: 60)
+        let reply = try await send("POST", path, query: again ? [URLQueryItem(name: "again", value: "true")] : [], timeout: 60)
         guard reply.status == 200 else { throw failure(reply) }
         return try decode(reply.body)
     }
