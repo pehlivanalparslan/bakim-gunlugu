@@ -262,8 +262,10 @@ export interface AiAnswer {
 const AI_FAILED = () => tr('Yapay zeka ayarı değiştirilemedi. Yeniden deneyin.');
 export const fetchAi = async (): Promise<AiView> => (await send('ai', 'GET', undefined, AI_FAILED())).json();
 export const saveAi = async (on: boolean): Promise<AiView> => (await send('ai', 'PUT', { on }, AI_FAILED())).json();
-export const askAiNow = async (): Promise<AiAnswer> => (await send('now/ai', 'POST', undefined, AI_FAILED())).json();
-export const askAiEstimate = async (): Promise<AiAnswer> => (await send('dose-estimate/ai', 'POST', undefined, AI_FAILED())).json();
+/** Aynı kayıtlar için saklanan yorum yerine yenisi istenir. */
+const AGAIN = '?again=true';
+export const askAiNow = async (again: boolean): Promise<AiAnswer> => (await send(`now/ai${again ? AGAIN : ''}`, 'POST', undefined, AI_FAILED())).json();
+export const askAiEstimate = async (again: boolean): Promise<AiAnswer> => (await send(`dose-estimate/ai${again ? AGAIN : ''}`, 'POST', undefined, AI_FAILED())).json();
 
 /** Kullanıcının "ayrı doz" onayını kaydeder veya geri alır. */
 export async function setSeparate(id: string, otherId: string, separate: boolean): Promise<void> {

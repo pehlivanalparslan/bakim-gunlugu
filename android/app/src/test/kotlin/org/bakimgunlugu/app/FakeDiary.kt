@@ -62,8 +62,8 @@ open class FakeDiary : Diary {
     /** Yapay zekasız sunucu gibi. */
     override fun ai() = org.bakimgunlugu.core.AiView("none", on = false, mayChange = true)
     override fun saveAi(on: Boolean): org.bakimgunlugu.core.AiView = error("beklenmeyen çağrı")
-    override fun askAiNow(): org.bakimgunlugu.core.AiAnswer = error("beklenmeyen çağrı")
-    override fun askAiEstimate(): org.bakimgunlugu.core.AiAnswer = error("beklenmeyen çağrı")
+    override fun askAiNow(again: Boolean): org.bakimgunlugu.core.AiAnswer = error("beklenmeyen çağrı")
+    override fun askAiEstimate(again: Boolean): org.bakimgunlugu.core.AiAnswer = error("beklenmeyen çağrı")
     override fun restoreRatios(): DoseSettings = error("beklenmeyen çağrı")
     override fun now(question: NowQuestion): NowAdvice = error("beklenmeyen çağrı")
     override fun care(): CareView = error("beklenmeyen çağrı")

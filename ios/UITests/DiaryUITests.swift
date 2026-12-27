@@ -454,7 +454,7 @@ final class DiaryUITests: XCTestCase {
         app.buttons["Günlük"].tap()
         waitFor("Örnek veri")
         tap(app.buttons["Şimdi ne yapmalı?"])
-        waitFor("Şeker aralıkta")
+        waitFor("Keton yükselmeye başlamış, şeker aralıkta")
         let info = app.buttons["Yapay zeka yorumu ekle (isteğe bağlı)"]
         XCTAssertTrue(info.waitForExistence(timeout: 30))
         tap(info)
@@ -463,7 +463,7 @@ final class DiaryUITests: XCTestCase {
         tap(app.buttons["Kabul ediyorum, aç"])
         waitFor("Bu durumda yapay zekaya sorulmaz")
         // Uygulamanın kendi önerisi yerinde durur.
-        XCTAssertTrue(element(containing: "Şeker aralıkta").exists)
+        XCTAssertTrue(element(containing: "Keton yükselmeye başlamış, şeker aralıkta").exists)
         XCTAssertTrue(element(containing: "ketonu yeniden ölçüp kaydedin").exists)
         XCTAssertFalse(element(containing: "bir şey yapmanız gerekmiyor").exists)
         XCTAssertFalse(app.buttons["Yeniden yorumla"].exists)
@@ -480,7 +480,11 @@ final class DiaryUITests: XCTestCase {
         waitFor("Uydurma yorum")
         waitFor("Bunu yapay zeka yazdı")
         XCTAssertTrue(element(containing: "bir şey yapmanız gerekmiyor").exists)
+        XCTAssertTrue(element(containing: "Şeker aralıkta").exists)
         screenshot("yapay-zeka-yorum")
+        // Yorum dururken de yeniden istenebilir.
+        tap(app.buttons["Yeniden yorumla"])
+        waitFor("Uydurma yorum")
 
         // Diğer testler kapalı ve örnek ketonla bulsun.
         tap(app.buttons["Ne gönderiliyor, nasıl kapatılır?"])

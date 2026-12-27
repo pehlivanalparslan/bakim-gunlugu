@@ -179,7 +179,7 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
         <>
           {!advice && busy && <p role="status">{tr('Yükleniyor…')}</p>}
           {advice && (
-            <section className={`panel state ${COLOR[advice.level]}`} aria-label={tr('Şu anki durum')}>
+            <section className={`panel state ${advice.rulesOnly && advice.level === 'IN_RANGE' ? 'low' : COLOR[advice.level]}`} aria-label={tr('Şu anki durum')}>
               {glucose && (
                 <p><span className={advice.level === 'UNKNOWN' ? 'big stale' : 'big'}>{glucose.mgDl} <small>mg/dL</small></span>{' '}
                   <span className="meta">{formatTime(glucose.at)}, {formatAge(Math.floor((Date.parse(advice.now) - Date.parse(glucose.at)) / 60_000))} · {trendText(glucose.changePerMinute)} · {glucose.source}</span></p>

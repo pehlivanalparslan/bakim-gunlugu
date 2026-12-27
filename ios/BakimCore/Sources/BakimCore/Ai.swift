@@ -47,10 +47,12 @@ public final class AiModel {
     private var never = false
     private var asked = false
     private(set) var task: Task<Void, Never>?
+    /// Her sorudan önce çağrılır.
+    var asking: (() -> Void)?
     private let day: DayModel
-    private let question: @Sendable (any Diary) async throws -> AiAnswer
+    private let question: @Sendable (any Diary, Bool) async throws -> AiAnswer
 
-    public init(day: DayModel, question: @escaping @Sendable (any Diary) async throws -> AiAnswer) {
+    public init(day: DayModel, question: @escaping @Sendable (any Diary, Bool) async throws -> AiAnswer) {
         self.day = day
         self.question = question
     }
@@ -61,7 +63,7 @@ public final class AiModel {
         return about != state || (latest.basis != nil && latest.basis != basis)
     }
     public var answer: AiAnswer? { stale ? nil : latest }
-    public var mayAskAgain: Bool { view?.on == true && !busy && !never && (stale || answer?.retry == true) }
+    public var mayAskAgain: Bool { view?.on == true && !busy && !never && (stale || answer.map { $0.written || $0.retry } == true) }
 
     /// Düşük şekerde açma önerisi gösterilmez.
     public func visible(quiet: Bool = false) -> Bool {
@@ -85,7 +87,9 @@ public final class AiModel {
         if view?.on == true, state != nil, !asked { ask() }
     }
 
-    public func ask() {
+    /// `again`: aynı kayıtlar için saklanan yorum yerine yenisi istenir.
+    public func ask(again: Bool = false) {
+        asking?()
         asked = true
         busy = true
         latest = nil
@@ -94,7 +98,7 @@ public final class AiModel {
         task = Task {
             let failed = AiAnswer(by: "rules", test: false, note: tr("Yapay zekaya ulaşılamadı. Ekrandaki sonuç uygulamanın kendi hesabıdır."),
                                   summary: nil, points: [], proposals: [], retry: true, basis: nil)
-            let answer = (try? await day.request(question)) ?? failed
+            let answer = (try? await day.request { try await question($0, again) }) ?? failed
             guard !Task.isCancelled else { return }
             about = now
             latest = answer

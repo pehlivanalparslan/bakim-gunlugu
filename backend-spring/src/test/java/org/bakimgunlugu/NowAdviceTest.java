@@ -289,6 +289,22 @@ class NowAdviceTest {
         assertTrue(falling.startsWith("Şeker hızlı düşüyor.") && !falling.contains(nothing), falling);
     }
 
+    /** Başlık, yapılacak bir şey varken yalnız "aralıkta" demez; düşük şekerin başlığı ketondan önce gelir. */
+    @Test
+    void titleNamesWhatNeedsAction() {
+        assertEquals("Şeker aralıkta", withKetone(140, "0.1", false, 30, null).title());
+        assertEquals("Keton yükselmeye başlamış, şeker aralıkta", withKetone(140, "0.8", false, 30, null).title());
+        assertEquals("Keton yüksek, şeker yüksek", withKetone(200, "1.5", false, 30, null).title());
+        assertEquals("Keton yüksek, şeker çok yüksek", withKetone(300, "1.5", false, 30, null).title());
+        assertEquals("Keton yüksek: acile gidin", withKetone(140, "3", false, 30, null).title());
+        assertEquals("Keton yüksek: acile gidin", withKetone(140, "1.5", true, 30, null).title());
+        assertEquals("Kusma var, şeker aralıkta", withKetone(140, "0.2", true, 30, null).title());
+        assertEquals("Keton var, şeker çok yüksek", withKetone(300, "0.1", false, 30, "present").title());
+        assertEquals("Düşük: şimdi karbonhidrat alın", withKetone(62, "1.5", false, 30, null).title());
+        assertEquals("Şeker hızlı düşüyor", ask(sensor(150, -2.5), null).title());
+        assertEquals("Şeker aralıkta, yeniden ölçün", ask(sensor(90, 0), null, other("fingerstick", 14, 65)).title());
+    }
+
     @Test
     void showsStepsAndExpiry() {
         var dose = ask(sensor(200, 0), 60, bolus(0, 1)).dose();
