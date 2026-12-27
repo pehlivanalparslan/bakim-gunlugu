@@ -45,7 +45,7 @@ private val LOGIN = DiaryLogin("192.168.1.20:8443", "ABCDEFGHJKLMNP23", name = "
 
 /** Ayrı hesaplar, izinler ve bakım devri. Kurallar sunucudadır; burada telefonun gösterdiği ve gönderdiği sınanır. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "w400dp-h2600dp-xhdpi")
+@Config(sdk = [36], qualifiers = "w400dp-h3600dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SharingTest {
     @get:Rule val compose = createComposeRule()

@@ -42,12 +42,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -63,8 +63,8 @@ import org.bakimgunlugu.core.tr
 internal val gap = Arrangement.spacedBy(12.dp)
 
 @Composable
-internal fun Heading(text: String, modifier: Modifier = Modifier, style: TextStyle = Type.title) =
-    Text(text, modifier.semantics { heading() }, style = style)
+internal fun Heading(text: String, modifier: Modifier = Modifier, style: TextStyle = Type.title, color: Color = Color.Unspecified) =
+    Text(text, modifier.semantics { heading() }, color, style = style)
 
 @Composable
 internal fun Small(text: String, modifier: Modifier = Modifier) =

@@ -112,7 +112,7 @@ private class Server {
 }
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "w400dp-h2600dp-xhdpi")
+@Config(sdk = [36], qualifiers = "w400dp-h3600dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PersonalDiaryTest {
     @get:Rule val compose = createComposeRule()

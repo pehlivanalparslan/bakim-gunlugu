@@ -138,7 +138,7 @@ class LiveScreenTest {
         assertNull(store.load())
         click("Bağlan")
         shows("123")
-        shows("mg/dL, yükseliyor")
+        shows("Yükseliyor")
         shows("Son 24 saat")
         // En yeni ölçümde açılır; önceki saatler kaydırılınca görünür.
         val chart = compose.onNode(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange))
@@ -392,6 +392,7 @@ class LiveScreenTest {
         start()
         shows("Güncel değil")
         shows("20 dakika önce")
+        hides("Yükseliyor")
         hides("yükseliyor")
         shows("20 dakikadır yeni ölçüm gelmedi")
         capture("canli-eski.png")
