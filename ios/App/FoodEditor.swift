@@ -52,14 +52,8 @@ struct FoodEditor: View {
                     }
                     .rowCard()
                     if let estimate = pick.estimate(table) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(tr("{0} g karbonhidrat", estimate.amount)).type(.title)
-                            Text(tr("{0} g arası olabilir. Porsiyon gramları yaklaşıktır; tartmak aralığı daraltır.", estimate.range))
-                                .type(.secondary).foregroundStyle(Palette.textMuted)
-                        }
-                        .accessibilityElement(children: .combine)
-                    } else {
-                        Text(tr("Miktarı sayı olarak yazın.")).type(.secondary).foregroundStyle(Palette.textMuted)
+                        Text(tr("{0} g arası olabilir. Porsiyon gramları yaklaşıktır; tartmak aralığı daraltır.", estimate.range))
+                            .type(.secondary).foregroundStyle(Palette.textMuted)
                     }
                 }
                 .padding(.horizontal, 20)
@@ -67,7 +61,19 @@ struct FoodEditor: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            SubmitBar(title: editing ? tr("Miktarı değiştir") : tr("Öğüne ekle"), message: nil, enabled: pick.estimate(table) != nil) { save(pick) }
+            // Klavye açıkken de görünsün diye sonuç düğmenin hemen üstündedir.
+            let estimate = pick.estimate(table)
+            VStack(spacing: 0) {
+                Text(estimate.map { tr("{0} g karbonhidrat", $0.amount) } ?? tr("Miktarı sayı olarak yazın."))
+                    .type(estimate == nil ? .secondary : .section)
+                    .foregroundStyle(estimate == nil ? Palette.textMuted : Palette.text)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 12)
+                    .frame(maxWidth: .infinity)
+                    .background(Palette.background)
+                SubmitBar(title: editing ? tr("Miktarı değiştir") : tr("Öğüne ekle"), message: nil, enabled: estimate != nil) { save(pick) }
+            }
         }
     }
 

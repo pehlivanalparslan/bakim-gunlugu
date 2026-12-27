@@ -62,7 +62,7 @@ test('liste başlıklara ayrılır, sık yenen öğünlerin yiyecekleri öne ç�
   expect(foods.every((f) => f.group)).toBe(true);
   expect(hint(food('ekmek'))).toBe('1 dilim (25 g): 13 g karbonhidrat');
   // Adında virgül olan yiyecek de tanınır, başka yiyeceğin adının parçası sayılmaz.
-  expect(eaten(foods, [{ name: 'Makarna, sade, Yoğurt', times: 2 }, { name: 'yoğurt, Elma', times: 2 }]).map((f) => f.id)).toEqual(['makarna', 'yogurt', 'elma']);
+  expect(eaten(foods, [{ name: 'Makarna, sade, Yoğurt', times: 2 }, { name: 'yoğurt, Elma, Tavuk', times: 2 }]).map((f) => f.id)).toEqual(['makarna', 'yogurt', 'elma']);
 });
 
 test('aynı yiyecek yeniden eklenince miktar artar, düğmeler sıfıra inmez', () => {
@@ -76,19 +76,19 @@ test('aynı yiyecek yeniden eklenince miktar artar, düğmeler sıfıra inmez', 
 test('listeden birkaç yiyecek öğünün toplamını verir, sonra düzeltilebilir', async () => {
   const sent = open('none');
   fireEvent.click(await screen.findByText('Ekmek ve hamur işi'));
-  click(/^Beyaz ekmek 1/);
+  click(/^Çavdar ekmeği 1/);
   click(/^Artır$/);
   fireEvent.change(screen.getByLabelText(/Listeden yiyecek/), { target: { value: 'yogurt' } });
   click(/^Yoğurt 1/);
   expect(screen.getByText(/≈ 29/)).toBeTruthy();
   click(/Tahmini forma yaz/);
-  expect([value(/Karbonhidrat \(g\)/), value(/Ne yendi/)]).toEqual(['29', 'Beyaz ekmek, Yoğurt']);
+  expect([value(/Karbonhidrat \(g\)/), value(/Ne yendi/)]).toEqual(['29', 'Çavdar ekmeği, Yoğurt']);
   click(/Seçilen yiyecekleri düzelt/);
   fireEvent.click(await screen.findByRole('button', { name: 'Yoğurt: çıkar' }));
   // Sık yenen öğündeki yiyecekler listenin başındadır.
   fireEvent.click(within(screen.getByRole('group', { name: 'Sık yenenler' })).getByRole('button', { name: /^Muz/ }));
   click(/Tahmini forma yaz/);
-  expect([value(/Karbonhidrat \(g\)/), value(/Ne yendi/)]).toEqual(['43', 'Beyaz ekmek, Muz']);
+  expect([value(/Karbonhidrat \(g\)/), value(/Ne yendi/)]).toEqual(['43', 'Çavdar ekmeği, Muz']);
   expect(sent).toHaveLength(0);
 });
 

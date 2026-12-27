@@ -26,46 +26,27 @@ struct MealScreen: View {
 
     private var estimate: some View {
         Page {
-            VStack(alignment: .leading, spacing: 20) {
-                SheetHeader(title: tr("Karbonhidrat tahmini"), closeLabel: tr("Forma dön")) { model.closeMeal() }
-                VStack(alignment: .leading, spacing: 16) {
-                    if meal.table.photo != .none { photo }
-                    if meal.test {
-                        Notice {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(tr("Test verisi.")).fontWeight(.semibold)
-                                Text(tr("Fotoğraf sonucu uydurmadır, fotoğrafınıza bakılmadı. Bu sayıyla insülin yapmayın."))
-                            }
-                        }
-                    }
-                    if !meal.picks.isEmpty { picks }
-                    search
-                    if hasQuery { results } else { browse }
-                    if !meal.picks.isEmpty {
-                        note(tr("Yağ, sos ve tarif farkı fotoğrafta görünmez. Mutfak terazisiyle tartmak aralığı en çok daraltan adımdır. Buradan insülin dozu hesaplanmaz."))
-                    }
-                }
-                .padding(.horizontal, 20)
+            VStack(alignment: .leading, spacing: 16) {
+                if hasQuery { results } else { chosenAndList }
             }
+            .padding(.horizontal, 20)
+            .padding(.top, 16)
         }
+        // Aramaya başlayınca ve bitince liste başından görünsün.
+        .id(hasQuery)
         .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
-                if let total = meal.total {
-                    Text(tr("≈ {0} g, {1} g arası olabilir", total.amount, total.range))
-                        .type(.section)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 20)
-                        .padding(.top, 12)
-                        .frame(maxWidth: .infinity)
-                        .background(Palette.background)
-                }
-                SubmitBar(title: tr("Tahmini forma yaz"), message: model.message, enabled: meal.total != nil) {
-                    searching = false
-                    model.useMeal()
-                }
+        // Arama kutusu hep görünür; klavye açıkken altında olabildiğince çok sonuç kalsın diye arama sırasında başlık ve toplam gizlenir.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 14) {
+                if !hasQuery { SheetHeader(title: tr("Karbonhidrat tahmini"), closeLabel: tr("Forma dön")) { model.closeMeal() } }
+                search.padding(.horizontal, 20).padding(.top, hasQuery ? 12 : 0)
             }
+            .padding(.bottom, 8)
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
+            .background(Palette.background)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if !hasQuery && (!meal.picks.isEmpty || model.message != nil) { submit } }
         .disabled(model.busy)
         .interactiveDismissDisabled()
         .alert(tr("{0} silinsin mi?", removing?.name ?? ""), isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, presenting: removing) { food in
@@ -91,6 +72,42 @@ struct MealScreen: View {
             // Aynı fotoğraf yeniden seçilebilsin.
             gallery = nil
             read { try? await item.loadTransferable(type: Data.self) }
+        }
+    }
+
+    @ViewBuilder
+    private var chosenAndList: some View {
+        if meal.table.photo != .none { photo }
+        if meal.test {
+            Notice {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(tr("Test verisi.")).fontWeight(.semibold)
+                    Text(tr("Fotoğraf sonucu uydurmadır, fotoğrafınıza bakılmadı. Bu sayıyla insülin yapmayın."))
+                }
+            }
+        }
+        if !meal.picks.isEmpty { picks }
+        browse
+        if !meal.picks.isEmpty {
+            note(tr("Yağ, sos ve tarif farkı fotoğrafta görünmez. Mutfak terazisiyle tartmak aralığı en çok daraltan adımdır. Buradan insülin dozu hesaplanmaz."))
+        }
+    }
+
+    private var submit: some View {
+        VStack(spacing: 0) {
+            if let total = meal.total {
+                Text(tr("≈ {0} g, {1} g arası olabilir", total.amount, total.range))
+                    .type(.section)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 12)
+                    .frame(maxWidth: .infinity)
+                    .background(Palette.background)
+            }
+            SubmitBar(title: tr("Tahmini forma yaz"), message: model.message, enabled: meal.total != nil) {
+                searching = false
+                model.useMeal()
+            }
         }
     }
 
@@ -188,12 +205,7 @@ struct MealScreen: View {
     private var browse: some View {
         labelButton
         let eaten = meal.table.eaten(in: model.frequent)
-        if !eaten.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(tr("Sık yenenler")).sectionTitle()
-                VStack(spacing: 0) { foods(eaten) }.rowCard()
-            }
-        }
+        if !eaten.isEmpty { section(tr("Sık yenenler"), eaten) }
         if !meal.table.own.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 Text(tr("Besinlerim")).sectionTitle()
@@ -210,6 +222,8 @@ struct MealScreen: View {
                 .rowCard()
             }
         }
+        let staples = meal.table.staples(besides: eaten)
+        if !staples.isEmpty { section(tr("Temel yiyecekler"), staples) }
         VStack(alignment: .leading, spacing: 10) {
             Text(tr("Bütün yiyecekler")).sectionTitle()
             VStack(spacing: 0) {
@@ -232,6 +246,13 @@ struct MealScreen: View {
                 }
             }
             .rowCard()
+        }
+    }
+
+    private func section(_ title: String, _ list: [Food]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).sectionTitle()
+            VStack(spacing: 0) { foods(list) }.rowCard()
         }
     }
 

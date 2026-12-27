@@ -54,15 +54,19 @@ final class DiaryUITests: XCTestCase {
         }
         // Üstte sabit araç çubuğu varsa alan onun altında kalmamalı.
         let settings = app.buttons["Ayarlar"].firstMatch
+        // Yiyecek listesinde arama kutusu üstte sabittir; gönderme düğmesi yiyecek seçilince çıkar, arama sırasında gizlenir.
+        let search = app.textFields["Listeden yiyecek ekle"], keyboard = app.keyboards.firstMatch
         for _ in 0..<12 {
-            let top = settings.exists && settings.isHittable && settings.frame.maxY < 140 ? settings.frame.maxY : 56
-            if element.frame.maxY > submit.frame.minY - 16 {
+            let bottom = submit.exists ? submit.frame.minY : keyboard.exists ? keyboard.frame.minY : app.frame.maxY
+            let top = search.exists && element.label != "Listeden yiyecek ekle" ? search.frame.maxY + 8 : settings.exists && settings.isHittable && settings.frame.maxY < 140 ? settings.frame.maxY : 56
+            if element.frame.maxY > bottom - 16 {
                 // Büyük telefonda klavye açıkken formun üst bölümünden sürüklemek kaydırmayabiliyor; düğmenin hemen üstünden başlanır.
-                let start = min(0.46, max(0.36, (submit.frame.minY - 24) / app.frame.height))
+                let start = min(0.46, max(0.36, (bottom - 24) / app.frame.height))
                 drag(from: start, to: start - 0.16)
             } else if element.frame.minY < top {
                 // Fazla kayıp formun üst kenarının dışında kaldı; orada dokunulamaz.
-                drag(from: 0.2, to: 0.3)
+                let start = max(0.2, (top + 24) / app.frame.height)
+                drag(from: start, to: start + 0.1)
             } else {
                 break
             }
@@ -406,7 +410,7 @@ final class DiaryUITests: XCTestCase {
         XCTAssertTrue(group.waitForExistence(timeout: 15))
         raiseAboveSubmit(group)
         group.tap()
-        let bread = app.buttons["Beyaz ekmek: miktar seç"]
+        let bread = app.buttons["Çavdar ekmeği: miktar seç"]
         XCTAssertTrue(bread.waitForExistence(timeout: 15))
         raiseAboveSubmit(bread)
         screenshot("yiyecek-basliklar")
@@ -415,19 +419,19 @@ final class DiaryUITests: XCTestCase {
         tap(app.buttons["Artır"])
         waitFor("25 g karbonhidrat")
         app.buttons["Öğüne ekle"].tap()
-        waitFor("≈ 81 g, 68–94 g arası olabilir")
+        waitFor("≈ 81 g, 68–95 g arası olabilir")
         screenshot("yiyecek-ogun")
         app.buttons["Tahmini forma yaz"].tap()
-        waitFor("Tahmin yazıldı: 68–94 g arası olabilir.")
+        waitFor("Tahmin yazıldı: 68–95 g arası olabilir.")
         XCTAssertEqual(app.textFields["Karbonhidrat (gram)"].value as? String, "81")
-        XCTAssertEqual(app.textFields["Ne yendi?"].value as? String, "Pirinç pilavı, Beyaz ekmek")
+        XCTAssertEqual(app.textFields["Ne yendi?"].value as? String, "Pirinç pilavı, Çavdar ekmeği")
 
         // Yeniden açılınca seçilenler durur.
         let again = app.buttons["Seçilen yiyecekleri düzelt"]
         XCTAssertTrue(again.waitForExistence(timeout: 15))
         raiseAboveSubmit(again)
         again.tap()
-        let remove = app.buttons["Beyaz ekmek: çıkar"]
+        let remove = app.buttons["Çavdar ekmeği: çıkar"]
         XCTAssertTrue(remove.waitForExistence(timeout: 15))
         raiseAboveSubmit(remove)
         remove.tap()

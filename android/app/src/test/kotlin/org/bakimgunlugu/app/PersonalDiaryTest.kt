@@ -143,6 +143,11 @@ class PersonalDiaryTest {
         compose.onNode((hasText(text, substring = true) or hasContentDescription(text)) and hasClickAction() and hasSetTextAction().not()).performClick()
         compose.waitForIdle()
     }
+    /** Ekranın altında kalan düğmeyi görünür yapar. */
+    private fun reach(text: String) {
+        compose.onNode(hasText(text, substring = true) and hasClickAction()).performScrollTo()
+        compose.waitForIdle()
+    }
     private fun type(label: String, text: String) {
         compose.onNode(hasContentDescription(label, substring = true) and hasSetTextAction()).performTextReplacement(text)
         compose.waitForIdle()
@@ -254,20 +259,22 @@ class PersonalDiaryTest {
         click("Beyaz ekmek: ekle")
         shows("≈ 60 g, 41–79 g arası olabilir")
         // İkinci yiyecek başlıklardan bulunur, porsiyonu seçilip eklenir.
+        reach("Meyve")
         click("Meyve")
         capture("yiyecek-listesi.png")
-        click("Muz")
+        reach("Kivi")
+        click("Kivi")
         click("Artır")
-        shows("36 g karbonhidrat")
+        shows("14 g karbonhidrat")
         capture("yiyecek-miktari.png")
         click("Öğüne ekle")
-        shows("≈ 96 g, 70–123 g arası olabilir")
+        shows("≈ 74 g, 51–96 g arası olabilir")
         capture("karbonhidrat-tahmini.png")
         click("Tahmini forma yaz")
         shows("Test verisi, gerçek öğün değil.")
         // Yeniden açılınca seçilenler durur ve düzeltilir; öğün adı da değişir.
         click("Seçilen yiyecekleri düzelt")
-        click("Muz: çıkar")
+        click("Kivi: çıkar")
         click("Tahmini forma yaz")
         assertEquals(0, server.entries.size)
         click("Kaydet")

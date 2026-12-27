@@ -52,9 +52,15 @@ export function search(foods: Food[], text: string): Food[] {
 /** Besin tablosunun başlıkları, tablodaki sırayla. */
 export const groups = (foods: Food[]): string[] => [...new Set(foods.flatMap((f) => f.group ?? []))];
 
-/** Sık yenen öğünlerin adında geçen yiyecekler; tahmin formu öğün adına yiyecekleri virgülle yazar. */
+/** Porsiyonunda sayılacak karbonhidrat yoksa toplamı değiştirmez. */
+const hasCarbs = (f: Food) => ((f.portions[0]?.grams ?? 100) * f.carbsPer100g) / 100 >= 0.5;
+
+/** Öne çıkarılan temel yiyecekler; sık yenenlerde olan yinelenmez. */
+export const staples = (foods: Food[], often: Food[]): Food[] => foods.filter((f) => f.staple && !often.includes(f));
+
+/** Sık yenen öğünlerin adında geçen, karbonhidratlı yiyecekler; tahmin formu öğün adına yiyecekleri virgülle yazar. */
 export const eaten = (foods: Food[], meals: FrequentMeal[]): Food[] =>
-  [...new Set(meals.flatMap((m) => foods.filter((f) => `, ${plain(m.name)}, `.includes(`, ${plain(f.name)}, `))))];
+  [...new Set(meals.flatMap((m) => foods.filter((f) => hasCarbs(f) && `, ${plain(m.name)}, `.includes(`, ${plain(f.name)}, `))))];
 
 /** Listede adın yanında yazar: "1 dilim (25 g): 13 g karbonhidrat"; porsiyonu yoksa 100 gramdaki. */
 export function hint(f: Food): string {

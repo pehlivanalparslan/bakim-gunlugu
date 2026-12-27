@@ -18,10 +18,15 @@ public struct Food: Decodable, Equatable, Sendable {
     public let portions: [Portion]
     private var measure: FoodUnit?
     private var own: Bool?
+    private var staple: Bool?
 
     public var unit: FoodUnit { measure ?? .g }
     /// Kişinin etiketten kaydettiği besin; listeden silinebilir.
     public var isOwn: Bool { own ?? false }
+
+    var isStaple: Bool { staple ?? false }
+    /// Porsiyonunda sayılacak karbonhidrat yoksa toplamı değiştirmez.
+    var hasCarbs: Bool { (portions.first?.grams ?? 100) * carbsPer100g / 100 >= 0.5 }
 
     /// Listede adın altında yazar: "1 dilim (25 g): 13 g karbonhidrat"; porsiyonu yoksa 100 gramdaki.
     public var hint: String {
@@ -84,11 +89,14 @@ public struct FoodTable: Decodable, Sendable {
         foods.compactMap(\.group).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
     }
 
-    /// Sık yenen öğünlerin adında geçen yiyecekler; tahmin formu öğün adına yiyecekleri virgülle yazar.
+    /// Öne çıkarılan temel yiyecekler; sık yenenlerde olan yinelenmez.
+    public func staples(besides eaten: [Food]) -> [Food] { foods.filter { $0.isStaple && !eaten.contains($0) } }
+
+    /// Sık yenen öğünlerin adında geçen, karbonhidratlı yiyecekler; tahmin formu öğün adına yiyecekleri virgülle yazar.
     public func eaten(in meals: [FrequentMeal]) -> [Food] {
         meals.reduce(into: []) { found, meal in
             let names = ", \(plain(meal.name)), "
-            found += foods.filter { food in names.contains(", \(plain(food.name)), ") && !found.contains(food) }
+            found += foods.filter { food in food.hasCarbs && names.contains(", \(plain(food.name)), ") && !found.contains(food) }
         }
     }
 }

@@ -65,7 +65,9 @@ struct MealTests {
     @Test func sikYenenOgunlerinYiyecekleriOneCikar() {
         func meal(_ name: String) -> FrequentMeal { FrequentMeal(name: name, carbsG: nil, times: 2) }
         // Adında virgül olan yiyecek de tanınır, başka yiyeceğin adının parçası sayılmaz.
-        #expect(table.eaten(in: [meal("Makarna, sade, Yoğurt"), meal("yoğurt, Elma"), meal("Kahvaltı")]).map(\.id) == ["makarna", "yogurt", "elma"])
+        #expect(table.eaten(in: [meal("Makarna, sade, Yoğurt"), meal("yoğurt, Elma, Tavuk"), meal("Kahvaltı")]).map(\.id) == ["makarna", "yogurt", "elma"])
+        let staples = table.staples(besides: table.eaten(in: [meal("Elma")])).map(\.id)
+        #expect(staples.count == 9 && staples.first == "ekmek" && !staples.contains("elma"))
     }
 
     @Test func ayniYiyecekYenidenEklenince() throws {

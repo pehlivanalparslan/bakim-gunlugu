@@ -24,12 +24,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -61,6 +63,7 @@ import org.bakimgunlugu.core.groups
 import org.bakimgunlugu.core.put
 import org.bakimgunlugu.core.range
 import org.bakimgunlugu.core.search
+import org.bakimgunlugu.core.staples
 import org.bakimgunlugu.core.total
 import org.bakimgunlugu.core.tr
 
@@ -93,10 +96,22 @@ internal fun MealScreen(model: DayViewModel, meal: MealEstimate, modifier: Modif
     val add = { food: Food -> FoodPick.of(food).let { if (it.estimate(meal.table) == null) choose(food) else put(it) } }
     BackHandler(onBack = model::closeMeal)
     FormPage(modifier, tr("Karbonhidrat tahmini"), enabled, model::closeMeal, actions = {
+        if (query.isNotBlank()) return@FormPage
         Problem(model.message)
         sum?.let { Text(tr("≈ {0} g, {1} g arası olabilir", it.carbs.roundToInt(), it.range), style = Type.title) }
         MainButton(tr("Tahmini forma yaz"), enabled && sum != null, model::useMeal)
+    }, scroll = key(query.isBlank()) { rememberScrollState() }, pinned = {
+        // Arama kutusu hep görünür; klavye açıkken altında yalnız sonuçlar kalır.
+        Box(Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) { Field(tr("Listeden yiyecek ekle"), query, enabled, KeyboardType.Text, hint = tr("Örneğin pilav")) { query = it } }
     }) {
+        if (query.isNotBlank()) {
+            val found = meal.table.search(query)
+            if (found.isEmpty()) {
+                Small(tr("Listede yok. Karbonhidratı paketinden veya bir besin tablosundan forma yazabilirsiniz."))
+                SecondButton(tr("Paketli besinin etiketini oku"), enabled, model::openLabel)
+            } else Panel(padding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) { found.forEach { ListedFood(it, enabled, choose, add) } }
+            return@FormPage
+        }
         if (meal.table.photo != PhotoService.NONE) PhotoButtons(model, meal, enabled)
         if (meal.picks.any { it.test }) Notice {
             NoticeText(tr("Test verisi."), strong = true)
@@ -110,28 +125,21 @@ internal fun MealScreen(model: DayViewModel, meal: MealEstimate, modifier: Modif
                 }
             }
         }
-        Field(tr("Listeden yiyecek ekle"), query, enabled, KeyboardType.Text, hint = tr("Örneğin pilav")) { query = it }
-        if (query.isNotBlank()) {
-            val found = meal.table.search(query)
-            if (found.isEmpty()) {
-                Small(tr("Listede yok. Karbonhidratı paketinden veya bir besin tablosundan forma yazabilirsiniz."))
-                SecondButton(tr("Paketli besinin etiketini oku"), enabled, model::openLabel)
-            } else Panel(padding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) { found.forEach { ListedFood(it, enabled, choose, add) } }
-        } else {
-            SecondButton(tr("Paketli besinin etiketini oku"), enabled, model::openLabel)
-            val eaten = meal.table.eatenIn(model.frequent)
-            if (eaten.isNotEmpty()) FoodCard(tr("Sık yenenler")) { eaten.forEach { ListedFood(it, enabled, choose, add) } }
-            if (meal.table.own.isNotEmpty()) OwnFoods(model, meal, enabled, choose, add)
-            FoodCard(tr("Bütün yiyecekler")) {
-                meal.table.groups.forEach { group ->
-                    val open = group == opened
-                    Row(Modifier.fillMaxWidth().clickable(enabled, role = Role.Button) { opened = if (open) null else group }
-                        .semantics { stateDescription = if (open) tr("Açık") else tr("Kapalı") }.heightIn(min = 52.dp), gap, Alignment.CenterVertically) {
-                        Text(group, Modifier.weight(1f), style = Type.bodyStrong)
-                        Icon(Icons.forward, null, Modifier.size(20.dp).rotate(if (open) -90f else 90f), Tint.muted)
-                    }
-                    if (open) meal.table.foods.filter { it.group == group }.forEach { ListedFood(it, enabled, choose, add) }
+        SecondButton(tr("Paketli besinin etiketini oku"), enabled, model::openLabel)
+        val eaten = meal.table.eatenIn(model.frequent)
+        if (eaten.isNotEmpty()) FoodCard(tr("Sık yenenler")) { eaten.forEach { ListedFood(it, enabled, choose, add) } }
+        if (meal.table.own.isNotEmpty()) OwnFoods(model, meal, enabled, choose, add)
+        val staples = meal.table.staples(eaten)
+        if (staples.isNotEmpty()) FoodCard(tr("Temel yiyecekler")) { staples.forEach { ListedFood(it, enabled, choose, add) } }
+        FoodCard(tr("Bütün yiyecekler")) {
+            meal.table.groups.forEach { group ->
+                val open = group == opened
+                Row(Modifier.fillMaxWidth().clickable(enabled, role = Role.Button) { opened = if (open) null else group }
+                    .semantics { stateDescription = if (open) tr("Açık") else tr("Kapalı") }.heightIn(min = 52.dp), gap, Alignment.CenterVertically) {
+                    Text(group, Modifier.weight(1f), style = Type.bodyStrong)
+                    Icon(Icons.forward, null, Modifier.size(20.dp).rotate(if (open) -90f else 90f), Tint.muted)
                 }
+                if (open) meal.table.foods.filter { it.group == group }.forEach { ListedFood(it, enabled, choose, add) }
             }
         }
         if (meal.picks.isNotEmpty()) {
@@ -220,6 +228,8 @@ private fun FoodEditor(start: FoodPick, meal: MealEstimate, editing: Boolean, mo
     val estimate = pick.estimate(meal.table)
     BackHandler(onBack = onClose)
     FormPage(modifier, pick.name, true, onClose, actions = {
+        // Klavye açıkken de görünsün diye sonuç düğmenin hemen üstündedir.
+        if (estimate == null) Small(tr("Miktarı sayı olarak yazın.")) else Text(tr("{0} g karbonhidrat", estimate.carbs.roundToInt()), style = Type.title)
         MainButton(if (editing) tr("Miktarı değiştir") else tr("Öğüne ekle"), estimate != null) { onSave(pick) }
     }) {
         Row(Modifier.fillMaxWidth(), gap, Alignment.Bottom) {
@@ -238,9 +248,8 @@ private fun FoodEditor(start: FoodPick, meal: MealEstimate, editing: Boolean, mo
                 }
             }
         }
-        if (estimate == null) Small(tr("Miktarı sayı olarak yazın.")) else Column {
-            Text(tr("{0} g karbonhidrat", estimate.carbs.roundToInt()), style = Type.title)
-            Small(tr("{0} g arası olabilir. Porsiyon gramları yaklaşıktır; tartmak aralığı daraltır.", estimate.range))
+        estimate?.let {
+            Small(tr("{0} g arası olabilir. Porsiyon gramları yaklaşıktır; tartmak aralığı daraltır.", it.range))
         }
     }
 }

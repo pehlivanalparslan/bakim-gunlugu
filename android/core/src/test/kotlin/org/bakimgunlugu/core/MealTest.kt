@@ -45,8 +45,9 @@ class MealTest {
         assertTrue(foods.all { it.group != null })
         assertEquals("1 dilim (25 g): 13 g karbonhidrat", food("ekmek").hint)
         // Adında virgül olan yiyecek de tanınır, başka yiyeceğin adının parçası sayılmaz.
-        val meals = listOf("Makarna, sade, Yoğurt", "yoğurt, Elma", "Kahvaltı").map { FrequentMeal(it, times = 2) }
+        val meals = listOf("Makarna, sade, Yoğurt", "yoğurt, Elma, Tavuk", "Kahvaltı").map { FrequentMeal(it, times = 2) }
         assertEquals(listOf("makarna", "yogurt", "elma"), table.eatenIn(meals).map { it.id })
+        assertEquals(9, table.staples(listOf(food("elma"))).size)
     }
 
     @Test fun `aynı yiyecek yeniden eklenince miktar artar, düğmeler sıfıra inmez`() {

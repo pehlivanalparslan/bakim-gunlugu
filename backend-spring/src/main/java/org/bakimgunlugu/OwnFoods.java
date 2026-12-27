@@ -58,7 +58,7 @@ class OwnFoods {
 
     List<Foods.Food> all() {
         return stored().stream().map(s -> new Foods.Food(s.id(), null, s.food().name(), null, s.food().carbsPer100g().doubleValue(), MealController.LABEL_MARGIN,
-                s.food().portion() == null ? List.of() : List.of(new Foods.Portion(tr("porsiyon"), s.food().portion().doubleValue())), s.food().measure(), true)).toList();
+                s.food().portion() == null ? List.of() : List.of(new Foods.Portion(tr("porsiyon"), s.food().portion().doubleValue())), s.food().measure(), true, null)).toList();
     }
 
     /** Aynı adla kaydedilen, eskisinin yerine geçer: ürünün içeriği değişince listede iki farklı değer kalmaz. */

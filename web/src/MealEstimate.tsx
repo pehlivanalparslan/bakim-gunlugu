@@ -3,7 +3,7 @@ import { deleteFood, fetchFoods, readPhoto, type Food, type FoodTable, type Freq
 import { formatNumber } from './format';
 import { Icon } from './Icon';
 import { LabelForm } from './LabelForm';
-import { eaten, estimate, fromList, fromPhoto, groups, hint, put, search, shrink, stepped, total, type Pick, type Total, type Unit } from './meal';
+import { eaten, estimate, fromList, fromPhoto, groups, hint, put, search, shrink, staples, stepped, total, type Pick, type Total, type Unit } from './meal';
 import { tr } from './i18n';
 
 /** Fotoğraftan veya listeden karbonhidrat tahmini. Kayıt eklemez; sonucu forma yazar. */
@@ -71,6 +71,7 @@ export function MealEstimate({ chosen, frequent, onUse, onClose }: {
   const test = picks.some((p) => p.seen === 'test');
   const sum = table && total(picks, table);
   const often = table ? eaten(table.foods, frequent) : [];
+  const basic = table ? staples(table.foods, often) : [];
   const found = table ? search(table.foods, query) : [];
   const row = (f: Food) => (
     <button key={f.id} type="button" className="pick" onClick={() => { add([fromList(f)]); setQuery(''); }}>
@@ -85,6 +86,19 @@ export function MealEstimate({ chosen, frequent, onUse, onClose }: {
         <h3>{tr('Karbonhidrat tahmini')}</h3>
         <button type="button" className="square" aria-label={tr('Tahmini kapat')} onClick={onClose}><Icon name="close" /></button>
       </div>
+      {table && (
+        <div>
+          <label>{tr('Listeden yiyecek ekle')}<input value={query} placeholder={tr('Örneğin pilav')} autoComplete="off"
+            onChange={(e) => setQuery(e.target.value)} /></label>
+          {query.trim() && (
+            <div className="matches" style={{ marginTop: '.75rem' }}>
+              {found.map(row)}
+              {!found.length && <p className="meta">{tr('Listede yok. Karbonhidratı paketinden veya bir besin tablosundan yazabilirsiniz.')}</p>}
+            </div>
+          )}
+        </div>
+      )}
+      {!query.trim() && <>
       {table && table.photo !== 'none' && (
         <>
           <label className="photo">
@@ -132,19 +146,7 @@ export function MealEstimate({ chosen, frequent, onUse, onClose }: {
           })}
         </div>
       )}
-      {table && (
-        <div>
-          <label>{tr('Listeden yiyecek ekle')}<input value={query} placeholder={tr('Örneğin pilav')} autoComplete="off"
-            onChange={(e) => setQuery(e.target.value)} /></label>
-          {query.trim() && (
-            <div className="matches" style={{ marginTop: '.75rem' }}>
-              {found.map(row)}
-              {!found.length && <p className="meta">{tr('Listede yok. Karbonhidratı paketinden veya bir besin tablosundan yazabilirsiniz.')}</p>}
-            </div>
-          )}
-        </div>
-      )}
-      {own.length > 0 && !query.trim() && (
+      {own.length > 0 && (
         <div role="group" aria-label={tr('Besinlerim')}>
           <h3>{tr('Besinlerim')}</h3>
           {own.map((f) => (
@@ -162,8 +164,9 @@ export function MealEstimate({ chosen, frequent, onUse, onClose }: {
           )}
         </div>
       )}
-      {often.length > 0 && !query.trim() && <div role="group" aria-label={tr('Sık yenenler')}><h3>{tr('Sık yenenler')}</h3>{often.map(row)}</div>}
-      {table && !query.trim() && (
+      {often.length > 0 && <div role="group" aria-label={tr('Sık yenenler')}><h3>{tr('Sık yenenler')}</h3>{often.map(row)}</div>}
+      {table && basic.length > 0 && <div role="group" aria-label={tr('Temel yiyecekler')}><h3>{tr('Temel yiyecekler')}</h3>{basic.map(row)}</div>}
+      {table && (
         <div role="group" aria-label={tr('Bütün yiyecekler')}>
           <h3>{tr('Bütün yiyecekler')}</h3>
           {groups(table.foods).map((g) => (
@@ -178,6 +181,7 @@ export function MealEstimate({ chosen, frequent, onUse, onClose }: {
           <button type="button" className="primary" onClick={() => onUse(sum, picks.map(({ key, ...p }) => p), test)}>{tr('Tahmini forma yaz')}</button>
         </>
       )}
+      </>}
     </section>
   );
 }

@@ -23,8 +23,11 @@ enum class FoodUnit(val wireName: String) {
 @Serializable
 data class Food(
     val id: String, val name: String, val carbsPer100g: Double, val margin: Double, val portions: List<Portion>,
-    val measure: FoodUnit = FoodUnit.G, val own: Boolean = false, val group: String? = null,
+    val measure: FoodUnit = FoodUnit.G, val own: Boolean = false, val group: String? = null, val staple: Boolean = false,
 ) {
+    /** Porsiyonunda sayılacak karbonhidrat yoksa toplamı değiştirmez. */
+    internal val hasCarbs get() = (portions.firstOrNull()?.grams ?: 100.0) * carbsPer100g / 100 >= 0.5
+
     /** Listede adın altında yazar: "1 dilim (25 g): 13 g karbonhidrat"; porsiyonu yoksa 100 gramdaki. */
     val hint get() = portions.firstOrNull()?.let { tr("1 {0}: {1} g karbonhidrat", AmountUnit.Of(it).label(measure), (it.grams * carbsPer100g / 100).roundToInt()) }
         ?: tr("100 {0}: {1} g", measure.wireName, formatNumber(carbsPer100g))
@@ -162,9 +165,12 @@ fun FoodTable.search(text: String): List<Food> {
 /** Besin tablosunun başlıkları, tablodaki sırayla. */
 val FoodTable.groups get() = foods.mapNotNull { it.group }.distinct()
 
-/** Sık yenen öğünlerin adında geçen yiyecekler; tahmin formu öğün adına yiyecekleri virgülle yazar. */
+/** Öne çıkarılan temel yiyecekler; sık yenenlerde olan yinelenmez. */
+fun FoodTable.staples(eaten: List<Food>) = foods.filter { it.staple && it !in eaten }
+
+/** Sık yenen öğünlerin adında geçen, karbonhidratlı yiyecekler; tahmin formu öğün adına yiyecekleri virgülle yazar. */
 fun FoodTable.eatenIn(meals: List<FrequentMeal>): List<Food> =
-    meals.flatMap { meal -> foods.filter { ", ${plain(it.name)}, " in ", ${plain(meal.name)}, " } }.distinct()
+    meals.flatMap { meal -> foods.filter { it.hasCarbs && ", ${plain(it.name)}, " in ", ${plain(meal.name)}, " } }.distinct()
 
 /**
  * Aynı yiyecek aynı porsiyonla yeniden eklenirse satır çoğalmaz, miktar artar. Uydurma sonuç gerçeğe karışmaz.
