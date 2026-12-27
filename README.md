@@ -118,7 +118,8 @@ kendilerine açılanı görür. Örnek kipte giriş ve paylaşım yoktur.
 
 - **Yeri:** Web'de Paylaşım sekmesi, telefonlarda Günlük sekmesinin altındaki Paylaşım kartı.
 - **Kişi eklemek:** Rol, izinler ve bitiş zamanı seçilir, kişinin ne göreceği önizlenir, sonra tek kullanımlık davet
-  kodu alınır. Kişi kodu "Davet kodum var" ekranına yazıp kendi şifresini belirler. Süresiz erişim yoktur: okul en çok 366, geçici
+  alınır. Davet bağlantı olarak gönderilir veya kare kodla gösterilir; açan kişi yalnız şifresini belirler. Uygulama yüklü değilse bağlantı ne yapılacağını
+  yazan sayfayı açar. Bağlantı yerine kod da "Davet kodum var" ekranına yazılabilir. Süresiz erişim yoktur: okul en çok 366, geçici
   refakatçi en çok 31 gün.
 - **İzinler:** şeker, insülin, öğün, geçmiş günler, okul kartı, bakım kayıtları, belgeler, görevler, kayıt ekleme, doz hesabı, ayarlar ve
   paylaşımı yönetme ayrı ayrı açılır. Kimse kendisinde olmayan izni veremez. İzinler yaşa göre kendiliğinden genişlemez.
@@ -126,7 +127,9 @@ kendilerine açılanı görür. Örnek kipte giriş ve paylaşım yoktur.
   veya ekran görüntüsünü aldığı bilgi geri alınamaz.
 - **Erişim geçmişi:** kimin hangi bölümü ne zaman açtığı 90 gün saklanır; şeker veya doz değeri içermez. Günlük sahibi ve paylaşımı yöneten kişi görür.
 - **Genç kendi paylaşımını yönetsin istiyorsanız:** paylaşımı yönetme iznini verin veya günlüğü gencin kurmasını sağlayın. Sahip her zaman her şeyi görür.
-- **Unutulan şifre:** sahibi dışındakilere yeni davet kodu verilir, eski şifre geçersiz olur.
+- **Birden çok aile, bir sunucu:** `diary.many=true` ile herkes davetle kendi hesabını açar, iki çocuğa bakan kişi iki günlüğe de katılır
+  ([nasıl çalışır](backend-spring/COK-GUNLUK.md)).
+- **Unutulan şifre:** tek günlüklü sunucuda sahibi dışındakilere yeni davet kodu verilir, eski şifre geçersiz olur.
 - **Sınır:** Sunucu evdeki bilgisayarda çalıştığı sürece okuldaki veya başka evdeki kişi bağlanamaz. Bunun için sunucunun dışarıdan güvenli
   biçimde erişilir olması gerekir ([rehber](deploy/README.md)); modemden kapı açmayın. Bilgisayarı yöneten kişi izinlerden bağımsız olarak bütün kayıtları okuyabilir.
 
