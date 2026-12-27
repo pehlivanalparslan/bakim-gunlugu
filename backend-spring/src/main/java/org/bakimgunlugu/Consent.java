@@ -57,6 +57,11 @@ class Consent {
         }
     }
 
+    /** Metin gerekmiyorsa her değer geçer. */
+    boolean isCurrentNotice(String version) {
+        return !needed || TEXTS.equals(version);
+    }
+
     /** Rıza istenmiyorsa null. */
     View view(boolean signedIn) {
         return needed ? new View(TEXTS, controller, place, signedIn ? givenAt() : null) : null;

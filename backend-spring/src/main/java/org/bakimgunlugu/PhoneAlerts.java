@@ -48,14 +48,16 @@ class PhoneAlerts {
     private final JsonMapper json;
     private final ApplePush apple;
     private final Members members;
+    private final CurrentDiary current;
     private final Clock clock;
 
-    PhoneAlerts(JdbcClient db, Seal seal, JsonMapper json, ApplePush apple, Members members, Clock clock) {
+    PhoneAlerts(JdbcClient db, Seal seal, JsonMapper json, ApplePush apple, Members members, CurrentDiary current, Clock clock) {
         this.db = db;
         this.seal = seal;
         this.json = json;
         this.apple = apple;
         this.members = members;
+        this.current = current;
         this.clock = clock;
     }
 
@@ -99,7 +101,8 @@ class PhoneAlerts {
     void news(Person sender, Attention.Kind kind) {
         if (!apple.ready()) return;
         var clockNow = clock.instant();
-        Thread.ofVirtual().name("haber").start(() -> {
+        var diary = current.id();
+        Thread.ofVirtual().name("haber").start(() -> current.run(diary, () -> {
             for (var phone : phones()) {
                 if (!phone.news() || phone.person().equals(sender.id()) || !allowed(phone)) continue;
                 Texts.use(phone.language());
@@ -109,7 +112,7 @@ class PhoneAlerts {
                         help ? tr("Saat {0}. Bakabilecekseniz \"Ben ilgileniyorum\" deyin.", at) : tr("Saat {0}. Şeker verildiği anlamına gelmez; şekeri izlemeyi sürdürün.", at),
                         help ? ApplePush.Level.URGENT : ApplePush.Level.USUAL, false, help));
             }
-        });
+        }));
     }
 
     /** Erişimi biten veya şekeri artık görmeyen kişiye değer yollanmaz. */

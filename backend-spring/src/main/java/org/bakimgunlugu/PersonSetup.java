@@ -10,7 +10,7 @@ import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-/** Denetleyicilerdeki `Person` parametresini PersonFilter'ın bulduğu kişiyle doldurur; giriş yoksa null. */
+/** Denetleyicilerdeki `Person` ve `People.Account` parametresini PersonFilter'ın (veya DiaryFilter'ın) bulduğu kişiyle doldurur; giriş yoksa null. */
 @Configuration
 class PersonSetup implements WebMvcConfigurer {
     @Override
@@ -18,12 +18,12 @@ class PersonSetup implements WebMvcConfigurer {
         resolvers.add(new HandlerMethodArgumentResolver() {
             @Override
             public boolean supportsParameter(MethodParameter parameter) {
-                return parameter.getParameterType() == Person.class;
+                return parameter.getParameterType() == Person.class || parameter.getParameterType() == People.Account.class;
             }
 
             @Override
             public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer container, NativeWebRequest request, WebDataBinderFactory binder) {
-                return request.getAttribute(PersonFilter.PERSON, RequestAttributes.SCOPE_REQUEST);
+                return request.getAttribute(parameter.getParameterType() == Person.class ? PersonFilter.PERSON : DiaryFilter.ACCOUNT, RequestAttributes.SCOPE_REQUEST);
             }
         });
     }
