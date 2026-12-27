@@ -5,12 +5,17 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.StreamSupport;
+import java.util.zip.ZipInputStream;
 import org.bakimgunlugu.PersonalServer.Phone;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -127,6 +132,64 @@ class PeopleTest {
                 nurse.ok("POST", "account/join", "{\"code\":\"" + ece.ok("POST", MEMBER + "/invite", null).json().get("code").asString() + "\"}");
                 assertEquals(2, nurse.get("account").get("diaries").size());
             }
+        }
+
+        /** Silinen günlük kimseye açılmaz; öteki ailelerinki ve üyenin hesabı durur. */
+        @Test
+        void ownDataCanBeTakenAndDeleted() throws Exception {
+            try (var server = start()) {
+                var operator = signUp(server, PersonalServer.CODE, "yonetici", "Yönetici");
+                var ece = family(server, operator, "ece.anne", "Ece'nin annesi", "Ece");
+                var can = family(server, operator, "can.baba", "Can'ın babası", "Can");
+                ece.ok("PUT", ENTRY, meal("Ece bulgur"));
+                can.ok("PUT", ENTRY, meal("Can pilav"));
+                var nurse = join(server, invite(ece, "Hemşire", "\"meals\""), "hemsire");
+                nurse.ok("POST", "account/join", "{\"code\":\"" + invite(can, "Hemşire", "\"meals\"") + "\"}");
+                nurse.diary = ece.diary;
+                assertEquals(403, nurse.status("GET", "export"), "Yalnız günlük sahibi indirir");
+                var files = unzip(ece.bytes("export"));
+                assertTrue(files.get("kayitlar.json").contains("Ece bulgur"));
+                assertFalse(files.toString().contains("Can pilav"));
+                files.forEach((name, text) -> {
+                    if (name.endsWith(".json")) assertTrue(PersonalServer.JSON.readTree(text).get("records").isArray(), name);
+                });
+
+                var password = "{\"password\":\"" + PASSWORD + "\"}";
+                assertEquals(404, nurse.send("POST", "account/diaries/" + ece.diary + "/deletion", password).status());
+                assertEquals(404, can.send("POST", "account/diaries/" + ece.diary + "/deletion", password).status());
+                assertEquals(403, ece.send("POST", "account/diaries/" + ece.diary + "/deletion", "{\"password\":\"yanlis sifre 123\"}").status());
+                assertEquals(409, ece.send("POST", "account/diaries/" + ece.diary + "/leave", null).status());
+                assertEquals(List.of("Ece bulgur"), names(ece));
+                ece.ok("POST", "account/diaries/" + ece.diary + "/deletion", password);
+                assertEquals(403, ece.status("GET", "days/today"));
+                assertEquals(403, nurse.status("GET", "days/today"));
+                assertEquals(0, ece.get("account").get("diaries").size());
+                assertEquals(List.of("Can pilav"), names(can));
+
+                // Kendi isteğiyle ayrılan üye, sahibin listesinde "ayrıldı" diye kalır.
+                nurse.diary = can.diary;
+                assertEquals(200, nurse.status("GET", "days/today"));
+                nurse.ok("POST", "account/diaries/" + can.diary + "/leave", null);
+                assertEquals(403, nurse.status("GET", "days/today"));
+                assertTrue(can.get("members/log").toString().contains("Günlükten ayrıldı"));
+
+                can.ok("POST", "account/deletion", password);
+                assertEquals(401, can.status("GET", "account"));
+                assertEquals(403, can.send("POST", "session", "{\"name\":\"can.baba\",\"password\":\"" + PASSWORD + "\"}").status());
+                assertEquals(409, operator.send("POST", "account/deletion", password).status());
+                var diaries = server.context.getBean(Diaries.class);
+                assertEquals(List.of(), diaries.all());
+                // Ad yeniden kullanılabilir.
+                family(server, operator, "can.baba", "Can'ın babası", "Can");
+            }
+        }
+
+        private static Map<String, String> unzip(byte[] bytes) throws Exception {
+            var files = new HashMap<String, String>();
+            try (var zip = new ZipInputStream(new ByteArrayInputStream(bytes))) {
+                for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) files.put(entry.getName(), new String(zip.readAllBytes(), StandardCharsets.UTF_8));
+            }
+            return files;
         }
 
         /** Televizyonun oturumu yoktur; günlüğü çerezi söyler ve yalnız kendi günlüğünde geçer. */

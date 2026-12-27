@@ -133,6 +133,32 @@ class People {
         return renew(row, password);
     }
 
+    /** Geri alınamayan işten önce şifre yeniden sorulur: açık bırakılmış bir telefon günlüğü silemesin. */
+    void confirm(Account person, String password) {
+        var row = byId(person.id()).orElseThrow();
+        charge(Optional.of(row));
+        if (!guard.matches(password, row.hash())) throw problem(HttpStatus.FORBIDDEN, tr("Şifre yanlış"));
+        settle(row);
+    }
+
+    /** Sunucuyu yöneten kişi giderse kimse yeni aile davet edemez. */
+    void requireDeletable(Account person) {
+        if (person.operator()) throw problem(HttpStatus.CONFLICT, tr("Sunucuyu yöneten hesap silinemez"));
+    }
+
+    /** Günlükleri çağıran siler. */
+    void delete(Account person) {
+        requireDeletable(person);
+        transaction.executeWithoutResult(status -> {
+            db.sql("DELETE FROM server_membership WHERE person = :person").param("person", person.id()).update();
+            db.sql("DELETE FROM server_person WHERE id = :person").param("person", person.id()).update();
+        });
+    }
+
+    void leave(Account person, String diary) {
+        db.sql("DELETE FROM server_membership WHERE person = :person AND diary = :diary").param("person", person.id()).param("diary", diary).update();
+    }
+
     private Created renew(Row row, String password) {
         var recovery = SignInGuard.newCode(RECOVERY_CODE);
         var changed = db.sql("UPDATE server_person SET password_hash = :hash, recovery = :recovery, epoch = epoch + 1, failures = 0, blocked_until = 0 WHERE id = :id AND epoch = :epoch")

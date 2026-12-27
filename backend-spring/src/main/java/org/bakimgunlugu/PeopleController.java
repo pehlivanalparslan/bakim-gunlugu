@@ -35,6 +35,8 @@ class PeopleController {
 
     record Code(String code) {}
 
+    record Password(String password) {}
+
     record PersonName(String name) {}
 
     record FamilyNote(String note) {}
@@ -124,10 +126,55 @@ class PeopleController {
     @PutMapping(path = "/api/v1/account/diaries/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void rename(Account person, @PathVariable("id") String id, @RequestBody PersonName input) {
-        if (people.memberships(person).stream().noneMatch(m -> m.diary().equals(id) && m.member().equals(Person.OWNER))) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, tr("Günlük yok"));
-        }
+        own(person, id);
         diaries.rename(id, People.checkedName(input.name()));
+    }
+
+    /** Günlüğü herkes için ve geri dönüşsüz siler. */
+    @PostMapping(path = "/api/v1/account/diaries/{id}/deletion", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(Account person, @PathVariable("id") String id, @RequestBody Password input) {
+        own(person, id);
+        people.confirm(person, input.password());
+        diaries.delete(id);
+    }
+
+    /** Üye ayrılır; günlük ötekilerle sürer. */
+    @PostMapping("/api/v1/account/diaries/{id}/leave")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void leave(Account person, @PathVariable("id") String id) {
+        var membership = membership(person, id);
+        if (membership.member().equals(Person.OWNER)) throw new ResponseStatusException(HttpStatus.CONFLICT, tr("Günlüğün sahibi ayrılamaz; günlüğü silebilir"));
+        leave(person, membership);
+    }
+
+    /** Hesabı ve sahibi olduğu günlükleri siler, ötekilerden ayrılır. */
+    @PostMapping(path = "/api/v1/account/deletion", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void deleteAccount(Account person, @RequestBody Password input, HttpServletRequest request) {
+        people.confirm(person, input.password());
+        // Günlüklerden önce denetlenir: silinemeyecek hesabın günlükleri gitmesin.
+        people.requireDeletable(person);
+        for (var membership : people.memberships(person)) {
+            if (membership.member().equals(Person.OWNER)) diaries.delete(membership.diary());
+            else leave(person, membership);
+        }
+        people.delete(person);
+        sessions.close(request);
+    }
+
+    private void leave(Account person, People.Membership membership) {
+        diaries.run(membership.diary(), () -> members.leave(membership.member()));
+        people.leave(person, membership.diary());
+    }
+
+    private People.Membership membership(Account person, String diary) {
+        return people.memberships(person).stream().filter(m -> m.diary().equals(diary)).findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, tr("Günlük yok")));
+    }
+
+    /** Günlüğün var olup olmadığı, sahibi olmayana söylenmez. */
+    private void own(Account person, String diary) {
+        if (!membership(person, diary).member().equals(Person.OWNER)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, tr("Günlük yok"));
     }
 
     @GetMapping("/api/v1/account/family-invites")

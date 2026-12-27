@@ -23,7 +23,7 @@ class Seal {
     private static final int KEY_BYTES = 32;
     private static final int NONCE_BYTES = 12;
     private static final int TAG_BITS = 128;
-    private static final String KEY_CHECK = "key-check";
+    static final String KEY_CHECK = "key-check";
 
     private final SecureRandom random = new SecureRandom();
     private final SecretKeySpec key;

@@ -102,6 +102,19 @@ class PersonalServer implements AutoCloseable {
             }
         }
 
+        /** Metin olmayan yanıt. */
+        byte[] bytes(String path) {
+            var request = HttpRequest.newBuilder(URI.create(base + path));
+            if (diary != null) request.header(DiaryFilter.HEADER, diary);
+            try {
+                var response = client.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
+                if (response.statusCode() != 200) throw new AssertionError(path + ": " + response.statusCode());
+                return response.body();
+            } catch (java.io.IOException | InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
         Answer ok(String method, String path, String body) {
             var answer = send(method, path, body);
             if (answer.status() / 100 != 2) throw new AssertionError(method + " " + path + ": " + answer);
