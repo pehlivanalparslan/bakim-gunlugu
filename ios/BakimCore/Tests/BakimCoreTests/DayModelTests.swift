@@ -519,6 +519,18 @@ private final class FakeSource: InsulinSource {
         #expect(try JSONDecoder().decode(ExportState.self, from: JSONEncoder().encode(ExportState(choice: false))).choice == false)
     }
 
+    /// Yüklü eski sürümün üstüne kurulunca sensör girişi kalır, dokunulmamış anahtar günlük sahibinde açılır.
+    @Test func guncellemedenSonraGirisKalirVeOtomatikKayitAcilir() async throws {
+        let login = SourceLogin.dexcom(DexcomCredentials(username: "ornek", password: "dogru", region: .outsideUS))
+        let json = String(decoding: try JSONEncoder().encode(SavedSource(login: login, export: ExportState(choice: false))), as: UTF8.self)
+        // Eski sürümün yazdığı alan.
+        let old = json.replacingOccurrences(of: #""choice":false"#, with: #""on":false"#)
+        #expect(old != json)
+        let saved = try JSONDecoder().decode(SavedSource.self, from: Data(old.utf8))
+        try await phone.connect()
+        #expect(saved.login == login && DiaryExport(diary: phone.model).isOn(saved.export ?? ExportState()))
+    }
+
     @Test mutating func kapaliykenVeOrnekGunlukteGonderilmez() async throws {
         try await phone.start()
         let export = DiaryExport(diary: phone.model)
