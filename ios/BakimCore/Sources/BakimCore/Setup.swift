@@ -38,12 +38,23 @@ public func sensorLine(_ vendor: Vendor?, last: GlucoseReading?, loaded: Bool, e
 }
 
 /// `vendor`, insülin kayıtlarını okuyabilen kaynaktır; yoksa nil. Geç gelen kaynakta son dozlar bilinmez.
-public func pumpLine(_ vendor: Vendor?, log: InsulinLog?, readAt: Date?, error: SourceError?, now: Date) -> SetupLine {
-    guard let vendor else { return SetupLine(.missing, tr("Bağlı değil. Dozlar kendiliğinden gelmez; elle yazılır.")) }
+/// `pen`: kişi kalem kullandığını söyledi; bağlanacak bir şey yoktur ve eksik sayılmaz.
+public func pumpLine(_ vendor: Vendor?, log: InsulinLog?, readAt: Date?, error: SourceError?, pen: Bool = false, now: Date) -> SetupLine {
+    guard let vendor else {
+        if pen { return SetupLine(.working, tr("Elle giriş. Dozlarınızı günlükte \"+\" düğmesiyle yazın.")) }
+        return SetupLine(.missing, tr("Bağlı değil. Dozlar kendiliğinden gelmez; elle yazılır."))
+    }
     if let error { return SetupLine(.problem, error.text(vendor)) }
     guard let readAt else { return SetupLine(.working, tr("Dozlar {0} üzerinden gelecek. İlk okuma bekleniyor.", vendor.title)) }
     if let late = log?.lateText(vendor, now: now) { return SetupLine(.problem, late) }
     return SetupLine(.working, tr("Dozlar {0} üzerinden geliyor. Son okuma {1}.", vendor.title, formatAge(max(0, Int(now.timeIntervalSince(readAt) / 60)))))
+}
+
+/// Rehberin özetinde şeker uyarısı; açılmadan geçildiyse kapalı olduğu yazar.
+public func alertLine(on: Bool, allowed: Bool, sensor: Bool) -> SetupLine {
+    if !on { return SetupLine(.missing, tr("Kapalı. Şeker düşünce bildirim gelmez.")) }
+    if !allowed { return SetupLine(.problem, tr("Bildirim izni kapalı; uyarı gelmez.")) }
+    return SetupLine(.working, sensor ? tr("Açık. Şeker düşünce bildirim gelir.") : tr("Açık. Sensörü bağlayınca çalışır."))
 }
 
 extension DayModel {

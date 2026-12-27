@@ -49,7 +49,7 @@ struct LiveScreen: View {
                 Text(tr("Sensör bağlı değil")).type(.question).accessibilityAddTraits(.isHeader)
                 Text(tr("Şeker değerini burada ve kilit ekranında görmek için sensörünüzün markasını seçip giriş yapın. Hangi hesabın gerektiği sonraki ekranda yazar."))
                     .type(.body).foregroundStyle(Palette.textMuted)
-                Button(tr("Kaynak seç")) { showSignIn = true }.buttonStyle(PrimaryButtonStyle()).padding(.top, 8)
+                Button(tr("Sensörü bağla")) { showSignIn = true }.buttonStyle(PrimaryButtonStyle()).padding(.top, 8)
                 PumpSection(pump: pump, export: export, now: .now).padding(.top, 12)
                 Button(tr("Cihazlarım")) { showDevices = true }.buttonStyle(SecondaryButtonStyle())
             }
