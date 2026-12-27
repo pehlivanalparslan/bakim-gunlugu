@@ -84,7 +84,7 @@ record NowAdvice(String now, Current glucose, String level, String title, String
 
     /**
      * ketone: Bakım bölümündeki son 24 saatin son ölçümü, yoksa null.
-     * openInsulin: bakım görevlerindeki, günlükte kaydı olmayan insülin (Tasks); varsa etkisi süren insülin bilinmiyor sayılır.
+     * openInsulin: bakım görevlerindeki, günlükte kaydı olmayan insülin (Tasks) ve verisi geride kalan pompa (PumpEvents); varsa etkisi süren insülin bilinmiyor sayılır.
      * hypos: Bakım bölümüne yazılan düşük şeker belirtilerinin zamanları.
      */
     static NowAdvice of(Instant now, List<Reading> readings, List<Event> events, DoseSettings settings, Ketone ketone, Question question, List<String> openInsulin,

@@ -32,12 +32,12 @@ fun sensorLine(vendor: Vendor?, last: GlucoseReading?, loaded: Boolean, error: S
     else -> SetupLine(SetupLine.State.WORKING, tr("Çalışıyor. Son ölçüm {0}.", formatAge(last.ageMinutes(now))))
 }
 
-/** [vendor], insülin kayıtlarını okuyabilen kaynaktır; yoksa null. */
-fun pumpLine(vendor: Vendor?, readAt: Instant?, error: SourceError?, now: Instant): SetupLine = when {
+/** [vendor], insülin kayıtlarını okuyabilen kaynaktır; yoksa null. Geç gelen kaynakta son dozlar bilinmez. */
+fun pumpLine(vendor: Vendor?, log: InsulinLog?, readAt: Instant?, error: SourceError?, now: Instant): SetupLine = when {
     vendor == null -> SetupLine(SetupLine.State.MISSING, tr("Bağlı değil. Dozlar kendiliğinden gelmez; elle yazılır."))
     error != null -> SetupLine(SetupLine.State.PROBLEM, error.text(vendor))
     readAt == null -> SetupLine(SetupLine.State.WORKING, tr("Dozlar {0} üzerinden gelecek. İlk okuma bekleniyor.", vendor.title))
-    else -> SetupLine(SetupLine.State.WORKING,
+    else -> log?.lateText(vendor, now)?.let { SetupLine(SetupLine.State.PROBLEM, it) } ?: SetupLine(SetupLine.State.WORKING,
         tr("Dozlar {0} üzerinden geliyor. Son okuma {1}.", vendor.title, formatAge(Duration.between(readAt, now).toMinutes().coerceAtLeast(0))))
 }
 

@@ -106,6 +106,28 @@ private func log(_ json: String, limit: Int = 2000) throws -> InsulinLog {
     await #expect(throws: SourceError.badLogin) { try await source.insulin(from: now, to: to) }
 }
 
+@Test func siteyeYazanUygulamaDurduysaSonrasiBilinmiyorSayilir() async throws {
+    let now = Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded(.down))
+    let login = try #require(NightscoutLogin(site: "ornek.example", token: ""))
+    func ago(_ minutes: Double) -> Date { now.addingTimeInterval(-minutes * 60) }
+    func status(_ minutes: Double) -> (String, Int) { (#"[{"created_at":"\#(ago(minutes).formatted(.iso8601))","loop":{}}]"#, 200) }
+    func sugar(_ minutes: Double) -> (String, Int) { (#"[{"date":\#(Int(ago(minutes).timeIntervalSince1970) * 1000),"sgv":120}]"#, 200) }
+    func bolus(_ minutes: Double) -> (String, Int) { (#"[{"_id":"a","eventType":"Bolus","created_at":"\#(ago(minutes).formatted(.iso8601))","insulin":1}]"#, 200) }
+    let none = ("[]", 200)
+    func until(_ replies: (String, Int)...) async throws -> Date {
+        let fake = Fake(replies)
+        return try await NightscoutClient(login: login) { try await fake.reply($0) }.insulin(from: ago(1440), to: now).to
+    }
+    #expect(try await until(none, status(4), none) == now)
+    // Döngü durduysa şekerin sürmesi dozların geldiğini göstermez.
+    #expect(try await until(none, status(40), none) == ago(40))
+    #expect(try await until(bolus(20), none, status(40)) == ago(20))
+    // Köprüyle gelen kayıtta durum yazılmaz.
+    #expect(try await until(bolus(200), none, none, sugar(6)) == now)
+    #expect(try await until(bolus(200), none, none, sugar(50)) == ago(50))
+    #expect(try await until(none, none, none, none) == ago(1440))
+}
+
 @Test func yalnizNightscoutInsulinVerir() throws {
     let nightscout = SourceLogin.nightscout(try #require(NightscoutLogin(site: "ornek.example", token: "")))
     #expect(nightscout.makeSource() is any InsulinSource)

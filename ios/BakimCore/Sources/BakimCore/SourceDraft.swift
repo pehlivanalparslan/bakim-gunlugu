@@ -79,7 +79,7 @@ public struct SourceDraft: Equatable, Sendable {
         case .dexcom: return .login(.dexcom(DexcomCredentials(username: trimmed, password: secret, region: region)))
         case .libre, .eversense, .medtrum, .twiist: return .people(vendor, email: trimmed, password: secret, us: us)
         // Pompa hesabı takip hesabı değildir; kişi seçilmez.
-        case .tandem: return .login(.account(AccountLogin(vendor: vendor, email: trimmed, password: secret, us: us)))
+        case .tandem, .glooko: return .login(.account(AccountLogin(vendor: vendor, email: trimmed, password: secret, us: us)))
         case .nightscout: return NightscoutLogin(site: account, token: secret).map { .login(.nightscout($0)) } ?? .invalidSite
         }
     }
@@ -91,6 +91,13 @@ public struct SourceDraft: Equatable, Sendable {
         if let saved, saved.vendor == login.vendor, saved.personId != login.personId, name == savedName { return nil }
         return text
     }
+}
+
+/// Pompa bağlantısı denemesinin sonucu.
+public func pumpResult(_ log: InsulinLog, _ vendor: Vendor) -> String {
+    if log.incomplete { return tr("Giriş kabul edildi, ama bazı insülin kayıtları okunamadı.") }
+    if log.to <= log.from { return tr("Giriş kabul edildi, ama son 24 saatte insülin kaydı yok. {0}", vendor.emptyNote) }
+    return tr("Bağlantı çalışıyor. Son 24 saatte {0} bolus var; kayıtlar {1} zamanına kadar geldi.", log.boluses.count, log.untilText)
 }
 
 /// Bağlantı denemesinin sonucu; giriş kabul edildikten sonra yazılır.

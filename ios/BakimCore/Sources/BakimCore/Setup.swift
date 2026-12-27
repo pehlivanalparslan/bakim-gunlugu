@@ -37,11 +37,12 @@ public func sensorLine(_ vendor: Vendor?, last: GlucoseReading?, loaded: Bool, e
         : SetupLine(.working, tr("Çalışıyor. Son ölçüm {0}.", age))
 }
 
-/// `vendor`, insülin kayıtlarını okuyabilen kaynaktır; yoksa nil.
-public func pumpLine(_ vendor: Vendor?, readAt: Date?, error: SourceError?, now: Date) -> SetupLine {
+/// `vendor`, insülin kayıtlarını okuyabilen kaynaktır; yoksa nil. Geç gelen kaynakta son dozlar bilinmez.
+public func pumpLine(_ vendor: Vendor?, log: InsulinLog?, readAt: Date?, error: SourceError?, now: Date) -> SetupLine {
     guard let vendor else { return SetupLine(.missing, tr("Bağlı değil. Dozlar kendiliğinden gelmez; elle yazılır.")) }
     if let error { return SetupLine(.problem, error.text(vendor)) }
     guard let readAt else { return SetupLine(.working, tr("Dozlar {0} üzerinden gelecek. İlk okuma bekleniyor.", vendor.title)) }
+    if let late = log?.lateText(vendor, now: now) { return SetupLine(.problem, late) }
     return SetupLine(.working, tr("Dozlar {0} üzerinden geliyor. Son okuma {1}.", vendor.title, formatAge(max(0, Int(now.timeIntervalSince(readAt) / 60)))))
 }
 

@@ -62,6 +62,7 @@ private struct RootView: View {
     @State private var health: HealthModel
     @State private var news: NewsModel
     @State private var export: DiaryExport
+    @State private var pump: PumpModel
     @State private var attention: AttentionModel
     @State private var tab: Tab
     @State private var adding = false
@@ -84,6 +85,7 @@ private struct RootView: View {
         _live = State(initialValue: model)
         let diary = DayModel(store: DiaryKeychain(), sample: Self.sample.map { DiaryClient(baseURL: $0) })
         _day = State(initialValue: diary)
+        _pump = State(initialValue: PumpModel.shared)
         _export = State(initialValue: DiaryExport(diary: diary))
         _attention = State(initialValue: AttentionModel(day: diary))
         _care = State(initialValue: CareModel(day: diary))
@@ -136,9 +138,14 @@ private struct RootView: View {
                 await export.sendGlucose(live.readings, from: source, login, live.export) { live.updateExport(login, $0) }
             }
             .task(id: exportKey(live.insulinReadAt)) {
-                guard scenePhase == .active, let source = live.client as? any InsulinSource, let login = live.login,
+                // Pompa ayrıca bağlıysa aynı doz iki kaynaktan yazılmasın diye sensörün kaynağındaki insülin gönderilmez.
+                guard scenePhase == .active, pump.login == nil, let source = live.client as? any InsulinSource, let login = live.login,
                       let insulin = live.insulin else { return }
                 await export.sendInsulin(insulin, from: source, login, live.export) { live.updateExport(login, $0) }
+            }
+            .task(id: exportKey(pump.insulinReadAt)) {
+                guard scenePhase == .active, let source = pump.client, let login = pump.login, let insulin = pump.insulin else { return }
+                await export.sendInsulin(insulin, from: source, login, pump.export) { pump.updateExport(login, $0) }
             }
             // Kaynak değişince, telefonun bildirim anahtarı yenilenince ve uygulama öne gelince sunucu da güncellenir.
             .task(id: RemoteKey(source: live.connection, person: live.person, token: RemoteUpdate.shared.startToken, active: scenePhase == .active, language: Language.code)) {
@@ -172,7 +179,7 @@ private struct RootView: View {
                 OfflineCardSheet()
             }
             .connectsDiary(day, in: .main)
-            .fullScreenCover(isPresented: $guide) { SetupGuide(live: live, day: day, close: closeGuide).environment(\.locale, Language.locale) }
+            .fullScreenCover(isPresented: $guide) { SetupGuide(live: live, pump: pump, day: day, close: closeGuide).environment(\.locale, Language.locale) }
             .sheet(item: Binding { day.draft } set: { if $0 == nil { day.closeDraft() } }) { draft in
                 EntryForm(model: day, opened: draft) { tab = .daily }
             }
@@ -189,8 +196,8 @@ private struct RootView: View {
             tools
             // Sistemin sekme çubuğu ortada "+" düğmesine izin vermez; yerini TabBar alır.
             TabView(selection: $tab) {
-                LiveScreen(model: live, day: day, export: export, attention: attention) { tab = .daily }.toolbar(.hidden, for: .tabBar).tag(Tab.live)
-                DailyScreen(model: day, sharing: sharing, live: live, export: export) { tab = .live }.toolbar(.hidden, for: .tabBar).tag(Tab.daily)
+                LiveScreen(model: live, day: day, export: export, pump: pump, attention: attention) { tab = .daily }.toolbar(.hidden, for: .tabBar).tag(Tab.live)
+                DailyScreen(model: day, sharing: sharing, live: live, pump: pump, export: export) { tab = .live }.toolbar(.hidden, for: .tabBar).tag(Tab.daily)
                 ReportScreen(model: day, visible: tab == .report) { tab = .live }.toolbar(.hidden, for: .tabBar).tag(Tab.report)
                 CareScreen(model: care, tasks: tasks, health: health, news: news) { tab = .live }.toolbar(.hidden, for: .tabBar).tag(Tab.care)
             }
@@ -199,6 +206,9 @@ private struct RootView: View {
         // Hangi sekme açık olursa olsun ölçüm okunur ve günlüğe yazılır.
         .task(id: PollKey(connection: live.connection, rejected: live.error?.needsSignIn == true, active: scenePhase == .active)) {
             if scenePhase == .active { await live.poll() }
+        }
+        .task(id: PollKey(connection: pump.connection, rejected: pump.error?.needsSignIn == true, active: scenePhase == .active)) {
+            if scenePhase == .active { await pump.poll() }
         }
         .alert(tr("Önce kişisel günlüğe bağlanın"), isPresented: $needsConnection) {
             Button(tr("Kişisel günlüğe bağlan")) { day.openConnect() }
@@ -325,6 +335,8 @@ private struct RootView: View {
         let data: Date?
         let connection: Int
         let on: Bool
+        let pump: Int
+        let pumpOn: Bool
         let diary: DiaryLogin?
         let me: Me?
         let signedOut: Bool
@@ -332,7 +344,7 @@ private struct RootView: View {
     }
 
     private func exportKey(_ data: Date?) -> ExportKey {
-        ExportKey(data: data, connection: live.connection, on: export.isOn(live.export), diary: day.login, me: day.me, signedOut: day.signedOut,
+        ExportKey(data: data, connection: live.connection, on: export.isOn(live.export), pump: pump.connection, pumpOn: export.isOn(pump.export), diary: day.login, me: day.me, signedOut: day.signedOut,
                   active: scenePhase == .active)
     }
 

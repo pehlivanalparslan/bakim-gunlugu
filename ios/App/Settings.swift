@@ -42,8 +42,8 @@ struct SettingsSheet: View {
                 .padding(.horizontal, 20)
             }
         }
-        .sheet(isPresented: $devices) { DevicesScreen(live: .shared, day: day, openDiary: openDiary) }
-        .fullScreenCover(isPresented: $guide) { SetupGuide(live: .shared, day: day) { guide = false } }
+        .sheet(isPresented: $devices) { DevicesScreen(live: .shared, pump: .shared, day: day, openDiary: openDiary) }
+        .fullScreenCover(isPresented: $guide) { SetupGuide(live: .shared, pump: .shared, day: day) { guide = false } }
     }
 
     private func size(_ percent: Int) -> some View {

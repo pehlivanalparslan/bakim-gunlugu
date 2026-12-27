@@ -23,7 +23,17 @@ final class Setup {
 
 extension LiveModel {
     func line(now: Date) -> SetupLine { sensorLine(login?.vendor, last: readings.last, loaded: loaded, error: error, now: now) }
-    func pump(now: Date) -> SetupLine { pumpLine(readsInsulin ? login?.vendor : nil, readAt: insulinReadAt, error: insulinError, now: now) }
+}
+
+/// Dozların geldiği bağlantı: ayrı bağlanan pompa, yoksa insülini de veren sensör kaynağı.
+@MainActor func doses(_ live: LiveModel, _ pump: PumpModel) -> (any InsulinFeed)? {
+    if pump.login != nil { return pump }
+    return live.readsInsulin ? live : nil
+}
+
+@MainActor func pumpLine(_ live: LiveModel, _ pump: PumpModel, now: Date) -> SetupLine {
+    let feed = doses(live, pump)
+    return pumpLine(feed?.login?.vendor, log: feed?.insulin, readAt: feed?.insulinReadAt, error: feed?.insulinError, now: now)
 }
 
 /// Bağlantının durumu: simge, ad ve ne olduğu. Renk tek başına anlam taşımaz.
@@ -83,41 +93,74 @@ struct NoDiary: View {
     }
 }
 
-/// Pompa, Loop veya kalem kullananın dozlarının günlüğe nasıl geleceği. Yalnız bugün çalışan yolları yazar.
+/// Cihaz seçilince verisinin buraya nasıl geleceği ve yapılacaklar.
+struct DeviceHelp: View {
+    let kinds: Set<DeviceKind>
+    let connection: any SourceConnection
+    /// Verinin şu an geldiği kaynak.
+    let connected: Vendor?
+    @State private var chosen: String?
+    @State private var vendor: Vendor?
+
+    var body: some View {
+        let devices = KnownDevice.all.filter { kinds.contains($0.kind) }
+        let device = devices.first { $0.id == chosen }
+        VStack(alignment: .leading, spacing: 12) {
+            Text(tr("Ne kullanıyorsunuz?")).type(.bodyStrong).accessibilityHidden(true)
+            Menu {
+                Picker(tr("Cihaz"), selection: $chosen) {
+                    ForEach(devices) { Text($0.title).tag(Optional($0.id)) }
+                }
+            } label: {
+                HStack {
+                    Text(device?.title ?? tr("Seçin")).type(.body).foregroundStyle(device == nil ? Palette.textMuted : Palette.text)
+                    Spacer(minLength: 12)
+                    Image(systemName: "chevron.up.chevron.down").foregroundStyle(Palette.textMuted).accessibilityHidden(true)
+                }
+                .padding(.horizontal, 16)
+                .tall(52)
+                .outlined(14)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(tr("Cihaz"))
+            .accessibilityValue(device?.title ?? tr("Seçin"))
+            if let device {
+                if let note = device.note { small(note) }
+                ForEach(device.routes, id: \.self) { steps($0) }
+            }
+        }
+        .sheet(isPresented: Binding { vendor != nil } set: { if !$0 { vendor = nil } }) { SourceSignIn(model: connection, first: vendor) }
+    }
+
+    private func steps(_ route: DataRoute) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(route.title).type(.bodyStrong).accessibilityAddTraits(.isHeader)
+            Text(route.arrives).type(.body)
+            if route.untried { small(tr("Bu yol gerçek bir hesapla henüz denenmedi.")) }
+            ForEach(Array(route.steps.enumerated()), id: \.offset) { small("\($0.offset + 1). \($0.element)") }
+            if let next = route.vendor {
+                if next == connected { small(tr("{0} zaten bağlı.", next.title)) }
+                else { Button(tr("{0} ile bağlan", next.title)) { vendor = next }.buttonStyle(SecondaryButtonStyle()) }
+            }
+        }
+        .padding(.top, 12)
+        .rowLine()
+    }
+
+    private func small(_ text: String) -> some View { Text(text).type(.secondary).foregroundStyle(Palette.textMuted) }
+}
+
+/// Pompa, Loop veya kalem kullananın dozlarının günlüğe nasıl geleceği.
 struct PumpHelp: View {
     let live: LiveModel
-    let connect: () -> Void
-    @State private var kind = Kind.pump
-
-    private enum Kind { case pump, loop, pen }
+    let pump: PumpModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(tr("Ne kullanıyorsunuz?")).type(.bodyStrong).accessibilityHidden(true)
-            Segments(label: tr("Ne kullanıyorsunuz?"), options: [(.pump, tr("Pompa")), (.loop, tr("Loop")), (.pen, tr("Kalem"))], selection: $kind)
-            switch kind {
-            case .pump:
-                Text(tr("Pompanın verisi Nightscout sitenize gidiyorsa dozlar oradan kendiliğinden gelir. Gitmiyorsa dozları \"+\" düğmesinden İnsülin'i seçerek yazın."))
-                nightscout
-            case .loop:
-                Text(tr("Loop, Trio, iAPS ve AndroidAPS dozlarını Nightscout'a yazabilir. Kullandığınız uygulamanın ayarlarında Nightscout'u açın, sonra burada kaynak olarak Nightscout'u seçin."))
-                nightscout
-            case .pen:
-                Text(tr("Kalemle yapılan dozu \"+\" düğmesinden İnsülin'i seçerek yazın."))
-            }
+            DeviceHelp(kinds: [.pump, .app, .pen], connection: pump, connected: doses(live, pump)?.login?.vendor)
             Text(tr("Dozlar günlükte durur; yazmak için günlüğün bağlı olması gerekir. Kendiliğinden gelen dozu elle yazmayın; iki kez sayılabilir. Uygulama pompaya komut göndermez."))
                 .type(.secondary).foregroundStyle(Palette.textMuted)
-        }
-        .type(.body)
-    }
-
-    @ViewBuilder
-    private var nightscout: some View {
-        if live.readsInsulin {
-            Text(tr("Nightscout zaten bağlı.")).type(.secondary).foregroundStyle(Palette.textMuted)
-        } else {
-            if live.signedIn { Text(tr("Şimdilik tek kaynak seçilebilir: Nightscout'u seçerseniz şeker de oradan okunur.")).type(.secondary).foregroundStyle(Palette.textMuted) }
-            Button(tr("Nightscout'u bağla"), action: connect).buttonStyle(SecondaryButtonStyle())
         }
     }
 }
@@ -189,16 +232,20 @@ extension View {
 /// Sensör, pompa ve günlük: her birinin durumu ve tek düğmesi.
 struct DevicesScreen: View {
     let live: LiveModel
+    let pump: PumpModel
     let day: DayModel
     /// Oturum kapalıysa giriş formunun olduğu Günlük sekmesini açar.
     let openDiary: () -> Void
     private let setup = Setup.shared
     @State private var source = false
-    @State private var pump = false
+    @State private var pumpForm = false
+    @State private var sensorHelp = false
+    @State private var pumpHelp = false
     @Environment(\.dismiss) private var dismiss
 
-    init(live: LiveModel, day: DayModel, openDiary: @escaping () -> Void) {
+    init(live: LiveModel, pump: PumpModel, day: DayModel, openDiary: @escaping () -> Void) {
         self.live = live
+        self.pump = pump
         self.day = day
         self.openDiary = openDiary
     }
@@ -209,17 +256,25 @@ struct DevicesScreen: View {
                 VStack(alignment: .leading, spacing: 18) {
                     SheetHeader(title: tr("Cihazlarım"), closeLabel: tr("Kapat")) { dismiss() }
                     VStack(alignment: .leading, spacing: 12) {
-                        let sensor = live.line(now: context.date), doses = live.pump(now: context.date)
+                        let sensor = live.line(now: context.date), doses = pumpLine(live, pump, now: context.date)
                         VStack(alignment: .leading, spacing: 12) {
                             SetupState(title: named(tr("Sensör"), live.login?.vendor.title), line: sensor)
                             Button(sensor.state == .missing ? tr("Sensörü bağla") : live.error?.needsSignIn == true ? tr("Yeniden giriş yap") : tr("Sensörü değiştir")) { source = true }
                                 .buttonStyle(SecondaryButtonStyle())
+                                .sheet(isPresented: $source) { SourceSignIn(model: live) }
+                            Button(sensorHelp ? tr("Açıklamayı gizle") : tr("Sensörüm nasıl bağlanır?")) { sensorHelp.toggle() }.buttonStyle(SecondaryButtonStyle())
+                            if sensorHelp { DeviceHelp(kinds: [.sensor], connection: live, connected: live.login?.vendor) }
                         }
                         .card()
                         VStack(alignment: .leading, spacing: 12) {
-                            SetupState(title: tr("Pompa, Loop veya kalem"), line: doses)
-                            Button(pump ? tr("Açıklamayı gizle") : tr("Nasıl bağlanır?")) { pump.toggle() }.buttonStyle(SecondaryButtonStyle())
-                            if pump { PumpHelp(live: live) { source = true } }
+                            SetupState(title: pump.login.map { "\(tr("Pompa")): \($0.vendor.title)" } ?? tr("Pompa, Loop veya kalem"), line: doses)
+                            if pump.login != nil {
+                                Button(pump.error?.needsSignIn == true ? tr("Yeniden giriş yap") : tr("Pompayı değiştir veya bağlantıyı kes")) { pumpForm = true }
+                                    .buttonStyle(SecondaryButtonStyle())
+                                    .sheet(isPresented: $pumpForm) { SourceSignIn(model: pump) }
+                            }
+                            Button(pumpHelp ? tr("Açıklamayı gizle") : tr("Nasıl bağlanır?")) { pumpHelp.toggle() }.buttonStyle(SecondaryButtonStyle())
+                            if pumpHelp { PumpHelp(live: live, pump: pump) }
                         }
                         .card()
                         VStack(alignment: .leading, spacing: 12) {
@@ -239,7 +294,6 @@ struct DevicesScreen: View {
                 }
             }
         }
-        .sheet(isPresented: $source) { SourceSignIn(model: live) }
         .background { Color.clear.connectsDiary(day, in: .setup) }
     }
 
