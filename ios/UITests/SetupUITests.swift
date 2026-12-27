@@ -80,7 +80,11 @@ final class SetupUITests: XCTestCase {
         waitFor("Sensör bağlı değil")
 
         tap("Ayarlar")
-        tap("Cihazlarım")
+        waitFor("Kurulum rehberi")
+        // Ayarlar'ın arkasındaki Canlı ekranında da aynı adlı düğme vardır; dokunulabilir olan seçilir.
+        let devices = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Cihazlarım")).allElementsBoundByIndex.first { $0.isHittable }
+        XCTAssertNotNil(devices, "Ayarlar'da Cihazlarım yok")
+        devices?.tap()
         waitFor("Pompa, Loop veya kalem")
         screenshot("cihazlarim")
         tap("Nasıl bağlanır?")
