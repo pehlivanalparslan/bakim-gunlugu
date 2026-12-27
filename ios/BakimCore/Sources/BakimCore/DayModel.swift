@@ -307,6 +307,9 @@ public final class DayModel {
     /// Örnek kipte saat sunucudan geldiği için gün yüklenmiş olmalı.
     public var canAdd: Bool { !entryTypes.isEmpty && (personal ? !signedOut : view != nil) }
 
+    /// Kişisel günlüğe bağlanılmamış ve örnek sunucu da yok; gerçek telefonda hep böyledir. Kaydın gideceği yer yoktur.
+    public var needsConnection: Bool { if case .failed = state { !personal } else { false } }
+
     /// `today` doğruysa ekranda başka gün açık olsa da bugüne eklenir.
     public func add(today: Bool, type: EntryType = .meal) {
         guard canAdd, !busy else { return }
@@ -327,6 +330,7 @@ public final class DayModel {
     /// Söylenen kaydın formu açılamayacaksa nedeni.
     public func problem(adding said: SpokenEntry) -> String? {
         if signedOut { return tr("Günlüğe giriş yapılmamış. Önce giriş yapın.") }
+        if needsConnection { return tr("Önce Günlük sekmesinden kişisel günlüğe bağlanın.") }
         guard entryTypes.contains(said.type) else { return tr("Bu kayıt türünü ekleme izniniz yok.") }
         return canAdd && !busy ? nil : tr("Günlük şu an açık değil. Günlük sekmesine bakıp yeniden deneyin.")
     }

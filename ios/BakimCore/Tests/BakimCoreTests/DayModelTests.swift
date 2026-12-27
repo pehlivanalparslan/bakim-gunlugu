@@ -160,6 +160,16 @@ private final class Phone {
     private let phone = Phone()
     private var model: DayModel { phone.model }
 
+    @Test func gunlugeBaglanmadanKayitEklenmezNedeniYazar() async throws {
+        await phone.sampleServer.setDown(true)
+        try await phone.start()
+        #expect(model.needsConnection && !model.canAdd)
+        guard case .entry(let said) = understand("4 ünite insülin yaptım") else { throw InvalidEntry(message: "anlaşılmadı") }
+        #expect(model.problem(adding: said) == "Önce Günlük sekmesinden kişisel günlüğe bağlanın.")
+        try await phone.connect()
+        #expect(!model.needsConnection && model.canAdd)
+    }
+
     @Test func soylenenDozOnaylanmadanKaydedilmez() async throws {
         try await phone.connect()
         guard case .entry(let said) = understand("20 dakika önce 4 ünite insülin yaptım") else { throw InvalidEntry(message: "anlaşılmadı") }

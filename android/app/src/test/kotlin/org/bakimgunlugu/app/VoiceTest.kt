@@ -18,6 +18,8 @@ import java.io.File
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import org.bakimgunlugu.core.DayView
+import org.bakimgunlugu.core.DiaryException
+import org.bakimgunlugu.core.DiaryProblem
 import org.bakimgunlugu.core.Entry
 import org.bakimgunlugu.core.EntryType
 import org.bakimgunlugu.core.Me
@@ -101,6 +103,33 @@ class VoiceTest {
         capture("ses-form.png")
         click("Kaydet")
         assertEquals(listOf(Entry("insulin", "2026-12-23T13:40:00+03:00", units = 4.0)), saved)
+    }
+
+    /** Gerçek telefonda örnek sunucu yoktur: "+" ve sesli komut nedenini söyler, uyarı bağlanma formunu açar. */
+    @Test fun `günlüğe bağlanılmamışsa artı düğmesi ve ses nedenini söyler`() {
+        start(hear = null, model = sampleModel(object : FakeDiary() {
+            override fun day(day: String) = throw DiaryException(DiaryProblem.OTHER, "Sunucuya ulaşılamadı.")
+        }))
+        shows("Veri alınamadı")
+        tool("Sesli komut")
+        listOf("4 ünite insülin yaptım", "egzersiz ekle").forEach {
+            write(it)
+            shows("Önce Günlük sekmesinden kişisel günlüğe bağlanın.")
+        }
+        compose.onNodeWithContentDescription("Kapat").performClick()
+        listOf("Canlı", "Günlük").forEach { tab ->
+            click(tab)
+            compose.onNodeWithContentDescription("Kayıt ekle").performClick()
+            shows("Önce kişisel günlüğe bağlanın")
+            if (tab == "Canlı") compose.onNode(isDialog()).captureToImage().asAndroidBitmap().let { image ->
+                File("build/screenshots").apply { mkdirs() }.resolve("arti-baglanti.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }
+            compose.onNodeWithText("Ne eklenecek?").assertDoesNotExist()
+            if (tab == "Canlı") click("Vazgeç")
+        }
+        compose.onNode(hasText("Kişisel günlüğe bağlan") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        compose.waitForIdle()
+        compose.onNode(hasContentDescription("Adres", substring = true) and hasSetTextAction()).assertExists()
     }
 
     @Test fun `emin olunmayan doz boş kalır, elle değişince bildirim kalkar`() {
