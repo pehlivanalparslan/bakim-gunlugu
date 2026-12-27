@@ -7,6 +7,10 @@ struct LiveScreen: View {
     let export: DiaryExport
     let pump: PumpModel
     let attention: AttentionModel
+    let openDiary: () -> Void
+    @State private var showDevices = false
+    @State private var lockAllowed = LiveActivity.isAllowed
+    @Environment(\.scenePhase) private var scenePhase
     @State private var showSignIn = false
     @State private var showDisplay = false
     @State private var showNight = false
@@ -21,6 +25,12 @@ struct LiveScreen: View {
         }
         .sheet(isPresented: $showSignIn) { SourceSignIn(model: model) }
         .sheet(isPresented: $showDisplay) { LiveDisplay(model: model, day: day) }
+        .sheet(isPresented: $showDevices) { DevicesScreen(live: model, pump: pump, day: day, openDiary: openDiary) }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            lockAllowed = LiveActivity.isAllowed
+            await GlucoseAlerts.shared.refresh()
+        }
         .fullScreenCover(isPresented: $showNight) { NightScreen(model: model) }
     }
 
@@ -37,10 +47,11 @@ struct LiveScreen: View {
                     .padding(.top, 60)
                     .accessibilityHidden(true)
                 Text(tr("Sensör bağlı değil")).type(.question).accessibilityAddTraits(.isHeader)
-                Text(tr("Şeker değerini burada görmek için verinin geleceği kaynağı seçip bağlanın."))
+                Text(tr("Şeker değerini burada ve kilit ekranında görmek için sensörünüzün markasını seçip giriş yapın. Hangi hesabın gerektiği sonraki ekranda yazar."))
                     .type(.body).foregroundStyle(Palette.textMuted)
                 Button(tr("Kaynak seç")) { showSignIn = true }.buttonStyle(PrimaryButtonStyle()).padding(.top, 8)
                 PumpSection(pump: pump, export: export, now: .now).padding(.top, 12)
+                Button(tr("Cihazlarım")) { showDevices = true }.buttonStyle(SecondaryButtonStyle())
             }
             .padding(.horizontal, 20)
             .padding(.top, 20)
@@ -66,6 +77,7 @@ struct LiveScreen: View {
                     }
                     latest(login, now: context.date)
                     if let error = model.error { problem(error, login.vendor) }
+                    if !gaps.isEmpty { LinkCard(title: tr("Kurulumda eksik var"), note: gaps.joined(separator: " ")) { showDevices = true } }
                     Button(tr("Gece ekranı")) { showNight = true }.buttonStyle(SecondaryButtonStyle())
                     if !model.readings.isEmpty { chart(login.vendor, now: context.date) }
                     if model.readsLoop { LoopCard(model: model, vendor: login.vendor, now: context.date) }
@@ -90,6 +102,11 @@ struct LiveScreen: View {
         async let doses: Void = pump.refresh()
         await model.refresh()
         await doses
+
+    private var gaps: [String] {
+        let alerts = GlucoseAlerts.shared
+        return setupGaps(sensor: model.signedIn, lockScreenBlocked: LiveActivity.isOn && !lockAllowed, alertsBlocked: alerts.on && !alerts.phone.allowed,
+                         diary: day.line, diarySkipped: Setup.shared.diarySkipped)
     }
 
     private func problem(_ error: SourceError, _ vendor: Vendor) -> some View {
@@ -146,6 +163,7 @@ struct LiveScreen: View {
             .type(.bodyStrong)
             .disabled(!export.possible)
             Text(export.status(model.export)).type(.secondary).foregroundStyle(Palette.textMuted)
+            if !day.personal { Button(tr("Kişisel günlüğe bağlan")) { day.openConnect() }.buttonStyle(SecondaryButtonStyle()) }
             if pump.login == nil, let problem = export.insulinProblem(model.export) {
                 Text(problem).type(.secondary).foregroundStyle(Palette.textMuted)
             }
@@ -156,6 +174,7 @@ struct LiveScreen: View {
     private func source(_ login: SourceLogin) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             row("link", login.vendor.title, tr("Kaynağı değiştir veya bağlantıyı kes")) { showSignIn = true }
+            row("sensor.tag.radiowaves.forward", tr("Cihazlarım"), tr("Sensör, pompa ve günlük: durumu ve bağlantısı")) { showDevices = true }
             row("lock.iphone", tr("Uygulama dışında göster"), tr("Kilit ekranı, Dynamic Island ve kendiliğinden güncelleme")) { showDisplay = true }
             Text(tr("Sensör alarmının yerine geçmez. Sensörün kendi uygulamasını ve takip uygulamasını açık tutun; tedavi kararı için oradaki değere bakın."))
                 .type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 4)

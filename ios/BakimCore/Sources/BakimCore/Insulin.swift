@@ -28,6 +28,13 @@ public struct InsulinLog: Equatable, Sendable {
     /// Kayıtların geldiği son an, günüyle birlikte: geç gelen kaynakta dün veya daha eski olabilir.
     public var untilText: String { formatDayClock(to) }
 
+    /// Kayıtlar geride kaldıysa ne zamana kadar bilindiği; değilse nil.
+    public func lateText(_ vendor: Vendor, now: Date) -> String? {
+        guard isLate(now: now) else { return nil }
+        return to <= from ? tr("{0} son 24 saat için insülin kaydı vermedi. Verilen dozlar bilinmiyor; pompanın ekranına bakın.", vendor.title)
+            : tr("Kayıtlar {0} zamanına kadar geldi. Sonraki dozlar bilinmiyor; pompanın ekranına bakın.", untilText)
+    }
+
     /// `now` anında süren geçici bazal veya pompa durdurması.
     public func currentBasal(now: Date) -> Basal? {
         basals.first { $0.start <= now && $0.end.map { $0 > now } ?? true }

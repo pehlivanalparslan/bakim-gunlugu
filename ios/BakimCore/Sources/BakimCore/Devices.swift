@@ -64,7 +64,7 @@ public enum DataRoute: String, CaseIterable, Sendable {
         case .glooko: [tr("Cihazı kendi uygulamasından veya Glooko uygulamasından Glooko hesabına bağlayın."), tr("my.glooko.com sitesinde kayıtların göründüğünü kontrol edin."), tr("Burada aynı e-posta ve şifreyle girin.")]
         case .nightscout: [tr("Cihazı okuyan uygulamada (Loop, Trio, AndroidAPS, xDrip+ gibi) Nightscout'a yüklemeyi açın."), tr("Burada sitenizin adresini ve okuma anahtarını girin.")]
         case .file: [tr("Üreticinin sitesinden (Clarity, LibreView veya CareLink) kayıtlarınızı CSV dosyası olarak indirin."), tr("Günlüğün web sayfasında \"Dosyadan aktar\" bölümüne yükleyin.")]
-        case .manual: [tr("Her dozu \"+\" düğmesiyle yazın.")]
+        case .manual: [tr("Kayıtları \"+\" düğmesiyle yazın.")]
         }
     }
 

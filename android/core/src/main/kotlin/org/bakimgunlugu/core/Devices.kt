@@ -62,7 +62,7 @@ enum class DataRoute(
     ),
     MANUAL(
         null, trKey("Elle giriş"), trKey("Kendiliğinden veri gelmez."),
-        listOf(trKey("Her dozu \"+\" düğmesiyle yazın.")),
+        listOf(trKey("Kayıtları \"+\" düğmesiyle yazın.")),
     );
 
     val title get() = trOf(titleKey)

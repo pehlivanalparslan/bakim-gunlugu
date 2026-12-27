@@ -36,6 +36,13 @@ data class InsulinLog(
     /** Kayıtların geldiği son an, günüyle birlikte: geç gelen kaynakta dün veya daha eski olabilir. */
     val untilText get() = formatDayClock(to)
 
+    /** Kayıtlar geride kaldıysa ne zamana kadar bilindiği; değilse null. */
+    fun lateText(vendor: Vendor, now: Instant) = when {
+        !isLate(now) -> null
+        to <= from -> tr("{0} son 24 saat için insülin kaydı vermedi. Verilen dozlar bilinmiyor; pompanın ekranına bakın.", vendor.title)
+        else -> tr("Kayıtlar {0} zamanına kadar geldi. Sonraki dozlar bilinmiyor; pompanın ekranına bakın.", untilText)
+    }
+
     /** [now] anında süren geçici bazal veya pompa durdurması. */
     fun currentBasal(now: Instant) = basals.firstOrNull { it.start <= now && (it.end == null || it.end > now) }
 }

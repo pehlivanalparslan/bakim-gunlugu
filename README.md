@@ -392,7 +392,8 @@ cd web && npm install && npm run dev
 
 ## Android
 
-Android Studio ile `android/` klasörünü açın (compileSdk 37.1). Emülatör arka uca `10.0.2.2:8080` üzerinden ulaşır.
+Android Studio ile `android/` klasörünü açın (compileSdk 37.1). Emülatör örnek arka uca `10.0.2.2:8080` üzerinden
+ulaşır. Gerçek telefonda örnek arka uç aranmaz; bkz. [İlk açılış](#ilk-açılış-ve-cihazlarım).
 
 ## iOS
 
@@ -402,13 +403,25 @@ macOS, Xcode ve [XcodeGen](https://github.com/yonaskolb/XcodeGen) gerekir.
 cd ios && xcodegen generate && open BakimGunlugu.xcodeproj
 ```
 
-Simülatör `localhost:8080` adresini kullanır.
+Simülatör örnek arka uç için `localhost:8080` adresini kullanır. Gerçek iPhone'da örnek arka uç aranmaz.
 
 Apple Watch uygulamasını da derlemek için Xcode'un watchOS desteği (Settings > Components) gerekir:
 
 ```bash
 cd ios && xcodegen generate --spec project-watch.yml && open BakimGunlugu.xcodeproj
 ```
+
+## İlk açılış ve Cihazlarım
+
+Yeni kurulan uygulama bir rehberle açılır (iPhone ve Android): uygulama ne yapar, sensör, pompa, kilit ekranı ve bildirim
+izinleri, günlük. Her adım geçilebilir; Ayarlar > Kurulum rehberi aynı adımları yeniden gösterir.
+
+- **Cihazlarım** (Ayarlar'da ve Canlı sekmesinde): sensör, pompa ve günlüğün durumu, her biri için tek düğme.
+- **Günlük olmadan:** Canlı şeker, kilit ekranı ve şeker uyarısı çalışır. Günlük, Rapor ve Bakım sekmeleri ne göstereceklerini
+  ve nasıl bağlanılacağını yazar. Günlüğü bilerek geçene eksik diye hatırlatılmaz.
+- **Sensör ve pompa seçimi:** kişi cihazını listeden seçer (`Devices.kt`, `Devices.swift`); verinin hangi yolla, ne kadar geç geldiği ve
+  yapılacaklar yazar. Pompa sensörden ayrı bağlanır, bkz. [Pompa bağlantısı](#pompa-bağlantısı). Pompaya komut gönderilmez.
+- iPhone arayüz testi gerçek telefondaki ilk açılışı `NO_SAMPLE=1` ortam değişkeniyle dener.
 
 ## Canlı şeker
 

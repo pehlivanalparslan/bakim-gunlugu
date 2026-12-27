@@ -95,6 +95,7 @@ class MainActivity : ComponentActivity() {
                     viewModel { LiveViewModel(LiveUpdates.openStore(applicationContext), onChange = { LiveUpdates.sync(applicationContext) }) },
                     viewModel { DayViewModel(CredentialStore(File(folder, "diary"), DiaryLogin.serializer())) },
                     shared, { shared = emptyList() }, card, { card = false },
+                    firstRun = !Setup.guideSeen(applicationContext),
                 )
             }
         }
@@ -130,10 +131,18 @@ private fun pumpModel(): PumpViewModel {
     return viewModel(key = "pump") { PumpViewModel(CredentialStore(File(folder, "pump"), SavedSource.serializer())) }
 }
 
+/** Sekmelerin yerine açılan kurulum ekranları. */
+private enum class SetupPage { GUIDE, DEVICES }
+
 /** Canlı sensör verisi hangi sekme açık olursa olsun okunur ve kişisel günlük bağlıysa oraya yazılır. */
 @Composable
-fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emptyList(), onSharedTaken: () -> Unit = {}, card: Boolean = false, onCardOpened: () -> Unit = {}, health: HealthViewModel = viewModel(key = "health") { HealthViewModel(diary) }, pump: PumpViewModel = pumpModel()) {
-    var tab by rememberSaveable { mutableStateOf(if (live.login != null) Tab.LIVE else Tab.DAILY) }
+fun MainScreen(
+    live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emptyList(), onSharedTaken: () -> Unit = {}, card: Boolean = false, onCardOpened: () -> Unit = {},
+    health: HealthViewModel = viewModel(key = "health") { HealthViewModel(diary) }, firstRun: Boolean = false, pump: PumpViewModel = pumpModel(),
+) {
+    val unconnected = diary.state is DayState.NotConnected
+    var tab by rememberSaveable { mutableStateOf(if (live.login != null || unconnected) Tab.LIVE else Tab.DAILY) }
+    var setup by rememberSaveable { mutableStateOf(SetupPage.GUIDE.takeIf { firstRun }) }
     val care = viewModel(key = "care") { CareViewModel(diary) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var needsConnection by rememberSaveable { mutableStateOf(false) }
@@ -160,6 +169,7 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
     LaunchedEffect(card) {
         if (card) {
             tab = Tab.CARE
+            setup = null
             care.openOffline(context)
             onCardOpened()
         }
@@ -175,6 +185,11 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
     // Davetli kişinin izinleri ilk yanıtla öğrenilir; paylaşılan belge o zamana kadar bekler.
     LaunchedEffect(shared, diary.me) {
         if (shared.isEmpty()) return@LaunchedEffect
+        if (unconnected) {
+            Toast.makeText(context, tr("Önce kişisel günlüğe bağlanın."), Toast.LENGTH_LONG).show()
+            onSharedTaken()
+            return@LaunchedEffect
+        }
         if (diary.may("health", "write")) {
             tab = Tab.CARE
             care.close()
@@ -203,6 +218,11 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
         Tab.DAILY -> !diary.formOpen && !sharing.formOpen
         Tab.REPORT -> true
         Tab.CARE -> !care.formOpen && !health.formOpen && !(tasks.opened && tasks.formOpen) && diary.state !is DayState.SignedOut
+    }
+    fun connectDiary() {
+        sharing.leave()
+        tab = Tab.DAILY
+        diary.openConnect()
     }
     fun pick(choice: Adding) {
         if (choice.entry != null) {
@@ -260,8 +280,22 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
         val last = live.readings.lastOrNull()
         if (what == Asked.GLUCOSE && live.login != null && last != null) return liveAnswer(last, Instant.now())
         if (diary.state is DayState.SignedOut) return tr("Günlüğe giriş yapılmamış. Önce giriş yapın.")
+        if (diary.needsConnection) return tr("Önce Günlük sekmesinden kişisel günlüğe bağlanın.")
         if (!diary.may(when (what) { Asked.INSULIN -> "insulin"; Asked.CARBS -> "meals"; else -> "glucose" })) return notShared()
         return try { answer(what, diary.request { it.day("today") }) } catch (_: DiaryException) { tr("Günlüğe ulaşılamadı. Bu, kayıt olmadığı anlamına gelmez.") }
+    }
+    setup?.let { page ->
+        SetupPages(live, pump, diary) { body ->
+            when (page) {
+                SetupPage.GUIDE -> SetupGuide(live, pump, diary, firstRun, body) {
+                    Setup.sawGuide(context)
+                    tab = if (diary.personal && live.login == null) Tab.DAILY else Tab.LIVE
+                    setup = null
+                }
+                SetupPage.DEVICES -> DevicesScreen(live, pump, diary, { setup = null; tab = Tab.DAILY }, body) { setup = null }
+            }
+        }
+        return
     }
     // Giriş formunda da ayarlara ulaşılır: yazıyı büyütmek için önce giriş gerekmesin.
     val showTools = showTabs || tab == Tab.DAILY && (diary.connecting || diary.state is DayState.SignedOut)
@@ -278,8 +312,15 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
                 .then(if (showTabs) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier),
         ) {
             states.SaveableStateProvider(tab) {
-                when (tab) {
-                    Tab.LIVE -> LiveScreen(live, export, pump, attention)
+                val about = when (tab) {
+                    Tab.LIVE -> null
+                    Tab.DAILY -> tr("Öğün, insülin ve ölçüm kayıtlarınız gün gün burada görünür.")
+                    Tab.REPORT -> tr("Hedef aralıkta geçen süre, ortalama şeker ve öğün sonuçları burada görünür. Raporlar günlükteki kayıtlardan çıkar.")
+                    Tab.CARE -> tr("Set ve sensör değişimi, malzeme, hatırlatmalar, haberler ve acil durum kartı burada görünür.").takeIf { care.offline == null }
+                }
+                if (unconnected && !diary.connecting && about != null) NoDiary(tab.label, about, ::connectDiary) { tab = Tab.LIVE }
+                else when (tab) {
+                    Tab.LIVE -> LiveScreen(live, export, pump, attention, { setup = SetupPage.DEVICES }, ::connectDiary) { SetupGaps(diary) { setup = SetupPage.DEVICES } }
                     Tab.DAILY -> DailyScreen(diary, sharing) {
                         if (export.possible) LinkCard(live.login?.let { listOfNotNull(it.vendor.title, live.person).joinToString(" · ") } ?: pump.title ?: tr("Otomatik kayıt"), export.summary) { tab = Tab.LIVE }
                     }
@@ -307,15 +348,15 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
         confirmButton = {
             TextButton(onClick = {
                 needsConnection = false
-                sharing.leave()
-                tab = Tab.DAILY
-                diary.openConnect()
+                connectDiary()
             }) { Text(tr("Kişisel günlüğe bağlan")) }
         },
         dismissButton = { TextButton(onClick = { needsConnection = false }) { Text(tr("Vazgeç")) } },
     )
     if (listening) BottomSheet(tr("Sesli komut"), { listening = false }) { VoicePanel(::ask, ::obey) }
-    if (settings) BottomSheet(tr("Ayarlar"), { settings = false }) { SettingsPanel() }
+    if (settings) BottomSheet(tr("Ayarlar"), { settings = false }) {
+        SettingsPanel({ settings = false; setup = SetupPage.DEVICES }) { settings = false; setup = SetupPage.GUIDE }
+    }
 }
 
 @Composable

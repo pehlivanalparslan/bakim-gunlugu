@@ -1,6 +1,10 @@
 import BakimCore
 import SwiftUI
 
+extension PumpModel {
+    static let shared = PumpModel(store: PumpKeychain(), makeSource: LiveModel.makeClient)
+}
+
 /// Ayrı bağlanan pompanın kartı: kayıtların özeti, günlüğe yazma seçimi ve bağlantı.
 struct PumpSection: View {
     let pump: PumpModel
@@ -45,12 +49,7 @@ struct InsulinSummary: View {
             Text(tr("İnsülin")).sectionTitle()
             if let error = feed.insulinError { Notice { WarningText(errorText(error)) } }
             if let log = feed.insulin {
-                if log.isLate(now: now) {
-                    Notice {
-                        WarningText(log.to <= log.from ? tr("{0} son 24 saat için insülin kaydı vermedi. Verilen dozlar bilinmiyor; pompanın ekranına bakın.", vendor.title)
-                            : tr("Kayıtlar {0} zamanına kadar geldi. Sonraki dozlar bilinmiyor; pompanın ekranına bakın.", log.untilText))
-                    }
-                }
+                if let late = log.lateText(vendor, now: now) { Notice { WarningText(late) } }
                 VStack(spacing: 0) {
                     if let last = log.boluses.first {
                         BolusRow(bolus: last, label: tr("Son bolus"))

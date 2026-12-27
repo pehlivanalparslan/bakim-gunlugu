@@ -58,10 +58,7 @@ internal fun InsulinSummary(model: ConnectionViewModel, vendor: Vendor, now: Ins
         if (model.insulinError == null) Small(tr("Yükleniyor…"))
         return
     }
-    if (log.isLate(now)) Problem(
-        if (log.to <= log.from) tr("{0} son 24 saat için insülin kaydı vermedi. Verilen dozlar bilinmiyor; pompanın ekranına bakın.", vendor.title)
-        else tr("Kayıtlar {0} zamanına kadar geldi. Sonraki dozlar bilinmiyor; pompanın ekranına bakın.", log.untilText),
-    )
+    log.lateText(vendor, now)?.let { Problem(it) }
     Panel {
         val last = log.boluses.firstOrNull()
         if (last != null) BolusRow(last, tr("Son bolus")) else Text(tr("Son 24 saatte bolus kaydı yok. Kaynağa yazılmamış bir doz burada görünmez."))

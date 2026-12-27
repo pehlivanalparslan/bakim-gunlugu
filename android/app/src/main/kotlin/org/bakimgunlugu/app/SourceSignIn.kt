@@ -240,7 +240,7 @@ private fun InputRow(label: String, spoken: String, value: String, enabled: Bool
 }
 
 @Composable
-private fun ChoiceRow(label: String, value: String, enabled: Boolean, onClick: () -> Unit) =
+internal fun ChoiceRow(label: String, value: String, enabled: Boolean, onClick: () -> Unit) =
     LabeledRow(label, Modifier.clickable(enabled, role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) { contentDescription = label }) { modifier ->
         Row(modifier, Arrangement.spacedBy(8.dp, Alignment.End), Alignment.CenterVertically) {
             Text(value, Modifier.weight(1f, fill = false), color = Tint.muted, style = Type.section.copy(fontWeight = null), textAlign = TextAlign.End)

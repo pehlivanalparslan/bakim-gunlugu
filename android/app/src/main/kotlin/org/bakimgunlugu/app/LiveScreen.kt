@@ -54,7 +54,10 @@ import org.bakimgunlugu.core.formatClock
 import org.bakimgunlugu.core.tr
 
 @Composable
-fun LiveScreen(model: LiveViewModel, export: GlucoseExport, pump: PumpViewModel, attention: AttentionViewModel? = null) {
+fun LiveScreen(
+    model: LiveViewModel, export: GlucoseExport, pump: PumpViewModel, attention: AttentionViewModel? = null,
+    openDevices: () -> Unit = {}, connectDiary: () -> Unit = {}, gaps: @Composable () -> Unit = {},
+) {
     val login = model.login
     Scaffold { insets ->
         val body = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
@@ -63,14 +66,15 @@ fun LiveScreen(model: LiveViewModel, export: GlucoseExport, pump: PumpViewModel,
             pump.signingIn -> SourceSignIn(pump, body)
             pump.showInsulin -> InsulinHistory(pump, body)
             model.showInsulin -> InsulinHistory(model, body)
-            login != null -> Followed(model) { now -> if (model.showNight) NightScreen(model, now, Modifier.fillMaxSize()) else Live(model, login, now, export, pump, attention, body) }
+            login != null -> Followed(model) { now -> if (model.showNight) NightScreen(model, now, Modifier.fillMaxSize()) else Live(model, login, now, export, pump, attention, openDevices, connectDiary, gaps, body) }
             else -> Column(body.verticalScroll(rememberScrollState())) {
                 TopBar(tr("Canlı şeker"))
                 Column(Modifier.padding(20.dp), gap) {
                     Heading(tr("Sensör bağlı değil"), style = Type.question)
-                    Text(tr("Şeker değerini burada görmek için verinin geleceği kaynağı seçip bağlanın."), Modifier.padding(bottom = 12.dp))
+                    Text(tr("Şeker değerini burada ve kilit ekranında görmek için sensörünüzün markasını seçip giriş yapın. Hangi hesabın gerektiği sonraki ekranda yazar."), Modifier.padding(bottom = 12.dp))
                     MainButton(tr("Kaynak seç")) { model.openSignIn() }
                     PumpSection(pump, export, Instant.now())
+                    SecondButton(tr("Cihazlarım"), onClick = openDevices)
                 }
             }
         }
@@ -79,7 +83,7 @@ fun LiveScreen(model: LiveViewModel, export: GlucoseExport, pump: PumpViewModel,
 
 /** Ekran açıkken geçen dakikayı ekrana bildirir. */
 @Composable
-private fun Followed(model: LiveViewModel, content: @Composable (Instant) -> Unit) {
+internal fun Followed(model: LiveViewModel, content: @Composable (Instant) -> Unit) {
     var now by remember { mutableStateOf(Instant.now()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Ölçümün yaşı, yeni veri gelmese de ilerler.
@@ -95,7 +99,10 @@ private fun Followed(model: LiveViewModel, content: @Composable (Instant) -> Uni
 }
 
 @Composable
-private fun Live(model: LiveViewModel, login: SourceLogin, now: Instant, export: GlucoseExport, pump: PumpViewModel, attention: AttentionViewModel?, modifier: Modifier) {
+private fun Live(
+    model: LiveViewModel, login: SourceLogin, now: Instant, export: GlucoseExport, pump: PumpViewModel, attention: AttentionViewModel?,
+    openDevices: () -> Unit, connectDiary: () -> Unit, gaps: @Composable () -> Unit, modifier: Modifier,
+) {
     Column(modifier.verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 18.dp, top = 12.dp), gap, Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -116,6 +123,7 @@ private fun Live(model: LiveViewModel, login: SourceLogin, now: Instant, export:
                     if (error.needsSignIn) TextButton(onClick = { model.openSignIn() }) { Text(tr("Yeniden giriş yap"), color = Tint.noticeText) }
                 }
             }
+            gaps()
         }
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp)) { SecondButton(tr("Gece ekranı")) { model.showNight = true } }
         if (model.readings.isNotEmpty()) LiveChart(model.readings, now, login.vendor.historyHours)
@@ -125,8 +133,9 @@ private fun Live(model: LiveViewModel, login: SourceLogin, now: Instant, export:
             if (model.readsInsulin && pump.login == null) InsulinSummary(model, login.vendor, now)
             PumpSection(pump, export, now)
             LiveUpdatesCards()
-            ExportCard(export, pump.login == null)
+            ExportCard(export, pump.login == null, connectDiary)
             LinkCard(listOfNotNull(login.vendor.title, model.person).joinToString(" · "), tr("Kaynağı değiştir veya bağlantıyı kes")) { model.openSignIn() }
+            LinkCard(tr("Cihazlarım"), tr("Sensör, pompa ve günlük: durumu ve bağlantısı"), openDevices)
             Small(tr("Sensörün kendi alarmının yerine geçmez. Sensörün kendi uygulamasını ve takip uygulamasını açık tutun; tedavi kararı için oradaki değere bakın."),
                 Modifier.padding(horizontal = 4.dp))
         }
@@ -135,9 +144,10 @@ private fun Live(model: LiveViewModel, login: SourceLogin, now: Instant, export:
 
 /** Rapor, kişisel günlükte saklanan ölçümlerden çıkar; kaynaklar yalnız son saatleri verir. */
 @Composable
-private fun ExportCard(export: GlucoseExport, insulin: Boolean) = Panel {
+private fun ExportCard(export: GlucoseExport, insulin: Boolean, connectDiary: () -> Unit) = Panel {
     ToggleRow(tr("Verileri kişisel günlüğe kaydet"), export.on, export.possible, export::turn)
     Small(export.status)
+    if (!export.connected) Column(Modifier.padding(top = 12.dp)) { SecondButton(tr("Kişisel günlüğe bağlan"), onClick = connectDiary) }
     if (insulin) export.insulinProblem?.let { Small(it) }
 }
 

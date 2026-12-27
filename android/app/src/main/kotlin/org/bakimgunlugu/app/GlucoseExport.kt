@@ -23,6 +23,7 @@ private const val HISTORY_MINUTES = 90 * 1440
  * ölçümde yeniden dener; kaynak son saatleri yeniden verdiği için kısa kopmalarda ölçüm kaybolmaz.
  */
 class GlucoseExport(private val live: LiveViewModel, private val diary: DayViewModel, private val pump: PumpViewModel) {
+    val connected get() = diary.personal
     /** Kişisel günlük bağlı değilse veya kişi kayıt ekleyemiyorsa kaydedilecek yer yoktur. */
     val possible get() = diary.personal && diary.may("glucose", "write")
     /** Seçilmediyse günlüğün sahibinde açıktır. Davetli kişi kendi sensörünü bağlamış olabilir; onda kendiliğinden açılmaz. */
