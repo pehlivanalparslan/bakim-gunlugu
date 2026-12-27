@@ -73,6 +73,10 @@ public struct LiveFact: Equatable, Sendable {
     public let kind: Kind
     public let name: String
     public let value: String
+
+    public init(kind: Kind, name: String, value: String) {
+        (self.kind, self.name, self.value) = (kind, name, value)
+    }
 }
 
 /// Yalnız kişisel günlükte açık olan bugün için; başka gün veya örnek veri canlı değerin yanına yazılmaz. Paylaşılmayan tür görünmez.

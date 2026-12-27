@@ -10,9 +10,9 @@ struct GlucoseActivityWidget: Widget {
             let _ = AppLanguage.restore()
             let _ = AppDesign.restore()
             ActivityGlance(state: context.state, stale: context.isStale, person: context.attributes.person, large: context.attributes.large == true)
-                .activityBackgroundTint(Palette.surface.opacity(0.9))
-                .activitySystemActionForegroundColor(Palette.text)
-                .foregroundStyle(Palette.text)
+                .activityBackgroundTint(Palette.sky)
+                .activitySystemActionForegroundColor(Palette.onSky)
+                .foregroundStyle(Palette.onSky)
         } dynamicIsland: { context in
             AppLanguage.restore()
             AppDesign.restore()

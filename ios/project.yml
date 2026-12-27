@@ -73,7 +73,7 @@ targets:
   BakimGunluguWidget:
     type: app-extension
     platform: iOS
-    sources: [Widget, Shared, App/Theme.swift, { path: ../contract/i18n, buildPhase: resources }, { path: ../design/fonts, buildPhase: resources }]
+    sources: [Widget, Shared, App/Theme.swift, App/DesignShapes.swift, { path: ../contract/i18n, buildPhase: resources }, { path: ../design/fonts, buildPhase: resources }]
     dependencies: [{ package: BakimCore }]
     entitlements:
       path: Widget/Widget.entitlements

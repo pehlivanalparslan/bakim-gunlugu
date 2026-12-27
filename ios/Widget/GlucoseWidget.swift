@@ -60,9 +60,10 @@ private struct GlanceView: View {
                 }
             }
         }
+        .foregroundStyle(onHomeScreen ? AnyShapeStyle(Palette.onSky) : AnyShapeStyle(.primary))
         // iPhone ayarlarında kilitliyken bileşen verisi kapatıldıysa değer gizlenir.
         .privacySensitive()
-        .containerBackground(for: .widget) { onHomeScreen ? Palette.surface : .clear }
+        .containerBackground(for: .widget) { onHomeScreen ? Palette.sky : .clear }
     }
 }
 

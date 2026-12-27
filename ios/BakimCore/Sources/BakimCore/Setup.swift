@@ -2,9 +2,9 @@ import Foundation
 
 /// İlk açılış rehberinin adımları; her biri geçilebilir.
 public enum GuideStep: Int, CaseIterable, Sendable {
-    case welcome, sensor, pump, phone, diary, done
+    case welcome, design, sensor, pump, phone, diary, done
 
-    /// Karşılama ve özet sayılmaz: "Adım 2 / 4".
+    /// Karşılama ve özet sayılmaz: "Adım 2 / 5".
     public var number: Int? { self == .welcome || self == .done ? nil : rawValue }
     public static var count: Int { allCases.count - 2 }
 

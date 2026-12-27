@@ -6,6 +6,8 @@ extension XCUIApplication {
     static func turkish() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(tr)"]
+        // Aynı testler her tasarımda çalıştırılabilir: TEST_RUNNER_DESIGN=kadran xcodebuild test …
+        if let design = ProcessInfo.processInfo.environment["DESIGN"] { app.launchEnvironment["DESIGN"] = design }
         return app.guideSeen(true)
     }
 

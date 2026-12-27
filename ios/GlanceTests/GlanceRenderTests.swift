@@ -133,17 +133,17 @@ final class GlanceRenderTests: XCTestCase {
                 ForEach(Array(glances.enumerated()), id: \.offset) { _, glance in
                     HStack(alignment: .top, spacing: 14) {
                         SmallGlance(glance: glance, recent: state.recent).padding(16).frame(width: 158, height: 158)
-                            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22))
+                            .background(Palette.sky).clipShape(RoundedRectangle(cornerRadius: 22))
                         VStack(alignment: .leading, spacing: 12) {
                             WideGlance(glance: glance, recent: state.recent, person: "Deniz Örnek").frame(height: 84).padding(16).frame(width: 340)
-                                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22))
+                                .background(Palette.sky).clipShape(RoundedRectangle(cornerRadius: 22))
                             LargeGlance(glance: glance, person: "Deniz Örnek", loop: state.loopLine).frame(height: 84).padding(16).frame(width: 340)
-                                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22))
+                                .background(Palette.sky).clipShape(RoundedRectangle(cornerRadius: 22))
                             HStack {
                                 WideGlance(glance: glance, recent: state.recent, loop: state.loopLine).frame(height: 84).padding(8).frame(width: 220)
                                 SmallActivity(glance: glance, loop: state.loopLine).frame(width: 150, height: 72)
                             }
-                            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22))
+                            .background(Palette.sky).clipShape(RoundedRectangle(cornerRadius: 22))
                             HStack {
                                 HStack { CompactValue(glance: glance); Spacer(); CompactClock(glance: glance) }
                                     .padding(.horizontal, 10).frame(width: 230, height: 37)
@@ -154,7 +154,7 @@ final class GlanceRenderTests: XCTestCase {
                     }
                 }
             }
-            .padding().foregroundStyle(Palette.text).background(Palette.background).environment(\.colorScheme, scheme)
+            .padding().foregroundStyle(Palette.onSky).background(.gray.opacity(0.3)).environment(\.colorScheme, scheme)
         }
         for design in Design.allCases {
             Design.use(design)
