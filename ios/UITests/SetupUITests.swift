@@ -105,8 +105,12 @@ final class SetupUITests: XCTestCase {
         waitFor("Sensör: Dexcom")
         waitFor("Çalışıyor. Son ölçüm")
         screenshot("rehber-sensor-bagli")
-        for _ in 0..<3 { tap("Devam") }
-        waitFor("Günlüğünüzü bağlayın")
+        // Girişten sonra iOS "Şifreyi Kaydet" penceresini rehberin üstünde açabilir; ilk dokunuş yalnız onu kapatır.
+        for next in ["Dozlarınızın kayda nasıl geçeceğini seçin", "Kilit ekranı ve bildirimler", "Günlüğünüzü bağlayın"] {
+            tap("Devam")
+            if !element(containing: next).waitForExistence(timeout: 8) { tap("Devam") }
+            waitFor(next)
+        }
         // Günlük geçilmeden kapatılırsa eksik diye yazar.
         app.terminate()
         // Rehber görülmüş, günlük bilerek geçilmemiş.
