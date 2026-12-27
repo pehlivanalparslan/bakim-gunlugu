@@ -27,6 +27,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Düşük şeker gibi acil durumlarda sorulmaz. Doz rakamı buradan çıkmaz.
  */
 @Component
+@DiaryScoped
 class Ai {
     private static final Duration READINGS = Duration.ofHours(3), MEALS = Duration.ofHours(4), KEEP = Duration.ofMinutes(10);
     private static final int NEXT_HOURS = 4;

@@ -253,7 +253,7 @@ ayrı istekle sonradan gelir. **Kapalıysa, anahtar veya internet yoksa, 45 sani
 - **Servis (`ai.service`):** örnek kipte `test`: "Test verisi" yazan uydurma yorum. Kişisel kipte ve bulutta `none`: bölüm hiç görünmez.
 - **Gerçek servisi açmak (ücretli):** fotoğraf servisindeki gibi `ANTHROPIC_API_KEY` tanımlayıp sunucuyu `--ai.service=claude` ile (Docker'da
   `AI_SERVICE=claude` ortam değişkeniyle) başlatın, sonra ekrandan onaylayın. Tahmini ücret: "Şimdi" yorumu yaklaşık 0,04 $, oran yorumu 0,09 $
-  (hesapla bulundu, ölçülmedi). Günlük üst sınır `ai.daily-limit` (40 yorum), model `ai.model` ile değişir.
+  (hesapla bulundu, ölçülmedi). Bir günlük için günde en çok `ai.daily-limit` (40) yorum, model `ai.model` ile değişir.
 
 ### Telefondan kişisel günlük
 
