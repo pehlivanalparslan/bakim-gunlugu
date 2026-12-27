@@ -157,6 +157,22 @@ final class DiaryUITests: XCTestCase {
         return (address, code, password)
     }
 
+    /// Gerçek telefonda örnek sunucu yoktur: "+" nedenini söyler ve bağlanma formunu açar.
+    func testBaglanmadanArtiNedeniniSoyler() {
+        app.launchEnvironment["API_URL"] = "http://localhost:1"
+        app.launch()
+        waitFor("Veri alınamadı")
+        for tab in ["Canlı", "Günlük"] {
+            app.buttons[tab].tap()
+            app.buttons["Kayıt ekle"].tap()
+            let alert = app.alerts["Önce kişisel günlüğe bağlanın"]
+            XCTAssertTrue(alert.waitForExistence(timeout: 15), "Neden söylenmedi: \(tab)")
+            screenshot("arti-baglanti-\(tab)")
+            alert.buttons[tab == "Canlı" ? "Vazgeç" : "Kişisel günlüğe bağlan"].tap()
+        }
+        XCTAssertTrue(app.textFields["Adres"].waitForExistence(timeout: 15), "Bağlanma formu açılmadı")
+    }
+
     /// İlk testte simülatör yeni açılmıştır; yavaş Mac'te form 15 saniyede görünmeyebilir.
     private func openConnect() {
         waitFor("Örnek veri")

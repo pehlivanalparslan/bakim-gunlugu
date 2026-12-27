@@ -70,6 +70,7 @@ private struct RootView: View {
     @State private var attention: AttentionModel
     @State private var tab: Tab
     @State private var adding = false
+    @State private var needsConnection = false
     @State private var listening = false
     @State private var settings = false
     /// Uygulanacak sesli komut; ses penceresi kapanınca uygulanır, iki ekran üst üste açılamaz.
@@ -184,6 +185,12 @@ private struct RootView: View {
             }
             TabBar(tab: $tab, shown: shown, add: addButton)
         }
+        .alert(tr("Önce kişisel günlüğe bağlanın"), isPresented: $needsConnection) {
+            Button(tr("Kişisel günlüğe bağlan")) { day.openConnect() }
+            Button(tr("Vazgeç"), role: .cancel) {}
+        } message: {
+            Text(tr("Kayıtlar kendi sunucunuzdaki günlüğe yazılır. Bu telefon henüz bir günlüğe bağlı değil."))
+        }
         .sheet(isPresented: $adding, onDismiss: {
             guard let kind = chosen else { return }
             chosen = nil
@@ -241,6 +248,7 @@ private struct RootView: View {
         let closed = tr("Bu bölüm sizinle paylaşılmadı.")
         switch command {
         case .entry(let entry): return day.problem(adding: entry)
+        case .add where day.needsConnection: return tr("Önce Günlük sekmesinden kişisel günlüğe bağlanın.")
         case .add(let kind): return day.addKinds.contains(kind) ? nil : tr("Bu kayıt türünü ekleme izniniz yok.")
         case .ask: return day.may("dose") ? nil : tr("\"Şimdi ne yapmalı?\" sizinle paylaşılmadı.")
         case .go(let place):
@@ -312,7 +320,7 @@ private struct RootView: View {
     /// Kayıt ekleyemeyen kişide nil.
     private var addButton: (() -> Void)? {
         if day.addKinds.isEmpty { return nil }
-        return { adding = true }
+        return { if day.needsConnection { needsConnection = true } else { adding = true } }
     }
 
     /// Kayıt eklenemiyorsa nedeni Günlük sekmesinde yazar: giriş gerekir veya gün alınamamıştır.
