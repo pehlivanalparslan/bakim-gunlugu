@@ -134,3 +134,33 @@ test('dil giriş ekranında da seçilir; seçim ekranı ve sunucuya giden isteğ
   await screen.findByRole('button', { name: 'Bakım' });
   await act(() => setLanguage('tr'));
 });
+
+test('açık rıza verilmeden günlük açılmaz, geri alınınca kapanır', async () => {
+  const server = serve(true);
+  server.signedIn = true;
+  const answer = globalThis.fetch;
+  let givenAt: string | undefined;
+  const sent: unknown[] = [];
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/consent')) {
+      sent.push(init!.body && JSON.parse(init!.body as string));
+      givenAt = init!.method === 'PUT' ? NOW : undefined;
+      return new Response(null, { status: 204 });
+    }
+    if (!url.endsWith('/session') || init?.method) return answer(url, init);
+    const me = { id: 'owner', name: 'Deneme', roleName: 'Günlük sahibi', owner: true, permissions: ['glucose', 'insulin', 'meals', 'sharing'] };
+    return Response.json({ personal: true, accountExists: true, signedIn: true, me, consent: { version: 'v1', controller: 'Deneme Kişi', place: 'Paris', givenAt } });
+  });
+  render(<App />);
+  await screen.findByText(/Deneme Kişi/);
+  expect(server.days).toBe(0);
+  const ticks = screen.getAllByRole('checkbox');
+  expect(ticks).toHaveLength(3);
+  for (const tick of ticks) { expect((tick as HTMLInputElement).checked).toBe(false); fireEvent.click(tick); }
+  fireEvent.click(screen.getByRole('button', { name: 'Onayla' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Paylaşım' }));
+  expect(sent).toEqual([{ version: 'v1', health: true, abroad: true, entitled: true }]);
+  fireEvent.click(await screen.findByRole('button', { name: 'Onayımı geri al' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Evet, geri al' }));
+  await screen.findByRole('button', { name: 'Onayla' });
+});

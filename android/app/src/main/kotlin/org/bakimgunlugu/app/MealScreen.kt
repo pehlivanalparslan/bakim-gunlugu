@@ -235,7 +235,7 @@ private fun FoodEditor(start: FoodPick, meal: MealEstimate, editing: Boolean, mo
         Row(Modifier.fillMaxWidth(), gap, Alignment.Bottom) {
             val less = pick.stepped(false)
             SquareButton(Icons.minus, tr("Azalt"), less != null) { less?.let { pick = it } }
-            Box(Modifier.weight(1f)) { Field(tr("Miktar"), pick.amount, true, KeyboardType.Decimal) { pick = pick.copy(amount = it) } }
+            Box(Modifier.weight(1f)) { Field(tr("Miktar: {0}", pick.unit.label(pick.measure)), pick.amount, true, KeyboardType.Decimal) { pick = pick.copy(amount = it) } }
             SquareButton(Icons.plus, tr("Artır")) { pick.stepped(true)?.let { pick = it } }
         }
         Panel(Modifier.selectableGroup(), PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {

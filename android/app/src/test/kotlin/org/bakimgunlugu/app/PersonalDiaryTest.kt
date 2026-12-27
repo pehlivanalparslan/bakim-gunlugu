@@ -266,6 +266,7 @@ class PersonalDiaryTest {
         click("Kivi")
         click("Artır")
         shows("14 g karbonhidrat")
+        shows("Miktar: adet (75 g)")
         capture("yiyecek-miktari.png")
         click("Öğüne ekle")
         shows("≈ 74 g, 51–96 g arası olabilir")

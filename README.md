@@ -14,7 +14,7 @@ giriş istemez; gerçek kayıtlar için şifreli [kişisel günlük](#kişisel-g
 | `design/` | Üç uygulamanın ortak renk, yazı ve boşluk değerleri, tasarım kuralları |
 | `android/` | Kotlin, Jetpack Compose (`core`: Android'siz mantık, `app`: ekran) |
 | `ios/` | SwiftUI (`BakimCore`: arayüzsüz mantık, `App`: ekran) |
-| `deploy/` | Konteyner, Kubernetes, Google Cloud ve AWS kurulumu, izleme: [rehber](deploy/README.md) |
+| `deploy/` | Konteyner, Kubernetes, Google Cloud ve AWS kurulumu, izleme: [rehber](deploy/README.md). 4-5 kişi için ücretsiz sınırlar içinde: [rehber](deploy/google/ucretsiz/README.md). Telefonlara dağıtma: [Android](android/YAYIN.md), [iPhone](ios/TESTFLIGHT.md) |
 
 Tekilleştirme ve teslim toplamı kuralları yalnız arka uçtadır; istemciler sonucu gösterir.
 
@@ -234,6 +234,26 @@ oranını (K/İ) ve düzeltme faktörünü (İDF) günün saatlerine göre tahmi
   ([Royal Children's Hospital](https://rch.org.au/diabetes/Diabetes-technology/Pump_therapy__dose_adjustment)). En az 5 kayıt koşulu
   [Tyler ve ark. 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7384292) çalışmasındandır. Öteki eşikler uygulamanın kendi seçimidir.
 - Bazalın doğru olduğu varsayılır. Uzun etkili insülin kaydı hesaba katılmaz, bazal denetlenmez. Tahmin klinik olarak doğrulanmamıştır; yalnız sentetik veriyle denenmiştir.
+
+### Yapay zeka yorumu (isteğe bağlı)
+
+"Şimdi ne yapmalı?" ve "Kayıtlardan K/İ ve İDF" ekranlarına Claude'un yorumunu ekler: şekerin gidişini, öğünleri, etkisi süren insülini ve o saatlerin
+olağan değerlerini birlikte anlatır; oranlar için nedeniyle birlikte bir değer önerebilir. Uygulamanın kendi önerisi ve hesabı hemen görünür, yorum
+ayrı istekle sonradan gelir. **Kapalıysa, anahtar veya internet yoksa, 45 saniyede yanıt gelmezse ekranlar yorumsuz, eskisi gibi çalışır** ve nedeni yazılır.
+
+- **Doz rakamı yapay zekadan gelmez.** Ünite, insülin yapma talimatı veya gönderilen veride bulunmayan sayı içeren metin gösterilmez (`AiRules.java`).
+  Bu denetim bilinen tehlikeli biçimleri eler; yorumun doğru olduğunu göstermez.
+- **Sorulmayan durumlar:** şeker bilinmiyor, düşük, hızlı düşüyor veya yarım saatte düşebilir; son 15 dakikada düşük veya belirti var; keton var; şeker 400'ün üstünde.
+  Buralarda yalnız sabit kurallar yazar, "Yeniden yorumla" düğmesi çıkmaz ve öneride "bir şey yapmanız gerekmiyor" denmez.
+- **K/İ ve İDF önerisi** yalnız uygulamanın da değişiklik önerdiği satırda, aynı yönde ve en çok %10 olabilir; daha çok insülin yönünde uygulamanın
+  önerisini aşamaz. Sınırı aşan değer kısılmaz, atılır. Kişi seçip uygulamadıkça ayar değişmez ve sunucu uygularken sınırları yeniden denetler.
+- Ekran açılınca bir kez sorulur. Ölçüm veya kayıtlar değişince yorum kalkar, yenisi düğmeyle istenir. Aynı veri için 10 dakika içinde yeniden ücret ödenmez.
+- **Gizlilik:** Başlangıçta kapalıdır; yalnız günlük sahibi, neyin gittiğini okuyup açar. Ad, öğün ve kaynak adı, not, belge ve tarih gönderilmez
+  (gidenlerin tamamı `Assistant.java` içindeki kayıt türleridir). Varsayılan model veriyi 30 gün saklar.
+- **Servis (`ai.service`):** örnek kipte `test`: "Test verisi" yazan uydurma yorum. Kişisel kipte ve bulutta `none`: bölüm hiç görünmez.
+- **Gerçek servisi açmak (ücretli):** fotoğraf servisindeki gibi `ANTHROPIC_API_KEY` tanımlayıp sunucuyu `--ai.service=claude` ile (Docker'da
+  `AI_SERVICE=claude` ortam değişkeniyle) başlatın, sonra ekrandan onaylayın. Tahmini ücret: "Şimdi" yorumu yaklaşık 0,04 $, oran yorumu 0,09 $
+  (hesapla bulundu, ölçülmedi). Bir günlük için günde en çok `ai.daily-limit` (40) yorum, model `ai.model` ile değişir.
 
 ### Telefondan kişisel günlük
 
@@ -659,7 +679,7 @@ GitHub Actions'ta (şu an kapalı) `iOS` işinde çalışır.
 
 | Parça | Denenen | Denenmeyen |
 |---|---|---|
-| Spring | Sözleşme testleri; PostgreSQL'i paylaşan iki sunucu kopyası (`CloudTest`, Docker ister); fotoğraf servisi isteği sahte sunucuyla; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; kişiye göre izinler ve erişimin kesilmesi; görevi aynı anda üstlenme, yinelenen istek, iptal ve kısmi doz; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; öğün sonuçları ve hatırlatma zamanları; uyku raporu, randevu özeti, seyahat listesi ve yere göre stok; kişinin kendi besinleri; özel notların başkasına açılmaması; televizyon ekranının eşlenmesi, yetkisi ve kaldırılması; doz hesabı ve rakam verilmeyen durumlar; belge yükleme, süre uyarıları ve sağlık verisi aktarma; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme; haber kaynakları sahte yanıtlarla | Gerçek haber kaynakları (haber siteleri, GDELT, YouTube), gerçek fotoğraf servisi ve tahminin isabeti, gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
+| Spring | Sözleşme testleri; PostgreSQL'i paylaşan iki sunucu kopyası (`CloudTest`, Docker ister); fotoğraf servisi isteği sahte sunucuyla; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; kişiye göre izinler ve erişimin kesilmesi; görevi aynı anda üstlenme, yinelenen istek, iptal ve kısmi doz; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; öğün sonuçları ve hatırlatma zamanları; uyku raporu, randevu özeti, seyahat listesi ve yere göre stok; kişinin kendi besinleri; özel notların başkasına açılmaması; televizyon ekranının eşlenmesi, yetkisi ve kaldırılması; doz hesabı ve rakam verilmeyen durumlar; yapay zeka yorumunun izni, giden veri, sınırları ve hata durumları sahte servisle; belge yükleme, süre uyarıları ve sağlık verisi aktarma; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme; haber kaynakları sahte yanıtlarla | Gerçek haber kaynakları (haber siteleri, GDELT, YouTube), gerçek fotoğraf servisi ve tahminin isabeti, gerçek yapay zeka yorumu, içeriğinin doğruluğu ve ücreti, gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
 | Topluluk | HTTP üzerinden sunucu testleri (yaş ayrımı, süzgeç, engelleme, bildirme ve itiraz, sohbet nöbeti, hesap silme, rıza, kurtarma kodu, toplantı izinleri), SQLite ve PostgreSQL ile; Chromium'da dört kişiyle uçtan uca, gerçek LiveKit sunucusuyla sesin karşıya ulaşması; kalıcı kipte yeniden başlatma ve iki kopyada ortak oturum | Gerçek kişiler, yük, internet üzerinden toplantı, telefon tarayıcısı, Safari, Firefox, ekran okuyucu, e-Devlet yaş doğrulaması |
 | Web | Birim testleri; açık, koyu ve yüksek karşıtlık renklerinde otomatik erişilebilirlik denetimi (axe); Chromium'da arka uçla uçtan uca, üç ayrı kişiyle paylaşım ve bakım devri; haberler; televizyon ekranının HTTPS kapısından eşlenmesi ve kaldırılması | Gerçek televizyon ve ekranın uyumaması, gerçek besin etiketi fotoğrafı, Safari, Firefox, ekran okuyucu, gerçek mikrofonla sesli komut |
 | Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker, kişisel günlük, izinler, paylaşım ve bakım devri sahte kaynakla; belge formu ve paylaşılan belge); arka planda yenileme, bildirim, düşük şeker uyarıları ve bileşen sahte kaynakla; bakım hatırlatmaları; haberler ve hesaplar; internetsiz kart ve uyarı denemesi; gece ekranı; Loop durum kartı (sahte kayıtlarla); günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, kamera ve galeri, gerçek besin etiketi, gerçek Health Connect verisi, PDF görüntüleme, uyuyan telefonda yenileme, uyarı, profilin saatinde değişmesi ve hatırlatma, uyarı sesinin sessizde duyulması, gece ekranında parlaklık ve uyumama, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre, Eversense, Medtrum, twiist, Tandem ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek durum kayıtları, TalkBack, gerçek mikrofonla sesli komut |

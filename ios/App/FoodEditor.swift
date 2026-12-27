@@ -21,12 +21,13 @@ struct FoodEditor: View {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack(alignment: .bottom, spacing: 12) {
                         step("minus", tr("Azalt"), up: false)
-                        InputField(label: tr("Miktar"), focused: focused) {
+                        InputField(label: tr("Miktar: {0}", pick.unit.label(pick.measure)), focused: focused) {
                             TextField(tr("Miktar"), text: $pick.amount, prompt: Text(verbatim: ""))
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.center)
                                 .focused($focused)
                                 .accessibilityLabel(tr("{0}: miktar", pick.name))
+                                .accessibilityHint(pick.unit.label(pick.measure))
                         }
                         step("plus", tr("Artır"), up: true)
                     }

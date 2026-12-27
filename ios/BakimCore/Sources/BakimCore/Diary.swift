@@ -36,6 +36,11 @@ public protocol Diary: HealthDiary {
     func doseSettings() async throws -> DoseSettings?
     /// K/İ ve İDF'nin kayıtlardan tahmini; ayarı değiştirmez.
     func doseEstimate() async throws -> DoseEstimate
+    /// İsteğe bağlı yapay zeka yorumu; eski sunucuda yoktur.
+    func ai() async throws -> AiView
+    func saveAi(on: Bool) async throws -> AiView
+    func askAiNow() async throws -> AiAnswer
+    func askAiEstimate() async throws -> AiAnswer
     /// Yalnız seçilenleri uygular; değer artık geçerli değilse hiçbiri uygulanmaz.
     func applyEstimate(_ changes: DoseChanges) async throws -> DoseSettings
     /// Oranları son değişiklikten öncekine döndürür.
@@ -383,6 +388,29 @@ public final class DiaryClient: Diary {
     public func applyEstimate(_ changes: DoseChanges) async throws -> DoseSettings {
         let reply = try await send("PUT", ["dose-estimate", "applied"], body: JSONEncoder().encode(changes))
         guard reply.status == 200 else { throw failure(reply, detailed: { tr("Uygulanmadı: {0}.", $0) }) }
+        return try decode(reply.body)
+    }
+
+    public func ai() async throws -> AiView {
+        let reply = try await send("GET", ["ai"])
+        guard reply.status == 200 else { throw failure(reply) }
+        return try decode(reply.body)
+    }
+
+    public func saveAi(on: Bool) async throws -> AiView {
+        let failed = tr("Yapay zeka ayarı değiştirilemedi. Yeniden deneyin.")
+        let reply = try await send("PUT", ["ai"], body: JSONEncoder().encode(AiChoice(on: on)), offline: failed)
+        guard reply.status == 200 else { throw failure(reply, failed) }
+        return try decode(reply.body)
+    }
+
+    public func askAiNow() async throws -> AiAnswer { try await comment(["now", "ai"]) }
+    public func askAiEstimate() async throws -> AiAnswer { try await comment(["dose-estimate", "ai"]) }
+
+    private func comment(_ path: [String]) async throws -> AiAnswer {
+        // Sunucu servisi 45 saniye bekler.
+        let reply = try await send("POST", path, timeout: 60)
+        guard reply.status == 200 else { throw failure(reply) }
         return try decode(reply.body)
     }
 

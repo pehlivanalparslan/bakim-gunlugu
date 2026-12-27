@@ -69,7 +69,7 @@ export function AttentionCard() {
           : <p className="meta">{tr('Şeker düştüğünde ilgilendiğinizi buradan yazın; şekeri izleyen diğer kişiler görür. Haber 30 dakika kalır ve kimsenin uyarısını susturmaz.')}</p>}
       </div>
       {problem && <p role="alert" className="banner">{problem}</p>}
-      <div className="add">
+      <div className="buttons">
         {(['handling', 'help'] as const).filter((kind) => !(signal?.mine && signal.kind === kind)).map((kind) =>
           <button key={kind} disabled={busy} onClick={() => change(kind)}>{LABELS()[kind]}</button>)}
         {signal?.mine && <button disabled={busy} onClick={() => change()}>{tr('Haberi geri al')}</button>}

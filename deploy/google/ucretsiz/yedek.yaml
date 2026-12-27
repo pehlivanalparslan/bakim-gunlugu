@@ -1,0 +1,37 @@
+# gunluk.sh doldurup kurar; Cloud Scheduler her gece çalıştırır. Şifre anahtarını bilmez: yedek de şifreli kayıtlardan oluşur.
+apiVersion: run.googleapis.com/v1
+kind: Job
+metadata:
+  name: gunluk-${AD}-yedek
+spec:
+  template:
+    metadata:
+      annotations:
+        run.googleapis.com/execution-environment: gen2
+    spec:
+      template:
+        spec:
+          serviceAccountName: gunluk-yedek@${PROJE}.iam.gserviceaccount.com
+          maxRetries: 2
+          timeoutSeconds: 900
+          containers:
+            - image: ${IMAJ}
+              args: [kopyala, bulut, "/yedek/${AD}/"]
+              env:
+                - {name: DATABASE_URL, value: "${DATABASE_URL}"}
+                - {name: DATABASE_USER, value: "${DATABASE_USER}"}
+                - name: DATABASE_PASSWORD
+                  valueFrom: {secretKeyRef: {name: "gunluk-${AD}-veritabani", key: latest}}
+              resources:
+                # Kopya önce geçici diske (belleğe) yazılır; ücretsiz veritabanı en çok 500 MB'dir.
+                limits: {cpu: "1", memory: 2Gi}
+              volumeMounts:
+                - {name: sertifika, mountPath: /sertifika}
+                - {name: yedek, mountPath: /yedek}
+          volumes:
+            - name: sertifika
+              secret: {secretName: gunluk-supabase-sertifika, items: [{key: latest, path: supabase.crt}]}
+            - name: yedek
+              csi:
+                driver: gcsfuse.run.googleapis.com
+                volumeAttributes: {bucketName: "${PROJE}-gunluk-yedek", mountOptions: "uid=10001,gid=10001"}

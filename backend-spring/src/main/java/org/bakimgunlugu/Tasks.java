@@ -120,11 +120,8 @@ class Tasks {
      */
     View act(Person person, UUID uuid, UUID request, ActionInput input) {
         var now = now();
-        Task done;
         // Günlüğün kilidi veritabanınınkinden önce alınır; Diary de aynı sırayı izler, yoksa iki istek birbirini bekler.
-        synchronized (diary) {
-            done = shared.change(SHARED, previous -> change(person, uuid, request, input, now));
-        }
+        var done = diary.locked(() -> shared.change(SHARED, previous -> change(person, uuid, request, input, now)));
         return view(done, person, members.withTasks().stream().map(p -> new Who(p.id(), p.name())).toList(), now);
     }
 
