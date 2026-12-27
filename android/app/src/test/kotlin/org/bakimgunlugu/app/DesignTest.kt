@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -17,9 +18,14 @@ import java.time.Instant
 import kotlin.math.sin
 import kotlinx.serialization.json.Json
 import org.bakimgunlugu.core.Design
+import org.bakimgunlugu.core.Food
+import org.bakimgunlugu.core.FoodPick
+import org.bakimgunlugu.core.FoodTable
 import org.bakimgunlugu.core.GlucoseLimits
 import org.bakimgunlugu.core.GlucoseReading
 import org.bakimgunlugu.core.LiveFact
+import org.bakimgunlugu.core.PhotoService
+import org.bakimgunlugu.core.Portion
 import org.bakimgunlugu.core.Report
 import org.bakimgunlugu.core.Target
 import org.bakimgunlugu.core.Trend
@@ -62,7 +68,7 @@ class DesignTest {
             compose.waitForIdle()
             val file = File("build/designs/$name-${design.key}.png").apply { parentFile!!.mkdirs() }
             file.outputStream().use { compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
-            texts(compose.onRoot().fetchSemanticsNode()).also { all -> if (name != "ayar") assertTrue("$design: $all", all.any { it.contains("kişisel hedef değildir") || it.contains("hedef") }) }
+            texts(compose.onRoot().fetchSemanticsNode()).also { all -> if (name !in listOf("ayar", "yemek")) assertTrue("$design: $all", all.any { it.contains("kişisel hedef değildir") || it.contains("hedef") }) }
                 .filter { text -> own.none { it in text } }.flatMap { it.split(": ") }.sorted()
         }
         assertEquals(seen[Design.UFUK], seen[Design.KADRAN])
@@ -124,6 +130,14 @@ class DesignTest {
             override fun report(days: Int) = report
         })
         compare("rapor") { ReportScreen(model) }
+    }
+
+    private val rice = Food("pirinc-pilavi", "Pirinç pilavı", 28.0, 0.15, listOf(Portion("kepçe", 100.0)), group = "Pilav ve makarna")
+    private fun meal(vararg picks: FoodPick) = MealEstimate(FoodTable(PhotoService.TEST, 0.15, 0.35, listOf(rice, rice.copy(id = "elma", name = "Elma", group = "Meyve"))), picks.toList())
+
+    @Test fun `yiyecek listesi`() {
+        val model = sampleModel(object : FakeDiary() { override fun day(day: String) = expected("2026-12-23") })
+        compare("yemek") { MealScreen(model, meal(FoodPick.of(rice)), Modifier) }
     }
 
     @Test fun `ayarda tasarım seçilir`() {
