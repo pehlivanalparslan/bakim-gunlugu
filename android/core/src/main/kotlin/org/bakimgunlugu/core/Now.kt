@@ -47,11 +47,11 @@ data class DoseEstimate(
 @Serializable
 data class DoseChanges(val changes: List<Change>) {
     @Serializable
-    data class Change(val id: String, val from: Double, val to: Double)
-
-    companion object {
-        fun of(rows: List<DoseEstimate.Row>) = DoseChanges(rows.mapNotNull { row -> row.offer?.let { Change(row.id, row.current ?: return@mapNotNull null, it) } })
-    }
+    data class Change(
+        val id: String, val from: Double, val to: Double,
+        /** Uygulamanın değil yapay zekanın önerdiği değer; sunucu sınırları yeniden denetler. */
+        val ai: Boolean? = null,
+    )
 }
 
 /** [ketones]: none, present veya unknown. */
@@ -66,6 +66,8 @@ data class NowAdvice(
     val activeDoses: List<ActiveDose> = emptyList(),
     /** Hesabın dayandığı ölçüm, doz, öğün ve ayarların özeti. */
     val basis: String? = null,
+    /** Yalnız sabit güvenlik adımları geçerlidir, yapay zekaya sorulmaz. */
+    val rulesOnly: Boolean = false,
 ) {
     /** Kayıtlar ve ölçüm aynıysa doğrudur; etkisi süren insülinin zamanla azalması değişiklik sayılmaz. */
     fun sameBasis(other: NowAdvice) =

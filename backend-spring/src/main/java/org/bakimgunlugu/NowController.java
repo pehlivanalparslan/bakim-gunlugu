@@ -93,7 +93,7 @@ class NowController {
         return next;
     }
 
-    private List<Reading> readings(int days, LocalDate today, List<Event> events) {
+    List<Reading> readings(int days, LocalDate today, List<Event> events) {
         var readings = new ArrayList<>(glucose.between(today.minusDays(days), today));
         for (var e : events) {
             if ("sensor".equals(e.type())) readings.add(new Reading(CareRules.instant(e.effectiveAt()), e.value(), e.source().name()));

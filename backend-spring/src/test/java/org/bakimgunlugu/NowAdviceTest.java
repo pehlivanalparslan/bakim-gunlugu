@@ -264,6 +264,31 @@ class NowAdviceTest {
         refused(withKetone(300, "0.1", false, 30, "present"), "Keton var");
     }
 
+    /** Şeker aralıkta olsa da yapılacak bir adım varken "gerekmiyor" yazılmaz. */
+    @Test
+    void neverSaysNothingToDoWhenAStepIsDue() {
+        var nothing = "bir şey yapmanız gerekmiyor";
+        assertTrue(ask(sensor(140, 0), null).action().contains(nothing));
+        assertTrue(withKetone(140, "0.1", false, 30, null).action().contains(nothing));
+        for (var value : List.of("0.6", "0.8", "1.5", "3")) {
+            for (var minutes : List.of(30, 130)) {
+                var action = withKetone(140, value, false, minutes, null).action();
+                assertFalse(action.contains(nothing), action);
+                assertTrue(action.contains("kandaki keton") && action.contains("Bakım bölümündeki adımları izleyin"), action);
+                assertEquals(action.strip(), action);
+            }
+        }
+        assertFalse(withKetone(140, "0.2", true, 30, null).action().contains(nothing));
+        var present = NowAdvice.of(NOW, sensor(140, 0), List.of(), SETTINGS, null, new Question(null, true, "present")).action();
+        assertTrue(present.startsWith("Keton var.") && !present.contains(nothing), present);
+        var recovered = ask(sensor(90, 0), null, other("fingerstick", 14, 65)).action();
+        assertTrue(recovered.contains("15 dakika sonra yeniden ölçün") && !recovered.contains(nothing), recovered);
+        var symptoms = NowAdvice.of(NOW, sensor(140, 0), List.of(), SETTINGS, null, new Question(null, true, null), List.of(), List.of(NOW.minus(Duration.ofMinutes(5)))).action();
+        assertTrue(symptoms.contains("parmak ucundan ölçün") && !symptoms.contains(nothing), symptoms);
+        var falling = ask(sensor(150, -2.5), null).action();
+        assertTrue(falling.startsWith("Şeker hızlı düşüyor.") && !falling.contains(nothing), falling);
+    }
+
     @Test
     void showsStepsAndExpiry() {
         var dose = ask(sensor(200, 0), 60, bolus(0, 1)).dose();
