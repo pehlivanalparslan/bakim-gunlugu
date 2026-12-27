@@ -43,7 +43,7 @@ class Ai {
     private final JsonMapper json;
     private final Clock clock;
     private final int dailyLimit;
-    /** Aynı veri yeniden sorulunca servise ikinci kez para ödenmez. Yalnız bellektedir. */
+    /** Ekran aynı veriyle yeniden açılınca servise ikinci kez para ödenmez. Yalnız bellektedir. */
     private final Map<String, Kept> kept = new ConcurrentHashMap<>();
     private LocalDate day;
     private int asked;
@@ -77,8 +77,8 @@ class Ai {
         return assistant.kind() != Assistant.Kind.none && settings.ai().map(AiAnswer.Saved::on).orElse(false);
     }
 
-    /** hours: son 14 günün saatlik özeti; geçmişi görme izni olmayan kişi için boştur. */
-    AiAnswer now(NowAdvice advice, List<Glucose.Reading> readings, List<Event> events, DoseSettings dose, List<Report.Hour> hours) {
+    /** hours: son 14 günün saatlik özeti; geçmişi görme izni olmayan kişi için boştur. again: kişi aynı veri için yeni yorum istedi. */
+    AiAnswer now(NowAdvice advice, List<Glucose.Reading> readings, List<Event> events, DoseSettings dose, List<Report.Hour> hours, boolean again) {
         if (!on()) return off(advice.basis());
         if (advice.rulesOnly()) return AiAnswer.rules(tr("Bu durumda yapay zekaya sorulmaz; yalnız uygulamanın sabit güvenlik kuralları geçerlidir."), advice.basis());
         var now = CareRules.instant(advice.now());
@@ -90,7 +90,7 @@ class Ai {
                 events.stream().filter(e -> "meal".equals(e.type()) && within(e, now, MEALS)).map(e -> new Assistant.Meal(minutes(e.effectiveAt(), now), e.consumedCarbsG())).toList(),
                 hours.stream().filter(h -> Math.floorMod(h.hour() - hour, 24) < NEXT_HOURS).map(Ai::usual).toList());
         // Dakikalar her an değişir; aynı ölçüm ve kayıtlar için yorum yeniden istenmez.
-        return ask("now", advice.basis() + advice.level() + hours.isEmpty(), advice.basis(), () -> {
+        return ask("now", advice.basis() + advice.level() + hours.isEmpty(), advice.basis(), again, () -> {
             var note = assistant.now(data);
             var known = AiRules.known(json.writeValueAsString(data));
             if (note == null || !AiRules.allowed(note.summary(), known)) return null;
@@ -98,7 +98,7 @@ class Ai {
         });
     }
 
-    AiAnswer estimate(DoseEstimate estimate, List<Report.Hour> hours) {
+    AiAnswer estimate(DoseEstimate estimate, List<Report.Hour> hours, boolean again) {
         if (!on()) return off(null);
         if (estimate.blocked() != null || estimate.rows().stream().allMatch(r -> r.records().isEmpty())) {
             return AiAnswer.rules(tr("Yorumlanacak kadar uygun kayıt yok; yapay zekaya sorulmadı."), null);
@@ -112,7 +112,7 @@ class Ai {
                 }).toList())).toList(), estimate.skipped().stream().map(s -> new Assistant.Unused(s.text(), s.count())).toList(), hours.stream().map(Ai::usual).toList());
         var sent = json.writeValueAsString(data);
         // Saatlik özet her ölçümle biraz kayar; yorumu yenilemeye değmez.
-        return ask("estimate", json.writeValueAsString(new Assistant.EstimateData(data.days(), data.ratios(), data.unused(), List.of())), null, () -> {
+        return ask("estimate", json.writeValueAsString(new Assistant.EstimateData(data.days(), data.ratios(), data.unused(), List.of())), null, again, () -> {
             var note = assistant.estimate(data);
             var known = AiRules.known(sent);
             if (note == null || !AiRules.allowed(note.summary(), known)) return null;
@@ -120,11 +120,11 @@ class Ai {
         });
     }
 
-    private AiAnswer ask(String kind, String data, String basis, Work work) {
+    private AiAnswer ask(String kind, String data, String basis, boolean again, Work work) {
         var key = Texts.language() + data;
         var now = clock.instant();
         var last = kept.get(kind);
-        if (last != null && last.key().equals(key) && last.at().plus(KEEP).isAfter(now)) return last.answer();
+        if (!again && last != null && last.key().equals(key) && last.at().plus(KEEP).isAfter(now)) return last.answer();
         if (!count(now)) return AiAnswer.rules(tr("Bugünkü yapay zeka sınırı ({0} yorum) doldu. Ekrandaki sonuç uygulamanın kendi hesabıdır.", dailyLimit), basis);
         try {
             var answer = work.run();

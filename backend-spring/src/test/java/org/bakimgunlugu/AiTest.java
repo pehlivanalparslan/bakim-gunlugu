@@ -176,6 +176,8 @@ class AiTest {
 
             ask(owner, "now/ai");
             assertEquals(1, sent.size(), "Aynı kayıtlar için ikinci kez para ödenmez");
+            assertEquals("ai", ask(owner, "now/ai?again=true").get("by").asString());
+            assertEquals(2, sent.size(), "Kişi isterse yenisi istenir");
         }
     }
 
@@ -243,6 +245,7 @@ class AiTest {
             status = 500;
             rules(ask(owner, "now/ai"), "ulaşılamadı");
             rules(ask(owner, "now/ai"), "doldu");
+            rules(ask(owner, "now/ai?again=true"), "doldu");
             assertEquals(1, sent.size());
         }
     }

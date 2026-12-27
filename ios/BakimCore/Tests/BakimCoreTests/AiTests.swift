@@ -6,6 +6,7 @@ private actor Service {
     var on: Bool
     var fails = false
     var asked = 0
+    var repeated = 0
     var basis: String? = "a"
     var applied: [DoseChanges] = []
     let service: String, mayChange: Bool
@@ -16,8 +17,9 @@ private actor Service {
         if let on { self.on = on }
         return AiView(service: service, on: self.on, mayChange: mayChange, consent: ["Bilgi"])
     }
-    func answer(_ proposals: [AiAnswer.Proposal] = []) throws -> AiAnswer {
+    func answer(again: Bool, _ proposals: [AiAnswer.Proposal] = []) throws -> AiAnswer {
         asked += 1
+        if again { repeated += 1 }
         if fails { throw DiaryError("x") }
         return AiAnswer(by: "ai", test: false, note: nil, summary: "Şeker durağan.", points: [], proposals: proposals, retry: false, basis: proposals.isEmpty ? basis : nil)
     }
@@ -34,8 +36,8 @@ private struct AiDiary: Diary {
     func setSeparate(id: String, otherId: String, separate: Bool) async throws {}
     func ai() async throws -> AiView { await service.view() }
     func saveAi(on: Bool) async throws -> AiView { await service.view(on) }
-    func askAiNow() async throws -> AiAnswer { try await service.answer() }
-    func askAiEstimate() async throws -> AiAnswer { try await service.answer([.init(id: "carbs-06:00", from: 12, to: 11.5, reason: "Kayıtlar dağınık.")]) }
+    func askAiNow(again: Bool) async throws -> AiAnswer { try await service.answer(again: again) }
+    func askAiEstimate(again: Bool) async throws -> AiAnswer { try await service.answer(again: again, [.init(id: "carbs-06:00", from: 12, to: 11.5, reason: "Kayıtlar dağınık.")]) }
     func applyEstimate(_ changes: DoseChanges) async throws -> DoseSettings {
         await service.apply(changes)
         return DoseSettings(periods: [], targetMgDl: 100, actionHours: 5, stepUnits: 0.5, maxUnits: 10, automatic: false)
@@ -57,7 +59,7 @@ private struct NoLogin: DiaryStore {
     private func day(_ service: Service) -> DayModel {
         DayModel(store: NoLogin(), sample: AiDiary(service: service), makeDiary: { _ in AiDiary(service: service) })
     }
-    private func model(_ service: Service) -> AiModel { AiModel(day: day(service)) { try await $0.askAiNow() } }
+    private func model(_ service: Service) -> AiModel { AiModel(day: day(service)) { try await $0.askAiNow(again: $1) } }
 
     @Test func onaydanOnceSorulmazKapatilincaKalkar() async {
         let service = Service(on: false), model = model(service)
@@ -67,7 +69,7 @@ private struct NoLogin: DiaryStore {
         #expect(await service.asked == 0)
         await model.turn(on: true)
         await model.task?.value
-        #expect(model.answer?.summary == "Şeker durağan." && !model.busy && !model.mayAskAgain)
+        #expect(model.answer?.summary == "Şeker durağan." && !model.busy && model.mayAskAgain)
         await model.turn(on: false)
         #expect(model.answer == nil && !model.stale)
         #expect(await service.asked == 1)
@@ -104,9 +106,11 @@ private struct NoLogin: DiaryStore {
         #expect(model.answer == nil && model.stale && model.mayAskAgain)
         #expect(await service.asked == 1)
         await service.set(basis: "b")
-        model.ask()
+        model.ask(again: true)
         await model.task?.value
-        #expect(model.answer != nil)
+        // Yorum dururken de yeniden istenebilir.
+        #expect(model.answer != nil && model.mayAskAgain)
+        #expect(await service.repeated == 1)
     }
 
     /// Keton kaydedilince önceki yorum kalkar; sorulmayacağı için düğme çıkmaz.
@@ -131,10 +135,16 @@ private struct NoLogin: DiaryStore {
         #expect(model.proposal(row)?.to == 11.5 && model.selected.isEmpty)
         model.toggle(row.id)
         model.toggle(row.id, .ai)
+        #expect(model.selected.count == 1)
+        // Yeniden sorulunca yapay zekanın değeri yeniden seçilmelidir.
+        model.ai.ask(again: true)
+        await model.ai.task?.value
+        #expect(model.proposal(row) != nil && model.selected.isEmpty)
+        model.toggle(row.id, .ai)
         await model.apply()
         #expect(await service.applied == [DoseChanges(changes: [.init(id: "carbs-06:00", from: 12, to: 11.5, ai: true)])])
         // Değerler yenilendi: eski yorum kalkar, kendiliğinden yeniden sorulmaz.
         #expect(model.ai.answer == nil && model.ai.stale && model.selected.isEmpty)
-        #expect(await service.asked == 1)
+        #expect(await service.asked == 2)
     }
 }

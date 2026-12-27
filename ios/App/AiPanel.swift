@@ -13,7 +13,7 @@ struct AiPanel: View {
                 Text(tr("Yapay zeka yorumu")).sectionTitle()
                 if view.on { comment }
                 if let error = model.error { Notice { WarningText(error) } }
-                if model.mayAskAgain { Button(tr("Yeniden yorumla")) { model.ask() }.buttonStyle(SecondaryButtonStyle()) }
+                if model.mayAskAgain { Button(tr("Yeniden yorumla")) { model.ask(again: true) }.buttonStyle(SecondaryButtonStyle()) }
                 if view.mayChange {
                     DisclosureGroup(view.on ? tr("Ne gönderiliyor, nasıl kapatılır?") : tr("Yapay zeka yorumu ekle (isteğe bağlı)"), isExpanded: $open) {
                         VStack(alignment: .leading, spacing: 10) {
