@@ -42,14 +42,18 @@ class MembersController {
     private final AccessLog log;
     private final Diary diary;
     private final Glucose glucose;
+    private final CurrentDiary current;
+    private final People people;
     private final Mode mode;
     private final Clock clock;
 
-    MembersController(Members members, AccessLog log, Diary diary, Glucose glucose, Mode mode, Clock clock) {
+    MembersController(Members members, AccessLog log, Diary diary, Glucose glucose, CurrentDiary current, People people, Mode mode, Clock clock) {
         this.members = members;
         this.log = log;
         this.diary = diary;
         this.glucose = glucose;
+        this.current = current;
+        this.people = people;
         this.mode = mode;
         this.clock = clock;
     }
@@ -72,7 +76,9 @@ class MembersController {
     @PostMapping("/{id}/invite")
     Members.Invite invite(Person person, @PathVariable("id") UUID id) {
         requirePersonal();
-        return members.invite(person, id);
+        var invite = members.invite(person, id);
+        if (current.many()) people.rememberInvite(current.id(), invite);
+        return invite;
     }
 
     @DeleteMapping("/{id}")

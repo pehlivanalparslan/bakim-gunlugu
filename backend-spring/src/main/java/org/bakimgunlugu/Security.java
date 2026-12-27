@@ -26,7 +26,7 @@ import org.springframework.security.web.csrf.CsrfFilter;
 class Security {
     /** Örnek kip telefon uygulamaları için eskisi gibi açıktır; yalnız sentetik veri içerir. */
     @Bean
-    static SecurityFilterChain access(HttpSecurity http, Mode mode, Members members, AccessRules rules) throws Exception {
+    static SecurityFilterChain access(HttpSecurity http, Mode mode, CurrentDiary current, Members members, People people, Diaries diaries, AccessRules rules) throws Exception {
         http.formLogin(AbstractHttpConfigurer::disable).httpBasic(AbstractHttpConfigurer::disable).logout(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
@@ -41,11 +41,18 @@ class Security {
                         }));
         // Sağlık denetimini kümenin kendisi, HTTPS olmadan yapar.
         http.authorizeHttpRequests(a -> a.requestMatchers(HttpMethod.GET, HttpsOnly.PROBES).permitAll());
-        http.addFilterBefore(new PersonFilter(mode, members), AuthorizationFilter.class);
+        http.addFilterBefore(current.many() ? new DiaryFilter(people, diaries, members) : new PersonFilter(mode, members), AuthorizationFilter.class);
         // Yük dengeleyici HTTP'yi de kabul edecek biçimde kurulduysa şifre ve kayıtlar açık gitmesin.
         if (mode.behindProxy()) http.addFilterBefore(new HttpsOnly(), CsrfFilter.class);
         if (!mode.personal()) {
             return http.csrf(AbstractHttpConfigurer::disable).authorizeHttpRequests(a -> a.anyRequest().permitAll()).build();
+        }
+        if (current.many()) {
+            http.authorizeHttpRequests(a -> a
+                    .requestMatchers(HttpMethod.POST, "/api/v1/people/**", "/api/v1/people").permitAll()
+                    .requestMatchers("/api/v1/account/**").access((user, context) -> new AuthorizationDecision(context.getRequest().getAttribute(DiaryFilter.ACCOUNT) != null))
+                    // Ekranın anahtarı henüz hangi günlüğe ait olduğunu söylemiyor.
+                    .requestMatchers("/api/v1/screen", "/api/v1/screens/**").denyAll());
         }
         // Zamanlayıcının çerezi yoktur; isteği yalnız kodla tanınır.
         return http.csrf(c -> c.spa().ignoringRequestMatchers(PushTick.PATH))
