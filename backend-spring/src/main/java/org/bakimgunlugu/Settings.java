@@ -15,6 +15,7 @@ class Settings {
     private static final String DOSE = "dose";
     private static final String DOSE_PREVIOUS = "dose-previous";
     private static final String OWNER_NAME = "owner-name";
+    private static final String AI = "ai";
     private static final String CONSENT = "consent";
     private static final String SEPARATE_DOSES = "separate-doses";
 
@@ -67,6 +68,15 @@ class Settings {
 
     void saveSeparateDoses(List<SeparateDoses> confirmed) {
         save(SEPARATE_DOSES, confirmed);
+    }
+
+    /** Hiç seçilmediyse boştur; yapay zeka desteği kapalı sayılır. */
+    Optional<AiAnswer.Saved> ai() {
+        return read(AI, AiAnswer.Saved.class);
+    }
+
+    void saveAi(AiAnswer.Saved choice) {
+        save(AI, choice);
     }
 
     /** Günlük sahibinin ötekilere görünen adı. */

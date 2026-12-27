@@ -201,6 +201,11 @@ internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
         complete = false
     }
 
+    val ai = rememberAiComment(model) { it.askAiNow() }
+    LaunchedEffect(advice?.level, advice?.basis, advice?.rulesOnly) {
+        ai.update(advice?.let { it.level to it.rulesOnly }, advice?.basis, advice?.rulesOnly == true)
+    }
+
     if (editing) {
         SettingsForm(settings, draft, model, modifier, onClose = { editing = false; draft = null }) {
             settings = it
@@ -244,6 +249,7 @@ internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
         // Sonuç, düğmeye basınca görünsün diye en üsttedir.
         if (calculated) Result(current)
         State(current)
+        AiPanel(ai, quiet = current.low)
         if (current.low) {
             RecheckCard()
             return@FormPage

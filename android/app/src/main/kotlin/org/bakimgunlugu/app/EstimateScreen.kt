@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import org.bakimgunlugu.core.AiAnswer
 import org.bakimgunlugu.core.Diary
 import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DoseChanges
@@ -30,12 +31,15 @@ import org.bakimgunlugu.core.formatDateTime
 import org.bakimgunlugu.core.formatNumber
 import org.bakimgunlugu.core.tr
 
+/** Seçilen değeri kimin önerdiği. */
+private enum class Source { APP, AI }
+
 /** K/İ ve İDF'nin kayıtlardan tahmini. Kişi seçip uygulamadıkça hiçbir ayar değişmez. */
 @Composable
 internal fun EstimateScreen(model: DayViewModel, modifier: Modifier, onClose: () -> Unit, onChanged: (DoseSettings) -> Unit, onDraft: (List<DoseEstimate.Draft>) -> Unit) {
     val scope = rememberCoroutineScope()
     var estimate by remember { mutableStateOf<DoseEstimate?>(null) }
-    var chosen by remember { mutableStateOf(emptySet<String>()) }
+    var chosen by remember { mutableStateOf(emptyMap<String, Source>()) }
     var error by remember { mutableStateOf<String?>(null) }
     var done by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(true) }
@@ -49,7 +53,7 @@ internal fun EstimateScreen(model: DayViewModel, modifier: Modifier, onClose: ()
             // Uygulama hatası varsa o görünür kalır.
             error = error ?: e.message
         }
-        chosen = emptySet()
+        chosen = emptyMap()
         busy = false
     }
     fun change(message: String, work: (Diary) -> DoseSettings) {
@@ -74,7 +78,17 @@ internal fun EstimateScreen(model: DayViewModel, modifier: Modifier, onClose: ()
     val shown = estimate
     val editable = model.may("settings")
     val offers = shown?.rows.orEmpty().filter { it.offer != null }
-    val selected = offers.filter { it.id in chosen }
+    val ai = rememberAiComment(model) { it.askAiEstimate() }
+    LaunchedEffect(shown) { ai.update(shown, null) }
+    fun proposal(row: DoseEstimate.Row) = ai.answer?.proposals?.firstOrNull { it.id == row.id && it.from == row.current && row.offer != null }
+    val selected = offers.mapNotNull { row ->
+        val current = row.current ?: return@mapNotNull null
+        when (chosen[row.id]) {
+            Source.APP -> DoseChanges.Change(row.id, current, row.offer!!)
+            Source.AI -> proposal(row)?.let { DoseChanges.Change(row.id, it.from, it.to, true) }
+            null -> null
+        }
+    }
     FormPage(modifier, tr("Kayıtlardan K/İ ve İDF"), !busy, onClose, actions = {
         Problem(error)
         when {
@@ -83,7 +97,7 @@ internal fun EstimateScreen(model: DayViewModel, modifier: Modifier, onClose: ()
                 scope.launch { load() }
             }
             editable && offers.isNotEmpty() -> MainButton(if (selected.isEmpty()) tr("Uygulamak istediklerinizi seçin") else tr("Seçilenleri uygula ({0})", selected.size), !busy && selected.isNotEmpty()) {
-                change(tr("Seçtiğiniz değerler doz ayarlarınıza yazıldı.")) { it.applyEstimate(DoseChanges.of(selected)) }
+                change(tr("Seçtiğiniz değerler doz ayarlarınıza yazıldı.")) { it.applyEstimate(DoseChanges(selected)) }
             }
             editable && shown.draft != null -> MainButton(tr("Bu değerlerle doz ayarlarımı doldur"), !busy) { onDraft(shown.draft!!) }
         }
@@ -99,7 +113,7 @@ internal fun EstimateScreen(model: DayViewModel, modifier: Modifier, onClose: ()
             // Hiç uygun kaydı olmayan saatler ayrı kart yerine tek listede durur.
             val (empty, rows) = shown.rows.partition { it.empty }
             rows.forEach { row ->
-                EstimateRow(row, row.id in chosen, editable, !busy) { chosen = if (row.id in chosen) chosen - row.id else chosen + row.id }
+                EstimateRow(row, proposal(row), chosen[row.id], editable, !busy) { chosen = if (chosen[row.id] == it) chosen - row.id else chosen + (row.id to it) }
             }
             if (empty.isNotEmpty()) Panel {
                 Column(verticalArrangement = gap) {
@@ -107,6 +121,7 @@ internal fun EstimateScreen(model: DayViewModel, modifier: Modifier, onClose: ()
                     empty.forEach { Text("${it.title}: ${it.text}") }
                 }
             }
+            AiPanel(ai)
             if (offers.isNotEmpty() && !editable) Small(tr("Bu ayarları değiştirme izniniz yok."))
             if (shown.skipped.isNotEmpty()) Panel {
                 Expandable(tr("Kullanılmayan kayıtlar ({0})", shown.skipped.sumOf { it.count })) { shown.skipped.forEach { Text("• ${it.text}: ${it.count}") } }
@@ -126,7 +141,9 @@ internal fun EstimateScreen(model: DayViewModel, modifier: Modifier, onClose: ()
 }
 
 @Composable
-private fun EstimateRow(row: DoseEstimate.Row, selected: Boolean, editable: Boolean, enabled: Boolean, onToggle: () -> Unit) = Panel {
+private fun EstimateRow(
+    row: DoseEstimate.Row, proposal: AiAnswer.Proposal?, selected: Source?, editable: Boolean, enabled: Boolean, onToggle: (Source) -> Unit,
+) = Panel {
     fun amount(value: Double) = "${formatNumber(value)} ${row.unit}"
     Column(verticalArrangement = gap) {
         Heading(row.title, style = Type.section)
@@ -136,12 +153,14 @@ private fun EstimateRow(row: DoseEstimate.Row, selected: Boolean, editable: Bool
         val offer = row.offer
         val current = row.current
         if (offer != null && current != null) {
-            if (editable) Row(
-                Modifier.fillMaxWidth().toggleable(selected, enabled, Role.Checkbox) { onToggle() }.heightIn(min = 48.dp), gap, Alignment.CenterVertically,
-            ) {
-                Checkbox(selected, onCheckedChange = null)
-                Text(tr("{0} yerine {1} kullan", formatNumber(current), amount(offer)), style = Type.label)
-            } else Text(tr("Önerilen: {0}", amount(offer)), style = Type.label)
+            if (editable) Choose(tr("{0} yerine {1} kullan", formatNumber(current), amount(offer)), selected == Source.APP, enabled) { onToggle(Source.APP) }
+            else Text(tr("Önerilen: {0}", amount(offer)), style = Type.label)
+            if (proposal != null) {
+                Text((if (proposal.to == offer) tr("Yapay zeka da bu değeri öneriyor:") else tr("Yapay zekanın önerisi {0}:", amount(proposal.to))) + " " + proposal.reason)
+                if (proposal.to != offer && editable) {
+                    Choose(tr("{0} yerine {1} kullan (yapay zeka)", formatNumber(current), amount(proposal.to)), selected == Source.AI, enabled) { onToggle(Source.AI) }
+                }
+            }
         }
         if (row.records.isNotEmpty()) Expandable(tr("Dayandığı kayıtlar ({0})", row.records.size)) {
             row.records.forEach { r ->
@@ -150,6 +169,14 @@ private fun EstimateRow(row: DoseEstimate.Row, selected: Boolean, editable: Bool
             }
         }
     }
+}
+
+@Composable
+private fun Choose(label: String, selected: Boolean, enabled: Boolean, onToggle: () -> Unit) = Row(
+    Modifier.fillMaxWidth().toggleable(selected, enabled, Role.Checkbox) { onToggle() }.heightIn(min = 48.dp), gap, Alignment.CenterVertically,
+) {
+    Checkbox(selected, onCheckedChange = null)
+    Text(label, style = Type.label)
 }
 
 @Composable
