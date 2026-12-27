@@ -27,7 +27,7 @@ class Account {
     private final SignInGuard guard;
     private final String setupCode;
 
-    Account(JdbcClient db, SignInGuard guard, Mode mode, @Value("${diary.setup-code}") String givenCode, @Value("${diary.reset-password}") boolean reset) {
+    Account(JdbcClient db, SignInGuard guard, Mode mode, CurrentDiary current, @Value("${diary.setup-code}") String givenCode, @Value("${diary.reset-password}") boolean reset) {
         this.db = db;
         this.guard = guard;
         if (!mode.personal()) {
@@ -35,15 +35,17 @@ class Account {
             return;
         }
         if (reset) {
-            db.sql("DELETE FROM account").update();
-            db.sql("DELETE FROM spring_session").update();
+            current.run(CurrentDiary.MAIN, () -> {
+                db.sql("DELETE FROM account").update();
+                db.sql("DELETE FROM spring_session").update();
+            });
         }
         // Kopyalar aynı kodu bilmeli ve kod merkezi günlüğe yazılmamalı.
         if (mode.behindProxy() && givenCode.strip().length() < MIN_SETUP_CODE) {
             throw new IllegalStateException("diary.setup-code en az " + MIN_SETUP_CODE + " karakter olmalı");
         }
         setupCode = givenCode.isBlank() ? SignInGuard.newCode(SETUP_CODE) : givenCode.strip().toUpperCase(Locale.ROOT);
-        if (givenCode.isBlank() && !exists()) {
+        if (givenCode.isBlank() && !current.in(CurrentDiary.MAIN, this::exists)) {
             LoggerFactory.getLogger(Account.class).warn("Henüz şifre yok. Kurulum kodu: {}", setupCode);
         }
     }
