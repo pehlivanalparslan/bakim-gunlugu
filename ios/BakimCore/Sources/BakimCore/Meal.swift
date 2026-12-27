@@ -10,16 +10,30 @@ public enum FoodUnit: String, Codable, Sendable { case g, ml }
 
 public struct Food: Decodable, Equatable, Sendable {
     public let id: String
+    /// Listedeki başlığı; kişinin kendi besininde yoktur.
+    public var group: String?
     public let name: String
     public let carbsPer100g: Double
     public let margin: Double
     public let portions: [Portion]
     private var measure: FoodUnit?
     private var own: Bool?
+    private var staple: Bool?
 
     public var unit: FoodUnit { measure ?? .g }
     /// Kişinin etiketten kaydettiği besin; listeden silinebilir.
     public var isOwn: Bool { own ?? false }
+
+    var isStaple: Bool { staple ?? false }
+    /// Porsiyonunda sayılacak karbonhidrat yoksa toplamı değiştirmez.
+    var hasCarbs: Bool { (portions.first?.grams ?? 100) * carbsPer100g / 100 >= 0.5 }
+
+    /// Listede adın altında yazar: "1 dilim (25 g): 13 g karbonhidrat"; porsiyonu yoksa 100 gramdaki.
+    public var hint: String {
+        guard let portion = portions.first else { return tr("100 {0}: {1} g", unit.rawValue, formatNumber(carbsPer100g)) }
+        let carbs = Int((portion.grams * carbsPer100g / 100).rounded())
+        return tr("1 {0}: {1} g karbonhidrat", AmountUnit.portion(portion).label(unit), carbs)
+    }
 }
 
 extension Food {
@@ -56,13 +70,34 @@ public struct FoodTable: Decodable, Sendable {
         foods = [food] + foods.filter { !$0.isOwn || key($0) != key(food) }
     }
 
-    /// Türkçe harf yazılmasa da bulur; adı aramayla başlayan önce gelir.
+    /// Yazılan sözcüklerin hepsi adda geçmelidir; Türkçe harf yazılmasa da bulur, "ekmek" yazınca "ekmeği" de çıkar.
+    /// Sıra: adı aranan sözcükle başlayan, adı aramayla başlayan, bir sözcüğü aramayla başlayan, ötekiler.
     public func search(_ text: String) -> [Food] {
-        let wanted = plain(text.trimmingCharacters(in: .whitespacesAndNewlines))
-        if wanted.isEmpty { return [] }
-        let found = foods.filter { plain($0.name).contains(wanted) }
-        let first = found.filter { plain($0.name).hasPrefix(wanted) }
-        return Array((first + found.filter { !plain($0.name).hasPrefix(wanted) }).prefix(8))
+        let words = plain(text).split(whereSeparator: \.isWhitespace).map(String.init), wanted = words.joined(separator: " ")
+        if words.isEmpty { return [] }
+        let ranked: [(rank: Int, food: Food)] = foods.compactMap { food in
+            let name = plain(food.name)
+            guard words.allSatisfy({ name.contains($0) || $0.count > 2 && $0.hasSuffix("k") && name.contains($0.dropLast() + "g") }) else { return nil }
+            if name.hasPrefix(wanted) { return (name.dropFirst(wanted.count).first?.isLetter == true ? 1 : 0, food) }
+            return (" \(name)".contains(" \(wanted)") ? 2 : 3, food)
+        }
+        return (0...3).flatMap { rank in ranked.filter { $0.rank == rank }.map(\.food) }
+    }
+
+    /// Besin tablosunun başlıkları, tablodaki sırayla.
+    public var groups: [String] {
+        foods.compactMap(\.group).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+    }
+
+    /// Öne çıkarılan temel yiyecekler; sık yenenlerde olan yinelenmez.
+    public func staples(besides eaten: [Food]) -> [Food] { foods.filter { $0.isStaple && !eaten.contains($0) } }
+
+    /// Sık yenen öğünlerin adında geçen, karbonhidratlı yiyecekler; tahmin formu öğün adına yiyecekleri virgülle yazar.
+    public func eaten(in meals: [FrequentMeal]) -> [Food] {
+        meals.reduce(into: []) { found, meal in
+            let names = ", \(plain(meal.name)), "
+            found += foods.filter { food in food.hasCarbs && names.contains(", \(plain(food.name)), ") && !found.contains(food) }
+        }
     }
 }
 
@@ -123,7 +158,8 @@ public struct CarbEstimate: Equatable, Sendable {
 }
 
 /// Tahmine katılan yiyecek.
-public struct FoodPick: Equatable, Sendable {
+public struct FoodPick: Equatable, Sendable, Identifiable {
+    public let id = UUID()
     public let name: String
     public let carbsPer100g: Double
     public let margin: Double
@@ -176,6 +212,33 @@ public struct FoodPick: Equatable, Sendable {
         return CarbEstimate(carbs: carbs, low: carbs * (1 - spread), high: carbs * (1 + spread))
     }
 
+    /// "2 dilim (50 g)" veya "150 g"
+    public var summary: String {
+        guard let number = parseNumber(amount) else { return tr("Miktar yazılmadı") }
+        guard case .portion(let portion) = unit else { return "\(formatNumber(number)) \(measure.rawValue)" }
+        return "\(formatNumber(number)) \(portion.label) (\(formatNumber(number * portion.grams)) \(measure.rawValue))"
+    }
+
+    /// Porsiyonu yarım, gramı onar değiştirir; sıfıra inmez.
+    public func stepped(up: Bool) -> FoodPick? {
+        let step: Double
+        if case .portion = unit { step = 0.5 } else { step = 10 }
+        let next = (parseNumber(amount) ?? 0) + (up ? step : -step)
+        guard next > 0 else { return nil }
+        var pick = self
+        pick.amount = formatNumber(next)
+        return pick
+    }
+
+    /// Aynı yiyecek aynı porsiyonla yeniden eklenirse satır çoğalmaz, miktar artar. Uydurma sonuç gerçeğe karışmaz.
+    func joined(_ other: FoodPick) -> FoodPick? {
+        guard case .portion = unit, unit == other.unit, name == other.name, carbsPer100g == other.carbsPer100g, test == other.test,
+              let mine = parseNumber(amount), let more = parseNumber(other.amount) else { return nil }
+        var pick = self
+        pick.amount = formatNumber(mine + more)
+        return pick
+    }
+
     /// Gramdan grama geçince yazılan sayı kalır, porsiyona geçince 1 olur.
     public mutating func change(to next: AmountUnit) {
         if case .portion = next { amount = "1" } else if case .portion = unit { amount = "" }
@@ -194,4 +257,17 @@ public struct MealEstimate: Sendable {
 
     public var total: CarbEstimate? { CarbEstimate(picks, table) }
     public var test: Bool { picks.contains(where: \.test) }
+
+    /// Yiyeceği öğüne ekler; öğünde olan bir satırsa onu değiştirir.
+    func putting(_ pick: FoodPick) -> [FoodPick] {
+        var next = picks
+        if let index = next.firstIndex(where: { $0.id == pick.id }) {
+            next[index] = pick
+        } else if let (index, sum) = next.indices.lazy.compactMap({ i in next[i].joined(pick).map { (i, $0) } }).first {
+            next[index] = sum
+        } else {
+            next.append(pick)
+        }
+        return next
+    }
 }

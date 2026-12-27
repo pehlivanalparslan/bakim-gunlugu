@@ -16,6 +16,7 @@ internal object Icons {
     val care = icon("M9 4h6v5h5v6h-5v5H9v-5H4V9h5z")
     val phone = icon("M6 3.5h3l1.5 4-2 1.5a11 11 0 0 0 6.5 6.5l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4 5.7a2 2 0 0 1 2-2.2z")
     val plus = icon("M12 5v14M5 12h14", 2.2f)
+    val minus = icon("M5 12h14", 2.2f)
     val back = icon("M15 5l-7 7 7 7")
     val forward = icon("M9 5l7 7-7 7")
     val refresh = icon("M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6")

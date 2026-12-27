@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Food, FoodTable, PhotoItem } from '../src/api';
 import { EntryForm } from '../src/EntryForm';
-import { fromList, fromPhoto, search, total } from '../src/meal';
+import { eaten, fromList, fromPhoto, groups, hint, put, search, stepped, total } from '../src/meal';
 
 const foods: Food[] = JSON.parse(readFileSync(resolve(__dirname, '../../contract/foods.json'), 'utf8'));
 const table = (photo: FoodTable['photo']): FoodTable => ({ photo, weighedMargin: 0.15, photoMargin: 0.35, foods });
@@ -25,12 +25,12 @@ function open(photo: FoodTable['photo'], answer: () => Response = () => new Resp
   const sent: { url: string; body: unknown }[] = [];
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (url.endsWith('/foods')) return new Response(JSON.stringify(table(photo)));
-    if (url.endsWith('/frequent-meals')) return new Response('[]');
+    if (url.endsWith('/frequent-meals')) return new Response(JSON.stringify([{ name: 'Yoğurt, Muz', carbsG: 34, times: 3 }]));
     sent.push({ url, body: init?.body });
     return url.endsWith('/meal-photo') ? answer() : new Response(null, { status: 204 });
   });
   render(<EntryForm personal={false} day="2026-12-23" today="2026-12-23" now="2026-12-23T14:00:00+03:00" onClose={() => {}} onSaved={() => {}} onDeleted={() => {}} />);
-  fireEvent.click(screen.getByRole('button', { name: /Karbonhidratı tahmin et/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Yiyecek seç, karbonhidratı hesapla/ }));
   return sent;
 }
 const upload = async () => fireEvent.change(await screen.findByLabelText(/Fotoğraf çek/), { target: { files: [new File(['x'], 'a.jpg')] } });
@@ -52,6 +52,44 @@ test('arama Türkçe harf yazılmadan da bulur', () => {
   expect(search(foods, 'corba').length).toBeGreaterThan(3);
   expect(search(foods, 'elma')[0].id).toBe('elma');
   expect(search(foods, ' ')).toEqual([]);
+  expect(search(foods, 'ıspanak')[0].id).toBe('ispanak');
+  expect(search(foods, 'corba mercimek')[0].id).toBe('mercimek-corbasi');
+  expect(search(foods, 'ekmek').map((f) => f.id)).toContain('cavdar-ekmek');
+});
+
+test('liste başlıklara ayrılır, sık yenen öğünlerin yiyecekleri öne çıkar', () => {
+  expect(groups(foods)[0]).toBe('Ekmek ve hamur işi');
+  expect(foods.every((f) => f.group)).toBe(true);
+  expect(hint(food('ekmek'))).toBe('1 dilim (25 g): 13 g karbonhidrat');
+  // Adında virgül olan yiyecek de tanınır, başka yiyeceğin adının parçası sayılmaz.
+  expect(eaten(foods, [{ name: 'Makarna, sade, Yoğurt', times: 2 }, { name: 'yoğurt, Elma, Tavuk', times: 2 }]).map((f) => f.id)).toEqual(['makarna', 'yogurt', 'elma']);
+});
+
+test('aynı yiyecek yeniden eklenince miktar artar, düğmeler sıfıra inmez', () => {
+  const t = table('test'), photo = fromPhoto({ ...rice, name: 'Beyaz ekmek', carbsPer100g: 50 }, t, true);
+  const picks = [photo, fromList(food('ekmek'))].concat({ ...fromList(food('ekmek')), amount: '1,5' }).reduce<typeof photo[]>(put, []);
+  expect(picks.map((p) => p.amount)).toEqual(['200', '2,5']);
+  expect(stepped({ ...fromList(food('ekmek')), amount: '0,5' }, false)).toBeUndefined();
+  expect(stepped(photo, true)).toBe('210');
+});
+
+test('listeden birkaç yiyecek öğünün toplamını verir, sonra düzeltilebilir', async () => {
+  const sent = open('none');
+  fireEvent.click(await screen.findByText('Ekmek ve hamur işi'));
+  click(/^Çavdar ekmeği 1/);
+  click(/^Artır$/);
+  fireEvent.change(screen.getByLabelText(/Listeden yiyecek/), { target: { value: 'yogurt' } });
+  click(/^Yoğurt 1/);
+  expect(screen.getByText(/≈ 29/)).toBeTruthy();
+  click(/Tahmini forma yaz/);
+  expect([value(/Karbonhidrat \(g\)/), value(/Ne yendi/)]).toEqual(['29', 'Çavdar ekmeği, Yoğurt']);
+  click(/Seçilen yiyecekleri düzelt/);
+  fireEvent.click(await screen.findByRole('button', { name: 'Yoğurt: çıkar' }));
+  // Sık yenen öğündeki yiyecekler listenin başındadır.
+  fireEvent.click(within(screen.getByRole('group', { name: 'Sık yenenler' })).getByRole('button', { name: /^Muz/ }));
+  click(/Tahmini forma yaz/);
+  expect([value(/Karbonhidrat \(g\)/), value(/Ne yendi/)]).toEqual(['43', 'Çavdar ekmeği, Muz']);
+  expect(sent).toHaveLength(0);
 });
 
 test('test sonucu işaretlidir, düzeltilir ve kaydı kullanıcı onaylar', async () => {
@@ -86,7 +124,7 @@ test('servis yoksa fotoğraf düğmesi yok, liste çalışır; hata formu bozmaz
   open('none');
   fireEvent.change(await screen.findByLabelText(/Listeden yiyecek/), { target: { value: 'simit' } });
   expect(screen.queryByLabelText(/Fotoğraf çek/)).toBeNull();
-  click(/^Simit$/);
+  click(/^Simit 1/);
   expect(screen.getByText(/≈ 62/)).toBeTruthy();
   cleanup();
   open('claude');

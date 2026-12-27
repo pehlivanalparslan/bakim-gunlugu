@@ -658,6 +658,35 @@ paths:
       responses:
         "204": { description: Kaydedildi }
         "404": { description: Bu kişinin böyle bir günlüğü yok }
+  /api/v1/account/diaries/{id}/deletion:
+    post:
+      summary: Günlüğü bütün kayıtlarıyla, herkes için ve geri dönüşsüz siler (yalnız günlük sahibi). Yedekteki kopya en çok 35 gün daha durur
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [password], properties: { password: { type: string } } } } } }
+      responses:
+        "204": { description: Silindi }
+        "403": { description: Şifre yanlış }
+        "404": { description: Bu kişinin böyle bir günlüğü yok }
+  /api/v1/account/diaries/{id}/leave:
+    post:
+      summary: Üye günlükten ayrılır; günlük ötekilerle sürer
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: Ayrıldı }
+        "409": { description: Günlük sahibi ayrılamaz }
+  /api/v1/account/deletion:
+    post:
+      summary: Hesabı ve sahibi olduğu günlükleri siler, öteki günlüklerden ayrılır ve oturumu kapatır
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [password], properties: { password: { type: string } } } } } }
+      responses:
+        "204": { description: Silindi }
+        "403": { description: Şifre yanlış }
+        "409": { description: Sunucuyu yöneten hesap silinemez }
+  /api/v1/export:
+    get:
+      summary: Günlüğün bütün kayıtları ve belgeleri, şifresi açılmış tek ZIP dosyası (yalnız günlük sahibi). Şifreler ve cihaz anahtarları içinde yoktur
+      responses:
+        "200": { description: Her kayıt türü için bir JSON dosyası ve belgeler, content: { application/zip: { schema: { type: string, format: binary } } } }
   /api/v1/account/join:
     post:
       summary: Girişi olan kişi davet kodunu kullanıp günlüğe katılır
@@ -1026,11 +1055,13 @@ components:
             required: [id, name, carbsPer100g, margin, portions]
             properties:
               id: { type: string }
+              group: { type: string, description: Listede altında göründüğü başlık; kişinin kendi besininde yoktur. Aynı başlıktaki yiyecekler art arda gelir }
               name: { type: string }
               carbsPer100g: { type: number }
               margin: { type: number }
               portions: { type: array, items: { type: object, required: [label, grams], properties: { label: { type: string }, grams: { type: number } } } }
               measure: { enum: [g, ml], description: "Yoksa g. ml ise carbsPer100g 100 ml içindir ve grams mililitredir" }
+              staple: { type: boolean, description: true ise listede öne çıkarılan temel yiyecektir }
               own: { type: boolean, description: true ise kişinin kendi kaydettiği besindir; silinebilir }
     NewsKind: { enum: [world, research, post], description: "world: haber siteleri; research: PubMed; post: listedeki kişinin blog yazısı veya videosu" }
     NewsView:

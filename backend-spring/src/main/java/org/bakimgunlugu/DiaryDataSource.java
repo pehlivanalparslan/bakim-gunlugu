@@ -22,11 +22,13 @@ import org.springframework.stereotype.Component;
  * Spring bileşeni olarak DataSource türünde verilmez (Holder): oturumlar ve günlüklerin listesi sunucunun kendi veritabanındadır.
  */
 class DiaryDataSource extends AbstractDataSource {
+    static final String FOLDER = "gunlukler";
+
     @Component
     record Holder(DiaryDataSource source) {
         @Autowired
         Holder(DataSource main, CurrentDiary current, @Value("${diary.database}") Path file) {
-            this(new DiaryDataSource(main, current, file.toAbsolutePath().resolveSibling("gunlukler")));
+            this(of(main, current, file));
         }
     }
 
@@ -36,6 +38,11 @@ class DiaryDataSource extends AbstractDataSource {
     private final boolean postgres;
     /** Sunucunun kendi şeması; yeni şemaların adı bununla başlar ki aynı veritabanındaki iki kurulum karışmasın. */
     private final String home;
+
+    /** Sunucu açılmadan, komut satırından (DiaryCopy, DiaryMove). file: evdeki sunucunun dosyası. */
+    static DiaryDataSource of(DataSource main, CurrentDiary current, Path file) {
+        return new DiaryDataSource(main, current, file.toAbsolutePath().resolveSibling(FOLDER));
+    }
 
     private DiaryDataSource(DataSource main, CurrentDiary current, Path folder) {
         this.main = main;
@@ -155,6 +162,10 @@ class DiaryDataSource extends AbstractDataSource {
     }
 
     private String schema(String diary) {
+        return schema(home, diary);
+    }
+
+    static String schema(String home, String diary) {
         return home + "_" + Diaries.checked(diary);
     }
 

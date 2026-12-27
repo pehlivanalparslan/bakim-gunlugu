@@ -29,9 +29,9 @@ function keysIn(file: string, source: string): string[] {
 }
 
 /** Yiyecek ve porsiyon adları kodda değil, yiyecek tablosundadır. */
-const foods: { name: string; portions: { label: string }[] }[] = JSON.parse(readFileSync(resolve(root, 'contract/foods.json'), 'utf8'));
+const foods: { group: string; name: string; portions: { label: string }[] }[] = JSON.parse(readFileSync(resolve(root, 'contract/foods.json'), 'utf8'));
 
-const used = new Set([...foods.flatMap((f) => [f.name, ...f.portions.map((p) => p.label)]), ...SOURCES.flatMap((folder) =>
+const used = new Set([...foods.flatMap((f) => [f.group, f.name, ...f.portions.map((p) => p.label)]), ...SOURCES.flatMap((folder) =>
   readdirSync(resolve(root, folder), { recursive: true, encoding: 'utf8' })
     .map((name) => `${folder}/${name}`)
     .filter((name) => /\.(tsx?|java|kt|swift)$/.test(name) && !DEFINITIONS.test(name))
