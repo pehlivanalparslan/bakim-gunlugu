@@ -27,7 +27,7 @@ class Account {
     private final SignInGuard guard;
     private final String setupCode;
 
-    Account(JdbcClient db, SignInGuard guard, Mode mode, @Value("${diary.setup-code}") String givenCode, @Value("${diary.reset-password}") boolean reset) {
+    Account(JdbcClient db, SignInGuard guard, Mode mode, CurrentDiary current, @Value("${diary.setup-code}") String givenCode, @Value("${diary.reset-password}") boolean reset) {
         this.db = db;
         this.guard = guard;
         if (!mode.personal()) {
@@ -35,15 +35,17 @@ class Account {
             return;
         }
         if (reset) {
-            db.sql("DELETE FROM account").update();
-            db.sql("DELETE FROM spring_session").update();
+            current.run(CurrentDiary.MAIN, () -> {
+                db.sql("DELETE FROM account").update();
+                db.sql("DELETE FROM spring_session").update();
+            });
         }
         // Kopyalar aynı kodu bilmeli ve kod merkezi günlüğe yazılmamalı.
         if (mode.behindProxy() && givenCode.strip().length() < MIN_SETUP_CODE) {
             throw new IllegalStateException("diary.setup-code en az " + MIN_SETUP_CODE + " karakter olmalı");
         }
         setupCode = givenCode.isBlank() ? SignInGuard.newCode(SETUP_CODE) : givenCode.strip().toUpperCase(Locale.ROOT);
-        if (givenCode.isBlank() && !exists()) {
+        if (givenCode.isBlank() && !current.in(CurrentDiary.MAIN, this::exists)) {
             LoggerFactory.getLogger(Account.class).warn("Henüz şifre yok. Kurulum kodu: {}", setupCode);
         }
     }
@@ -58,11 +60,15 @@ class Account {
 
     void create(String code, String password) {
         if (exists()) throw new ResponseStatusException(HttpStatus.CONFLICT, tr("Şifre zaten belirlenmiş"));
-        guard.check(Counter.OWNER, () -> code != null && MessageDigest.isEqual(bytes(setupCode), bytes(code.strip().toUpperCase(Locale.ROOT))), tr("Kurulum kodu yanlış"));
+        guard.check(Counter.OWNER, () -> isSetupCode(code), tr("Kurulum kodu yanlış"));
         SignInGuard.checkNew(password);
         var added = db.sql("INSERT INTO account (id, password_hash) VALUES (1, :hash) ON CONFLICT (id) DO NOTHING")
                 .param("hash", guard.hash(password)).update();
         if (added == 0) throw new ResponseStatusException(HttpStatus.CONFLICT, tr("Şifre zaten belirlenmiş"));
+    }
+
+    boolean isSetupCode(String code) {
+        return !setupCode.isEmpty() && code != null && MessageDigest.isEqual(bytes(setupCode), bytes(code.strip().toUpperCase(Locale.ROOT)));
     }
 
     void verify(String password) {

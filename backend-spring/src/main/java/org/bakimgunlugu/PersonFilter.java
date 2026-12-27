@@ -33,14 +33,18 @@ class PersonFilter extends OncePerRequestFilter {
             if (person.isPresent()) {
                 request.setAttribute(PERSON, person.get());
             } else {
-                // Boş bırakılırsa yanıt "yetkin yok" (403) olur; istemcinin giriş ekranına dönmesi için "giriş yok" (401) gerekir.
-                var context = SecurityContextHolder.createEmptyContext();
-                context.setAuthentication(new AnonymousAuthenticationToken("ended", "anonymous", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
-                SecurityContextHolder.setContext(context);
-                var session = request.getSession(false);
-                if (session != null) session.invalidate();
+                end(request);
             }
         }
         chain.doFilter(request, response);
+    }
+
+    static void end(HttpServletRequest request) {
+        // Boş bırakılırsa yanıt "yetkin yok" (403) olur; istemcinin giriş ekranına dönmesi için "giriş yok" (401) gerekir.
+        var context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(new AnonymousAuthenticationToken("ended", "anonymous", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
+        SecurityContextHolder.setContext(context);
+        var session = request.getSession(false);
+        if (session != null) session.invalidate();
     }
 }

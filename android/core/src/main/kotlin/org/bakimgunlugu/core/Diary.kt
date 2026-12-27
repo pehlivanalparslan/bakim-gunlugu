@@ -12,6 +12,7 @@ import java.security.cert.Certificate
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLPeerUnverifiedException
@@ -48,6 +49,13 @@ interface Diary : HealthDiary {
 
     /** K/İ ve İDF'nin kayıtlardan tahmini; ayarı değiştirmez. */
     fun doseEstimate(): DoseEstimate
+
+    /** İsteğe bağlı yapay zeka yorumu; eski sunucuda yoktur. */
+    fun ai(): AiView
+    fun saveAi(on: Boolean): AiView
+    /** Yanıtı uzun sürebilir; diğer istekleri bekletmez. */
+    fun askAiNow(): AiAnswer
+    fun askAiEstimate(): AiAnswer
 
     /** Yalnız seçilenleri uygular; değer artık geçerli değilse hiçbiri uygulanmaz. */
     fun applyEstimate(changes: DoseChanges): DoseSettings
@@ -150,7 +158,7 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
     private class Name(val name: String)
 
     /** Oturum çerezi yalnız bellektedir. */
-    private val cookies = mutableMapOf<String, String>()
+    private val cookies = ConcurrentHashMap<String, String>()
     private val trust = code?.let(::OnlyThisServer)
     private val sockets = trust?.let { SSLContext.getInstance("TLS").apply { init(null, arrayOf(it), null) }.socketFactory }
 
@@ -407,6 +415,18 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
         return decode(reply.body)
     }
 
+    override fun ai(): AiView = get("ai")
+    override fun saveAi(on: Boolean): AiView = decode(ask("PUT", "ai", json.encodeToString(AiChoice.serializer(), AiChoice(on)), tr("Yapay zeka ayarı değiştirilemedi. Yeniden deneyin.")))
+    override fun askAiNow() = comment("now/ai")
+    override fun askAiEstimate() = comment("dose-estimate/ai")
+
+    /** Sıraya girmez: yanıt beklenirken doz rakamının denetimi gecikmesin. */
+    private fun comment(path: String): AiAnswer {
+        val reply = exchange("POST", path, null, "application/json", UNEXPECTED, 60_000)
+        if (reply.status != 200) fail(reply, UNEXPECTED)
+        return decode(reply.body)
+    }
+
     override fun now(question: NowQuestion): NowAdvice {
         val reply = send("POST", "now", json.encodeToString(NowQuestion.serializer(), question), OFFLINE)
         if (reply.status != 200) fail(reply, UNEXPECTED)
@@ -428,7 +448,9 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
 
     /** İstekler sırayla gider; aynı oturum çerezini paylaşırlar. */
     @Synchronized
-    private fun send(method: String, path: String, body: ByteArray?, type: String, failure: String, timeout: Int): Reply {
+    private fun send(method: String, path: String, body: ByteArray?, type: String, failure: String, timeout: Int) = exchange(method, path, body, type, failure, timeout)
+
+    private fun exchange(method: String, path: String, body: ByteArray?, type: String, failure: String, timeout: Int): Reply {
         // Evdeki adres yerel ağdadır; telefonun vekil sunucusu kullanılmaz.
         val connection = URI("$baseUrl/api/v1/$path").toURL().openConnection(Proxy.NO_PROXY) as HttpURLConnection
         try {
