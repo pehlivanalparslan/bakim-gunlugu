@@ -1,0 +1,4 @@
+<resources>
+    <!-- Simge koyu temada da aynı kalır. -->
+    <color name="launcher_background">#00647A</color>
+</resources>

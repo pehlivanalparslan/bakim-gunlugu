@@ -587,6 +587,11 @@ paths:
                   me: { $ref: "#/components/schemas/Me" }
                   communityUrl: { type: string, description: Ayrı topluluk sayfasının adresi; topluluk kapalıysa yoktur }
                   screen: { type: boolean, description: "Bu cihaz eşlenmiş bir gece veya televizyon ekranıysa true, değilse yoktur" }
+                  consent:
+                    type: object
+                    description: Günlük sahibinin açık rızası isteniyorsa vardır; givenAt yoksa bütün kayıt istekleri 403 alır
+                    required: [version, controller, place]
+                    properties: { version: { type: string }, controller: { type: string }, place: { type: string }, givenAt: { type: string, format: date-time } }
     post:
       summary: Şifreyle oturum açar (yalnız kişisel kip)
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [password], properties: { name: { type: string, description: Davetle katılan kişinin adı; boşsa günlük sahibi }, password: { type: string } } } } } }
@@ -599,6 +604,28 @@ paths:
       summary: Oturumu kapatır
       responses:
         "204": { description: Oturum yok }
+  /api/v1/push-tick:
+    post:
+      summary: Kilit ekranı güncellemesini dışarıdaki zamanlayıcı uyandırır; oturum istemez, yalnız push.tick-code verildiyse vardır
+      parameters:
+        - { name: Push-Tick-Code, in: header, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Sırası gelen iş yapıldı }
+        "403": { description: Kod yanlış }
+  /api/v1/consent:
+    put:
+      summary: Günlük sahibi aydınlatma metnini onaylar; üç onay da true olmalıdır
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [version, health, abroad, entitled], properties: { version: { type: string }, health: { type: boolean }, abroad: { type: boolean }, entitled: { type: boolean } } } } } }
+      responses:
+        "204": { description: Onay kaydedildi }
+        "400": { description: Onaylardan biri eksik }
+        "404": { description: Bu günlükte onay istenmiyor }
+        "409": { description: Metin değişti }
+    delete:
+      summary: Onayı geri alır; kayıtlar durur ama kimseye gösterilmez ve yenisi alınmaz
+      responses:
+        "204": { description: Onay yok }
+        "404": { description: Bu günlükte onay istenmiyor }
   /api/v1/join:
     post:
       summary: Davet koduyla katılır; kişi şifresini kendisi belirler ve oturumu açılır (yalnız kişisel kip)

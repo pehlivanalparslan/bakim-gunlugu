@@ -12,3 +12,7 @@ local.properties
 data/
 .env
 ios/BakimCore/Package.resolved
+*.jks
+*.keystore
+android-imza.properties
+*.p8

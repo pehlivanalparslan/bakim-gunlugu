@@ -1,6 +1,7 @@
 # Bulutta çalıştırma
 
 Aynı imaj Google Cloud, AWS veya herhangi bir Kubernetes kümesinde çalışır. Ev bilgisayarında kullanım değişmez ve bunların hiçbirini istemez.
+**4-5 kişi için en ucuz yol: [Cloud Run + Supabase, ücretsiz sınırlar içinde](google/ucretsiz/README.md).** Bu sayfa daha büyük kurulumları ve genel yapıyı anlatır.
 Google ve AWS kurulumları **gerçek bir hesapta denenmedi**; neyin denendiği [aşağıda](#neler-denendi).
 
 ## Yapı
@@ -37,16 +38,20 @@ sayısı veritabanını zorlarsa Spring Session'ın Redis bağlantısıyla eklen
 | `DIARY_KEY` | Kayıtların şifre anahtarı: `openssl rand -base64 32`. **Kaybolursa kayıtlar açılamaz**; kasanın dışında da bir kopyasını saklayın |
 | `DIARY_SETUP_CODE` | İlk şifreyi belirlerken sorulan, sizin seçtiğiniz en az 16 karakterlik kod: `openssl rand -hex 10` |
 | `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD` | PostgreSQL. Ağ üzerinden doğrudan bağlanılıyorsa adrese `?sslmode=verify-full&sslrootcert=...` ekleyin |
+| `DIARY_CONSENT` | Varsayılan `true`: günlük sahibi web'de aydınlatma metnini onaylamadan kayıt alınmaz. Yalnız kendi aileniz için `false` |
+| `DIARY_CONTROLLER`, `DIARY_PLACE` | Onay açıksa zorunlu, metinde yazar: veri sorumlusunun adı ve başvuru adresi; verinin durduğu yer |
+| `DATABASE_POOL` | Kopya başına en çok veritabanı bağlantısı; varsayılan 4 |
 | `TELEMETRY`, `OTEL_EXPORTER_OTLP_ENDPOINT` | `true` ise metrik ve izlerin gideceği toplayıcı |
 | `TRACE_SAMPLING` | İzlenen isteklerin oranı, 0 ile 1 arası; varsayılan 1 |
 | `PUSH_WORKER` | `true` yalnız canlı şeker görevinde; aynı anda tek kopya |
+| `PUSH_TICK_CODE` | En az 32 karakter. Verilirse görev kendi zamanlayıcısıyla değil, bu kodla dakikada bir çağrılan `/api/v1/push-tick` ile çalışır; istek yokken duran Cloud Run içindir |
 | `PUSH_APPLE_KEY_FILE`, `PUSH_APPLE_KEY_ID`, `PUSH_APPLE_TEAM_ID` | Apple anahtarı; API ve görev ikisi de ister |
 | `AI_SERVICE`, `ANTHROPIC_API_KEY` | `claude` ve Anthropic anahtarı ise isteğe bağlı yapay zeka yorumu; ücretlidir |
 
 Gizli değerleri depoya koymayın; bulutun gizli bilgi kasasında tutun. Sunucu yalnız yük dengeleyicinin arkasında olmalıdır: HTTPS bilgisini ondan
 alır, HTTPS'siz gelen isteği reddeder.
 
-Evdeki günlüğü buluta taşıyan bir araç henüz yoktur; bulut günlüğü boş başlar.
+Evdeki günlük `kopyala` komutuyla taşınır; aynı komut yedek alır ve yedekten döner ([nasıl](google/ucretsiz/README.md#evdeki-günlüğü-taşıma)).
 
 ## Bilgisayarda deneme
 
@@ -67,9 +72,9 @@ Kubernetes için imajı kümeye yükleyip `kubectl apply -k deploy/k8s/overlays/
 2. `gunluk` hizmet hesabı oluşturup yalnız `cloudsql.client`, `secretmanager.secretAccessor`, `cloudtrace.agent` ve `monitoring.metricWriter` rollerini verin.
 3. Secret Manager'da `gunluk-diary-key`, `gunluk-setup-code` ve `gunluk-database-password` değerlerini oluşturun.
 4. `docker build --platform linux/amd64 -t BOLGE-docker.pkg.dev/PROJE/gunluk/bakim-gunlugu:SURUM . && docker push ...`
-5. `google/cloud-run.yaml` içindeki yerleri doldurup komutunu çalıştırın. Hizmete giriş kendi şifresiyle korunur; Cloud Run'da herkese açık erişime izin verin.
+5. `google/cloud-run.yaml` içindeki yerleri (aydınlatma ayarları dahil) doldurup komutunu çalıştırın. Hizmete giriş kendi şifresiyle korunur; Cloud Run'da herkese açık erişime izin verin.
 
-Cloud Run günlük satırlarını, istek sayısını ve sürelerini kendisi toplar. İlk istek, kapalı sunucu açılırken yaklaşık 8 saniye sürer
+Cloud Run günlük satırlarını, istek sayısını ve sürelerini kendisi toplar. İlk istek, kapalı sunucu açılırken yaklaşık 6 saniye sürer
 (bir işlemcili kapsayıcıda ölçüldü); istemiyorsanız `minScale: "1"` yapın. Canlı şeker görevi için aynı imajı `PUSH_WORKER=true` ile, tek örnekli bir
 Cloud Run worker pool olarak çalıştırın.
 
@@ -92,7 +97,7 @@ aws ecs create-express-gateway-service --service-name bakim-gunlugu \
   --cpu 512 --memory 1024 --health-check-path /readyz \
   --scaling-target '{"minTaskCount":1,"maxTaskCount":2}' \
   --primary-container '{"image":"HESAP.dkr.ecr.BOLGE.amazonaws.com/bakim-gunlugu:SURUM","containerPort":8080,
-    "environment":[{"name":"DATABASE_URL","value":"jdbc:postgresql://RDS_ADRESI:5432/gunluk?sslmode=require"},{"name":"DATABASE_USER","value":"gunluk"}],
+    "environment":[{"name":"DATABASE_URL","value":"jdbc:postgresql://RDS_ADRESI:5432/gunluk?sslmode=require"},{"name":"DATABASE_USER","value":"gunluk"},{"name":"DIARY_CONSENT","value":"false"}],
     "secrets":[{"name":"DATABASE_PASSWORD","valueFrom":"ARN"},{"name":"DIARY_KEY","valueFrom":"ARN"},{"name":"DIARY_SETUP_CODE","valueFrom":"ARN"}]}'
 ```
 
@@ -128,4 +133,4 @@ Canlı şeker görevi Cloud Run worker pool olarak ayda yaklaşık 33 dolar ekle
 
 | Denenen | Denenmeyen |
 |---|---|
-| İmaj, iki kopya, PostgreSQL, HTTPS, metrik, iz ve merkezi günlük (`dene.sh`); Kubernetes kurulumu yerel bir kümede (kind 1.34): sürüm yenilenirken ve bir kopya silinirken hata alan istek olmadı; Google ve AWS toplayıcı ayarlarının sözdizimi | Gerçek Google veya AWS hesabı, Google'a özgü Kubernetes nesneleri, Cloud Run dosyası, yük altında ölçekleme, yedekten dönme |
+| İmaj, iki kopya, PostgreSQL, HTTPS, metrik, iz ve merkezi günlük (`dene.sh`); Kubernetes kurulumu yerel bir kümede (kind 1.34): sürüm yenilenirken ve bir kopya silinirken hata alan istek olmadı; Google ve AWS toplayıcı ayarlarının sözdizimi | Gerçek Google veya AWS hesabı, Google'a özgü Kubernetes nesneleri, Cloud Run dosyası, yük altında ölçekleme |

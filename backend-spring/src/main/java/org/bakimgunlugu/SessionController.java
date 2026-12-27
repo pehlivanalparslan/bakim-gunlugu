@@ -24,9 +24,10 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 class SessionController {
     /** me: giriş yapan kişi ve izinleri; istemci paylaşılmayan bölümü göstermez. communityUrl: ayrı topluluk sunucusunun adresi; kapalıysa yoktur.
-     *  screen: bu cihaz eşlenmiş bir televizyon veya gece ekranıysa true, değilse yoktur. */
+     *  screen: bu cihaz eşlenmiş bir televizyon veya gece ekranıysa true, değilse yoktur.
+     *  consent: günlük sahibinin açık rızası isteniyorsa metnin bilgileri ve durumu. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record State(boolean personal, boolean accountExists, boolean signedIn, Person.View me, String communityUrl, Boolean screen) {}
+    record State(boolean personal, boolean accountExists, boolean signedIn, Person.View me, String communityUrl, Boolean screen, Consent.View consent) {}
 
     /** name boşsa günlük sahibi girer. */
     record Login(String name, String password) {}
@@ -39,14 +40,16 @@ class SessionController {
     private final Account account;
     private final Members members;
     private final Screens screens;
+    private final Consent consent;
     private final String communityUrl;
     private final HttpSessionSecurityContextRepository sessions = new HttpSessionSecurityContextRepository();
 
-    SessionController(Mode mode, Account account, Members members, Screens screens, @Value("${community.url}") String communityUrl) {
+    SessionController(Mode mode, Account account, Members members, Screens screens, Consent consent, @Value("${community.url}") String communityUrl) {
         this.mode = mode;
         this.account = account;
         this.members = members;
         this.screens = screens;
+        this.consent = consent;
         if (!communityUrl.isEmpty() && !communityUrl.matches("https?://\\S+")) throw new IllegalStateException("community.url http:// veya https:// ile başlamalı");
         this.communityUrl = communityUrl.isEmpty() ? null : communityUrl;
     }
@@ -54,7 +57,7 @@ class SessionController {
     @GetMapping("/api/v1/session")
     State state(Person person, @CookieValue(name = ScreenController.COOKIE, required = false) String screen) {
         return new State(mode.personal(), account.exists(), person != null, person == null ? null : person.view(), communityUrl,
-                mode.personal() && screens.known(screen) ? true : null);
+                mode.personal() && screens.known(screen) ? true : null, consent.view(person != null));
     }
 
     @PostMapping(path = "/api/v1/account", consumes = MediaType.APPLICATION_JSON_VALUE)

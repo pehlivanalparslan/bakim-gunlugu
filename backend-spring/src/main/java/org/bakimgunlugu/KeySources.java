@@ -22,7 +22,7 @@ class KeySources {
     }
 
     /** Record değildir: anahtar toString ile yazılmasın. */
-    private static final class Given implements KeySource {
+    static final class Given implements KeySource {
         private final String key;
 
         Given(String key) {

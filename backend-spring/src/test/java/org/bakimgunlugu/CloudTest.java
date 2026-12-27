@@ -210,6 +210,31 @@ class CloudTest {
         start().close();
     }
 
+    /** Aile dışındaki kişinin günlüğü: rızadan önce ve rıza geri alınınca kayıt ne alınır ne gösterilir. */
+    @Test
+    void takesNothingWithoutConsent() throws Exception {
+        assertThrows(Exception.class, () -> start("--diary.consent=true"));
+        var at = CareRules.iso(Instant.now().minusSeconds(3600));
+        String[] settings = {"--diary.consent=true", "--diary.controller=Deneme Kişi, deneme@example.org", "--diary.place=Deneme"};
+        try (var a = start(settings); var b = start(settings)) {
+            signUp(a);
+            var before = send(a, "PUT", ENTRY, meal(at, "Gizli mercimek"));
+            assertEquals(403, before.statusCode());
+            assertTrue(before.body().contains("aydınlatma"), before.body());
+            assertEquals(403, send(a, "GET", "screen", null).statusCode());
+            assertEquals(0, database().sql("SELECT COUNT(*) FROM sealed_entry").query(Integer.class).single());
+
+            assertEquals(400, send(a, "PUT", "consent", "{\"version\":\"" + Consent.TEXTS + "\",\"health\":true,\"abroad\":false,\"entitled\":true}").statusCode());
+            assertEquals(409, send(a, "PUT", "consent", "{\"version\":\"eski\",\"health\":true,\"abroad\":true,\"entitled\":true}").statusCode());
+            assertEquals(204, send(a, "PUT", "consent", "{\"version\":\"" + Consent.TEXTS + "\",\"health\":true,\"abroad\":true,\"entitled\":true}").statusCode());
+            assertTrue(json.readTree(send(b, "GET", "session", null).body()).get("consent").has("givenAt"));
+            assertEquals(204, send(b, "PUT", ENTRY, meal(at, "Gizli mercimek")).statusCode());
+
+            assertEquals(204, send(a, "DELETE", "consent", null).statusCode());
+            assertEquals(403, send(b, "GET", "days/today", null).statusCode());
+        }
+    }
+
     private void signUp(ConfigurableApplicationContext server) throws Exception {
         send(server, "GET", "session", null);
         assertEquals(204, send(server, "POST", "account", "{\"setupCode\":\"" + CODE + "\",\"password\":\"" + PASSWORD + "\"}").statusCode());
@@ -233,7 +258,7 @@ class CloudTest {
     private ConfigurableApplicationContext start(String... extra) {
         var args = new ArrayList<>(List.of("--spring.profiles.active=bulut", "--server.port=0", "--user.home=" + folder, "--DIARY_KEY=" + KEY,
                 "--DIARY_SETUP_CODE=" + CODE, "--DATABASE_URL=" + DATABASE.getJdbcUrl(), "--DATABASE_USER=" + DATABASE.getUsername(),
-                "--DATABASE_PASSWORD=" + DATABASE.getPassword()));
+                "--DATABASE_PASSWORD=" + DATABASE.getPassword(), "--DIARY_CONSENT=false"));
         args.addAll(List.of(extra));
         return new SpringApplicationBuilder(Application.class).run(args.toArray(String[]::new));
     }

@@ -16,6 +16,7 @@ class Settings {
     private static final String DOSE_PREVIOUS = "dose-previous";
     private static final String OWNER_NAME = "owner-name";
     private static final String AI = "ai";
+    private static final String CONSENT = "consent";
     private static final String SEPARATE_DOSES = "separate-doses";
 
     private final JdbcClient db;
@@ -85,6 +86,18 @@ class Settings {
 
     void saveOwnerName(String name) {
         save(OWNER_NAME, name);
+    }
+
+    Optional<Consent.Given> consent() {
+        return read(CONSENT, Consent.Given.class);
+    }
+
+    void saveConsent(Consent.Given given) {
+        save(CONSENT, given);
+    }
+
+    void deleteConsent() {
+        db.sql("DELETE FROM sealed_setting WHERE id = :id").param("id", CONSENT).update();
     }
 
     private <T> Optional<T> read(String id, Class<T> type) {
