@@ -1,5 +1,5 @@
 # TestFlight sürümü: ios/testflight.sh kullanır. Ücretli Apple üyeliği ister; ücretsiz hesapla project.yml kullanılır.
-# Kişisel sürümden farkı: arka planda güncellemeyi telefonda çalışan bir oturum değil, günlüğün sunucusundan gelen Apple bildirimi yapar.
+# Kişisel sürümden farkı: arka planda güncellemeyi telefonda açık kalan sessiz ses değil, günlüğün sunucusundan gelen Apple bildirimi yapar.
 include: project.yml
 targets:
   BakimGunlugu:
@@ -9,8 +9,9 @@ targets:
     info:
       properties:
         BakimRemoteAlerts: true
-        # Apple, sessiz ses çalarak açık kalan uygulamayı kabul etmez; kişisel sürüme eklenen kipler buraya taşınmaz.
-        UIBackgroundModes:REPLACE: [bluetooth-central, fetch]
+        # Apple, sessiz sesle uyanık kalan uygulamayı reddedebilir (project.yml).
+        UIBackgroundModes:REPLACE: [fetch]
+        BakimStayAwake: false
         # Yalnız iOS'un kendi şifrelemesi (HTTPS, CryptoKit) kullanılır; App Store Connect her yüklemede yeniden sormasın.
         ITSAppUsesNonExemptEncryption: false
         CFBundleShortVersionString: $(MARKETING_VERSION)
