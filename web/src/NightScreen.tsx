@@ -152,9 +152,9 @@ function Chart({ readings, now, limits }: { readings: ScreenView['readings']; no
           <rect x="0" y={y(limits.high)} width={width} height={y(limits.low) - y(limits.high)} className="band" />
           {hours.map((t) => <path key={t} d={`M${x(t)} 0V${height}`} className="grid" />)}
           <path d={`M0 ${y(URGENT)}H${width}`} className="urgent-line" />
-          {parts.map((p) => <path key={p.area} d={p.area} className={`out ${p.level}`} />)}
+          {parts.map((p) => <path key={p.area} d={p.area} className={`beyond ${p.level}`} />)}
           <path d={path} className="line" />
-          {parts.map((p) => <path key={p.line} d={p.line} className={`out-line ${p.level}`} />)}
+          {parts.map((p) => <path key={p.line} d={p.line} className={`beyond-line ${p.level}`} />)}
           {Object.entries(dots).map(([level, d]) => <path key={level} d={d} className={`night-dots ${level}`} />)}
         </svg>
         {TICKS.map((v) => <span key={v} aria-hidden="true" className="night-level" style={{ top: `${(y(v) / height) * 100}%` }}>{v}</span>)}
