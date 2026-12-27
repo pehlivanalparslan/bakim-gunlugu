@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.bakimgunlugu.SignInGuard.Counter;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -26,11 +27,15 @@ import tools.jackson.databind.json.JsonMapper;
 class Screens {
     private static final String SHARED = "screens";
     private static final int CODE = 8;
+    /** Sunucuda çok günlük varken kod hepsinde aranır; bir günlüğün deneme sınırı öteki aileleri kilitlemesin diye sınır yerine uzun kod vardır. */
+    private static final int LONG_CODE = 12;
     private static final int TOKEN = 40;
     private static final int MAX_NAME = 40;
     private static final int MAX_SCREENS = 20;
     static final Duration PAIRING = Duration.ofMinutes(10);
     static final Duration LIFE = Duration.ofDays(180);
+
+    private static final Supplier<String> WRONG_CODE = () -> tr("Ekran kodu yanlış, kullanılmış veya süresi dolmuş");
 
     private record Stored(String name) {}
 
@@ -48,9 +53,10 @@ class Screens {
     private final SignInGuard guard;
     private final Members members;
     private final AccessLog log;
+    private final CurrentDiary current;
     private final Clock clock;
 
-    Screens(JdbcClient db, Seal seal, JsonMapper json, SharedState shared, SignInGuard guard, Members members, AccessLog log, Clock clock) {
+    Screens(JdbcClient db, Seal seal, JsonMapper json, SharedState shared, SignInGuard guard, Members members, AccessLog log, CurrentDiary current, Clock clock) {
         this.db = db;
         this.seal = seal;
         this.json = json;
@@ -58,6 +64,7 @@ class Screens {
         this.guard = guard;
         this.members = members;
         this.log = log;
+        this.current = current;
         this.clock = clock;
     }
 
@@ -72,7 +79,7 @@ class Screens {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, tr("Ad 1 ile 40 karakter arasında olmalı"));
         }
         var id = UUID.randomUUID().toString();
-        var code = SignInGuard.newCode(CODE);
+        var code = SignInGuard.newCode(current.many() ? LONG_CODE : CODE);
         var until = clock.instant().plus(PAIRING);
         return shared.change(SHARED, previous -> {
             db.sql("DELETE FROM sealed_screen WHERE expires <= :now").param("now", clock.millis()).update();
@@ -102,9 +109,13 @@ class Screens {
         var token = SignInGuard.newCode(TOKEN);
         guard.check(Counter.SCREENS, () -> db.sql("UPDATE sealed_screen SET code = NULL, token = :token, expires = :until WHERE code = :code AND expires > :now")
                 .param("token", tokenId(token)).param("until", now.plus(LIFE).toEpochMilli()).param("code", codeId(code)).param("now", now.toEpochMilli())
-                .update() == 1, tr("Ekran kodu yanlış, kullanılmış veya süresi dolmuş"));
+                .update() == 1, WRONG_CODE.get());
         find(token).ifPresent(r -> log.event(members.owner(), trKey("{0} ekranı bağlandı"), r.name()));
         return token;
+    }
+
+    static ResponseStatusException wrongCode() {
+        return new ResponseStatusException(HttpStatus.FORBIDDEN, WRONG_CODE.get());
     }
 
     boolean known(String token) {
@@ -132,7 +143,11 @@ class Screens {
     }
 
     private String codeId(String code) {
-        return seal.id("screen-code/" + (code == null ? "" : code.replaceAll("[\\s-]", "").toUpperCase(Locale.ROOT)));
+        return seal.id("screen-code/" + plain(code));
+    }
+
+    static String plain(String code) {
+        return code == null ? "" : code.replaceAll("[\\s-]", "").toUpperCase(Locale.ROOT);
     }
 
     private String tokenId(String token) {

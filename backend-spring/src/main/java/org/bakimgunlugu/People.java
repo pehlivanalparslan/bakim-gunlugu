@@ -45,14 +45,15 @@ class People {
     /** Kurtarma kodu yalnız bir kez gösterilir. */
     record Created(String session, String recoveryCode) {}
 
-    private record Note(String text, String by) {}
+    /** owner: kodu kullanan kişi günlüğün sahibi olur (DiaryMove). */
+    private record Note(String text, String by, Boolean owner) {}
 
     record FamilyInvite(String id, String note, String validUntil) {}
 
     record InviteCode(String code, String validUntil) {}
 
-    /** diary: davet edilen günlük; yeni aile davetinde boştur. */
-    record Invite(String diary, String validUntil) {}
+    /** diary: davet edilen günlük; yeni aile davetinde boştur. owner: günlük, kodu kullananın olur. */
+    record Invite(String diary, String validUntil, boolean owner) {}
 
     private record Row(String id, String hash, String recovery, int epoch, Stored stored) {}
 
@@ -90,6 +91,8 @@ class People {
         var first = db.sql("SELECT COUNT(*) FROM server_person").query(Integer.class).single() == 0 && setup.isSetupCode(input.code());
         var invite = first ? null : invite(input.code()).orElseThrow(People::wrongCode);
         var family = first || invite.diary() == null;
+        // Taşınan günlüğün sahibi, davetle katılanlardan farklı olarak başka günlük de kurabilir.
+        var mayCreate = family || invite.owner();
         var recovery = SignInGuard.newCode(RECOVERY_CODE);
         var id = UUID.randomUUID().toString();
         // Yavaş olan özet, veritabanı işlemi açılmadan alınır.
@@ -97,7 +100,7 @@ class People {
         transaction.executeWithoutResult(status -> {
             // Aile daveti burada, günlük daveti katılınca (accept) tükenir.
             if (!first && family && db.sql("DELETE FROM server_invite WHERE code = :code").param("code", codeId(input.code())).update() == 0) throw wrongCode();
-            var stored = new Stored(login, name, CareRules.iso(clock.instant()), input.notice(), family, first);
+            var stored = new Stored(login, name, CareRules.iso(clock.instant()), input.notice(), mayCreate, first);
             var added = db.sql("INSERT INTO server_person (id, login, password_hash, recovery, epoch, failures, blocked_until, payload) VALUES (:id, :login, :hash, :recovery, 0, 0, 0, :payload) "
                     + "ON CONFLICT (login) DO NOTHING").param("id", id).param("login", loginId(login)).param("hash", hash).param("recovery", recoveryId(id, recovery))
                     .param("payload", close(id, stored)).update();
@@ -131,6 +134,32 @@ class People {
         charge(Optional.of(row));
         if (!guard.matches(old, row.hash())) throw problem(HttpStatus.FORBIDDEN, tr("Şifre yanlış"));
         return renew(row, password);
+    }
+
+    /** Geri alınamayan işten önce şifre yeniden sorulur: açık bırakılmış bir telefon günlüğü silemesin. */
+    void confirm(Account person, String password) {
+        var row = byId(person.id()).orElseThrow();
+        charge(Optional.of(row));
+        if (!guard.matches(password, row.hash())) throw problem(HttpStatus.FORBIDDEN, tr("Şifre yanlış"));
+        settle(row);
+    }
+
+    /** Sunucuyu yöneten kişi giderse kimse yeni aile davet edemez. */
+    void requireDeletable(Account person) {
+        if (person.operator()) throw problem(HttpStatus.CONFLICT, tr("Sunucuyu yöneten hesap silinemez"));
+    }
+
+    /** Günlükleri çağıran siler. */
+    void delete(Account person) {
+        requireDeletable(person);
+        transaction.executeWithoutResult(status -> {
+            db.sql("DELETE FROM server_membership WHERE person = :person").param("person", person.id()).update();
+            db.sql("DELETE FROM server_person WHERE id = :person").param("person", person.id()).update();
+        });
+    }
+
+    void leave(Account person, String diary) {
+        db.sql("DELETE FROM server_membership WHERE person = :person AND diary = :diary").param("person", person.id()).param("diary", diary).update();
     }
 
     private Created renew(Row row, String password) {
@@ -190,7 +219,7 @@ class People {
         if (familyInvites(operator).size() >= MAX_INVITES) throw problem(HttpStatus.CONFLICT, tr("Kullanılmamış çok fazla davet var; birini iptal edin"));
         var code = SignInGuard.newCode(CODE);
         var until = clock.instant().plus(FAMILY_INVITE);
-        addInvite(code, null, until, new Note(note == null ? "" : note.strip(), operator.id()));
+        addInvite(code, null, until, new Note(note == null ? "" : note.strip(), operator.id(), null));
         return new InviteCode(grouped(code), CareRules.iso(until));
     }
 
@@ -207,24 +236,42 @@ class People {
 
     /** Günlüğün kendi daveti (Members) hangi günlüğe ait olduğu bulunabilsin diye buraya da yazılır. */
     void rememberInvite(String diary, Members.Invite invite) {
-        addInvite(invite.code(), diary, CareRules.instant(invite.validUntil()), new Note("", ""));
+        addInvite(invite.code(), diary, CareRules.instant(invite.validUntil()), new Note("", "", null));
     }
 
     private void addInvite(String code, String diary, Instant until, Note note) {
         db.sql("DELETE FROM server_invite WHERE expires <= :now").param("now", clock.millis()).update();
-        var id = codeId(code);
+        addInvite(db, diaries.seal(), json, code, diary, until, note);
+    }
+
+    private static void addInvite(JdbcClient db, Seal seal, JsonMapper json, String code, String diary, Instant until, Note note) {
+        var id = codeId(seal, code);
         db.sql("INSERT INTO server_invite (code, diary, expires, payload) VALUES (:code, :diary, :expires, :payload)").param("code", id)
-                .param("diary", diary, Types.VARCHAR).param("expires", until.toEpochMilli()).param("payload", diaries.seal().close("invite/" + id, json.writeValueAsBytes(note))).update();
+                .param("diary", diary, Types.VARCHAR).param("expires", until.toEpochMilli()).param("payload", seal.close("invite/" + id, json.writeValueAsBytes(note))).update();
+    }
+
+    /** Sunucuya taşınan günlüğün sahibi için tek kullanımlık kod; öncekiler geçersiz olur. */
+    static String inviteOwner(JdbcClient db, Seal seal, String diary, Instant now) {
+        var code = SignInGuard.newCode(CODE);
+        db.sql("DELETE FROM server_invite WHERE diary = :diary").param("diary", diary).update();
+        addInvite(db, seal, JsonMapper.builder().build(), code, diary, now.plus(FAMILY_INVITE), new Note("", "", true));
+        return grouped(code);
     }
 
     /** Kod 80 bittir, denenerek bulunamaz; yanlış denemeler sayılmaz. */
     Optional<Invite> invite(String code) {
-        return db.sql("SELECT diary, expires FROM server_invite WHERE code = :code AND expires > :now").param("code", codeId(code)).param("now", clock.millis())
-                .query((row, n) -> new Invite(row.getString("diary"), CareRules.iso(Instant.ofEpochMilli(row.getLong("expires"))))).optional();
+        return db.sql("SELECT diary, expires, payload FROM server_invite WHERE code = :code AND expires > :now").param("code", codeId(code)).param("now", clock.millis())
+                .query((row, n) -> new Invite(row.getString("diary"), CareRules.iso(Instant.ofEpochMilli(row.getLong("expires"))),
+                        Boolean.TRUE.equals(note(codeId(code), row.getBytes("payload")).owner()))).optional();
     }
 
     void used(String code) {
-        db.sql("DELETE FROM server_invite WHERE code = :code").param("code", codeId(code)).update();
+        take(code);
+    }
+
+    /** İki kişi aynı anda kullanırsa yalnız biri true alır. */
+    boolean take(String code) {
+        return db.sql("DELETE FROM server_invite WHERE code = :code").param("code", codeId(code)).update() == 1;
     }
 
     static ResponseStatusException wrongCode() {
@@ -268,7 +315,11 @@ class People {
     }
 
     private String codeId(String code) {
-        return diaries.seal().id("invite/" + plain(code));
+        return codeId(diaries.seal(), code);
+    }
+
+    private static String codeId(Seal seal, String code) {
+        return seal.id("invite/" + plain(code));
     }
 
     private String recoveryId(String person, String code) {

@@ -3,6 +3,7 @@ package org.bakimgunlugu;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -24,6 +25,7 @@ import org.springframework.stereotype.Component;
 class Diaries {
     private static final String LETTERS = "abcdefghijkmnpqrstuvwxyz23456789";
     private static final int ID = 16;
+    static final String HISTORY = "sunucu_schema_history";
 
     private final CurrentDiary current;
     private final DiaryDataSource source;
@@ -43,8 +45,12 @@ class Diaries {
         this.clock = clock;
         db = JdbcClient.create(main);
         if (!current.many()) return;
-        // Günlüklerin tablolarından ayrı numaralanır; her günlüğün içinde yinelenmesin.
-        var flyway = Flyway.configure().dataSource(main).locations("classpath:db/sunucu").table("sunucu_schema_history").baselineOnMigrate(true).baselineVersion("0");
+        prepareServer(main);
+    }
+
+    /** Sunucunun ortak tabloları. Günlüklerin tablolarından ayrı numaralanır; her günlüğün içinde yinelenmesin. */
+    static void prepareServer(DataSource main) {
+        var flyway = Flyway.configure().dataSource(main).locations("classpath:db/sunucu").table(HISTORY).baselineOnMigrate(true).baselineVersion("0");
         flyway.placeholders(Map.of("blob", Database.isPostgres(main) ? "BYTEA" : "BLOB"));
         Database.oneCopyAtATime(main).migrate(flyway.load());
     }
@@ -58,12 +64,10 @@ class Diaries {
     /** Boş bir günlük açar. */
     String create() {
         requireMany();
-        var random = new SecureRandom();
-        var id = random.ints(ID, 0, LETTERS.length()).collect(StringBuilder::new, (text, i) -> text.append(LETTERS.charAt(i)), StringBuilder::append).toString();
+        var id = newId();
         try {
             source.prepare(id);
-            db.sql("INSERT INTO server_diary (id, created, sealed_key) VALUES (:id, :created, :key)").param("id", id).param("created", clock.millis())
-                    .param("key", seal().close(keyName(id), Seal.newKey().getBytes(StandardCharsets.US_ASCII))).update();
+            register(db, seal(), id, Seal.newKey(), clock.instant());
         } catch (RuntimeException e) {
             source.drop(id);
             throw e;
@@ -72,12 +76,23 @@ class Diaries {
         return id;
     }
 
+    /** Tabloları hazır günlüğü listeye ekler. */
+    static void register(JdbcClient db, Seal seal, String id, String key, Instant now) {
+        db.sql("INSERT INTO server_diary (id, created, sealed_key) VALUES (:id, :created, :key)").param("id", id).param("created", now.toEpochMilli())
+                .param("key", seal.close(keyName(id), key.getBytes(StandardCharsets.US_ASCII))).update();
+    }
+
+    static String newId() {
+        return new SecureRandom().ints(ID, 0, LETTERS.length()).collect(StringBuilder::new, (text, i) -> text.append(LETTERS.charAt(i)), StringBuilder::append).toString();
+    }
+
     /** Önce anahtar silinir: silme yarıda kalırsa geriye açılamayan satırlar kalır. */
     void delete(String id) {
         requireMany();
         db.sql("DELETE FROM server_diary WHERE id = :id").param("id", checked(id)).update();
         db.sql("DELETE FROM server_membership WHERE diary = :id").param("id", id).update();
         db.sql("DELETE FROM server_invite WHERE diary = :id").param("id", id).update();
+        db.sql("DELETE FROM server_screen_code WHERE diary = :id").param("id", id).update();
         forget(id);
         source.drop(id);
     }
@@ -87,11 +102,16 @@ class Diaries {
         return db.sql("SELECT id FROM server_diary ORDER BY created, id").query(String.class).list();
     }
 
+    /** Dışarıdan gelen, biçimi denetlenmemiş kimlik de sorulabilir. */
+    boolean exists(String id) {
+        return db.sql("SELECT COUNT(*) FROM server_diary WHERE id = :id").param("id", id).query(Integer.class).single() == 1;
+    }
+
     /** `work`, bu günlüğün içinde yapılır. Olmayan veya silinmiş günlük açılmaz. */
     <T> T in(String id, Supplier<T> work) {
         if (!id.equals(CurrentDiary.MAIN)) {
             requireMany();
-            if (db.sql("SELECT COUNT(*) FROM server_diary WHERE id = :id").param("id", checked(id)).query(Integer.class).single() == 0) {
+            if (!exists(checked(id))) {
                 // Başka bir kopyada silindi.
                 forget(id);
                 throw new IllegalStateException("Günlük yok");
@@ -114,8 +134,12 @@ class Diaries {
     }
 
     String key(String id) {
+        return key(db, seal(), id);
+    }
+
+    static String key(JdbcClient db, Seal seal, String id) {
         return db.sql("SELECT sealed_key FROM server_diary WHERE id = :id").param("id", checked(id))
-                .query((row, n) -> new String(seal().open(keyName(id), row.getBytes("sealed_key")), StandardCharsets.US_ASCII)).optional()
+                .query((row, n) -> new String(seal.open(keyName(id), row.getBytes("sealed_key")), StandardCharsets.US_ASCII)).optional()
                 .orElseThrow(() -> new IllegalStateException("Günlük yok"));
     }
 
@@ -131,14 +155,23 @@ class Diaries {
     }
 
     void rename(String id, String name) {
-        db.sql("UPDATE server_diary SET sealed_name = :name WHERE id = :id").param("name", seal().close(nameOf(id), name.getBytes(StandardCharsets.UTF_8))).param("id", checked(id)).update();
+        rename(db, seal(), id, name);
+    }
+
+    static void rename(JdbcClient db, Seal seal, String id, String name) {
+        db.sql("UPDATE server_diary SET sealed_name = :name WHERE id = :id").param("name", seal.close(nameOf(id), name.getBytes(StandardCharsets.UTF_8))).param("id", checked(id)).update();
     }
 
     /** Sunucunun ortak tablolarını şifreler; hiçbir günlüğün kaydını açmaz. */
     Seal seal() {
         // Sunucunun anahtarının doğru olduğunu kendi günlüğü denetler.
-        if (seal == null) seal = current.in(CurrentDiary.MAIN, () -> seals.getObject().derived("gunluk-anahtarlari"));
+        if (seal == null) seal = current.in(CurrentDiary.MAIN, () -> serverSeal(seals.getObject()));
         return seal;
+    }
+
+    /** main: sunucunun kendi anahtarıyla kurulan mühür. */
+    static Seal serverSeal(Seal main) {
+        return main.derived("gunluk-anahtarlari");
     }
 
     private static String keyName(String id) {
