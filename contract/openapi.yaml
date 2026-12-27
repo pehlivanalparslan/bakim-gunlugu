@@ -1054,11 +1054,13 @@ components:
             required: [id, name, carbsPer100g, margin, portions]
             properties:
               id: { type: string }
+              group: { type: string, description: Listede altında göründüğü başlık; kişinin kendi besininde yoktur. Aynı başlıktaki yiyecekler art arda gelir }
               name: { type: string }
               carbsPer100g: { type: number }
               margin: { type: number }
               portions: { type: array, items: { type: object, required: [label, grams], properties: { label: { type: string }, grams: { type: number } } } }
               measure: { enum: [g, ml], description: "Yoksa g. ml ise carbsPer100g 100 ml içindir ve grams mililitredir" }
+              staple: { type: boolean, description: true ise listede öne çıkarılan temel yiyecektir }
               own: { type: boolean, description: true ise kişinin kendi kaydettiği besindir; silinebilir }
     NewsKind: { enum: [world, research, post], description: "world: haber siteleri; research: PubMed; post: listedeki kişinin blog yazısı veya videosu" }
     NewsView:

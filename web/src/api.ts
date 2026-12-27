@@ -318,7 +318,7 @@ export async function send(path: string, method: string, body: unknown, failure:
 
 export type Measure = 'g' | 'ml';
 /** `own`: günlüğe kaydedilen kendi besini. `measure` yazılmazsa gramdır. */
-export interface Food { id: string; name: string; carbsPer100g: number; margin: number; portions: { label: string; grams: number }[]; measure?: Measure; own?: boolean }
+export interface Food { id: string; group?: string; name: string; carbsPer100g: number; margin: number; portions: { label: string; grams: number }[]; measure?: Measure; own?: boolean; staple?: boolean }
 /** `labelMargin`: etiketin kendi payı; eski sunucu göndermez. */
 export interface FoodTable { photo: 'none' | 'test' | 'claude'; weighedMargin: number; photoMargin: number; labelMargin?: number; foods: Food[] }
 export interface PhotoItem { food?: string; name: string; grams: number; carbsPer100g: number; margin: number }
