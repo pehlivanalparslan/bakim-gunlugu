@@ -20,4 +20,4 @@ TestFlight sürümleri 90 gün çalışır; öncesinde yenisini yükleyin.
 **Dış testte ve App Store'da takılabilecekler:** sensör hesaplarına üreticinin onaylamadığı yolla bağlanma, doz hesabı ve sağlık verisi. İç test bunların incelenmesini gerektirmez, ama kullanıcı aile
 dışındansa hukuki sorular yine geçerlidir.
 
-Gerçek üyelikle denenmedi; `project-testflight.yml` ile derleme de imzasız olarak bile henüz yapılmadı.
+`project-testflight.yml` Mac'te simülatör için imzasız derlendi ve ayarları doğrulandı. Gerçek üyelik, imza, arşiv, yükleme ve bildirim denenmedi.

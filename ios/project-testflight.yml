@@ -24,3 +24,5 @@ targets:
 settings:
   base:
     MARKETING_VERSION: 0.2.0
+    # Xcode penceresinden arşivlenirse kullanılır; testflight.sh her yüklemede artan bir sayı verir.
+    CURRENT_PROJECT_VERSION: 1
