@@ -8,7 +8,7 @@ final class LiveScreenUITests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         // Dil seçimi testi, telefonun dilini zorlamadan açılır.
-        app = name.contains("testDilSecimi") ? XCUIApplication() : .turkish()
+        app = name.contains("testDilSecimi") ? XCUIApplication().guideSeen(true) : .turkish()
         app.launchEnvironment["DEXCOM_URL"] = "http://localhost:8090"
         app.launchEnvironment["LIBRE_URL"] = "http://localhost:8090"
         app.launchEnvironment["NIGHTSCOUT_URL"] = "http://localhost:8090"
@@ -118,7 +118,7 @@ final class LiveScreenUITests: XCTestCase {
     func testDilSecimi() {
         addTeardownBlock { @MainActor in
             // Test yarıda kaldıysa açık bir pencere ayarları örter; uygulama yeniden açılınca kalkar.
-            let app = XCUIApplication()
+            let app = XCUIApplication().guideSeen(true)
             app.launch()
             if app.buttons["Settings"].waitForExistence(timeout: 15) { app.buttons["Settings"].tap() }
             if app.buttons["Türkçe"].waitForExistence(timeout: 5) { app.buttons["Türkçe"].tap() }

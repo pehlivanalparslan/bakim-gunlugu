@@ -6,6 +6,13 @@ extension XCUIApplication {
     static func turkish() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(tr)"]
-        return app
+        return app.guideSeen(true)
+    }
+
+    /// Testler ilk açılış rehberi görülmüş gibi başlar; rehberin kendi testi `false` verir.
+    @discardableResult
+    func guideSeen(_ seen: Bool) -> XCUIApplication {
+        launchArguments += ["-rehber-goruldu", seen ? "YES" : "NO"]
+        return self
     }
 }

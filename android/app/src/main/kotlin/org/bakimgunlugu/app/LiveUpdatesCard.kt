@@ -48,9 +48,15 @@ internal fun openNotificationSettings(context: Context) {
     runCatching { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }
 }
 
-/** Kilit ekranı, bildirim, bileşen ve uyarılar için kendiliğinden yenilemeyi açar; eksik izni açıkça gösterir. */
+/** Değer veya uyarı istenmiş ama bildirim izni yok. */
+internal fun notificationsBlocked(context: Context) = Access(context).run { (on || alerts) && !notifications }
+
+/**
+ * Kilit ekranı, bildirim, bileşen ve uyarılar için kendiliğinden yenilemeyi açar; eksik izni açıkça gösterir.
+ * [brief] doğruysa uyarı sınırları gösterilmez.
+ */
 @Composable
-internal fun LiveUpdatesCards() {
+internal fun LiveUpdatesCards(brief: Boolean = false) {
     val context = LocalContext.current
     var access by remember { mutableStateOf(Access(context)) }
     // İzin ekranından dönünce durum yeniden okunur.
@@ -97,6 +103,6 @@ internal fun LiveUpdatesCards() {
             }
         }
     }
-    AlertsCard(access.alerts, access.notifications, { openNotificationSettings(context) }) { on -> if (on) askThen(::turnAlerts) else turnAlerts(false) }
-    if (access.alerts) AlertCheckCard()
+    AlertsCard(access.alerts, access.notifications, { openNotificationSettings(context) }, brief) { on -> if (on) askThen(::turnAlerts) else turnAlerts(false) }
+    if (access.alerts && !brief) AlertCheckCard()
 }
