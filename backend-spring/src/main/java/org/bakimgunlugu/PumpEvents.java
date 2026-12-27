@@ -25,6 +25,7 @@ import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Pompa ve Loop kayıtlarının şifreli veritabanı. Her satır bir kaynağın bir günüdür. */
+@DiaryScoped
 @Repository
 class PumpEvents {
     /** Loop bolusu verilmeye başlarken istenen miktarla yazar, bitince düzeltir. Bu süre dolmadan okunan miktar kesin sayılmaz. */
