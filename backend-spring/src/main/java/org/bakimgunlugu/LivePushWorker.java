@@ -12,9 +12,11 @@ import java.net.http.HttpClient;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.bakimgunlugu.LivePushStore.Saved;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,6 +30,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Kaynağı 5 dakikada bir okur ve her yeni ölçümü Apple üzerinden kilit ekranına yollar. Sürekli çalışması gereken tek
  * parçadır; bulutta API'den ayrı, tek kopyalı bir süreç olarak çalıştırılır (`push.worker`). Ayarı veritabanından izler.
+ * İstek yokken işlemcisi duran bir ortamda `push.tick-code` verilir: zamanlayıcı yerine dışarıdan dakikada bir uyandırılır (PushTick).
  */
 @Component
 @ConditionalOnBooleanProperty("push.worker")
@@ -47,6 +50,7 @@ class LivePushWorker {
     private final String sourceUrl;
     private final Duration retry;
     private final Duration poll;
+    private final boolean woken;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(Thread.ofVirtual().name("canli-seker").factory());
 
@@ -60,7 +64,7 @@ class LivePushWorker {
     private int failures;
 
     LivePushWorker(Mode mode, JsonMapper json, ApplePush apple, LivePushStore store, PhoneAlerts alerts, @Value("${push.source-url}") String sourceUrl,
-            @Value("${push.retry}") Duration retry, @Value("${push.poll}") Duration poll,
+            @Value("${push.retry}") Duration retry, @Value("${push.poll}") Duration poll, @Value("${push.tick-code}") String tickCode,
             ObservationRegistry observations, MeterRegistry meters) {
         this.mode = mode;
         this.json = json;
@@ -70,6 +74,7 @@ class LivePushWorker {
         this.sourceUrl = sourceUrl.isEmpty() ? null : sourceUrl;
         this.retry = retry;
         this.poll = poll;
+        this.woken = !tickCode.isBlank();
         this.observations = observations;
         // Güncelleme sessizce durursa uyarı kurulabilsin; ölçümün değeri yazılmaz, yalnız yaşı.
         Gauge.builder("live.push.reading.age", this, LivePushWorker::age).baseUnit("seconds").strongReference(true).register(meters);
@@ -82,7 +87,21 @@ class LivePushWorker {
 
     @EventListener(ApplicationReadyEvent.class)
     void start() {
-        if (mode.personal() && apple.ready()) timer.scheduleWithFixedDelay(this::tick, 0, poll.toMillis(), TimeUnit.MILLISECONDS);
+        if (ready() && !woken) timer.scheduleWithFixedDelay(this::tick, 0, poll.toMillis(), TimeUnit.MILLISECONDS);
+    }
+
+    private boolean ready() {
+        return mode.personal() && apple.ready();
+    }
+
+    /** Sırası gelen işi yapar ve bitmesini bekler; yanıt verildikten sonra işlemci durabilir. */
+    void wake() throws InterruptedException {
+        if (!ready()) return;
+        try {
+            timer.submit(this::tick).get(50, TimeUnit.SECONDS);
+        } catch (ExecutionException | TimeoutException e) {
+            LOG.warn("Uyandırılan güncelleme bitmedi: {}", e.getClass().getSimpleName());
+        }
     }
 
     @PreDestroy

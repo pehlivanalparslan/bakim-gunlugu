@@ -1,0 +1,28 @@
+# TestFlight sürümü: ios/testflight.sh kullanır. Ücretli Apple üyeliği ister; ücretsiz hesapla project.yml kullanılır.
+# Kişisel sürümden farkı: arka planda güncellemeyi telefonda açık kalan sessiz ses değil, günlüğün sunucusundan gelen Apple bildirimi yapar.
+include: project.yml
+targets:
+  BakimGunlugu:
+    entitlements:
+      properties:
+        aps-environment: production
+    info:
+      properties:
+        BakimRemoteAlerts: true
+        # Apple, sessiz sesle uyanık kalan uygulamayı reddedebilir (project.yml).
+        UIBackgroundModes:REPLACE: [fetch]
+        BakimStayAwake: false
+        # Yalnız iOS'un kendi şifrelemesi (HTTPS, CryptoKit) kullanılır; App Store Connect her yüklemede yeniden sormasın.
+        ITSAppUsesNonExemptEncryption: false
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+  BakimGunluguWidget:
+    info:
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+settings:
+  base:
+    MARKETING_VERSION: 0.2.0
+    # Xcode penceresinden arşivlenirse kullanılır; testflight.sh her yüklemede artan bir sayı verir.
+    CURRENT_PROJECT_VERSION: 1

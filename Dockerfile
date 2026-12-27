@@ -26,7 +26,11 @@ COPY --from=server /app/dependencies/ ./
 COPY --from=server /app/spring-boot-loader/ ./
 COPY --from=server /app/snapshot-dependencies/ ./
 COPY --from=server /app/application/ ./
+# Sınıflar bir kez yüklenip arşivlenir; kapalı duran sunucu daha çabuk açılır. Boş bir ev günlüğüyle yapılır, geride kayıt veya anahtar kalmaz.
+RUN java -XX:ArchiveClassesAtExit=siniflar.jsa -Dspring.context.exit=onRefresh -jar backend-spring-0.1.0.jar --spring.profiles.active=kisisel \
+      --diary.database=/tmp/hazirlik/gunluk.db --user.home=/tmp/hazirlik --separate-doses.file= --news.service=none > /dev/null \
+ && rm -rf /tmp/* && chmod 644 siniflar.jsa
 USER 10001
-ENV SPRING_PROFILES_ACTIVE=bulut JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError"
+ENV SPRING_PROFILES_ACTIVE=bulut JAVA_TOOL_OPTIONS="-XX:SharedArchiveFile=/app/siniflar.jsa -Xshare:auto -XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError"
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "backend-spring-0.1.0.jar"]
