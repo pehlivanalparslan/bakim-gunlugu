@@ -176,14 +176,17 @@ final class DiaryUITests: XCTestCase {
             screenshot("arti-baglanti-\(tab)")
             alert.buttons[tab == "Canlı" ? "Vazgeç" : "Kişisel günlüğe bağlan"].tap()
         }
-        XCTAssertTrue(app.textFields["Adres"].waitForExistence(timeout: 15), "Bağlanma formu açılmadı")
+        XCTAssertTrue(app.textFields["Davet bağlantısı"].waitForExistence(timeout: 15), "Bağlanma ekranı açılmadı")
     }
 
     /// İlk testte simülatör yeni açılmıştır; yavaş Mac'te form 15 saniyede görünmeyebilir.
     private func openConnect() {
         waitFor("Örnek veri")
         tap(app.buttons["Kişisel günlüğe bağlan"])
-        XCTAssertTrue(app.textFields["Adres"].waitForExistence(timeout: 60), "Bağlanma formu açılmadı")
+        XCTAssertTrue(app.textFields["Davet bağlantısı"].waitForExistence(timeout: 60), "Bağlanma ekranı açılmadı")
+        screenshot("baglanma-secimi")
+        tap(app.buttons["Adresi kendim yazacağım"])
+        XCTAssertTrue(app.textFields["Adres"].waitForExistence(timeout: 15), "Bağlanma formu açılmadı")
     }
 
     /// Şifreyi saklayarak bağlanır. Önceki test yarıda kaldıysa bağlantı zaten vardır.

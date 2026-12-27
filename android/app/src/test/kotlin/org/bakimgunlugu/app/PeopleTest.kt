@@ -178,6 +178,33 @@ class PeopleTest {
         assertEquals(DiaryLogin(HOST, "", null, "teyze", true, "b", "Can"), logins.load())
     }
 
+    @Test fun `bağlanma ekranı davetsiz kişiye kimden isteyeceğini söyler, yapıştırılan bağlantıyı açar`() {
+        diaries = emptyList()
+        signedIn = false
+        start(login = null)
+        compose.runOnIdle { model.openConnect() }
+        compose.waitForIdle()
+        shows("günlüğü tutan kişiden isteyin")
+        shows("yeni aile daveti isteyin")
+        capture("baglanma-secimi.png")
+        type("Davet bağlantısı", "KOD-1234")
+        click("Daveti aç")
+        shows("Bu bir davet bağlantısı değil.")
+        type("Davet bağlantısı", LINK.web)
+        click("Daveti aç")
+        shows("Can için tutulan günlüğe \"Teyze\" adıyla davet edildiniz.")
+    }
+
+    @Test fun `evdeki sunucunun davetinde kişi yalnız şifresini belirler`() {
+        signedIn = false
+        start(login = null, invite = InviteLink("192.168.1.20:8443", "ABCDEFGHJKLMNP23", LINK.invite))
+        shows("Davetiniz hazır.")
+        hides("Güvenlik kodu")
+        capture("baglanma-davetle.png")
+        click("Adresi ve kodları düzelt")
+        shows("Güvenlik kodu")
+    }
+
     @Test fun `evdeki sunucunun daveti bağlanma formundan sonra hesap sayfasını açar`() {
         diaries = emptyList()
         signedIn = false

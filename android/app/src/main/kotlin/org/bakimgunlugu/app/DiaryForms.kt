@@ -92,6 +92,9 @@ internal fun DiarySignIn(model: DayViewModel, modifier: Modifier) {
     val saved = model.login
     // Davet bağlantısı adresi ve kodları doldurur; kişi yalnız şifresini belirler.
     val link = model.invitation
+    var starting by rememberSaveable { mutableStateOf(saved == null && link == null) }
+    if (starting) return ConnectStart(model, modifier) { starting = false }
+    var filled by rememberSaveable { mutableStateOf(link != null) }
     var address by rememberSaveable { mutableStateOf(link?.address.orEmpty()) }
     var code by rememberSaveable { mutableStateOf(link?.server.orEmpty()) }
     // Şifre, ekranın kaydedilen durumuna yazılmaz; telefon döndürülürse yeniden girilir.
@@ -134,7 +137,10 @@ internal fun DiarySignIn(model: DayViewModel, modifier: Modifier) {
             MainButton(if (model.busy) tr("Bağlanılıyor…") else if (joining) tr("Katıl") else if (saved == null) tr("Bağlan") else tr("Giriş yap"), enabled && complete, ::submit)
         },
     ) {
-        if (saved == null) {
+        if (filled) {
+            Small(tr("Sunucu: {0}", address))
+            Text(tr("Davetiniz hazır. Kendi şifrenizi belirleyin; günlük sahibi göremez."))
+        } else if (saved == null) {
             Text(tr("Günlük evdeki bilgisayarınızdaysa sunucuyu telefon bağlantısıyla başlatın; adresi ve güvenlik kodunu yazar. Telefon bilgisayarla aynı ağda olmalı."))
             Field(tr("Adres"), address, enabled, KeyboardType.Uri, hint = "192.168.1.20:8443") { address = it }
             Field(tr("Güvenlik kodu"), code, enabled, KeyboardType.Ascii, KeyboardCapitalization.Characters) { code = it }
@@ -144,8 +150,8 @@ internal fun DiarySignIn(model: DayViewModel, modifier: Modifier) {
             if (model.draft != null) Text(tr("Yazdığınız kayıt henüz kaydedilmedi. Giriş yapınca form yeniden açılır."))
         }
         if (joining) {
-            Text(tr("Günlük sahibinin size verdiği davet kodunu veya bağlantının tamamını yazın ve kendi şifrenizi belirleyin. Şifrenizi günlük sahibi göremez."))
-            Field(tr("Davet kodu"), invite, enabled, KeyboardType.Ascii, KeyboardCapitalization.Characters) { invite = it }
+            if (!filled) Text(tr("Günlük sahibinin size verdiği davet kodunu veya bağlantının tamamını yazın ve kendi şifrenizi belirleyin. Şifrenizi günlük sahibi göremez."))
+            if (!filled) Field(tr("Davet kodu"), invite, enabled, KeyboardType.Ascii, KeyboardCapitalization.Characters) { invite = it }
             Field(tr("Yeni şifre (en az 12 karakter)"), password, enabled, KeyboardType.Password) { password = it }
             Field(tr("Yeni şifre, tekrar"), again, enabled, KeyboardType.Password) { again = it }
         } else {
@@ -155,7 +161,8 @@ internal fun DiarySignIn(model: DayViewModel, modifier: Modifier) {
             }
             Field(tr("Günlüğün şifresi"), password, enabled, KeyboardType.Password) { password = it }
         }
-        SecondButton(if (joining) tr("Hesabım var") else tr("Davet kodum var"), enabled) { joining = !joining; password = ""; again = "" }
+        if (filled) SecondButton(tr("Adresi ve kodları düzelt"), enabled) { filled = false }
+        else SecondButton(if (joining) tr("Hesabım var") else tr("Davet kodum var"), enabled) { joining = !joining; password = ""; again = "" }
         Column {
             Tick(tr("Şifreyi bu telefonda sakla"), keep, enabled) { keep = it }
             Small(tr("Saklarsanız telefonunuzun kilidini açabilen herkes günlüğü görebilir. Saklamazsanız 30 dakika kullanılmayınca yeniden sorulur."))

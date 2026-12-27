@@ -300,6 +300,12 @@ public final class DayModel {
         invitation = nil
     }
 
+    /// Bağlanma ekranına yapıştırılan davet, dokunulan bağlantı gibi açılır.
+    public func openInvite(_ link: InviteLink) {
+        closeConnect()
+        invitation = link
+    }
+
     /// `name` boşsa günlük sahibi girer. `invite` varsa kişi davet koduyla katılır ve `password` yeni şifresi olur.
     public func connect(address: String, code: String, name: String = "", password: String, keep: Bool, invite: String? = nil) async {
         await submit {

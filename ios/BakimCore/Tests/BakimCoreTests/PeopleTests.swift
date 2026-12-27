@@ -237,6 +237,13 @@ private func login(_ diary: DiaryChoice? = nil, address: String = host) throws -
         #expect(home.day.invitation == link && !home.day.connecting && home.people.covers)
     }
 
+    @Test func baglanmaEkraninaYapistirilanBaglantiDavetiAcar() {
+        let home = Home(Many([], signedIn: false), nil)
+        home.day.openConnect()
+        home.day.openInvite(link)
+        #expect(home.day.invitation == link && !home.day.connecting && home.people.covers)
+    }
+
     @Test func rizaVerilmedenKayitOkunmaz() async throws {
         let home = Home(Many([], consent: ConsentInfo(version: "v1", controller: "Ali", place: "Paris", givenAt: nil)), try login())
         await home.server.allowCreating()

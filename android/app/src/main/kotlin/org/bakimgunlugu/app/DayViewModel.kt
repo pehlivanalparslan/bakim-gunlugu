@@ -325,6 +325,12 @@ class DayViewModel(
         invitation = null
     }
 
+    /** Bağlanma ekranına yapıştırılan davet, dokunulan bağlantı gibi açılır. */
+    fun openInvite(link: InviteLink) {
+        closeConnect()
+        invitation = link
+    }
+
     /** [name] boşsa günlük sahibi girer. [invite] varsa kişi davet koduyla katılır ve [password] yeni şifresi olur. */
     fun connect(address: String, code: String, password: String, keep: Boolean, name: String = "", invite: String? = null) = submit {
         val link = invite?.let(InviteLink::parse)
