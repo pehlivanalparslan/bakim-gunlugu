@@ -257,6 +257,7 @@ private fun TargetForm(target: Target, model: DayViewModel, onSaved: () -> Unit)
                 try {
                     model.request { it.saveTarget(Target(next[0]!!, next[1]!!, next[2]!!)) }
                     open = false
+                    model.targetChanged()
                     onSaved()
                 } catch (e: DiaryException) {
                     error = e.message

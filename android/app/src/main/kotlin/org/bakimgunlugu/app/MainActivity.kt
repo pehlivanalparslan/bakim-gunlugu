@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppLimits.restore(this)
         enableEdgeToEdge()
         // Ekran dönünce aynı paylaşım yeniden açılmasın.
         if (savedInstanceState == null) {
@@ -299,6 +300,9 @@ fun MainScreen(
     }
     fun open() { if (diary.needsConnection) needsConnection = true else adding = true }
     val choices = addings(diary)
+    val app = LocalContext.current.applicationContext
+    // Canlı ekran, günlükte belirlenen aralıkla çizer.
+    LaunchedEffect(diary.liveLimits) { diary.liveLimits?.let { AppLimits.save(app, it) } }
     val link = DiaryLink(
         { now -> liveFacts((diary.state as? DayState.Loaded)?.view, diary.personal, now) },
         // Tür seçilmediyse veya kişi o türü ekleyemiyorsa "+" menüsü açılır.

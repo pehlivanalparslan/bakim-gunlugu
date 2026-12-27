@@ -63,6 +63,7 @@ import org.bakimgunlugu.core.CareEvent
 import org.bakimgunlugu.core.DayView
 import org.bakimgunlugu.core.Filter
 import org.bakimgunlugu.core.Fold
+import org.bakimgunlugu.core.GlucoseLimits
 import org.bakimgunlugu.core.Item
 import org.bakimgunlugu.core.SeparateChoice
 import org.bakimgunlugu.core.addDays
@@ -279,7 +280,7 @@ private fun Day(
             }
         }
         itemsIndexed(parts, key = { _, it -> it.part }) { i, shown ->
-            DayPartSection(shown, if (i == 0) Tint.background else partColor(parts[i - 1].part)) {
+            DayPartSection(shown, GlucoseLimits.of(view.target), if (i == 0) Tint.background else partColor(parts[i - 1].part)) {
                 shown.items.forEachIndexed { n, item -> key(item.key) { EntryRow(item, n, shown.items.size) { onOpen(item) } } }
             }
         }

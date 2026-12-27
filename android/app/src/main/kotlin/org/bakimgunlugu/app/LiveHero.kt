@@ -79,6 +79,9 @@ internal class LiveInfo(
     val tone get() = LiveTone.of(last, now)
 }
 
+/** Eğrinin sağında, eksenin sayıları için kalan yer. */
+private const val ROOM = 0.9
+
 private val noAlarm get() = tr("Alarm vermez; sensörün kendi uygulamasını açık tutun.")
 private val Wide = Modifier.widthIn(max = 600.dp).fillMaxWidth()
 
@@ -169,7 +172,6 @@ private fun LatestValue(reading: GlucoseReading, now: Instant, c: LiveColors, mo
 // Ufuk
 
 private const val WINDOW = 6
-private const val ROOM = 0.9
 
 @Composable
 private fun Ufuk(info: LiveInfo, c: LiveColors) {
@@ -188,14 +190,10 @@ private fun Ufuk(info: LiveInfo, c: LiveColors) {
     }
     val curve = liveCurve(info.readings, WINDOW, info.now)
     if (curve.isNotEmpty()) {
-        val range = 30.0..curve.top()
-        Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            Terrain(curve.map { it.copy(x = it.x * ROOM) }, Modifier.height(210.dp), range, marksLatest = info.tone != LiveTone.STALE, ground = c.ground, limit = c.front)
-            for (value in listOf(180, 70)) {
-                // Üst sınırın sayısı çizginin üstünde, alt sınırınki eğrinin zemininde kalır.
-                Text("$value", Modifier.align(Alignment.TopEnd).offset(y = 210.dp * level(value.toDouble(), range) - 19.dp).padding(end = 6.dp).clearAndSetSemantics {}, c.front, style = Type.style(13, 600).capped())
-            }
-        }
+        Terrain(
+            curve.map { it.copy(x = it.x * ROOM) }, AppLimits.current, Modifier.padding(top = 8.dp).height(210.dp), marksLatest = info.tone != LiveTone.STALE,
+            numbers = true, ground = c.ground, limit = c.front,
+        )
     }
     Column(Modifier.fillMaxWidth().background(c.ground).padding(top = 8.dp, bottom = 20.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
         if (curve.isNotEmpty()) HourLabels(hours(WINDOW, 2, info.now, ROOM), c.onGroundMuted)
@@ -210,7 +208,7 @@ private fun Ufuk(info: LiveInfo, c: LiveColors) {
             }
             val usual = info.tone == LiveTone.CURRENT
             AskButton(info, if (usual) Tint.groundButton else c.onGround, if (usual) Tint.onGround else c.ground)
-            Note(tr("Noktalı çizgiler 70 ve 180 mg/dL genel sınırlarıdır, kişisel hedef değildir. {0}", noAlarm), c.onGroundMuted)
+            Note("${tr("Noktalı çizgiler aralığın sınırlarıdır.")} ${AppLimits.current.note} $noAlarm", c.onGroundMuted)
         }
     }
 }
@@ -252,7 +250,7 @@ private fun Kadran(info: LiveInfo, c: LiveColors) {
                 }
             }
             AskButton(info, Tint.accent, Tint.onAccent)
-            Note(tr("İç halka 70–180 mg/dL genel aralığıdır, kişisel hedef değildir. Kadran son {0} saati çizer. {1}", DIAL_HOURS, noAlarm), Tint.muted, TextAlign.Center)
+            Note("${tr("Kalın halka aralıktır, ince halkalar 100, 200, 300 ve 400 mg/dL'dir.")} ${AppLimits.current.note} ${tr("Kadran son {0} saati çizer.", DIAL_HOURS)} $noAlarm", Tint.muted, TextAlign.Center)
         }
     }
 }
@@ -261,7 +259,7 @@ private fun Kadran(info: LiveInfo, c: LiveColors) {
 private fun LiveDial(info: LiveInfo, last: GlucoseReading, c: LiveColors) {
     val stale = info.tone == LiveTone.STALE
     DialFace(c.front, Modifier.widthIn(max = 340.dp).fillMaxWidth()) {
-        Dial(dialCurve(info.readings, info.now), Modifier.fillMaxWidth(), marksLatest = !stale, face = c.ground, ring = c.ring)
+        Dial(dialCurve(info.readings, info.now), AppLimits.current, Modifier.fillMaxWidth(), marksLatest = !stale, face = c.ground, ring = c.ring)
         Column(Modifier.fillMaxWidth(0.42f), horizontalAlignment = Alignment.CenterHorizontally) {
             val front = if (stale) c.onGroundMuted else c.onGround
             val style = Type.style(if (stale) 56 else 88, 600, 1.0, number = true).capped()
@@ -305,10 +303,10 @@ private fun ColumnScope.Damla(info: LiveInfo, c: LiveColors) {
         Stale(info)
         val curve = liveCurve(info.readings, 3, info.now)
         if (curve.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            DotCurve(curve, Modifier.height(110.dp), 50.0..curve.top(200.0, 10), marksLatest = info.tone != LiveTone.STALE, band = if (info.tone == LiveTone.STALE) Color.White.copy(alpha = 0.35f) else c.ring, line = c.front)
-            HourLabels(hours(3, 1, info.now, 1.0), c.front)
+            DotCurve(curve.map { it.copy(x = it.x * ROOM) }, AppLimits.current, Modifier.height(170.dp), marksLatest = info.tone != LiveTone.STALE, numbers = true, band = if (info.tone == LiveTone.STALE) Color.White.copy(alpha = 0.35f) else c.ring, line = c.front)
+            HourLabels(hours(3, 1, info.now, ROOM), c.front)
         }
-        Note(tr("Açık renkli bant 70–180 mg/dL genel aralığıdır, kişisel hedef değildir. {0}", noAlarm), c.front)
+        Note("${tr("Açık renkli bant aralıktır.")} ${AppLimits.current.note} $noAlarm", c.front)
     }
     var over = c.back
     info.facts.forEachIndexed { i, fact ->

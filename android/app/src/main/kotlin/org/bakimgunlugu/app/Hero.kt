@@ -15,7 +15,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import org.bakimgunlugu.core.CurvePoint
 import org.bakimgunlugu.core.DayPart
 
 /** Ekranın üst bölümünün rengi; üstteki düğme satırı ve durum çubuğu aynı renkte devam eder. Üst bölümü olmayan ekranda boştur. */
@@ -49,6 +48,3 @@ internal fun HourLabels(marks: List<Pair<Double, String>>, color: Color, modifie
 
 internal val dayHours = listOf(0.25 to "06:00", 0.5 to "12:00", 0.75 to "18:00")
 internal fun partHours(part: DayPart) = listOf(1, 2).map { it / 3.0 to "%02d:00".format(part.ordinal * 6 + it * 2) }
-
-/** Eğrinin sığacağı üst sınır. */
-internal fun List<CurvePoint>.top(least: Double = 230.0, room: Int = 15) = maxOf(least, (maxOfOrNull { it.value } ?: 0.0) + room)

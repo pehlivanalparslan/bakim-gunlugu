@@ -39,6 +39,7 @@ import org.bakimgunlugu.core.DayPart
 import org.bakimgunlugu.core.DayPartItems
 import org.bakimgunlugu.core.DayView
 import org.bakimgunlugu.core.Design
+import org.bakimgunlugu.core.GlucoseLimits
 import org.bakimgunlugu.core.dayCurve
 import org.bakimgunlugu.core.tr
 
@@ -50,6 +51,7 @@ internal fun DiaryHero(view: DayView, header: @Composable (front: Color, muted: 
     val front = if (design == Design.DAMLA) Tint.text else Tint.onSky
     val muted = if (design == Design.DAMLA) Tint.muted else Tint.onSkyMuted
     val curve = dayCurve(view)
+    val limits = GlucoseLimits.of(view.target)
     val today = view.day == view.today
     val wide = Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 20.dp)
     TopColor(back)
@@ -61,7 +63,7 @@ internal fun DiaryHero(view: DayView, header: @Composable (front: Color, muted: 
         Box(wide.padding(top = 8.dp)) { header(front, muted) }
         when (design) {
             Design.UFUK -> {
-                if (curve.isNotEmpty()) Terrain(curve, Modifier.padding(top = 8.dp).height(150.dp), 30.0..curve.top(), 3.dp, marksLatest = today)
+                if (curve.isNotEmpty()) Terrain(curve, limits, Modifier.padding(top = 8.dp).height(150.dp), lineWidth = 3.dp, marksLatest = today)
                 Column(
                     Modifier.padding(top = if (curve.isEmpty()) 16.dp else 0.dp).fillMaxWidth().background(Tint.ground).padding(top = if (curve.isEmpty()) 16.dp else 6.dp, bottom = 20.dp),
                     Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally,
@@ -72,7 +74,7 @@ internal fun DiaryHero(view: DayView, header: @Composable (front: Color, muted: 
             }
             Design.KADRAN -> Column(Modifier.padding(top = 16.dp, bottom = 20.dp), gap, Alignment.CenterHorizontally) {
                 if (curve.isNotEmpty()) DialFace(front, Modifier.size(256.dp).clearAndSetSemantics {}) {
-                    Dial(curve, Modifier.size(208.dp), 4.dp, marksLatest = today)
+                    Dial(curve, limits, Modifier.size(208.dp), 4.dp, marksLatest = today)
                     view.overview?.averageMgDl?.let {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("$it", color = Tint.onGround, style = Type.style(44, 600, 1.0, number = true).capped(), maxLines = 1)
@@ -84,7 +86,7 @@ internal fun DiaryHero(view: DayView, header: @Composable (front: Color, muted: 
             }
             Design.DAMLA -> Column(Modifier.padding(top = 14.dp).fillMaxWidth().background(Tint.sky, LayerShape).padding(vertical = 18.dp), gap, Alignment.CenterHorizontally) {
                 if (curve.isNotEmpty()) Column(wide, Arrangement.spacedBy(4.dp)) {
-                    DotCurve(curve, Modifier.height(96.dp), 40.0..curve.top(), 1.4.dp, marksLatest = today)
+                    DotCurve(curve, limits, Modifier.height(120.dp), dot = 1.4.dp, marksLatest = today)
                     HourLabels(dayHours, Tint.onSky)
                 }
                 Facts(Tint.onSky, Tint.onSkyMuted)
@@ -134,7 +136,7 @@ internal fun partColor(part: DayPart): Color = when (AppDesign.current) {
  * [over]: Damla'da köşelerin arkasında görünen, önceki katın rengi.
  */
 @Composable
-internal fun DayPartSection(shown: DayPartItems, over: Color, rows: @Composable () -> Unit) {
+internal fun DayPartSection(shown: DayPartItems, limits: GlucoseLimits, over: Color, rows: @Composable () -> Unit) {
     val part = shown.part
     val curve = shown.curve
     val back = partColor(part)
@@ -150,7 +152,7 @@ internal fun DayPartSection(shown: DayPartItems, over: Color, rows: @Composable 
     when (AppDesign.current) {
         Design.UFUK -> Column(Modifier.fillMaxWidth().background(back)) {
             Title(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = if (curve.isEmpty()) 10.dp else 0.dp))
-            if (curve.isNotEmpty()) Terrain(curve, Modifier.height(88.dp), 20.0..curve.top(), 3.dp, marksLatest = false, limit = front)
+            if (curve.isNotEmpty()) Terrain(curve, limits, Modifier.height(88.dp), lineWidth = 3.dp, marksLatest = false, limit = front)
             Column(
                 Modifier.fillMaxWidth().background(if (curve.isEmpty()) back else Tint.ground).padding(top = if (curve.isEmpty()) 0.dp else 4.dp, bottom = if (shown.items.isEmpty()) 8.dp else 16.dp),
                 Arrangement.spacedBy(10.dp),
@@ -167,7 +169,7 @@ internal fun DayPartSection(shown: DayPartItems, over: Color, rows: @Composable 
             Column(Modifier.weight(1f).padding(bottom = 18.dp), gap) {
                 Row(horizontalArrangement = gap, verticalAlignment = Alignment.CenterVertically) {
                     Title(Modifier.weight(1f))
-                    if (curve.isNotEmpty()) Dial(curve.map { it.copy(x = (part.ordinal + it.x) / 4) }, Modifier.size(68.dp), 2.6.dp, ticks = false, marksLatest = false)
+                    if (curve.isNotEmpty()) Dial(curve.map { it.copy(x = (part.ordinal + it.x) / 4) }, limits, Modifier.size(68.dp), 2.6.dp, ticks = false, marksLatest = false)
                 }
                 if (shown.items.isNotEmpty()) Column { rows() }
             }
@@ -175,7 +177,7 @@ internal fun DayPartSection(shown: DayPartItems, over: Color, rows: @Composable 
         Design.DAMLA -> Column(Modifier.fillMaxWidth().background(over).background(back, LayerShape).padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 20.dp), Arrangement.spacedBy(10.dp)) {
             Title(Modifier.padding(horizontal = 8.dp))
             if (curve.isNotEmpty()) Column(Modifier.padding(horizontal = 8.dp), Arrangement.spacedBy(2.dp)) {
-                DotCurve(curve, Modifier.height(72.dp), 40.0..curve.top(), 1.8.dp, marksLatest = false, band = Tint.surface.copy(alpha = 0.45f), line = front)
+                DotCurve(curve, limits, Modifier.height(88.dp), dot = 1.8.dp, marksLatest = false, band = Tint.surface.copy(alpha = 0.45f), line = front)
                 HourLabels(partHours(part), front)
             }
             if (shown.items.isNotEmpty()) Column { rows() }

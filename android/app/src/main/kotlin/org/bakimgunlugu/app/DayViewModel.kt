@@ -30,6 +30,7 @@ import org.bakimgunlugu.core.Food
 import org.bakimgunlugu.core.FoodPick
 import org.bakimgunlugu.core.FoodTable
 import org.bakimgunlugu.core.FrequentMeal
+import org.bakimgunlugu.core.GlucoseLimits
 import org.bakimgunlugu.core.InvalidEntry
 import org.bakimgunlugu.core.LabelDraft
 import org.bakimgunlugu.core.LabelReading
@@ -120,6 +121,13 @@ class DayViewModel(
 
     var state by mutableStateOf<DayState>(DayState.Loading)
         private set
+    /** Canlı grafiklerin aralığı. Örnek günlüğün hedefi gerçek ölçümlere uygulanmaz; yanıt henüz gelmediyse null. */
+    val liveLimits: GlucoseLimits?
+        get() = if (!personal) GlucoseLimits.GENERAL else when (val now = state) {
+            is DayState.Loaded -> GlucoseLimits.of(now.view.target)
+            DayState.NotShared, DayState.NotConnected -> GlucoseLimits.GENERAL
+            else -> null
+        }
     private var requested = "today"
     private var job: Job? = null
     private var fetchedAt = Instant.EPOCH
@@ -191,6 +199,9 @@ class DayViewModel(
         val stale = Duration.between(fetchedAt, clock()).abs() >= Duration.ofMinutes(1)
         if (stale && (state is DayState.Loaded || state is DayState.NotShared) && job?.isActive != true) fetch()
     }
+
+    /** Hedef değişince açık gün de yeni aralıkla çizilir. */
+    fun targetChanged() { if (state is DayState.Loaded) fetch() }
 
     fun received() {
         fetchedAt = Instant.EPOCH

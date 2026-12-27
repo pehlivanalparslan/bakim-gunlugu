@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import org.bakimgunlugu.core.CurvePoint
 import org.bakimgunlugu.core.Design
+import org.bakimgunlugu.core.GlucoseLimits
 import org.bakimgunlugu.core.Report
 import org.bakimgunlugu.core.changeText
 import org.bakimgunlugu.core.formatPercent
@@ -84,7 +85,7 @@ private fun TypicalDay(report: Report) {
         CurvePoint((h.hour + 0.5) / 24, h.median.toDouble(), segment)
     }
     if (points.isEmpty()) return
-    Terrain(points, Modifier.height(150.dp), 30.0..points.top(), marksLatest = false, bounds = report.target.lowMgDl.toDouble()..report.target.highMgDl.toDouble())
+    Terrain(points, GlucoseLimits.of(report.target), Modifier.height(150.dp), marksLatest = false)
     Column(Modifier.fillMaxWidth().background(Tint.ground).padding(top = 6.dp, bottom = 18.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
         HourLabels(dayHours, Tint.onGroundMuted)
         Note(tr("Tipik gün: her saatin ortanca değeri. Noktalı çizgiler hedefinizin sınırlarıdır."), Tint.onGroundMuted)

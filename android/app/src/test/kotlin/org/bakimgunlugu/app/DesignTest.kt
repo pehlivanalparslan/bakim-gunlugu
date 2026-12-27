@@ -11,14 +11,17 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import java.io.File
 import java.time.Instant
 import kotlin.math.sin
 import kotlinx.serialization.json.Json
 import org.bakimgunlugu.core.Design
+import org.bakimgunlugu.core.GlucoseLimits
 import org.bakimgunlugu.core.GlucoseReading
 import org.bakimgunlugu.core.LiveFact
 import org.bakimgunlugu.core.Report
+import org.bakimgunlugu.core.Target
 import org.bakimgunlugu.core.Trend
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -39,14 +42,17 @@ class DesignTest {
     @get:Rule val compose = createComposeRule()
     private val context: Context = RuntimeEnvironment.getApplication()
 
-    @After fun usual() = AppDesign.choose(context, Design.UFUK)
+    @After fun usual() {
+        AppDesign.choose(context, Design.UFUK)
+        AppLimits.save(context, GlucoseLimits.GENERAL)
+    }
 
     private fun texts(node: SemanticsNode): List<String> = (
         node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
     ) + node.children.flatMap(::texts)
 
     /** Çizimin kendi açıklaması tasarıma özgüdür. */
-    private val own = listOf("genel sınırlarıdır", "genel aralığıdır", "Tipik gün:", "Her halka", "Her damla")
+    private val own = listOf("Noktalı çizgiler", "Kalın halka", "Açık renkli bant", "Tipik gün:", "Her halka", "Her damla")
 
     private fun compare(name: String, content: @Composable () -> Unit) {
         AppDesign.restore(context)
@@ -82,6 +88,18 @@ class DesignTest {
 
     @Test fun `canlı değer`() = live("canli", 142)
     @Test @Config(qualifiers = "+night") fun `canlı değer, koyu`() = live("canli-koyu", 142)
+    /** Kişinin aralığında sarı, kırmızı ve 70 altı birlikte görünür; altta canlı grafik ve gece ekranının çizimi. */
+    @Test fun `kişinin aralığı`() {
+        AppLimits.save(context, GlucoseLimits.of(Target(90, 150, 70)))
+        live("aralik", 142) { LiveChart((260 downTo 0).map { GlucoseReading(now.minusSeconds(it * 300L), (118 + 78 * sin(it / 6.0)).toInt(), null) }, now, 24) }
+        compose.onNodeWithText("90–150 mg/dL, belirlediğiniz hedef aralıktır.").assertExists()
+        listOf("Aralığın üstü", "Aralığın altı", "70 mg/dL altı").forEach { compose.onNodeWithText(it).assertExists() }
+    }
+    @Test @Config(qualifiers = "+night") fun `kişinin aralığı, koyu`() {
+        AppLimits.save(context, GlucoseLimits.of(Target(90, 150, 70)))
+        live("aralik-koyu", 142) { LiveChart((260 downTo 0).map { GlucoseReading(now.minusSeconds(it * 300L), (118 + 78 * sin(it / 6.0)).toInt(), null) }, now, 24) }
+    }
+
     @Test fun `düşük değer`() = live("dusuk", 58, trend = Trend.DOUBLE_DOWN)
     @Test fun `eski değer`() = live("eski", 142, 27)
     @Test fun `ölçüm yok`() = live("yok", null)
