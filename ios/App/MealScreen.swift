@@ -25,27 +25,31 @@ struct MealScreen: View {
     }
 
     private var estimate: some View {
-        Page {
-            VStack(alignment: .leading, spacing: 16) {
-                if hasQuery { results } else { chosenAndList }
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 16)
-        }
-        // Aramaya başlayınca ve bitince liste başından görünsün.
-        .id(hasQuery)
-        .scrollDismissesKeyboard(.interactively)
         // Arama kutusu hep görünür; klavye açıkken altında olabildiğince çok sonuç kalsın diye arama sırasında başlık ve toplam gizlenir.
-        .safeAreaInset(edge: .top, spacing: 0) {
+        // Kaydırılan bölümün dışındadır: liste değişirken yeniden kurulmaz, klavye ve odak kapanmaz.
+        VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 14) {
                 if !hasQuery { SheetHeader(title: tr("Karbonhidrat tahmini"), closeLabel: tr("Forma dön")) { model.closeMeal() } }
                 search.padding(.horizontal, 20).padding(.top, hasQuery ? 12 : 0)
             }
             .padding(.bottom, 8)
             .frame(maxWidth: 640)
-            .frame(maxWidth: .infinity)
-            .background(Palette.background)
+            .foregroundStyle(Palette.text)
+            ScrollViewReader { list in
+                Page {
+                    VStack(alignment: .leading, spacing: 16) {
+                        if hasQuery { results } else { chosenAndList }
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 16)
+                    .id("liste")
+                }
+                .scrollDismissesKeyboard(.interactively)
+                // Yazı değişince sonuçlar, arama bitince öğün baştan görünsün.
+                .onChange(of: query) { list.scrollTo("liste", anchor: .top) }
+            }
         }
+        .background(Palette.background)
         .safeAreaInset(edge: .bottom, spacing: 0) { if !hasQuery && (!meal.picks.isEmpty || model.message != nil) { submit } }
         .disabled(model.busy)
         .interactiveDismissDisabled()
