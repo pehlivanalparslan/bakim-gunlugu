@@ -36,7 +36,8 @@ Hesap kişinindir, günlüğün değil. Kendiliğinden hesap açılamaz; her hes
 - Kodlar veritabanında yalnız özet olarak durur ve istek gövdesinde gönderilir, adreste değil. Bağlantıda kod `#davet=` bölümüne yazılır; tarayıcı bu bölümü sunucuya göndermez, bu yüzden erişim günlüklerine düşmez.
 - İstekler günlüğü `Diary-Id` başlığıyla söyler. Tek günlüğü olan kişi için başlık gerekmez; birden çoksa ve başlık yoksa istek 409 alır, sunucu tahmin etmez.
 - Kurtarma kodu hesap açılırken bir kez gösterilir. Şifre değişince veya kurtarılınca eski oturumlar kapanır.
-- Televizyon ekranları (`/api/v1/screen`) ve canlı bildirim işçisi günlük başına ayrılana kadar bu kipte kapalıdır.
+- Televizyonun oturumu yoktur; günlüğü çerezindeki anahtar söyler (`günlük.anahtar`, `ScreenDiaries`).
+- Canlı bildirim işçisi her günlüğe ayrı iş parçacığında bakar; birinin yavaş kaynağı ötekileri bekletmez. Bildirimin başlığında kimin olduğu yazar, `diary` alanında kimliği vardır.
 
 ## Yeni kod yazarken
 

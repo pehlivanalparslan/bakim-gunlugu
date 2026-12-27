@@ -52,8 +52,8 @@ class DiaryFilter extends OncePerRequestFilter {
         var path = request.getRequestURI();
         var asked = request.getHeader(HEADER);
         var session = path.equals("/api/v1/session");
-        // Kişinin kendisiyle ilgili adresler; hiçbir günlüğe dokunmazlar.
-        if (!path.startsWith("/api/v1/") || path.startsWith("/api/v1/account") || path.startsWith("/api/v1/people") || session && (asked == null || !request.getMethod().equals("GET"))) {
+        // Kişinin kendisiyle ilgili adresler hiçbir günlüğe dokunmaz; ekranın günlüğünü çerezi söyler (ScreenDiaries).
+        if (!path.startsWith("/api/v1/") || path.startsWith("/api/v1/account") || path.startsWith("/api/v1/people") || path.equals("/api/v1/screen") || session && (asked == null || !request.getMethod().equals("GET"))) {
             chain.doFilter(request, response);
             return;
         }

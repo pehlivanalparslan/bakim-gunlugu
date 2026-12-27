@@ -27,9 +27,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 import org.bakimgunlugu.LivePush.Request;
 import org.bakimgunlugu.LivePushStore.Saved;
 import org.bakimgunlugu.LiveSource.Login;
@@ -46,7 +48,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** Sahte Dexcom ve sahte Apple sunucusuyla uzaktaki iPhone'un güncellenmesi. */
 class LivePushTest {
-    private record Sent(String path, String type, String channel, String priority, String authorization, JsonNode body) {
+    private record Sent(String path, String type, String channel, String priority, String authorization, String collapse, JsonNode body) {
         JsonNode aps() {
             return body.path("aps");
         }
@@ -76,16 +78,19 @@ class LivePushTest {
         fake = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         fake.createContext("/General/", x -> {
             logins.incrementAndGet();
-            if (passwordAccepted) reply(x, 200, json.writeValueAsString(UUID.nameUUIDFromBytes(new byte[] {1}).toString()));
+            var body = json.readTree(x.getRequestBody().readAllBytes());
+            // Oturum hesabı söyler; her çocuğun kaynağı ayrı ölçüm verebilir.
+            var account = body.has("accountName") ? UUID.nameUUIDFromBytes(body.get("accountName").asString().getBytes(StandardCharsets.UTF_8)).toString() : body.path("accountId").asString();
+            if (passwordAccepted) reply(x, 200, json.writeValueAsString(account));
             else reply(x, 500, "{\"Code\":\"AccountPasswordInvalid\"}");
         });
-        fake.createContext("/Publisher/", x -> reply(x, 200, json.writeValueAsString(readings.reversed().stream()
+        fake.createContext("/Publisher/", x -> reply(x, 200, json.writeValueAsString(readingsOf(x).reversed().stream()
                 .map(r -> Map.of("WT", "Date(" + r.time().toEpochMilli() + ")", "Value", r.mgdl(), "Trend", "FortyFiveUp")).toList())));
         fake.createContext("/apple/", x -> {
             var h = x.getRequestHeaders();
             var body = json.readTree(x.getRequestBody().readAllBytes());
             apple.add(new Sent(x.getRequestURI().getPath(), h.getFirst("apns-push-type"), h.getFirst("apns-channel-id"),
-                    h.getFirst("apns-priority"), h.getFirst("authorization"), body));
+                    h.getFirst("apns-priority"), h.getFirst("authorization"), h.getFirst("apns-collapse-id"), body));
             if (x.getRequestURI().getPath().endsWith("/channels")) {
                 x.getResponseHeaders().add("apns-channel-id", "a2FuYWw=");
                 reply(x, 201, "");
@@ -314,6 +319,51 @@ class LivePushTest {
         try (var client = java.net.http.HttpClient.newBuilder().proxy(java.net.http.HttpClient.Builder.NO_PROXY).build()) {
             var request = java.net.http.HttpRequest.newBuilder(java.net.URI.create(url)).header("Push-Tick-Code", code).POST(java.net.http.HttpRequest.BodyPublishers.noBody()).build();
             return client.send(request, java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode();
+        }
+    }
+
+    private final Map<String, List<LiveReading>> perAccount = new ConcurrentHashMap<>();
+
+    private List<LiveReading> readingsOf(HttpExchange x) {
+        return perAccount.entrySet().stream().filter(e -> x.getRequestURI().getQuery().contains(UUID.nameUUIDFromBytes(e.getKey().getBytes(StandardCharsets.UTF_8)).toString()))
+                .map(Map.Entry::getValue).findFirst().orElse(readings);
+    }
+
+    /** Aynı telefonda iki çocuğun günlüğü: her uyarı kimin olduğunu söyler ve biri ötekinin yerine geçmez. */
+    @Test
+    void keepsEachDiaryApart() throws Exception {
+        var now = Instant.now();
+        perAccount.put("ece", List.of(new LiveReading(now.minusSeconds(660), 64, null), new LiveReading(now.minusSeconds(360), 61, null)));
+        perAccount.put("can", List.of(new LiveReading(now.minusSeconds(660), 150, null), new LiveReading(now.minusSeconds(360), 151, null)));
+        var url = "http://127.0.0.1:" + fake.getAddress().getPort();
+        try (var server = new PersonalServer(folder, "--diary.many=true", "--push.apple-key-file=" + folder.resolve("apple.p8"), "--push.apple-key-id=ANAHTAR123", "--push.apple-team-id=TAKIM12345",
+                "--push.apple-send-url=" + url + "/apple", "--push.apple-channel-url=" + url + "/apple", "--push.source-url=" + url, "--push.retry=100ms", "--push.poll=100ms")) {
+            var parent = PeopleTest.Rules.signUp(server, PersonalServer.CODE, "anne", "Anne");
+            var ids = new ArrayList<String>();
+            for (var child : List.of("Ece", "Can", "Kaynaksız")) ids.add(parent.ok("POST", "account/diaries", "{\"name\":\"" + child + "\"}").json().get("id").asString());
+            var alerts = "{\"token\":\"" + "cd".repeat(32) + "\",\"zone\":\"Europe/Istanbul\",\"news\":true,\"profiles\":{\"own\":{\"day\":{\"low\":70,\"high\":140,\"highMinutes\":0,\"fast\":0}},\"timed\":{}}}";
+            for (var i = 0; i < 2; i++) {
+                parent.diary = ids.get(i);
+                parent.ok("PUT", "phone-alerts", alerts);
+                parent.ok("PUT", "live-push", "{\"login\":{\"vendor\":\"dexcom\",\"username\":\"" + List.of("ece", "can").get(i) + "\",\"password\":\"gizli-sifre\",\"region\":\"outsideUS\"}}");
+            }
+            var sent = new ArrayList<Sent>();
+            for (var i = 0; i < 6; i++) sent.add(next());
+            assertNull(apple.poll(500, TimeUnit.MILLISECONDS), "Kaynağı olmayan günlük bir şey yollamamalı");
+            var shown = sent.stream().filter(m -> "alert".equals(m.type())).collect(Collectors.toMap(m -> m.body().get("diary").asString(), m -> m.aps().at("/alert/title").asString()));
+            assertEquals(Map.of(ids.get(0), "Ece: Şeker düşük: 61 mg/dL", ids.get(1), "Can: Şeker yüksek: 151 mg/dL"), shown);
+            assertEquals(2, sent.stream().filter(m -> "alert".equals(m.type())).map(Sent::collapse).distinct().count());
+            // Birinin kaynağı girişi reddederse öteki sürer.
+            parent.diary = ids.get(0);
+            parent.ok("DELETE", "live-push", null);
+            perAccount.put("can", List.of(perAccount.get("can").getLast(), new LiveReading(now, 139, null)));
+            assertEquals(139, next().aps().path("content-state").path("mgdl").asInt());
+            assertFalse(parent.get("live-push").get("on").asBoolean());
+            // Silinen günlüğün kaynağı artık okunmaz.
+            server.context.getBean(Diaries.class).delete(ids.get(1));
+            Thread.sleep(300);
+            perAccount.put("can", List.of(new LiveReading(now.plusSeconds(1), 145, null)));
+            assertNull(apple.poll(500, TimeUnit.MILLISECONDS));
         }
     }
 

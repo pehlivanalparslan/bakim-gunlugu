@@ -78,6 +78,7 @@ class Diaries {
         db.sql("DELETE FROM server_diary WHERE id = :id").param("id", checked(id)).update();
         db.sql("DELETE FROM server_membership WHERE diary = :id").param("id", id).update();
         db.sql("DELETE FROM server_invite WHERE diary = :id").param("id", id).update();
+        db.sql("DELETE FROM server_screen_code WHERE diary = :id").param("id", id).update();
         forget(id);
         source.drop(id);
     }
@@ -87,11 +88,16 @@ class Diaries {
         return db.sql("SELECT id FROM server_diary ORDER BY created, id").query(String.class).list();
     }
 
+    /** Dışarıdan gelen, biçimi denetlenmemiş kimlik de sorulabilir. */
+    boolean exists(String id) {
+        return db.sql("SELECT COUNT(*) FROM server_diary WHERE id = :id").param("id", id).query(Integer.class).single() == 1;
+    }
+
     /** `work`, bu günlüğün içinde yapılır. Olmayan veya silinmiş günlük açılmaz. */
     <T> T in(String id, Supplier<T> work) {
         if (!id.equals(CurrentDiary.MAIN)) {
             requireMany();
-            if (db.sql("SELECT COUNT(*) FROM server_diary WHERE id = :id").param("id", checked(id)).query(Integer.class).single() == 0) {
+            if (!exists(checked(id))) {
                 // Başka bir kopyada silindi.
                 forget(id);
                 throw new IllegalStateException("Günlük yok");

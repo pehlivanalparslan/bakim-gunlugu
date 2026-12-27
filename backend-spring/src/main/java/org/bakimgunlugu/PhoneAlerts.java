@@ -49,15 +49,17 @@ class PhoneAlerts {
     private final ApplePush apple;
     private final Members members;
     private final CurrentDiary current;
+    private final Diaries diaries;
     private final Clock clock;
 
-    PhoneAlerts(JdbcClient db, Seal seal, JsonMapper json, ApplePush apple, Members members, CurrentDiary current, Clock clock) {
+    PhoneAlerts(JdbcClient db, Seal seal, JsonMapper json, ApplePush apple, Members members, CurrentDiary current, Diaries diaries, Clock clock) {
         this.db = db;
         this.seal = seal;
         this.json = json;
         this.apple = apple;
         this.members = members;
         this.current = current;
+        this.diaries = diaries;
         this.clock = clock;
     }
 
@@ -90,7 +92,7 @@ class PhoneAlerts {
             GlucoseAlert.of(readings, phone.profiles().at(now, zone), zone, now)
                     .filter(a -> GlucoseAlert.allows(phone.quietUntil(), a.kind(), now))
                     // Gönderilemeyen uyarı gelmiş sayılmaz; sonraki ölçümde yeniden denenir.
-                    .filter(a -> send(phone, new ApplePush.Alert(a.kind().group, a.title(), a.text(), a.kind().isLow() ? ApplePush.Level.URGENT : ApplePush.Level.USUAL,
+                    .filter(a -> send(phone, alert(a.kind().group, a.title(), a.text(), a.kind().isLow() ? ApplePush.Level.URGENT : ApplePush.Level.USUAL,
                             a.kind() == Kind.veryLow, a.kind().isLow() && phone.news())))
                     .ifPresent(a -> update(phone.raised(a.kind(), now)));
         }
@@ -108,11 +110,18 @@ class PhoneAlerts {
                 Texts.use(phone.language());
                 var at = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.of(phone.zone())).format(clockNow);
                 var help = kind == Attention.Kind.HELP;
-                send(phone, new ApplePush.Alert("haber", help ? tr("{0} bakmanızı istiyor", sender.name()) : tr("{0} ilgileniyor", sender.name()),
+                send(phone, alert("haber", help ? tr("{0} bakmanızı istiyor", sender.name()) : tr("{0} ilgileniyor", sender.name()),
                         help ? tr("Saat {0}. Bakabilecekseniz \"Ben ilgileniyorum\" deyin.", at) : tr("Saat {0}. Şeker verildiği anlamına gelmez; şekeri izlemeyi sürdürün.", at),
                         help ? ApplePush.Level.URGENT : ApplePush.Level.USUAL, false, help));
             }
         }));
+    }
+
+    /** Telefon iki çocuğun günlüğüne bağlı olabilir: başlıkta kimin olduğu yazar ve birinin uyarısı ötekininkinin yerine geçmez. */
+    private ApplePush.Alert alert(String id, String title, String text, ApplePush.Level level, boolean critical, boolean answer) {
+        if (!current.many()) return new ApplePush.Alert(null, id, title, text, level, critical, answer);
+        var name = diaries.name(current.id());
+        return new ApplePush.Alert(current.id(), id + "-" + current.id(), name.isEmpty() ? title : name + ": " + title, text, level, critical, answer);
     }
 
     /** Erişimi biten veya şekeri artık görmeyen kişiye değer yollanmaz. */

@@ -1,6 +1,7 @@
 package org.bakimgunlugu;
 
 import java.net.CookieManager;
+import java.net.HttpCookie;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -105,6 +106,20 @@ class PersonalServer implements AutoCloseable {
             var answer = send(method, path, body);
             if (answer.status() / 100 != 2) throw new AssertionError(method + " " + path + ": " + answer);
             return answer;
+        }
+
+        String cookie(String name) {
+            return cookies.getCookieStore().getCookies().stream().filter(c -> c.getName().equals(name)).findFirst().orElseThrow().getValue();
+        }
+
+        void cookie(String name, String value) {
+            // Aynı adlı çerez başka bir alan adıyla kalırsa ikisi birden gönderilir.
+            var store = cookies.getCookieStore();
+            store.getCookies().stream().filter(c -> c.getName().equals(name)).toList().forEach(c -> store.remove(URI.create(base), c));
+            var cookie = new HttpCookie(name, value);
+            cookie.setPath("/api/v1");
+            cookie.setVersion(0);
+            store.add(URI.create(base), cookie);
         }
 
         JsonNode get(String path) {

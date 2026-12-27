@@ -51,8 +51,8 @@ class Security {
             http.authorizeHttpRequests(a -> a
                     .requestMatchers(HttpMethod.POST, "/api/v1/people/**", "/api/v1/people").permitAll()
                     .requestMatchers("/api/v1/account/**").access((user, context) -> new AuthorizationDecision(context.getRequest().getAttribute(DiaryFilter.ACCOUNT) != null))
-                    // Ekranın anahtarı henüz hangi günlüğe ait olduğunu söylemiyor.
-                    .requestMatchers("/api/v1/screen", "/api/v1/screens/**").denyAll());
+                    // Günlüğü çerezdeki anahtar söyler; anahtara ve onaya ScreenController bakar.
+                    .requestMatchers("/api/v1/screen").permitAll());
         }
         // Zamanlayıcının çerezi yoktur; isteği yalnız kodla tanınır.
         return http.csrf(c -> c.spa().ignoringRequestMatchers(PushTick.PATH))
@@ -72,7 +72,11 @@ class Security {
 
     private static String reason(HttpServletRequest request) {
         return request.getAttribute(AccessRules.NO_CONSENT) == null ? tr("Bu bölüm sizinle paylaşılmıyor")
-                : tr("Günlük sahibi aydınlatma metnini henüz onaylamadı. Günlüğün web sayfasında giriş yapıp onaylayınca kayıtlar açılır");
+                : noConsent();
+    }
+
+    static String noConsent() {
+        return tr("Günlük sahibi aydınlatma metnini henüz onaylamadı. Günlüğün web sayfasında giriş yapıp onaylayınca kayıtlar açılır");
     }
 
     /** Giriş SessionController'dadır; Spring'in kendi ürettiği varsayılan kullanıcı oluşmasın. */

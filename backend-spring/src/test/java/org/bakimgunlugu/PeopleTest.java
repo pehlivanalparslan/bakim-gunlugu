@@ -129,6 +129,47 @@ class PeopleTest {
             }
         }
 
+        /** Televizyonun oturumu yoktur; günlüğü çerezi söyler ve yalnız kendi günlüğünde geçer. */
+        @Test
+        void screensBelongToOneDiary() {
+            try (var server = start()) {
+                var operator = signUp(server, PersonalServer.CODE, "yonetici", "Yönetici");
+                var ece = family(server, operator, "ece.anne", "Ece'nin annesi", "Ece");
+                var can = family(server, operator, "can.baba", "Can'ın babası", "Can");
+                var glucose = "{\"source\":\"Dexcom\",\"readings\":[{\"at\":\"" + CareRules.iso(Instant.now().minusSeconds(60)) + "\",\"mgDl\":%d}]}";
+                ece.ok("PUT", "glucose", glucose.formatted(117));
+                can.ok("PUT", "glucose", glucose.formatted(208));
+                var tv = server.phone();
+                assertEquals(401, tv.status("GET", "screen"));
+                assertEquals(403, tv.send("POST", "screen", "{\"code\":\"AAAA-AAAA-AAAA\"}").status());
+                var code = ece.ok("POST", "screens", "{\"name\":\"Salon\"}").json().get("code").asString();
+                tv.ok("POST", "screen", "{\"code\":\"" + code.toLowerCase() + "\"}");
+                assertEquals(403, server.phone().send("POST", "screen", "{\"code\":\"" + code + "\"}").status(), "Kod bir kez kullanılır");
+                assertEquals(117, tv.get("screen").at("/readings/0/mgDl").asInt());
+                assertTrue(tv.get("session").get("screen").asBoolean());
+                assertEquals(401, tv.status("GET", "days/today"));
+                // Çerezdeki veya başlıktaki günlük değiştirilince Can'ın şekeri görünmez.
+                tv.diary = can.diary;
+                assertEquals(117, tv.get("screen").at("/readings/0/mgDl").asInt());
+                var key = tv.cookie(ScreenController.COOKIE);
+                assertEquals(ece.diary, key.split("\\.")[0]);
+                for (var forged : List.of(can.diary + "." + key.split("\\.")[1], key.split("\\.")[1], "x' OR '1'='1." + key.split("\\.")[1], ".", "")) {
+                    tv.cookie(ScreenController.COOKIE, forged);
+                    assertEquals(forged, tv.cookie(ScreenController.COOKIE));
+                    assertEquals(401, tv.status("GET", "screen"), forged);
+                }
+                tv.cookie(ScreenController.COOKIE, key);
+                assertEquals(0, can.get("screens").size());
+                // Aynı tarayıcıda iki günlüğü olan kişi girişliyse de ekran çalışır.
+                can.ok("POST", "account/diaries", "{\"name\":\"İkinci\"}");
+                can.cookie(ScreenController.COOKIE, key);
+                can.diary = null;
+                assertEquals(117, can.get("screen").at("/readings/0/mgDl").asInt());
+                ece.ok("DELETE", "screens/" + ece.get("screens").get(0).get("id").asString(), null);
+                assertEquals(401, tv.status("GET", "screen"));
+            }
+        }
+
         /** Kişinin yerine başkası davet edilince eski hesap günlüğe giremez. */
         @Test
         void replacedMemberLosesAccess() {
@@ -223,7 +264,7 @@ class PeopleTest {
             }
         }
 
-        private static Phone family(PersonalServer server, Phone operator, String login, String name, String child) {
+        static Phone family(PersonalServer server, Phone operator, String login, String name, String child) {
             var phone = signUp(server, operator.ok("POST", "account/family-invites", "{}").json().get("code").asString(), login, name);
             phone.diary = phone.ok("POST", "account/diaries", "{\"name\":\"" + child + "\"}").json().get("id").asString();
             return phone;
@@ -235,7 +276,7 @@ class PeopleTest {
             return phone;
         }
 
-        private static Phone signUp(PersonalServer server, String code, String login, String name) {
+        static Phone signUp(PersonalServer server, String code, String login, String name) {
             return signUp(server.phone(), code, login, name);
         }
 
