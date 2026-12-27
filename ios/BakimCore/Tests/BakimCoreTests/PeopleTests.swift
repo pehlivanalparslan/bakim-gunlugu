@@ -87,6 +87,7 @@ private final class ManyDiary: Diary, @unchecked Sendable {
     func saveEntry(id: String, _ entry: Entry) async throws { await server.log("kayıt \(entry.type) \(diary ?? "")") }
     func deleteEntry(id: String) async throws {}
     func setSeparate(id: String, otherId: String, separate: Bool) async throws {}
+    func savePumpEvents(_ events: PumpEvents) async throws { await server.log("doz \(diary ?? "")") }
     func saveGlucose(_ glucose: GlucoseUpload) async throws { await server.log("ölçüm \(glucose.readings.count) \(diary ?? "")") }
 }
 
@@ -99,6 +100,13 @@ private final class Memory: DiaryStore {
 
 private final class OneReading: GlucoseSource {
     func readings(minutes: Int) async throws -> [GlucoseReading] { [GlucoseReading(time: date("2026-12-23T18:25:00+03:00"), mgdl: 120, trend: nil)] }
+}
+
+private final class OneDose: InsulinSource {
+    func readings(minutes: Int) async throws -> [GlucoseReading] { [] }
+    func insulin(from: Date, to: Date) async throws -> InsulinLog {
+        InsulinLog(boluses: [Bolus(id: "b", time: from.addingTimeInterval(60), units: 2.5, requested: nil, automatic: false, extended: false, enteredBy: nil)], basals: [], incomplete: false, from: from, to: to)
+    }
 }
 
 @MainActor
@@ -280,6 +288,35 @@ private func login(_ diary: DiaryChoice? = nil, address: String = host) throws -
         #expect(await home.server.sent.filter { $0.hasPrefix("ölçüm") } == ["ölçüm 1 b"])
         let read = try JSONDecoder().decode(ExportState.self, from: JSONEncoder().encode(state))
         #expect(read == state)
+    }
+
+    @Test func pompaninDozlariYalnizSecilenGunlugeYazilir() async throws {
+        let home = Home(Many([ece, can]), try login(can))
+        await home.start()
+        let export = DiaryExport(diary: home.day), source = OneDose()
+        let from = SourceLogin.dexcom(DexcomCredentials(username: "a", password: "b", region: .outsideUS))
+        let now = date("2026-12-23T18:25:00+03:00")
+        let latest = try await source.insulin(from: now.addingTimeInterval(-86_400), to: now)
+        var state = ExportState()
+        #expect(!export.isOn(state) && export.pumpHint(state)?.contains("pompa Can için") == true)
+        await export.sendInsulin(latest, from: source, from, state) { $0(&state) }
+        #expect(await home.server.sent.allSatisfy { !$0.hasPrefix("doz") })
+        export.choose(true, &state)
+        await export.sendInsulin(latest, from: source, from, state) { $0(&state) }
+        #expect(await home.server.sent.contains("doz b") && export.pumpHint(state) == nil && state.insulinSentTo == now)
+        await home.open(ece)
+        await export.sendInsulin(latest, from: source, from, state) { $0(&state) }
+        #expect(await !home.server.sent.contains("doz a"))
+    }
+
+    @Test func rehberAcikkenDavetFormuRehberdeAcilir() async throws {
+        let home = Home(Many([], signedIn: false), nil)
+        home.day.invitePlace = .setup
+        home.day.openConnect(in: .setup)
+        home.day.openInvite(link)
+        #expect(home.day.connectPlace == nil && home.people.covers)
+        home.day.openConnect(in: home.day.invitePlace)
+        #expect(home.day.connectPlace == .setup && home.day.invitation == link)
     }
 
     @Test func tekGunluguOlanSahibinSensoruSorulmadanBaglanir() async throws {

@@ -50,7 +50,9 @@ class NowController {
         var readings = readings(1, today, events);
         var dose = settings.dose().orElse(null);
         var hypos = care.records().stream().filter(r -> r.kind().equals("hypo")).map(r -> CareRules.instant(r.at())).toList();
-        return NowAdvice.of(now, readings, events, dose, care.view(now).ketone(), question, tasks.openInsulin(now, NowAdvice.action(dose)), hypos);
+        var unsure = new ArrayList<>(tasks.openInsulin(now, NowAdvice.action(dose)));
+        unsure.addAll(diary.latePumps(now));
+        return NowAdvice.of(now, readings, events, dose, care.view(now).ketone(), question, unsure, hypos);
     }
 
     /** Ayar girilmediyse 204. */

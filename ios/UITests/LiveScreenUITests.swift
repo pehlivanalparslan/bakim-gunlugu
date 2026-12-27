@@ -8,7 +8,7 @@ final class LiveScreenUITests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         // Dil seçimi testi, telefonun dilini zorlamadan açılır.
-        app = name.contains("testDilSecimi") ? XCUIApplication() : .turkish()
+        app = name.contains("testDilSecimi") ? XCUIApplication().guideSeen(true) : .turkish()
         app.launchEnvironment["DEXCOM_URL"] = "http://localhost:8090"
         app.launchEnvironment["LIBRE_URL"] = "http://localhost:8090"
         app.launchEnvironment["NIGHTSCOUT_URL"] = "http://localhost:8090"
@@ -118,7 +118,7 @@ final class LiveScreenUITests: XCTestCase {
     func testDilSecimi() {
         addTeardownBlock { @MainActor in
             // Test yarıda kaldıysa açık bir pencere ayarları örter; uygulama yeniden açılınca kalkar.
-            let app = XCUIApplication()
+            let app = XCUIApplication().guideSeen(true)
             app.launch()
             if app.buttons["Settings"].waitForExistence(timeout: 15) { app.buttons["Settings"].tap() }
             if app.buttons["Türkçe"].waitForExistence(timeout: 5) { app.buttons["Türkçe"].tap() }
@@ -178,7 +178,7 @@ final class LiveScreenUITests: XCTestCase {
     /// Gerçek sunuculara gidilmez; yalnız seçim ve form denetlenir.
     func testDenenmemisKaynaklarBunuYazar() {
         app.buttons["Canlı"].tap()
-        for (vendor, account) in [("Eversense", "Eversense NOW"), ("Medtrum", "EasyFollow"), ("twiist", "twiist insiight"), ("Tandem", "Tandem Source")] {
+        for (vendor, account) in [("Eversense", "Eversense NOW"), ("Medtrum", "EasyFollow"), ("twiist", "twiist insiight"), ("Tandem", "Tandem Source"), ("Glooko", "Glooko")] {
             openForm(vendor)
             XCTAssertTrue(element(containing: "gerçek bir hesapla henüz denenmedi").waitForExistence(timeout: 15))
             XCTAssertTrue(app.textFields["\(account) e-postası"].exists)
@@ -231,6 +231,49 @@ final class LiveScreenUITests: XCTestCase {
 
         app.navigationBars.buttons.firstMatch.tap()
         disconnect()
+    }
+
+    /// Şeker bir kaynaktan, dozlar ayrı bağlanan pompadan gelir; biri kesilince öteki kalır.
+    func testPompaSensordenAyriBaglanir() {
+        app.buttons["Canlı"].tap()
+        // Önceki deneme yarıda kaldıysa pompa bağlı kalmıştır.
+        if button(containing: "Pompayı değiştir").waitForExistence(timeout: 5) { disconnectPump() }
+        openForm("Dexcom")
+        write("ornek", in: app.textFields["E-posta veya kullanıcı adı"])
+        write("dogru", in: app.secureTextFields["Dexcom şifresi"])
+        tap(app.buttons["Bağlan"])
+        XCTAssertTrue(element(containing: "123 mg/dL").waitForExistence(timeout: 15))
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(element(containing: "123 mg/dL").waitForExistence(timeout: 15))
+
+        reveal(button(containing: "Pompa bağla")).tap()
+        XCTAssertTrue(element(containing: "Pompa kayıtları hangi sistemden gelsin?").waitForExistence(timeout: 15))
+        XCTAssertFalse(button(containing: "Dexcom").isHittable)
+        screenshot("pompa-secimi")
+        tap(button(containing: "Nightscout"))
+        write("ornek.example", in: app.textFields["Site adresi (https://…)"])
+        write("dogru", in: app.secureTextFields["Erişim anahtarı (gerekiyorsa)"])
+        tap(app.buttons["Bağlan"])
+        XCTAssertTrue(app.buttons["Bağlan"].waitForNonExistence(timeout: 15))
+        app.terminate()
+        app.launch()
+
+        XCTAssertTrue(element(containing: "123 mg/dL").waitForExistence(timeout: 15))
+        reveal(element(containing: "0,15 ünite"))
+        reveal(button(containing: "Pompayı değiştir"))
+        screenshot("pompa-bagli")
+        disconnectPump()
+        disconnect()
+    }
+
+    private func disconnectPump() {
+        reveal(button(containing: "Pompayı değiştir")).tap()
+        XCTAssertTrue(app.buttons["Bağlantıyı kes"].waitForExistence(timeout: 15))
+        app.swipeUp()
+        tap(app.buttons["Bağlantıyı kes"])
+        app.buttons["Kes ve girişi sil"].firstMatch.tap()
+        XCTAssertTrue(button(containing: "Pompa bağla").waitForExistence(timeout: 15))
     }
 
     func testGirisOlcumYenidenAcmaVeCikis() {

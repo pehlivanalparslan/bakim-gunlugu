@@ -104,6 +104,17 @@ public final class DiaryExport {
         if diary.person != nil, let who = diary.who { state.choose(on, for: who) } else { state.choice = on }
     }
 
+    /// Sonradan ikinci bir günlüğe katılırsa kayıtlar yine bu günlüğe gider.
+    private func settle(_ state: ExportState, _ update: Update) {
+        if diary.person != nil, state.diary == nil { update { choose(true, &$0) } }
+    }
+
+    /// Pompa kartındaki açıklama; yalnız birden çok günlük varken ve kapalıyken gerekir.
+    public func pumpHint(_ state: ExportState) -> String? {
+        guard possible, !isOn(state), let person = diary.person else { return nil }
+        return tr("Kapalı. Yalnız pompa {0} için kullanılıyorsa açın; açınca dozlar bu günlüğe, yalnız bu günlük açıkken yazılır.", person)
+    }
+
     public func status(_ state: ExportState) -> String {
         if diary.personal, !possible { return tr("Günlüğe ölçüm ekleme izniniz yok.") }
         if !possible { return tr("Raporlar için gerekir. Önce Günlük sekmesinden kişisel günlüğe bağlanın.") }
@@ -120,19 +131,38 @@ public final class DiaryExport {
     public func insulinProblem(_ state: ExportState) -> String? { isOn(state) ? insulinError : nil }
 
     /// Günlük ekranındaki kart: kayıtlar nereden geliyor, neyi elle eklemek gerekiyor. `source` nil ise sensör bağlı değildir.
-    public func summary(_ state: ExportState, source: Vendor?, insulin: Bool, failed: Bool) -> String {
+    /// Pompa ayrıca bağlıysa insülin yalnız oradan gelir.
+    public func summary(_ state: ExportState, source: Vendor?, insulin: Bool, failed: Bool, pump: PumpModel? = nil) -> String {
+        if let pump, let vendor = pump.login?.vendor {
+            let glucose = source == nil ? tr("Sensör bağlı değil; şekeri \"+\" ile ekleyin.")
+                : isOn(state) ? glucoseNote(source!, failed: failed) : tr("Şeker otomatik kaydedilmiyor; Canlı sekmesinden açabilirsiniz.")
+            return diary.may("insulin") ? "\(glucose) \(pumpNote(pump, vendor))" : glucose
+        }
         guard let source else {
             return tr("Sensör bağlı değil. Bağlarsanız şeker buraya kendiliğinden yazılır. Kayıtları \"+\" ile elle de ekleyebilirsiniz.")
         }
         guard isOn(state) else { return tr("Otomatik kayıt kapalı. Canlı sekmesinden açabilir veya kayıtları \"+\" ile ekleyebilirsiniz.") }
-        let glucose = if let problem { problem }
-            else if failed { tr("{0} okunamıyor. Nedeni Canlı sekmesinde yazar.", source.title) }
-            else if let sentAt { tr("Şeker otomatik kaydediliyor. Son ölçüm {0}.", formatClock(sentAt)) }
-            else { tr("Şeker otomatik kaydedilir. Yeni ölçüm bekleniyor.") }
+        let glucose = glucoseNote(source, failed: failed)
         guard diary.may("insulin") else { return glucose }
         let doses = !insulin ? tr("Bu kaynaktan insülin gelmez; dozları \"+\" ile ekleyin.")
             : insulinError ?? tr("Pompa dozları da otomatik gelir; onları elle yazmayın.")
         return "\(glucose) \(doses)"
+    }
+
+    private func glucoseNote(_ source: Vendor, failed: Bool) -> String {
+        if let problem { problem }
+        else if failed { tr("{0} okunamıyor. Nedeni Canlı sekmesinde yazar.", source.title) }
+        else if let sentAt { tr("Şeker otomatik kaydediliyor. Son ölçüm {0}.", formatClock(sentAt)) }
+        else { tr("Şeker otomatik kaydedilir. Yeni ölçüm bekleniyor.") }
+    }
+
+    private func pumpNote(_ pump: PumpModel, _ vendor: Vendor) -> String {
+        if !isOn(pump.export) { return tr("Pompa dozları günlüğe kaydedilmiyor; dozları \"+\" ile ekleyin.") }
+        if let error = pump.insulinError { return error.text(vendor) }
+        if let insulinError { return insulinError }
+        guard let log = pump.insulin, log.isLate(now: .now) else { return tr("Pompa dozları da otomatik gelir; onları elle yazmayın.") }
+        if log.to <= log.from { return tr("{0} son 24 saat için insülin kaydı vermedi.", vendor.title) }
+        return tr("Pompa dozları {0} kaynağından geç gelir; elle yazmayın, iki kez sayılabilir. Kayıtlar {1} zamanına kadar geldi.", vendor.title, log.untilText)
     }
 
     public func sendGlucose(_ latest: [GlucoseReading], from current: any GlucoseSource, _ login: SourceLogin,
@@ -150,8 +180,7 @@ public final class DiaryExport {
             problem = Self.needsSignIn
             return
         }
-        // Sonradan ikinci bir günlüğe katılırsa ölçümler yine bu günlüğe gider.
-        if diary.person != nil, state.diary == nil { update { choose(true, &$0) } }
+        settle(state, update)
         do {
             // Nightscout eski kayıtları da tutar; ilk açılışta üç aylık rapor hemen dolsun.
             let history = login.vendor == .nightscout && !state.historySent
@@ -177,35 +206,38 @@ public final class DiaryExport {
     }
 
     /// Önce son 24 saat gönderilir, sonra son aktarımdan beri açık kalan günler (ilk seferde üç ay) gün gün tamamlanır.
-    /// Yarıda kalırsa kaldığı günden sürer.
+    /// Yarıda kalırsa kaldığı günden sürer. Kaynağın henüz ulaşmadığı gün gönderilmiş sayılmaz.
     public func sendInsulin(_ latest: InsulinLog, from current: any InsulinSource, _ login: SourceLogin,
                             _ state: ExportState, update: Update) async {
         insulinError = nil
         // Oturum kapalıysa ölçümlerin durumu zaten giriş ister.
         guard isOn(state), diary.may("insulin"), !diary.signedOut else { return }
         let name = login.vendor.title, whom = diary.who
-        guard let events = latest.forDiary(name) else {
+        guard !latest.incomplete else {
             insulinError = tr("İnsülin kaydedilemiyor: {0} bazı kayıtları eksik gönderdi.", name)
             return
         }
+        settle(state, update)
         do {
-            try await diary.request(for: whom) { try await $0.savePumpEvents(events) }
-            let oldest = latest.to.addingTimeInterval(-Double(Self.historyDays) * Self.day)
+            if let events = latest.forDiary(name) { try await diary.request(for: whom) { try await $0.savePumpEvents(events) } }
+            let oldest = latest.from.addingTimeInterval(-Double(Self.historyDays - 1) * Self.day)
             var from = max(state.insulinSentTo ?? oldest, oldest)
             while from < latest.from {
                 try Task.checkCancellation()
                 let to = min(from.addingTimeInterval(Self.day), latest.from)
                 // Eksik okunan eski gün atlanır; bir bozuk kayıt sonraki günleri engellemesin.
-                if let events = try await current.insulin(from: from, to: to).forDiary(name) {
+                let log = try await current.insulin(from: from, to: to)
+                if let events = log.forDiary(name) {
                     try Task.checkCancellation()
                     try await diary.request(for: whom) { try await $0.savePumpEvents(events) }
                 }
                 try Task.checkCancellation()
-                update { $0.insulinSentTo = to }
+                if log.to > from { update { $0.insulinSentTo = min(to, log.to) } }
+                if log.to < to { return diary.received() }
                 from = to
             }
             try Task.checkCancellation()
-            update { $0.insulinSentTo = latest.to }
+            if latest.to > latest.from { update { $0.insulinSentTo = latest.to } }
             diary.received()
         } catch let error as DiaryError where !Task.isCancelled {
             insulinError = error.problem == .other ? tr("İnsülin: {0}", error.message) : nil

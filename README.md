@@ -400,7 +400,8 @@ cd web && npm install && npm run dev
 
 ## Android
 
-Android Studio ile `android/` klasörünü açın (compileSdk 37.1). Emülatör arka uca `10.0.2.2:8080` üzerinden ulaşır.
+Android Studio ile `android/` klasörünü açın (compileSdk 37.1). Emülatör örnek arka uca `10.0.2.2:8080` üzerinden
+ulaşır. Gerçek telefonda örnek arka uç aranmaz; bkz. [İlk açılış](#ilk-açılış-ve-cihazlarım).
 
 ## iOS
 
@@ -410,13 +411,25 @@ macOS, Xcode ve [XcodeGen](https://github.com/yonaskolb/XcodeGen) gerekir.
 cd ios && xcodegen generate && open BakimGunlugu.xcodeproj
 ```
 
-Simülatör `localhost:8080` adresini kullanır.
+Simülatör örnek arka uç için `localhost:8080` adresini kullanır. Gerçek iPhone'da örnek arka uç aranmaz.
 
 Apple Watch uygulamasını da derlemek için Xcode'un watchOS desteği (Settings > Components) gerekir:
 
 ```bash
 cd ios && xcodegen generate --spec project-watch.yml && open BakimGunlugu.xcodeproj
 ```
+
+## İlk açılış ve Cihazlarım
+
+Yeni kurulan uygulama bir rehberle açılır (iPhone ve Android): uygulama ne yapar, sensör, pompa, kilit ekranı ve bildirim
+izinleri, günlük. Her adım geçilebilir; Ayarlar > Kurulum rehberi aynı adımları yeniden gösterir.
+
+- **Cihazlarım** (Ayarlar'da ve Canlı sekmesinde): sensör, pompa ve günlüğün durumu, her biri için tek düğme.
+- **Günlük olmadan:** Canlı şeker, kilit ekranı ve şeker uyarısı çalışır. Günlük, Rapor ve Bakım sekmeleri ne göstereceklerini
+  ve nasıl bağlanılacağını yazar. Günlüğü bilerek geçene eksik diye hatırlatılmaz.
+- **Sensör ve pompa seçimi:** kişi cihazını listeden seçer (`Devices.kt`, `Devices.swift`); verinin hangi yolla, ne kadar geç geldiği ve
+  yapılacaklar yazar. Pompa sensörden ayrı bağlanır, bkz. [Pompa bağlantısı](#pompa-bağlantısı). Pompaya komut gönderilmez.
+- iPhone arayüz testi gerçek telefondaki ilk açılışı `NO_SAMPLE=1` ortam değişkeniyle dener.
 
 ## Canlı şeker
 
@@ -590,14 +603,16 @@ ile ya da uzaktan güncelleme açıksa sunucudan başlar; canlı etkinlik yalnı
 | Medtrum (denenmedi) | EasyFollow (takip uygulaması) hesabı, `easyview.medtrum.eu` sunucusu. Resmi ve belgelenmiş bir API değildir |
 | twiist (denenmedi) | twiist insiight (takip uygulaması) hesabı. Resmi ve belgelenmiş bir API değildir |
 | Tandem (denenmedi) | Pompayı kullananın Tandem Source hesabı. **Canlı değildir**, pompanın verisi yaklaşık saatte bir yüklenir. Resmi ve belgelenmiş bir API değildir |
-| Nightscout | Kullanıcının kendi sitesi, belgelenmiş API |
+| Glooko (denenmedi) | Pompayı veya sensörü kullananın Glooko hesabı; Omnipod 5 dahil. Şeker ve insülin okunur. **Canlı değildir**: Omnipod 5 en az 30 dakika geç, diğer cihazlar yüklendikçe gelir. Resmi ve belgelenmiş bir API değildir |
+| Nightscout | Kullanıcının kendi sitesi, belgelenmiş API. Şeker ve insülin okunur |
 
-"Denenmedi" yazan dört kaynağın biçimi açık kaynaklı projelerden alındı ve yalnız uydurma yanıtlarla sınandı; uygulama bunu bağlantı
+"Denenmedi" yazan beş kaynağın biçimi açık kaynaklı projelerden alındı ve yalnız uydurma yanıtlarla sınandı; uygulama bunu bağlantı
 ekranında da yazar. Gerçek bir hesapla değer, saat ve yön doğrulanınca `Vendor` içindeki `untried` kaldırılır. Birimi veya saati kesin
-olmayan yanıt gösterilmez. Bu dört kaynağın şifresi Dexcom'unki gibi yalnız telefonda, şifreli saklanır; iPhone'da "Uzaktan güncelle" bu
+olmayan yanıt gösterilmez. Bu beş kaynağın şifresi Dexcom'unki gibi yalnız telefonda, şifreli saklanır; iPhone'da "Uzaktan güncelle" bu
 kaynaklarla çalışmaz ve girişleri sunucuya gönderilmez. Biçimlerin kaynağı: Eversense için [Esel](https://github.com/BernhardRo/Esel),
 Medtrum için [nightscout-easyview](https://github.com/nl-ruud/nightscout-easyview), twiist için [Nocturne](https://github.com/nightscout/nocturne),
-Tandem için [tconnectsync](https://github.com/jwoglom/tconnectsync).
+Tandem için [tconnectsync](https://github.com/jwoglom/tconnectsync), Glooko için
+[nightscout-connect](https://github.com/nightscout/nightscout-connect) ve Nocturne.
 
 Bağlantı ekranında önce kaynak seçilir, sonra o kaynağın hesabı girilir. "Bağlantıyı dene" girişi sınar ve son ölçümü yazar, hiçbir şey
 saklamaz. Bağlıyken aynı ekran dolu açılır: şifre alanı boş kalırsa ve hesap değişmediyse saklanan giriş kullanılır, hesap değiştiyse şifre
@@ -605,7 +620,19 @@ yeniden istenir. "İsim" isteğe bağlıdır; canlı ekranda ve bildirimlerde ka
 
 Telefonda Nightscout seçildiyse "Canlı" sekmesi son 24 saatin boluslarını ve geçici bazallarını da gösterir. Kayıtlar yalnız
 okunur ve telefona yazılmaz. Toplam hesaplanmaz; eksik miktar "bilinmiyor" görünür, sıfır sayılmaz. Bazal hızı
-verilmiş miktar gibi gösterilmez. Öteki kaynaklardan insülin okunmaz.
+verilmiş miktar gibi gösterilmez. Glooko dışındaki öteki kaynaklardan insülin okunmaz.
+
+#### Pompa bağlantısı
+
+"Canlı" sekmesindeki "Pompa bağla", sensörden ayrı bir hesap bağlar: örneğin şeker Dexcom'dan, dozlar Glooko'dan (Omnipod 5) veya
+Nightscout'tan (Loop, Trio, AndroidAPS, xDrip+) gelir. Yalnız okunur; pompaya hiçbir şey gönderilmez ve pompaya veya sensöre
+Bluetooth'la bağlanılmaz. Pompa bağlıyken insülin yalnız oradan gösterilir ve günlüğe yazılır, sensörün kaynağındaki insülin kullanılmaz.
+
+- **Geç gelen kayıt:** kaynağın kayıtları bir ana kadar gelmişse sonrası "doz yok" değil, "bilinmiyor" sayılır. Kayıt 15 dakikadan
+  geride kaldıysa sunucu yakın zamandaki insülini bilinmiyor kabul eder ve doz hesabı yapmaz. Üç gündür hiç kayıt göndermeyen kaynak artık kullanılmıyor sayılır.
+- **Duran köprü:** Nightscout'ta Loop veya OpenAPS durumu, yoksa son şeker ölçümü 15 dakikadan eskiyse aktarım durmuş sayılır.
+- **Medtronic:** CareLink'e doğrudan bağlanılmaz. Canlı veri için xDrip+ CareLink'i izleyip Nightscout'a yükler; geçmiş için CareLink dosyası aktarılır.
+- Cihazlar ve verilerinin geldiği yollar tek listededir: `Devices.kt` ve `Devices.swift`.
 
 Kişisel günlük bu kayıtları `PUT /api/v1/pump-events` ile alıp şifreli saklar ve günün işlem geçmişinde gösterir. Her
 aktarım kaynağın gönderilen aralıktaki eski kayıtlarının yerine geçer; kaynakta düzeltilen veya silinen kayıt günlükte de

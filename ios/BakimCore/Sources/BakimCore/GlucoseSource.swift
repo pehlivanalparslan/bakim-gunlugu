@@ -8,7 +8,7 @@ import FoundationNetworking
 // istemci InsulinSource'u da uygular (Insulin.swift).
 
 public enum Vendor: String, CaseIterable, Codable, Sendable {
-    case dexcom, libre, eversense, medtrum, twiist, tandem, nightscout
+    case dexcom, libre, eversense, medtrum, twiist, tandem, glooko, nightscout
 
     public var title: String {
         switch self {
@@ -18,6 +18,7 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
         case .medtrum: "Medtrum"
         case .twiist: "twiist"
         case .tandem: "Tandem"
+        case .glooko: "Glooko"
         case .nightscout: "Nightscout"
         }
     }
@@ -30,7 +31,7 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
         case .medtrum: "EasyFollow"
         case .twiist: "twiist insiight"
         case .tandem: "Tandem Source"
-        case .dexcom, .nightscout: title
+        case .dexcom, .glooko, .nightscout: title
         }
     }
 
@@ -45,6 +46,7 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
         case .medtrum: tr("EasyFollow hesabıyla")
         case .twiist: tr("twiist insiight hesabıyla")
         case .tandem: tr("Tandem Source hesabıyla, canlı değil")
+        case .glooko: tr("Glooko hesabıyla, canlı değil")
         case .nightscout: tr("Kendi sitenizden")
         }
     }
@@ -58,6 +60,7 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
         case .medtrum: tr("Takip uygulaması EasyFollow'un hesabını girin.")
         case .twiist: tr("Takip uygulaması twiist insiight'ın hesabını girin.")
         case .tandem: tr("Pompayı kullanan kişinin Tandem Source hesabını girin.")
+        case .glooko: tr("Pompayı veya sensörü kullanan kişinin Glooko hesabını girin.")
         case .nightscout: tr("Kendi Nightscout sitenizin adresini girin.")
         }
     }
@@ -70,6 +73,7 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
         case .medtrum: tr("Sensörü takan kişi, Medtrum uygulamasından bu hesaba takip izni vermiş olmalı. Bu, Medtrum'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
         case .twiist: tr("Pompayı kullanan kişi verisini bu hesapla paylaşmış olmalı. Yalnız şeker değeri okunur, insülin okunmaz. Bu, twiist'in resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
         case .tandem: tr("Tandem canlı değer vermez: pompanın verisi yaklaşık saatte bir yüklenir. Değer çoğu zaman \"Güncel değil\" görünür ve düşük şeker uyarısı zamanında gelmez; canlı takip için sensörün kendi kaynağını seçin. Pompanın saati bu telefonun saatiyle aynı olmalı. Yalnız şeker değeri okunur, insülin okunmaz. Bu, Tandem'in resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
+        case .glooko: tr("Glooko canlı değildir: Omnipod 5 kayıtları en az 30 dakika geç gelir, diğer cihazlar yalnız Glooko'ya yüklenince. Düşük şeker uyarısı buradan zamanında gelmez. İki adımlı doğrulaması açık hesapla bağlanılamaz. Pompanın saati bu telefonun saatiyle aynı olmalı. Bu, Glooko'nun resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
         case .nightscout: tr("Site herkese açık değilse okuma yetkili (readable) bir erişim anahtarı gerekir.")
         }
     }
@@ -79,6 +83,7 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
         case .dexcom: tr("Dexcom uygulamasında Paylaşım'ın açık ve en az bir takipçi ekli olduğunu kontrol edin.")
         case .tandem: tr("Pompanın telefon uygulamasının veri yüklediğini ve ölçümlerin Tandem Source sitesinde göründüğünü kontrol edin.")
         case .libre, .eversense, .medtrum, .twiist: tr("Sensörü takan kişinin telefonunun internete bağlı olduğunu ve {0} uygulamasında değerin göründüğünü kontrol edin.", app)
+        case .glooko: tr("Cihazın Glooko'ya veri yüklediğini ve kayıtların my.glooko.com sitesinde göründüğünü kontrol edin.")
         case .nightscout: tr("Nightscout sitenize veri gelip gelmediğini kontrol edin.")
         }
     }
@@ -91,16 +96,27 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
         switch self {
         case .dexcom: DexcomRegion.allCases
         case .eversense, .tandem: [.outsideUS, .us]
-        case .libre, .medtrum, .twiist, .nightscout: []
+        case .libre, .medtrum, .twiist, .glooko, .nightscout: []
         }
     }
 
     /// Gerçek bir hesapla hiç denenmedi; bağlantı ekranında yazar. Denendikten sonra kaldırılır.
-    var untried: Bool { [.eversense, .medtrum, .twiist, .tandem].contains(self) }
+    var untried: Bool { [.eversense, .medtrum, .twiist, .tandem, .glooko].contains(self) }
 
     public var untriedNote: String? {
         untried ? tr("Bu bağlantı gerçek bir hesapla henüz denenmedi. İlk kullanımda değeri, saati ve yönü sensörün kendi uygulamasıyla karşılaştırın; farklıysa bu bağlantıyı kullanmayın.") : nil
     }
+
+    /// Pompa bağlantısında karşılaştırılacak olan dozdur, şeker değil.
+    public var untriedPumpNote: String? {
+        untried ? tr("Bu bağlantı gerçek bir hesapla henüz denenmedi. İlk kullanımda dozları ve saatlerini pompanın ekranıyla karşılaştırın; farklıysa bu bağlantıyı kullanmayın.") : nil
+    }
+
+    /// Pompa bağlantısı olarak da seçilebilir; istemcisi InsulinSource'tur.
+    public var givesInsulin: Bool { [.glooko, .nightscout].contains(self) }
+
+    /// Programlı (temel) bazalı da verir; ötekilerde yalnız geçici bazal vardır.
+    public var givesAllBasal: Bool { self == .glooko }
 
     /// Hesap başkalarını takip eder; ad yazılmazsa hizmetteki ad kullanılır.
     public var asksPerson: Bool { [.libre, .eversense, .medtrum, .twiist].contains(self) }

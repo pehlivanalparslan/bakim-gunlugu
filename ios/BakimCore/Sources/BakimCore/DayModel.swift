@@ -13,7 +13,12 @@ public enum DayState: Sendable {
     case choosing
     /// Günlük sahibi açık rıza vermeden hiçbir kayıt alınmaz ve gösterilmez.
     case consent(ConsentInfo)
+    /// Bağlı günlük yok ve örnek sunucu da yok; gerçek telefonda ilk açılış böyledir.
+    case notConnected
 }
+
+/// Bağlanma formunu açan ekran. Form yalnız o ekranda gösterilir; iOS iki yerden aynı anda pencere açamaz.
+public enum ConnectPlace: Sendable { case main, setup }
 
 /// Kişisel günlüğün bağlantısının saklandığı yer.
 @MainActor
@@ -36,7 +41,10 @@ public final class DayModel {
     /// Bağlantıyla gelen veya elle yazılan davet; kabul edilene veya vazgeçilene kadar durur.
     public var invitation: InviteLink?
     /// Bağlanma formu açık.
-    public private(set) var connecting = false
+    public var connecting: Bool { connectPlace != nil }
+    public private(set) var connectPlace: ConnectPlace?
+    /// Davet için gereken formu gösterecek ekran; rehber ana ekranı örterken rehberdir.
+    public var invitePlace = ConnectPlace.main
     /// Açık kayıt formu. Oturum kapansa da yazılanlar durur.
     public private(set) var draft: EntryDraft?
     /// Açık formun üstündeki karbonhidrat tahmini.
@@ -60,14 +68,14 @@ public final class DayModel {
     /// Sensör veya pompadan günlüğe yeni kayıt yazıldıkça artar; açık olan gün ekranı bir dakikayı beklemeden yenilenir.
     public private(set) var arrivals = 0
     private(set) var task: Task<Void, Never>?
-    private var diary: any Diary { didSet { entrance = SharedSignIn() } }
+    private var diary: (any Diary)? { didSet { entrance = SharedSignIn() } }
     private var entrance = SharedSignIn()
-    private let sample: any Diary
+    private let sample: (any Diary)?
     private let store: any DiaryStore
     private let makeDiary: (DiaryLogin) -> any Diary
     private let clock: () -> Date
 
-    public init(store: any DiaryStore, sample: any Diary, makeDiary: @escaping (DiaryLogin) -> any Diary = { $0.makeDiary() },
+    public init(store: any DiaryStore, sample: (any Diary)?, makeDiary: @escaping (DiaryLogin) -> any Diary = { $0.makeDiary() },
                 clock: @escaping () -> Date = { .now }) {
         self.store = store
         self.sample = sample
@@ -76,6 +84,7 @@ public final class DayModel {
         let saved = store.load()
         login = saved
         diary = saved.map(makeDiary) ?? sample
+        if diary == nil { state = .notConnected }
     }
 
     public var personal: Bool { login != nil }
@@ -141,6 +150,11 @@ public final class DayModel {
 
     private func show(_ day: String) {
         requested = day
+        guard diary != nil else {
+            stopFetching()
+            state = .notConnected
+            return
+        }
         state = .loading
         if login?.many == true, login?.diary == nil || account == nil { findDiary() } else { fetch() }
     }
@@ -151,7 +165,7 @@ public final class DayModel {
         guard personal, !fetching, !busy, draft == nil, abs(clock().timeIntervalSince(fetchedAt)) >= 60 else { return }
         switch state {
         case .loaded, .notShared, .failed: fetch()
-        case .loading, .signedOut, .choosing, .consent: break
+        case .loading, .signedOut, .notConnected, .choosing, .consent: break
         }
     }
 
@@ -235,7 +249,7 @@ public final class DayModel {
         // Saklanamazsa yalnız uygulama yeniden açılınca önceki günlük gelir; adı ekranda yazar.
         try? store.save(next)
         login = next
-        diary = diary.open(next.diary)
+        diary = diary?.open(next.diary)
         if choice == nil {
             stopFetching()
             state = .choosing
@@ -249,7 +263,8 @@ public final class DayModel {
 
     /// Oturum kapandıysa ve şifre saklıysa bir kez yeniden giriş yapıp isteği yineler.
     func ask<Value: Sendable>(_ action: @Sendable (any Diary) async throws -> Value) async throws -> Value {
-        try await entrance.ask(diary, name: login?.name, password: login?.password, action)
+        guard let diary else { throw DiaryError(tr("Önce kişisel günlüğe bağlanın.")) }
+        return try await entrance.ask(diary, name: login?.name, password: login?.password, action)
     }
 
     /// Kayıt aktarma gibi günlük ekranı dışındaki istekler. Oturum kapandıysa giriş istenir ve hata yine fırlatılır.
@@ -289,14 +304,14 @@ public final class DayModel {
         do { try store.save(login) } catch { try? store.delete() }
     }
 
-    public func openConnect() {
+    public func openConnect(in place: ConnectPlace = .main) {
         message = nil
-        connecting = true
+        connectPlace = place
     }
 
     public func closeConnect() {
         guard !busy, connecting else { return }
-        connecting = false
+        connectPlace = nil
         invitation = nil
     }
 
@@ -331,7 +346,7 @@ public final class DayModel {
             if try await candidate.server().many {
                 // Bu sunucuda önce kişisel hesap açılır; ayrı ekranı vardır.
                 invitation = InviteLink(address: given.address, server: given.code, invite: invite)
-                connecting = false
+                connectPlace = nil
                 return
             }
             newLogin.name = try await candidate.join(invite: invite, password: password)
@@ -361,7 +376,7 @@ public final class DayModel {
         login = newLogin
         self.account = account
         diary = account == nil ? candidate : candidate.open(newLogin.diary)
-        connecting = false
+        connectPlace = nil
         // Tek günlüklü sunucuda davet girişle birlikte kullanıldı; ötekinde katılma ayrıca onaylanır.
         if account == nil { invitation = nil }
         retry()
@@ -379,7 +394,7 @@ public final class DayModel {
         if info.newFamily || joined != nil { invitation = nil }
         do { try await enter(candidate, login, wanted: joined?.id) } catch {
             // Hesap açıldı ve kod kaybolmamalı; kişi giriş ekranından girer.
-            connecting = true
+            connectPlace = invitePlace
             message = tr("Hesabınız açıldı ama günlük açılamadı. Kullanıcı adınız ve şifrenizle giriş yapın.")
         }
         return code
@@ -424,7 +439,7 @@ public final class DayModel {
     }
 
     /// Sunucuya ulaşılamazsa oturum orada 30 dakikada kapanır; telefon çerezi her durumda unutur.
-    private func endSession() { Task { [diary] in try? await diary.signOut() } }
+    private func endSession() { Task { [diary] in try? await diary?.signOut() } }
 
     /// Adresi, kodu ve şifreyi siler; örnek kipe döner. Silinemezse hata fırlatır ve bağlantı kalır.
     public func disconnect() throws {
@@ -448,8 +463,17 @@ public final class DayModel {
     /// Örnek kipte saat sunucudan geldiği için gün yüklenmiş olmalı.
     public var canAdd: Bool { !entryTypes.isEmpty && (personal ? !signedOut : view != nil) }
 
-    /// Kişisel günlüğe bağlanılmamış ve örnek sunucu da yok; gerçek telefonda hep böyledir. Kaydın gideceği yer yoktur.
-    public var needsConnection: Bool { if case .failed = state { !personal } else { false } }
+    /// Bağlı günlük ve örnek sunucu yok; istek gönderilecek yer olmadığı için sekmeler nedenini ve ne yapılacağını yazar.
+    public var notConnected: Bool { if case .notConnected = state { true } else { false } }
+
+    /// Kaydın gideceği yer yok: günlük bağlı değil, örnek sunucu da yok veya yanıt vermiyor.
+    public var needsConnection: Bool {
+        switch state {
+        case .notConnected: true
+        case .failed: !personal
+        default: false
+        }
+    }
 
     /// `today` doğruysa ekranda başka gün açık olsa da bugüne eklenir.
     public func add(today: Bool, type: EntryType = .meal) {

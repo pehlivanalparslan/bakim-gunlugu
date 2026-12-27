@@ -74,7 +74,7 @@ public final class PeopleModel {
             let (server, info) = try await day.look(link)
             guard link == day.invitation, !Task.isCancelled else { return }
             if let info { invited = Invited(info: info, consent: server.consent) }
-            else if day.login == nil { day.openConnect() }
+            else if day.login == nil { day.openConnect(in: day.invitePlace) }
             else { refused = tr("Bu telefon davetin sunucusuna zaten bağlı.") }
         } catch let error as DiaryError {
             if link == day.invitation, !Task.isCancelled { refused = error.message }

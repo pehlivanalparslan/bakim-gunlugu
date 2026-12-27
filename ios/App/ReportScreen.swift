@@ -7,6 +7,7 @@ struct ReportScreen: View {
     let model: DayModel
     /// Sekme açıkken doğrudur; kapalıyken istek gönderilmez.
     let visible: Bool
+    let openLive: () -> Void
     @State private var part = Part.glucose
     @State private var days = 14
     @State private var attempt = 0
@@ -37,11 +38,14 @@ struct ReportScreen: View {
 
     var body: some View {
         ZStack {
-            if model.signedOut { DiarySignIn(model: model) } else { page }
+            if model.signedOut { DiarySignIn(model: model) }
+            else if model.notConnected {
+                NoDiary(title: tr("Rapor"), about: tr("Hedef aralıkta geçen süre, ortalama şeker ve öğün sonuçları burada görünür. Raporlar günlükteki kayıtlardan çıkar."), day: model, openLive: openLive)
+            } else { page }
         }
         .task(id: LoadKey(part: shownPart, days: days, attempt: attempt, diary: model.who, signedOut: model.signedOut,
                           visible: visible && scenePhase == .active, language: Language.code)) {
-            guard visible, scenePhase == .active, !model.signedOut else { return }
+            guard visible, scenePhase == .active, !model.signedOut, !model.notConnected else { return }
             let part = shownPart, period = days
             let content: Loaded.Content
             do {

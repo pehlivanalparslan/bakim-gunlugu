@@ -157,7 +157,7 @@ private func base64URLData(_ text: Substring) -> Data? {
 }
 
 /// UTC sayılarak okunmuş duvar saatini `zone` dilimindeki ana çevirir.
-private func onWall(_ time: Date, _ zone: TimeZone) -> Date {
+func onWall(_ time: Date, _ zone: TimeZone) -> Date {
     var utc = Calendar(identifier: .gregorian), local = utc
     utc.timeZone = TimeZone(secondsFromGMT: 0)!
     local.timeZone = zone

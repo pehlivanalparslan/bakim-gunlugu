@@ -1,6 +1,7 @@
 package org.bakimgunlugu.app
 
 import android.graphics.Bitmap
+import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -67,6 +68,14 @@ sealed interface DayState {
     data object Choosing : DayState
     /** Günlük sahibi açık rıza vermeden hiçbir kayıt alınmaz ve gösterilmez. */
     data class Consent(val info: ConsentInfo) : DayState
+    /** Bağlı günlük yok ve örnek sunucu da yok; gerçek telefonda ilk açılış böyledir. */
+    data object NotConnected : DayState
+}
+
+/** Emülatörden geliştirme bilgisayarındaki örnek arka uç. Gerçek telefonda yoktur; orada boşuna beklenmez. */
+private fun sampleDiary(): Diary? {
+    val emulator = Build.HARDWARE in setOf("goldfish", "ranchu")
+    return BuildConfig.API_URL.ifEmpty { if (emulator) "http://10.0.2.2:8080" else null }?.let(::DiaryClient)
 }
 
 /** Etiketi okunan besin; kişi onaylayana kadar tahmine girmez. [strip], etiketin okunan bölümüdür. */
@@ -87,7 +96,7 @@ class Heard(val text: String, val read: String)
 /** Örnek günlük veya bağlanılan kişisel günlük. Durum yalnız ana iş parçacığında değişir. */
 class DayViewModel(
     private val store: CredentialStore<DiaryLogin>,
-    private val sample: Diary = DiaryClient(BuildConfig.API_URL),
+    private val sample: Diary? = sampleDiary(),
     private val makeDiary: (DiaryLogin) -> Diary = { it.makeDiary() },
     private val clock: () -> Instant = Instant::now,
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -187,6 +196,10 @@ class DayViewModel(
     private fun show(day: String) {
         requested = day
         job?.cancel()
+        if (diary == null) {
+            state = DayState.NotConnected
+            return
+        }
         state = DayState.Loading
         if (login?.many == true && (login?.diary == null || account == null)) findDiary() else fetch()
     }
@@ -230,7 +243,7 @@ class DayViewModel(
         // Saklanamazsa yalnız uygulama yeniden açılınca önceki günlük gelir; adı ekranda yazar.
         keep(next)
         login = next
-        diary = diary.open(next.diary)
+        diary = diary?.open(next.diary)
         if (choice == null) {
             job?.cancel()
             state = DayState.Choosing
@@ -274,7 +287,7 @@ class DayViewModel(
 
     /** Oturum kapandıysa ve şifre saklıysa bir kez yeniden giriş yapıp isteği yineler. */
     private suspend fun <T> ask(action: (Diary) -> T): T {
-        val current = diary
+        val current = diary ?: throw DiaryException(DiaryProblem.OTHER, tr("Önce kişisel günlüğe bağlanın."))
         val password = login?.password
         val shared = entrance
         return withContext(io) { shared.ask(current, password, action) }
@@ -432,7 +445,7 @@ class DayViewModel(
         message = null
         state = DayState.SignedOut
         // Sunucuya ulaşılamazsa oturum orada 30 dakikada kapanır; telefon çerezi her durumda unutur.
-        viewModelScope.launch { try { withContext(io) { current.signOut() } } catch (_: DiaryException) {} }
+        viewModelScope.launch { try { withContext(io) { current?.signOut() } } catch (_: DiaryException) {} }
     }
 
     /** Adresi, kodu ve şifreyi siler; örnek kipe döner. Silinemezse false döner ve bağlantı kalır. */
@@ -440,7 +453,7 @@ class DayViewModel(
         if (busy) return true
         if (!store.delete()) return false
         val current = diary
-        viewModelScope.launch { try { withContext(io) { current.signOut() } } catch (_: DiaryException) {} }
+        viewModelScope.launch { try { withContext(io) { current?.signOut() } } catch (_: DiaryException) {} }
         login = null
         account = null
         diary = sample
@@ -453,8 +466,8 @@ class DayViewModel(
     /** Örnek kipte saat sabittir. */
     internal fun now() = if (personal) clock() else (state as? DayState.Loaded)?.view?.now?.let(::instantOf) ?: clock()
 
-    /** Kişisel günlüğe bağlanılmamış ve örnek sunucu da yok; gerçek telefonda hep böyledir. Kaydın gideceği yer yoktur. */
-    val needsConnection get() = !personal && state is DayState.Failed
+    /** Kaydın gideceği yer yok: günlük bağlı değil, örnek sunucu da yok veya yanıt vermiyor. */
+    val needsConnection get() = state is DayState.NotConnected || !personal && state is DayState.Failed
 
     /** [today] doğruysa ekrandaki gün ne olursa olsun bugüne eklenir. */
     fun add(today: Boolean = false, type: EntryType = EntryType.MEAL) {

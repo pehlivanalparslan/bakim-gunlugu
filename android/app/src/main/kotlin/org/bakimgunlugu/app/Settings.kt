@@ -30,11 +30,13 @@ private fun sizeName(percent: Int) = when (percent) {
 
 /** Bu telefona özgü ayarlar; giriş yapmadan da açılır. */
 @Composable
-internal fun SettingsPanel() {
+internal fun SettingsPanel(openDevices: () -> Unit, openGuide: () -> Unit) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val now = Ease.now
     LaunchedEffect(Unit) { Talk.prepare(context) }
+    LinkCard(tr("Cihazlarım"), tr("Sensör, pompa ve günlük: durumu ve bağlantısı"), openDevices)
+    LinkCard(tr("Kurulum rehberi"), tr("İlk açılıştaki adımları yeniden gösterir"), openGuide)
     LanguageSetting()
     Panel {
         Heading(tr("Erişilebilirlik"), style = Type.section)

@@ -13,6 +13,8 @@ import java.time.Instant
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.Dispatchers
 import org.bakimgunlugu.core.Account
+import org.bakimgunlugu.core.AccountLogin
+import org.bakimgunlugu.core.Bolus
 import org.bakimgunlugu.core.ConsentInfo
 import org.bakimgunlugu.core.DayView
 import org.bakimgunlugu.core.Diary
@@ -24,13 +26,17 @@ import org.bakimgunlugu.core.Entry
 import org.bakimgunlugu.core.GlucoseReading
 import org.bakimgunlugu.core.GlucoseSource
 import org.bakimgunlugu.core.GlucoseUpload
+import org.bakimgunlugu.core.InsulinLog
+import org.bakimgunlugu.core.InsulinSource
 import org.bakimgunlugu.core.InviteInfo
 import org.bakimgunlugu.core.InviteLink
 import org.bakimgunlugu.core.Me
 import org.bakimgunlugu.core.NewPerson
 import org.bakimgunlugu.core.NightscoutLogin
+import org.bakimgunlugu.core.PumpEvents
 import org.bakimgunlugu.core.SavedSource
 import org.bakimgunlugu.core.ServerInfo
+import org.bakimgunlugu.core.Vendor
 import org.bakimgunlugu.core.parseCare
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -84,6 +90,7 @@ class PeopleTest {
         override fun day(day: String): DayView { check(); return expected("2026-12-23") }
         override fun care() = parseCare(File("../../contract/expected/care.json").readText())
         override fun saveEntry(id: String, entry: Entry) { sent += "kayıt ${entry.type} $diary" }
+        override fun savePumpEvents(events: PumpEvents) { sent += "doz $diary" }
         override fun saveGlucose(upload: GlucoseUpload) { sent += "ölçüm ${upload.readings.size} $diary" }
     }
 
@@ -92,13 +99,22 @@ class PeopleTest {
     private val sources by lazy { store("source", SavedSource.serializer()) }
     private lateinit var model: DayViewModel
     private lateinit var live: LiveViewModel
+    private val pumps by lazy { store("pump", SavedSource.serializer()) }
+    private val pump by lazy {
+        PumpViewModel(pumps, makeSource = {
+            object : InsulinSource {
+                override fun readings(minutes: Int) = emptyList<GlucoseReading>()
+                override fun insulin(from: Instant, to: Instant) = InsulinLog(listOf(Bolus("b$from", from.plusSeconds(60), 2.5, null, false, false, null)), emptyList(), incomplete = false, from, to)
+            }
+        }, io = Dispatchers.Unconfined)
+    }
 
-    private fun start(login: DiaryLogin? = DiaryLogin(HOST, "", name = "teyze", many = true, diary = "a", person = "Ece"), invite: InviteLink? = null) {
+    private fun start(login: DiaryLogin? = DiaryLogin(HOST, "", name = "teyze", many = true, diary = "a", person = "Ece"), invite: InviteLink? = null, firstRun: Boolean = false) {
         login?.let(logins::save)
         val sample = object : FakeDiary() { override fun day(day: String) = expected("2026-12-23") }
         model = DayViewModel(logins, sample, makeDiary = { Server(it.diary) }, clock = { Instant.parse("2026-12-23T15:30:20Z") }, io = Dispatchers.Unconfined)
         live = LiveViewModel(sources, makeSource = { object : GlucoseSource { override fun readings(minutes: Int) = listOf(GlucoseReading(Instant.now().minusSeconds(60), 120, null)) } }, io = Dispatchers.Unconfined)
-        compose.setContent { AppTheme { MainScreen(live, model, invite = invite) } }
+        compose.setContent { AppTheme { MainScreen(live, model, invite = invite, firstRun = firstRun, pump = pump) } }
         compose.waitForIdle()
     }
 
@@ -280,6 +296,43 @@ class PeopleTest {
         shows("Kimin sensörü olduğunu kontrol edin.")
         assertTrue(sent.none { it.endsWith(" a") })
         assertEquals(DiaryLogin(HOST, "", name = "teyze", many = true, diary = "b").who, sources.load()!!.diary)
+    }
+
+    @Test fun `pompanın dozları yalnız seçilen günlüğe yazılır`() {
+        val glooko = AccountLogin(Vendor.GLOOKO, "ornek@example.com", "x", false)
+        pumps.save(SavedSource(glooko, insulinSentTo = Instant.now().epochSecond))
+        start(DiaryLogin(HOST, "", name = "teyze", many = true, diary = "b", person = "Can"))
+        click("Canlı")
+        assertTrue(sent.none { it.startsWith("doz") })
+        shows("Yalnız pompa Can için kullanılıyorsa açın")
+        compose.onNode(hasText("Pompa dozlarını kişisel günlüğe kaydet") and hasClickAction()).performClick()
+        compose.waitForIdle()
+        // Yeni seçilen günlük eski kayıtları almadı; üç ay baştan gönderilir.
+        assertTrue(sent.count { it == "doz b" } > 80)
+        compose.runOnIdle { model.openDiary(ece) }
+        compose.waitForIdle()
+        compose.runOnIdle { pump.refreshNow() }
+        compose.waitForIdle()
+        assertTrue(sent.none { it == "doz a" })
+        assertEquals(DiaryLogin(HOST, "", name = "teyze", many = true, diary = "b").who, pumps.load()!!.diary)
+    }
+
+    @Test fun `rehberde açılan davet bitince rehber kaldığı adımdan sürer`() {
+        diaries = emptyList()
+        signedIn = false
+        start(login = null, firstRun = true)
+        click("Kuruluma başla")
+        shows("Adım 1 / 4")
+        compose.runOnIdle { model.openInvite(LINK) }
+        compose.waitForIdle()
+        shows("Can için tutulan günlüğe")
+        type("Kullanıcı adı", "teyze")
+        type("Yeni şifre (en az", "uzun bir şifre 1")
+        type("Yeni şifre, tekrar", "uzun bir şifre 1")
+        click("Hesap aç")
+        click("Kaydettim, devam et")
+        shows("Adım 1 / 4")
+        assertEquals("Can", model.person)
     }
 
     @Test fun `davet sayfasındaki kare kod bağlantının kendisidir`() {

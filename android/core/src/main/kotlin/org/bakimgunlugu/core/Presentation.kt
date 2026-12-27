@@ -29,6 +29,13 @@ fun shiftTime(date: String, time: String, minutes: Long, now: Instant): Pair<Str
 fun formatDateTime(iso: String) = local(iso).let { "${it.dayOfMonth} ${months[it.monthValue - 1]} ${formatTime(iso)}" }
 /** Canlı ölçümün saati, telefonun saat diliminde. */
 fun formatClock(time: Instant, zone: ZoneId = ZoneId.systemDefault()): String = time.atZone(zone).format(clock)
+/** Telefonun saatine göre gün ve saat: "26 Aralık 14:05". */
+fun formatDayClock(time: Instant) = "${formatDayMonth(time.atZone(ZoneId.systemDefault()).toLocalDate().toString())} ${formatClock(time)}"
+/** Bugünkü an yalnız saatiyle yazılır; dünkü bolus bugünkü sanılmasın diye başka günün adı da yazılır. */
+fun formatRecent(time: Instant, now: Instant = Instant.now()): String {
+    fun day(at: Instant) = at.atZone(ZoneId.systemDefault()).toLocalDate()
+    return if (day(time) == day(now)) formatClock(time) else formatDayClock(time)
+}
 fun formatDay(day: String) = LocalDate.parse(day).let {
     "${it.dayOfMonth} ${months[it.monthValue - 1]} ${it.year}, ${weekdays[it.dayOfWeek.value - 1]}"
 }
