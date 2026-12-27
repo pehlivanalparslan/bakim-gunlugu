@@ -8,7 +8,7 @@ struct LiveDisplay: View {
     @State private var remote = RemoteUpdate.shared
     @State private var alerts = RemoteAlerts.shared
     @State private var watch = WatchLink.shared
-    @State private var wake = SensorWake.shared
+    @State private var awake = StayAwake.shared
     @State private var isOn = LiveActivity.isOn
     @State private var large = LiveActivity.isLarge
     @State private var badge = IconBadge.shared
@@ -22,8 +22,8 @@ struct LiveDisplay: View {
                 SheetHeader(title: tr("Uygulama dışında göster"), closeLabel: tr("Kapat")) { dismiss() }
                 VStack(alignment: .leading, spacing: 28) {
                     lockScreen
+                    if StayAwake.available { background }
                     if watch.installed { appleWatch }
-                    nearby
                     far
                     if AppleHealth.available { appleHealth }
                     limits
@@ -32,7 +32,6 @@ struct LiveDisplay: View {
             }
         }
         .task { await badge.refresh() }
-        .onDisappear { wake.stopSearch() }
     }
 
     private var lockScreen: some View {
@@ -74,44 +73,28 @@ struct LiveDisplay: View {
         }
     }
 
-    private var nearby: some View {
+    private var background: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(tr("Sensör yanınızdaysa")).sectionTitle()
-            Text(tr("Sensör bu telefonun yakınındaysa her ölçümde uygulamayı uyandırabilir. Değer yine seçtiğiniz kaynaktan gelir; sensöre komut gönderilmez."))
-                .type(.secondary).foregroundStyle(Palette.textMuted)
-            if let device = wake.device { chosen(device) } else { choices }
-            if let problem = wake.problem { Notice { WarningText(problem) } }
-        }
-    }
-
-    private func chosen(_ device: SensorWake.Device) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(device.kind.title) · \(device.name)").type(.bodyStrong)
-                Text(wake.lastContact.map { tr("Son uyandırma {0}", formatClock($0)) } ?? tr("Sensörün sinyali bekleniyor"))
+            Toggle(isOn: Binding { awake.on } set: { awake.turn($0) }) {
+                VStack(alignment: .leading) {
+                    Text(tr("Arka planda güncelle")).type(.bodyStrong)
+                    Text(tr("Uygulama ekranda değilken de kaynağı okur; kilit ekranı, Dynamic Island ve uyarılar kendiliğinden yenilenir. Pil kullanımını artırır."))
+                        .type(.secondary).foregroundStyle(Palette.textMuted)
+                }
+            }
+            .tint(Palette.accent)
+            .card()
+            if awake.on, let last = awake.lastRead {
+                Text(tr("Arka planda son okuma {0}", Calendar.current.isDateInToday(last) ? formatClock(last) : last.formatted(.dateTime.day().month().hour().minute().locale(Language.locale))))
                     .type(.secondary).foregroundStyle(Palette.textMuted)
             }
-            .card()
-            Text(tr("Sensörü değiştirince yeni sensörü burada yeniden seçin.")).type(.secondary).foregroundStyle(Palette.textMuted)
-            Button(tr("Başka sensör seç")) { wake.forget() }.buttonStyle(SecondaryButtonStyle())
         }
-    }
-
-    @ViewBuilder
-    private var choices: some View {
-        if wake.searching, wake.problem == nil {
-            ProgressView(tr("Sensör aranıyor. Beş dakikadan uzun sürebilir; bu ekranı açık tutun.")).type(.secondary)
-        }
-        ForEach(wake.found) { device in
-            Button("\(device.kind.title) · \(device.name)") { wake.choose(device) }.buttonStyle(SecondaryButtonStyle())
-        }
-        if !wake.searching { Button(tr("Sensörü ara")) { wake.search() }.buttonStyle(SecondaryButtonStyle()) }
     }
 
     @ViewBuilder
     private var far: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(tr("Sensör uzaktaysa")).sectionTitle()
+            Text(tr("Sunucu üzerinden")).sectionTitle()
             Text(tr("Kişisel günlüğün çalıştığı bilgisayar kaynağı okur ve her yeni ölçümü kilit ekranına yollar. Bunun için kaynağın giriş bilgisi o bilgisayara gönderilir ve orada şifreli saklanır; değer, Apple'ın bildirim hizmetinden geçer. Bilgisayarın açık ve internete bağlı kalması gerekir."))
                 .type(.secondary).foregroundStyle(Palette.textMuted)
             if #unavailable(iOS 18) {
@@ -183,8 +166,8 @@ struct LiveDisplay: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(tr("iPhone'un sınırları")).sectionTitle()
             Group {
-                Text(tr("Sensör uzaktaysa ve uzaktan güncelleme kapalıysa iPhone, uygulamayı ne zaman uyandıracağına kendi karar verir; değer gecikebilir. Ölçüm saati her zaman yazar, 15 dakikadan eski değer \"Güncel değil\" olur."))
-                Text(tr("iPhone canlı göstergeyi 8 saat sonra durdurur. Uygulamayı açınca süre baştan başlar. Kestirmeler uygulamasında \"Canlı şekeri yenile\" ile her gün belli saatlerde kendiliğinden yenilenmesini sağlayabilirsiniz."))
+                Text(tr("Arka planda güncelleme kapalıysa iPhone, uygulamayı ne zaman uyandıracağına kendi karar verir; değer gecikebilir. Açıkken de telefon görüşmesi güncellemeyi durdurabilir; uygulamayı açınca sürer. Ölçüm saati her zaman yazar, 15 dakikadan eski değer \"Güncel değil\" olur."))
+                Text(tr("iPhone canlı göstergeyi 8 saat sonra durdurur; bildirim izni varsa 10 dakika önce sessiz bir bildirim gelir. Uygulamayı açınca süre baştan başlar. Kestirmeler uygulamasında \"Canlı şekeri yenile\" ile her gün belli saatlerde kendiliğinden yenilenmesini sağlayabilirsiniz."))
                 Text(tr("Uygulamayı uygulama değiştiriciden yukarı kaydırıp kapatırsanız güncelleme durur."))
             }
             .type(.secondary).foregroundStyle(Palette.textMuted)
