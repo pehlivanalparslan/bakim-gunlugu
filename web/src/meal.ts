@@ -1,5 +1,5 @@
-import type { Food, FoodTable, Measure, PhotoItem } from './api';
-import { parseNumber } from './format';
+import type { Food, FoodTable, FrequentMeal, Measure, PhotoItem } from './api';
+import { formatNumber, parseNumber } from './format';
 import { tr } from './i18n';
 
 /** Miktarın nasıl belirlendiği; belirsizlik payı buna bağlıdır. Sayı, porsiyon listesindeki sıradır. */
@@ -34,13 +34,50 @@ export function total(picks: Pick[], table: FoodTable): Total | undefined {
 
 const plain = (text: string) => text.toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ı', 'i');
 
-/** Türkçe harf yazılmasa da bulur; adı aramayla başlayan önce gelir. */
+/**
+ * Yazılan sözcüklerin hepsi adda geçmelidir; Türkçe harf yazılmasa da bulur, "ekmek" yazınca "ekmeği" de çıkar.
+ * Sıra: adı aranan sözcükle başlayan, adı aramayla başlayan, bir sözcüğü aramayla başlayan, ötekiler.
+ */
 export function search(foods: Food[], text: string): Food[] {
-  const wanted = plain(text.trim());
-  if (!wanted) return [];
-  return foods.filter((f) => plain(f.name).includes(wanted))
-    .sort((a, b) => Number(plain(b.name).startsWith(wanted)) - Number(plain(a.name).startsWith(wanted))).slice(0, 8);
+  const words = plain(text).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const wanted = words.join(' ');
+  const rank = (name: string) =>
+    name.startsWith(wanted) ? Number(/^\p{L}/u.test(name.slice(wanted.length))) : ` ${name}`.includes(` ${wanted}`) ? 2 : 3;
+  return foods.map((food) => ({ food, name: plain(food.name) }))
+    .filter(({ name }) => words.every((w) => name.includes(w) || (w.length > 2 && w.endsWith('k') && name.includes(`${w.slice(0, -1)}g`))))
+    .sort((a, b) => rank(a.name) - rank(b.name)).map(({ food }) => food);
 }
+
+/** Besin tablosunun başlıkları, tablodaki sırayla. */
+export const groups = (foods: Food[]): string[] => [...new Set(foods.flatMap((f) => f.group ?? []))];
+
+/** Sık yenen öğünlerin adında geçen yiyecekler; tahmin formu öğün adına yiyecekleri virgülle yazar. */
+export const eaten = (foods: Food[], meals: FrequentMeal[]): Food[] =>
+  [...new Set(meals.flatMap((m) => foods.filter((f) => `, ${plain(m.name)}, `.includes(`, ${plain(f.name)}, `))))];
+
+/** Listede adın yanında yazar: "1 dilim (25 g): 13 g karbonhidrat"; porsiyonu yoksa 100 gramdaki. */
+export function hint(f: Food): string {
+  const p = f.portions[0], unit = f.measure ?? 'g';
+  return p ? tr('1 {0}: {1} g karbonhidrat', `${p.label} (${formatNumber(p.grams)} ${unit})`, Math.round((p.grams * f.carbsPer100g) / 100))
+    : tr('100 {0}: {1} g', unit, formatNumber(f.carbsPer100g));
+}
+
+/** Porsiyonu yarım, gramı onar değiştirir; sıfıra inecekse undefined. */
+export function stepped(p: Pick, up: boolean): string | undefined {
+  const next = (parseNumber(p.amount) || 0) + (up ? 1 : -1) * (typeof p.unit === 'number' ? 0.5 : 10);
+  return next > 0 ? formatNumber(next) : undefined;
+}
+
+/** Aynı yiyecek aynı porsiyonla yeniden eklenirse satır çoğalmaz, miktar artar. Uydurma sonuç gerçeğe karışmaz. */
+export function put<T extends Pick>(picks: T[], added: T): T[] {
+  const i = picks.findIndex((p) => typeof p.unit === 'number' && p.unit === added.unit && p.name === added.name && p.carbsPer100g === added.carbsPer100g
+    && p.seen !== 'test' && !Number.isNaN(parseNumber(p.amount)));
+  return i < 0 ? [...picks, added] : picks.map((p, j) => (j === i ? { ...p, amount: formatNumber(parseNumber(p.amount) + parseNumber(added.amount)) } : p));
+}
+
+/** Tahminin forma yazdığı öğün adı. */
+export const mealNameOf = (picks: Pick[]): string => [...new Set(picks.map((p) => p.name))].join(', ').slice(0, 100).trim();
 
 /** Küçültür ve yeniden JPEG yapar; konum gibi fotoğraf bilgileri böylece sunucuya gitmez. */
 export async function shrink(file: Blob, longEdge = 1280): Promise<Blob> {

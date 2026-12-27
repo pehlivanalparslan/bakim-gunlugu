@@ -257,7 +257,7 @@ verin. Bilgisayarın güvenlik duvarı sorarsa yalnız özel (ev) ağ için izin
 
 ### Karbonhidrat tahmini
 
-Öğün formundaki "Karbonhidratı tahmin et", yiyecekleri fotoğraftan veya listeden alır, gramdan karbonhidratı ve olabileceği
+Öğün formundaki "Yiyecek seç, karbonhidratı hesapla", yiyecekleri fotoğraftan veya listeden alır, gramdan karbonhidratı ve olabileceği
 aralığı hesaplar, sonucu forma yazar. Kaydı kullanıcı kontrol edip kendisi ekler. Tahmin doz hesabına kendiliğinden aktarılmaz.
 
 - **Yiyecek tablosu:** `contract/foods.json`. Karbonhidrat değerleri lif hariçtir ve ABD Tarım Bakanlığı'nın besin veritabanıyla

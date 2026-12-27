@@ -45,7 +45,7 @@ final class DiaryUITests: XCTestCase {
     /// Küçük ekranda klavyenin üstündeki gönderme düğmesi alttaki öğeyi örter; öğe düğmenin üstüne kaydırılır.
     /// Kenar boşluğundan sürüklenir; yazı alanının üstünden sürüklenirse imleç kayabilir.
     private func raiseAboveSubmit(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        let submit = app.buttons.matching(NSPredicate(format: "label IN %@", ["Bağlan", "Giriş yap", "Kaydet", "Katıl", "Önizle", "Bildir", "Hesapla", "Ayarları kaydet", "Tahmini forma yaz", "Etiketle karşılaştırdım, ekle"])).firstMatch
+        let submit = app.buttons.matching(NSPredicate(format: "label IN %@", ["Bağlan", "Giriş yap", "Kaydet", "Katıl", "Önizle", "Bildir", "Hesapla", "Ayarları kaydet", "Tahmini forma yaz", "Öğüne ekle", "Miktarı değiştir", "Etiketle karşılaştırdım, ekle"])).firstMatch
         func drag(from start: CGFloat, to end: CGFloat) {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: start))
                 // Sonunda durup beklenir; hızla bırakılırsa form kaymayı sürdürür ve yavaş Mac'te alan iki yöne savrulup durur.
@@ -373,7 +373,7 @@ final class DiaryUITests: XCTestCase {
         app.buttons["Günlük"].tap()
         waitFor("Örnek veri")
         add("Öğün")
-        let estimate = app.buttons["Karbonhidratı tahmin et"]
+        let estimate = app.buttons["Yiyecek seç, karbonhidratı hesapla"]
         XCTAssertTrue(estimate.waitForExistence(timeout: 15))
         raiseAboveSubmit(estimate)
         estimate.tap()
@@ -387,18 +387,53 @@ final class DiaryUITests: XCTestCase {
         let rice = app.buttons["Pirinç pilavı: ekle"]
         XCTAssertTrue(rice.waitForExistence(timeout: 15))
         raiseAboveSubmit(rice)
+        screenshot("yiyecek-arama")
         rice.tap()
         waitFor("≈ 7 g, 5–9 g arası olabilir")
-        let unit = row(containing: "Pirinç pilavı: birim")
-        raiseAboveSubmit(unit)
-        unit.tap()
+        let change = app.buttons["Pirinç pilavı: miktarı değiştir"]
+        raiseAboveSubmit(change)
+        change.tap()
         tap(app.buttons["gram, tartıldı"])
         waitFor("Miktarı sayı olarak yazın.")
         write("200", in: app.textFields["Pirinç pilavı: miktar"])
+        waitFor("56 g karbonhidrat")
+        screenshot("yiyecek-miktar")
+        app.buttons["Miktarı değiştir"].tap()
+        waitFor("≈ 56 g, 48–64 g arası olabilir")
+
+        // İkinci yiyecek başlıklardan bulunur, porsiyonu seçilip eklenir; toplam ikisinindir.
+        let group = app.buttons["Ekmek ve hamur işi"]
+        XCTAssertTrue(group.waitForExistence(timeout: 15))
+        raiseAboveSubmit(group)
+        group.tap()
+        let bread = app.buttons["Beyaz ekmek: miktar seç"]
+        XCTAssertTrue(bread.waitForExistence(timeout: 15))
+        raiseAboveSubmit(bread)
+        screenshot("yiyecek-basliklar")
+        bread.tap()
+        tap(app.buttons["Artır"])
+        tap(app.buttons["Artır"])
+        waitFor("25 g karbonhidrat")
+        app.buttons["Öğüne ekle"].tap()
+        waitFor("≈ 81 g, 68–94 g arası olabilir")
+        screenshot("yiyecek-ogun")
+        app.buttons["Tahmini forma yaz"].tap()
+        waitFor("Tahmin yazıldı: 68–94 g arası olabilir.")
+        XCTAssertEqual(app.textFields["Karbonhidrat (gram)"].value as? String, "81")
+        XCTAssertEqual(app.textFields["Ne yendi?"].value as? String, "Pirinç pilavı, Beyaz ekmek")
+
+        // Yeniden açılınca seçilenler durur.
+        let again = app.buttons["Seçilen yiyecekleri düzelt"]
+        XCTAssertTrue(again.waitForExistence(timeout: 15))
+        raiseAboveSubmit(again)
+        again.tap()
+        let remove = app.buttons["Beyaz ekmek: çıkar"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 15))
+        raiseAboveSubmit(remove)
+        remove.tap()
         waitFor("≈ 56 g, 48–64 g arası olabilir")
         app.buttons["Tahmini forma yaz"].tap()
         waitFor("Tahmin yazıldı: 48–64 g arası olabilir.")
-        XCTAssertEqual(app.textFields["Karbonhidrat (gram)"].value as? String, "56")
         XCTAssertEqual(app.textFields["Ne yendi?"].value as? String, "Pirinç pilavı")
     }
 

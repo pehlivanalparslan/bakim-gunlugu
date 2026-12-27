@@ -242,7 +242,7 @@ class PersonalDiaryTest {
         start()
         connect()
         compose.add("Öğün")
-        click("Karbonhidratı tahmin et")
+        click("Yiyecek seç, karbonhidratı hesapla")
         shows("fotoğrafa bakılmaz")
         compose.runOnIdle { model!!.readPhoto { null } }
         shows("Fotoğraf açılamadı")
@@ -265,7 +265,7 @@ class PersonalDiaryTest {
         start()
         connect()
         compose.add("Öğün")
-        click("Karbonhidratı tahmin et")
+        click("Yiyecek seç, karbonhidratı hesapla")
         click("Paketli besinin etiketini oku")
         compose.runOnIdle { model!!.readLabel { null } }
         shows("Fotoğraf okunamadı")

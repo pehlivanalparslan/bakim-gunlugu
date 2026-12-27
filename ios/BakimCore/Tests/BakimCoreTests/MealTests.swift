@@ -51,6 +51,44 @@ struct MealTests {
         #expect(table.search("ıspanak").first?.id == "ispanak")
         #expect(table.search("elma").first?.id == "elma")
         #expect(table.search(" ").isEmpty)
+        #expect(table.search("corba mercimek").first?.id == "mercimek-corbasi")
+        #expect(table.search("nar").prefix(2).allSatisfy { $0.name.hasPrefix("Nar") })
+        #expect(table.search("ekmek").contains { $0.id == "cavdar-ekmek" } && table.search("börek").contains { $0.id == "sigara-boregi" })
+    }
+
+    @Test func butunYiyeceklerBasliklardanBulunur() throws {
+        #expect(table.groups.count == Set(table.foods.map(\.group)).count && table.groups.first == "Ekmek ve hamur işi")
+        let bread = try #require(table.foods.first)
+        #expect(bread.hint == "1 dilim (25 g): 13 g karbonhidrat")
+    }
+
+    @Test func sikYenenOgunlerinYiyecekleriOneCikar() {
+        func meal(_ name: String) -> FrequentMeal { FrequentMeal(name: name, carbsG: nil, times: 2) }
+        // Adında virgül olan yiyecek de tanınır, başka yiyeceğin adının parçası sayılmaz.
+        #expect(table.eaten(in: [meal("Makarna, sade, Yoğurt"), meal("yoğurt, Elma"), meal("Kahvaltı")]).map(\.id) == ["makarna", "yogurt", "elma"])
+    }
+
+    @Test func ayniYiyecekYenidenEklenince() throws {
+        var meal = MealEstimate(table: table, picks: [rice])
+        meal.picks = meal.putting(try pick("ekmek"))
+        meal.picks = meal.putting(try pick("ekmek", "1,5"))
+        #expect(meal.picks.map(\.summary) == ["200 g", "2,5 dilim (62,5 g)"])
+        // Listeden eklenen pilav fotoğrafın uydurma sonucuna karışmaz.
+        meal.picks = meal.putting(try pick("pilav"))
+        #expect(meal.picks.count == 3)
+        // Düzeltilen satır yerinde kalır.
+        var bread = meal.picks[1]
+        bread.change(to: .weighed)
+        #expect(bread.summary == "Miktar yazılmadı")
+        bread.amount = "40"
+        meal.picks = meal.putting(bread)
+        #expect(meal.picks.count == 3 && meal.picks[1].summary == "40 g")
+    }
+
+    @Test func miktarDugmeleriSifiraInmez() throws {
+        let half = try #require(try pick("ekmek").stepped(up: false))
+        #expect(half.amount == "0,5" && half.stepped(up: false) == nil && half.stepped(up: true)?.amount == "1")
+        #expect(rice.stepped(up: true)?.amount == "210")
     }
 
     @Test func formaYazarYazilmisOgunAdiniDegistirmez() throws {
@@ -69,5 +107,12 @@ struct MealTests {
         #expect(draft.estimate != nil && !draft.testEstimate)
         draft.write(carbs: "25")
         #expect(draft.estimate == nil)
+        // Seçim düzeltilince tahminin yazdığı ad da değişir, kişinin yazdığı ad kalır.
+        #expect(draft.picks == real.picks && draft.mealName == "Elma")
+        let more = MealEstimate(table: table, picks: [try pick("elma"), try pick("muz"), try pick("elma")])
+        draft.fill(more, try #require(more.total))
+        #expect(draft.mealName == "Elma, Muz")
+        draft.fill(FrequentMeal(name: "Kahvaltı", carbsG: 40, times: 3))
+        #expect(draft.picks.isEmpty)
     }
 }
