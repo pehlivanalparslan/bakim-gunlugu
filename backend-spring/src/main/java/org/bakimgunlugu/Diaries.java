@@ -76,6 +76,8 @@ class Diaries {
     void delete(String id) {
         requireMany();
         db.sql("DELETE FROM server_diary WHERE id = :id").param("id", checked(id)).update();
+        db.sql("DELETE FROM server_membership WHERE diary = :id").param("id", id).update();
+        db.sql("DELETE FROM server_invite WHERE diary = :id").param("id", id).update();
         forget(id);
         source.drop(id);
     }
@@ -122,7 +124,18 @@ class Diaries {
         scope.forget(id);
     }
 
-    private Seal seal() {
+    /** Günlüğün kime ait olduğu; verilmediyse boş. */
+    String name(String id) {
+        return db.sql("SELECT sealed_name FROM server_diary WHERE id = :id").param("id", checked(id)).query((row, n) -> row.getBytes("sealed_name")).optional()
+                .map(name -> new String(seal().open(nameOf(id), name), StandardCharsets.UTF_8)).orElse("");
+    }
+
+    void rename(String id, String name) {
+        db.sql("UPDATE server_diary SET sealed_name = :name WHERE id = :id").param("name", seal().close(nameOf(id), name.getBytes(StandardCharsets.UTF_8))).param("id", checked(id)).update();
+    }
+
+    /** Sunucunun ortak tablolarını şifreler; hiçbir günlüğün kaydını açmaz. */
+    Seal seal() {
         // Sunucunun anahtarının doğru olduğunu kendi günlüğü denetler.
         if (seal == null) seal = current.in(CurrentDiary.MAIN, () -> seals.getObject().derived("gunluk-anahtarlari"));
         return seal;
@@ -130,6 +143,10 @@ class Diaries {
 
     private static String keyName(String id) {
         return "diary-key/" + id;
+    }
+
+    private static String nameOf(String id) {
+        return "diary-name/" + id;
     }
 
     private void requireMany() {

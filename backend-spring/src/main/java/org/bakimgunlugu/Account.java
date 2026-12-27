@@ -60,11 +60,15 @@ class Account {
 
     void create(String code, String password) {
         if (exists()) throw new ResponseStatusException(HttpStatus.CONFLICT, tr("Şifre zaten belirlenmiş"));
-        guard.check(Counter.OWNER, () -> code != null && MessageDigest.isEqual(bytes(setupCode), bytes(code.strip().toUpperCase(Locale.ROOT))), tr("Kurulum kodu yanlış"));
+        guard.check(Counter.OWNER, () -> isSetupCode(code), tr("Kurulum kodu yanlış"));
         SignInGuard.checkNew(password);
         var added = db.sql("INSERT INTO account (id, password_hash) VALUES (1, :hash) ON CONFLICT (id) DO NOTHING")
                 .param("hash", guard.hash(password)).update();
         if (added == 0) throw new ResponseStatusException(HttpStatus.CONFLICT, tr("Şifre zaten belirlenmiş"));
+    }
+
+    boolean isSetupCode(String code) {
+        return !setupCode.isEmpty() && code != null && MessageDigest.isEqual(bytes(setupCode), bytes(code.strip().toUpperCase(Locale.ROOT)));
     }
 
     void verify(String password) {

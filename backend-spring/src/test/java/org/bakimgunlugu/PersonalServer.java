@@ -18,14 +18,14 @@ import tools.jackson.databind.json.JsonMapper;
 /** Kişisel kipte çalışan sunucu ve ona bağlanan telefonlar; her telefonun kendi çerezleri vardır. */
 class PersonalServer implements AutoCloseable {
     static final String PASSWORD = "uzun bir deneme sifresi";
-    private static final String CODE = "KURULUM-KODU-2026";
+    static final String CODE = "KURULUM-KODU-2026";
     static final JsonMapper JSON = JsonMapper.builder().build();
 
     final ConfigurableApplicationContext context;
     private final List<Phone> phones = new ArrayList<>();
 
-    PersonalServer(Path folder) {
-        this(folder, app -> {});
+    PersonalServer(Path folder, String... extra) {
+        this(folder, app -> {}, extra);
     }
 
     PersonalServer(Path folder, Consumer<SpringApplicationBuilder> change, String... extra) {
@@ -70,6 +70,8 @@ class PersonalServer implements AutoCloseable {
         private final String base;
         /** Uygulamada seçilen dil. */
         String language = "tr";
+        /** Birden çok günlüklü sunucuda isteğin hangi günlük için olduğu. */
+        String diary;
 
         Phone(String base) {
             this.base = base;
@@ -88,6 +90,7 @@ class PersonalServer implements AutoCloseable {
         private Answer send(String method, String path, String body, String type) {
             var request = HttpRequest.newBuilder(URI.create(base + path)).header("Content-Type", type).header(LanguageFilter.HEADER, language)
                     .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
+            if (diary != null) request.header(DiaryFilter.HEADER, diary);
             cookies.getCookieStore().getCookies().stream().filter(c -> c.getName().equals("XSRF-TOKEN")).findFirst()
                     .ifPresent(t -> request.header("X-XSRF-TOKEN", t.getValue()));
             try {

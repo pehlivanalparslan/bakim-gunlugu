@@ -5,6 +5,7 @@ import static org.bakimgunlugu.Texts.trKey;
 import static org.bakimgunlugu.Texts.trOf;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import java.sql.Types;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -140,21 +141,39 @@ class Members {
     /** Davet kodu bir kez kullanılır. */
     String join(String code, String password) {
         SignInGuard.checkNew(password);
+        return principal(take(code, guard.hash(password)));
+    }
+
+    /** Hesabı sunucuda olan kişi (People) davetle katılır; günlükte şifresi olmaz. Üyenin kimliğini döndürür. */
+    String accept(String code) {
+        return take(code, null).id();
+    }
+
+    /** Geçerli davetin kime verildiği. */
+    Optional<String> invited(String code) {
+        return waiting(invite(code), clock.instant()).map(Member::name);
+    }
+
+    private Optional<Member> waiting(String invite, Instant now) {
+        return db.sql("SELECT id, payload FROM sealed_member WHERE invite = :invite").param("invite", invite)
+                .query((r, n) -> open(r.getString("id"), r.getBytes("payload"))).optional()
+                .filter(m -> m.open(now) && m.invitedUntil() != null && now.isBefore(CareRules.instant(m.invitedUntil())));
+    }
+
+    private Member take(String code, String hash) {
         var now = clock.instant();
         var invite = invite(code);
         var found = new Member[1];
         guard.check(Counter.MEMBERS, () -> {
-            found[0] = db.sql("SELECT id, payload FROM sealed_member WHERE invite = :invite").param("invite", invite)
-                    .query((r, n) -> open(r.getString("id"), r.getBytes("payload"))).optional()
-                    .filter(m -> m.open(now) && m.invitedUntil() != null && now.isBefore(CareRules.instant(m.invitedUntil()))).orElse(null);
+            found[0] = waiting(invite, now).orElse(null);
             return found[0] != null;
         }, tr("Davet kodu yanlış, kullanılmış veya süresi dolmuş"));
         var member = found[0].joined(now);
         var used = db.sql("UPDATE sealed_member SET password_hash = :hash, invite = NULL, payload = :payload WHERE id = :id AND invite = :invite")
-                .param("hash", guard.hash(password)).param("payload", close(member)).param("id", member.id()).param("invite", invite).update();
+                .param("hash", hash, Types.VARCHAR).param("payload", close(member)).param("id", member.id()).param("invite", invite).update();
         if (used == 0) throw new ResponseStatusException(HttpStatus.CONFLICT, tr("Davet kodu az önce kullanıldı"));
         log.event(member.person(), trKey("Daveti kabul edip katıldı"));
-        return principal(member);
+        return member;
     }
 
     // Paylaşımın yönetimi
