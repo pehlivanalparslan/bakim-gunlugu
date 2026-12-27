@@ -114,6 +114,9 @@ class DayViewModel(
     private var requested = "today"
     private var job: Job? = null
     private var fetchedAt = Instant.EPOCH
+    /** Sensör veya pompadan günlüğe yeni kayıt yazıldıkça artar; açık olan gün ekranı bir dakikayı beklemeden yenilenir. */
+    var arrivals by mutableStateOf(0)
+        private set
 
     /** Bağlanma formu açık. */
     var connecting by mutableStateOf(false)
@@ -174,6 +177,11 @@ class DayViewModel(
     fun refresh() {
         val stale = Duration.between(fetchedAt, clock()).abs() >= Duration.ofMinutes(1)
         if (stale && (state is DayState.Loaded || state is DayState.NotShared) && job?.isActive != true) fetch()
+    }
+
+    fun received() {
+        fetchedAt = Instant.EPOCH
+        arrivals++
     }
 
     private fun fetch() {

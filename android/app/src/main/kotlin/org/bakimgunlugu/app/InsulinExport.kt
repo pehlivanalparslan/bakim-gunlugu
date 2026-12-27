@@ -43,6 +43,7 @@ class InsulinExport(private val live: LiveViewModel, private val diary: DayViewM
                 from = to
             }
             live.markInsulinSent(latest.to)
+            diary.received()
         } catch (e: DiaryException) {
             problem = if (e.problem == DiaryProblem.OTHER) tr("İnsülin: {0}", e.message) else null
         } catch (e: SourceException) {

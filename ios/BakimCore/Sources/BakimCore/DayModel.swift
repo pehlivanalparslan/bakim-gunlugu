@@ -49,6 +49,8 @@ public final class DayModel {
     private var requested = "today"
     private var fetchedAt = Date.distantPast
     private var fetching = false
+    /// Sensör veya pompadan günlüğe yeni kayıt yazıldıkça artar; açık olan gün ekranı bir dakikayı beklemeden yenilenir.
+    public private(set) var arrivals = 0
     private(set) var task: Task<Void, Never>?
     private var diary: any Diary { didSet { entrance = SharedSignIn() } }
     private var entrance = SharedSignIn()
@@ -140,6 +142,11 @@ public final class DayModel {
         case .loaded, .notShared, .failed: fetch()
         case .loading, .signedOut: break
         }
+    }
+
+    func received() {
+        fetchedAt = .distantPast
+        arrivals += 1
     }
 
     private func fetch() {

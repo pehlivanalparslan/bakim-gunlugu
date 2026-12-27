@@ -75,7 +75,7 @@ import org.bakimgunlugu.core.tr
 @Composable
 internal fun KeepFresh(model: DayViewModel) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle) {
+    LaunchedEffect(lifecycle, model.arrivals) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 model.refresh()

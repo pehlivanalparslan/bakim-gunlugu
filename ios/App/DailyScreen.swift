@@ -4,6 +4,9 @@ import SwiftUI
 struct DailyScreen: View {
     let model: DayModel
     let sharing: SharingModel
+    let live: LiveModel
+    let export: DiaryExport
+    let openLive: () -> Void
     @State private var filter = Filter.all
     @State private var open: Item?
     /// Ayrıntı ekranı kapanınca düzeltme formu açılır; iki ekran üst üste açılamaz.
@@ -11,6 +14,9 @@ struct DailyScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var sensorOpen = false
     @State private var basalOpen = false
+
+    /// Uygulama öne gelince, ayrıntı kapanınca veya sensörden yeni kayıt yazılınca gün yenilenir.
+    private struct FreshKey: Equatable { let watching: Bool; let arrivals: Int }
 
     var body: some View {
         // Group olsaydı içerik değişince .task yeniden çalışır ve gün baştan yüklenirdi.
@@ -29,7 +35,7 @@ struct DailyScreen: View {
                 DiarySignIn(model: model)
             }
         }
-        .task(id: scenePhase == .active && open == nil) {
+        .task(id: FreshKey(watching: scenePhase == .active && open == nil, arrivals: model.arrivals)) {
             guard scenePhase == .active, open == nil else { return }
             while !Task.isCancelled {
                 model.refresh()
@@ -115,12 +121,19 @@ struct DailyScreen: View {
                     Button(tr("Şimdi ne yapmalı?")) { model.advising = true }.buttonStyle(SecondaryButtonStyle())
                 }
                 if view.shares("insulin") { InsulinTotal(view: view) { open = $0 }.card() }
+                if view.day == view.today, export.possible { automatic }
                 records(view).padding(.top, 16)
                 connection.padding(.top, 16)
             }
             .padding(.horizontal, 12)
             .padding(.top, 20)
         }
+    }
+
+    private var automatic: some View {
+        LinkCard(title: live.login.map { [$0.vendor.title, live.person].compactMap(\.self).joined(separator: " · ") } ?? tr("Otomatik kayıt"),
+                 note: export.summary(live.export, source: live.login?.vendor, insulin: live.readsInsulin, failed: live.error != nil),
+                 action: openLive)
     }
 
     @ViewBuilder

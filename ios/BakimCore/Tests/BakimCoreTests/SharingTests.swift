@@ -163,6 +163,9 @@ private func openDay(_ home: Home, name: String? = "Teyze", password: String? = 
 
 @MainActor @Test func yalnizVerilebilenTurEklenir() async throws {
     let (model, _) = try await openDay(Home(person("glucose", "write")))
+    // Davetli kişinin kendi sensörü, o seçmeden sahibin günlüğüne yazılmaz.
+    let export = DiaryExport(diary: model)
+    #expect(export.possible && !export.isOn(ExportState()) && export.isOn(ExportState(choice: true)))
     model.add(today: true)
     #expect(model.draft?.type == .fingerstick)
 }

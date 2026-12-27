@@ -49,7 +49,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.io.File
 import java.time.Instant
@@ -120,7 +123,7 @@ private enum class Tab(private val labelKey: String, val icon: ImageVector) {
     val label get() = trOf(labelKey)
 }
 
-/** Canlı sensör verisi ile günlük ayrı sekmelerdedir; birbirine karışmaz. */
+/** Canlı sensör verisi hangi sekme açık olursa olsun okunur ve kişisel günlük bağlıysa oraya yazılır. */
 @Composable
 fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emptyList(), onSharedTaken: () -> Unit = {}, card: Boolean = false, onCardOpened: () -> Unit = {}, health: HealthViewModel = viewModel(key = "health") { HealthViewModel(diary) }) {
     var tab by rememberSaveable { mutableStateOf(if (live.login != null) Tab.LIVE else Tab.DAILY) }
@@ -178,8 +181,12 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
     val states = rememberSaveableStateHolder()
     val attention = viewModel(key = "attention") { AttentionViewModel(diary) }
     val export = remember(live, diary) { GlucoseExport(live, diary) }
-    LaunchedEffect(live.readings, live.toDiary, diary.login, diary.me, diary.state is DayState.SignedOut) { export.run() }
-    LaunchedEffect(live.insulin, live.toDiary, diary.login, diary.me, diary.state is DayState.SignedOut) { export.runInsulin() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, live.source, live.error?.needsSignIn == true) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { live.poll() }
+    }
+    LaunchedEffect(live.readings, export.on, diary.login, diary.me, diary.state is DayState.SignedOut) { export.run() }
+    LaunchedEffect(live.insulin, export.on, diary.login, diary.me, diary.state is DayState.SignedOut) { export.runInsulin() }
     // Form açıkken sekmeler gizlenir; klavyeye yer kalır.
     val showTabs = when (tab) {
         Tab.LIVE -> !live.signingIn && !live.showInsulin && !(live.showNight && live.login != null)
@@ -263,7 +270,9 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
             states.SaveableStateProvider(tab) {
                 when (tab) {
                     Tab.LIVE -> LiveScreen(live, export, attention)
-                    Tab.DAILY -> DailyScreen(diary, sharing)
+                    Tab.DAILY -> DailyScreen(diary, sharing) {
+                        if (export.possible) LinkCard(live.login?.let { listOfNotNull(it.vendor.title, live.person).joinToString(" · ") } ?: tr("Otomatik kayıt"), export.summary) { tab = Tab.LIVE }
+                    }
                     Tab.REPORT -> ReportScreen(diary)
                     Tab.CARE -> CareScreen(care, tasks, health, news)
                 }

@@ -570,7 +570,7 @@ final class DiaryUITests: XCTestCase {
         disconnect()
     }
 
-    /// Canlı kaynaktaki ölçümler ve insülin kayıtları, kişi açınca günlüğe aktarılır. Aktarılan insülin doz hesabını
+    /// Canlı kaynaktaki ölçümler ve insülin kayıtları günlüğe kendiliğinden aktarılır. Aktarılan insülin doz hesabını
     /// değiştireceği için bu test (ada göre) en son çalışır.
     func testVerilerGunlugeAktarilir() throws {
         try connect()
@@ -585,11 +585,9 @@ final class DiaryUITests: XCTestCase {
         app.buttons["Canlı"].tap()
         waitFor("141 mg/dL")
         let saving = app.switches["Verileri kişisel günlüğe kaydet"].firstMatch
-        waitFor("Raporlar bu kayıtlardan çıkar")
-        for _ in 0..<20 where !saving.isHittable || underBar(saving) { app.swipeUp(velocity: .slow) }
-        // Dokunma, yazıya değil anahtarın kendisine gelsin.
-        saving.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         waitFor("Son kayıt ")
+        for _ in 0..<20 where !saving.isHittable || underBar(saving) { app.swipeUp(velocity: .slow) }
+        XCTAssertEqual(saving.value as? String, "1")
         screenshot("gunluge-kaydet")
 
         // Günlüğe bağlı kişi, şekeri izleyen diğerlerine haber verebilir.
@@ -608,6 +606,7 @@ final class DiaryUITests: XCTestCase {
         app.buttons["Günlük"].tap()
         waitFor("Kişisel günlük, saat")
         waitFor("Otomatik mikrobolus")
+        waitFor("Şeker otomatik kaydediliyor")
         screenshot("aktarilan-insulin")
         app.buttons["Canlı"].tap()
         tap(row(containing: "Kaynağı değiştir"))

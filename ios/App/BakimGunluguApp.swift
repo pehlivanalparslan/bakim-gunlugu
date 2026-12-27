@@ -179,11 +179,15 @@ private struct RootView: View {
             // Sistemin sekme çubuğu ortada "+" düğmesine izin vermez; yerini TabBar alır.
             TabView(selection: $tab) {
                 LiveScreen(model: live, day: day, export: export, attention: attention).toolbar(.hidden, for: .tabBar).tag(Tab.live)
-                DailyScreen(model: day, sharing: sharing).toolbar(.hidden, for: .tabBar).tag(Tab.daily)
+                DailyScreen(model: day, sharing: sharing, live: live, export: export) { tab = .live }.toolbar(.hidden, for: .tabBar).tag(Tab.daily)
                 ReportScreen(model: day, visible: tab == .report).toolbar(.hidden, for: .tabBar).tag(Tab.report)
                 CareScreen(model: care, tasks: tasks, health: health, news: news).toolbar(.hidden, for: .tabBar).tag(Tab.care)
             }
             TabBar(tab: $tab, shown: shown, add: addButton)
+        }
+        // Hangi sekme açık olursa olsun ölçüm okunur ve günlüğe yazılır.
+        .task(id: PollKey(connection: live.connection, rejected: live.error?.needsSignIn == true, active: scenePhase == .active)) {
+            if scenePhase == .active { await live.poll() }
         }
         .alert(tr("Önce kişisel günlüğe bağlanın"), isPresented: $needsConnection) {
             Button(tr("Kişisel günlüğe bağlan")) { day.openConnect() }
@@ -301,6 +305,9 @@ private struct RootView: View {
 
     private var sheetOpen: Bool { adding || listening || settings || day.advising || day.connecting || day.draft != nil || care.form != nil || tasks.opened || sharing.opened || news.opened }
 
+    /// Kaynak değişince, yeniden giriş kabul edilince veya uygulama öne gelince sorgulama yeniden başlar.
+    private struct PollKey: Equatable { let connection: Int; let rejected: Bool; let active: Bool }
+
     /// Yeni veri gelince, kaydetme açılınca, günlüğe girilince veya uygulama öne gelince aktarım yeniden başlar.
     private struct ExportKey: Equatable {
         let data: Date?
@@ -313,7 +320,7 @@ private struct RootView: View {
     }
 
     private func exportKey(_ data: Date?) -> ExportKey {
-        ExportKey(data: data, connection: live.connection, on: live.export.on, diary: day.login, me: day.me, signedOut: day.signedOut,
+        ExportKey(data: data, connection: live.connection, on: export.isOn(live.export), diary: day.login, me: day.me, signedOut: day.signedOut,
                   active: scenePhase == .active)
     }
 

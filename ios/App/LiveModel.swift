@@ -110,7 +110,7 @@ final class LiveModel {
         let first = try await candidate.readings(minutes: 1440)
         // Aynı hesaba yeniden girişte seçim korunur; başka kişinin verisi günlüğe kendiliğinden karışmaz.
         let same = self.login.map { ($0.vendor, $0.account, $0.person) == (login.vendor, login.account, login.person) } ?? false
-        let kept = same ? export : ExportState()
+        let kept = same ? export : ExportState(choice: self.login == nil ? nil : false)
         var saved = SavedSource(login: login, export: kept)
         saved.name = name
         saved.keep(first)

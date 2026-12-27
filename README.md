@@ -152,9 +152,12 @@ dağılım, önceki dönemle karşılaştırma ve öneriler. Hedef aralık deği
   ölçüm aralığı ölçülmemiş sayılır. Parmak ucu ölçümleri rapora katılmaz.
 - Öneriler kurallarla çıkar (`Advice.java`): son 14 günde aynı saatlerde tekrarlayan düşük ve yüksekler. Düşükler önce
   gelir; düşük görülen saatte insülini artırma yönünde öneri verilmez.
-- Ölçümler `PUT /api/v1/glucose` ile gelir ve günlükteki diğer kayıtlar gibi şifreli saklanır. Telefon uygulamaları bunları "Canlı" sekmesindeki
-  "Verileri kişisel günlüğe kaydet" açıkken, uygulama açık ve bilgisayar aynı ağdayken gönderir. Kaynaklar yalnız son 12–24 saati
+- Ölçümler `PUT /api/v1/glucose` ile gelir ve günlükteki diğer kayıtlar gibi şifreli saklanır. Telefon uygulamaları bunları, hangi sekme
+  açık olursa olsun, uygulama açık ve bilgisayar aynı ağdayken kendiliğinden gönderir. Kaynaklar yalnız son 12–24 saati
   verdiği için uygulama günde en az iki kez açılmalıdır; Nightscout'tan son 90 gün bir kez alınır.
+- **Otomatik kayıt:** Sensör ve kişisel günlük bağlıysa günlük sahibinin telefonunda açıktır; "Canlı" sekmesindeki "Verileri kişisel günlüğe kaydet"
+  ile kapatılır. Davetli kişide ve başka bir hesaba geçilince kapalı başlar: başkasının ölçümü günlüğe kendiliğinden karışmaz. Günlük sekmesi
+  kayıtların nereden geldiğini, son ölçümü ve neyin elle ekleneceğini yazar. Elle giriş her durumda "+" ile yapılır.
 - Örnek kipte yaklaşık altı aylık sentetik geçmiş vardır.
 
 ### Dosyadan aktarma
@@ -435,7 +438,7 @@ Siyah zeminde uzaktan okunan değer, yönü, ölçüm saati ve son 3 saat. Ölç
   televizyonda günlüğün adresi açılıp "Ekran kodum var" seçilir. "Bu cihazda aç" aynı ekranı o tarayıcıda açar ve günlük oturumunu kapatır.
 - **Yetkisi:** Ekran yalnız şekeri okur; insülin, öğün, ad ve başka kayıtlar için yetkisi yoktur. Listeden kaldırılınca en geç yarım dakika içinde değer ekrandan kalkar
   (sunucuya ulaşamıyorsa son değer yaşıyla kalır). Bağlantı 180 gün sonra kendiliğinden biter.
-- **Ölçümler nereden gelir:** Telefonda "Verileri kişisel günlüğe kaydet" açık olmalıdır; telefon günlüğe yazmazsa ekran eskir ve bunu söyler.
+- **Ölçümler nereden gelir:** Telefonda "Verileri kişisel günlüğe kaydet" açık kalmalıdır; telefon günlüğe yazmazsa ekran eskir ve bunu söyler.
 - **Evdeki bilgisayarla:** `cd web && npm run build`, sonra sunucuyu `kisisel,telefon` profiliyle başlatın; televizyonda `https://<bilgisayarın adresi>:8443` açılır.
   Sertifikayı sunucu kendisi ürettiği için tarayıcı uyarır. Uyarıyı geçirmeyen televizyonda bu yol çalışmaz; [buluttaki](deploy/README.md) sunucuda uyarı çıkmaz.
 
@@ -576,8 +579,9 @@ verilmiş miktar gibi gösterilmez. Öteki kaynaklardan insülin okunmaz.
 
 Kişisel günlük bu kayıtları `PUT /api/v1/pump-events` ile alıp şifreli saklar ve günün işlem geçmişinde gösterir. Her
 aktarım kaynağın gönderilen aralıktaki eski kayıtlarının yerine geçer; kaynakta düzeltilen veya silinen kayıt günlükte de
-düzelir. Miktarı bilinmeyen doz toplama katılmaz. Telefon uygulamaları, "Verileri kişisel günlüğe kaydet"
-açıksa ve uygulama öndeyken kayıtları kendiliğinden gönderir; ilk seferde son üç ayı da tamamlar.
+düzelir. Miktarı bilinmeyen doz toplama katılmaz. Telefon uygulamaları, otomatik kayıt
+kapatılmadıysa ve uygulama öndeyken kayıtları kendiliğinden gönderir; ilk seferde son üç ayı da tamamlar. Aynı doz elle de yazıldıysa
+yalnız iki dakika içindeki kayıt "olası kopya" sayılır; daha uzak saatle yazılan pompa dozu iki kez sayılır.
 
 Yeni kaynak eklemek için iOS'ta `ios/BakimCore/Sources/BakimCore/GlucoseSource.swift`, Android'de
 `android/core/src/main/kotlin/org/bakimgunlugu/core/GlucoseSource.kt` dosyasına bakın.

@@ -430,8 +430,6 @@ private final class FakeSource: InsulinSource {
     private let nightscout = SourceLogin.nightscout(NightscoutLogin(site: "ornek.example", token: "")!)
     private var state = ExportState()
 
-    init() { state.on = true }
-
     @Test mutating func insulinSonGundenBaslayipAcikKalanGunlerleAktarilir() async throws {
         try await phone.connect(keep: true)
         let export = DiaryExport(diary: phone.model)
@@ -492,6 +490,47 @@ private final class FakeSource: InsulinSource {
         #expect(export.status(state).hasPrefix("Son kayıt "))
     }
 
+    /// Bağlı sensör, kişi bir şey seçmeden günlüğe yazılır; Günlük ekranı neyin elle ekleneceğini söyler.
+    @Test mutating func gunlukKayitlarinNeredenGeldiginiSoyler() async throws {
+        try await phone.connect()
+        let export = DiaryExport(diary: phone.model)
+        #expect(export.summary(state, source: nil, insulin: false, failed: false).hasPrefix("Sensör bağlı değil."))
+        #expect(export.summary(state, source: .dexcom, insulin: false, failed: true) == "Dexcom okunamıyor. Nedeni Canlı sekmesinde yazar. Bu kaynaktan insülin gelmez; dozları \"+\" ile ekleyin.")
+        let source = FakeSource(to: phone.clock)
+        let arrivals = phone.model.arrivals
+        let latest = [GlucoseReading(time: phone.clock, mgdl: 130, trend: nil)]
+        await export.sendGlucose(latest, from: source, nightscout, state) { $0(&state) }
+        #expect(phone.model.arrivals == arrivals + 1)
+        let text = export.summary(state, source: .nightscout, insulin: true, failed: false)
+        #expect(text.hasPrefix("Şeker otomatik kaydediliyor. Son ölçüm ") && text.hasSuffix("onları elle yazmayın."))
+        // Yeni ölçüm yoksa gün yeniden istenmez.
+        await export.sendGlucose(latest, from: source, nightscout, state) { $0(&state) }
+        await export.sendGlucose(latest, from: source, nightscout, state) { $0(&state) }
+        #expect(phone.model.arrivals == arrivals + 2)
+        state.choice = false
+        #expect(export.summary(state, source: .dexcom, insulin: false, failed: false).hasPrefix("Otomatik kayıt kapalı."))
+    }
+
+    @Test func eskiSurumunSecimiOkunur() throws {
+        func read(_ text: String) throws -> ExportState { try JSONDecoder().decode(ExportState.self, from: Data(text.utf8)) }
+        #expect(try read(#"{"on":true,"historySent":true}"#) == { var s = ExportState(choice: true); s.historySent = true; return s }())
+        // Eski sürüm dokunulmamış anahtarı da kapalı yazıyordu.
+        #expect(try read(#"{"on":false,"historySent":false}"#).choice == nil)
+        #expect(try JSONDecoder().decode(ExportState.self, from: JSONEncoder().encode(ExportState(choice: false))).choice == false)
+    }
+
+    /// Yüklü eski sürümün üstüne kurulunca sensör girişi kalır, dokunulmamış anahtar günlük sahibinde açılır.
+    @Test func guncellemedenSonraGirisKalirVeOtomatikKayitAcilir() async throws {
+        let login = SourceLogin.dexcom(DexcomCredentials(username: "ornek", password: "dogru", region: .outsideUS))
+        let json = String(decoding: try JSONEncoder().encode(SavedSource(login: login, export: ExportState(choice: false))), as: UTF8.self)
+        // Eski sürümün yazdığı alan.
+        let old = json.replacingOccurrences(of: #""choice":false"#, with: #""on":false"#)
+        #expect(old != json)
+        let saved = try JSONDecoder().decode(SavedSource.self, from: Data(old.utf8))
+        try await phone.connect()
+        #expect(saved.login == login && DiaryExport(diary: phone.model).isOn(saved.export ?? ExportState()))
+    }
+
     @Test mutating func kapaliykenVeOrnekGunlukteGonderilmez() async throws {
         try await phone.start()
         let export = DiaryExport(diary: phone.model)
@@ -502,13 +541,13 @@ private final class FakeSource: InsulinSource {
         #expect(await phone.sampleServer.glucose.isEmpty)
 
         try await phone.connect()
-        state.on = false
+        state.choice = false
         let personal = DiaryExport(diary: phone.model)
         await personal.sendGlucose(latest, from: source, nightscout, state) { $0(&state) }
         #expect(await phone.server.glucose.isEmpty)
 
         // Şifre saklanmadıysa kapanan oturum yeniden giriş ister.
-        state.on = true
+        state.choice = nil
         await phone.server.endSessions()
         await personal.sendGlucose(latest, from: source, nightscout, state) { $0(&state) }
         #expect(personal.status(state) == "Kaydedilemiyor. Günlük sekmesinden giriş yapın." && phone.model.signedOut && !state.historySent)

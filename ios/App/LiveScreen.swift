@@ -10,10 +10,6 @@ struct LiveScreen: View {
     @State private var showDisplay = false
     @State private var showNight = false
     @State private var refreshing = false
-    @Environment(\.scenePhase) private var scenePhase
-
-    /// Kaynak değişince veya uygulama öne gelince sorgulama yeniden başlar.
-    private struct PollKey: Equatable { let connection: Int; let active: Bool }
 
     var body: some View {
         NavigationStack {
@@ -21,9 +17,6 @@ struct LiveScreen: View {
                 if let login = model.login { live(login) } else { welcome }
             }
             .toolbar(.hidden, for: .navigationBar)
-        }
-        .task(id: PollKey(connection: model.connection, active: scenePhase == .active)) {
-            if scenePhase == .active { await model.poll() }
         }
         .sheet(isPresented: $showSignIn) { SourceSignIn(model: model) }
         .sheet(isPresented: $showDisplay) { LiveDisplay(model: model, day: day) }
@@ -138,7 +131,7 @@ struct LiveScreen: View {
     private func saving(_ login: SourceLogin) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Toggle(tr("Verileri kişisel günlüğe kaydet"), isOn: Binding { export.isOn(model.export) } set: { on in
-                model.updateExport(login) { $0.on = on }
+                model.updateExport(login) { $0.choice = on }
             })
             .type(.bodyStrong)
             .disabled(!export.possible)
