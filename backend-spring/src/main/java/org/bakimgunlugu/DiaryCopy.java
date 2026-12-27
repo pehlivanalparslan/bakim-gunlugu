@@ -14,6 +14,7 @@ import java.sql.SQLException;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -28,18 +29,20 @@ import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
+import org.springframework.util.FileSystemUtils;
 
 /**
  * Günlüğü ev bilgisayarındaki SQLite dosyası ile buluttaki PostgreSQL arasında kopyalar; yedek almak ve yedekten dönmek de aynı iştir.
  * <pre>java -jar backend-spring-0.1.0.jar kopyala KAYNAK HEDEF</pre>
  * Kaynak ve hedef "bulut" (DATABASE_URL, DATABASE_USER, DATABASE_PASSWORD), bir dosya veya hedefte bir klasördür; klasörde tarihli dosya açılır, sonu / ise klasör yoksa oluşturulur.
+ * Birden çok günlüklü sunucuda bütün günlükler birlikte kopyalanır; tek bir günlüğü böyle bir sunucuya eklemek DiaryMove'un işidir.
  * Kaynağı değiştirmez, dolu hedefe yazmaz. Kayıtlar şifreli kopyalanır; yeni yer de aynı DIARY_KEY ile açılır.
  */
 final class DiaryCopy {
     static final String COMMAND = "kopyala";
     static final String CLOUD = "bulut";
     /** Giriş yapılmış oturumlar taşınmaz; kişiler yeni yerde yeniden girer. */
-    private static final Set<String> SKIPPED = Set.of("flyway_schema_history", "spring_session", "spring_session_attributes");
+    private static final Set<String> SKIPPED = Set.of("flyway_schema_history", Diaries.HISTORY, "spring_session", "spring_session_attributes");
     /** Tablolar kurulurken veya sunucu ilk açılırken içine satır konanlar; günlüğün dolu olduğunu göstermezler. */
     private static final Set<String> SEEDED = Set.of("shared_state", "account_attempts", "member_attempts", "screen_attempts", "sealed_setting");
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm", Locale.ROOT);
@@ -70,58 +73,91 @@ final class DiaryCopy {
         return 1;
     }
 
-    /** Kopyanın özetini döndürür; bir şey uyuşmazsa hedefte hiçbir şey kalmaz. */
+    /** Kopyanın özetini döndürür; bir şey uyuşmazsa hedefte hiçbir kayıt kalmaz. */
     String copy(String from, String to) throws SQLException, IOException {
         if (from.equals(to)) throw new IllegalStateException("kaynak ile hedef aynı");
         if (!from.equals(CLOUD) && !Files.isRegularFile(Path.of(from))) throw new IllegalStateException("kaynak dosya yok: " + from);
-        if (to.equals(CLOUD)) return copy(from, database(CLOUD, false), CLOUD);
+        if (to.equals(CLOUD)) return copyAll(from, CLOUD, CLOUD);
         var target = Path.of(to);
         if (to.endsWith("/")) Files.createDirectories(target);
-        if (Files.isDirectory(target)) target = target.resolve("gunluk-" + STAMP.format(ZonedDateTime.now(ZoneOffset.UTC)) + ".db");
+        if (Files.isDirectory(target)) {
+            var name = "gunluk-" + STAMP.format(ZonedDateTime.now(ZoneOffset.UTC));
+            // Birden çok günlüklü sunucu birden çok dosyadır; her yedek kendi klasöründe durur.
+            target = isShared(from) ? target.resolve(name).resolve("gunluk.db") : target.resolve(name + ".db");
+        }
+        var diaries = target.toAbsolutePath().resolveSibling(DiaryDataSource.FOLDER);
         if (Files.exists(target)) throw new IllegalStateException("hedef dosya zaten var: " + target);
         // Yarım dosya yedek sanılmasın: başka yerde tamamlanır, sonra yerine konur.
         var folder = Files.createTempDirectory("gunluk");
         var draft = folder.resolve("gunluk.db");
         try {
             Files.createFile(draft, Database.ownerOnly(draft));
-            var summary = copy(from, database(draft.toString(), false), target.toString());
+            var summary = copyAll(from, draft.toString(), target.toString());
+            var parts = folder.resolve(DiaryDataSource.FOLDER);
+            if (Files.exists(parts)) {
+                if (Files.exists(diaries)) throw new IllegalStateException("hedefte başka günlükler var: " + diaries);
+                Files.createDirectories(diaries);
+                try (var files = Files.list(parts)) {
+                    for (var file : files.toList()) Files.copy(file, diaries.resolve(file.getFileName()));
+                }
+            }
+            // En son bu konur: bu dosya varsa yedek tamdır.
+            Files.createDirectories(target.toAbsolutePath().getParent());
             Files.copy(draft, target);
             return summary;
         } finally {
-            Files.deleteIfExists(draft);
-            Files.deleteIfExists(folder);
+            FileSystemUtils.deleteRecursively(folder);
         }
     }
 
-    private String copy(String from, DriverManagerDataSource target, String name) throws SQLException {
+    private boolean isShared(String from) throws SQLException {
+        try (var source = connect(database(from, true), from)) {
+            return tables(source).contains("server_diary");
+        }
+    }
+
+    /** Sunucunun kendi tabloları ve, birden çok günlük varsa, her günlüğünkiler. */
+    private String copyAll(String from, String to, String name) throws SQLException {
+        var target = database(to, false);
         try (var source = connect(database(from, true), from); var out = connect(target, name)) {
             source.setAutoCommit(false);
-            // Sunucu bu sırada yazsa da bütün tablolar aynı andan okunur.
+            // Sunucu bu sırada yazsa da bütün tablolar ve günlükler aynı andan okunur.
             if (from.equals(CLOUD)) {
                 source.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
                 source.setReadOnly(true);
             }
-            if (!tables(source).contains("account") || count(source, "account") == 0) throw new IllegalStateException("kaynakta kurulmuş bir günlük yok");
+            var shared = tables(source).contains("server_diary");
+            var owner = shared ? "server_person" : "account";
+            if (!tables(source).contains(owner) || count(source, owner) == 0) throw new IllegalStateException("kaynakta kurulmuş bir günlük yok");
             var flyway = Flyway.configure().dataSource(target).baselineOnMigrate(true).baselineVersion("0");
             Database.blobType(target).customize(flyway);
             Database.oneCopyAtATime(target).migrate(flyway.load());
-            var tables = tables(out);
-            if (!versions(source).equals(versions(out)) || !tables(source).equals(tables)) {
-                throw new IllegalStateException("kaynağın tabloları bu sürümle aynı değil. Kaynaktaki sunucuyu bu sürümle bir kez açıp kapatın");
-            }
-            for (var table : tables) {
-                if (!SEEDED.contains(table) && count(out, table) > 0) throw new IllegalStateException("hedefte kayıt var (" + table + "). Boş bir veritabanı verin");
-            }
-            if (count(out, "sealed_setting") > 1) throw new IllegalStateException("hedefte kayıt var (sealed_setting). Boş bir veritabanı verin");
+            if (shared) Diaries.prepareServer(target);
+            var tables = sameTables(source, out);
+            requireEmpty(out, tables);
+            var current = new CurrentDiary(shared);
+            var diaries = DiaryDataSource.of(target, current, Path.of(to.equals(CLOUD) ? "." : to));
+            var made = new ArrayList<String>();
             out.setAutoCommit(false);
             try {
                 var rows = 0L;
                 for (var table : tables) rows += copyTable(source, out, table);
                 checkKey(out);
+                for (var diary : shared ? ids(source) : List.<String>of()) {
+                    diaries.prepare(diary);
+                    try (var one = target(current, diary, diaries)) {
+                        requireEmpty(one, tables(one));
+                    }
+                    made.add(diary);
+                    rows += copyDiary(source, from, diary, current, diaries);
+                }
+                // Günlüklerin listesi en son yazılır: yarıda kalan kopya hiçbir günlüğü göstermez.
                 out.commit();
-                return "Kopyalandı ve karşılaştırıldı: " + tables.size() + " tablo, " + rows + " satır. Yeri: " + name;
+                return "Kopyalandı ve karşılaştırıldı: " + (shared ? made.size() + " günlük, " : tables.size() + " tablo, ") + rows + " satır. Yeri: " + name;
             } catch (SQLException | RuntimeException e) {
                 out.rollback();
+                // Boş oldukları yukarıda denetlendi; içlerinde yalnız bu kopyanın yazdıkları vardır.
+                made.forEach(diaries::drop);
                 throw e;
             } finally {
                 source.rollback();
@@ -129,7 +165,61 @@ final class DiaryCopy {
         }
     }
 
-    private static long copyTable(Connection source, Connection target, String table) throws SQLException {
+    private long copyDiary(Connection source, String from, String diary, CurrentDiary current, DiaryDataSource diaries) throws SQLException {
+        // Kaynağın bağlantısı aynı kalır ki bütün günlükler aynı andan okunsun; evde her günlük ayrı dosyadır.
+        var home = source.getSchema();
+        var file = from.equals(CLOUD) ? null : Path.of(from).toAbsolutePath().resolveSibling(DiaryDataSource.FOLDER).resolve(diary + ".db");
+        if (file != null && !Files.isRegularFile(file)) throw new IllegalStateException("günlüğün dosyası yok: " + file);
+        var own = file == null ? source : connect(database(file.toString(), true), file.toString());
+        try (var out = target(current, diary, diaries)) {
+            if (file == null) source.setSchema(DiaryDataSource.schema(home, diary));
+            out.setAutoCommit(false);
+            var rows = 0L;
+            for (var table : sameTables(own, out)) rows += copyTable(own, out, table);
+            out.commit();
+            return rows;
+        } finally {
+            if (file == null) source.setSchema(home);
+            else own.close();
+        }
+    }
+
+    private static void requireEmpty(Connection target, Set<String> tables) throws SQLException {
+        for (var table : tables) {
+            if (!SEEDED.contains(table) && count(target, table) > 0) throw new IllegalStateException("hedefte kayıt var (" + table + "). Boş bir veritabanı verin");
+        }
+        if (count(target, "sealed_setting") > 1) throw new IllegalStateException("hedefte kayıt var (sealed_setting). Boş bir veritabanı verin");
+    }
+
+    static Connection target(CurrentDiary current, String diary, DiaryDataSource diaries) {
+        return current.in(diary, () -> {
+            try {
+                return diaries.getConnection();
+            } catch (SQLException e) {
+                throw new IllegalStateException("günlüğün yeni yerine bağlanılamadı", e);
+            }
+        });
+    }
+
+    private static List<String> ids(Connection connection) throws SQLException {
+        try (var statement = connection.createStatement(); var rows = statement.executeQuery("SELECT id FROM server_diary ORDER BY id")) {
+            var ids = new ArrayList<String>();
+            while (rows.next()) ids.add(Diaries.checked(rows.getString(1)));
+            return ids;
+        }
+    }
+
+    /** İki tarafın ortak tabloları; sürümleri farklıysa kopyalanmaz. */
+    static Set<String> sameTables(Connection source, Connection target) throws SQLException {
+        var tables = tables(target);
+        if (!versions(source, "flyway_schema_history").equals(versions(target, "flyway_schema_history")) || !versions(source, Diaries.HISTORY).equals(versions(target, Diaries.HISTORY))
+                || !tables(source).equals(tables)) {
+            throw new IllegalStateException("kaynağın tabloları bu sürümle aynı değil. Kaynaktaki sunucuyu bu sürümle bir kez açıp kapatın");
+        }
+        return tables;
+    }
+
+    static long copyTable(Connection source, Connection target, String table) throws SQLException {
         try (var clear = target.createStatement()) {
             clear.executeUpdate("DELETE FROM " + table);
         }
@@ -172,7 +262,7 @@ final class DiaryCopy {
         }
     }
 
-    private DriverManagerDataSource database(String place, boolean readOnly) {
+    DriverManagerDataSource database(String place, boolean readOnly) {
         if (!place.equals(CLOUD)) {
             var file = new DriverManagerDataSource("jdbc:sqlite:" + Path.of(place).toAbsolutePath());
             var properties = new Properties();
@@ -186,7 +276,7 @@ final class DiaryCopy {
         return new DriverManagerDataSource(url, settings.get("DATABASE_USER"), settings.get("DATABASE_PASSWORD"));
     }
 
-    private static Connection connect(DriverManagerDataSource source, String name) {
+    static Connection connect(DriverManagerDataSource source, String name) {
         try {
             return source.getConnection();
         } catch (SQLException e) {
@@ -194,7 +284,7 @@ final class DiaryCopy {
         }
     }
 
-    private static Set<String> tables(Connection connection) throws SQLException {
+    static Set<String> tables(Connection connection) throws SQLException {
         var tables = new TreeSet<String>();
         try (var rows = connection.getMetaData().getTables(connection.getCatalog(), connection.getSchema(), null, new String[] {"TABLE"})) {
             while (rows.next()) tables.add(rows.getString("TABLE_NAME").toLowerCase(Locale.ROOT));
@@ -213,7 +303,7 @@ final class DiaryCopy {
         }
     }
 
-    private static long count(Connection connection, String table) throws SQLException {
+    static long count(Connection connection, String table) throws SQLException {
         try (var statement = connection.createStatement(); var rows = statement.executeQuery("SELECT COUNT(*) FROM " + table)) {
             rows.next();
             return rows.getLong(1);
@@ -221,11 +311,11 @@ final class DiaryCopy {
     }
 
     /** Flyway'den önce kurulmuş günlükte tablo yoktur; o zaman boştur. */
-    private static Set<String> versions(Connection connection) throws SQLException {
-        try (var rows = connection.getMetaData().getTables(connection.getCatalog(), connection.getSchema(), "flyway_schema_history", null)) {
+    static Set<String> versions(Connection connection, String history) throws SQLException {
+        try (var rows = connection.getMetaData().getTables(connection.getCatalog(), connection.getSchema(), history, null)) {
             if (!rows.next()) return Set.of();
         }
-        try (var statement = connection.createStatement(); var rows = statement.executeQuery("SELECT version FROM flyway_schema_history WHERE success")) {
+        try (var statement = connection.createStatement(); var rows = statement.executeQuery("SELECT version FROM " + history + " WHERE success")) {
             var versions = new TreeSet<String>();
             while (rows.next()) versions.add(String.valueOf(rows.getString(1)));
             return versions.stream().filter(v -> !v.equals("0")).collect(Collectors.toSet());

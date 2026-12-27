@@ -5,12 +5,17 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.StreamSupport;
+import java.util.zip.ZipInputStream;
 import org.bakimgunlugu.PersonalServer.Phone;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -129,6 +134,105 @@ class PeopleTest {
             }
         }
 
+        /** Silinen günlük kimseye açılmaz; öteki ailelerinki ve üyenin hesabı durur. */
+        @Test
+        void ownDataCanBeTakenAndDeleted() throws Exception {
+            try (var server = start()) {
+                var operator = signUp(server, PersonalServer.CODE, "yonetici", "Yönetici");
+                var ece = family(server, operator, "ece.anne", "Ece'nin annesi", "Ece");
+                var can = family(server, operator, "can.baba", "Can'ın babası", "Can");
+                ece.ok("PUT", ENTRY, meal("Ece bulgur"));
+                can.ok("PUT", ENTRY, meal("Can pilav"));
+                var nurse = join(server, invite(ece, "Hemşire", "\"meals\""), "hemsire");
+                nurse.ok("POST", "account/join", "{\"code\":\"" + invite(can, "Hemşire", "\"meals\"") + "\"}");
+                nurse.diary = ece.diary;
+                assertEquals(403, nurse.status("GET", "export"), "Yalnız günlük sahibi indirir");
+                var files = unzip(ece.bytes("export"));
+                assertTrue(files.get("kayitlar.json").contains("Ece bulgur"));
+                assertFalse(files.toString().contains("Can pilav"));
+                files.forEach((name, text) -> {
+                    if (name.endsWith(".json")) assertTrue(PersonalServer.JSON.readTree(text).get("records").isArray(), name);
+                });
+
+                var password = "{\"password\":\"" + PASSWORD + "\"}";
+                assertEquals(404, nurse.send("POST", "account/diaries/" + ece.diary + "/deletion", password).status());
+                assertEquals(404, can.send("POST", "account/diaries/" + ece.diary + "/deletion", password).status());
+                assertEquals(403, ece.send("POST", "account/diaries/" + ece.diary + "/deletion", "{\"password\":\"yanlis sifre 123\"}").status());
+                assertEquals(409, ece.send("POST", "account/diaries/" + ece.diary + "/leave", null).status());
+                assertEquals(List.of("Ece bulgur"), names(ece));
+                ece.ok("POST", "account/diaries/" + ece.diary + "/deletion", password);
+                assertEquals(403, ece.status("GET", "days/today"));
+                assertEquals(403, nurse.status("GET", "days/today"));
+                assertEquals(0, ece.get("account").get("diaries").size());
+                assertEquals(List.of("Can pilav"), names(can));
+
+                // Kendi isteğiyle ayrılan üye, sahibin listesinde "ayrıldı" diye kalır.
+                nurse.diary = can.diary;
+                assertEquals(200, nurse.status("GET", "days/today"));
+                nurse.ok("POST", "account/diaries/" + can.diary + "/leave", null);
+                assertEquals(403, nurse.status("GET", "days/today"));
+                assertTrue(can.get("members/log").toString().contains("Günlükten ayrıldı"));
+
+                can.ok("POST", "account/deletion", password);
+                assertEquals(401, can.status("GET", "account"));
+                assertEquals(403, can.send("POST", "session", "{\"name\":\"can.baba\",\"password\":\"" + PASSWORD + "\"}").status());
+                assertEquals(409, operator.send("POST", "account/deletion", password).status());
+                var diaries = server.context.getBean(Diaries.class);
+                assertEquals(List.of(), diaries.all());
+                // Ad yeniden kullanılabilir.
+                family(server, operator, "can.baba", "Can'ın babası", "Can");
+            }
+        }
+
+        private static Map<String, String> unzip(byte[] bytes) throws Exception {
+            var files = new HashMap<String, String>();
+            try (var zip = new ZipInputStream(new ByteArrayInputStream(bytes))) {
+                for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) files.put(entry.getName(), new String(zip.readAllBytes(), StandardCharsets.UTF_8));
+            }
+            return files;
+        }
+
+        /** Televizyonun oturumu yoktur; günlüğü çerezi söyler ve yalnız kendi günlüğünde geçer. */
+        @Test
+        void screensBelongToOneDiary() {
+            try (var server = start()) {
+                var operator = signUp(server, PersonalServer.CODE, "yonetici", "Yönetici");
+                var ece = family(server, operator, "ece.anne", "Ece'nin annesi", "Ece");
+                var can = family(server, operator, "can.baba", "Can'ın babası", "Can");
+                var glucose = "{\"source\":\"Dexcom\",\"readings\":[{\"at\":\"" + CareRules.iso(Instant.now().minusSeconds(60)) + "\",\"mgDl\":%d}]}";
+                ece.ok("PUT", "glucose", glucose.formatted(117));
+                can.ok("PUT", "glucose", glucose.formatted(208));
+                var tv = server.phone();
+                assertEquals(401, tv.status("GET", "screen"));
+                assertEquals(403, tv.send("POST", "screen", "{\"code\":\"AAAA-AAAA-AAAA\"}").status());
+                var code = ece.ok("POST", "screens", "{\"name\":\"Salon\"}").json().get("code").asString();
+                tv.ok("POST", "screen", "{\"code\":\"" + code.toLowerCase() + "\"}");
+                assertEquals(403, server.phone().send("POST", "screen", "{\"code\":\"" + code + "\"}").status(), "Kod bir kez kullanılır");
+                assertEquals(117, tv.get("screen").at("/readings/0/mgDl").asInt());
+                assertTrue(tv.get("session").get("screen").asBoolean());
+                assertEquals(401, tv.status("GET", "days/today"));
+                // Çerezdeki veya başlıktaki günlük değiştirilince Can'ın şekeri görünmez.
+                tv.diary = can.diary;
+                assertEquals(117, tv.get("screen").at("/readings/0/mgDl").asInt());
+                var key = tv.cookie(ScreenController.COOKIE);
+                assertEquals(ece.diary, key.split("\\.")[0]);
+                for (var forged : List.of(can.diary + "." + key.split("\\.")[1], key.split("\\.")[1], "x' OR '1'='1." + key.split("\\.")[1], ".", "")) {
+                    tv.cookie(ScreenController.COOKIE, forged);
+                    assertEquals(forged, tv.cookie(ScreenController.COOKIE));
+                    assertEquals(401, tv.status("GET", "screen"), forged);
+                }
+                tv.cookie(ScreenController.COOKIE, key);
+                assertEquals(0, can.get("screens").size());
+                // Aynı tarayıcıda iki günlüğü olan kişi girişliyse de ekran çalışır.
+                can.ok("POST", "account/diaries", "{\"name\":\"İkinci\"}");
+                can.cookie(ScreenController.COOKIE, key);
+                can.diary = null;
+                assertEquals(117, can.get("screen").at("/readings/0/mgDl").asInt());
+                ece.ok("DELETE", "screens/" + ece.get("screens").get(0).get("id").asString(), null);
+                assertEquals(401, tv.status("GET", "screen"));
+            }
+        }
+
         /** Kişinin yerine başkası davet edilince eski hesap günlüğe giremez. */
         @Test
         void replacedMemberLosesAccess() {
@@ -223,19 +327,19 @@ class PeopleTest {
             }
         }
 
-        private static Phone family(PersonalServer server, Phone operator, String login, String name, String child) {
+        static Phone family(PersonalServer server, Phone operator, String login, String name, String child) {
             var phone = signUp(server, operator.ok("POST", "account/family-invites", "{}").json().get("code").asString(), login, name);
             phone.diary = phone.ok("POST", "account/diaries", "{\"name\":\"" + child + "\"}").json().get("id").asString();
             return phone;
         }
 
-        private static Phone join(PersonalServer server, String code, String login) {
+        static Phone join(PersonalServer server, String code, String login) {
             var phone = signUp(server, code, login, "Bakıcı");
             phone.ok("POST", "account/join", "{\"code\":\"" + code + "\"}");
             return phone;
         }
 
-        private static Phone signUp(PersonalServer server, String code, String login, String name) {
+        static Phone signUp(PersonalServer server, String code, String login, String name) {
             return signUp(server.phone(), code, login, name);
         }
 
@@ -248,16 +352,16 @@ class PeopleTest {
             return "{\"code\":\"" + code + "\",\"login\":\"" + login + "\",\"name\":\"" + name + "\",\"password\":\"" + PASSWORD + "\"}";
         }
 
-        private static String invite(Phone owner, String name, String permissions) {
+        static String invite(Phone owner, String name, String permissions) {
             owner.ok("PUT", MEMBER, "{\"name\":\"" + name + "\",\"role\":\"carer\",\"permissions\":[" + permissions + "],\"until\":\"" + CareRules.iso(Instant.now().plusSeconds(86400)) + "\"}");
             return owner.ok("POST", MEMBER + "/invite", null).json().get("code").asString();
         }
 
-        private static String meal(String name) {
+        static String meal(String name) {
             return "{\"type\":\"meal\",\"effectiveAt\":\"" + CareRules.iso(Instant.now().minusSeconds(60)) + "\",\"mealName\":\"" + name + "\"}";
         }
 
-        private static List<String> names(Phone phone) {
+        static List<String> names(Phone phone) {
             return StreamSupport.stream(phone.get("days/" + CareRules.day(CareRules.iso(Instant.now().minusSeconds(60)))).get("events").spliterator(), false).map(e -> e.get("name").asString()).toList();
         }
     }

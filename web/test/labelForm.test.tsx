@@ -23,7 +23,7 @@ async function open(status = 204) {
     return status === 204 ? new Response(null, { status }) : new Response(JSON.stringify({ detail: 'x' }), { status });
   });
   const used = vi.fn();
-  render(<MealEstimate onUse={used} onClose={() => {}} />);
+  render(<MealEstimate chosen={[]} frequent={[]} onUse={used} onClose={() => {}} />);
   fireEvent.click(await screen.findByRole('button', { name: /etiketini oku/ }));
   return { sent, used };
 }
@@ -56,7 +56,7 @@ test('okunan gösterilir, kişi onaylayınca eklenir ve kaydedilir; fotoğraf su
   expect([sent[0].method, JSON.parse(sent[0].body!)]).toEqual(['PUT', { name: 'Bisküvi', carbsPer100g: 74.8, portion: 25, measure: 'g' }]);
   expect(within(screen.getByRole('group', { name: 'Besinlerim' })).getByText('Bisküvi')).toBeTruthy();
   click(/Tahmini forma yaz/);
-  expect(used).toHaveBeenCalledWith({ carbs: 19, low: 15, high: 22 }, 'Bisküvi', false);
+  expect(used).toHaveBeenCalledWith({ carbs: 19, low: 15, high: 22 }, [expect.objectContaining({ name: 'Bisküvi', amount: '1' })], false);
 });
 
 test('sütunu anlaşılmayan sayı seçim yapılmadan, olanaksız değer hiç eklenmez', async () => {

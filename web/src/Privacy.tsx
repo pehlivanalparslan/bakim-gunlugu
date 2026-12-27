@@ -15,7 +15,10 @@ export const Privacy = ({ info }: { info: ConsentInfo }) => (
       <li><strong>{tr('Sensör hesabınız')}:</strong> {tr('Girişi telefonunuzda kalır. Yalnız "Uzaktan güncelle" özelliğini siz açarsanız sunucuya da şifreli yazılır; kapatınca silinir.')}</li>
       <li><strong>{tr('Hangi amaçla')}:</strong> {tr('Günlüğü, raporu ve sizin girdiğiniz ayarlarla yapılan doz hesabını göstermek için. Reklam veya profil çıkarma için kullanılmaz, satılmaz.')}</li>
       <li><strong>{tr('Nerede durur')}:</strong> {tr('{0}. Veri Türkiye dışında olabilir. Kayıtların içeriği şifreli saklanır; sunucuyu işleten kişi anahtara sahip olduğu için teknik olarak açabilir.', info.place)}</li>
-      <li><strong>{tr('Kim görür')}:</strong> {tr('Siz ve izin verdiğiniz kişiler. Başka bir kişinin günlüğü ayrı veritabanı alanında ve ayrı anahtarla durur.')}</li>
+      <li><strong>{tr('Kim görür')}:</strong> {tr('Günlükte siz ve izin verdiğiniz kişiler. Başka bir kişinin günlüğü ayrı veritabanı alanında ve ayrı anahtarla durur. Aşağıdaki şirketlere yalnız o özelliği kullanırsanız veri gider.')}</li>
+      <li><strong>{tr('Yapay zeka')}:</strong> {tr('Bu özellik açıksa ABD\'deki Anthropic\'e şeker, insülin, karbonhidrat ve doz ayarlarınız adınız olmadan gider. Açmadan önce onayınız ayrıca istenir. Öğün fotoğrafından karbonhidrat tahmini isterseniz fotoğraf da oraya gider.')}</li>
+      <li><strong>{tr('Bildirimler')}:</strong> {tr('Kilit ekranını uzaktan güncellemeyi veya telefona uyarıyı açarsanız şeker değeri ve günlükteki ad, bildirim olarak ABD\'deki Apple üzerinden geçer.')}</li>
+      <li><strong>{tr('Sensör üreticisi')}:</strong> {tr('"Uzaktan güncelle" açıksa sunucu, ölçümü almak için sensörünüzün üreticisine veya Nightscout adresinize sizin girişinizle bağlanır. Kayıtlarınızı oraya göndermez.')}</li>
       <li><strong>{tr('Ne kadar')}:</strong> {tr('Kayıtlar siz silene kadar durur. Silinen kayıt, yedekler eskiyip silinene kadar en çok 35 gün yedekte kalır.')}</li>
       <li><strong>{tr('Haklarınız')}:</strong> {tr('Bilgi, düzeltme, kopya ve bütün günlüğün silinmesini başvuru adresinden isteyebilir, sonuç alamazsanız Kişisel Verileri Koruma Kuruluna şikâyet edebilirsiniz. Onayınızı Paylaşım bölümünden geri alabilirsiniz.')}</li>
       <li>{tr('Bu uygulama tıbbi cihaz değildir. Doz kararını siz ve sağlık ekibiniz verirsiniz.')}</li>

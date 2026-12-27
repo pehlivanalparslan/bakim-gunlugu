@@ -3,6 +3,7 @@
 package org.bakimgunlugu.app
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -227,11 +228,12 @@ internal fun TopBar(title: String, icon: ImageVector = Icons.back, label: String
 @Composable
 internal fun FormPage(
     modifier: Modifier, title: String, enabled: Boolean, onClose: (() -> Unit)?,
-    actions: @Composable ColumnScope.() -> Unit, content: @Composable ColumnScope.() -> Unit,
+    actions: @Composable ColumnScope.() -> Unit, scroll: ScrollState = rememberScrollState(), pinned: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit,
 ) = Column(modifier.fillMaxSize().imePadding()) {
     TopBar(title, Icons.close, tr("Vazgeç"), enabled, onClose)
+    pinned()
     Column(
-        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 10.dp),
+        Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 20.dp, vertical = 10.dp),
         Arrangement.spacedBy(18.dp), content = content,
     )
     Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp), gap, content = actions)

@@ -279,14 +279,19 @@ verin. Bilgisayarın güvenlik duvarı sorarsa yalnız özel (ev) ağ için izin
 
 ### Karbonhidrat tahmini
 
-Öğün formundaki "Karbonhidratı tahmin et", yiyecekleri fotoğraftan veya listeden alır, gramdan karbonhidratı ve olabileceği
+Öğün formundaki "Yiyecek seç, karbonhidratı hesapla", yiyecekleri fotoğraftan veya listeden alır, gramdan karbonhidratı ve olabileceği
 aralığı hesaplar, sonucu forma yazar. Kaydı kullanıcı kontrol edip kendisi ekler. Tahmin doz hesabına kendiliğinden aktarılmaz.
 
-- **Yiyecek tablosu:** `contract/foods.json`. Karbonhidrat değerleri lif hariçtir ve ABD Tarım Bakanlığı'nın besin veritabanıyla
-  (FoodData Central: SR Legacy 2018, FNDDS 2024) karşılaştırıldı, belirgin farklar düzeltildi. Börek, gözleme, mantı, lahmacun, pide,
-  çiğ köfte, kısır, tarhana, künefe ve revani gibi yemeklerin orada karşılığı yok: değerleri tahmindir, payları en az ±%35 tutuldu.
-  Türk besin tablosu (TürKomp) ile karşılaştırılmadı. Porsiyon gramları ve aralık payları (tartılan ±%15, porsiyon yiyeceğe göre,
-  fotoğraf en az ±%35) varsayımdır, ölçülmedi.
+- **Öğün listesi:** Yiyecek adla aranır, sık yenenlerden veya başlıklardan seçilir; "+" ilk porsiyonu hemen ekler, ada dokununca porsiyon ve miktar seçilir
+  (web'de miktar öğün listesinde değişir). Birkaç yiyecek eklenir, toplam altta görünür. Fotoğrafın bulduğu yiyecekler de aynı listeye gelir ve düzeltilir.
+  Forma yazdıktan sonra "Seçilen yiyecekleri düzelt" listeyi yeniden açar; seçim kaydedilmez, kayıtta yalnız öğün adı ve karbonhidrat kalır.
+- **Yiyecek tablosu:** `contract/foods.json`, 350 yiyecek, 15 başlık. Karbonhidrat değerleri lif hariçtir ve ABD Tarım Bakanlığı'nın besin veritabanıyla
+  (FoodData Central: SR Legacy 2018, FNDDS 2024) karşılaştırıldı. Börek, gözleme, mantı, lahmacun, pide, çiğ köfte, tarhana, künefe, tantuni, aşure ve boza gibi
+  yemeklerin orada karşılığı yok: değerleri tahmindir, payları en az ±%35 tutuldu. Porsiyon gramları ve aralık payları
+  (tartılan ±%15, porsiyon yiyeceğe göre, fotoğraf en az ±%35) varsayımdır, ölçülmedi.
+- **Neden başka veritabanı yok:** TürKomp'ta (645 gıda) tüm haklar saklıdır, uygulamada kullanmak TÜBİTAK ile sözleşme ister. Open Food Facts ücretsizdir ama
+  paketli ürünler içindir, verisi gönüllülerin girdiği ve doğruluğu garanti edilmeyen veridir; lisansı (ODbL) birleştirilen tablonun da açık yayımlanmasını ister.
+  İleride barkod okutmak için ayrı bir kaynak olarak eklenebilir.
 - **Paketli besinin etiketi:** "Paketli besinin etiketini oku", etiketin fotoğrafından karbonhidrat satırını, sayının 100 g (ml) için mi bir porsiyon için mi
   yazıldığını ve porsiyonu okur. Ücretsizdir ve fotoğraf cihazdan çıkmaz: web'de Tesseract (yaklaşık 6 MB, ilk kullanımda bu sunucudan iner), iPhone'da
   Apple Vision, Android'de uygulamaya gömülü ML Kit. ML Kit'in Google'a kullanım istatistiği gönderen parçası Android uygulamasından çıkarıldı.
