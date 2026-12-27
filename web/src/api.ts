@@ -49,8 +49,9 @@ export interface FrequentMeal { name: string; carbsG?: number; times: number }
 /** Oturum kapanmış; giriş ekranı gösterilir. */
 export class SignedOut extends Error {}
 
-/** me: giriş yapan kişi ve izinleri. communityUrl: ayrı topluluk sayfası; kapalıysa yoktur. screen: cihaz eşlenmiş bir gece veya televizyon ekranıdır. */
-export interface Session { personal: boolean; accountExists: boolean; signedIn: boolean; me?: Me; communityUrl?: string; screen?: boolean }
+/** me: giriş yapan kişi ve izinleri. communityUrl: ayrı topluluk sayfası; kapalıysa yoktur. screen: cihaz eşlenmiş bir gece veya televizyon ekranıdır.
+ *  consent: açık rıza isteniyorsa vardır; givenAt yoksa kayıt alınmaz. */
+export interface Session { personal: boolean; accountExists: boolean; signedIn: boolean; me?: Me; communityUrl?: string; screen?: boolean; consent?: { version: string; controller: string; place: string; givenAt?: string } }
 
 export async function fetchSession(signal?: AbortSignal): Promise<Session> {
   const response = await fetch('/api/v1/session', { signal, headers: languageHeader() });
@@ -188,6 +189,8 @@ export interface NowAdvice {
   notes: string[];
   /** Hesabın dayandığı ölçüm, doz, öğün ve ayarların özeti; değiştiyse önceki rakam geçersizdir. */
   basis?: string;
+  /** Yalnız sabit güvenlik adımları geçerlidir, yapay zekaya sorulmaz. Eski sunucuda yoktur. */
+  rulesOnly?: boolean;
 }
 
 export async function fetchDoseSettings(): Promise<DoseSettings | undefined> {
@@ -227,9 +230,12 @@ export interface DoseEstimate {
 export const fetchEstimate = async (): Promise<DoseEstimate> =>
   (await send('dose-estimate', 'GET', undefined, tr('Hesap alınamadı. Yeniden deneyin.'))).json();
 
+/** ai: uygulamanın değil yapay zekanın önerdiği değer; sunucu sınırları yeniden denetler. */
+export interface EstimateChange { id: string; from: number; to: number; ai?: true }
+
 /** Yalnız seçilen satırları uygular; ekrandaki değer artık geçerli değilse sunucu reddeder. */
-export const applyEstimate = async (rows: EstimateRow[]): Promise<DoseSettings> =>
-  (await send('dose-estimate/applied', 'PUT', { changes: rows.map((r) => ({ id: r.id, from: r.current, to: r.offer })) },
+export const applyEstimate = async (changes: EstimateChange[]): Promise<DoseSettings> =>
+  (await send('dose-estimate/applied', 'PUT', { changes },
     tr('Uygulandığı doğrulanamadı. Yeniden deneyin.'), tr('Uygulanmadı: '))).json();
 
 export const restoreRatios = async (): Promise<DoseSettings> =>
@@ -238,6 +244,26 @@ export const restoreRatios = async (): Promise<DoseSettings> =>
 /** Şu anki duruma göre öneri; sunucuda kayıt oluşturmaz. */
 export const askNow = async (question: NowQuestion): Promise<NowAdvice> =>
   (await send('now', 'POST', question, tr('Öneri alınamadı. Yeniden deneyin.'))).json();
+
+/** service none ise sunucuda yapay zeka bağlı değildir. consent: açmadan önce gösterilen bilgi. */
+export interface AiView { service: 'none' | 'test' | 'claude'; on: boolean; mayChange: boolean; consent: string[] }
+/** by "rules" ise yorum yoktur, nedeni note içindedir. basis: "Şimdi ne yapmalı?" yanıtındakiyle aynı değilse yorum eskimiştir. */
+export interface AiAnswer {
+  by: 'ai' | 'rules';
+  test: boolean;
+  note?: string;
+  summary?: string;
+  points: string[];
+  proposals: { id: string; from: number; to: number; reason: string }[];
+  /** Aynı durum için yeniden sormak sonuç verebilir. */
+  retry: boolean;
+  basis?: string;
+}
+const AI_FAILED = () => tr('Yapay zeka ayarı değiştirilemedi. Yeniden deneyin.');
+export const fetchAi = async (): Promise<AiView> => (await send('ai', 'GET', undefined, AI_FAILED())).json();
+export const saveAi = async (on: boolean): Promise<AiView> => (await send('ai', 'PUT', { on }, AI_FAILED())).json();
+export const askAiNow = async (): Promise<AiAnswer> => (await send('now/ai', 'POST', undefined, AI_FAILED())).json();
+export const askAiEstimate = async (): Promise<AiAnswer> => (await send('dose-estimate/ai', 'POST', undefined, AI_FAILED())).json();
 
 /** Kullanıcının "ayrı doz" onayını kaydeder veya geri alır. */
 export async function setSeparate(id: string, otherId: string, separate: boolean): Promise<void> {
@@ -271,6 +297,10 @@ export const signIn = (name: string, password: string) => send('session', 'POST'
 export const join = (code: string, password: string) => send('join', 'POST', { code, password }, OFFLINE());
 export const createAccount = (setupCode: string, password: string) => send('account', 'POST', { setupCode, password }, OFFLINE());
 export const signOut = () => send('session', 'DELETE', undefined, tr('Çıkış yapılamadı. Yeniden deneyin.'));
+
+/** Üç onay da formda ayrı ayrı işaretlenir. */
+export const giveConsent = (version: string) => send('consent', 'PUT', { version, health: true, abroad: true, entitled: true }, OFFLINE());
+export const withdrawConsent = () => send('consent', 'DELETE', undefined, OFFLINE());
 
 /** Hata iletisi kullanıcıya gösterilir: sunucu isteği geri çevirdiyse nedeni, yoksa genel ileti. */
 export async function send(path: string, method: string, body: unknown, failure: string, prefix = ''): Promise<Response> {

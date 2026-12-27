@@ -9,6 +9,7 @@ struct GlucoseActivityWidget: Widget {
             // Süreç yaşarken dil ve görünüm uygulamadan değişmiş olabilir.
             let _ = AppLanguage.restore()
             let _ = AppDesign.restore()
+            let _ = AppLimits.restore()
             ActivityGlance(state: context.state, stale: context.isStale, person: context.attributes.person, large: context.attributes.large == true)
                 .activityBackgroundTint(Palette.sky)
                 .activitySystemActionForegroundColor(Palette.onSky)
@@ -16,6 +17,7 @@ struct GlucoseActivityWidget: Widget {
         } dynamicIsland: { context in
             AppLanguage.restore()
             AppDesign.restore()
+            AppLimits.restore()
             let glance = context.state.glance(stale: context.isStale)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.bottom) {

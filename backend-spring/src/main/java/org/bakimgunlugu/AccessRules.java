@@ -60,6 +60,10 @@ class AccessRules implements AuthorizationManager<RequestAuthorizationContext> {
             all(GET, "/api/v1/dose-estimate", trKey("Doz ayarları"), DOSE, HISTORY),
             all(PUT, "/api/v1/dose-estimate/applied", trKey("Doz ayarları"), SETTINGS, HISTORY),
             all(DELETE, "/api/v1/dose-estimate/applied", trKey("Doz ayarları"), SETTINGS),
+            // Açıp kapatmak (PUT) burada yoktur: yalnız günlük sahibi yapabilir.
+            all(GET, "/api/v1/ai", null, DOSE),
+            all(POST, "/api/v1/now/ai", null, DOSE),
+            all(POST, "/api/v1/dose-estimate/ai", null, DOSE, HISTORY),
             all(GET, "/api/v1/foods", null),
             all(PUT, "/api/v1/foods/*", DIARY, MEALS, WRITE),
             all(DELETE, "/api/v1/foods/*", DIARY, MEALS, WRITE),
@@ -84,10 +88,16 @@ class AccessRules implements AuthorizationManager<RequestAuthorizationContext> {
             all(POST, "/api/v1/members/*/invite", null, SHARING),
             all(DELETE, "/api/v1/members/*", null, SHARING));
 
-    private final AccessLog log;
+    /** İstekte bu ad altında durur; reddin nedeni "paylaşılmıyor" değil, onayın eksik olmasıdır. */
+    static final String NO_CONSENT = "no-consent";
+    private static final PathPatternRequestMatcher CONSENT = PathPatternRequestMatcher.withDefaults().matcher("/api/v1/consent");
 
-    AccessRules(AccessLog log) {
+    private final AccessLog log;
+    private final Consent consent;
+
+    AccessRules(AccessLog log, Consent consent) {
         this.log = log;
+        this.consent = consent;
     }
 
     private static Rule all(HttpMethod method, String path, String area, Permission... needed) {
@@ -98,11 +108,19 @@ class AccessRules implements AuthorizationManager<RequestAuthorizationContext> {
         return new Rule(PathPatternRequestMatcher.withDefaults().matcher(path), method, p -> List.of(enough).stream().anyMatch(p::may), area);
     }
 
+    /** Oturum istemeyen ekran adresi de buna bakar. */
+    boolean allowedByConsent(RequestAuthorizationContext context) {
+        if (CONSENT.matches(context.getRequest()) || !consent.missing()) return true;
+        context.getRequest().setAttribute(NO_CONSENT, true);
+        return false;
+    }
+
     @Override
     public AuthorizationResult authorize(Supplier<? extends Authentication> user, RequestAuthorizationContext context) {
         var request = context.getRequest();
         var person = (Person) request.getAttribute(PersonFilter.PERSON);
         if (person == null) return new AuthorizationDecision(false);
+        if (!allowedByConsent(context)) return new AuthorizationDecision(false);
         var rule = RULES.stream().filter(r -> r.method().name().equals(request.getMethod()) && r.path().matches(request)).findFirst().orElse(null);
         if (!person.isOwner() && (rule == null || !rule.allowed().test(person))) return new AuthorizationDecision(false);
         if (rule != null && rule.area() != null) log.visited(person, rule.area(), rule.method() != GET && rule.method() != POST);

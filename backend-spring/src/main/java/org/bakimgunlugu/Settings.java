@@ -15,6 +15,8 @@ class Settings {
     private static final String DOSE = "dose";
     private static final String DOSE_PREVIOUS = "dose-previous";
     private static final String OWNER_NAME = "owner-name";
+    private static final String AI = "ai";
+    private static final String CONSENT = "consent";
     private static final String SEPARATE_DOSES = "separate-doses";
 
     private final JdbcClient db;
@@ -28,7 +30,12 @@ class Settings {
     }
 
     Target target() {
-        return read(TARGET, Target.class).orElse(Target.GENERAL);
+        return ownTarget().orElse(Target.GENERAL);
+    }
+
+    /** Yalnız kişinin belirlediği; genel aralık kişisel hedef gibi gösterilmesin diye ayrıdır. */
+    Optional<Target> ownTarget() {
+        return read(TARGET, Target.class);
     }
 
     void saveTarget(Target target) {
@@ -68,6 +75,15 @@ class Settings {
         save(SEPARATE_DOSES, confirmed);
     }
 
+    /** Hiç seçilmediyse boştur; yapay zeka desteği kapalı sayılır. */
+    Optional<AiAnswer.Saved> ai() {
+        return read(AI, AiAnswer.Saved.class);
+    }
+
+    void saveAi(AiAnswer.Saved choice) {
+        save(AI, choice);
+    }
+
     /** Günlük sahibinin ötekilere görünen adı. */
     Optional<String> ownerName() {
         return read(OWNER_NAME, String.class);
@@ -75,6 +91,18 @@ class Settings {
 
     void saveOwnerName(String name) {
         save(OWNER_NAME, name);
+    }
+
+    Optional<Consent.Given> consent() {
+        return read(CONSENT, Consent.Given.class);
+    }
+
+    void saveConsent(Consent.Given given) {
+        save(CONSENT, given);
+    }
+
+    void deleteConsent() {
+        db.sql("DELETE FROM sealed_setting WHERE id = :id").param("id", CONSENT).update();
     }
 
     private <T> Optional<T> read(String id, Class<T> type) {

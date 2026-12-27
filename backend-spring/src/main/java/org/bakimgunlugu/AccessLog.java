@@ -22,6 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Kim, hangi bölüme baktı veya neyi değiştirdi. Teknik günlükten ayrıdır, şifrelidir ve değer içermez.
  * Aynı kişinin aynı bölüme aynı saat içindeki tekrarları tek satırdır.
  */
+@DiaryScoped
 @Component
 class AccessLog {
     static final int KEEP_DAYS = 90;

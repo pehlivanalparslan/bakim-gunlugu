@@ -1,0 +1,45 @@
+# gunluk.sh doldurup kurar. İstek yokken kapanır; en çok bir kopya açılır, böylece harcama da bağlantı sayısı da sınırlı kalır.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: gunluk-${AD}
+  annotations:
+    run.googleapis.com/ingress: all
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "1"
+        run.googleapis.com/cpu-throttling: "true"
+        run.googleapis.com/startup-cpu-boost: "true"
+    spec:
+      serviceAccountName: gunluk@${PROJE}.iam.gserviceaccount.com
+      containerConcurrency: 80
+      timeoutSeconds: 60
+      containers:
+        - image: ${IMAJ}
+          ports: [{containerPort: 8080}]
+          env:
+            - {name: DATABASE_URL, value: "${DATABASE_URL}"}
+            - {name: DATABASE_USER, value: "${DATABASE_USER}"}
+            - {name: DATABASE_POOL, value: "3"}
+            - {name: DIARY_CONSENT, value: "${ONAY}"}
+            - {name: DIARY_CONTROLLER, value: "${VERI_SORUMLUSU}"}
+            - {name: DIARY_PLACE, value: "${VERININ_YERI}"}
+            - name: DATABASE_PASSWORD
+              valueFrom: {secretKeyRef: {name: "gunluk-${AD}-veritabani", key: latest}}
+            - name: DIARY_KEY
+              valueFrom: {secretKeyRef: {name: "gunluk-${AD}-anahtar", key: latest}}
+            - name: DIARY_SETUP_CODE
+              valueFrom: {secretKeyRef: {name: "gunluk-${AD}-kurulum", key: latest}}
+          resources:
+            limits: {cpu: "1", memory: 1Gi}
+          startupProbe:
+            httpGet: {path: /readyz, port: 8080}
+            periodSeconds: 1
+            failureThreshold: 90
+          volumeMounts: [{name: sertifika, mountPath: /sertifika}]
+      volumes:
+        - name: sertifika
+          secret: {secretName: gunluk-supabase-sertifika, items: [{key: latest, path: supabase.crt}]}

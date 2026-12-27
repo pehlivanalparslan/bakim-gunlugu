@@ -394,6 +394,29 @@ paths:
       description: Hiçbir ayarı değiştirmez. Güvenle hesaplanamayan satırda value yoktur, nedeni text içindedir. Klinik olarak doğrulanmamıştır.
       responses:
         "200": { description: Tahmin, content: { application/json: { schema: { $ref: "#/components/schemas/DoseEstimate" } } } }
+  /api/v1/ai:
+    get:
+      summary: İsteğe bağlı yapay zeka desteğinin durumu ve açmadan önce gösterilen bilgi
+      responses:
+        "200": { description: Durum, content: { application/json: { schema: { $ref: "#/components/schemas/AiView" } } } }
+    put:
+      summary: Yapay zeka desteğini açar veya kapatır; yalnız günlük sahibi
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [on], properties: { on: { type: boolean } } } } } }
+      responses:
+        "200": { description: Yeni durum, content: { application/json: { schema: { $ref: "#/components/schemas/AiView" } } } }
+        "400": { description: Seçim yok }
+  /api/v1/now/ai:
+    post:
+      summary: Şu anki durumun yapay zeka yorumu
+      description: "/now yanıtını bekletmesin diye ayrıdır; 45 saniye sürebilir. Kapalıysa, sorulmaması gereken durumdaysa veya servise ulaşılamazsa by rules gelir ve hiçbir şey eksilmez."
+      responses:
+        "200": { description: Yorum veya neden olmadığı, content: { application/json: { schema: { $ref: "#/components/schemas/AiAnswer" } } } }
+  /api/v1/dose-estimate/ai:
+    post:
+      summary: K/İ ve İDF tahmininin yapay zeka yorumu ve önerileri
+      description: Hiçbir ayarı değiştirmez. Öneri, kişi seçip /dose-estimate/applied ile göndermedikçe uygulanmaz.
+      responses:
+        "200": { description: Yorum veya neden olmadığı, content: { application/json: { schema: { $ref: "#/components/schemas/AiAnswer" } } } }
   /api/v1/dose-estimate/applied:
     put:
       summary: Kişinin seçtiği değerleri doz ayarlarına yazar; önceki oranlar saklanır
@@ -414,7 +437,8 @@ paths:
                     properties:
                       id: { type: string, description: Satırın id değeri }
                       from: { type: number, description: Ekranda görülen current }
-                      to: { type: number, description: Ekranda görülen offer }
+                      to: { type: number, description: Ekranda görülen offer; ai true ise yapay zekanın proposals içindeki to değeri }
+                      ai: { type: boolean, description: Değeri yapay zeka önerdi. Sunucu sınırları yeniden denetler }
       responses:
         "200": { description: Yeni ayarlar, content: { application/json: { schema: { $ref: "#/components/schemas/DoseSettings" } } } }
         "400": { description: Seçim yok }
@@ -563,6 +587,12 @@ paths:
                   me: { $ref: "#/components/schemas/Me" }
                   communityUrl: { type: string, description: Ayrı topluluk sayfasının adresi; topluluk kapalıysa yoktur }
                   screen: { type: boolean, description: "Bu cihaz eşlenmiş bir gece veya televizyon ekranıysa true, değilse yoktur" }
+                  manyDiaries: { type: boolean, description: "true ise hesaplar kişiseldir (/people, /account) ve kayıt istekleri günlüğü Diary-Id başlığıyla söyler; me ve consent.givenAt yalnız başlık verildiyse döner. Tek günlüklü sunucuda yoktur" }
+                  consent:
+                    type: object
+                    description: Günlük sahibinin açık rızası isteniyorsa vardır; givenAt yoksa bütün kayıt istekleri 403 alır
+                    required: [version, controller, place]
+                    properties: { version: { type: string }, controller: { type: string }, place: { type: string }, givenAt: { type: string, format: date-time } }
     post:
       summary: Şifreyle oturum açar (yalnız kişisel kip)
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [password], properties: { name: { type: string, description: Davetle katılan kişinin adı; boşsa günlük sahibi }, password: { type: string } } } } } }
@@ -575,6 +605,107 @@ paths:
       summary: Oturumu kapatır
       responses:
         "204": { description: Oturum yok }
+  /api/v1/people:
+    post:
+      summary: Davet koduyla hesap açar ve giriş yapar; oturum istemez. /people ve /account yalnız birden çok günlüklü sunucuda (diary.many) vardır
+      description: >-
+        Kod yeni aile davetiyse hesap kendi günlüğünü kurabilir ve kod tükenir. Bir günlüğün davetiyse hesap açıldıktan sonra
+        /account/join ile kullanılır. Kurtarma kodu yalnız bu yanıtta görünür.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [code, login, name, password], properties: { code: { type: string }, login: { type: string, description: "Bütün sunucuda tek; 3-60 harf, rakam, nokta, tire veya @" }, name: { type: string, maxLength: 40 }, password: { type: string, minLength: 12 }, notice: { type: string, description: "Okunan aydınlatma metninin sürümü (session.consent.version); metin isteniyorsa zorunlu" } } } } } }
+      responses:
+        "200": { description: Hesap açıldı ve giriş yapıldı, content: { application/json: { schema: { $ref: "#/components/schemas/RecoveryCode" } } } }
+        "400": { description: Ad veya şifre uygun değil }
+        "403": { description: "Kod yanlış, kullanılmış veya süresi dolmuş" }
+        "409": { description: Kullanıcı adı alınmış veya aydınlatma metni okunmamış }
+  /api/v1/people/invite:
+    post:
+      summary: Kodun ne için olduğu; hesap açmadan önce gösterilir, oturum istemez. Kod adreste değil gövdede gönderilir
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [code], properties: { code: { type: string } } } } } }
+      responses:
+        "200":
+          description: Davet geçerli
+          content: { application/json: { schema: { type: object, required: [newFamily, validUntil], properties: { newFamily: { type: boolean, description: Kod yeni bir ailenin hesabı içinse true }, person: { type: string, description: Günlüğün kime ait olduğu }, name: { type: string, description: Davet edilen kişinin günlükteki adı }, validUntil: { type: string, format: date-time } } } } }
+        "403": { description: "Kod yanlış, kullanılmış veya süresi dolmuş" }
+  /api/v1/people/recovery:
+    post:
+      summary: Şifresini unutan kişi kurtarma koduyla yenisini belirler; eski oturumları kapanır ve yeni bir kurtarma kodu alır
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [login, recoveryCode, password], properties: { login: { type: string }, recoveryCode: { type: string }, password: { type: string, minLength: 12 } } } } } }
+      responses:
+        "200": { description: Şifre değişti ve giriş yapıldı, content: { application/json: { schema: { $ref: "#/components/schemas/RecoveryCode" } } } }
+        "403": { description: Kullanıcı adı veya kod yanlış }
+        "429": { description: Çok fazla yanlış deneme }
+  /api/v1/account/password:
+    put:
+      summary: Şifreyi değiştirir; öteki oturumlar kapanır, yeni bir kurtarma kodu verilir
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [oldPassword, password], properties: { oldPassword: { type: string }, password: { type: string, minLength: 12 } } } } } }
+      responses:
+        "200": { description: Değişti, content: { application/json: { schema: { $ref: "#/components/schemas/RecoveryCode" } } } }
+        "403": { description: Eski şifre yanlış }
+  /api/v1/account/diaries:
+    post:
+      summary: Kişinin kendisi veya bakım verdiği kişi için boş bir günlük kurar
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string, maxLength: 40, description: Günlüğün kime ait olduğu } } } } } }
+      responses:
+        "200": { description: Kuruldu, content: { application/json: { schema: { $ref: "#/components/schemas/DiaryChoice" } } } }
+        "403": { description: Hesap yalnız bir günlüğe katılmak için açılmış }
+        "409": { description: En çok 10 günlük kurulabilir }
+  /api/v1/account/diaries/{id}:
+    put:
+      summary: Günlüğün kime ait olduğunu düzeltir (yalnız günlük sahibi)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string, maxLength: 40 } } } } } }
+      responses:
+        "204": { description: Kaydedildi }
+        "404": { description: Bu kişinin böyle bir günlüğü yok }
+  /api/v1/account/join:
+    post:
+      summary: Girişi olan kişi davet kodunu kullanıp günlüğe katılır
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [code], properties: { code: { type: string } } } } } }
+      responses:
+        "200": { description: Katıldı, content: { application/json: { schema: { $ref: "#/components/schemas/DiaryChoice" } } } }
+        "403": { description: "Kod yanlış, kullanılmış veya süresi dolmuş" }
+        "409": { description: Bu günlüğe zaten katılmış }
+  /api/v1/account/family-invites:
+    get:
+      summary: Kullanılmamış yeni aile davetleri; kodun kendisi gösterilmez (yalnız sunucuyu yöneten kişi)
+      responses:
+        "200":
+          description: Davetler
+          content: { application/json: { schema: { type: array, items: { type: object, required: [id, note, validUntil], properties: { id: { type: string }, note: { type: string }, validUntil: { type: string, format: date-time } } } } } }
+    post:
+      summary: Yeni bir ailenin hesap açması için 7 gün geçerli, tek kullanımlık kod. Davet eden kişi o ailenin günlüğünü göremez
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { note: { type: string, maxLength: 40, description: Listede kimin için olduğunu hatırlatır } } } } } }
+      responses:
+        "200": { description: Kod yalnız bu yanıtta görünür, content: { application/json: { schema: { type: object, required: [code, validUntil], properties: { code: { type: string }, validUntil: { type: string, format: date-time } } } } } }
+        "403": { description: Yalnız sunucuyu yöneten kişi }
+  /api/v1/account/family-invites/{id}:
+    delete:
+      summary: Yeni aile davetini iptal eder
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: Davet yok }
+  /api/v1/push-tick:
+    post:
+      summary: Kilit ekranı güncellemesini dışarıdaki zamanlayıcı uyandırır; oturum istemez, yalnız push.tick-code verildiyse vardır
+      parameters:
+        - { name: Push-Tick-Code, in: header, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Sırası gelen iş yapıldı }
+        "403": { description: Kod yanlış }
+  /api/v1/consent:
+    put:
+      summary: Günlük sahibi aydınlatma metnini onaylar; üç onay da true olmalıdır
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [version, health, abroad, entitled], properties: { version: { type: string }, health: { type: boolean }, abroad: { type: boolean }, entitled: { type: boolean } } } } } }
+      responses:
+        "204": { description: Onay kaydedildi }
+        "400": { description: Onaylardan biri eksik }
+        "404": { description: Bu günlükte onay istenmiyor }
+        "409": { description: Metin değişti }
+    delete:
+      summary: Onayı geri alır; kayıtlar durur ama kimseye gösterilmez ve yenisi alınmaz
+      responses:
+        "204": { description: Onay yok }
+        "404": { description: Bu günlükte onay istenmiyor }
   /api/v1/join:
     post:
       summary: Davet koduyla katılır; kişi şifresini kendisi belirler ve oturumu açılır (yalnız kişisel kip)
@@ -728,6 +859,12 @@ paths:
         "404": { description: Görev yok veya kişiyle paylaşılmıyor }
         "409": { description: "Bu sırada başkası işlem yapmış, görev başkasında veya yakında başka bir doz kaydı var; nedeni detail alanındadır. Hiçbir şey yazılmaz" }
   /api/v1/account:
+    get:
+      summary: Giriş yapan kişi ve katıldığı günlükler (yalnız birden çok günlüklü sunucuda)
+      responses:
+        "200":
+          description: Hesap
+          content: { application/json: { schema: { type: object, required: [login, name, mayCreate, operator, diaries], properties: { login: { type: string }, name: { type: string }, mayCreate: { type: boolean, description: Kendi günlüğünü kurabilir }, operator: { type: boolean, description: Yeni aile davet edebilir }, diaries: { type: array, items: { $ref: "#/components/schemas/DiaryChoice" } } } } } }
     post:
       summary: İlk şifreyi belirler ve oturum açar (yalnız kişisel kip)
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [setupCode, password], properties: { setupCode: { type: string, description: Sunucu günlüğündeki kod }, password: { type: string, minLength: 12, maxLength: 200 } } } } } }
@@ -746,6 +883,8 @@ components:
       description: Tarihlerde önce günün mü ayın mı yazdığı; yalnız dosyadan anlaşılamıyorsa kullanılır
       schema: { type: string, enum: [dayFirst, monthFirst] }
   schemas:
+    RecoveryCode: { type: object, required: [recoveryCode], properties: { recoveryCode: { type: string, description: Yalnız bir kez gösterilir; kişi saklar } } }
+    DiaryChoice: { type: object, required: [id, person, role, owner], properties: { id: { type: string, description: Diary-Id başlığında gönderilir }, person: { type: string, description: Günlüğün kime ait olduğu }, role: { type: string }, owner: { type: boolean } } }
     ImportResult:
       type: object
       required: [lines, added, low, high, skipped]
@@ -1201,6 +1340,35 @@ components:
         stepUnits: { type: number, enum: [0.05, 0.1, 0.5, 1] }
         maxUnits: { type: number, minimum: 0.5, maximum: 50 }
         automatic: { type: boolean, description: İnsülini kendisi ayarlayan bir sistem kullanılıyor; doğruysa doz hesaplanmaz }
+    AiView:
+      type: object
+      required: [service, "on", mayChange, consent]
+      properties:
+        service: { type: string, enum: [none, test, claude], description: none ise bölüm gösterilmez }
+        "on": { type: boolean }
+        mayChange: { type: boolean, description: Kişi günlük sahibidir }
+        consent: { type: array, items: { type: string }, description: Neyin hangi şirkete gittiği; açmadan önce gösterilir }
+    AiAnswer:
+      type: object
+      required: [by, test, points, proposals, retry]
+      properties:
+        by: { type: string, enum: [ai, rules], description: rules ise yorum yoktur, nedeni note içindedir }
+        test: { type: boolean, description: Yorum uydurmadır }
+        note: { type: string }
+        summary: { type: string }
+        points: { type: array, items: { type: string } }
+        proposals:
+          type: array
+          items:
+            type: object
+            required: [id, from, to, reason]
+            properties:
+              id: { type: string, description: DoseEstimate satırının id değeri }
+              from: { type: number }
+              to: { type: number }
+              reason: { type: string }
+        retry: { type: boolean, description: "Aynı durum için yeniden sormak sonuç verebilir; sorulmayacak durumda false" }
+        basis: { type: string, description: NowAdvice içindeki basis; farklıysa yorum eskimiştir }
     DoseEstimate:
       type: object
       required: [days, from, to, now, rows, skipped, notes]
@@ -1269,7 +1437,7 @@ components:
         ketones: { type: string, enum: [none, present, unknown] }
     NowAdvice:
       type: object
-      required: [now, level, title, action, activeDoses, noDose, notes]
+      required: [now, level, title, action, activeDoses, noDose, notes, rulesOnly]
       properties:
         now: { type: string, format: date-time }
         glucose:
@@ -1302,6 +1470,7 @@ components:
             validUntil: { type: string, format: date-time, description: Bundan sonra gösterilmez }
         noDose: { type: array, items: { type: string }, description: Doz hesaplanmamasının nedenleri }
         notes: { type: array, items: { type: string } }
+        rulesOnly: { type: boolean, description: "Düşük, hızlı düşen, yeni toparlanmış veya bilinmeyen şeker ya da keton; yalnız sabit güvenlik adımları geçerlidir, yapay zekaya sorulmaz" }
         basis: { type: string, description: "Hesabın dayandığı son ölçüm, doz, öğün ve ayarların özeti. Aynı soruya farklı gelirse önceki rakam artık gösterilmez" }
     Report:
       type: object
@@ -1395,6 +1564,7 @@ components:
         events: { type: array, description: "effectiveAt, sonra id sırasında. Gece yarısını aşan bazal dilim iki günde de bulunur.", items: { $ref: "#/components/schemas/Event" } }
         hidden: { type: array, description: Kişiyle paylaşılmayan türler; kayıtları ve toplamı yanıtta yoktur. Hepsi paylaşılıyorsa alan bulunmaz, items: { enum: [glucose, insulin, meals] } }
         overview: { $ref: "#/components/schemas/DayOverview" }
+        target: { $ref: "#/components/schemas/Target", description: "Kişinin belirlediği aralık. Belirlenmemişse veya şeker paylaşılmıyorsa bulunmaz; istemci o zaman 70–180 genel aralığını kullanır ve genel olduğunu yazar" }
     DayOverview:
       type: object
       description: Günün sensör ve öğün özeti; yorum içermez. Paylaşılmayan bölümün alanları yoktur.

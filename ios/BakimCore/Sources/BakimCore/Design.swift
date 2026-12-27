@@ -44,7 +44,7 @@ public enum Design: String, CaseIterable, Codable, Sendable, Identifiable {
 
     public var about: String {
         switch self {
-        case .ufuk: tr("Günün bir manzara gibi görünür: eğri arazidir, dün arkadaki sırttır.")
+        case .ufuk: tr("Günün bir manzara gibi görünür: eğri arazidir, üstünde güneş veya ay durur.")
         case .kadran: tr("Günün 24 saatlik bir kadranda döner; sık kullanılan kayıtlar tek dokunuştadır.")
         case .damla: tr("Renkli bloklar ve kısa cümleler; Damla karakteri durumu anlatır.")
         }
@@ -85,7 +85,8 @@ public enum ColorName: String, CaseIterable, Sendable {
     case insulin, insulinBasal, insulinSoft, meal, mealSoft, noticeBackground, noticeText, segmentTrack, segmentSelected
     case rangeVeryLow, rangeLow, rangeHigh, rangeVeryHigh
     case sky, onSky, onSkyMuted, ridge, ground, onGround, onGroundMuted, groundButton, sun, add, onAdd
-    case curve, curveHigh, curveLow, lowCard, lowDeep, onLow, staleCard, onStale
+    case chartHigh, chartHighEdge, chartLow, chartUrgent
+    case curve, curveHigh, curveLow, curveUrgent, lowCard, lowDeep, onLow, staleCard, onStale
     case blockA, blockB, blockC, blockD, onBlockD
 }
 

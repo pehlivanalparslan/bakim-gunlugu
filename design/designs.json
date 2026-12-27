@@ -3,7 +3,7 @@
     "sky": "Ekranın üst bölümü",
     "onSky": "Üst bölümün yazısı",
     "onSkyMuted": "Üst bölümün ikincil yazısı",
-    "ridge": "Arka sırt, kadranın ve grafiğin 70–180 halkası",
+    "ridge": "Arka sırt, kadranın ve grafiğin aralık halkası",
     "ground": "Eğrinin altı, kadran zemini",
     "onGround": "Zemin yazısı",
     "onGroundMuted": "Zeminin ikincil yazısı",
@@ -12,8 +12,13 @@
     "add": "Kayıt ekle düğmesi",
     "onAdd": "Kayıt ekle işareti",
     "curve": "Üst bölümdeki şeker eğrisi",
-    "curveHigh": "Eğrinin 180 üstü",
-    "curveLow": "Eğrinin 70 altı",
+    "chartHigh": "Grafikte aralığın üstü (sarı)",
+    "chartHighEdge": "Sarının kenar çizgisi",
+    "chartLow": "Grafikte aralığın altı (kırmızı)",
+    "chartUrgent": "Grafikte 70 mg/dL altı (daha vurgulu kırmızı)",
+    "curveHigh": "Üst bölümdeki eğride aralığın üstü (sarı)",
+    "curveLow": "Üst bölümdeki eğride aralığın altı (kırmızı)",
+    "curveUrgent": "Üst bölümdeki eğride 70 mg/dL altı (daha vurgulu kırmızı)",
     "lowCard": "Düşük şeker kartı",
     "lowDeep": "Düşük kartının koyu bölümü",
     "onLow": "Düşük kartının yazısı",
@@ -168,13 +173,33 @@
           "light": "#FFFFFF",
           "dark": "#FFFFFF"
         },
+        "chartHigh": {
+          "light": "#FFC91F",
+          "dark": "#FFD54A"
+        },
+        "chartHighEdge": {
+          "light": "#7A5900",
+          "dark": "#FFD54A"
+        },
+        "chartLow": {
+          "light": "#E8575C",
+          "dark": "#FF8A85"
+        },
+        "chartUrgent": {
+          "light": "#B8001F",
+          "dark": "#FF2E43"
+        },
         "curveHigh": {
-          "light": "#F59A23",
-          "dark": "#FFB04A"
+          "light": "#FFC91F",
+          "dark": "#FFD54A"
         },
         "curveLow": {
-          "light": "#FF6B98",
-          "dark": "#FF7FA6"
+          "light": "#F0696E",
+          "dark": "#FF8A85"
+        },
+        "curveUrgent": {
+          "light": "#E3122D",
+          "dark": "#FF2E43"
         },
         "lowCard": {
           "light": "#7E0B3A",
@@ -358,13 +383,33 @@
           "light": "#FFFFFF",
           "dark": "#FFFFFF"
         },
+        "chartHigh": {
+          "light": "#FFC91F",
+          "dark": "#FFD54A"
+        },
+        "chartHighEdge": {
+          "light": "#705200",
+          "dark": "#FFD54A"
+        },
+        "chartLow": {
+          "light": "#E22A30",
+          "dark": "#FF8A85"
+        },
+        "chartUrgent": {
+          "light": "#A4001C",
+          "dark": "#FF2E43"
+        },
         "curveHigh": {
-          "light": "#F59A23",
-          "dark": "#FFB04A"
+          "light": "#FFC91F",
+          "dark": "#FFD54A"
         },
         "curveLow": {
-          "light": "#FF6B98",
-          "dark": "#FF7FA6"
+          "light": "#F0696E",
+          "dark": "#FF8A85"
+        },
+        "curveUrgent": {
+          "light": "#E3122D",
+          "dark": "#FF2E43"
         },
         "lowCard": {
           "light": "#7E0B3A",
@@ -561,13 +606,33 @@
           "light": "#FFFFFF",
           "dark": "#FFFFFF"
         },
+        "chartHigh": {
+          "light": "#FFC91F",
+          "dark": "#FFD54A"
+        },
+        "chartHighEdge": {
+          "light": "#7A5900",
+          "dark": "#FFD54A"
+        },
+        "chartLow": {
+          "light": "#E8575C",
+          "dark": "#FF8A85"
+        },
+        "chartUrgent": {
+          "light": "#B8001F",
+          "dark": "#FF2E43"
+        },
         "curveHigh": {
-          "light": "#FFC83D",
-          "dark": "#FFC83D"
+          "light": "#FFD23D",
+          "dark": "#FFD23D"
         },
         "curveLow": {
-          "light": "#FFA3B8",
-          "dark": "#FFA3B8"
+          "light": "#FF8A85",
+          "dark": "#FF8A85"
+        },
+        "curveUrgent": {
+          "light": "#FF3344",
+          "dark": "#FF3344"
         },
         "lowCard": {
           "light": "#8C0F3A",
@@ -751,13 +816,33 @@
           "light": "#FFFFFF",
           "dark": "#FFFFFF"
         },
+        "chartHigh": {
+          "light": "#FFC91F",
+          "dark": "#FFD54A"
+        },
+        "chartHighEdge": {
+          "light": "#705200",
+          "dark": "#FFD54A"
+        },
+        "chartLow": {
+          "light": "#E22A30",
+          "dark": "#FF8A85"
+        },
+        "chartUrgent": {
+          "light": "#A4001C",
+          "dark": "#FF2E43"
+        },
         "curveHigh": {
-          "light": "#FFC83D",
-          "dark": "#FFC83D"
+          "light": "#FFD23D",
+          "dark": "#FFD23D"
         },
         "curveLow": {
-          "light": "#FFA3B8",
-          "dark": "#FFA3B8"
+          "light": "#FF8A85",
+          "dark": "#FF8A85"
+        },
+        "curveUrgent": {
+          "light": "#FF3344",
+          "dark": "#FF3344"
         },
         "lowCard": {
           "light": "#8C0F3A",
@@ -954,13 +1039,33 @@
           "light": "#2B1743",
           "dark": "#F6F0FF"
         },
+        "chartHigh": {
+          "light": "#FFC91F",
+          "dark": "#FFD54A"
+        },
+        "chartHighEdge": {
+          "light": "#7A5900",
+          "dark": "#FFD54A"
+        },
+        "chartLow": {
+          "light": "#E8575C",
+          "dark": "#FF8A85"
+        },
+        "chartUrgent": {
+          "light": "#B8001F",
+          "dark": "#FF2E43"
+        },
         "curveHigh": {
-          "light": "#A84600",
-          "dark": "#FFB45E"
+          "light": "#FFC400",
+          "dark": "#FFD54A"
         },
         "curveLow": {
-          "light": "#A10D45",
-          "dark": "#FFA6C6"
+          "light": "#F0696E",
+          "dark": "#FF8A85"
+        },
+        "curveUrgent": {
+          "light": "#C8001E",
+          "dark": "#FF3B4E"
         },
         "lowCard": {
           "light": "#A10D45",
@@ -1144,13 +1249,33 @@
           "light": "#2B1743",
           "dark": "#F6F0FF"
         },
+        "chartHigh": {
+          "light": "#FFC91F",
+          "dark": "#FFD54A"
+        },
+        "chartHighEdge": {
+          "light": "#705200",
+          "dark": "#FFD54A"
+        },
+        "chartLow": {
+          "light": "#E22A30",
+          "dark": "#FF8A85"
+        },
+        "chartUrgent": {
+          "light": "#A4001C",
+          "dark": "#FF2E43"
+        },
         "curveHigh": {
-          "light": "#A84600",
-          "dark": "#FFB45E"
+          "light": "#FFC400",
+          "dark": "#FFD54A"
         },
         "curveLow": {
-          "light": "#A10D45",
-          "dark": "#FFA6C6"
+          "light": "#F0696E",
+          "dark": "#FF8A85"
+        },
+        "curveUrgent": {
+          "light": "#C8001E",
+          "dark": "#FF3B4E"
         },
         "lowCard": {
           "light": "#A10D45",

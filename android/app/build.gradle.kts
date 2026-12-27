@@ -1,7 +1,15 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+// İmza anahtarı depoya girmez: dosyanın yolu -Pimza=... ile, ANDROID_IMZA ile veya ~/.bakim-gunlugu/android-imza.properties olarak verilir.
+// Aynı anahtarla imzalanmayan sürüm telefondaki uygulamayı güncelleyemez. Dosya yoksa yayın sürümü imzasız çıkar.
+val signingFile = file(providers.gradleProperty("imza").orElse(providers.environmentVariable("ANDROID_IMZA"))
+    .getOrElse("${System.getProperty("user.home")}/.bakim-gunlugu/android-imza.properties"))
+val signing = Properties().apply { if (signingFile.exists()) signingFile.inputStream().use(::load) }
 
 android {
     namespace = "org.bakimgunlugu.app"
@@ -12,10 +20,20 @@ android {
         applicationId = "org.bakimgunlugu.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        // Her dağıtımda bir artırılır; telefon daha düşük numarayı kurmaz.
+        versionCode = 2
+        versionName = "0.2.0"
         // Boşsa örnek sunucu yalnız emülatörde aranır (DayViewModel.kt). Cihazda denemek için: -PapiUrl=http://<adres>:8080
         buildConfigField("String", "API_URL", "\"${providers.gradleProperty("apiUrl").getOrElse("")}\"")
+    }
+    if (signingFile.exists()) {
+        signingConfigs.create("release") {
+            storeFile = signingFile.resolveSibling(signing.getProperty("dosya"))
+            storePassword = signing.getProperty("sifre")
+            keyAlias = signing.getProperty("ad")
+            keyPassword = signing.getProperty("sifre")
+        }
+        buildTypes.getByName("release").signingConfig = signingConfigs.getByName("release")
     }
     buildFeatures {
         compose = true

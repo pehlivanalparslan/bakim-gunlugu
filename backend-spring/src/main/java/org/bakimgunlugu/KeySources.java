@@ -11,18 +11,22 @@ import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Scope;
 
 /** Evde anahtar bir dosyadadır; bulutta gizli bilgi kasasından ayar olarak gelir. */
 @Configuration
 class KeySources {
+    /** Sunucunun kendi günlüğü sunucunun anahtarıyla, sonradan açılanlar kendi anahtarlarıyla şifrelenir. */
     @Bean
-    static KeySource keySource(@Value("${diary.key}") String key, @Value("${diary.key-file}") Path file, Mode mode) {
+    @Scope(DiaryScope.NAME)
+    static KeySource keySource(CurrentDiary current, Diaries diaries, @Value("${diary.key}") String key, @Value("${diary.key-file}") Path file, Mode mode) {
+        if (!current.id().equals(CurrentDiary.MAIN)) return new Given(diaries.key(current.id()));
         // Konteynerin diski geçicidir: orada üretilen anahtar kaybolur, kayıtlar bir daha açılamazdı.
         return mode.behindProxy() || !key.isBlank() ? new Given(key) : new InFile(file.toAbsolutePath());
     }
 
     /** Record değildir: anahtar toString ile yazılmasın. */
-    private static final class Given implements KeySource {
+    static final class Given implements KeySource {
         private final String key;
 
         Given(String key) {

@@ -20,6 +20,7 @@ struct LiveHero<Tools: View>: View {
     private var last: GlucoseReading? { readings.last }
     private var tone: LiveTone { LiveTone(last, now: now) }
     private var colors: LiveColors { LiveColors(tone) }
+    private var limits: GlucoseLimits { .current }
 
     var body: some View {
         Group {
@@ -130,10 +131,8 @@ struct LiveHero<Tools: View>: View {
             .padding(.horizontal, 20)
             let curve = liveCurve(readings, hours: Self.window, now: now)
             if !curve.isEmpty {
-                let range = 30.0...max(230, (curve.map(\.value).max() ?? 0) + 15)
-                Terrain(points: curve.map { CurvePoint(x: $0.x * Self.room, value: $0.value, segment: $0.segment) }, range: range,
-                        marksLatest: tone != .stale, ground: colors.ground, limit: colors.front)
-                    .overlay(alignment: .topTrailing) { limits(range) }
+                Terrain(points: curve.map { CurvePoint(x: $0.x * Self.room, value: $0.value, segment: $0.segment) }, numbers: true,
+                        marksLatest: tone != .stale, ground: colors.ground, limit: colors.front, limits: limits)
                     .frame(height: 220)
             }
             VStack(spacing: 16) {
@@ -153,7 +152,7 @@ struct LiveHero<Tools: View>: View {
                         }
                     }
                     askButton(tone == .current ? Palette.groundButton : colors.onGround, tone == .current ? Palette.onGround : colors.ground)
-                    Text(tr("Noktalı çizgiler 70 ve 180 mg/dL genel sınırlarıdır, kişisel hedef değildir. {0}", noAlarm))
+                    Text("\(tr("Noktalı çizgiler aralığın sınırlarıdır.")) \(limits.note) \(noAlarm)")
                         .type(TypeStyle(size: 13)).foregroundStyle(colors.onGroundMuted).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.horizontal, 20)
@@ -164,18 +163,6 @@ struct LiveHero<Tools: View>: View {
             .frame(maxWidth: .infinity)
             .background(colors.ground)
         }
-    }
-
-    private func limits(_ range: ClosedRange<Double>) -> some View {
-        GeometryReader { space in
-            ForEach([180.0, 70.0], id: \.self) { value in
-                Text(verbatim: "\(Int(value))")
-                    .position(x: space.size.width - 20, y: CGFloat(Terrain.level(value, range)) * space.size.height - 10)
-            }
-        }
-        .type(TypeStyle(size: 13, weight: .semibold, maxScale: 1))
-        .foregroundStyle(colors.front)
-        .accessibilityHidden(true)
     }
 
     // MARK: Kadran
@@ -207,7 +194,7 @@ struct LiveHero<Tools: View>: View {
             VStack(spacing: 14) {
                 if let add { keys(add) }
                 askButton(Palette.accent, Palette.onAccent)
-                Text(tr("İç halka 70–180 mg/dL genel aralığıdır, kişisel hedef değildir. Kadran son {0} saati çizer. {1}", Int(dialHours), noAlarm))
+                Text("\(tr("Kalın halka aralıktır, ince halkalar 100, 200, 300 ve 400 mg/dL'dir.")) \(limits.note) \(tr("Kadran son {0} saati çizer.", Int(dialHours))) \(noAlarm)")
                     .type(TypeStyle(size: 13)).foregroundStyle(Palette.textMuted).multilineTextAlignment(.center)
             }
             .frame(maxWidth: 608)
@@ -218,7 +205,7 @@ struct LiveHero<Tools: View>: View {
     }
 
     private func dial(_ reading: GlucoseReading) -> some View {
-        Dial(points: dialCurve(readings, now: now), marksLatest: tone != .stale, face: colors.ground, ring: colors.ring)
+        Dial(points: dialCurve(readings, now: now), marksLatest: tone != .stale, face: colors.ground, ring: colors.ring, limits: limits)
             .overlay {
                 VStack(spacing: 2) {
                     Text(reading.shortText).type(TypeStyle(size: tone == .stale ? 56 : 88, maxScale: 1, number: true)).lineLimit(1).minimumScaleFactor(0.4)
@@ -287,11 +274,12 @@ struct LiveHero<Tools: View>: View {
                 }
                 let curve = liveCurve(readings, hours: 3, now: now)
                 if !curve.isEmpty {
-                    DotCurve(points: curve, range: 50...max(200, (curve.map(\.value).max() ?? 0) + 10), marksLatest: tone != .stale, band: colors.ring, line: colors.front)
-                        .frame(height: 110)
+                    DotCurve(points: curve, numbers: true, marksLatest: tone != .stale,
+                             band: tone == .stale ? Color.white.opacity(0.35) : colors.ring, line: colors.front, limits: limits)
+                        .frame(height: 170)
                     hours(liveHours(3, every: 1, now: now), scale: 1, inset: 9, last: true)
                 }
-                Text(tr("Açık renkli bant 70–180 mg/dL genel aralığıdır, kişisel hedef değildir. {0}", noAlarm)).type(TypeStyle(size: 13))
+                Text("\(tr("Açık renkli bant aralıktır.")) \(limits.note) \(noAlarm)").type(TypeStyle(size: 13))
             }
             .foregroundStyle(colors.front)
             .frame(maxWidth: 600)

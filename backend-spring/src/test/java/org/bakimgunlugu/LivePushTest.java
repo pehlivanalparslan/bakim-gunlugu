@@ -290,6 +290,33 @@ class LivePushTest {
         }
     }
 
+    /** İstek yokken işlemcisi duran ortam: görev yalnız dışarıdan, doğru kodla uyandırılınca çalışır. */
+    @Test
+    void worksOnlyWhenWokenFromOutside() throws Exception {
+        readings = List.of(new LiveReading(Instant.now(), 126, null));
+        var code = "k".repeat(32);
+        try (var server = start("--push.tick-code=" + code)) {
+            server.getBean(LivePush.class).turnOn(new Request(DEXCOM, null, null));
+            next();
+            assertNull(apple.poll(500, TimeUnit.MILLISECONDS), "Kendiliğinden çalışmamalı");
+            assertEquals(403, wake(server, "yanlis"));
+            assertNull(apple.poll(300, TimeUnit.MILLISECONDS));
+            assertEquals(204, wake(server, code));
+            assertEquals("update", next().aps().path("event").asString());
+            assertEquals(204, wake(server, code));
+            assertNull(apple.poll(300, TimeUnit.MILLISECONDS), "Aynı ölçüm yinelenmemeli");
+        }
+        assertThrows(Exception.class, () -> start("--push.tick-code=kisa"));
+    }
+
+    private static int wake(ConfigurableApplicationContext server, String code) throws Exception {
+        var url = "http://127.0.0.1:" + server.getEnvironment().getProperty("local.server.port") + PushTick.PATH;
+        try (var client = java.net.http.HttpClient.newBuilder().proxy(java.net.http.HttpClient.Builder.NO_PROXY).build()) {
+            var request = java.net.http.HttpRequest.newBuilder(java.net.URI.create(url)).header("Push-Tick-Code", code).POST(java.net.http.HttpRequest.BodyPublishers.noBody()).build();
+            return client.send(request, java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode();
+        }
+    }
+
     private Sent next() throws InterruptedException {
         var sent = apple.poll(10, TimeUnit.SECONDS);
         assertTrue(sent != null, "Apple'a beklenen istek gelmedi");

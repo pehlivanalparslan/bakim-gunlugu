@@ -70,8 +70,7 @@ struct ReportHero<Pickers: View>: View {
         let points = runs.enumerated().flatMap { index, run in run.map { CurvePoint(x: (Double($0.hour) + 0.5) / 24, value: Double($0.median), segment: index) } }
         if !points.isEmpty {
             VStack(spacing: 0) {
-                Terrain(points: points, range: 30...max(230, (points.map(\.value).max() ?? 0) + 15), marksLatest: false,
-                        bounds: Double(report.target.lowMgDl)...Double(report.target.highMgDl))
+                Terrain(points: points, marksLatest: false, limits: GlucoseLimits(report.target))
                     .frame(height: 150)
                 VStack(spacing: 6) {
                     HourLabels(marks: HourLabels.day)

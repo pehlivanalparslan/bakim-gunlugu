@@ -34,6 +34,7 @@ struct DiaryHero: View {
     private var front: Color { Design.current == .damla ? Palette.text : Palette.onSky }
     private var muted: Color { Design.current == .damla ? Palette.textMuted : Palette.onSkyMuted }
     private var curve: [CurvePoint] { dayCurve(view) }
+    private var limits: GlucoseLimits { GlucoseLimits(view.target) }
 
     var body: some View {
         Group {
@@ -86,13 +87,11 @@ struct DiaryHero: View {
         }
     }
 
-    private var top: Double { max(230, (curve.map(\.value).max() ?? 0) + 15) }
-
     private var ufuk: some View {
         VStack(spacing: 0) {
             header
             if !curve.isEmpty {
-                Terrain(points: curve, range: 30...top, lineWidth: 3, marksLatest: view.day == view.today).frame(height: 150).padding(.top, 8)
+                Terrain(points: curve, lineWidth: 3, marksLatest: view.day == view.today, limits: limits).frame(height: 150).padding(.top, 8)
             }
             VStack(spacing: 14) {
                 if !curve.isEmpty { HourLabels(marks: HourLabels.day).foregroundStyle(Palette.onGroundMuted) }
@@ -110,7 +109,7 @@ struct DiaryHero: View {
         VStack(spacing: 16) {
             header
             if !curve.isEmpty {
-                Dial(points: curve, lineWidth: 4, marksLatest: view.day == view.today)
+                Dial(points: curve, lineWidth: 4, marksLatest: view.day == view.today, limits: limits)
                     .frame(width: 208, height: 208)
                     .padding(22)
                     .overlay {
@@ -142,7 +141,7 @@ struct DiaryHero: View {
             VStack(spacing: 12) {
                 if !curve.isEmpty {
                     VStack(spacing: 4) {
-                        DotCurve(points: curve, range: 40...top, dot: 1.4, marksLatest: view.day == view.today).frame(height: 96)
+                        DotCurve(points: curve, dot: 1.4, marksLatest: view.day == view.today, limits: limits).frame(height: 120)
                         HourLabels(marks: HourLabels.day)
                     }
                     .frame(maxWidth: 600)
@@ -215,6 +214,7 @@ private struct OverviewFacts: View {
 /// Kayıtların bir gün bölümü: Ufuk'ta saatin gökyüzü, Kadran'da saat çizgisi, Damla'da renkli kat.
 struct DayPartSection<Row: View>: View {
     let part: DayPartItems
+    let limits: GlucoseLimits
     /// Damla'da köşelerin arkasında görünen, önceki katın rengi.
     let over: Color
     @ViewBuilder let row: (Item) -> Row
@@ -240,7 +240,6 @@ struct DayPartSection<Row: View>: View {
         default: Palette.text
         }
     }
-    private var top: Double { max(230, (part.curve.map(\.value).max() ?? 0) + 15) }
 
     var body: some View {
         switch Design.current {
@@ -276,7 +275,7 @@ struct DayPartSection<Row: View>: View {
         VStack(spacing: 0) {
             heading.padding(.horizontal, 20).padding(.top, 16).padding(.bottom, part.curve.isEmpty ? 10 : 0)
             if !part.curve.isEmpty {
-                Terrain(points: part.curve, range: 20...top, lineWidth: 3, marksLatest: false, limit: front).frame(height: 88)
+                Terrain(points: part.curve, lineWidth: 3, marksLatest: false, limit: front, limits: limits).frame(height: 88)
             }
             VStack(spacing: 10) {
                 if !part.curve.isEmpty { HourLabels(marks: HourLabels.part(part.part)).foregroundStyle(Palette.onGroundMuted) }
@@ -301,7 +300,7 @@ struct DayPartSection<Row: View>: View {
                     heading
                     if !part.curve.isEmpty {
                         Dial(points: part.curve.map { CurvePoint(x: (Double(part.part.rawValue) + $0.x) / 4, value: $0.value, segment: $0.segment) },
-                             lineWidth: 2.6, ticks: false, marksLatest: false)
+                             lineWidth: 2.6, ticks: false, marksLatest: false, limits: limits)
                             .frame(width: 68, height: 68)
                     }
                 }
@@ -317,7 +316,7 @@ struct DayPartSection<Row: View>: View {
             heading.padding(.horizontal, 8)
             if !part.curve.isEmpty {
                 VStack(spacing: 2) {
-                    DotCurve(points: part.curve, range: 40...top, dot: 1.8, marksLatest: false, band: Palette.surface.opacity(0.45), line: front).frame(height: 72)
+                    DotCurve(points: part.curve, dot: 1.8, marksLatest: false, band: Palette.surface.opacity(0.45), line: front, limits: limits).frame(height: 88)
                     HourLabels(marks: HourLabels.part(part.part)).foregroundStyle(front)
                 }
                 .padding(.horizontal, 8)

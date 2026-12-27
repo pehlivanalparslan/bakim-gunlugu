@@ -38,9 +38,14 @@ enum Palette {
     static var sun: Color { of(.sun) }
     static var add: Color { of(.add) }
     static var onAdd: Color { of(.onAdd) }
+    static var chartHigh: Color { of(.chartHigh) }
+    static var chartHighEdge: Color { of(.chartHighEdge) }
+    static var chartLow: Color { of(.chartLow) }
+    static var chartUrgent: Color { of(.chartUrgent) }
     static var curve: Color { of(.curve) }
     static var curveHigh: Color { of(.curveHigh) }
     static var curveLow: Color { of(.curveLow) }
+    static var curveUrgent: Color { of(.curveUrgent) }
     static var lowCard: Color { of(.lowCard) }
     static var lowDeep: Color { of(.lowDeep) }
     static var onLow: Color { of(.onLow) }

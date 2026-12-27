@@ -71,7 +71,7 @@ class MembersTest {
             for (var path : List.of("GET days/today", "GET days/2026-01-01", "GET reports/7", "GET dose-settings", "GET dose-estimate", "PUT dose-estimate/applied", "DELETE dose-estimate/applied", "POST now", "GET health", "GET members", "GET members/log",
                     "POST members/preview", "PUT target", "PUT dose-settings", "PUT care/card", "PUT glucose", "DELETE glucose?source=x", "PUT pump-events", "PUT entries/" + insulin,
                     "DELETE entries/" + insulin, "PUT care/records/" + insulin, "DELETE care/records/" + insulin, "PUT insulin/a/separate-from/b", "GET live-push", "PUT live-push",
-                    "DELETE live-push", "PUT members/owner", "PUT members/" + insulin, "DELETE members/" + insulin, "POST members/" + insulin + "/invite", "GET yeni-adres")) {
+                    "DELETE live-push", "GET ai", "PUT ai", "POST now/ai", "POST dose-estimate/ai", "PUT members/owner", "PUT members/" + insulin, "DELETE members/" + insulin, "POST members/" + insulin + "/invite", "GET yeni-adres")) {
                 var parts = path.split(" ");
                 assertEquals(403, school.status(parts[0], parts[1]), path);
             }
