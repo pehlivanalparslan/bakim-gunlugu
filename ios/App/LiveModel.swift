@@ -6,7 +6,7 @@ import WidgetKit
 
 @MainActor @Observable
 final class LiveModel {
-    /// Ekran, sensörle uyanma ve kestirme aynı modeli kullanır; iOS uygulamayı ekransız da açabilir.
+    /// Ekran, arka plan okuması ve kestirme aynı modeli kullanır; iOS uygulamayı ekransız da açabilir.
     static let shared = LiveModel()
 
     private(set) var login: SourceLogin?
@@ -281,10 +281,11 @@ final class LiveModel {
         insulinError?.needsSignIn != true && (insulinReadAt.map { Date.now.timeIntervalSince($0) > 4 * 60 } ?? true)
     }
 
-    /// Ekran açıkken çalışır; görünüm kapanınca iptal edilir.
-    func poll() async {
+    /// Ekran açıkken ve StayAwake ile arka planda çalışır. `then` her okumadan sonra çağrılır.
+    func poll(then: () async -> Void = {}) async {
         while !Task.isCancelled, signedIn, error?.needsSignIn != true {
             await refreshReadings()
+            await then()
             if insulinDue { await refreshInsulin() }
             if loopDue { await refreshLoop() }
             let wait = nextPoll(lastReading: readings.last?.time, now: .now, failures: failures)

@@ -279,13 +279,10 @@ final class LiveScreenUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Kaynak seç"].waitForExistence(timeout: 15))
     }
 
-    /// Uygulama arka planda uyanınca kilit ekranındaki değer, uygulama açılmadan değişmeli.
+    /// Uygulama arka planda okumayı sürdürür; kilit ekranındaki değer, uygulama açılmadan değişmeli.
     func testKilitEkraniUygulamaAcilmadanGuncellenir() {
         // Hata olsa da sondaki bağlantı kesme çalışsın; giriş açık kalırsa sonraki testler de düşer.
         continueAfterFailure = true
-        app.terminate()
-        app.launchEnvironment["WAKE_AFTER"] = "14"
-        app.launch()
         app.buttons["Canlı"].tap()
         openForm("Dexcom")
         let user = app.textFields["E-posta veya kullanıcı adı"]
@@ -312,7 +309,7 @@ final class LiveScreenUITests: XCTestCase {
         }
         func visible() -> String { springboard.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " | ") }
         // Uygulama arka plana geçerken 123 gösteriyordu; 156 yalnız arka planda okunmuş olabilir.
-        let after = onLockScreen("156 mg/dL").waitForExistence(timeout: 45)
+        let after = onLockScreen("156 mg/dL").waitForExistence(timeout: 120)
         screenshotDevice("kilit-sonra")
         // Hiç değer yoksa canlı etkinlik açılmamıştır; 123 kaldıysa arka planda güncellenmemiştir.
         XCTAssertTrue(after, visible())
@@ -327,17 +324,16 @@ final class LiveScreenUITests: XCTestCase {
         app.launch()
         tap(button(containing: "Uygulama dışında göster"))
         XCTAssertTrue(app.switches.firstMatch.waitForExistence(timeout: 15))
+        XCTAssertEqual(app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Arka planda güncelle")).firstMatch.value as? String, "1")
+        XCTAssertTrue(element(containing: "Arka planda son okuma").exists)
         screenshot("disarida")
         app.buttons["Kapat"].tap()
         disconnect()
     }
 
-    /// Uygulama arka planda uyanınca düşük değer için bildirim gelmeli.
+    /// Uygulama arka planda okurken düşük değer için bildirim gelmeli.
     func testDusukSekerBildirimiArkaPlandaGelir() {
         continueAfterFailure = true
-        app.terminate()
-        app.launchEnvironment["WAKE_AFTER"] = "14"
-        app.launch()
         app.buttons["Canlı"].tap()
         openForm("Dexcom")
         write("dusen", in: app.textFields["E-posta veya kullanıcı adı"])
@@ -354,7 +350,7 @@ final class LiveScreenUITests: XCTestCase {
         if allow.waitForExistence(timeout: 5) { allow.tap() }
         XCTAssertTrue(app.buttons["Uyarıyı kapat"].waitForExistence(timeout: 15))
         XCTAssertTrue(element(containing: "Bu uyarı kaçabilir ve sensörün alarmının yerine geçmez").exists)
-        XCTAssertTrue(element(containing: "Uygulamayı uyandıracak sensör seçilmedi").exists)
+        XCTAssertFalse(element(containing: "Arka planda güncelleme kapalı").exists)
         XCTAssertTrue(element(containing: "Geçerli profil: Olağan").exists)
         screenshot("dusuk-uyarisi")
 
@@ -364,7 +360,7 @@ final class LiveScreenUITests: XCTestCase {
         XCUIDevice.shared.press(.home)
         // 62 yalnız uygulama arkadayken okunmuş olabilir.
         let came = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Şeker düşük: 62 mg/dL")).firstMatch
-        XCTAssertTrue(came.waitForExistence(timeout: 60), "Bildirim gelmedi")
+        XCTAssertTrue(came.waitForExistence(timeout: 120), "Bildirim gelmedi")
         // Dynamic Island'ı olan telefonda değer de yenilenir; uyarı ekrandan önce gönderilir.
         if island("123 mg/dL").exists { XCTAssertTrue(island("62 mg/dL").waitForExistence(timeout: 15), "Dynamic Island eski değerde kaldı") }
         screenshotDevice("dusuk-bildirimi")

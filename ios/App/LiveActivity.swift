@@ -2,6 +2,7 @@ import ActivityKit
 import BakimCore
 import Foundation
 import OSLog
+import UserNotifications
 
 /// Canlı etkinliği açık tutan tek yer.
 actor LiveActivity {
@@ -46,8 +47,12 @@ actor LiveActivity {
             if let state, let current { await current.update(Self.content(state)) }
         case .start, .restart:
             // Yenisi açılamazsa eskisi kalır.
-            if let state, let new = Self.request(state, person, channel) { keep = new }
+            if let state, let new = Self.request(state, person, channel) {
+                keep = new
+                await Self.remind()
+            }
         }
+        if keep == nil { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.ending]) }
         // Süresi dolup ekranda kalanlar ve başka kişinin değeri de kaldırılır.
         for activity in Activity<GlucoseActivityAttributes>.activities where activity.id != keep {
             if keep != nil || !Self.isOn || state == nil || activity.attributes.person != person {
@@ -70,6 +75,17 @@ actor LiveActivity {
             log.error("Canlı etkinlik açılamadı: \(String(describing: error), privacy: .public)")
             return nil
         }
+    }
+
+    private static let ending = "canli-bitiyor"
+
+    /// iOS etkinliği 8 saat sonra bitirir ve arka planda yenisini açtırmaz; kişi bilsin. Gece uyandırmasın diye sessizdir.
+    private static func remind() async {
+        let notice = UNMutableNotificationContent()
+        notice.title = tr("Kilit ekranındaki canlı değer durmak üzere")
+        notice.body = tr("iPhone canlı göstergeyi 8 saat sonra durdurur. Sürmesi için Bakım Günlüğü'nü bir kez açın.")
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 8 * 3600 - 600, repeats: false)
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: ending, content: notice, trigger: trigger))
     }
 
     private static func content(_ state: LiveState) -> ActivityContent<LiveState> {
