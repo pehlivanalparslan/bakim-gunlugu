@@ -333,7 +333,7 @@ class PeopleTest {
             return phone;
         }
 
-        private static Phone join(PersonalServer server, String code, String login) {
+        static Phone join(PersonalServer server, String code, String login) {
             var phone = signUp(server, code, login, "Bakıcı");
             phone.ok("POST", "account/join", "{\"code\":\"" + code + "\"}");
             return phone;
@@ -352,16 +352,16 @@ class PeopleTest {
             return "{\"code\":\"" + code + "\",\"login\":\"" + login + "\",\"name\":\"" + name + "\",\"password\":\"" + PASSWORD + "\"}";
         }
 
-        private static String invite(Phone owner, String name, String permissions) {
+        static String invite(Phone owner, String name, String permissions) {
             owner.ok("PUT", MEMBER, "{\"name\":\"" + name + "\",\"role\":\"carer\",\"permissions\":[" + permissions + "],\"until\":\"" + CareRules.iso(Instant.now().plusSeconds(86400)) + "\"}");
             return owner.ok("POST", MEMBER + "/invite", null).json().get("code").asString();
         }
 
-        private static String meal(String name) {
+        static String meal(String name) {
             return "{\"type\":\"meal\",\"effectiveAt\":\"" + CareRules.iso(Instant.now().minusSeconds(60)) + "\",\"mealName\":\"" + name + "\"}";
         }
 
-        private static List<String> names(Phone phone) {
+        static List<String> names(Phone phone) {
             return StreamSupport.stream(phone.get("days/" + CareRules.day(CareRules.iso(Instant.now().minusSeconds(60)))).get("events").spliterator(), false).map(e -> e.get("name").asString()).toList();
         }
     }

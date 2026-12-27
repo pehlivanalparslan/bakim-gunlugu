@@ -47,9 +47,9 @@ class PeopleController {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record AccountView(String login, String name, boolean mayCreate, boolean operator, List<DiaryView> diaries) {}
 
-    /** newFamily: kod yeni bir ailenin hesabı içindir. Değilse kimin günlüğüne, hangi adla davet edildiği. */
+    /** newFamily: kod yeni bir ailenin hesabı içindir. owner: sunucuya taşınan günlüğün sahibi içindir. Değilse kimin günlüğüne, hangi adla davet edildiği. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record InviteView(boolean newFamily, String person, String name, String validUntil) {}
+    record InviteView(boolean newFamily, Boolean owner, String person, String name, String validUntil) {}
 
     private final People people;
     private final Diaries diaries;
@@ -79,9 +79,10 @@ class PeopleController {
     @PostMapping(path = "/api/v1/people/invite", consumes = MediaType.APPLICATION_JSON_VALUE)
     InviteView look(@RequestBody Code input) {
         var invite = people.invite(input.code()).orElseThrow(People::wrongCode);
-        if (invite.diary() == null) return new InviteView(true, null, null, invite.validUntil());
+        if (invite.diary() == null) return new InviteView(true, null, null, null, invite.validUntil());
+        if (invite.owner()) return new InviteView(false, true, diaries.name(invite.diary()), null, invite.validUntil());
         var name = diaries.in(invite.diary(), () -> members.invited(input.code())).orElseThrow(People::wrongCode);
-        return new InviteView(false, diaries.name(invite.diary()), name, invite.validUntil());
+        return new InviteView(false, null, diaries.name(invite.diary()), name, invite.validUntil());
     }
 
     // Girişi olan kişi
@@ -114,9 +115,15 @@ class PeopleController {
     /** Hesabı olan kişi, davet edildiği günlüğe katılır. */
     @PostMapping(path = "/api/v1/account/join", consumes = MediaType.APPLICATION_JSON_VALUE)
     DiaryView join(Account person, @RequestBody Code input) {
-        var diary = people.invite(input.code()).map(People.Invite::diary).orElseThrow(People::wrongCode);
+        var invite = people.invite(input.code()).filter(i -> i.diary() != null).orElseThrow(People::wrongCode);
+        var diary = invite.diary();
         var already = people.memberships(person).stream().filter(m -> m.diary().equals(diary)).anyMatch(m -> diaries.in(diary, () -> members.active(m.member())).isPresent());
         if (already) throw new ResponseStatusException(HttpStatus.CONFLICT, tr("Bu günlüğe zaten katıldınız"));
+        if (invite.owner()) {
+            if (!people.take(input.code())) throw People.wrongCode();
+            people.join(person, diary, Person.OWNER);
+            return view(new People.Membership(diary, Person.OWNER));
+        }
         var member = diaries.in(diary, () -> members.accept(input.code()));
         people.join(person, diary, member);
         people.used(input.code());

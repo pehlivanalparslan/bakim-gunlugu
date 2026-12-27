@@ -39,6 +39,12 @@ Hesap kişinindir, günlüğün değil. Kendiliğinden hesap açılamaz; her hes
 - Televizyonun oturumu yoktur; günlüğü çerezindeki anahtar söyler (`günlük.anahtar`, `ScreenDiaries`).
 - Canlı bildirim işçisi her günlüğe ayrı iş parçacığında bakar; birinin yavaş kaynağı ötekileri bekletmez. Bildirimin başlığında kimin olduğu yazar, `diary` alanında kimliği vardır.
 
+## Yedek, taşıma ve silme
+
+- `kopyala` birden çok günlüklü sunucuda bütün günlükleri birlikte kopyalar ve geri koyar. Hedef boş olmalıdır.
+- `gunluk-ekle KAYNAK HEDEF "AD"` tek günlüklü bir sunucunun günlüğünü bu sunucuya ekler (`DiaryMove`). Kayıtlar yeniden şifrelenmez, günlük eski anahtarını getirir. Sahibi, komutun verdiği kodla hesap açar veya hesabıyla katılır. Kod kaybolursa komut yeniden çalıştırılır. Sunucu tek günlüklüyken `diary.many=true` yapıldıysa kaynak ile hedef aynı dosya olabilir.
+- Kişi kendi günlüğünü indirir (`GET /export`), siler veya günlükten ayrılır (`/account/...`). Yeni bir şifreli tablo `DiaryExport`'a yazılmazsa test uyarır.
+
 ## Yeni kod yazarken
 
 - Bellekte günlüğe ait bir şey tutan bileşen `@DiaryScoped` ile işaretlenir; her günlük için ayrı nesne kurulur. İşaretlenmezse kayıtlar karışır.
