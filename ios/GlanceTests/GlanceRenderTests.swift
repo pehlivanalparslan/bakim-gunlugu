@@ -32,6 +32,35 @@ final class GlanceRenderTests: XCTestCase {
         try attach(VStack { row(.light); row(.dark) }, "tasarimlar")
     }
 
+    /// Canlı ekranın üst bölümü: güncel, düşük, eski, ölçümsüz; açık ve koyu.
+    func testCanliEkranUstBolumu() throws {
+        defer { Design.use(.standard) }
+        // 23 Aralık 2026 13:42 (Türkiye)
+        let now = Date(timeIntervalSince1970: 1_798_022_520)
+        func readings(_ last: Int, ago: Int) -> [GlucoseReading] {
+            (0..<264).reversed().filter { !(60..<66).contains($0) }.map { step in
+                let wave = Double(last) + 70 * sin(Double(step) / 22) + 20 * sin(Double(step) / 7)
+                return GlucoseReading(time: now.addingTimeInterval(Double(-step * 300 - ago * 60)), mgdl: max(45, Int(wave)), trend: .slightUp)
+            }
+        }
+        let facts = [LiveFact(kind: .carbs, name: "Karbonhidrat", value: "118 g"), LiveFact(kind: .bolus, name: "Bolus", value: "9,4 ünite")]
+        let states: [(String, [GlucoseReading])] = [("guncel", readings(142, ago: 2)), ("dusuk", readings(62, ago: 2)), ("eski", readings(142, ago: 23)), ("bos", [])]
+        for design in Design.allCases {
+            Design.use(design)
+            for (name, readings) in states {
+                func hero(_ scheme: ColorScheme) -> some View {
+                    LiveHero(source: "Dexcom · Deniz Örnek", readings: readings, facts: facts, missing: "Son 24 saatte ölçüm yok.", now: now, add: { _ in }, ask: {}) {
+                        SquareButton(symbol: "arrow.clockwise", label: "Yenile") {}
+                        SquareButton(symbol: "mic", label: "Sesli komut") {}
+                        SquareButton(symbol: "slider.horizontal.3", label: "Ayarlar") {}
+                    }
+                    .frame(width: 390).environment(\.colorScheme, scheme)
+                }
+                try attach(HStack(alignment: .top, spacing: 12) { hero(.light); hero(.dark) }, "canli-\(design.rawValue)-\(name)")
+            }
+        }
+    }
+
     func testKilitEkraniGorunumleri() throws {
         // 23 Aralık 2026 13:05 (Türkiye)
         let time = Date(timeIntervalSince1970: 1_798_020_300)

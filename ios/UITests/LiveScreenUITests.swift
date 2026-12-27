@@ -25,7 +25,7 @@ final class LiveScreenUITests: XCTestCase {
     /// Satır yüklenip görünene kadar yavaşça kaydırır. Bulunamazsa ekranı hataya yazar.
     @discardableResult
     private func reveal(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
-        for _ in 0..<10 {
+        for _ in 0..<16 {
             if element.waitForExistence(timeout: 3) && element.isHittable { return element }
             app.swipeUp(velocity: .slow)
         }
@@ -49,7 +49,7 @@ final class LiveScreenUITests: XCTestCase {
             screenshot("gorunmedi")
             XCTFail("Görünmedi: \(element)", file: file, line: line)
         }
-        for _ in 0..<10 where !element.isHittable || underSubmit(element) {
+        for _ in 0..<16 where !element.isHittable || underSubmit(element) {
             if submit.exists {
                 // Klavye açıkken ekranın ortası gönderme düğmesidir; formun kenar boşluğundan sürüklenir.
                 app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.42))

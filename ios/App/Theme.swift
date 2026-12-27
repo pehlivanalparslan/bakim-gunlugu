@@ -185,20 +185,35 @@ extension View {
 }
 
 /// Bütün ekranların kaydırılan zemini. Geniş ekranda içerik ortada kalır; durum çubuğunun altına yazı girmez.
-struct Page<Content: View>: View {
-    @ViewBuilder let content: Content
+struct Page<Hero: View, Content: View>: View {
+    private let top: Color
+    private let hero: Hero
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) where Hero == EmptyView {
+        self.init(top: Palette.background, hero: { EmptyView() }, content: content)
+    }
+
+    /// `hero` ekranın üstünde, kenardan kenara durur; `top` onun rengidir ve durum çubuğunu da boyar.
+    init(top: Color, @ViewBuilder hero: () -> Hero, @ViewBuilder content: () -> Content) {
+        (self.top, self.hero, self.content) = (top, hero(), content())
+    }
 
     var body: some View {
         ScrollView {
-            content
-                .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity)
-                .padding(.bottom, 24)
+            VStack(spacing: 0) {
+                hero
+                content
+                    .frame(maxWidth: 640)
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 24)
+            }
         }
         .foregroundStyle(Palette.text)
-        .background(Palette.background)
+        // Aşağı çekince üst bölümün rengi sürer.
+        .background { VStack(spacing: 0) { top; Palette.background }.ignoresSafeArea() }
         .safeAreaInset(edge: .top, spacing: 0) {
-            Color.clear.frame(height: 0).background(Palette.background, ignoresSafeAreaEdges: .top)
+            Color.clear.frame(height: 0).background(top, ignoresSafeAreaEdges: .top)
         }
     }
 }

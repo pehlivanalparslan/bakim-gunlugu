@@ -191,7 +191,8 @@ private struct RootView: View {
             tools
             // Sistemin sekme çubuğu ortada "+" düğmesine izin vermez; yerini TabBar alır.
             TabView(selection: $tab) {
-                LiveScreen(model: live, day: day, export: export, attention: attention) { tab = .daily }.toolbar(.hidden, for: .tabBar).tag(Tab.live)
+                LiveScreen(model: live, day: day, export: export, attention: attention, openDiary: { tab = .daily }, voice: { listening = true },
+                           settings: { settings = true }, add: quickAdd, ask: askNow).toolbar(.hidden, for: .tabBar).tag(Tab.live)
                 DailyScreen(model: day, sharing: sharing, live: live, export: export) { tab = .live }.toolbar(.hidden, for: .tabBar).tag(Tab.daily)
                 ReportScreen(model: day, visible: tab == .report) { tab = .live }.toolbar(.hidden, for: .tabBar).tag(Tab.report)
                 CareScreen(model: care, tasks: tasks, health: health, news: news) { tab = .live }.toolbar(.hidden, for: .tabBar).tag(Tab.care)
@@ -220,7 +221,8 @@ private struct RootView: View {
     /// Giriş formunda yer kaplamaz: klavye açıkken alanlara yer kalır, ayarlar formun başlığındadır.
     private var tools: some View {
         VStack(spacing: 0) {
-            if tab == .live || !day.signedOut {
+            // Canlı ekranda bu düğmeler üst bölümün içindedir.
+            if tab != .live, !day.signedOut {
                 HStack(spacing: 8) {
                     Spacer(minLength: 0)
                     ToolButton(symbol: "mic", title: tr("Sesli komut")) { listening = true }
@@ -232,7 +234,7 @@ private struct RootView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .background(Palette.background)
+        .background(tab == .live ? .clear : Palette.background)
         .sheet(isPresented: $settings) { SettingsSheet(day: day, openDiary: { settings = false; tab = .daily }) { settings = false } }
         .background {
             // Aynı görünümde iki sheet, iOS 17'de birbirini bastırabilir.
@@ -344,6 +346,20 @@ private struct RootView: View {
         return { if day.needsConnection { needsConnection = true } else { adding = true } }
     }
 
+    /// Canlı ekrandaki tek dokunuşluk kayıtlar; türü seçilmediyse "+" menüsü açılır.
+    private var quickAdd: ((AddKind?) -> Void)? {
+        guard let open = addButton else { return nil }
+        return { kind in
+            if let kind, !day.needsConnection, day.addKinds.contains(kind) { add(kind) } else { open() }
+        }
+    }
+
+    /// "Şimdi ne yapmalı?" bugünün günlüğünü ve kişinin ayarlarını kullanır.
+    private var askNow: (() -> Void)? {
+        guard day.personal, !day.signedOut, day.may("dose") else { return nil }
+        return { tab = .daily; day.advising = true }
+    }
+
     /// Kayıt eklenemiyorsa nedeni Günlük sekmesinde yazar: giriş gerekir veya gün alınamamıştır.
     private func add(_ kind: AddKind) {
         if let type = kind.entry {
@@ -388,11 +404,7 @@ private struct TabBar: View {
             if shown.contains(.care) { item(.care, tr("Bakım"), "cross.case") }
         }
         .frame(maxWidth: 640)
-        .padding(.horizontal, 20)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity)
-        .background(Palette.background)
-        .rowLine()
+        .modifier(TabBarShape())
         .accessibilityElement(children: .contain)
         .accessibilityLabel(tr("Ana gezinme"))
     }
@@ -412,5 +424,34 @@ private struct TabBar: View {
         .buttonStyle(.plain)
         .accessibilityLabel(title)
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// Ufuk'ta yüzen hap, Kadran'da düz şerit, Damla'da üstü yuvarlak kat.
+private struct TabBarShape: ViewModifier {
+    @Environment(\.design) private var design
+
+    func body(content: Content) -> some View {
+        let _ = design
+        switch Design.current {
+        case .ufuk:
+            content.padding(.horizontal, 10).padding(.vertical, 6)
+                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 36, style: .continuous))
+                .outlined(36)
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .frame(maxWidth: .infinity)
+                .background(Palette.background)
+        case .kadran:
+            content.padding(.horizontal, 16).padding(.vertical, 8)
+                .frame(maxWidth: .infinity)
+                .background(Palette.surface)
+                .rowLine()
+        case .damla:
+            content.padding(.horizontal, 16).padding(.vertical, 8)
+                .frame(maxWidth: .infinity)
+                .background { UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous).fill(Palette.surface).ignoresSafeArea(edges: .bottom) }
+                .background(Palette.background)
+                .outlined(28)
+        }
     }
 }

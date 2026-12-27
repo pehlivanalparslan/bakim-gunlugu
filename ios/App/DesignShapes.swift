@@ -1,14 +1,6 @@
 import BakimCore
 import SwiftUI
 
-/// Görünümlerin üst bölümünde çizilen şeker eğrisi. Yalnız ölçülen noktalar birleşir; boşluklar `segment` ile ayrılır.
-struct CurvePoint: Equatable {
-    /// Çizilen süre içindeki yer, 0...1.
-    let x: Double
-    let value: Double
-    var segment = 0
-}
-
 private extension Array where Element == CurvePoint {
     /// Birleşik parçalar; tek kalan ölçüm de bir parçadır.
     var runs: [[CurvePoint]] {
@@ -18,7 +10,7 @@ private extension Array where Element == CurvePoint {
     }
 }
 
-private func path(_ points: [CGPoint]) -> Path { Path { $0.addLines(points) } }
+nonisolated private func path(_ points: [CGPoint]) -> Path { Path { $0.addLines(points) } }
 
 /// Ufuk: eğrinin altı zemin, 180 üstü tepe örtüsü, 70 altı pembe dolgu.
 struct Terrain: View {
@@ -32,6 +24,7 @@ struct Terrain: View {
     var marksLatest = true
     var design = Design.current
     var ground: Color?
+    var limit: Color?
 
     var body: some View {
         Canvas { context, size in
@@ -56,7 +49,7 @@ struct Terrain: View {
             }
             if limits {
                 for y in [high, low] {
-                    context.stroke(path([CGPoint(x: 0, y: y), CGPoint(x: size.width, y: y)]), with: .color(Palette.of(.onSky, design).opacity(0.5)),
+                    context.stroke(path([CGPoint(x: 0, y: y), CGPoint(x: size.width, y: y)]), with: .color((limit ?? Palette.of(.onSky, design)).opacity(0.5)),
                                    style: StrokeStyle(lineWidth: 1.5, dash: [2, 5]))
                 }
             }
@@ -65,16 +58,18 @@ struct Terrain: View {
             }
             if marksLatest, let last = points.last.map(place) {
                 context.fill(Path(ellipseIn: around(last, lineWidth * 2.6)), with: .color(Palette.of(.curve, design)))
-                context.fill(Path(ellipseIn: around(last, lineWidth * 1.4)), with: .color(Palette.of(.ground, design)))
+                context.fill(Path(ellipseIn: around(last, lineWidth * 1.4)), with: .color(ground ?? Palette.of(.ground, design)))
             }
         }
         .accessibilityHidden(true)
     }
 
     /// Aralık dışındaki değer kenarda kalır; sayısı her zaman yanında yazar.
-    private func level(_ value: Double, _ height: CGFloat) -> CGFloat {
-        let inside = min(max(value, range.lowerBound), range.upperBound)
-        return CGFloat((range.upperBound - inside) / (range.upperBound - range.lowerBound)) * height
+    nonisolated private func level(_ value: Double, _ height: CGFloat) -> CGFloat { CGFloat(Self.level(value, range)) * height }
+
+    /// Değerin yükseklikteki payı, 0 üst kenar.
+    nonisolated static func level(_ value: Double, _ range: ClosedRange<Double>) -> Double {
+        (range.upperBound - min(max(value, range.lowerBound), range.upperBound)) / (range.upperBound - range.lowerBound)
     }
 }
 
@@ -86,6 +81,8 @@ struct Dial: View {
     var ticks = true
     var marksLatest = true
     var design = Design.current
+    var face: Color?
+    var ring: Color?
 
     var body: some View {
         Canvas { context, size in
@@ -95,8 +92,9 @@ struct Dial: View {
                 return CGPoint(x: center.x + distance * CGFloat(sin(angle)), y: center.y - distance * CGFloat(cos(angle)))
             }
             func place(_ point: CurvePoint) -> CGPoint { spot(point.x, distance(point.value) * radius) }
-            context.fill(Path(ellipseIn: around(center, radius)), with: .color(Palette.of(.ground, design)))
-            context.stroke(Path(ellipseIn: around(center, (distance(70) + distance(180)) / 2 * radius)), with: .color(Palette.of(.ridge, design)),
+            let face = face ?? Palette.of(.ground, design)
+            context.fill(Path(ellipseIn: around(center, radius)), with: .color(face))
+            context.stroke(Path(ellipseIn: around(center, (distance(70) + distance(180)) / 2 * radius)), with: .color(ring ?? Palette.of(.ridge, design)),
                            lineWidth: (distance(180) - distance(70)) * radius)
             if ticks {
                 for hour in 0..<24 {
@@ -113,7 +111,7 @@ struct Dial: View {
             }
             if marksLatest, let last = points.last {
                 context.stroke(path([spot(last.x, radius * 0.46), spot(last.x, radius * 0.99)]), with: .color(Palette.of(.curve, design)), lineWidth: 2)
-                context.fill(Path(ellipseIn: around(place(last), lineWidth * 2)), with: .color(Palette.of(.ground, design)))
+                context.fill(Path(ellipseIn: around(place(last), lineWidth * 2)), with: .color(face))
                 context.fill(Path(ellipseIn: around(place(last), lineWidth * 1.6)), with: .color(Palette.of(.curve, design)))
             }
         }
@@ -122,10 +120,10 @@ struct Dial: View {
     }
 
     /// Merkezden uzaklık, yarıçapın payı olarak.
-    private func distance(_ value: Double) -> CGFloat { CGFloat(0.5 + (min(max(value, 40), 240) - 40) / 200 * 0.42) }
+    nonisolated private func distance(_ value: Double) -> CGFloat { CGFloat(0.5 + (min(max(value, 40), 240) - 40) / 200 * 0.42) }
 }
 
-private func around(_ center: CGPoint, _ radius: CGFloat) -> CGRect {
+nonisolated private func around(_ center: CGPoint, _ radius: CGFloat) -> CGRect {
     CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
 }
 
@@ -136,17 +134,20 @@ struct DotCurve: View {
     var dot: CGFloat = 2.6
     var marksLatest = true
     var design = Design.current
+    var band: Color?
+    var line: Color?
 
     var body: some View {
         Canvas { context, size in
+            let line = line ?? Palette.of(.curve, design)
             func level(_ value: Double) -> CGFloat {
                 CGFloat((range.upperBound - min(max(value, range.lowerBound), range.upperBound)) / (range.upperBound - range.lowerBound)) * size.height
             }
             func place(_ point: CurvePoint) -> CGPoint { CGPoint(x: 9 + point.x * (size.width - 18), y: level(point.value)) }
             context.fill(Path(roundedRect: CGRect(x: 0, y: level(180), width: size.width, height: level(70) - level(180)), cornerRadius: 10),
-                         with: .color(Palette.of(.ridge, design)))
+                         with: .color(band ?? Palette.of(.ridge, design)))
             for run in points.runs {
-                context.stroke(path(run.map(place)), with: .color(Palette.of(.curve, design)), lineWidth: 1.5)
+                context.stroke(path(run.map(place)), with: .color(line), lineWidth: 1.5)
                 for point in run {
                     let at = place(point)
                     if point.value > 180 || point.value < 70 {
@@ -154,11 +155,11 @@ struct DotCurve: View {
                         let mark = path([CGPoint(x: at.x, y: at.y + up * dot * 2), CGPoint(x: at.x + dot * 1.8, y: at.y - up * dot * 1.2), CGPoint(x: at.x - dot * 1.8, y: at.y - up * dot * 1.2)])
                         context.fill(mark, with: .color(Palette.of(point.value > 180 ? .curveHigh : .curveLow, design)))
                     } else {
-                        context.fill(Path(ellipseIn: around(at, dot)), with: .color(Palette.of(.curve, design)))
+                        context.fill(Path(ellipseIn: around(at, dot)), with: .color(line))
                     }
                 }
             }
-            if marksLatest, let last = points.last { context.fill(Path(ellipseIn: around(place(last), 8)), with: .color(Palette.of(.curve, design))) }
+            if marksLatest, let last = points.last { context.fill(Path(ellipseIn: around(place(last), 8)), with: .color(line)) }
         }
         .accessibilityHidden(true)
     }
