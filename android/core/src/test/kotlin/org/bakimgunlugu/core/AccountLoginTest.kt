@@ -224,7 +224,7 @@ class AccountLoginTest {
         """{"eventCode":$code,"sequenceGroup":0,"sequenceNumber":"$sequence","pumpDateTime":"$local",
             "eventProperties":{"glucoseValueStatus":$status,"currentGlucoseDisplayValue":$value,"egvTimeStamp":$seconds,"rate":$rate}}"""
     private fun logs(vararg events: String, changes: String = "") = """{"events":[${events.joinToString(",")}],"clockChanges":[$changes]}"""
-    private fun parseLogs(text: String) = tandemReadings(sourceJson.decodeFromString(JsonObject.serializer(), text), istanbul)
+    private fun parseLogs(text: String) = tandemReadings(TandemLogs(listOf(sourceJson.decodeFromString(JsonObject.serializer(), text)), listOf(256, 372, 399, 480)), istanbul)
 
     private var clock = pumpNow
     private fun tandem(server: Server) = TandemClient(login(Vendor.TANDEM), server, istanbul) { clock }
@@ -290,6 +290,71 @@ class AccountLoginTest {
         assertEquals(Instant.parse("2025-12-23T13:40:00Z"), one(100, seconds = local + 3600)!!.time)
     }
 
+    private fun event(code: Int, sequence: Int, local: String, vararg fields: Pair<String, Any>) =
+        """{"eventCode":$code,"sequenceGroup":0,"sequenceNumber":$sequence,"pumpDateTime":"2025-12-$local","eventProperties":{${fields.joinToString(",") { "\"${it.first}\":${it.second}" }}}}"""
+    private fun bolus(sequence: Int, local: String, id: Int, now: Int, given: Int, done: Boolean = true, later: Int = 0, source: Int = 8) = event(
+        280, sequence, local, "bolusId" to id, "bolusDeliveryStatus" to if (done) 0 else 1, "bolusType" to "[0]", "bolusSource" to source,
+        "requestedNow" to now, "requestedLater" to later, "deliveredTotal" to given,
+    )
+    private fun rate(sequence: Int, local: String, rate: Int, source: Int = 3) = event(279, sequence, local, "commandedRateSource" to source, "commandedRate" to rate)
+    private fun wall(text: String) = Instant.parse("2025-12-${text}Z").minusSeconds(3 * 3600)
+
+    @Test fun `Tandem dozları verilen miktarla okunur, bitmeyen ve yayılan doz ayrılır`() {
+        val body = logs(
+            bolus(1, "22T23:59:00", 1, 3140, 0, done = false), bolus(2, "23T00:01:00", 1, 3140, 3140),
+            bolus(5, "23T10:00:00", 2, 500, 0, done = false), bolus(6, "23T10:00:03", 2, 500, 47),
+            bolus(7, "23T12:00:00", 3, 2083, 0, done = false, later = 6247), bolus(8, "23T14:00:00", 3, 2083, 6768, later = 6247),
+            bolus(9, "23T15:00:00", 4, 300, 300, source = 7), bolus(10, "23T16:39:00", 5, 1000, 0, done = false),
+            // Verilişi yazmayan eski pompa.
+            event(20, 11, "23T09:00:00", "bolusId" to 9, "insulinDelivered" to 2.0829997, "insulinRequested" to 2.083),
+            event(20, 12, "23T15:00:01", "bolusId" to 4, "insulinDelivered" to 0.3, "insulinRequested" to 0.3),
+            rate(3, "22T23:00:00", 800), rate(4, "23T08:00:00", 0, source = 0), rate(13, "23T08:30:00", 1250), rate(14, "23T16:30:00", 65535),
+        )
+        val server = Server(*tandemSignIn, pumps(), ok(body))
+        val log = tandem(server).insulin(wall("23T00:00:00"), clock)
+        assertFalse(log.incomplete)
+        // Pompanın son kaydına kadar bilinir; sonrası "doz yok" değildir.
+        assertEquals(wall("23T16:40:00"), log.to)
+        assertTrue(log.isLate(clock))
+        // Gece yarısından önce başlayan doz bugüne yeniden yazılmaz.
+        assertEquals(listOf("bolus-0-5", "bolus-0-4", "bolus-0-3", "bolus-0-2", "bolus-0-9"), log.boluses.map { it.id })
+        assertEquals(listOf(null, 0.3, 6.768, 0.047, 2.083), log.boluses.map { it.units })
+        assertEquals(listOf(1.0, 0.3, 8.33, 0.5, 2.083), log.boluses.map { it.requested })
+        assertEquals(listOf("bolus-0-4"), log.boluses.filter { it.automatic }.map { it.id })
+        assertEquals(listOf("bolus-0-3"), log.boluses.filter { it.extended }.map { it.id })
+        assertEquals(wall("23T12:00:00"), log.boluses[2].time)
+        assertEquals(listOf(BasalRate.Unknown, BasalRate.UnitsPerHour(1.25), BasalRate.Suspended, BasalRate.UnitsPerHour(0.8)), log.basals.map { it.rate })
+        assertEquals(wall("23T16:40:00"), log.basals.first().end)
+        assertTrue("startDate=2025-12-22T00" in server.requests.last().url)
+        assertTrue("eventCodes=280" in server.requests.last().url)
+    }
+
+    @Test fun `Tandem saati değişen veya başka pompadan kalan dozu eksik sayar`() {
+        fun read(body: String, pumps: HttpReply = pumps()) = tandem(Server(*tandemSignIn, pumps, ok(body))).insulin(wall("22T17:00:00"), clock)
+        val dose = bolus(1, "23T10:00:00", 1, 500, 500)
+        fun change(vararg fields: Pair<String, Any>) = event(13, 3, "23T11:00:00", *fields)
+        val far = read(logs(dose, changes = change("timePrior" to 39_600_000, "timeAfter" to 43_200_000)))
+        assertTrue(far.incomplete && far.boluses.isEmpty())
+        assertTrue(read(logs(dose, changes = event(14, 3, "23T11:00:00", "datePrior" to 1, "dateAfter" to 2))).incomplete)
+        // Birkaç saniyelik düzeltme dozların saatini bozmaz.
+        val near = read(logs(dose, changes = change("timePrior" to 39_600_000, "timeAfter" to 39_620_000)))
+        assertEquals(false to 1, near.incomplete to near.boluses.size)
+        val swapped = ok("""{"pumps":[{"assignmentId":"${ada.replace('a', 'b')}","maxDateOfEvents":"2025-12-23T09:00:00","lastUploadDate":"2025-12-23T07:00:00Z"},
+            {"assignmentId":"$ada","maxDateOfEvents":"2025-12-23T16:40:00","lastUploadDate":"2025-12-23T13:41:00Z"}]}""")
+        assertTrue(read(logs(dose), swapped).incomplete)
+    }
+
+    @Test fun `Tandem uzun geçmişi dört haftalık parçalarla ve bir kez okur`() {
+        val dose = bolus(1, "23T10:00:00", 1, 500, 500)
+        val server = Server(*tandemSignIn, pumps(), ok(logs()), ok(logs()), ok(logs(dose)))
+        val client = tandem(server)
+        val old = clock.minusSeconds(60 * 86_400L)
+        assertEquals(0, client.insulin(old, old.plusSeconds(86_400)).boluses.size)
+        assertEquals(1, client.insulin(clock.minusSeconds(86_400), clock).boluses.size)
+        val pages = server.requests.drop(6).map { Regex("(?<=Date=)[0-9-]{10}").findAll(it.url).map { m -> m.value }.toList() }
+        assertEquals(listOf(listOf("2025-10-23", "2025-11-19"), listOf("2025-11-20", "2025-12-17"), listOf("2025-12-18", "2025-12-23")), pages)
+    }
+
     @Test fun `Tandem giriş hataları`() {
         fun fail(expected: SourceError, vararg replies: HttpReply) {
             val server = Server(*replies)
@@ -330,7 +395,7 @@ class AccountLoginTest {
 
     @Test fun `denenmemiş kaynak bunu yazar`() {
         val untried = Vendor.entries.filter { it.untriedNote != null }
-        assertEquals(listOf(Vendor.EVERSENSE, Vendor.MEDTRUM, Vendor.TWIIST, Vendor.TANDEM, Vendor.GLOOKO), untried)
+        assertEquals(listOf(Vendor.EVERSENSE, Vendor.MEDTRUM, Vendor.TWIIST, Vendor.TANDEM, Vendor.GLOOKO, Vendor.HEALTH), untried)
         assertTrue(untried.all { "henüz denenmedi" in it.via })
         assertEquals("LibreLinkUp hesabıyla", Vendor.LIBRE.via)
     }

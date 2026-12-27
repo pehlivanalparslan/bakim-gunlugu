@@ -4,7 +4,7 @@ import Foundation
 import Observation
 
 /// Okunan ölçümleri iPhone'un Sağlık uygulamasına yazar. Kapalı gelir: Sağlık'taki kayıt telefonun sahibine ait sayılır.
-/// Yalnız açıldıktan sonraki ölçümler yazılır; uygulama Sağlık'taki şekeri okumaz, bu yüzden değer günlüğe geri dönmez.
+/// Yalnız açıldıktan sonraki ölçümler yazılır; Sağlık'tan okurken (AppleHealthRecords) bu uygulamanın yazdıkları sayılmaz, bu yüzden değer günlüğe geri dönmez.
 @MainActor @Observable
 final class HealthGlucose {
     static let shared = HealthGlucose()

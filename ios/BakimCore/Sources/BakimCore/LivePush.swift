@@ -26,7 +26,7 @@ public struct LivePushRequest: Codable, Equatable, Sendable {
             (login.username, login.password, login.region) = (d.username, d.password, d.region.rawValue)
         case .libre(let l):
             (login.server, login.token, login.accountId, login.patientId) = (l.server, l.token, l.accountId, l.patientId)
-        case .account: return nil
+        case .account, .health: return nil
         case .nightscout(let n):
             (login.site, login.token) = (n.site, n.token)
         }

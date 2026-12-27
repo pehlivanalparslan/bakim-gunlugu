@@ -48,7 +48,7 @@ struct SourceSignIn: View {
     private var chooser: some View {
         Page {
             VStack(alignment: .leading, spacing: 18) {
-                SheetHeader(title: tr("Kaynak seçin"), closeLabel: tr("Vazgeç")) { if model.login == nil { dismiss() } else { choosing = false } }
+                SheetHeader(title: model.forPump ? tr("Pompayı bağlayın") : tr("Kaynak seçin"), closeLabel: tr("Vazgeç")) { if model.login == nil { dismiss() } else { choosing = false } }
                 VStack(alignment: .leading, spacing: 18) {
                     Text(model.forPump ? tr("Pompa kayıtları hangi sistemden gelsin?") : tr("Şeker değeri hangi sistemden gelsin?")).type(TypeStyle(size: 17))
                     VStack(spacing: 0) {
@@ -171,6 +171,7 @@ struct SourceSignIn: View {
                 .focused($focus, equals: .name)
         }
         switch vendor {
+        case .health: EmptyView()
         case .dexcom:
             accountRow(tr("Kullanıcı adı"), spoken: tr("E-posta veya kullanıcı adı"))
             secretRow(tr("Şifre"), spoken: tr("Dexcom şifresi"))
@@ -229,7 +230,8 @@ struct SourceSignIn: View {
     }
 
     private var storageNote: String {
-        !model.forPump && RemoteUpdate.shared.isOn && vendor.updatesRemotely
+        if vendor == .health { return tr("Yalnız seçtiğiniz uygulamanın kayıtları okunur. İzni Sağlık uygulamasından istediğiniz an kapatabilirsiniz.") }
+        return !model.forPump && RemoteUpdate.shared.isOn && vendor.updatesRemotely
             ? tr("Giriş bilgisi bu telefonun anahtar zincirinde saklanır. \"Uzaktan güncelle\" açık olduğu için seçtiğiniz kaynakla birlikte kişisel günlüğünüzün sunucusuna da gönderilir.")
             : tr("Giriş bilgisi yalnız bu telefonun anahtar zincirinde saklanır ve yalnız seçtiğiniz kaynağa gönderilir.")
     }
@@ -251,12 +253,12 @@ struct SourceSignIn: View {
 
     private var peopleList: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(tr("Kimin değeri gösterilsin?")).sectionTitle()
+            Text(vendor == .health ? tr("Hangi uygulamanın kayıtları okunsun?") : tr("Kimin değeri gösterilsin?")).sectionTitle()
             VStack(spacing: 0) {
                 ForEach(people, id: \.personId) { person in
                     Button { run(.saving) { try await connect(person) } } label: {
                         HStack {
-                            Text(person.person ?? "").type(.bodyStrong)
+                            Text(person.person ?? person.account).type(.bodyStrong)
                             Spacer()
                             Image(systemName: "chevron.right").foregroundStyle(Palette.textMuted).accessibilityHidden(true)
                         }
@@ -266,7 +268,7 @@ struct SourceSignIn: View {
                         .rowLine()
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(person.person ?? "")
+                    .accessibilityLabel(person.person ?? person.account)
                 }
             }
             .rowCard()
@@ -315,12 +317,16 @@ struct SourceSignIn: View {
         case .invalidSite:
             message = tr("Site adresi geçerli değil. Adres https:// ile başlamalı.")
             return nil
+        case .apps: return choice(of: try await AppleHealthRecords.choices(forPump: model.forPump))
         case .people(let vendor, let email, let password, let us):
-            let found = try await LiveModel.findPeople(vendor, email: email, password: password, us: us)
-            if found.count == 1 { return found[0] }
-            people = found
-            return nil
+            return choice(of: try await LiveModel.findPeople(vendor, email: email, password: password, us: us))
         }
+    }
+
+    private func choice(of found: [SourceLogin]) -> SourceLogin? {
+        if found.count == 1 { return found[0] }
+        people = found
+        return nil
     }
 
     private func connect(_ login: SourceLogin) async throws {

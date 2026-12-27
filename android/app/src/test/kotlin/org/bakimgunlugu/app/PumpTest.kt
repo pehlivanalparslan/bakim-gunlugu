@@ -14,6 +14,8 @@ import org.bakimgunlugu.core.Bolus
 import org.bakimgunlugu.core.DiaryLogin
 import org.bakimgunlugu.core.GlucoseReading
 import org.bakimgunlugu.core.GlucoseUpload
+import org.bakimgunlugu.core.HealthLogin
+import org.bakimgunlugu.core.HealthRecords
 import org.bakimgunlugu.core.InsulinLog
 import org.bakimgunlugu.core.InsulinSource
 import org.bakimgunlugu.core.NightscoutLogin
@@ -92,6 +94,29 @@ class PumpTest {
     private fun capture(name: String) {
         val image = compose.onRoot().captureToImage().asAndroidBitmap()
         File("build/screenshots").apply { mkdirs() }.resolve(name).outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test fun `Health Connect'e yazan uygulama seçilir`() {
+        val real = HealthRecords.phone
+        val drip = HealthLogin("com.example.drip", "xDrip+")
+        HealthRecords.phone = object : HealthRecords {
+            override fun apps() = listOf(drip, HealthLogin("com.example.sensor", "Sensör uygulaması"))
+            override fun glucose(packageName: String, from: Instant, to: Instant) = listOf(Instant.now().minusSeconds(60) to 131.0)
+        }
+        try {
+            start()
+            click("Canlı")
+            click("Kaynak seç")
+            click("Health Connect")
+            shows("Android izin sorunca")
+            hides("Şifre")
+            capture("health-connect.png")
+            click("Bağlan")
+            shows("Hangi uygulamanın kayıtları okunsun?")
+            assertNull(sources.load())
+            click("xDrip+")
+            assertEquals(drip, sources.load()!!.login)
+        } finally { HealthRecords.phone = real }
     }
 
     @Test fun `pompa sensörden ayrı bağlanır, denenir ve kesilir`() {

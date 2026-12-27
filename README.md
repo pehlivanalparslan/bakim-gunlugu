@@ -534,7 +534,7 @@ kapanırsa, internet kesilirse veya uygulama durdurulursa uyarı gelmez. iPhone'
 - **Kilit ekranı:** grafik veya büyük değer seçilir. Loop kullanılıyorsa IOB ve COB da yazar; ölçümden 10 dakikadan eskiyse yazılmaz. iOS 18'den itibaren Apple Watch'ta,
   iOS 26'dan itibaren CarPlay'de küçük düzen kullanılır.
 - **Apple Sağlık'a şeker yazma:** kapalı gelir, yalnız açıldıktan sonraki ölçümler yazılır. Kayıt telefonun sahibine ait sayılır; başkasını izleyen telefonda açılmamalıdır.
-  Kaynak değişince kendiliğinden kapanır. Uygulama Sağlık'taki şekeri okumaz.
+  Kaynak değişince kendiliğinden kapanır. Kaynak olarak Apple Sağlık seçildiyse yazılmaz; okurken de bu uygulamanın yazdıkları sayılmaz.
 
 ### Apple Watch uygulaması
 
@@ -599,11 +599,13 @@ ile ya da uzaktan güncelleme açıksa sunucudan başlar; canlı etkinlik yalnı
 | Eversense (denenmedi) | Eversense NOW (takip uygulaması) hesabı. Resmi ve belgelenmiş bir API değildir |
 | Medtrum (denenmedi) | EasyFollow (takip uygulaması) hesabı, `easyview.medtrum.eu` sunucusu. Resmi ve belgelenmiş bir API değildir |
 | twiist (denenmedi) | twiist insiight (takip uygulaması) hesabı. Resmi ve belgelenmiş bir API değildir |
-| Tandem (denenmedi) | Pompayı kullananın Tandem Source hesabı. **Canlı değildir**, pompanın verisi yaklaşık saatte bir yüklenir. Resmi ve belgelenmiş bir API değildir |
+| Tandem (denenmedi) | Pompayı kullananın Tandem Source hesabı. Şeker ve insülin okunur. **Canlı değildir**, pompanın verisi yaklaşık saatte bir yüklenir. Resmi ve belgelenmiş bir API değildir |
 | Glooko (denenmedi) | Pompayı veya sensörü kullananın Glooko hesabı; Omnipod 5 dahil. Şeker ve insülin okunur. **Canlı değildir**: Omnipod 5 en az 30 dakika geç, diğer cihazlar yüklendikçe gelir. Resmi ve belgelenmiş bir API değildir |
+| Apple Sağlık (iPhone, denenmedi) | Hesap gerekmez; Loop, Trio, xDrip4iOS gibi bu telefondaki bir uygulamanın yazdığı şeker ve insülin. Telefon kilitliyken okunamaz, son dozlar birkaç dakika geç gelir. Dexcom uygulaması şekeri 3 saat geç yazar |
+| Health Connect (Android, denenmedi) | Hesap gerekmez; xDrip+ gibi bu telefondaki bir uygulamanın yazdığı şeker. İnsülin kaydı türü yoktur. Uygulama kapalıyken okumak için ayrıca arka planda okuma izni gerekir |
 | Nightscout | Kullanıcının kendi sitesi, belgelenmiş API. Şeker ve insülin okunur |
 
-"Denenmedi" yazan beş kaynağın biçimi açık kaynaklı projelerden alındı ve yalnız uydurma yanıtlarla sınandı; uygulama bunu bağlantı
+"Denenmedi" yazan kaynakların biçimi açık kaynaklı projelerden ve işletim sistemlerinin belgelerinden alındı ve yalnız uydurma yanıtlarla sınandı; uygulama bunu bağlantı
 ekranında da yazar. Gerçek bir hesapla değer, saat ve yön doğrulanınca `Vendor` içindeki `untried` kaldırılır. Birimi veya saati kesin
 olmayan yanıt gösterilmez. Bu beş kaynağın şifresi Dexcom'unki gibi yalnız telefonda, şifreli saklanır; iPhone'da "Uzaktan güncelle" bu
 kaynaklarla çalışmaz ve girişleri sunucuya gönderilmez. Biçimlerin kaynağı: Eversense için [Esel](https://github.com/BernhardRo/Esel),
@@ -617,7 +619,7 @@ yeniden istenir. "İsim" isteğe bağlıdır; canlı ekranda ve bildirimlerde ka
 
 Telefonda Nightscout seçildiyse "Canlı" sekmesi son 24 saatin boluslarını ve geçici bazallarını da gösterir. Kayıtlar yalnız
 okunur ve telefona yazılmaz. Toplam hesaplanmaz; eksik miktar "bilinmiyor" görünür, sıfır sayılmaz. Bazal hızı
-verilmiş miktar gibi gösterilmez. Glooko dışındaki öteki kaynaklardan insülin okunmaz.
+verilmiş miktar gibi gösterilmez. Glooko, Tandem ve Apple Sağlık da insülin verir ve programlı bazalı da gösterir; öteki kaynaklardan insülin okunmaz.
 
 #### Pompa bağlantısı
 
@@ -628,6 +630,8 @@ Bluetooth'la bağlanılmaz. Pompa bağlıyken insülin yalnız oradan gösterili
 - **Geç gelen kayıt:** kaynağın kayıtları bir ana kadar gelmişse sonrası "doz yok" değil, "bilinmiyor" sayılır. Kayıt 15 dakikadan
   geride kaldıysa sunucu yakın zamandaki insülini bilinmiyor kabul eder ve doz hesabı yapmaz. Üç gündür hiç kayıt göndermeyen kaynak artık kullanılmıyor sayılır.
 - **Duran köprü:** Nightscout'ta Loop veya OpenAPS durumu, yoksa son şeker ölçümü 15 dakikadan eskiyse aktarım durmuş sayılır.
+- **Tandem:** bitmemiş bolusun miktarı bilinmiyor yazılır. Pompanın saati beş dakikadan çok değiştirildiyse veya pompa yenilendiyse o günün
+  kayıtları eksik sayılır ve günlüğe yazılmaz.
 - **Medtronic:** CareLink'e doğrudan bağlanılmaz. Canlı veri için xDrip+ CareLink'i izleyip Nightscout'a yükler; geçmiş için CareLink dosyası aktarılır.
 - Cihazlar ve verilerinin geldiği yollar tek listededir: `Devices.kt` ve `Devices.swift`.
 

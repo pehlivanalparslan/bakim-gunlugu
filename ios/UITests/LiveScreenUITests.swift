@@ -188,6 +188,13 @@ final class LiveScreenUITests: XCTestCase {
             screenshot("denenmemis-\(vendor)")
             app.buttons["Vazgeç"].firstMatch.tap()
         }
+        // Hesap istemez; izin iOS'un ekranında sorulduğu için burada bağlanılmaz.
+        openForm("Apple Sağlık")
+        XCTAssertTrue(element(containing: "gerçek bir hesapla henüz denenmedi").waitForExistence(timeout: 15))
+        XCTAssertEqual(app.secureTextFields.count, 0)
+        XCTAssertTrue(submit.isEnabled)
+        screenshot("apple-saglik")
+        app.buttons["Vazgeç"].firstMatch.tap()
     }
 
     func testNightscoutInsulinKayitlari() {
