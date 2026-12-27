@@ -202,7 +202,9 @@ internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
     }
 
     val ai = rememberAiComment(model) { it.askAiNow() }
-    LaunchedEffect(advice?.level, advice?.basis) { ai.update(advice?.level, advice?.basis) }
+    LaunchedEffect(advice?.level, advice?.basis, advice?.rulesOnly) {
+        ai.update(advice?.let { it.level to it.rulesOnly }, advice?.basis, advice?.rulesOnly == true)
+    }
 
     if (editing) {
         SettingsForm(settings, draft, model, modifier, onClose = { editing = false; draft = null }) {

@@ -14,6 +14,8 @@ data class AiChoice(val on: Boolean)
 data class AiAnswer(
     val by: String, val test: Boolean = false, val note: String? = null, val summary: String? = null,
     val points: List<String> = emptyList(), val proposals: List<Proposal> = emptyList(), val basis: String? = null,
+    /** Aynı durum için yeniden sormak sonuç verebilir. */
+    val retry: Boolean = false,
 ) {
     /** Kişi seçip uygulamadıkça ayar değişmez. */
     @Serializable

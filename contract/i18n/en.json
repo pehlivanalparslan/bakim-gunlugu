@@ -2985,6 +2985,7 @@
   "Şeker hedefin altında: önce yemeye başlayın, dozu öğünün başında verin.": "Glucose is below the target: start eating first and give the dose at the start of the meal.",
   "Şeker hızla yükselirken veya düşerken çalar.": "Rings when glucose is rising or falling fast.",
   "Şeker hızlı düşüyor.": "Glucose is falling fast.",
+  "Şeker hızlı düşüyor. Hızlı karbonhidratı yanınızda tutun, 10–15 dakika sonra yeniden bakın.": "Glucose is falling fast. Keep fast-acting carbohydrate with you and check again in 10–15 minutes.",
   "Şeker hızlı düşüyor: {0}": "Glucose falling fast: {0}",
   "Şeker hızlı yükseliyor: {0}": "Glucose rising fast: {0}",
   "Şeker kaydında başka alan olamaz": "A glucose record cannot have other fields",

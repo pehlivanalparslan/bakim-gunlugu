@@ -8,8 +8,9 @@ interface Comment { answer: AiAnswer; state: unknown }
 /**
  * İsteğe bağlı yorum. Ekranın kendi sonucu bunu beklemez.
  * state: yorumun ait olduğu durum (yükleniyorsa undefined); değişince yorum kalkar, ücretli olduğu için kendiliğinden yeniden istenmez.
+ * never: bu durumda yapay zekaya sorulmaz.
  */
-export function useAi(ask: () => Promise<AiAnswer>, state: unknown, basis?: string) {
+export function useAi(ask: () => Promise<AiAnswer>, state: unknown, basis?: string, never = false) {
   const [view, setView] = useState<AiView>();
   const [comment, setComment] = useState<Comment>();
   const [busy, setBusy] = useState(false);
@@ -22,7 +23,7 @@ export function useAi(ask: () => Promise<AiAnswer>, state: unknown, basis?: stri
     asked.current = true;
     setBusy(true);
     setComment(undefined);
-    ask().catch((): AiAnswer => ({ by: 'rules', test: false, note: tr('Yapay zekaya ulaşılamadı. Ekrandaki sonuç uygulamanın kendi hesabıdır.'), points: [], proposals: [], basis }))
+    ask().catch((): AiAnswer => ({ by: 'rules', test: false, note: tr('Yapay zekaya ulaşılamadı. Ekrandaki sonuç uygulamanın kendi hesabıdır.'), points: [], proposals: [], retry: true, basis }))
       .then((answer) => { if (mine === turn.current) { setComment({ answer, state }); setBusy(false); } });
   };
   useEffect(() => {
@@ -44,12 +45,12 @@ export function useAi(ask: () => Promise<AiAnswer>, state: unknown, basis?: stri
     }, (e: Error) => setError(e.message));
   };
   const stale = !!comment && (comment.state !== state || (comment.answer.basis !== undefined && comment.answer.basis !== basis));
-  return { view, busy, error, stale, answer: comment && !stale ? comment.answer : undefined, run, turnOn };
+  return { view, busy, error, stale, answer: comment && !stale ? comment.answer : undefined, again: !busy && !never && (stale || !!comment?.answer.retry), run, turnOn };
 }
 
 /** quiet: düşük şekerde açma önerisi gösterilmez. */
 export function AiPanel({ ai, quiet = false }: { ai: ReturnType<typeof useAi>; quiet?: boolean }) {
-  const { view, busy, error, stale, answer, run, turnOn } = ai;
+  const { view, busy, error, stale, answer, again, run, turnOn } = ai;
   if (!view || view.service === 'none' || (!view.on && (quiet || !view.mayChange))) return null;
   const consent = <ul className="notes">{view.consent.map((c) => <li key={c}>{c}</li>)}</ul>;
   const failed = error && <p role="alert" className="banner">{error}</p>;
@@ -80,7 +81,7 @@ export function AiPanel({ ai, quiet = false }: { ai: ReturnType<typeof useAi>; q
         )}
       </div>
       {failed}
-      {!busy && (stale || answer?.by === 'rules') && <button type="button" onClick={run}>{tr('Yeniden yorumla')}</button>}
+      {again && <button type="button" onClick={run}>{tr('Yeniden yorumla')}</button>}
       {view.mayChange && (
         <details>
           <summary><Icon name="next" />{' '}{tr('Ne gönderiliyor, nasıl kapatılır?')}</summary>

@@ -188,6 +188,8 @@ export interface NowAdvice {
   notes: string[];
   /** Hesabın dayandığı ölçüm, doz, öğün ve ayarların özeti; değiştiyse önceki rakam geçersizdir. */
   basis?: string;
+  /** Yalnız sabit güvenlik adımları geçerlidir, yapay zekaya sorulmaz. Eski sunucuda yoktur. */
+  rulesOnly?: boolean;
 }
 
 export async function fetchDoseSettings(): Promise<DoseSettings | undefined> {
@@ -252,6 +254,8 @@ export interface AiAnswer {
   summary?: string;
   points: string[];
   proposals: { id: string; from: number; to: number; reason: string }[];
+  /** Aynı durum için yeniden sormak sonuç verebilir. */
+  retry: boolean;
   basis?: string;
 }
 const AI_FAILED = () => tr('Yapay zeka ayarı değiştirilemedi. Yeniden deneyin.');

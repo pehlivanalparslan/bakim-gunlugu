@@ -129,7 +129,7 @@ class Ai {
             var answer = work.run();
             if (answer == null) {
                 LoggerFactory.getLogger(Ai.class).warn("Yapay zeka yorumu sabit denetimden geçmedi, gösterilmedi");
-                return AiAnswer.rules(tr("Yapay zekanın yanıtı güvenlik denetiminden geçmediği için gösterilmedi. Ekrandaki sonuç uygulamanın kendi hesabıdır."), basis);
+                return AiAnswer.failed(tr("Yapay zekanın yanıtı güvenlik denetiminden geçmediği için gösterilmedi. Ekrandaki sonuç uygulamanın kendi hesabıdır."), basis);
             }
             // Yanıt beklenirken kapatıldıysa gösterilmez.
             if (!on()) return off(basis);
@@ -137,7 +137,7 @@ class Ai {
             return answer;
         } catch (Assistant.Unavailable e) {
             LoggerFactory.getLogger(Ai.class).warn("Yapay zeka yanıt vermedi: {}", e.getMessage());
-            return AiAnswer.rules(tr("Yapay zekaya ulaşılamadı. Ekrandaki sonuç uygulamanın kendi hesabıdır."), basis);
+            return AiAnswer.failed(tr("Yapay zekaya ulaşılamadı. Ekrandaki sonuç uygulamanın kendi hesabıdır."), basis);
         }
     }
 
@@ -153,7 +153,7 @@ class Ai {
     }
 
     private AiAnswer answer(String summary, List<String> points, List<AiAnswer.Proposal> proposals, String basis) {
-        return new AiAnswer("ai", assistant.kind() == Assistant.Kind.test, null, summary.strip(), points, proposals, basis);
+        return new AiAnswer("ai", assistant.kind() == Assistant.Kind.test, null, summary.strip(), points, proposals, false, basis);
     }
 
     private static AiAnswer off(String basis) {

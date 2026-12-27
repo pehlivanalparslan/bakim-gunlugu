@@ -27,6 +27,8 @@ public struct AiAnswer: Decodable, Equatable, Sendable {
     public let summary: String?
     public let points: [String]
     public let proposals: [Proposal]
+    /// Aynı durum için yeniden sormak sonuç verebilir.
+    public let retry: Bool
     public let basis: String?
 
     public var written: Bool { by == "ai" }
@@ -42,6 +44,7 @@ public final class AiModel {
     private var about: String?
     private var state: String?
     private var basis: String?
+    private var never = false
     private var asked = false
     private(set) var task: Task<Void, Never>?
     private let day: DayModel
@@ -58,7 +61,7 @@ public final class AiModel {
         return about != state || (latest.basis != nil && latest.basis != basis)
     }
     public var answer: AiAnswer? { stale ? nil : latest }
-    public var mayAskAgain: Bool { view?.on == true && !busy && (stale || answer.map { !$0.written } == true) }
+    public var mayAskAgain: Bool { view?.on == true && !busy && !never && (stale || answer?.retry == true) }
 
     /// Düşük şekerde açma önerisi gösterilmez.
     public func visible(quiet: Bool = false) -> Bool {
@@ -72,9 +75,9 @@ public final class AiModel {
         askOnce()
     }
 
-    /// `state`: yorumun ait olduğu durum; henüz yoksa nil. Değişince yorum kalkar, ücretli olduğu için kendiliğinden yeniden istenmez.
-    public func update(state: String?, basis: String? = nil) {
-        (self.state, self.basis) = (state, basis)
+    /// `never`: bu durumda yapay zekaya sorulmaz. `state`: yorumun ait olduğu durum; henüz yoksa nil. Değişince yorum kalkar, ücretli olduğu için kendiliğinden yeniden istenmez.
+    public func update(state: String?, basis: String? = nil, never: Bool = false) {
+        (self.state, self.basis, self.never) = (state, basis, never)
         askOnce()
     }
 
@@ -90,7 +93,7 @@ public final class AiModel {
         let now = state, question = question
         task = Task {
             let failed = AiAnswer(by: "rules", test: false, note: tr("Yapay zekaya ulaşılamadı. Ekrandaki sonuç uygulamanın kendi hesabıdır."),
-                                  summary: nil, points: [], proposals: [], basis: nil)
+                                  summary: nil, points: [], proposals: [], retry: true, basis: nil)
             let answer = (try? await day.request(question)) ?? failed
             guard !Task.isCancelled else { return }
             about = now

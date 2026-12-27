@@ -34,12 +34,14 @@ internal class AiComment(private val model: DayViewModel, private val scope: Cor
     private var about by mutableStateOf<Any?>(null)
     private var state by mutableStateOf<Any?>(null)
     private var basis by mutableStateOf<String?>(null)
+    private var never by mutableStateOf(false)
     private var asked = false
     private var job: Job? = null
 
     /** Ölçüm veya kayıtlar yorumdan sonra değişti. */
     val stale get() = latest?.let { about != state || it.basis != null && it.basis != basis } == true
     val answer get() = latest.takeUnless { stale }
+    val again get() = view?.on == true && !busy && !never && (stale || answer?.retry == true)
 
     /** Eski sunucuda bu adres yoktur; bölüm görünmez, ekran bugünkü gibi çalışır. */
     suspend fun load() {
@@ -47,8 +49,9 @@ internal class AiComment(private val model: DayViewModel, private val scope: Cor
         askOnce()
     }
 
-    /** [state]: yorumun ait olduğu durum; henüz yoksa null. Değişince yorum kalkar, ücretli olduğu için kendiliğinden yeniden istenmez. */
-    fun update(state: Any?, basis: String?) {
+    /** [never]: bu durumda yapay zekaya sorulmaz. [state]: yorumun ait olduğu durum; henüz yoksa null. Değişince yorum kalkar, ücretli olduğu için kendiliğinden yeniden istenmez. */
+    fun update(state: Any?, basis: String?, never: Boolean = false) {
+        this.never = never
         this.state = state
         this.basis = basis
         askOnce()
@@ -68,7 +71,7 @@ internal class AiComment(private val model: DayViewModel, private val scope: Cor
             val answer = try {
                 model.request(question)
             } catch (_: DiaryException) {
-                AiAnswer("rules", note = tr("Yapay zekaya ulaşılamadı. Ekrandaki sonuç uygulamanın kendi hesabıdır."), basis = basis)
+                AiAnswer("rules", note = tr("Yapay zekaya ulaşılamadı. Ekrandaki sonuç uygulamanın kendi hesabıdır."), basis = basis, retry = true)
             }
             about = now
             latest = answer
@@ -122,7 +125,7 @@ internal fun AiPanel(ai: AiComment, quiet: Boolean = false) {
                 } else answer?.note?.let { Text(it) }
             }
             ai.error?.let { Notice { NoticeText(it) } }
-            if (view.on && !ai.busy && (ai.stale || answer != null && answer.by != "ai")) SecondButton(tr("Yeniden yorumla")) { ai.ask() }
+            if (ai.again) SecondButton(tr("Yeniden yorumla")) { ai.ask() }
             if (view.mayChange) {
                 val title = if (view.on) tr("Ne gönderiliyor, nasıl kapatılır?") else tr("Yapay zeka yorumu ekle (isteğe bağlı)")
                 SecondButton(if (open) tr("Gizle: {0}", title) else title) { open = !open }

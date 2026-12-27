@@ -158,7 +158,7 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
     ask({ carbsG, dosesComplete: complete, ketones: asksKetones ? ketones : undefined }, true);
   };
 
-  const ai = useAi(askAiNow, advice?.level, advice?.basis);
+  const ai = useAi(askAiNow, advice && `${advice.level} ${!!advice.rulesOnly}`, advice?.basis, advice?.rulesOnly);
   const glucose = advice?.glucose;
   const asksKetones = (glucose?.mgDl ?? 0) > ASK_KETONES || ketones === 'present';
   const low = advice?.level === 'LOW' || advice?.level === 'VERY_LOW';

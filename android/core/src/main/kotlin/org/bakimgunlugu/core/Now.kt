@@ -66,6 +66,8 @@ data class NowAdvice(
     val activeDoses: List<ActiveDose> = emptyList(),
     /** Hesabın dayandığı ölçüm, doz, öğün ve ayarların özeti. */
     val basis: String? = null,
+    /** Yalnız sabit güvenlik adımları geçerlidir, yapay zekaya sorulmaz. */
+    val rulesOnly: Boolean = false,
 ) {
     /** Kayıtlar ve ölçüm aynıysa doğrudur; etkisi süren insülinin zamanla azalması değişiklik sayılmaz. */
     fun sameBasis(other: NowAdvice) =

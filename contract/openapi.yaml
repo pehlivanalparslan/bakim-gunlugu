@@ -1235,7 +1235,7 @@ components:
         consent: { type: array, items: { type: string }, description: Neyin hangi şirkete gittiği; açmadan önce gösterilir }
     AiAnswer:
       type: object
-      required: [by, test, points, proposals]
+      required: [by, test, points, proposals, retry]
       properties:
         by: { type: string, enum: [ai, rules], description: rules ise yorum yoktur, nedeni note içindedir }
         test: { type: boolean, description: Yorum uydurmadır }
@@ -1252,6 +1252,7 @@ components:
               from: { type: number }
               to: { type: number }
               reason: { type: string }
+        retry: { type: boolean, description: "Aynı durum için yeniden sormak sonuç verebilir; sorulmayacak durumda false" }
         basis: { type: string, description: NowAdvice içindeki basis; farklıysa yorum eskimiştir }
     DoseEstimate:
       type: object
@@ -1321,7 +1322,7 @@ components:
         ketones: { type: string, enum: [none, present, unknown] }
     NowAdvice:
       type: object
-      required: [now, level, title, action, activeDoses, noDose, notes]
+      required: [now, level, title, action, activeDoses, noDose, notes, rulesOnly]
       properties:
         now: { type: string, format: date-time }
         glucose:
@@ -1354,6 +1355,7 @@ components:
             validUntil: { type: string, format: date-time, description: Bundan sonra gösterilmez }
         noDose: { type: array, items: { type: string }, description: Doz hesaplanmamasının nedenleri }
         notes: { type: array, items: { type: string } }
+        rulesOnly: { type: boolean, description: "Düşük, hızlı düşen, yeni toparlanmış veya bilinmeyen şeker ya da keton; yalnız sabit güvenlik adımları geçerlidir, yapay zekaya sorulmaz" }
         basis: { type: string, description: "Hesabın dayandığı son ölçüm, doz, öğün ve ayarların özeti. Aynı soruya farklı gelirse önceki rakam artık gösterilmez" }
     Report:
       type: object

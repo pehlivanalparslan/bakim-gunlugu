@@ -101,6 +101,8 @@ class AiTest {
         assertTrue(answer.get("note").asString().contains(reason), answer.toString());
         assertFalse(answer.has("summary"), answer.toString());
         assertEquals(0, answer.get("proposals").size());
+        // Yeniden sormak yalnız servis yanıt vermediğinde veya yanıt gösterilmediğinde işe yarar.
+        assertEquals(reason.equals("ulaşılamadı") || reason.equals("güvenlik denetiminden"), answer.get("retry").asBoolean(), answer.toString());
     }
 
     @Test

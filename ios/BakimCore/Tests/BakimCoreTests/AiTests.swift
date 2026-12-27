@@ -19,7 +19,7 @@ private actor Service {
     func answer(_ proposals: [AiAnswer.Proposal] = []) throws -> AiAnswer {
         asked += 1
         if fails { throw DiaryError("x") }
-        return AiAnswer(by: "ai", test: false, note: nil, summary: "Şeker durağan.", points: [], proposals: proposals, basis: proposals.isEmpty ? basis : nil)
+        return AiAnswer(by: "ai", test: false, note: nil, summary: "Şeker durağan.", points: [], proposals: proposals, retry: false, basis: proposals.isEmpty ? basis : nil)
     }
     func apply(_ changes: DoseChanges) { applied.append(changes) }
 }
@@ -107,6 +107,18 @@ private struct NoLogin: DiaryStore {
         model.ask()
         await model.task?.value
         #expect(model.answer != nil)
+    }
+
+    /// Keton kaydedilince önceki yorum kalkar; sorulmayacağı için düğme çıkmaz.
+    @Test func sorulmayacakDurumdaYenidenYorumlaYoktur() async {
+        let service = Service(on: true), model = model(service)
+        model.update(state: "IN_RANGE false", basis: "a")
+        await model.load()
+        await model.task?.value
+        model.update(state: "IN_RANGE true", basis: "a", never: true)
+        #expect(model.answer == nil && model.stale && !model.mayAskAgain)
+        model.update(state: "HIGH false", basis: "b")
+        #expect(model.mayAskAgain)
     }
 
     @Test func yapayZekaninDegeriAyriSecilir() async throws {

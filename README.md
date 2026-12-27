@@ -244,7 +244,7 @@ ayrı istekle sonradan gelir. **Kapalıysa, anahtar veya internet yoksa, 45 sani
 - **Doz rakamı yapay zekadan gelmez.** Ünite, insülin yapma talimatı veya gönderilen veride bulunmayan sayı içeren metin gösterilmez (`AiRules.java`).
   Bu denetim bilinen tehlikeli biçimleri eler; yorumun doğru olduğunu göstermez.
 - **Sorulmayan durumlar:** şeker bilinmiyor, düşük, hızlı düşüyor veya yarım saatte düşebilir; son 15 dakikada düşük veya belirti var; keton var; şeker 400'ün üstünde.
-  Buralarda yalnız sabit kurallar yazar.
+  Buralarda yalnız sabit kurallar yazar, "Yeniden yorumla" düğmesi çıkmaz ve öneride "bir şey yapmanız gerekmiyor" denmez.
 - **K/İ ve İDF önerisi** yalnız uygulamanın da değişiklik önerdiği satırda, aynı yönde ve en çok %10 olabilir; daha çok insülin yönünde uygulamanın
   önerisini aşamaz. Sınırı aşan değer kısılmaz, atılır. Kişi seçip uygulamadıkça ayar değişmez ve sunucu uygularken sınırları yeniden denetler.
 - Ekran açılınca bir kez sorulur. Ölçüm veya kayıtlar değişince yorum kalkar, yenisi düğmeyle istenir. Aynı veri için 10 dakika içinde yeniden ücret ödenmez.

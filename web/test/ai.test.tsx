@@ -11,7 +11,7 @@ const estimate: DoseEstimate = {
   rows: [{ id: 'carbs-06:00', kind: 'carbs', title: 'K/İ, 06:00–11:00', unit: 'g', current: 12, value: 8, offer: 11, text: '6 kayıttan.', records: [] }],
 };
 const view: AiView = { service: 'claude', on: true, mayChange: true, consent: ['Veriler Anthropic şirketine gider.'] };
-const comment: AiAnswer = { by: 'ai', test: false, summary: 'Şeker durağan.', points: ['30 dakika sonra bakın.'], proposals: [], basis: 'a' };
+const comment: AiAnswer = { by: 'ai', test: false, summary: 'Şeker durağan.', points: ['30 dakika sonra bakın.'], proposals: [], retry: false, basis: 'a' };
 
 /** ai verilmezse sunucu eskidir. */
 function serve(options: { ai?: AiView; answer?: () => Promise<Response> | Response; now?: () => NowAdvice }) {
@@ -86,6 +86,30 @@ test('kayıtlar değişince yorum kalkar, kendiliğinden yeniden sorulmaz', asyn
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Yeniden yorumla' })); await vi.advanceTimersByTimeAsync(100); });
   expect(screen.getByText('Şeker durağan.')).toBeTruthy();
   expect(asked(calls)).toBe(2);
+});
+
+test('sorulmayacak durumda önceki yorum kalkar, yeniden yorumlama önerilmez', async () => {
+  vi.useFakeTimers();
+  let rulesOnly = false;
+  serve({ ai: view, answer: () => Response.json(comment), now: () => ({ ...state, rulesOnly }) });
+  open(true);
+  await act(() => vi.advanceTimersByTimeAsync(100));
+  expect(screen.getByText('Şeker durağan.')).toBeTruthy();
+  // Keton kaydı basis değerini değiştirmez.
+  rulesOnly = true;
+  await act(() => vi.advanceTimersByTimeAsync(61_000));
+  expect(screen.queryByText('Şeker durağan.')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Yeniden yorumla' })).toBeNull();
+  rulesOnly = false;
+  await act(() => vi.advanceTimersByTimeAsync(61_000));
+  expect(screen.getByText('Şeker durağan.')).toBeTruthy();
+});
+
+test('sorulmadıysa yalnız nedeni yazar', async () => {
+  serve({ ai: view, answer: () => Response.json({ by: 'rules', test: false, note: 'Bu durumda sorulmaz.', points: [], proposals: [], retry: false, basis: 'a' }) });
+  open();
+  expect(await screen.findByText('Bu durumda sorulmaz.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Yeniden yorumla' })).toBeNull();
 });
 
 const openEstimate = async (proposal: AiAnswer['proposals'][number]) => {

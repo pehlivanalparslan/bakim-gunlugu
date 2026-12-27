@@ -57,6 +57,8 @@ public struct NowAdvice: Decodable, Sendable {
     public let notes: [String]
     /// Hesabın dayandığı ölçüm, doz, öğün ve ayarların özeti.
     public let basis: String?
+    /// Yalnız sabit güvenlik adımları geçerlidir, yapay zekaya sorulmaz. Eski sunucuda yoktur.
+    public let rulesOnly: Bool?
 
     /// Kayıtlar ve ölçüm aynıysa doğrudur; etkisi süren insülinin zamanla azalması değişiklik sayılmaz.
     func sameBasis(as other: NowAdvice) -> Bool {
@@ -89,7 +91,7 @@ func parseDecimal(_ text: String, decimals: Int = 2) -> Decimal? {
 @MainActor @Observable
 public final class NowModel {
     public private(set) var settings: DoseSettings?
-    public private(set) var advice: NowAdvice? { didSet { ai.update(state: advice?.level, basis: advice?.basis) } }
+    public private(set) var advice: NowAdvice? { didSet { ai.update(state: advice.map { "\($0.level) \($0.rulesOnly == true)" }, basis: advice?.basis, never: advice?.rulesOnly == true) } }
     /// Gösterilen öneri, girilen değerlerle yapılmış hesaptır.
     public private(set) var calculated = false
     public private(set) var busy = false

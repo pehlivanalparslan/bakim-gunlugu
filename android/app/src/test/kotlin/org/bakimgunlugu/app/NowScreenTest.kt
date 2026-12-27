@@ -381,6 +381,19 @@ class NowScreenTest {
         shows("Şeker durağan.")
     }
 
+    @Test fun `sorulmayacak durumda önceki yorum kalkar, yeniden yorumlama önerilmez`() {
+        ai = AiView("claude", on = true, mayChange = true)
+        var rulesOnly = false
+        answer = { state.copy(rulesOnly = rulesOnly) }
+        start(personal = true)
+        shows("Şeker durağan.")
+        rulesOnly = true
+        compose.mainClock.advanceTimeBy(62_000)
+        hides("Şeker durağan.")
+        shows("önceki yorum kaldırıldı")
+        hides("Yeniden yorumla")
+    }
+
     @Test fun `yapay zekanın değeri ayrı seçilir`() {
         ai = AiView("claude", on = true, mayChange = true)
         comment = { AiAnswer("ai", summary = "Sabah dağınık.", proposals = listOf(

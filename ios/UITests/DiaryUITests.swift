@@ -448,7 +448,8 @@ final class DiaryUITests: XCTestCase {
         screenshot("tahmin-form")
     }
 
-    /// Örnek kipte; açmadan önce neyin gittiği okunur. Örnek kayıtlarda keton olduğu için yalnız sabit kuralların geçerli olduğu yazar.
+    /// Örnek kipte; açmadan önce neyin gittiği okunur. Örnek kayıtlarda keton olduğu için önce yalnız sabit kurallar geçerlidir;
+    /// normal keton ölçümü eklenince uydurma yorum gelir. Eklenen ölçüm sonunda silinir.
     func testYapayZekaYorumuOnaylaAcilir() {
         app.buttons["Günlük"].tap()
         waitFor("Örnek veri")
@@ -463,11 +464,34 @@ final class DiaryUITests: XCTestCase {
         waitFor("Bu durumda yapay zekaya sorulmaz")
         // Uygulamanın kendi önerisi yerinde durur.
         XCTAssertTrue(element(containing: "Şeker aralıkta").exists)
+        XCTAssertTrue(element(containing: "ketonu yeniden ölçüp kaydedin").exists)
+        XCTAssertFalse(element(containing: "bir şey yapmanız gerekmiyor").exists)
+        XCTAssertFalse(app.buttons["Yeniden yorumla"].exists)
         screenshot("yapay-zeka")
-        // Diğer testler kapalı bulsun.
+        app.buttons["Kapat"].tap()
+
+        app.buttons["Bakım"].tap()
+        tap(app.buttons["Keton ekle"])
+        write("0,1", in: app.textFields["Kandaki keton (mmol/L)"])
+        app.buttons["Kaydet"].tap()
+        waitFor("Keton normal")
+        app.buttons["Günlük"].tap()
+        tap(app.buttons["Şimdi ne yapmalı?"])
+        waitFor("Uydurma yorum")
+        waitFor("Bunu yapay zeka yazdı")
+        XCTAssertTrue(element(containing: "bir şey yapmanız gerekmiyor").exists)
+        screenshot("yapay-zeka-yorum")
+
+        // Diğer testler kapalı ve örnek ketonla bulsun.
         tap(app.buttons["Ne gönderiliyor, nasıl kapatılır?"])
         tap(app.buttons["Yapay zekayı kapat"])
         XCTAssertTrue(info.waitForExistence(timeout: 30))
+        app.buttons["Kapat"].tap()
+        app.buttons["Bakım"].tap()
+        tap(app.buttons["Ölçümü düzelt veya sil"])
+        tap(app.buttons["Kaydı sil"])
+        app.buttons["Evet, sil"].firstMatch.tap()
+        waitFor("Keton yükselmeye başlamış")
     }
 
     /// Doz, kişinin girdiği değerlerden hesaplanır.
