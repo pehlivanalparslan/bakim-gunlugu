@@ -84,11 +84,11 @@ public final class AiModel {
     }
 
     private func askOnce() {
-        if view?.on == true, state != nil, !asked { ask() }
+        if view?.on == true, state != nil, !asked { ask(again: false) }
     }
 
     /// `again`: aynı kayıtlar için saklanan yorum yerine yenisi istenir.
-    public func ask(again: Bool = false) {
+    public func ask(again: Bool) {
         asking?()
         asked = true
         busy = true
