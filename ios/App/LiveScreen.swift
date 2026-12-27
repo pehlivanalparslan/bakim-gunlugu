@@ -102,6 +102,7 @@ struct LiveScreen: View {
         async let doses: Void = pump.refresh()
         await model.refresh()
         await doses
+    }
 
     private var gaps: [String] {
         let alerts = GlucoseAlerts.shared

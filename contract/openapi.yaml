@@ -588,6 +588,7 @@ paths:
                   me: { $ref: "#/components/schemas/Me" }
                   communityUrl: { type: string, description: Ayrı topluluk sayfasının adresi; topluluk kapalıysa yoktur }
                   screen: { type: boolean, description: "Bu cihaz eşlenmiş bir gece veya televizyon ekranıysa true, değilse yoktur" }
+                  manyDiaries: { type: boolean, description: "true ise hesaplar kişiseldir (/people, /account) ve kayıt istekleri günlüğü Diary-Id başlığıyla söyler; me ve consent.givenAt yalnız başlık verildiyse döner. Tek günlüklü sunucuda yoktur" }
                   consent:
                     type: object
                     description: Günlük sahibinin açık rızası isteniyorsa vardır; givenAt yoksa bütün kayıt istekleri 403 alır
@@ -605,6 +606,85 @@ paths:
       summary: Oturumu kapatır
       responses:
         "204": { description: Oturum yok }
+  /api/v1/people:
+    post:
+      summary: Davet koduyla hesap açar ve giriş yapar; oturum istemez. /people ve /account yalnız birden çok günlüklü sunucuda (diary.many) vardır
+      description: >-
+        Kod yeni aile davetiyse hesap kendi günlüğünü kurabilir ve kod tükenir. Bir günlüğün davetiyse hesap açıldıktan sonra
+        /account/join ile kullanılır. Kurtarma kodu yalnız bu yanıtta görünür.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [code, login, name, password], properties: { code: { type: string }, login: { type: string, description: "Bütün sunucuda tek; 3-60 harf, rakam, nokta, tire veya @" }, name: { type: string, maxLength: 40 }, password: { type: string, minLength: 12 }, notice: { type: string, description: "Okunan aydınlatma metninin sürümü (session.consent.version); metin isteniyorsa zorunlu" } } } } } }
+      responses:
+        "200": { description: Hesap açıldı ve giriş yapıldı, content: { application/json: { schema: { $ref: "#/components/schemas/RecoveryCode" } } } }
+        "400": { description: Ad veya şifre uygun değil }
+        "403": { description: "Kod yanlış, kullanılmış veya süresi dolmuş" }
+        "409": { description: Kullanıcı adı alınmış veya aydınlatma metni okunmamış }
+  /api/v1/people/invite:
+    post:
+      summary: Kodun ne için olduğu; hesap açmadan önce gösterilir, oturum istemez. Kod adreste değil gövdede gönderilir
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [code], properties: { code: { type: string } } } } } }
+      responses:
+        "200":
+          description: Davet geçerli
+          content: { application/json: { schema: { type: object, required: [newFamily, validUntil], properties: { newFamily: { type: boolean, description: Kod yeni bir ailenin hesabı içinse true }, person: { type: string, description: Günlüğün kime ait olduğu }, name: { type: string, description: Davet edilen kişinin günlükteki adı }, validUntil: { type: string, format: date-time } } } } }
+        "403": { description: "Kod yanlış, kullanılmış veya süresi dolmuş" }
+  /api/v1/people/recovery:
+    post:
+      summary: Şifresini unutan kişi kurtarma koduyla yenisini belirler; eski oturumları kapanır ve yeni bir kurtarma kodu alır
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [login, recoveryCode, password], properties: { login: { type: string }, recoveryCode: { type: string }, password: { type: string, minLength: 12 } } } } } }
+      responses:
+        "200": { description: Şifre değişti ve giriş yapıldı, content: { application/json: { schema: { $ref: "#/components/schemas/RecoveryCode" } } } }
+        "403": { description: Kullanıcı adı veya kod yanlış }
+        "429": { description: Çok fazla yanlış deneme }
+  /api/v1/account/password:
+    put:
+      summary: Şifreyi değiştirir; öteki oturumlar kapanır, yeni bir kurtarma kodu verilir
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [oldPassword, password], properties: { oldPassword: { type: string }, password: { type: string, minLength: 12 } } } } } }
+      responses:
+        "200": { description: Değişti, content: { application/json: { schema: { $ref: "#/components/schemas/RecoveryCode" } } } }
+        "403": { description: Eski şifre yanlış }
+  /api/v1/account/diaries:
+    post:
+      summary: Kişinin kendisi veya bakım verdiği kişi için boş bir günlük kurar
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string, maxLength: 40, description: Günlüğün kime ait olduğu } } } } } }
+      responses:
+        "200": { description: Kuruldu, content: { application/json: { schema: { $ref: "#/components/schemas/DiaryChoice" } } } }
+        "403": { description: Hesap yalnız bir günlüğe katılmak için açılmış }
+        "409": { description: En çok 10 günlük kurulabilir }
+  /api/v1/account/diaries/{id}:
+    put:
+      summary: Günlüğün kime ait olduğunu düzeltir (yalnız günlük sahibi)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string, maxLength: 40 } } } } } }
+      responses:
+        "204": { description: Kaydedildi }
+        "404": { description: Bu kişinin böyle bir günlüğü yok }
+  /api/v1/account/join:
+    post:
+      summary: Girişi olan kişi davet kodunu kullanıp günlüğe katılır
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [code], properties: { code: { type: string } } } } } }
+      responses:
+        "200": { description: Katıldı, content: { application/json: { schema: { $ref: "#/components/schemas/DiaryChoice" } } } }
+        "403": { description: "Kod yanlış, kullanılmış veya süresi dolmuş" }
+        "409": { description: Bu günlüğe zaten katılmış }
+  /api/v1/account/family-invites:
+    get:
+      summary: Kullanılmamış yeni aile davetleri; kodun kendisi gösterilmez (yalnız sunucuyu yöneten kişi)
+      responses:
+        "200":
+          description: Davetler
+          content: { application/json: { schema: { type: array, items: { type: object, required: [id, note, validUntil], properties: { id: { type: string }, note: { type: string }, validUntil: { type: string, format: date-time } } } } } }
+    post:
+      summary: Yeni bir ailenin hesap açması için 7 gün geçerli, tek kullanımlık kod. Davet eden kişi o ailenin günlüğünü göremez
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { note: { type: string, maxLength: 40, description: Listede kimin için olduğunu hatırlatır } } } } } }
+      responses:
+        "200": { description: Kod yalnız bu yanıtta görünür, content: { application/json: { schema: { type: object, required: [code, validUntil], properties: { code: { type: string }, validUntil: { type: string, format: date-time } } } } } }
+        "403": { description: Yalnız sunucuyu yöneten kişi }
+  /api/v1/account/family-invites/{id}:
+    delete:
+      summary: Yeni aile davetini iptal eder
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: Davet yok }
   /api/v1/push-tick:
     post:
       summary: Kilit ekranı güncellemesini dışarıdaki zamanlayıcı uyandırır; oturum istemez, yalnız push.tick-code verildiyse vardır
@@ -780,6 +860,12 @@ paths:
         "404": { description: Görev yok veya kişiyle paylaşılmıyor }
         "409": { description: "Bu sırada başkası işlem yapmış, görev başkasında veya yakında başka bir doz kaydı var; nedeni detail alanındadır. Hiçbir şey yazılmaz" }
   /api/v1/account:
+    get:
+      summary: Giriş yapan kişi ve katıldığı günlükler (yalnız birden çok günlüklü sunucuda)
+      responses:
+        "200":
+          description: Hesap
+          content: { application/json: { schema: { type: object, required: [login, name, mayCreate, operator, diaries], properties: { login: { type: string }, name: { type: string }, mayCreate: { type: boolean, description: Kendi günlüğünü kurabilir }, operator: { type: boolean, description: Yeni aile davet edebilir }, diaries: { type: array, items: { $ref: "#/components/schemas/DiaryChoice" } } } } } }
     post:
       summary: İlk şifreyi belirler ve oturum açar (yalnız kişisel kip)
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [setupCode, password], properties: { setupCode: { type: string, description: Sunucu günlüğündeki kod }, password: { type: string, minLength: 12, maxLength: 200 } } } } } }
@@ -798,6 +884,8 @@ components:
       description: Tarihlerde önce günün mü ayın mı yazdığı; yalnız dosyadan anlaşılamıyorsa kullanılır
       schema: { type: string, enum: [dayFirst, monthFirst] }
   schemas:
+    RecoveryCode: { type: object, required: [recoveryCode], properties: { recoveryCode: { type: string, description: Yalnız bir kez gösterilir; kişi saklar } } }
+    DiaryChoice: { type: object, required: [id, person, role, owner], properties: { id: { type: string, description: Diary-Id başlığında gönderilir }, person: { type: string, description: Günlüğün kime ait olduğu }, role: { type: string }, owner: { type: boolean } } }
     ImportResult:
       type: object
       required: [lines, added, low, high, skipped]
