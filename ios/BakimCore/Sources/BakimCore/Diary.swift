@@ -12,7 +12,7 @@ import Security
 #endif
 
 /// Günlük sunucusu. Hatalar DiaryError'a çevrilir.
-public protocol Diary: HealthDiary {
+public protocol Diary: HealthDiary, PeopleDiary {
     /// `name` yoksa günlük sahibi girer.
     func signIn(name: String?, password: String) async throws
     /// Davet edilen kişi şifresini kendisi belirler. Kişinin girişte kullanacağı adını döndürür.
@@ -99,13 +99,20 @@ public struct DiaryError: Error, Equatable {
 }
 
 /// Kişisel günlüğün bağlantısı. Yalnız telefonun anahtar zincirinde saklanır; `password` yalnız kullanıcı isterse.
-/// `code` evdeki sunucuyu tanıtır; buluttaki sunucuda boştur.
+/// `code` evdeki sunucuyu tanıtır; buluttaki sunucuda boştur. `many` doğruysa sunucuda birden çok günlük vardır: `name` kullanıcı
+/// adıdır, açık olan günlük `diary`, o günlüğün kime ait olduğu `person`.
 public struct DiaryLogin: Codable, Equatable, Sendable {
     public let address: String
     public let code: String
     public var password: String?
     /// Yoksa günlük sahibidir; ayrı hesaplardan önce saklanan bağlantıda da yoktur.
     public var name: String?
+    /// Eski sürümde saklanan bağlantıda bu üçü yoktur.
+    public var many: Bool?
+    public var diary, person: String?
+
+    /// Birinin ekranı, formu veya hatırlatması diğerine taşınmasın diye karşılaştırılır.
+    public var who: String { "\(address) \(name ?? "")" + (many == true ? "\n\(diary ?? "")" : "") }
 
     /// Adres veya kod geçerli değilse DiaryError fırlatır. Bağlantı her zaman HTTPS'tir.
     public init(address: String, code: String, password: String?) throws {
@@ -127,24 +134,33 @@ public struct DiaryLogin: Codable, Equatable, Sendable {
         self.password = password
     }
 
-    public func makeDiary() -> any Diary { DiaryClient(baseURL: URL(string: "https://\(address)")!, code: code.isEmpty ? nil : code) }
+    public func makeDiary() -> any Diary { DiaryClient(baseURL: URL(string: "https://\(address)")!, code: code.isEmpty ? nil : code, diary: diary) }
 }
 
 /// `code` varsa bağlantı yalnız sertifikası bu koda uyan sunucuyla kurulur; şifre ve kayıtlar başkasına gitmez.
 /// Kod yoksa sertifikayı telefonun güvendiği bir kuruluş vermiş ve adres için yazılmış olmalıdır; örnek kipte HTTP kullanılır.
 public final class DiaryClient: Diary {
-    private struct Session: Decodable { let personal, accountExists: Bool; let signedIn: Bool?; let me: Me? }
+    private struct Session: Decodable { let personal, accountExists: Bool; let signedIn: Bool?; let me: Me?; let manyDiaries: Bool?; let consent: ConsentInfo? }
     private struct Credentials: Encodable { let password: String; let name: String? }
     private struct Problem: Decodable { let detail: String? }
 
     private let baseURL: URL
     private let code: String?
     private let session: URLSession
-    private let cookies = CookieJar()
+    private let diary: String?
+    private let cookies: CookieJar
+    private let last = LastConsent()
 
-    public init(baseURL: URL, code: String? = nil) {
+    /// `diary`: birden çok günlüklü sunucuda isteklerin gideceği günlük.
+    public convenience init(baseURL: URL, code: String? = nil, diary: String? = nil) {
+        self.init(baseURL, code, diary, CookieJar())
+    }
+
+    private init(_ baseURL: URL, _ code: String?, _ diary: String?, _ cookies: CookieJar) {
         self.baseURL = baseURL
         self.code = code
+        self.diary = diary
+        self.cookies = cookies
         // Oturum çerezi ve kayıtlar yalnız bellektedir. Çerezleri CookieJar taşır.
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil
@@ -158,13 +174,56 @@ public final class DiaryClient: Diary {
     deinit { session.finishTasksAndInvalidate() }
 
     /// İstek belirteci de bu ilk yanıtla gelir.
-    private func checkServer() async throws {
-        let state: Session = try await get(["session"])
+    @discardableResult
+    private func checkServer() async throws -> Session {
+        let state = try await state()
         guard state.personal else { throw DiaryError(tr("Bu sunucu kişisel günlük değil, örnek veri gösteriyor.")) }
+        if state.manyDiaries == true, !state.accountExists {
+            throw DiaryError(tr("Bu sunucuda henüz hesap yok. İlk hesabı sunucunun web sayfasından kurulum koduyla açın."))
+        }
         guard state.accountExists else {
             throw DiaryError(tr("Günlüğün şifresi henüz belirlenmemiş. Önce bilgisayardaki web ekranından şifre belirleyin."))
         }
+        return state
     }
+
+    private func state() async throws -> Session {
+        let state: Session = try await get(["session"])
+        last.value = state.consent
+        return state
+    }
+
+    // MARK: Hesap ve günlükler
+
+    public func server() async throws -> ServerInfo {
+        let state = try await checkServer()
+        return ServerInfo(many: state.manyDiaries == true, consent: state.consent)
+    }
+    public func open(_ diary: String?) -> any Diary { DiaryClient(baseURL, code, diary, cookies) }
+    public func account() async throws -> Account { try await get(["account"]) }
+    public func lookAtInvite(_ code: String) async throws -> InviteInfo {
+        try decode(await ask("POST", ["people", "invite"], body: JSONEncoder().encode(["code": code]), failed: Self.offline))
+    }
+    public func signUp(_ person: NewPerson) async throws -> String {
+        struct Reply: Decodable { let recoveryCode: String }
+        let reply: Reply = try decode(await ask("POST", ["people"], body: JSONEncoder().encode(person),
+                                                failed: tr("Yanıt alınamadı. Hesap açılmış olabilir; kullanıcı adınız ve şifrenizle giriş yapmayı deneyin.")))
+        return reply.recoveryCode
+    }
+    public func joinDiary(_ code: String) async throws -> DiaryChoice {
+        try decode(await ask("POST", ["account", "join"], body: JSONEncoder().encode(["code": code]), failed: Self.offline))
+    }
+    public func createDiary(_ person: String) async throws -> DiaryChoice {
+        try decode(await ask("POST", ["account", "diaries"], body: JSONEncoder().encode(["name": person]),
+                             failed: tr("Kurulduğu doğrulanamadı. Yeniden denemeden önce günlük listesine bakın.")))
+    }
+    public var consent: ConsentInfo? { last.value }
+    public func giveConsent(_ version: String) async throws {
+        struct Given: Encodable { let version: String; let health = true, abroad = true, entitled = true }
+        _ = try await ask("PUT", ["consent"], body: JSONEncoder().encode(Given(version: version)), failed: Self.offline)
+    }
+
+    // MARK: Oturum
 
     public func signIn(name: String?, password: String) async throws {
         try await checkServer()
@@ -187,7 +246,7 @@ public final class DiaryClient: Diary {
     }
 
     public func me() async throws -> Me? {
-        let state: Session = try await get(["session"])
+        let state = try await state()
         if state.personal, state.signedIn == false { throw DiaryError(tr("Oturum kapandı. Yeniden giriş yapın."), .signedOut) }
         return state.me
     }
@@ -491,6 +550,8 @@ public final class DiaryClient: Diary {
         var request = URLRequest(url: url, timeoutInterval: timeout)
         request.httpMethod = method
         if let language = Language.header { request.setValue(language, forHTTPHeaderField: "App-Language") }
+        // Günlüğü oturum değil istek söyler; kayıt öteki çocuğun günlüğüne gitmesin.
+        if let diary { request.setValue(diary, forHTTPHeaderField: "Diary-Id") }
         // Aynı anda gelen başka yanıt belirteci değiştirebilir. Çerez ve başlık aynı okumadan yazılır; URLSession eklerse uyuşmayabilir.
         let sent = cookies.values
         request.httpShouldHandleCookies = false
@@ -514,7 +575,17 @@ public final class DiaryClient: Diary {
     }
 }
 
-/// Tek sunucunun çerezleri; yalnız bellektedir. İstekler aynı anda gidebildiği için kilitlidir.
+private final class LastConsent: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: ConsentInfo?
+
+    var value: ConsentInfo? {
+        get { lock.withLock { stored } }
+        set { lock.withLock { stored = newValue } }
+    }
+}
+
+/// Tek sunucunun çerezleri; aynı hesabın bütün günlükleri paylaşır, yalnız bellektedir. İstekler aynı anda gidebildiği için kilitlidir.
 private final class CookieJar: @unchecked Sendable {
     private let lock = NSLock()
     private var stored: [String: String] = [:]

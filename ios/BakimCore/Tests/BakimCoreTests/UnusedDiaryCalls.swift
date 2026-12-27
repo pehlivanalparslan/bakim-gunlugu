@@ -64,4 +64,14 @@ extension Diary {
     func withdrawMember(id: String) async throws { throw unexpected }
     func nameOwner(_ name: String) async throws { throw unexpected }
     func accessHistory() async throws -> AccessHistory { throw unexpected }
+    /// Tek günlüklü sunucu gibi.
+    func server() async throws -> ServerInfo { ServerInfo(many: false, consent: nil) }
+    func open(_ diary: String?) -> any Diary { self }
+    func account() async throws -> Account { throw unexpected }
+    func lookAtInvite(_ code: String) async throws -> InviteInfo { throw unexpected }
+    func signUp(_ person: NewPerson) async throws -> String { throw unexpected }
+    func joinDiary(_ code: String) async throws -> DiaryChoice { throw unexpected }
+    func createDiary(_ person: String) async throws -> DiaryChoice { throw unexpected }
+    var consent: ConsentInfo? { nil }
+    func giveConsent(_ version: String) async throws { throw unexpected }
 }

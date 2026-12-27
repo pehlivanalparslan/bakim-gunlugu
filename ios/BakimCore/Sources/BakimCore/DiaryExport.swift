@@ -29,12 +29,22 @@ public struct GlucoseUpload: Encodable, Equatable, Sendable {
 public struct ExportState: Codable, Equatable, Sendable {
     /// Kişinin seçimi. Seçmediyse günlüğün sahibinde açık, davetli kişide kapalıdır.
     public var choice: Bool?
+    /// Birden çok günlüklü sunucuda ölçümlerin yazılacağı tek günlük (`DiaryLogin.who`); başka günlük açıkken hiçbir şey yazılmaz.
+    public private(set) var diary: String?
     /// Nightscout'taki eski ölçümler gönderildi.
     public var historySent = false
     /// İnsülin kayıtlarının günlüğe aktarıldığı son an.
     public var insulinSentTo: Date?
 
     public init(choice: Bool? = nil) { self.choice = choice }
+
+    /// Kişi anahtarı `diary` açıkken çevirdi. Başka günlük için açık olan seçim buradan kapatılmaz.
+    mutating func choose(_ on: Bool, for diary: String) {
+        guard on || self.diary == nil || self.diary == diary else { return }
+        // Yeni günlük eski kayıtları almadı.
+        if self.diary != diary { (historySent, insulinSentTo) = (false, nil) }
+        (choice, self.diary) = (on, diary)
+    }
 
     private enum OldKeys: String, CodingKey { case on }
 
@@ -43,6 +53,7 @@ public struct ExportState: Codable, Equatable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         let old = try decoder.container(keyedBy: OldKeys.self)
         choice = try values.decodeIfPresent(Bool.self, forKey: .choice) ?? (old.decodeIfPresent(Bool.self, forKey: .on) == true ? true : nil)
+        diary = try values.decodeIfPresent(String.self, forKey: .diary)
         historySent = try values.decodeIfPresent(Bool.self, forKey: .historySent) ?? false
         insulinSentTo = try values.decodeIfPresent(Date.self, forKey: .insulinSentTo)
     }
@@ -65,6 +76,7 @@ public final class DiaryExport {
     private var insulinError: String?
     private var sentAt: Date?
     private var source: (any GlucoseSource)?
+    private var sentFor: String?
     private var sent: Set<GlucoseReading> = []
 
     public init(diary: DayModel) { self.diary = diary }
@@ -73,11 +85,25 @@ public final class DiaryExport {
     public var possible: Bool { diary.personal && diary.may("glucose", "write") }
 
     /// Davetli kişi kendi sensörünü bağlamış olabilir; onun ölçümleri sahibin günlüğüne kendiliğinden karışmaz.
-    public func isOn(_ state: ExportState) -> Bool { possible && (state.choice ?? diary.owner) }
+    /// Birden çok günlük varsa bir çocuğun ölçümü ötekinin günlüğüne yazılmasın diye yalnız seçilmiş günlüğe kaydedilir;
+    /// kişinin tek günlüğü varsa ve kendisininse seçim sorulmaz.
+    public func isOn(_ state: ExportState) -> Bool {
+        guard possible else { return false }
+        if diary.person == nil { return state.choice ?? diary.owner }
+        if let whom = state.diary { return state.choice == true && whom == diary.who }
+        return state.choice != false && diary.owner && diary.account?.diaries.count == 1
+    }
+
+    public func choose(_ on: Bool, _ state: inout ExportState) {
+        if diary.person != nil, let who = diary.who { state.choose(on, for: who) } else { state.choice = on }
+    }
 
     public func status(_ state: ExportState) -> String {
         if diary.personal, !possible { return tr("Günlüğe ölçüm ekleme izniniz yok.") }
         if !possible { return tr("Raporlar için gerekir. Önce Günlük sekmesinden kişisel günlüğe bağlanın.") }
+        if !isOn(state), let person = diary.person {
+            return tr("Kapalı. Yalnız sensör {0} üzerindeyse açın; açınca ölçümler bu günlüğe, yalnız bu günlük açıkken yazılır.", person)
+        }
         if !isOn(state) { return tr("Raporlar bu kayıtlardan çıkar. Yalnız ölçümler günlüğün sahibine aitse açın.") }
         if let problem { return problem }
         guard let sentAt else { return tr("Açık. Yeni ölçüm gelince kaydedilir.") }
@@ -105,8 +131,10 @@ public final class DiaryExport {
 
     public func sendGlucose(_ latest: [GlucoseReading], from current: any GlucoseSource, _ login: SourceLogin,
                             _ state: ExportState, update: Update) async {
-        if current !== source {
+        let whom = diary.who
+        if current !== source || whom != sentFor {
             source = current
+            sentFor = whom
             sent = []
             sentAt = nil
         }
@@ -116,6 +144,8 @@ public final class DiaryExport {
             problem = Self.needsSignIn
             return
         }
+        // Sonradan ikinci bir günlüğe katılırsa ölçümler yine bu günlüğe gider.
+        if diary.person != nil, state.diary == nil { update { choose(true, &$0) } }
         do {
             // Nightscout eski kayıtları da tutar; ilk açılışta üç aylık rapor hemen dolsun.
             let history = login.vendor == .nightscout && !state.historySent
@@ -126,7 +156,7 @@ public final class DiaryExport {
             for start in stride(from: 0, to: new.count, by: GlucoseUpload.limit) {
                 try Task.checkCancellation()
                 let part = GlucoseUpload(source: name, new[start..<min(start + GlucoseUpload.limit, new.count)])
-                try await diary.request { try await $0.saveGlucose(part) }
+                try await diary.request(for: whom) { try await $0.saveGlucose(part) }
             }
             try Task.checkCancellation()
             sent = Set(all)
@@ -147,13 +177,13 @@ public final class DiaryExport {
         insulinError = nil
         // Oturum kapalıysa ölçümlerin durumu zaten giriş ister.
         guard isOn(state), diary.may("insulin"), !diary.signedOut else { return }
-        let name = login.vendor.title
+        let name = login.vendor.title, whom = diary.who
         guard let events = latest.forDiary(name) else {
             insulinError = tr("İnsülin kaydedilemiyor: {0} bazı kayıtları eksik gönderdi.", name)
             return
         }
         do {
-            try await diary.request { try await $0.savePumpEvents(events) }
+            try await diary.request(for: whom) { try await $0.savePumpEvents(events) }
             let oldest = latest.to.addingTimeInterval(-Double(Self.historyDays) * Self.day)
             var from = max(state.insulinSentTo ?? oldest, oldest)
             while from < latest.from {
@@ -162,7 +192,7 @@ public final class DiaryExport {
                 // Eksik okunan eski gün atlanır; bir bozuk kayıt sonraki günleri engellemesin.
                 if let events = try await current.insulin(from: from, to: to).forDiary(name) {
                     try Task.checkCancellation()
-                    try await diary.request { try await $0.savePumpEvents(events) }
+                    try await diary.request(for: whom) { try await $0.savePumpEvents(events) }
                 }
                 try Task.checkCancellation()
                 update { $0.insulinSentTo = to }
