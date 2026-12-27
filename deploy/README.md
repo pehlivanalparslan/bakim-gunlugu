@@ -28,7 +28,7 @@ arıza noktası olurdu. Kayıtlar şifreli olduğu için Elasticsearch onları a
 satırları ise bulutun kendi aracına gider. Elastic istenirse uygulama değişmeden yalnız toplayıcının ayarına eklenir. Redis, oturum veya istek
 sayısı veritabanını zorlarsa Spring Session'ın Redis bağlantısıyla eklenir.
 
-**Değiştirilebilir parçalar:** anahtarın yeri (`KeySource`), fotoğraf servisi (`MealPhoto`), veritabanı (JDBC adresi), izleme (OTLP adresi).
+**Değiştirilebilir parçalar:** anahtarın yeri (`KeySource`), fotoğraf servisi (`MealPhoto`), yapay zeka yorumu (`Assistant`), veritabanı (JDBC adresi), izleme (OTLP adresi).
 
 ## Ayarlar
 
@@ -41,6 +41,7 @@ sayısı veritabanını zorlarsa Spring Session'ın Redis bağlantısıyla eklen
 | `TRACE_SAMPLING` | İzlenen isteklerin oranı, 0 ile 1 arası; varsayılan 1 |
 | `PUSH_WORKER` | `true` yalnız canlı şeker görevinde; aynı anda tek kopya |
 | `PUSH_APPLE_KEY_FILE`, `PUSH_APPLE_KEY_ID`, `PUSH_APPLE_TEAM_ID` | Apple anahtarı; API ve görev ikisi de ister |
+| `AI_SERVICE`, `ANTHROPIC_API_KEY` | `claude` ve Anthropic anahtarı ise isteğe bağlı yapay zeka yorumu; ücretlidir |
 
 Gizli değerleri depoya koymayın; bulutun gizli bilgi kasasında tutun. Sunucu yalnız yük dengeleyicinin arkasında olmalıdır: HTTPS bilgisini ondan
 alır, HTTPS'siz gelen isteği reddeder.

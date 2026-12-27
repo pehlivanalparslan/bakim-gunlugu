@@ -2,6 +2,7 @@ package org.bakimgunlugu;
 
 import static org.bakimgunlugu.Texts.tr;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -24,10 +25,11 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * Şu anki duruma göre öneri. Doz rakamı yalnız kişinin kendi girdiği değerlerden, adımları gösterilerek hesaplanır.
  * Güvenle hesaplanamıyorsa rakam yerine nedeni yazılır. Hiçbir cihaza komut gönderilmez.
+ * rulesOnly: düşük, hızlı düşen, yeni toparlanmış veya bilinmeyen şekerde ve ketonda yalnız buradaki adımlar geçerlidir, yapay zekaya sorulmaz.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 record NowAdvice(String now, Current glucose, String level, String title, String action, Double activeUnits, List<ActiveDose> activeDoses,
-        Dose dose, List<String> noDose, List<String> notes, String basis) {
+        Dose dose, List<String> noDose, List<String> notes, String basis, @JsonIgnore boolean rulesOnly) {
 
     /** changePerMinute: son 20 dakikanın eğimi, son 10 dakikada daha hızlı düşüyorsa onun eğimi, mg/dL/dakika; hesaplanamıyorsa yoktur. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -155,10 +157,12 @@ record NowAdvice(String now, Current glucose, String level, String title, String
                     : tr("Yemek yemeyecekseniz şu anda bir şey yapmanız gerekmiyor.");
         }
 
-        if (fresh && last.mgDl() >= LOW && lowSince(now.minus(AFTER_LOW), now, readings, events)) {
+        var recentLow = fresh && last.mgDl() >= LOW && lowSince(now.minus(AFTER_LOW), now, readings, events);
+        if (recentLow) {
             reasons.add(tr("Son 15 dakikada şeker 70'in altındaydı. Toparlandığından emin olmak için 15 dakika sonra yeniden ölçün."));
         }
-        if (hypos.stream().anyMatch(at -> !at.isBefore(now.minus(AFTER_LOW)) && !at.isAfter(now))) {
+        var symptoms = hypos.stream().anyMatch(at -> !at.isBefore(now.minus(AFTER_LOW)) && !at.isAfter(now));
+        if (symptoms) {
             reasons.add(tr("Son 15 dakikada düşük şeker belirtisi yazılmış. Sensör gecikebilir; parmak ucundan ölçün ve 15 dakika sonra yeniden bakın."));
         }
         // Eski yüksek ölçüm "keton yok" sayılmaz; engel ancak yeni ölçüm kaydedilince kalkar.
@@ -190,8 +194,10 @@ record NowAdvice(String now, Current glucose, String level, String title, String
             if (trend == null) notes.add(tr("Şekerin yönü bilinmiyor; düşüyorsa bu doz fazla gelebilir."));
             notes.add(tr("Son saatlerde egzersiz yaptıysanız, birazdan yapacaksanız veya alkol aldıysanız daha az insülin gerekebilir."));
         }
+        var rulesOnly = List.of("UNKNOWN", "VERY_LOW", "LOW", "FALLING").contains(level) || recentLow || symptoms || ketoneRaised || "present".equals(question.ketones())
+                || last.mgDl() > SENSOR_HIGHEST || trend != null && trend <= FALLING_FAST;
         return new NowAdvice(CareRules.iso(now), last == null ? null : new Current(last.mgDl(), CareRules.iso(last.at()), last.source(), trend == null ? null : Report.round(trend)),
-                level, title, advice, known ? hundredth(activeUnits) : null, active, dose, dose == null ? reasons : List.of(), notes, basis(now, last, events, settings, action));
+                level, title, advice, known ? hundredth(activeUnits) : null, active, dose, dose == null ? reasons : List.of(), notes, basis(now, last, events, settings, action), rulesOnly);
     }
 
     /**

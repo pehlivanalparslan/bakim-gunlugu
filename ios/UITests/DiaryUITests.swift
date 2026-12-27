@@ -448,6 +448,28 @@ final class DiaryUITests: XCTestCase {
         screenshot("tahmin-form")
     }
 
+    /// Örnek kipte; açmadan önce neyin gittiği okunur. Örnek kayıtlarda keton olduğu için yalnız sabit kuralların geçerli olduğu yazar.
+    func testYapayZekaYorumuOnaylaAcilir() {
+        app.buttons["Günlük"].tap()
+        waitFor("Örnek veri")
+        tap(app.buttons["Şimdi ne yapmalı?"])
+        waitFor("Şeker aralıkta")
+        let info = app.buttons["Yapay zeka yorumu ekle (isteğe bağlı)"]
+        XCTAssertTrue(info.waitForExistence(timeout: 30))
+        tap(info)
+        waitFor("Anthropic şirketinin Claude")
+        screenshot("yapay-zeka-bilgi")
+        tap(app.buttons["Kabul ediyorum, aç"])
+        waitFor("Bu durumda yapay zekaya sorulmaz")
+        // Uygulamanın kendi önerisi yerinde durur.
+        XCTAssertTrue(element(containing: "Şeker aralıkta").exists)
+        screenshot("yapay-zeka")
+        // Diğer testler kapalı bulsun.
+        tap(app.buttons["Ne gönderiliyor, nasıl kapatılır?"])
+        tap(app.buttons["Yapay zekayı kapat"])
+        XCTAssertTrue(info.waitForExistence(timeout: 30))
+    }
+
     /// Doz, kişinin girdiği değerlerden hesaplanır.
     func testKisininAyarlariylaDozHesabi() throws {
         try connect()

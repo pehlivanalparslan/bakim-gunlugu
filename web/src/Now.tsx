@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import { askNow, fetchDoseSettings, saveDoseSettings, type DoseEstimate, type DoseSettings, type NowAdvice, type NowQuestion } from './api';
+import { AiPanel, useAi } from './Ai';
+import { askAiNow, askNow, fetchDoseSettings, saveDoseSettings, type DoseEstimate, type DoseSettings, type NowAdvice, type NowQuestion } from './api';
 import { Estimate } from './Estimate';
 import { Icon } from './Icon';
 import { useMay } from './me';
@@ -157,6 +158,7 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
     ask({ carbsG, dosesComplete: complete, ketones: asksKetones ? ketones : undefined }, true);
   };
 
+  const ai = useAi(askAiNow, advice?.level, advice?.basis);
   const glucose = advice?.glucose;
   const asksKetones = (glucose?.mgDl ?? 0) > ASK_KETONES || ketones === 'present';
   const low = advice?.level === 'LOW' || advice?.level === 'VERY_LOW';
@@ -187,6 +189,7 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
               <p className="meta">{tr('Etkisi süren insülin: {0}', advice.activeUnits === undefined ? tr('bilinmiyor, belirsiz kayıt var') : tr('{0} (günlükteki kayıtlara göre)', formatUnits(advice.activeUnits)))}</p>
             </section>
           )}
+          {advice && <AiPanel ai={ai} quiet={low} />}
           {gone && <p role="alert" className="banner">{gone}</p>}
           {error && <p role="alert" className="banner">{error} {!advice && <button onClick={load}>{tr('Yeniden dene')}</button>}</p>}
           {advice && !low && settings === null && (

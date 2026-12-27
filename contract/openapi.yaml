@@ -394,6 +394,29 @@ paths:
       description: Hiçbir ayarı değiştirmez. Güvenle hesaplanamayan satırda value yoktur, nedeni text içindedir. Klinik olarak doğrulanmamıştır.
       responses:
         "200": { description: Tahmin, content: { application/json: { schema: { $ref: "#/components/schemas/DoseEstimate" } } } }
+  /api/v1/ai:
+    get:
+      summary: İsteğe bağlı yapay zeka desteğinin durumu ve açmadan önce gösterilen bilgi
+      responses:
+        "200": { description: Durum, content: { application/json: { schema: { $ref: "#/components/schemas/AiView" } } } }
+    put:
+      summary: Yapay zeka desteğini açar veya kapatır; yalnız günlük sahibi
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [on], properties: { on: { type: boolean } } } } } }
+      responses:
+        "200": { description: Yeni durum, content: { application/json: { schema: { $ref: "#/components/schemas/AiView" } } } }
+        "400": { description: Seçim yok }
+  /api/v1/now/ai:
+    post:
+      summary: Şu anki durumun yapay zeka yorumu
+      description: "/now yanıtını bekletmesin diye ayrıdır; 45 saniye sürebilir. Kapalıysa, sorulmaması gereken durumdaysa veya servise ulaşılamazsa by rules gelir ve hiçbir şey eksilmez."
+      responses:
+        "200": { description: Yorum veya neden olmadığı, content: { application/json: { schema: { $ref: "#/components/schemas/AiAnswer" } } } }
+  /api/v1/dose-estimate/ai:
+    post:
+      summary: K/İ ve İDF tahmininin yapay zeka yorumu ve önerileri
+      description: Hiçbir ayarı değiştirmez. Öneri, kişi seçip /dose-estimate/applied ile göndermedikçe uygulanmaz.
+      responses:
+        "200": { description: Yorum veya neden olmadığı, content: { application/json: { schema: { $ref: "#/components/schemas/AiAnswer" } } } }
   /api/v1/dose-estimate/applied:
     put:
       summary: Kişinin seçtiği değerleri doz ayarlarına yazar; önceki oranlar saklanır
@@ -414,7 +437,8 @@ paths:
                     properties:
                       id: { type: string, description: Satırın id değeri }
                       from: { type: number, description: Ekranda görülen current }
-                      to: { type: number, description: Ekranda görülen offer }
+                      to: { type: number, description: Ekranda görülen offer; ai true ise yapay zekanın proposals içindeki to değeri }
+                      ai: { type: boolean, description: Değeri yapay zeka önerdi. Sunucu sınırları yeniden denetler }
       responses:
         "200": { description: Yeni ayarlar, content: { application/json: { schema: { $ref: "#/components/schemas/DoseSettings" } } } }
         "400": { description: Seçim yok }
@@ -1201,6 +1225,34 @@ components:
         stepUnits: { type: number, enum: [0.05, 0.1, 0.5, 1] }
         maxUnits: { type: number, minimum: 0.5, maximum: 50 }
         automatic: { type: boolean, description: İnsülini kendisi ayarlayan bir sistem kullanılıyor; doğruysa doz hesaplanmaz }
+    AiView:
+      type: object
+      required: [service, "on", mayChange, consent]
+      properties:
+        service: { type: string, enum: [none, test, claude], description: none ise bölüm gösterilmez }
+        "on": { type: boolean }
+        mayChange: { type: boolean, description: Kişi günlük sahibidir }
+        consent: { type: array, items: { type: string }, description: Neyin hangi şirkete gittiği; açmadan önce gösterilir }
+    AiAnswer:
+      type: object
+      required: [by, test, points, proposals]
+      properties:
+        by: { type: string, enum: [ai, rules], description: rules ise yorum yoktur, nedeni note içindedir }
+        test: { type: boolean, description: Yorum uydurmadır }
+        note: { type: string }
+        summary: { type: string }
+        points: { type: array, items: { type: string } }
+        proposals:
+          type: array
+          items:
+            type: object
+            required: [id, from, to, reason]
+            properties:
+              id: { type: string, description: DoseEstimate satırının id değeri }
+              from: { type: number }
+              to: { type: number }
+              reason: { type: string }
+        basis: { type: string, description: NowAdvice içindeki basis; farklıysa yorum eskimiştir }
     DoseEstimate:
       type: object
       required: [days, from, to, now, rows, skipped, notes]

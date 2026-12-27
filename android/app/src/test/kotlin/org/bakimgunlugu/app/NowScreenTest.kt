@@ -8,6 +8,8 @@ import java.io.File
 import java.time.Duration
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.Dispatchers
+import org.bakimgunlugu.core.AiAnswer
+import org.bakimgunlugu.core.AiView
 import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DiaryLogin
 import org.bakimgunlugu.core.DiaryProblem
@@ -58,7 +60,15 @@ class NowScreenTest {
     private var rejects = false
     private var restored = 0
 
+    private var ai = AiView("none", on = false, mayChange = true)
+    private var comment: () -> AiAnswer = { AiAnswer("ai", summary = "Şeker durağan.", points = listOf("30 dakika sonra bakın.")) }
+    private var comments = 0
+
     private val fake = object : FakeDiary() {
+        override fun ai() = ai
+        override fun saveAi(on: Boolean) = ai.copy(on = on).also { ai = it }
+        override fun askAiNow() = comment().also { comments++ }
+        override fun askAiEstimate() = comment().also { comments++ }
         override fun day(day: String) = expected("2026-12-23")
         override fun doseSettings() = saved
         override fun saveDoseSettings(settings: DoseSettings) { saved = settings }
@@ -315,6 +325,76 @@ class NowScreenTest {
         click("Önceki değerlere dön")
         shows("Önceki değerlere dönüldü.")
         assertEquals(1, restored)
+    }
+
+    @Test fun `yapay zeka onaydan önce sorulmaz, kapatılınca yorum kalkar`() {
+        ai = AiView("claude", on = false, mayChange = true, consent = listOf("Veriler Anthropic şirketine gider."))
+        start()
+        hides("Anthropic")
+        assertEquals(0, comments)
+        click("Yapay zeka yorumu ekle (isteğe bağlı)")
+        shows("Veriler Anthropic şirketine gider.")
+        click("Kabul ediyorum, aç")
+        shows("Şeker durağan.")
+        shows("Bunu yapay zeka yazdı")
+        shows("Yapılacak")
+        assertEquals(1, comments)
+        capture("yapay-zeka.png")
+        click("Ne gönderiliyor, nasıl kapatılır?")
+        click("Yapay zekayı kapat")
+        hides("Şeker durağan.")
+    }
+
+    @Test fun `yapay zeka bağlı değilse veya kişi açamıyorsa ekran bugünkü gibidir`() {
+        ai = AiView("claude", on = false, mayChange = false)
+        start()
+        shows("Yapılacak")
+        hides("Yapay zeka")
+        assertEquals(0, comments)
+    }
+
+    @Test fun `yapay zekaya ulaşılamazsa uygulamanın kendi önerisi durur`() {
+        ai = AiView("claude", on = true, mayChange = true)
+        comment = { throw DiaryException(DiaryProblem.OTHER, "x") }
+        start()
+        shows("Yapay zekaya ulaşılamadı. Ekrandaki sonuç uygulamanın kendi hesabıdır.")
+        shows("Yapılacak")
+        comment = { AiAnswer("ai", test = true, summary = "Şeker durağan.") }
+        click("Yeniden yorumla")
+        shows("Şeker durağan.")
+        shows("Test verisi")
+    }
+
+    @Test fun `kayıtlar değişince yorum kalkar, kendiliğinden yeniden sorulmaz`() {
+        ai = AiView("claude", on = true, mayChange = true)
+        var basis = "a"
+        answer = { state.copy(basis = basis) }
+        comment = { AiAnswer("ai", summary = "Şeker durağan.", basis = basis) }
+        start(personal = true)
+        shows("Şeker durağan.")
+        basis = "b"
+        compose.mainClock.advanceTimeBy(62_000)
+        hides("Şeker durağan.")
+        shows("önceki yorum kaldırıldı")
+        assertEquals(1, comments)
+        click("Yeniden yorumla")
+        shows("Şeker durağan.")
+    }
+
+    @Test fun `yapay zekanın değeri ayrı seçilir`() {
+        ai = AiView("claude", on = true, mayChange = true)
+        comment = { AiAnswer("ai", summary = "Sabah dağınık.", proposals = listOf(
+            AiAnswer.Proposal("carbs-06:00", 12.0, 11.5, "Kayıtlar dağınık."), AiAnswer.Proposal("correction-all", 50.0, 45.0, "Kayıtlar tutarlı."))) }
+        start()
+        click("K/İ ve İDF'yi kayıtlardan hesapla")
+        shows("Yapay zekanın önerisi 11,5 g: Kayıtlar dağınık.")
+        shows("Yapay zeka da bu değeri öneriyor: Kayıtlar tutarlı.")
+        compose.onAllNodes(isToggleable()).assertCountEquals(3)
+        capture("yapay-zeka-oranlar.png")
+        click("12 yerine 11 g kullan")
+        click("12 yerine 11,5 g kullan (yapay zeka)")
+        click("Seçilenleri uygula (1)")
+        assertEquals(listOf(DoseChanges(listOf(DoseChanges.Change("carbs-06:00", 12.0, 11.5, true)))), applied)
     }
 
     @Test fun `reddedilen değişiklik uygulanmış görünmez`() {

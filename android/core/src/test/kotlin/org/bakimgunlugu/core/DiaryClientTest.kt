@@ -1,6 +1,7 @@
 package org.bakimgunlugu.core
 
 import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
 import com.sun.net.httpserver.HttpsConfigurator
 import com.sun.net.httpserver.HttpsServer
 import java.io.File
@@ -9,6 +10,9 @@ import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.KeyStore
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
@@ -246,5 +250,39 @@ class DiaryClientTest {
         val output = keytool.inputStream.readBytes().decodeToString()
         check(keytool.waitFor() == 0) { output }
         return KeyStore.getInstance("PKCS12").apply { Files.newInputStream(file).use { load(it, "deneme-sifre".toCharArray()) } }
+    }
+
+    /** Yavaş yorum beklenirken doz rakamının denetimi gecikmez. */
+    @Test fun `yapay zeka yorumu diğer istekleri bekletmez`() {
+        server.stop(0)
+        val slow = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+        val release = CountDownLatch(1)
+        val waiting = CountDownLatch(1)
+        slow.executor = Executors.newCachedThreadPool()
+        slow.createContext("/api/v1/") { exchange ->
+            val text = if (exchange.requestURI.path.endsWith("/now/ai")) {
+                waiting.countDown()
+                release.await(20, TimeUnit.SECONDS)
+                """{"by":"ai","test":false,"summary":"Yorum","points":[],"proposals":[]}"""
+            } else """{"service":"claude","on":true,"mayChange":true,"consent":[]}"""
+            exchange.sendResponseHeaders(200, text.length.toLong())
+            exchange.responseBody.use { it.write(text.toByteArray()) }
+        }
+        slow.start()
+        val pool = Executors.newSingleThreadExecutor()
+        try {
+            val diary = DiaryClient("http://127.0.0.1:${slow.address.port}")
+            val comment = pool.submit<AiAnswer> { diary.askAiNow() }
+            assertTrue(waiting.await(10, TimeUnit.SECONDS))
+            assertTrue(diary.ai().on)
+            assertTrue(!comment.isDone)
+            release.countDown()
+            assertEquals("Yorum", comment.get(10, TimeUnit.SECONDS).summary)
+        } finally {
+            release.countDown()
+            pool.shutdownNow()
+            slow.stop(0)
+            (slow.executor as java.util.concurrent.ExecutorService).shutdownNow()
+        }
     }
 }
