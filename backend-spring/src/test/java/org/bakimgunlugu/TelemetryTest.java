@@ -111,7 +111,7 @@ class TelemetryTest {
     /** Bulut profili, PostgreSQL yerine SQLite ile. */
     private ConfigurableApplicationContext start(String collector) {
         return new SpringApplicationBuilder(Application.class).run("--spring.profiles.active=bulut", "--server.port=0",
-                "--DIARY_KEY=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=", "--DIARY_SETUP_CODE=" + CODE, "--spring.datasource.url=",
+                "--DIARY_KEY=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=", "--DIARY_CONSENT=false", "--DIARY_SETUP_CODE=" + CODE, "--spring.datasource.url=",
                 "--spring.datasource.username=", "--spring.datasource.password=", "--diary.database=" + folder.resolve("gunluk.db"),
                 "--TELEMETRY=true", "--management.opentelemetry.otlp.endpoint=" + collector, "--management.otlp.metrics.export.step=1s",
                 "--management.opentelemetry.tracing.export.otlp.compression=none");

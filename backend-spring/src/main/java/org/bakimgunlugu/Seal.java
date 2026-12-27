@@ -12,10 +12,12 @@ import javax.crypto.Cipher;
 import javax.crypto.Mac;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /** Kayıtların AES-256-GCM ile şifrelenmesi. Anahtar veritabanından ayrı durur (KeySource). */
+@DiaryScoped
 @Component
 class Seal {
     private static final int KEY_BYTES = 32;
@@ -26,6 +28,7 @@ class Seal {
     private final SecureRandom random = new SecureRandom();
     private final SecretKeySpec key;
 
+    @Autowired
     Seal(JdbcClient db, KeySource source) throws IOException {
         var empty = db.sql("SELECT (SELECT COUNT(*) FROM sealed_entry) + (SELECT COUNT(*) FROM sealed_glucose_day) + (SELECT COUNT(*) FROM sealed_setting) "
                 + "+ (SELECT COUNT(*) FROM sealed_care) + (SELECT COUNT(*) FROM sealed_insulin_day) + (SELECT COUNT(*) FROM sealed_health) "
@@ -35,13 +38,32 @@ class Seal {
         if (text == null) {
             // Yeni anahtar eski kayıtları açamaz; sessizce ikinci bir anahtarla devam edilmez.
             if (!empty) throw new IllegalStateException("Kayıtların şifre anahtarı bulunamadı: " + source.place() + ". Yedekten geri koyun.");
-            var bytes = new byte[KEY_BYTES];
-            random.nextBytes(bytes);
-            text = Base64.getEncoder().encodeToString(bytes);
+            text = newKey();
             source.create(text);
         }
         key = new SecretKeySpec(decode(text, source), "AES");
         checkKey(db, empty);
+    }
+
+    private Seal(byte[] key) {
+        this.key = new SecretKeySpec(key, "AES");
+    }
+
+    /** Aynı anahtardan türetilen, yalnız `purpose` için kullanılan ikinci bir mühür. */
+    Seal derived(String purpose) {
+        try {
+            var mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(key.getEncoded(), "HmacSHA256"));
+            return new Seal(mac.doFinal(("bakim-gunlugu/" + purpose).getBytes(StandardCharsets.UTF_8)));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("Anahtar türetilemedi", e);
+        }
+    }
+
+    static String newKey() {
+        var bytes = new byte[KEY_BYTES];
+        new SecureRandom().nextBytes(bytes);
+        return Base64.getEncoder().encodeToString(bytes);
     }
 
     private static byte[] decode(String text, KeySource source) {

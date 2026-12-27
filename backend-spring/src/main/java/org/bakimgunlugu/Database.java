@@ -63,7 +63,7 @@ class Database {
         };
     }
 
-    private static boolean isPostgres(DataSource source) {
+    static boolean isPostgres(DataSource source) {
         try (var connection = source.getConnection()) {
             return "PostgreSQL".equals(connection.getMetaData().getDatabaseProductName());
         } catch (SQLException e) {
