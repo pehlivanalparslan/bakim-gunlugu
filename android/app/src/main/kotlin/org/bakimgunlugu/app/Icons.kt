@@ -31,6 +31,7 @@ internal object Icons {
     val close = icon("M6 6l12 12M18 6L6 18")
     val link = icon("M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1")
     val check = icon("M5 12.5l4.5 4.5L19 7.5", 3f)
+    val circle = icon("M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16z")
     val diamond = icon("M12 4l8 8-8 8-8-8z")
 
     val exercise = icon("M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10")

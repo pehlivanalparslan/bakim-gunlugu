@@ -23,8 +23,8 @@ android {
         // Her dağıtımda bir artırılır; telefon daha düşük numarayı kurmaz.
         versionCode = 2
         versionName = "0.2.0"
-        // Emülatörden geliştirme bilgisayarındaki arka uç. Cihaz için: -PapiUrl=http://<adres>:8080
-        buildConfigField("String", "API_URL", "\"${providers.gradleProperty("apiUrl").getOrElse("http://10.0.2.2:8080")}\"")
+        // Boşsa örnek sunucu yalnız emülatörde aranır (DayViewModel.kt). Cihazda denemek için: -PapiUrl=http://<adres>:8080
+        buildConfigField("String", "API_URL", "\"${providers.gradleProperty("apiUrl").getOrElse("")}\"")
     }
     if (signingFile.exists()) {
         signingConfigs.create("release") {

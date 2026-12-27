@@ -3,8 +3,13 @@ import SwiftUI
 
 /// Bu telefona özgü ayarlar; giriş yapmadan da açılır.
 struct SettingsSheet: View {
+    let day: DayModel
+    /// Oturum kapalıysa giriş formunun olduğu sekmeyi açar.
+    let openDiary: () -> Void
     let close: () -> Void
     @Bindable private var ease = Ease.shared
+    @State private var devices = false
+    @State private var guide = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -12,6 +17,8 @@ struct SettingsSheet: View {
             VStack(alignment: .leading, spacing: 20) {
                 SheetHeader(title: tr("Ayarlar"), closeLabel: tr("Kapat"), close: close)
                 VStack(alignment: .leading, spacing: 16) {
+                    LinkCard(title: tr("Cihazlarım"), note: tr("Sensör, pompa ve günlük: durumu ve bağlantısı")) { devices = true }
+                    LinkCard(title: tr("Kurulum rehberi"), note: tr("İlk açılıştaki adımları yeniden gösterir")) { guide = true }
                     LanguageSetting()
                     VStack(alignment: .leading, spacing: 16) {
                         Text(tr("Erişilebilirlik")).sectionTitle()
@@ -35,6 +42,8 @@ struct SettingsSheet: View {
                 .padding(.horizontal, 20)
             }
         }
+        .sheet(isPresented: $devices) { DevicesScreen(live: .shared, day: day, openDiary: openDiary) }
+        .fullScreenCover(isPresented: $guide) { SetupGuide(live: .shared, day: day) { guide = false } }
     }
 
     private func size(_ percent: Int) -> some View {
