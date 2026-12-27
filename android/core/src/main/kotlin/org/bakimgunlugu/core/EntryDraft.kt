@@ -35,6 +35,8 @@ data class EntryDraft(
     val longActing: Boolean = false,
     /** Karbonhidrat tahminle doldurulduysa aralığı; [testEstimate] ise yiyecekler uydurmadır. */
     val estimate: CarbEstimate? = null, val testEstimate: Boolean = false,
+    /** Tahminde seçilen yiyecekler; tahmin yeniden açılınca düzeltilebilsin. */
+    val picks: List<FoodPick> = emptyList(),
 ) {
     /** Eksik veya hatalıysa [InvalidEntry] fırlatır. Değer sınırlarını sunucu denetler. */
     fun toEntry(now: Instant): Entry {
@@ -54,12 +56,12 @@ data class EntryDraft(
 
     /** Karbonhidratı ve boşsa öğün adını doldurur; kaydetmez. */
     fun with(picks: List<FoodPick>, estimate: CarbEstimate) = copy(
-        carbs = estimate.carbs.roundToInt().toString(), estimate = estimate, testEstimate = picks.any { it.test },
-        mealName = mealName.ifBlank { picks.joinToString(", ") { it.name }.take(100) },
+        carbs = estimate.carbs.roundToInt().toString(), estimate = estimate, testEstimate = picks.any { it.test }, picks = picks,
+        mealName = if (mealName.isBlank() || mealName.trim() == this.picks.mealName) picks.mealName else mealName,
     )
 
     /** Sık yenen öğünün adını ve en son yazılan karbonhidratını doldurur; kaydetmez. */
-    fun with(meal: FrequentMeal) = copy(mealName = meal.name, carbs = meal.carbsG?.let(::formatNumber).orEmpty(), estimate = null, testEstimate = false)
+    fun with(meal: FrequentMeal) = copy(mealName = meal.name, carbs = meal.carbsG?.let(::formatNumber).orEmpty(), estimate = null, testEstimate = false, picks = emptyList())
 
     private fun number(text: String, message: String) = parseNumber(text) ?: throw InvalidEntry(message)
 

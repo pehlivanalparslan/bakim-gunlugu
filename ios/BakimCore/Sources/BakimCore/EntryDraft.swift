@@ -121,6 +121,8 @@ public struct EntryDraft: Equatable, Identifiable, Sendable {
     /// Karbonhidrat tahminle doldurulduysa aralığı; `testEstimate` ise yiyecekler uydurmadır.
     public private(set) var estimate: CarbEstimate?
     public private(set) var testEstimate = false
+    /// Tahminde seçilen yiyecekler; tahmin yeniden açılınca düzeltilebilsin.
+    public private(set) var picks: [FoodPick] = []
 
     public init(day: String, now: Date) {
         id = UUID().uuidString.lowercased()
@@ -149,15 +151,21 @@ public struct EntryDraft: Equatable, Identifiable, Sendable {
         carbs = total.amount
         estimate = total
         testEstimate = meal.test
-        if mealName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            mealName = String(meal.picks.map(\.name).joined(separator: ", ").prefix(100))
-        }
+        let written = mealName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if written.isEmpty || written == Self.name(picks) { mealName = Self.name(meal.picks) }
+        picks = meal.picks
+    }
+
+    private static func name(_ picks: [FoodPick]) -> String {
+        let names = picks.map(\.name).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        return String(names.joined(separator: ", ").prefix(100)).trimmingCharacters(in: .whitespaces)
     }
 
     /// Sık yenen öğünün adını ve en son yazılan karbonhidratını doldurur; kaydetmez.
     public mutating func fill(_ meal: FrequentMeal) {
         mealName = meal.name
         carbs = meal.carbsG.map(formatNumber) ?? ""
+        picks = []
         estimate = nil
         testEstimate = false
     }
