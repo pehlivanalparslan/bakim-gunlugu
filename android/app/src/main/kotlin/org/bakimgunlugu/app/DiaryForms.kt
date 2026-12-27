@@ -299,7 +299,7 @@ internal fun EntryForm(model: DayViewModel, draft: EntryDraft, modifier: Modifie
                         NoticeText(tr("Tahmin yazıldı: {0} g arası olabilir. Kaydetmeden önce kontrol edip düzeltin.", it.range))
                     }
                 }
-                SecondButton(tr("Karbonhidratı tahmin et"), enabled, onClick = model::openMeal)
+                SecondButton(if (draft.picks.isEmpty()) tr("Yiyecek seç, karbonhidratı hesapla") else tr("Seçilen yiyecekleri düzelt"), enabled, onClick = model::openMeal)
                 Field(tr("Ne yendi?"), draft.mealName, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { model.change(draft.copy(mealName = it.take(100))) }
                 if (!draft.editing) {
                     Chips(mealTimes, { it == draft.mealName }, { it }, enabled) { model.change(draft.copy(mealName = it)) }

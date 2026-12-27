@@ -12,67 +12,57 @@ struct MealScreen: View {
     @State private var gallery: PhotosPickerItem?
     @State private var camera = false
     @State private var removing: Food?
-    @FocusState private var focus: Field?
+    /// Miktarı seçilen yiyecek.
+    @State private var editing: FoodPick?
+    /// Açık olan başlık.
+    @State private var opened: String?
+    @FocusState private var searching: Bool
 
-    private enum Field: Hashable { case amount(Int), search }
+    private var hasQuery: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
         if let label = meal.label { LabelScreen(model: model, label: label) } else { estimate }
     }
 
     private var estimate: some View {
-        Page {
-            VStack(alignment: .leading, spacing: 20) {
-                SheetHeader(title: tr("Karbonhidrat tahmini"), closeLabel: tr("Forma dön")) { model.closeMeal() }
-                VStack(alignment: .leading, spacing: 16) {
-                    if meal.table.photo != .none { photo }
-                    Button(tr("Paketli besinin etiketini oku")) {
-                        focus = nil
-                        model.openLabel()
+        // Arama kutusu hep görünür; klavye açıkken altında olabildiğince çok sonuç kalsın diye arama sırasında başlık ve toplam gizlenir.
+        // Kaydırılan bölümün dışındadır: liste değişirken yeniden kurulmaz, klavye ve odak kapanmaz.
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 14) {
+                if !hasQuery { SheetHeader(title: tr("Karbonhidrat tahmini"), closeLabel: tr("Forma dön")) { model.closeMeal() } }
+                search.padding(.horizontal, 20).padding(.top, hasQuery ? 12 : 0)
+            }
+            .padding(.bottom, 8)
+            .frame(maxWidth: 640)
+            .foregroundStyle(Palette.text)
+            ScrollViewReader { list in
+                Page {
+                    VStack(alignment: .leading, spacing: 16) {
+                        if hasQuery { results } else { chosenAndList }
                     }
-                    .buttonStyle(SecondaryButtonStyle())
-                    if meal.test {
-                        Notice {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(tr("Test verisi.")).fontWeight(.semibold)
-                                Text(tr("Fotoğraf sonucu uydurmadır, fotoğrafınıza bakılmadı. Bu sayıyla insülin yapmayın."))
-                            }
-                        }
-                    }
-                    ForEach(Array(meal.picks.enumerated()), id: \.offset) { index, pick in card(pick, index) }
-                    search
-                    if query.isEmpty && !meal.table.own.isEmpty { own }
-                    if !meal.picks.isEmpty {
-                        note(tr("Yağ, sos ve tarif farkı fotoğrafta görünmez. Mutfak terazisiyle tartmak aralığı en çok daraltan adımdır. Buradan insülin dozu hesaplanmaz."))
-                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 16)
+                    .id("liste")
                 }
-                .padding(.horizontal, 20)
+                .scrollDismissesKeyboard(.interactively)
+                // Yazı değişince sonuçlar, arama bitince öğün baştan görünsün.
+                .onChange(of: query) { list.scrollTo("liste", anchor: .top) }
             }
         }
-        .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
-                if let total = meal.total {
-                    Text(tr("≈ {0} g, {1} g arası olabilir", total.amount, total.range))
-                        .type(.section)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 20)
-                        .padding(.top, 12)
-                        .frame(maxWidth: .infinity)
-                        .background(Palette.background)
-                }
-                SubmitBar(title: tr("Tahmini forma yaz"), message: model.message, enabled: meal.total != nil) {
-                    focus = nil
-                    model.useMeal()
-                }
-            }
-        }
+        .background(Palette.background)
+        .safeAreaInset(edge: .bottom, spacing: 0) { if !hasQuery && (!meal.picks.isEmpty || model.message != nil) { submit } }
         .disabled(model.busy)
         .interactiveDismissDisabled()
         .alert(tr("{0} silinsin mi?", removing?.name ?? ""), isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, presenting: removing) { food in
             Button(tr("Evet, sil"), role: .destructive) { Task { await model.delete(food: food) } }
             Button(tr("Hayır, kalsın"), role: .cancel) {}
         } message: { _ in Text(tr("Besinlerinizden silinir. Eklenmiş öğünler değişmez.")) }
+        .sheet(item: $editing) { pick in
+            FoodEditor(pick: pick, table: meal.table, editing: meal.picks.contains { $0.id == pick.id }) {
+                editing = nil
+                put($0)
+            } close: { editing = nil }
+        }
         .fullScreenCover(isPresented: $camera) {
             CameraView { image in
                 camera = false
@@ -86,6 +76,42 @@ struct MealScreen: View {
             // Aynı fotoğraf yeniden seçilebilsin.
             gallery = nil
             read { try? await item.loadTransferable(type: Data.self) }
+        }
+    }
+
+    @ViewBuilder
+    private var chosenAndList: some View {
+        if meal.table.photo != .none { photo }
+        if meal.test {
+            Notice {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(tr("Test verisi.")).fontWeight(.semibold)
+                    Text(tr("Fotoğraf sonucu uydurmadır, fotoğrafınıza bakılmadı. Bu sayıyla insülin yapmayın."))
+                }
+            }
+        }
+        if !meal.picks.isEmpty { picks }
+        browse
+        if !meal.picks.isEmpty {
+            note(tr("Yağ, sos ve tarif farkı fotoğrafta görünmez. Mutfak terazisiyle tartmak aralığı en çok daraltan adımdır. Buradan insülin dozu hesaplanmaz."))
+        }
+    }
+
+    private var submit: some View {
+        VStack(spacing: 0) {
+            if let total = meal.total {
+                Text(tr("≈ {0} g, {1} g arası olabilir", total.amount, total.range))
+                    .type(.section)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 12)
+                    .frame(maxWidth: .infinity)
+                    .background(Palette.background)
+            }
+            SubmitBar(title: tr("Tahmini forma yaz"), message: model.message, enabled: meal.total != nil) {
+                searching = false
+                model.useMeal()
+            }
         }
     }
 
@@ -109,7 +135,7 @@ struct MealScreen: View {
         // Simülatörde ve bazı iPad'lerde kamera yoktur.
         if UIImagePickerController.isSourceTypeAvailable(.camera) {
             Button(model.busy ? tr("Fotoğraf inceleniyor…") : tr("Fotoğraf çek")) {
-                focus = nil
+                searching = false
                 camera = true
             }
             .buttonStyle(PrimaryButtonStyle())
@@ -132,117 +158,162 @@ struct MealScreen: View {
 
     // MARK: Yiyecekler
 
-    private func card(_ pick: FoodPick, _ index: Int) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                Text(pick.name).sectionTitle()
-                Spacer(minLength: 0)
-                SquareButton(symbol: "xmark", label: tr("{0}: çıkar", pick.name)) {
-                    focus = nil
-                    var next = meal.picks
-                    next.remove(at: index)
-                    model.change(picks: next)
-                }
-            }
-            InputField(label: tr("Miktar"), focused: focus == .amount(index)) {
-                TextField(tr("Miktar"), text: Binding { pick.amount } set: { text in change(index) { $0.amount = text } }, prompt: Text(verbatim: ""))
-                    .keyboardType(.decimalPad)
-                    .focused($focus, equals: .amount(index))
-                    .accessibilityLabel(tr("{0}: miktar", pick.name))
-            }
-            Menu {
-                ForEach(pick.units, id: \.self) { unit in
-                    Button(unit.label(pick.measure)) { change(index) { $0.change(to: unit) } }
-                }
-            } label: {
-                HStack {
-                    Text(pick.unit.label(pick.measure)).multilineTextAlignment(.leading)
-                    Spacer()
-                    Image(systemName: "chevron.up.chevron.down").foregroundStyle(Palette.textMuted).accessibilityHidden(true)
-                }
-                .type(.bodyStrong)
-                .foregroundStyle(Palette.text)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 52)
-                .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.textMuted) }
-                .contentShape(Rectangle())
-            }
-            .accessibilityLabel(tr("{0}: birim, {1}", pick.name, pick.unit.label(pick.measure)))
-            note(pick.estimate(meal.table).map { tr("{0} g karbonhidrat ({1} g)", $0.amount, $0.range) } ?? tr("Miktarı sayı olarak yazın."))
-        }
-        .card()
-    }
-
-    /// Kart ekrandan kalkarken klavye alana son kez yazabilir.
-    private func change(_ index: Int, _ edit: (inout FoodPick) -> Void) {
-        var next = model.meal?.picks ?? []
-        guard next.indices.contains(index) else { return }
-        edit(&next[index])
-        model.change(picks: next)
-    }
-
-    /// Kişinin etiketten kaydettikleri; dokununca tahmine eklenir.
-    private var own: some View {
+    /// Öğüne eklenenler; dokununca miktarı değişir. Fotoğrafın bulduğu yiyecekler de buraya gelir.
+    private var picks: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(tr("Besinlerim")).sectionTitle()
-            ForEach(meal.table.own, id: \.id) { food in
-                HStack(spacing: 12) {
-                    Button { model.change(picks: meal.picks + [FoodPick(food)]) } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(food.name).type(.bodyStrong).multilineTextAlignment(.leading)
-                            note(tr("100 {0}: {1} g", food.unit.rawValue, formatNumber(food.carbsPer100g)))
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                        .contentShape(Rectangle())
+            Text(tr("Öğündekiler")).sectionTitle()
+            VStack(spacing: 0) {
+                ForEach(meal.picks) { pick in
+                    let carbs = pick.estimate(meal.table).map { tr("{0} g karbonhidrat ({1} g)", $0.amount, $0.range) } ?? tr("Miktarı sayı olarak yazın.")
+                    row(pick.name, "\(pick.summary)\n\(carbs)", label: tr("{0}: miktarı değiştir", pick.name)) { editing = pick } button: {
+                        SquareButton(symbol: "xmark", label: tr("{0}: çıkar", pick.name)) { model.remove(pick) }
+                    }
+                }
+            }
+            .rowCard()
+        }
+    }
+
+    private var search: some View {
+        InputField(label: tr("Listeden yiyecek ekle"), focused: searching) {
+            HStack {
+                TextField(tr("Listeden yiyecek ekle"), text: $query, prompt: Text(tr("Örneğin pilav")))
+                    .accessibilityLabel(tr("Listeden yiyecek ekle"))
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .focused($searching)
+                if !query.isEmpty {
+                    Button { query = "" } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.textMuted).frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(tr("{0}: ekle", food.name))
-                    SquareButton(symbol: "xmark", label: tr("{0}: listeden sil", food.name)) { removing = food }
+                    .accessibilityLabel(tr("Aramayı temizle"))
                 }
             }
         }
-        .card()
     }
 
     @ViewBuilder
-    private var search: some View {
-        InputField(label: tr("Listeden yiyecek ekle"), focused: focus == .search) {
-            TextField(tr("Listeden yiyecek ekle"), text: $query, prompt: Text(tr("Örneğin pilav")))
-                .accessibilityLabel(tr("Listeden yiyecek ekle"))
-                .autocorrectionDisabled()
-                .submitLabel(.done)
-                .focused($focus, equals: .search)
+    private var results: some View {
+        let found = meal.table.search(query)
+        if found.isEmpty {
+            note(tr("Listede yok. Karbonhidratı paketinden veya bir besin tablosundan forma yazabilirsiniz."))
+            labelButton
+        } else {
+            LazyVStack(spacing: 0) { foods(found) }.rowCard()
         }
-        if !query.trimmingCharacters(in: .whitespaces).isEmpty {
-            let found = meal.table.search(query)
-            if found.isEmpty {
-                note(tr("Listede yok. Karbonhidratı paketinden veya bir besin tablosundan forma yazabilirsiniz."))
-            } else {
+    }
+
+    /// Arama yazılmadığında: sık yenenler, kişinin kendi besinleri ve başlıklarıyla bütün liste.
+    @ViewBuilder
+    private var browse: some View {
+        labelButton
+        let eaten = meal.table.eaten(in: model.frequent)
+        if !eaten.isEmpty { section(tr("Sık yenenler"), eaten) }
+        if !meal.table.own.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(tr("Besinlerim")).sectionTitle()
                 VStack(spacing: 0) {
-                    ForEach(found, id: \.id) { food in
-                        Button {
-                            model.change(picks: meal.picks + [FoodPick(food)])
-                            query = ""
-                            focus = nil
-                        } label: {
-                            HStack {
-                                Text(food.name).multilineTextAlignment(.leading)
-                                Spacer()
-                                Image(systemName: "plus").foregroundStyle(Palette.accent).accessibilityHidden(true)
+                    ForEach(meal.table.own, id: \.id) { food in
+                        row(food.name, food.hint, label: tr("{0}: miktar seç", food.name)) { editing = FoodPick(food) } button: {
+                            HStack(spacing: 8) {
+                                SquareButton(symbol: "xmark", label: tr("{0}: listeden sil", food.name)) { removing = food }
+                                plus(food)
                             }
-                            .type(.bodyStrong)
-                            .padding(.horizontal, 16)
-                            .frame(minHeight: 52)
-                            .contentShape(Rectangle())
-                            .rowLine()
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(tr("{0}: ekle", food.name))
                     }
                 }
                 .rowCard()
             }
         }
+        let staples = meal.table.staples(besides: eaten)
+        if !staples.isEmpty { section(tr("Temel yiyecekler"), staples) }
+        VStack(alignment: .leading, spacing: 10) {
+            Text(tr("Bütün yiyecekler")).sectionTitle()
+            VStack(spacing: 0) {
+                ForEach(meal.table.groups, id: \.self) { group in
+                    let open = group == opened
+                    Button { opened = open ? nil : group } label: {
+                        HStack {
+                            Text(group).type(.bodyStrong).multilineTextAlignment(.leading)
+                            Spacer(minLength: 0)
+                            Image(systemName: open ? "chevron.up" : "chevron.down").foregroundStyle(Palette.textMuted).accessibilityHidden(true)
+                        }
+                        .padding(.horizontal, 16)
+                        .tall(52)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityValue(open ? tr("Açık") : tr("Kapalı"))
+                    .rowLine()
+                    if open { foods(meal.table.foods.filter { $0.group == group }) }
+                }
+            }
+            .rowCard()
+        }
+    }
+
+    private func section(_ title: String, _ list: [Food]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).sectionTitle()
+            VStack(spacing: 0) { foods(list) }.rowCard()
+        }
+    }
+
+    private var labelButton: some View {
+        Button(tr("Paketli besinin etiketini oku")) {
+            searching = false
+            model.openLabel()
+        }
+        .buttonStyle(SecondaryButtonStyle())
+    }
+
+    private func foods(_ foods: [Food]) -> some View {
+        ForEach(foods, id: \.id) { food in
+            row(food.name, food.hint, label: tr("{0}: miktar seç", food.name)) { editing = FoodPick(food) } button: { plus(food) }
+        }
+    }
+
+    /// İlk porsiyonu hemen ekler; porsiyonu olmayan besinin miktarı sorulur.
+    private func plus(_ food: Food) -> some View {
+        SquareButton(symbol: "plus", label: tr("{0}: ekle", food.name)) {
+            let pick = FoodPick(food)
+            if pick.estimate(meal.table) == nil { editing = pick } else { put(pick) }
+        }
+    }
+
+    private func put(_ pick: FoodPick) {
+        model.put(pick)
+        query = ""
+        searching = false
+        // Toplam ekranın altında değişir; VoiceOver kullanan da duysun.
+        if let total = model.meal?.total {
+            AccessibilityNotification.Announcement(tr("Öğün toplamı {0} g karbonhidrat", total.amount)).post()
+        }
+    }
+
+    private func row<Extra: View>(_ name: String, _ detail: String, label: String, action: @escaping () -> Void, @ViewBuilder button: () -> Extra) -> some View {
+        HStack(spacing: 12) {
+            Button {
+                searching = false
+                action()
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name).type(.bodyStrong)
+                    note(detail)
+                }
+                .multilineTextAlignment(.leading)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(label)
+            .accessibilityValue(detail)
+            button()
+        }
+        .padding(.horizontal, 16)
+        .rowLine()
     }
 }
 
