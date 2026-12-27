@@ -409,12 +409,16 @@ paths:
     post:
       summary: Şu anki durumun yapay zeka yorumu
       description: "/now yanıtını bekletmesin diye ayrıdır; 45 saniye sürebilir. Kapalıysa, sorulmaması gereken durumdaysa veya servise ulaşılamazsa by rules gelir ve hiçbir şey eksilmez."
+      parameters:
+        - { name: again, in: query, description: "true ise aynı kayıtlar için saklanan yorum yerine yenisi istenir; günlük sınıra sayılır", schema: { type: boolean, default: false } }
       responses:
         "200": { description: Yorum veya neden olmadığı, content: { application/json: { schema: { $ref: "#/components/schemas/AiAnswer" } } } }
   /api/v1/dose-estimate/ai:
     post:
       summary: K/İ ve İDF tahmininin yapay zeka yorumu ve önerileri
       description: Hiçbir ayarı değiştirmez. Öneri, kişi seçip /dose-estimate/applied ile göndermedikçe uygulanmaz.
+      parameters:
+        - { name: again, in: query, description: "true ise aynı kayıtlar için saklanan yorum yerine yenisi istenir; günlük sınıra sayılır", schema: { type: boolean, default: false } }
       responses:
         "200": { description: Yorum veya neden olmadığı, content: { application/json: { schema: { $ref: "#/components/schemas/AiAnswer" } } } }
   /api/v1/dose-estimate/applied:

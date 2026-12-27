@@ -98,11 +98,11 @@ struct NowScreen: View {
         }
     }
 
-    private func color(_ level: String) -> Color {
-        switch level {
+    private func color(_ advice: NowAdvice) -> Color {
+        switch advice.level {
         case "VERY_LOW": Palette.rangeVeryLow
         case "LOW", "FALLING": Palette.rangeLow
-        case "IN_RANGE": Palette.glucose
+        case "IN_RANGE": advice.rulesOnly == true ? Palette.rangeLow : Palette.glucose
         case "HIGH": Palette.rangeHigh
         case "VERY_HIGH": Palette.rangeVeryHigh
         default: Palette.textMuted
@@ -126,7 +126,7 @@ struct NowScreen: View {
                 .type(.secondary).foregroundStyle(Palette.textMuted)
         }
         .card()
-        .overlay(alignment: .leading) { Rectangle().fill(color(advice.level)).frame(width: 6) }
+        .overlay(alignment: .leading) { Rectangle().fill(color(advice)).frame(width: 6) }
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 

@@ -52,7 +52,11 @@ export function Estimate({ onBack, onChanged, onDraft }: {
   });
   const offers = estimate?.rows.filter((r) => r.offer !== undefined) ?? [];
   const empty = estimate?.rows.filter(isEmpty) ?? [];
-  const ai = useAi(askAiEstimate, estimate);
+  const ai = useAi((again) => {
+    // Yeni yorumun değeri, önceki seçimle kendiliğinden uygulanmasın.
+    setChosen((c) => Object.fromEntries(Object.entries(c).filter(([, s]) => s === 'app')));
+    return askAiEstimate(again);
+  }, estimate);
   const proposalFor = (r: EstimateRow) => ai.answer?.proposals.find((p) => p.id === r.id && p.from === r.current);
   const selected = offers.flatMap((r): EstimateChange[] => {
     const proposal = proposalFor(r);
