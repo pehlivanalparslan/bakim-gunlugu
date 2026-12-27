@@ -3,7 +3,7 @@ import { deleteEntry, fetchFrequentMeals, saveEntry, type CareEvent, type Entry,
 import { Icon } from './Icon';
 import { useMay } from './me';
 import { MealEstimate } from './MealEstimate';
-import type { Total } from './meal';
+import { mealNameOf, type Pick, type Total } from './meal';
 import { speak } from './speech';
 import { understand, type SpokenEntry } from './voice';
 import { Dictate } from './VoiceSheet';
@@ -38,6 +38,8 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
   const [mealName, setMealName] = useState(event?.name ?? '');
   const [estimating, setEstimating] = useState(false);
   const [estimated, setEstimated] = useState<Total & { test: boolean }>();
+  /** Tahminde seçilenler; tahmin yeniden açılınca düzeltilebilsin. */
+  const [picks, setPicks] = useState<Pick[]>([]);
   const [carbs, setCarbs] = useState(event?.consumedCarbsG === undefined ? '' : formatNumber(event.consumedCarbsG));
   const [glucose, setGlucose] = useState(event?.value === undefined ? '' : String(event.value));
   const [units, setUnits] = useState(event?.deliveredUnits === undefined ? '' : formatNumber(event.deliveredUnits));
@@ -78,6 +80,7 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
     // Formda önceden seçili kalan tür söylenen doza geçmez.
     setDelivery(entry.delivery ?? 'bolus');
     setEstimated(undefined);
+    setPicks([]);
     setEstimating(false);
     setError(undefined);
     setHeard({ text, read });
@@ -160,13 +163,14 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
               )}
             </div>
             {estimating
-              ? <MealEstimate onClose={() => setEstimating(false)} onUse={(total, names, test) => {
+              ? <MealEstimate chosen={picks} frequent={frequent} onClose={() => setEstimating(false)} onUse={(total, next, test) => {
                   setCarbs(String(total.carbs));
-                  if (!mealName.trim()) setMealName(names.slice(0, 100));
+                  if (!mealName.trim() || mealName.trim() === mealNameOf(picks)) setMealName(mealNameOf(next));
+                  setPicks(next);
                   setEstimated({ ...total, test });
                   setEstimating(false);
                 }} />
-              : <button type="button" className="with-icon" onClick={() => setEstimating(true)}><Icon name="camera" />{' '}{tr('Karbonhidratı tahmin et')}</button>}
+              : <button type="button" className="with-icon" onClick={() => setEstimating(true)}><Icon name="camera" />{' '}{picks.length ? tr('Seçilen yiyecekleri düzelt') : tr('Yiyecek seç, karbonhidratı hesapla')}</button>}
             <label>{tr('Ne yendi?')}<input value={mealName} maxLength={100} required onChange={(e) => setMealName(e.target.value)} /></label>
             {!event && (
               <div className="chips" role="group" aria-label={tr('Öğün adı')}>
@@ -183,6 +187,7 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
                       setMealName(m.name);
                       setCarbs(m.carbsG === undefined ? '' : formatNumber(m.carbsG));
                       setEstimated(undefined);
+                      setPicks([]);
                       setEstimating(false);
                     }}>{m.name} <span className="meta">{m.carbsG === undefined ? tr('miktar yok') : `${formatNumber(m.carbsG)} g`}</span></button>
                   ))}

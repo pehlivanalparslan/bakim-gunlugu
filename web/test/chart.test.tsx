@@ -74,7 +74,7 @@ test('eksen her zaman 0–400, aralık dışı renk ve sözle ayrılır', () => 
   const axis = () => [...container.querySelectorAll('.chart > svg text')].map((t) => t.textContent);
   expect(axis()).toEqual(['0', '100', '200', '300', '400']);
   expect([...container.querySelectorAll('.scroll circle.dot')].map((d) => d.getAttribute('class'))).toEqual(['dot in-range', 'dot high', 'dot low', 'dot urgent']);
-  expect(container.querySelectorAll('path.out.high, path.out.low, path.out.urgent').length).toBeGreaterThanOrEqual(3);
+  expect(container.querySelectorAll('path.beyond.high, path.beyond.low, path.beyond.urgent').length).toBeGreaterThanOrEqual(3);
   for (const text of ['80–160 mg/dL, belirlediğiniz hedef aralıktır.', 'Aralığın üstü', 'Aralığın altı', '70 mg/dL altı']) expect(container.textContent).toContain(text);
 
   rerender(<GlucoseChart day="2026-12-23" readings={[reading('08:00', 420)]} />);

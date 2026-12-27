@@ -427,13 +427,22 @@ public final class DayModel {
     // MARK: Karbonhidrat tahmini
 
     public func openMeal() async {
-        await submit { meal = MealEstimate(table: try await ask { try await $0.foods() }) }
+        await submit { meal = MealEstimate(table: try await ask { try await $0.foods() }, picks: draft?.picks ?? []) }
     }
 
     public func change(picks: [FoodPick]) {
         guard !busy, meal != nil, meal?.picks != picks else { return }
         message = nil
         meal?.picks = picks
+    }
+
+    /// Yiyeceği ekler veya öğündeki satırını değiştirir.
+    public func put(_ pick: FoodPick) {
+        if let meal { change(picks: meal.putting(pick)) }
+    }
+
+    public func remove(_ pick: FoodPick) {
+        if let meal { change(picks: meal.picks.filter { $0.id != pick.id }) }
     }
 
     /// Etiket açıkken yalnız etiketi kapatır.

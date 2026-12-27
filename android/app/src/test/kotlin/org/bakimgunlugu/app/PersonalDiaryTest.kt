@@ -143,6 +143,11 @@ class PersonalDiaryTest {
         compose.onNode((hasText(text, substring = true) or hasContentDescription(text)) and hasClickAction() and hasSetTextAction().not()).performClick()
         compose.waitForIdle()
     }
+    /** Ekranın altında kalan düğmeyi görünür yapar. */
+    private fun reach(text: String) {
+        compose.onNode(hasText(text, substring = true) and hasClickAction()).performScrollTo()
+        compose.waitForIdle()
+    }
     private fun type(label: String, text: String) {
         compose.onNode(hasContentDescription(label, substring = true) and hasSetTextAction()).performTextReplacement(text)
         compose.waitForIdle()
@@ -242,7 +247,7 @@ class PersonalDiaryTest {
         start()
         connect()
         compose.add("Öğün")
-        click("Karbonhidratı tahmin et")
+        click("Yiyecek seç, karbonhidratı hesapla")
         shows("fotoğrafa bakılmaz")
         compose.runOnIdle { model!!.readPhoto { null } }
         shows("Fotoğraf açılamadı")
@@ -251,11 +256,27 @@ class PersonalDiaryTest {
         shows("uydurmadır")
         click("Cacık: çıkar")
         type("Listeden yiyecek", "ekmek")
-        click("Beyaz ekmek")
-        capture("karbonhidrat-tahmini.png")
+        click("Beyaz ekmek: ekle")
         shows("≈ 60 g, 41–79 g arası olabilir")
+        // İkinci yiyecek başlıklardan bulunur, porsiyonu seçilip eklenir.
+        reach("Meyve")
+        click("Meyve")
+        capture("yiyecek-listesi.png")
+        reach("Kivi")
+        click("Kivi")
+        click("Artır")
+        shows("14 g karbonhidrat")
+        shows("Miktar: adet (75 g)")
+        capture("yiyecek-miktari.png")
+        click("Öğüne ekle")
+        shows("≈ 74 g, 51–96 g arası olabilir")
+        capture("karbonhidrat-tahmini.png")
         click("Tahmini forma yaz")
         shows("Test verisi, gerçek öğün değil.")
+        // Yeniden açılınca seçilenler durur ve düzeltilir; öğün adı da değişir.
+        click("Seçilen yiyecekleri düzelt")
+        click("Kivi: çıkar")
+        click("Tahmini forma yaz")
         assertEquals(0, server.entries.size)
         click("Kaydet")
         assertEquals(Entry("meal", "2026-12-23T18:30:00+03:00", mealName = "Pirinç pilavı, Beyaz ekmek", carbsG = 60.0), server.entries.values.single())
@@ -265,7 +286,7 @@ class PersonalDiaryTest {
         start()
         connect()
         compose.add("Öğün")
-        click("Karbonhidratı tahmin et")
+        click("Yiyecek seç, karbonhidratı hesapla")
         click("Paketli besinin etiketini oku")
         compose.runOnIdle { model!!.readLabel { null } }
         shows("Fotoğraf okunamadı")

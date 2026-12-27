@@ -17,14 +17,16 @@ class Foods {
     record Portion(String label, double grams) {}
 
     /**
+     * @param group listede altında göründüğü başlık; kişinin kendi besininde yoktur
      * @param photo yiyeceğin İngilizce tanımı; yalnız fotoğraf tanımada kullanılır, istemciye gönderilmez
      * @param margin miktar porsiyonla seçilince karbonhidratın iki yana sapabileceği oran
      * @param measure miktarın birimi: g veya ml; null ise gram
+     * @param staple listede öne çıkarılan temel yiyecek
      * @param own kişinin kendi kaydettiği besin
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Food(String id, String name, @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) String photo,
-                double carbsPer100g, double margin, List<Portion> portions, String measure, Boolean own) {}
+    record Food(String id, String group, String name, @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) String photo,
+                double carbsPer100g, double margin, List<Portion> portions, String measure, Boolean own, Boolean staple) {}
 
     private final List<Food> all;
 
@@ -44,6 +46,6 @@ class Foods {
 
     /** Yiyecek ve porsiyon adları da contract/i18n içindedir. */
     private static Food translated(Food f) {
-        return new Food(f.id(), trOf(f.name()), f.photo(), f.carbsPer100g(), f.margin(), f.portions().stream().map(p -> new Portion(trOf(p.label()), p.grams())).toList(), f.measure(), f.own());
+        return new Food(f.id(), trOf(f.group()), trOf(f.name()), f.photo(), f.carbsPer100g(), f.margin(), f.portions().stream().map(p -> new Portion(trOf(p.label()), p.grams())).toList(), f.measure(), f.own(), f.staple());
     }
 }

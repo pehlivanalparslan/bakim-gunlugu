@@ -111,9 +111,9 @@ export function GlucoseChart({ readings, events = [], day, hidden = [], target }
               <text key={h} x={hourX(h)} y={base + 18} textAnchor={h === 0 ? 'start' : 'middle'}>{`${String(h).padStart(2, '0')}:00`}</text>
             ))}
             <line x1={0} x2={width} y1={y(URGENT)} y2={y(URGENT)} className="urgent-line" />
-            {parts.map((p) => <path key={p.area} d={p.area} className={`out ${p.level}`} />)}
+            {parts.map((p) => <path key={p.area} d={p.area} className={`beyond ${p.level}`} />)}
             <path d={path} className="line" />
-            {parts.map((p) => <path key={p.line} d={p.line} className={`out-line ${p.level}`} />)}
+            {parts.map((p) => <path key={p.line} d={p.line} className={`beyond-line ${p.level}`} />)}
             {sensor.map((r) => {
               const level = levelOf(r.value!, limits);
               return <circle key={r.id} cx={x(r.effectiveAt)} cy={y(r.value!)} r={level === 'urgent' ? 3.6 : 2.3} className={`dot ${level}`} />;
