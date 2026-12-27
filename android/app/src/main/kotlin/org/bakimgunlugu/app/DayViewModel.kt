@@ -309,6 +309,9 @@ class DayViewModel(
     /** Örnek kipte saat sabittir. */
     internal fun now() = if (personal) clock() else (state as? DayState.Loaded)?.view?.now?.let(::instantOf) ?: clock()
 
+    /** Kişisel günlüğe bağlanılmamış ve örnek sunucu da yok; gerçek telefonda hep böyledir. Kaydın gideceği yer yoktur. */
+    val needsConnection get() = !personal && state is DayState.Failed
+
     /** [today] doğruysa ekrandaki gün ne olursa olsun bugüne eklenir. */
     fun add(today: Boolean = false, type: EntryType = EntryType.MEAL) {
         openDraft { EntryDraft.new(if (today) turkeyDay(now()) else it.day, now()).copy(type = type) }
@@ -319,6 +322,7 @@ class DayViewModel(
     fun add(said: Command.Entry, text: String): String? {
         if (said.type !in entryTypes && me != null) return tr("Bu kayıt türünü ekleme izniniz yok.")
         if (state is DayState.SignedOut) return tr("Günlüğe giriş yapılmamış. Önce giriş yapın.")
+        if (needsConnection) return tr("Önce Günlük sekmesinden kişisel günlüğe bağlanın.")
         if (state !is DayState.Loaded) return tr("Günlük şu an açık değil. Günlük sekmesine bakıp yeniden deneyin.")
         add(today = true, said.type)
         fill(said, text)

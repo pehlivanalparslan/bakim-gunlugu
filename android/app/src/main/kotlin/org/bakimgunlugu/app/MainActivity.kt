@@ -27,11 +27,13 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -124,6 +126,7 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
     var tab by rememberSaveable { mutableStateOf(if (live.login != null) Tab.LIVE else Tab.DAILY) }
     val care = viewModel(key = "care") { CareViewModel(diary) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var needsConnection by rememberSaveable { mutableStateOf(false) }
     var listening by rememberSaveable { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current.applicationContext
@@ -211,7 +214,7 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
                 tab = Tab.DAILY
                 null
             }
-            is Command.Add -> {
+            is Command.Add -> if (diary.needsConnection) tr("Önce Günlük sekmesinden kişisel günlüğe bağlanın.") else {
                 val choice = addings(diary).find { it.name.equals(command.what, ignoreCase = true) }
                 choice?.let(::pick)
                 if (choice == null) tr("Bu kayıt türünü ekleme izniniz yok.") else null
@@ -270,13 +273,28 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
             shown, tab, { tab = it },
             // Günlük açılamadıysa diğer sekmelerdeki düğme, nedenini gösteren günlük sekmesine götürür.
             // Kayıt ekleyemeyen kişide düğme hiç görünmez.
-            canAdd = if (addings(diary).isEmpty()) null else if (tab == Tab.DAILY) diary.state is DayState.Loaded || diary.state is DayState.NotShared else diary.state !is DayState.Loading,
-        ) { adding = true }
+            // Bağlanılmamış günlükte düğme açıktır ve nedenini söyler.
+            canAdd = if (addings(diary).isEmpty()) null else if (diary.needsConnection) true else if (tab == Tab.DAILY) diary.state is DayState.Loaded || diary.state is DayState.NotShared else diary.state !is DayState.Loading,
+        ) { if (diary.needsConnection) needsConnection = true else adding = true }
     }
     if (adding && showTabs) AddMenu(addings(diary), { adding = false }) { choice ->
         adding = false
         pick(choice)
     }
+    if (needsConnection) AlertDialog(
+        onDismissRequest = { needsConnection = false },
+        title = { Text(tr("Önce kişisel günlüğe bağlanın")) },
+        text = { Text(tr("Kayıtlar kendi sunucunuzdaki günlüğe yazılır. Bu telefon henüz bir günlüğe bağlı değil.")) },
+        confirmButton = {
+            TextButton(onClick = {
+                needsConnection = false
+                sharing.leave()
+                tab = Tab.DAILY
+                diary.openConnect()
+            }) { Text(tr("Kişisel günlüğe bağlan")) }
+        },
+        dismissButton = { TextButton(onClick = { needsConnection = false }) { Text(tr("Vazgeç")) } },
+    )
     if (listening) BottomSheet(tr("Sesli komut"), { listening = false }) { VoicePanel(::ask, ::obey) }
     if (settings) BottomSheet(tr("Ayarlar"), { settings = false }) { SettingsPanel() }
 }
