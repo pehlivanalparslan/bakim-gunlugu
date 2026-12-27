@@ -24,6 +24,8 @@ spec:
           env:
             - {name: DATABASE_URL, value: "jdbc:postgresql://127.0.0.1:5432/gunluk"}
             - {name: DATABASE_USER, value: gunluk}
+            # Yalnız kendi ailenizse "false"; yoksa "true" bırakıp DIARY_CONTROLLER ve DIARY_PLACE ekleyin.
+            - {name: DIARY_CONSENT, value: "false"}
             - name: DATABASE_PASSWORD
               valueFrom: {secretKeyRef: {name: gunluk-database-password, key: latest}}
             - name: DIARY_KEY

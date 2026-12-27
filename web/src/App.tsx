@@ -12,6 +12,7 @@ import { may, MeContext, useMay, type Me } from './me';
 import { News } from './News';
 import { NightScreen } from './NightScreen';
 import { NowDialog } from './Now';
+import { ConsentPanel, ConsentScreen, PrivacyNotice, type ConsentInfo } from './Privacy';
 import { ReportView } from './Report';
 import { Settings, SettingsButton } from './Settings';
 import { Sharing } from './Sharing';
@@ -44,7 +45,10 @@ export function App() {
     return () => abort.abort();
   }, [attempt]);
 
-  if (session && session !== 'error' && session.signedIn) return <MeContext value={session.me}><Sections personal={session.personal} me={session.me} communityUrl={session.communityUrl} onSignedOut={check} /></MeContext>;
+  if (session && session !== 'error' && session.signedIn && session.consent && !session.consent.givenAt) {
+    return <ConsentScreen info={session.consent} owner={!!session.me?.owner} onDone={check} />;
+  }
+  if (session && session !== 'error' && session.signedIn) return <MeContext value={session.me}><Sections personal={session.personal} me={session.me} communityUrl={session.communityUrl} consent={session.consent} onSignedOut={check} /></MeContext>;
   if (session && session !== 'error' && session.screen) return <NightScreen onLeft={check} />;
   return (
     <main className="signin">
@@ -57,6 +61,7 @@ export function App() {
         </div>
       )}
       {session && session !== 'error' && <SignIn accountExists={session.accountExists} onSignedIn={check} />}
+      {session && session !== 'error' && session.consent && <PrivacyNotice info={session.consent} />}
     </main>
   );
 }
@@ -76,7 +81,7 @@ function visible(section: Section, personal: boolean, me?: Me): boolean {
   }
 }
 
-function Sections({ personal, me, communityUrl, onSignedOut }: { personal: boolean; me?: Me; communityUrl?: string; onSignedOut: () => void }) {
+function Sections({ personal, me, communityUrl, consent, onSignedOut }: { personal: boolean; me?: Me; communityUrl?: string; consent?: ConsentInfo; onSignedOut: () => void }) {
   const shown = SECTIONS().filter(([key]) => visible(key, personal, me));
   const [chosen, setSection] = useState<Section>('diary');
   // İzin daraldıysa kişi göremediği bölümde kalmaz.
@@ -125,7 +130,7 @@ function Sections({ personal, me, communityUrl, onSignedOut }: { personal: boole
       {!section ? <main><p>{tr('Sizinle henüz bir bölüm paylaşılmadı.')}</p><button onClick={() => signOut().then(onSignedOut, () => {})}>{tr('Çıkış yap')}</button></main>
         : section === 'tasks' ? <Tasks personal={personal} onSignedOut={onSignedOut} />
         : section === 'news' ? <News personal={personal} onSignedOut={onSignedOut} />
-        : section === 'sharing' ? <Sharing me={me} onSignedOut={onSignedOut} />
+        : section === 'sharing' ? <><Sharing me={me} onSignedOut={onSignedOut} />{consent && me?.owner && <ConsentPanel info={consent} onWithdrawn={onSignedOut} />}</>
         : section === 'care' ? <Care personal={personal} onSignedOut={onSignedOut} /> : <Diary tab={section} personal={personal} onSignedOut={onSignedOut} spoken={spoken} onSpokenTaken={() => setSpoken(undefined)} />}
     </>
   );
