@@ -287,7 +287,8 @@ struct LiveHero<Tools: View>: View {
                 }
                 let curve = liveCurve(readings, hours: 3, now: now)
                 if !curve.isEmpty {
-                    DotCurve(points: curve, range: 50...max(200, (curve.map(\.value).max() ?? 0) + 10), marksLatest: tone != .stale, band: colors.ring, line: colors.front)
+                    DotCurve(points: curve, range: 50...max(200, (curve.map(\.value).max() ?? 0) + 10), marksLatest: tone != .stale,
+                             band: tone == .stale ? Color.white.opacity(0.35) : colors.ring, line: colors.front)
                         .frame(height: 110)
                     hours(liveHours(3, every: 1, now: now), scale: 1, inset: 9, last: true)
                 }

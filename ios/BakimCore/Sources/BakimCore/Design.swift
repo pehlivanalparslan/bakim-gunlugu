@@ -44,7 +44,7 @@ public enum Design: String, CaseIterable, Codable, Sendable, Identifiable {
 
     public var about: String {
         switch self {
-        case .ufuk: tr("Günün bir manzara gibi görünür: eğri arazidir, dün arkadaki sırttır.")
+        case .ufuk: tr("Günün bir manzara gibi görünür: eğri arazidir, üstünde güneş veya ay durur.")
         case .kadran: tr("Günün 24 saatlik bir kadranda döner; sık kullanılan kayıtlar tek dokunuştadır.")
         case .damla: tr("Renkli bloklar ve kısa cümleler; Damla karakteri durumu anlatır.")
         }

@@ -15,8 +15,6 @@ nonisolated private func path(_ points: [CGPoint]) -> Path { Path { $0.addLines(
 /// Ufuk: eğrinin altı zemin, 180 üstü tepe örtüsü, 70 altı pembe dolgu.
 struct Terrain: View {
     let points: [CurvePoint]
-    /// Dünün eğrisi; yoksa boş.
-    var back: [CurvePoint] = []
     var range: ClosedRange<Double> = 40...240
     var lineWidth: CGFloat = 4
     var limits = true
@@ -36,7 +34,6 @@ struct Terrain: View {
                 return path(run + [CGPoint(x: last.x, y: edge), CGPoint(x: first.x, y: edge)])
             }
             let high = level(bounds.upperBound, size.height), low = level(bounds.lowerBound, size.height)
-            for run in back.runs { context.fill(area(run.map(place), to: size.height), with: .color(Palette.of(.ridge, design))) }
             for run in points.runs {
                 let line = run.map(place)
                 context.fill(area(line, to: size.height), with: .color(ground ?? Palette.of(.ground, design)))
