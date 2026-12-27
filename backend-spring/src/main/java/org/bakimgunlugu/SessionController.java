@@ -22,6 +22,7 @@ class SessionController {
     /** me: giriş yapan kişi ve izinleri; istemci paylaşılmayan bölümü göstermez. communityUrl: ayrı topluluk sunucusunun adresi; kapalıysa yoktur.
      *  screen: bu cihaz eşlenmiş bir televizyon veya gece ekranıysa true, değilse yoktur.
      *  manyDiaries: hesaplar kişiseldir (PeopleController) ve her istek günlüğünü Diary-Id başlığıyla söyler. me, yalnız günlük seçildiyse vardır.
+     *  O sunucuda accountExists false ise ilk hesap kurulum koduyla açılır.
      *  consent: günlük sahibinin açık rızası isteniyorsa metnin bilgileri ve durumu. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record State(boolean personal, boolean accountExists, boolean signedIn, Person.View me, String communityUrl, Boolean screen, Consent.View consent, Boolean manyDiaries) {}
@@ -61,7 +62,7 @@ class SessionController {
     @GetMapping("/api/v1/session")
     State state(Person person, People.Account signedIn, @CookieValue(name = ScreenController.COOKIE, required = false) String screen) {
         var known = mode.personal() && screenDiaries.in(screen, screens::known).orElse(false) ? true : null;
-        if (current.many()) return new State(true, true, signedIn != null, person == null ? null : person.view(), communityUrl, known, consent.view(person != null), true);
+        if (current.many()) return new State(true, people.anyone(), signedIn != null, person == null ? null : person.view(), communityUrl, known, consent.view(person != null), true);
         return new State(mode.personal(), account.exists(), person != null, person == null ? null : person.view(), communityUrl,
                 known, consent.view(person != null), null);
     }

@@ -347,6 +347,14 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; } legend { padding: 0
 .code { font-size: 1.75rem; letter-spacing: .02em; text-align: center; overflow-wrap: anywhere; user-select: all; }
 .hidden-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+/* Birden çok günlük: kimin günlüğünün açık olduğu kaydırırken de görünür. */
+.whose-bar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; max-width: 74rem; margin: 0 auto; padding: .5rem .75rem; background: var(--background); border-bottom: 1px solid var(--line); }
+.whose-bar p { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; } .whose-bar strong, .whose strong { font-size: 1.125rem; }
+.whose { padding: .625rem .875rem; border-radius: .875rem; background: var(--segment-track); overflow-wrap: anywhere; }
+.stack { display: grid; gap: .875rem; justify-items: start; } .stack > :is(form, p, .code) { width: 100%; padding: 0; }
+.qr { display: block; width: min(15rem, 100%); margin-inline: auto; background: #fff; border-radius: .875rem; } .qr path { fill: #000; shape-rendering: crispEdges; }
+.link { overflow-wrap: anywhere; user-select: all; font-size: .9375rem; }
+
 /* Sesli komut, ayarlar ve erişilebilirlik */
 .skip { position: absolute; z-index: 2; left: .75rem; top: -4rem; padding: .75rem 1rem; border-radius: .875rem; background: var(--accent); color: var(--on-accent); font-weight: 600; } .skip:focus { top: .75rem; }
 .tools { max-width: 74rem; margin: 0 auto; padding: .75rem .75rem 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; } .signin .tools { width: 100%; padding: 0; }

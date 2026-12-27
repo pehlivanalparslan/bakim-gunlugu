@@ -6,6 +6,7 @@ import { Icon } from './Icon';
 import { useMay } from './me';
 import { formatAge, formatNumber, formatTime, formatUnits, parseNumber } from './format';
 import { tr } from './i18n';
+import { Whose } from './Whose';
 
 const COLOR: Record<NowAdvice['level'], string> = {
   UNKNOWN: '', VERY_LOW: 'very-low', LOW: 'low', FALLING: 'low', IN_RANGE: 'in-range', HIGH: 'high', VERY_HIGH: 'very-high',
@@ -168,6 +169,7 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
         <button type="button" className="square" aria-label={tr('Kapat')} onClick={onClose}><Icon name="close" /></button>
         <h2 id="now-title">{editing ? tr('Doz ayarlarım') : estimating ? tr('Kayıtlardan K/İ ve İDF') : tr('Şimdi ne yapmalı?')}</h2>
       </div>
+      <Whose />
       {!personal && <p className="banner">{tr('Örnek kip: değerler sentetiktir, gerçek karar için kullanmayın.')}</p>}
       {editing ? (
         <SettingsForm settings={settings ?? undefined} draft={draft} onCancel={() => { setEditing(false); setDraft(undefined); }}

@@ -23,6 +23,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
  */
 class DiaryFilter extends OncePerRequestFilter {
     static final String HEADER = "Diary-Id";
+    /** Tarayıcının bağlantıyla açtığı belge ve indirme başlık gönderemez; günlüğü adreste söyler. Yalnız okuma içindir. */
+    static final String PARAMETER = "diary";
     static final String ACCOUNT = "account";
 
     private final People people;
@@ -50,7 +52,7 @@ class DiaryFilter extends OncePerRequestFilter {
         }
         request.setAttribute(ACCOUNT, account.get());
         var path = request.getRequestURI();
-        var asked = request.getHeader(HEADER);
+        var asked = request.getHeader(HEADER) != null || !request.getMethod().equals("GET") ? request.getHeader(HEADER) : request.getParameter(PARAMETER);
         var session = path.equals("/api/v1/session");
         // Kişinin kendisiyle ilgili adresler hiçbir günlüğe dokunmaz; ekranın günlüğünü çerezi söyler (ScreenDiaries).
         if (!path.startsWith("/api/v1/") || path.startsWith("/api/v1/account") || path.startsWith("/api/v1/people") || path.equals("/api/v1/screen") || session && (asked == null || !request.getMethod().equals("GET"))) {

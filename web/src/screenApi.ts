@@ -1,5 +1,6 @@
 // contract/openapi.yaml ile aynı tipler: gece ve televizyon ekranı.
-import { languageHeader, tr } from './i18n';
+import { requestHeaders } from './diary';
+import { tr } from './i18n';
 import { send, SignedOut } from './api';
 
 export type Trend = 'doubleUp' | 'up' | 'slightUp' | 'flat' | 'slightDown' | 'down' | 'doubleDown';
@@ -16,7 +17,7 @@ export const leaveScreen = () => send('screen', 'DELETE', undefined, tr('Ekran k
 
 /** Bağlantı kaldırıldıysa SignedOut, sunucuya ulaşılamadıysa başka bir hata verir. */
 export async function fetchScreen(): Promise<ScreenView> {
-  const response = await fetch('/api/v1/screen', { headers: languageHeader() });
+  const response = await fetch('/api/v1/screen', { headers: requestHeaders() });
   if (response.status === 401) throw new SignedOut();
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
