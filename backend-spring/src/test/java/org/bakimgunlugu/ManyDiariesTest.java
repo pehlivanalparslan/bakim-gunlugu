@@ -165,7 +165,8 @@ class ManyDiariesTest {
     void sharedComponentsKeepNoDiaryData() {
         var harmless = Map.of(
                 "ApplePush.token", "Apple anahtarı", "ApplePush.tokenMade", "Apple anahtarı", "CurrentDiary.chosen", "seçimin kendisi", "Diaries.prepared", "yalnız kimlikler",
-                "Diaries.seal", "sunucunun anahtarı", "DiaryScope.diaries", "ayrılan nesneler", "DiaryScope.beans", "Spring", "News.slots", "haberler");
+                "Diaries.seal", "sunucunun anahtarı", "DiaryScope.diaries", "ayrılan nesneler", "DiaryScope.beans", "Spring", "News.slots", "haberler",
+                "Creators.all", "uygulamayla gelen liste", "Foods.all", "uygulamayla gelen liste");
         var scanner = new ClassPathScanningCandidateComponentProvider(true);
         var found = new TreeSet<String>();
         for (var bean : scanner.findCandidateComponents("org.bakimgunlugu")) {
