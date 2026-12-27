@@ -45,10 +45,11 @@ targets:
         # Sessizde çalan çok düşük uyarısı; critical-alerts izni eklenince true yapılır (sunucuda da push.critical=true).
         BakimCriticalAlerts: false
         NSSupportsLiveActivitiesFrequentUpdates: true
-        # Sensörün Bluetooth bağlantısı uygulamayı uyandırır; "fetch" sensör yakında değilken iOS'un uygun gördüğü yenilemedir.
-        UIBackgroundModes: [bluetooth-central, fetch]
+        # "audio" ve BakimStayAwake, arka planda sessiz sesle uyanık kalmak içindir (StayAwake.swift). App Store reddedebilir; oraya
+        # gönderilecek derlemede "audio"yu silin, BakimStayAwake değerini false yapın. "fetch" iOS'un uygun gördüğü yenilemedir.
+        UIBackgroundModes: [audio, fetch]
+        BakimStayAwake: true
         BGTaskSchedulerPermittedIdentifiers: [org.bakimgunlugu.app.yenile]
-        NSBluetoothAlwaysUsageDescription: Seçtiğiniz sensör yakındayken yeni ölçümde uygulamayı uyandırır; kilit ekranındaki değer kendiliğinden güncellenir. Sensöre komut gönderilmez.
         NSCameraUsageDescription: Öğünün fotoğrafından karbonhidrat tahmini yapmak ve paketli besinin etiketini telefonda okumak için. Bakım bölümünde kamera, tıbbi belgeyi tarayıp günlüğünüze eklemek için de kullanılır; öğün ve etiket fotoğrafı kaydedilmez.
         # Sesli komut: konuşma yalnız telefonun içinde tanınır.
         NSMicrophoneUsageDescription: Sesli komut verdiğinizde sizi dinler. Ses kaydedilmez ve telefondan çıkmaz.
