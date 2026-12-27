@@ -178,6 +178,20 @@ class PeopleTest {
         assertEquals(DiaryLogin(HOST, "", null, "teyze", true, "b", "Can"), logins.load())
     }
 
+    @Test fun `evdeki sunucunun daveti bağlanma formundan sonra hesap sayfasını açar`() {
+        diaries = emptyList()
+        signedIn = false
+        val home = InviteLink("192.168.1.20:8443", "ABCDEFGHJKLMNP23", LINK.invite)
+        start(login = null, invite = home)
+        compose.runOnIdle {
+            assertTrue(model.connecting)
+            model.connect("", "", "uzun bir şifre 1", false, invite = home.web)
+        }
+        compose.waitForIdle()
+        compose.runOnIdle { assertTrue(!model.connecting) }
+        shows("Can için tutulan günlüğe \"Teyze\" adıyla davet edildiniz.")
+    }
+
     @Test fun `hesabı olan kişi daveti onaylayarak katılır`() {
         diaries = listOf(ece)
         start(invite = LINK)

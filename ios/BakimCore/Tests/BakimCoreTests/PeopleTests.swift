@@ -269,7 +269,7 @@ private func login(_ diary: DiaryChoice? = nil, address: String = host) throws -
         // Öteki günlükten kapatılmaz.
         export.choose(false, &state)
         let whom = try login(can).who
-        #expect(state.choice == true && state.diary == whom)
+        #expect(state.choice == true && state.diary == whom && state.diaryId == "b")
         #expect(await home.server.sent.filter { $0.hasPrefix("ölçüm") } == ["ölçüm 1 b"])
         let read = try JSONDecoder().decode(ExportState.self, from: JSONEncoder().encode(state))
         #expect(read == state)

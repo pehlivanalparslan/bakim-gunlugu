@@ -32,6 +32,10 @@ targets:
         CFBundleDevelopmentRegion: tr
         CFBundleLocalizations: [tr, en]
         UILaunchScreen: {}
+        # Davet sayfasındaki "Uygulamada aç" düğmesi (bakimgunlugu://davet?…); kişi onaylamadan katılınmaz.
+        CFBundleURLTypes:
+          - CFBundleURLName: org.bakimgunlugu.davet
+            CFBundleURLSchemes: [bakimgunlugu]
         # Uygulama simgesine basılı tutunca kart iki dokunuşta açılır.
         UIApplicationShortcutItems:
           - UIApplicationShortcutItemType: kart

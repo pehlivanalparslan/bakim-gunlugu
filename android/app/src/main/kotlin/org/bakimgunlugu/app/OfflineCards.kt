@@ -48,6 +48,12 @@ object OfflineCards {
         openStore(context).delete()
     }
 
+    /** Erişimi biten veya silinen günlüğün kartı kalmaz. */
+    fun keepOnly(context: Context, addresses: Set<String>) {
+        val saved = openStore(context).load() ?: return
+        if (saved.address !in addresses) update(context, null, null)
+    }
+
     /** Başka günlüğe geçilir veya bağlantı kalkarsa ([address] null) kopya ve izin silinir. Aynı hesabın öteki günlüğü açıkken durur. */
     fun update(context: Context, address: String?, view: CareView?, person: String? = null) {
         if (!isOn(context)) return

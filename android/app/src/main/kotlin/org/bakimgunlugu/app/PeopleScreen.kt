@@ -250,7 +250,7 @@ private fun AccountPage(model: PeopleViewModel, modifier: Modifier) {
             model.show(null)
             model.day.signOut()
         }
-        Disconnect(model.day)
+        Disconnect(model.day) { model.show(null) }
     }
 }
 

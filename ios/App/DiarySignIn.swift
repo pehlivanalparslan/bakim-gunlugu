@@ -30,6 +30,12 @@ struct DiarySignIn: View {
         self.closeForm = closeForm
         self.unsaved = unsaved
         _name = State(initialValue: model.login?.name ?? "")
+        // Davet bağlantısı adresi ve kodları doldurur; kişi yalnız şifresini belirler.
+        guard connecting, let link = model.invitation else { return }
+        _address = State(initialValue: link.address)
+        _code = State(initialValue: link.server)
+        _invite = State(initialValue: link.invite)
+        _joining = State(initialValue: true)
     }
 
     var body: some View {
@@ -98,14 +104,14 @@ struct DiarySignIn: View {
                     .onSubmit { focus = .password }
                     .focused($focus, equals: .name)
             }
-            Text(tr("Günlük sahibiyseniz boş bırakabilirsiniz.")).type(.secondary).foregroundStyle(Palette.textMuted)
+            Text(tr("Kendi sunucunuzdaki günlüğün sahibiyseniz boş bırakabilirsiniz. Hesabınızı davetle açtıysanız kullanıcı adınızı yazın.")).type(.secondary).foregroundStyle(Palette.textMuted)
         }
         secret(tr("Günlüğün şifresi"))
     }
 
     @ViewBuilder
     private var invitation: some View {
-        Text(tr("Günlük sahibinin size verdiği davet kodunu yazın ve kendi şifrenizi belirleyin. Şifrenizi günlük sahibi göremez.")).type(.body)
+        Text(tr("Günlük sahibinin size verdiği davet kodunu veya bağlantının tamamını yazın ve kendi şifrenizi belirleyin. Şifrenizi günlük sahibi göremez.")).type(.body)
         InputField(label: tr("Davet kodu"), focused: focus == .invite) {
             TextField(tr("Davet kodu"), text: $invite, prompt: Text(verbatim: ""))
                 .accessibilityLabel(tr("Davet kodu"))
@@ -166,7 +172,7 @@ struct DiarySignIn: View {
     }
 
     private var complete: Bool {
-        !password.isEmpty && (!joining || !invite.isEmpty) && (!connecting || !address.isEmpty)
+        !password.isEmpty && (!joining || !invite.isEmpty) && (!connecting || !address.isEmpty || joining && InviteLink(invite) != nil)
     }
 
     private func submit() {
@@ -185,6 +191,7 @@ struct DiarySignIn: View {
 
 struct DisconnectButton: View {
     let model: DayModel
+    var done: () -> Void = {}
     @State private var asking = false
     @State private var failed = false
 
@@ -193,7 +200,10 @@ struct DisconnectButton: View {
             .buttonStyle(SecondaryButtonStyle())
             .confirmationDialog(tr("Bağlantı kaldırılsın mı?"), isPresented: $asking, titleVisibility: .visible) {
                 Button(tr("Kaldır"), role: .destructive) {
-                    do { try model.disconnect() } catch { failed = true }
+                    do {
+                        try model.disconnect()
+                        done()
+                    } catch { failed = true }
                 }
             } message: {
                 Text(tr("Adres, kod ve şifre bu telefondan silinir. Bilgisayardaki kayıtlar kalır."))

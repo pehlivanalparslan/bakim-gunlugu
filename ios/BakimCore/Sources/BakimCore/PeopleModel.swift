@@ -48,6 +48,7 @@ public final class PeopleModel {
     public func receive(_ link: InviteLink) {
         guard !busy, !day.busy else { return }
         page = nil
+        day.closeConnect()
         (invited, refused, message) = (nil, nil, nil)
         var link = link
         // Web'den gelen bağlantıda evdeki sunucunun güvenlik kodu yazmaz.

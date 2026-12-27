@@ -159,7 +159,12 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
         if (diary.person != null && remindersFor == null) others(diary)?.let { Reminders.keepOnly(context, it - diary.who.orEmpty()) }
         else Reminders.update(context, remindersFor, care.view, person = diary.person)
     }
-    LaunchedEffect(diary.account) { others(diary)?.let { Reminders.keepOnly(context, it) } }
+    LaunchedEffect(diary.account) { 
+        others(diary)?.let {
+            Reminders.keepOnly(context, it)
+            OfflineCards.keepOnly(context, it)
+        }
+    }
     val people = viewModel(key = "people") { PeopleViewModel(diary) }
     LaunchedEffect(invite) {
         invite?.let(people::receive)

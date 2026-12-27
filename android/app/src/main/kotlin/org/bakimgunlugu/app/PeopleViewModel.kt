@@ -35,6 +35,7 @@ class PeopleViewModel(val day: DayViewModel) : ViewModel() {
     var message by mutableStateOf<String?>(null)
         private set
     private var job: Job? = null
+    private var formShown: InviteLink? = null
 
     private val signedIn get() = day.login?.many == true && day.state !is DayState.SignedOut
     /** Davet, bu telefondaki açık hesapla kabul edilebilir. */
@@ -79,7 +80,11 @@ class PeopleViewModel(val day: DayViewModel) : ViewModel() {
             return
         }
         // Android ev ağı izni bağlanma formunda istenir.
-        if (link.server.isNotEmpty() && login == null) return day.openConnect()
+        // Oradan geri gelen davet kişisel hesap ister ve izin artık verilmiştir.
+        if (link.server.isNotEmpty() && login == null && link != formShown) {
+            formShown = link
+            return day.openConnect()
+        }
         job = viewModelScope.launch {
             try {
                 val (server, info) = day.look(link)

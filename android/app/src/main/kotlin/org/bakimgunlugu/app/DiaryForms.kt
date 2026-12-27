@@ -174,7 +174,7 @@ internal fun Tick(label: String, on: Boolean, enabled: Boolean, onChange: (Boole
 }
 
 @Composable
-internal fun Disconnect(model: DayViewModel) {
+internal fun Disconnect(model: DayViewModel, onDone: () -> Unit = {}) {
     var asking by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     SecondButton(tr("Bağlantıyı kaldır"), enabled = !model.busy) { asking = true }
@@ -186,6 +186,7 @@ internal fun Disconnect(model: DayViewModel) {
             TextButton(onClick = {
                 asking = false
                 failed = !model.disconnect()
+                if (!failed) onDone()
             }) { Text(tr("Kaldır")) }
         },
         dismissButton = { TextButton(onClick = { asking = false }) { Text(tr("Vazgeç")) } },

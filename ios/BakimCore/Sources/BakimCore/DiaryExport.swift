@@ -36,6 +36,12 @@ public struct ExportState: Codable, Equatable, Sendable {
     /// İnsülin kayıtlarının günlüğe aktarıldığı son an.
     public var insulinSentTo: Date?
 
+    /// Sensörün günlüğünün sunucudaki kimliği; ölçümler o günlüğe yazılıyorsa bilinir.
+    public var diaryId: String? {
+        guard choice == true, let diary, let line = diary.lastIndex(of: "\n") else { return nil }
+        return String(diary[diary.index(after: line)...])
+    }
+
     public init(choice: Bool? = nil) { self.choice = choice }
 
     /// Kişi anahtarı `diary` açıkken çevirdi. Başka günlük için açık olan seçim buradan kapatılmaz.

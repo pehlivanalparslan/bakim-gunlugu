@@ -295,7 +295,7 @@ public final class DayModel {
     }
 
     public func closeConnect() {
-        guard !busy else { return }
+        guard !busy, connecting else { return }
         connecting = false
         invitation = nil
     }
