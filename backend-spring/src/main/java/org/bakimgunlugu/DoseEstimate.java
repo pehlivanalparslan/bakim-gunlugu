@@ -57,7 +57,18 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
      * offer: bir seferde uygulanabilecek değer; yalnız mevcut ayardan farklıysa vardır.
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Row(String id, Kind kind, String title, String unit, BigDecimal current, BigDecimal value, BigDecimal offer, String text, List<Used> records) {}
+    record Row(String id, Kind kind, String title, String unit, BigDecimal current, BigDecimal value, BigDecimal offer, String text, List<Used> records) {
+        /** Yapay zekanın değeri, uygulamanın önerdiği adımla aynı yönde ve en çok %10'dur; daha çok insülin yönünde uygulamanın önerisini aşamaz. */
+        boolean accepts(BigDecimal to) {
+            if (offer == null || current == null || !valid(to, kind) || towardsCurrent(to).compareTo(to) != 0) return false;
+            return offer.compareTo(current) < 0 ? to.compareTo(offer) >= 0 && to.compareTo(current) < 0 : to.compareTo(current) > 0 && to.compareTo(most(current)) <= 0;
+        }
+
+        /** Mevcut ayara doğru yuvarlanır. */
+        BigDecimal towardsCurrent(BigDecimal value) {
+            return round(value, kind == Kind.CARBS ? TENTH : BigDecimal.ONE, current != null && value.compareTo(current) < 0 ? RoundingMode.CEILING : RoundingMode.FLOOR);
+        }
+    }
 
     /** Hesaba katılan kayıt. value: yalnız bu kayıttan çıkan değer; anlamlı değilse yoktur. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -72,8 +83,12 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
     /** Son değişiklikten önceki dilimler; geri alınabilsin diye saklanır. */
     record Previous(String at, List<Period> periods) {}
 
-    /** Kişinin ekranda görüp seçtiği değişiklik. */
-    record Change(String id, BigDecimal from, BigDecimal to) {}
+    /** Kişinin ekranda görüp seçtiği değişiklik. ai: uygulamanın değil yapay zekanın önerdiği değer; aynı sınırlardan yeniden geçer. */
+    record Change(String id, BigDecimal from, BigDecimal to, Boolean ai) {
+        Change(String id, BigDecimal from, BigDecimal to) {
+            this(id, from, to, null);
+        }
+    }
 
     record Changes(List<Change> changes) {}
 
@@ -201,7 +216,7 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
         for (var c : chosen.changes()) {
             var row = c == null ? null : rows.stream().filter(r -> r.id().equals(c.id())).findFirst().orElse(null);
             if (settings == null || row == null || row.offer() == null || c.from() == null || c.to() == null
-                    || row.current().compareTo(c.from()) != 0 || row.offer().compareTo(c.to()) != 0) {
+                    || row.current().compareTo(c.from()) != 0 || (Boolean.TRUE.equals(c.ai()) ? !row.accepts(c.to()) : row.offer().compareTo(c.to()) != 0)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, tr("Kayıtlar veya ayarlar değişti. Yeni sonuca bakıp yeniden seçin"));
             }
             byId.put(c.id(), c.to());

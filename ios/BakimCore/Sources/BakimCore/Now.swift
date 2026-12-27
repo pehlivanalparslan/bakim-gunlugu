@@ -57,6 +57,8 @@ public struct NowAdvice: Decodable, Sendable {
     public let notes: [String]
     /// Hesabın dayandığı ölçüm, doz, öğün ve ayarların özeti.
     public let basis: String?
+    /// Yalnız sabit güvenlik adımları geçerlidir, yapay zekaya sorulmaz. Eski sunucuda yoktur.
+    public let rulesOnly: Bool?
 
     /// Kayıtlar ve ölçüm aynıysa doğrudur; etkisi süren insülinin zamanla azalması değişiklik sayılmaz.
     func sameBasis(as other: NowAdvice) -> Bool {
@@ -89,7 +91,7 @@ func parseDecimal(_ text: String, decimals: Int = 2) -> Decimal? {
 @MainActor @Observable
 public final class NowModel {
     public private(set) var settings: DoseSettings?
-    public private(set) var advice: NowAdvice?
+    public private(set) var advice: NowAdvice? { didSet { ai.update(state: advice.map { "\($0.level) \($0.rulesOnly == true)" }, basis: advice?.basis, never: advice?.rulesOnly == true) } }
     /// Gösterilen öneri, girilen değerlerle yapılmış hesaptır.
     public private(set) var calculated = false
     public private(set) var busy = false
@@ -134,8 +136,12 @@ public final class NowModel {
     private var calculating = false
     private(set) var task: Task<Void, Never>?
     public let day: DayModel
+    public let ai: AiModel
 
-    public init(day: DayModel) { self.day = day }
+    public init(day: DayModel) {
+        self.day = day
+        ai = AiModel(day: day) { try await $0.askAiNow() }
+    }
 
     public var canCalculate: Bool { advice.map { !$0.low } == true && settings != nil }
     public var needsSettings: Bool { advice.map { !$0.low } == true && settingsKnown && settings == nil }
@@ -247,7 +253,10 @@ public final class NowModel {
         refresh()
     }
 
-    public func stop() { task?.cancel() }
+    public func stop() {
+        task?.cancel()
+        ai.stop()
+    }
 
     /// Yalnız son sorunun yanıtı gösterilir.
     private func ask(_ question: NowQuestion, calculate: Bool) {

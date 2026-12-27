@@ -35,6 +35,7 @@ struct NowScreen: View {
             }
         }
         .task { model.refresh() }
+        .task { await model.ai.load() }
         .task(id: LifeKey(answers: model.answers, calculated: model.calculated, active: scenePhase == .active)) {
             // Kalan süre telefon uyurken de azalır; uygulama öne gelince süresi geçmiş rakam hemen kalkar.
             guard scenePhase == .active else { return }
@@ -47,7 +48,11 @@ struct NowScreen: View {
             }
             model.dropOldConfirmation()
         }
-        .onChange(of: day.signedOut) { if !day.signedOut { model.refresh() } }
+        .onChange(of: day.signedOut) {
+            guard !day.signedOut else { return }
+            model.refresh()
+            Task { await model.ai.load() }
+        }
         .onDisappear { model.stop() }
         .sheet(isPresented: $editing, onDismiss: { estimated = nil }) { DoseSettingsForm(model: model, estimated: estimated) }
         // Form, hesap ekranı kapandıktan sonra açılır; iki pencere birlikte açılamaz.
@@ -65,6 +70,7 @@ struct NowScreen: View {
                     if let advice = model.advice {
                         if model.calculated { result(advice) }
                         state(advice)
+                        AiPanel(model: model.ai, quiet: advice.low)
                         if advice.low { RecheckCard() }
                         if model.needsSettings { invitation }
                         if model.canCalculate { questions }

@@ -8,6 +8,7 @@ import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -23,10 +24,15 @@ class PersonalServer implements AutoCloseable {
     final ConfigurableApplicationContext context;
     private final List<Phone> phones = new ArrayList<>();
 
-    PersonalServer(Path folder, String... more) {
-        context = new SpringApplicationBuilder(Application.class).run(Stream.concat(Stream.of("--server.port=0", "--spring.profiles.active=kisisel", "--separate-doses.file=",
-                "--diary.setup-code=" + CODE, "--diary.database=" + folder.resolve("kisisel.db"), "--diary.key-file=" + folder.resolve("gunluk.key")),
-                Stream.of(more)).toArray(String[]::new));
+    PersonalServer(Path folder, String... extra) {
+        this(folder, app -> {}, extra);
+    }
+
+    PersonalServer(Path folder, Consumer<SpringApplicationBuilder> change, String... extra) {
+        var app = new SpringApplicationBuilder(Application.class);
+        change.accept(app);
+        context = app.run(Stream.concat(Stream.of("--server.port=0", "--spring.profiles.active=kisisel", "--separate-doses.file=",
+                "--diary.setup-code=" + CODE, "--diary.database=" + folder.resolve("kisisel.db"), "--diary.key-file=" + folder.resolve("gunluk.key")), Stream.of(extra)).toArray(String[]::new));
     }
 
     Phone phone() {
