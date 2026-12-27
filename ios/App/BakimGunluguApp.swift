@@ -12,6 +12,7 @@ struct BakimGunluguApp: App {
 
     init() {
         AppLanguage.restore()
+        AppDesign.restore()
         // iOS uygulamayı arka planda ekransız açtığında da çalışır.
         RemoteUpdate.shared.start()
         Reminders.shared.start()
@@ -166,6 +167,7 @@ private struct RootView: View {
             .sheet(item: Binding { day.draft } set: { if $0 == nil { day.closeDraft() } }) { draft in
                 EntryForm(model: day, opened: draft) { tab = .daily }
             }
+            .environment(\.design, Design.current)
     }
 
     private var tabs: some View {
@@ -358,9 +360,9 @@ private struct TabBar: View {
                 Button(action: add) {
                     Image(systemName: "plus")
                         .font(.system(size: 24, weight: .semibold))
-                        .foregroundStyle(Palette.onAccent)
+                        .foregroundStyle(Palette.onAdd)
                         .frame(width: big ? 70 : 58, height: big ? 70 : 58)
-                        .background(Palette.accent, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .background(Palette.add, in: RoundedRectangle(cornerRadius: Corner.button, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(tr("Kayıt ekle"))

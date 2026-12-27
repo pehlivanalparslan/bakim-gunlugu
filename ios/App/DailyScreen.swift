@@ -219,8 +219,8 @@ struct DailyScreen: View {
                     .foregroundStyle(on ? Palette.background : Palette.text)
                     .padding(.horizontal, 12)
                     .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(on ? Palette.text : Palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .outlined(14)
+                    .background(on ? Palette.text : Palette.surface, in: RoundedRectangle(cornerRadius: Corner.control, style: .continuous))
+                    .outlined(Corner.control)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

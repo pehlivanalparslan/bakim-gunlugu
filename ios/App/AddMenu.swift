@@ -50,8 +50,8 @@ struct AddMenu: View {
     private func button(_ kind: AddKind, @ViewBuilder label: () -> some View) -> some View {
         Button { pick(kind) } label: {
             label()
-                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .outlined(18)
+                .background(Palette.surface, in: RoundedRectangle(cornerRadius: Corner.row, style: .continuous))
+                .outlined(Corner.row)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -69,7 +69,7 @@ struct AddMenu: View {
                 .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(Palette.glucose)
                 .frame(width: 36, height: 36)
-                .background(Palette.accentSoft, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .background(Palette.accentSoft, in: RoundedRectangle(cornerRadius: Corner.icon, style: .continuous))
                 .accessibilityHidden(true)
         }
     }

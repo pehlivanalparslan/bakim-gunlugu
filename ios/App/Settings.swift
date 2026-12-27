@@ -12,6 +12,7 @@ struct SettingsSheet: View {
             VStack(alignment: .leading, spacing: 20) {
                 SheetHeader(title: tr("Ayarlar"), closeLabel: tr("Kapat"), close: close)
                 VStack(alignment: .leading, spacing: 16) {
+                    DesignSetting()
                     LanguageSetting()
                     VStack(alignment: .leading, spacing: 16) {
                         Text(tr("Erişilebilirlik")).sectionTitle()
@@ -53,8 +54,8 @@ struct SettingsSheet: View {
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity)
                 .tall(48)
-                .background(on ? Palette.text : Palette.background, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .outlined(14)
+                .background(on ? Palette.text : Palette.background, in: RoundedRectangle(cornerRadius: Corner.control, style: .continuous))
+                .outlined(Corner.control)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

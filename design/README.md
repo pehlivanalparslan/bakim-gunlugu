@@ -3,9 +3,21 @@
 Ekran çizimleri: <https://claude.ai/artifact/4ZbGTTGXiWUeFR5oKzGE1t>. Renk, yazı boyutu, boşluk ve köşe değerleri
 [`tokens.json`](tokens.json) dosyasındadır; web, iOS ve Android aynı adları kullanır. Boyutlar CSS px = pt = dp/sp'dir.
 
+## Üç tasarım
+
+Uygulamada kişi üç tasarımdan birini seçer: **Ufuk** (varsayılan; gün bir manzara), **Kadran** (24 saatlik kadran) ve **Damla** (renkli
+bloklar ve karakter). Renkleri, köşeleri ve yazı tipleri [`designs.json`](designs.json), yazı tipi dosyaları [`fonts`](fonts)
+klasöründedir (SIL Open Font License; yalnız Latin harfleri bırakıldı). `designs.json` şimdilik iPhone'da kullanılır; web ve Android
+geçene kadar `tokens.json` renklerini kullanır.
+
+- Tasarım yalnız görünümü ve yerleşimi değiştirir. Hesap, uyarı, metnin anlamı ve adımlar ortak koddadır; hiçbir tasarımda eksilmez.
+- Düşük, eski ve olmayan değer, doz ekranı ve kopya doz onayı üçünde de aynı bilgiyi taşır; arayüz testleri üç tasarımda da çalışır.
+- Eğrinin 180 üstü ve 70 altı renginin yanında sınır çizgisi, halka veya işaret biçimi de değişir.
+- Yeni ekran, renkleri `Palette`, köşeleri `Corner`, yazıyı `.type(…)` ile alır; sabit renk, köşe veya sistem yazı tipi kullanmaz.
+
 ## Kurallar
 
-- **Yazı tipi:** Web'de Figtree. iOS ve Android'de sistemin yazı tipi. Rakamlar eşit genişlikte (tabular). Yazı boyutları
+- **Yazı tipi:** Web'de Figtree, Android'de sistemin yazı tipi, iOS'ta seçilen tasarımın yazı tipi. Rakamlar eşit genişlikte (tabular). Yazı boyutları
   kullanıcının ayarıyla büyür; büyük yazıda satırlar alta kayar, kesilmez.
 - **Tema:** Açık ve koyu, telefonun ayarını izler.
 - **Yüksek karşıtlık:** `tokens.json` içindeki `highContrast` renkleri; ayardan ya da cihazın kendi ayarından açılır. Panellere çerçeve eklenir.

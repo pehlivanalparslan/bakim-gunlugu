@@ -1,10 +1,37 @@
 import BakimCore
+import CoreText
 import SwiftUI
 import XCTest
 
 /// Kilit ekranı görünümlerini gerçek bileşen boyutlarında çizer; görüntü CI çıktısına eklenir.
 @MainActor
 final class GlanceRenderTests: XCTestCase {
+    override func setUp() async throws {
+        // Test paketinin Info.plist'inde yazı tipi yoktur; uygulamada UIAppFonts yükler.
+        for file in Bundle(for: Self.self).urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? [] {
+            CTFontManagerRegisterFontsForURL(file as CFURL, .process, nil)
+        }
+    }
+
+    override func tearDown() async throws { Design.use(.standard) }
+
+    func testYaziTipleriVeTasarimOrnekleri() throws {
+        for design in Design.allCases {
+            for name in [design.font(.regular), design.font(.semibold), design.font(.bold), design.numberFont] {
+                XCTAssertEqual(UIFont(name: name, size: 20)?.fontName, name)
+            }
+        }
+        func row(_ scheme: ColorScheme) -> some View {
+            HStack(spacing: 16) {
+                ForEach(Design.allCases) { DesignPreview(design: $0).frame(width: 104, height: 148) }
+                DropCharacter(mood: .alert, fill: .white, face: Palette.of(.lowCard, .damla), pupil: .white).frame(width: 60, height: 72)
+                DropCharacter(mood: .unknown, fill: .gray, face: .white, pupil: .black).frame(width: 60, height: 72)
+            }
+            .padding().background(.gray.opacity(0.4)).environment(\.colorScheme, scheme)
+        }
+        try attach(VStack { row(.light); row(.dark) }, "tasarimlar")
+    }
+
     func testKilitEkraniGorunumleri() throws {
         // 23 Aralık 2026 13:05 (Türkiye)
         let time = Date(timeIntervalSince1970: 1_798_020_300)
@@ -65,8 +92,11 @@ final class GlanceRenderTests: XCTestCase {
             }
             .padding().foregroundStyle(Palette.text).background(Palette.background).environment(\.colorScheme, scheme)
         }
-        try attach(sheet(.light), "disarida-cizim")
-        try attach(sheet(.dark), "disarida-koyu")
+        for design in Design.allCases {
+            Design.use(design)
+            try attach(sheet(.light), "disarida-\(design.rawValue)")
+            try attach(sheet(.dark), "disarida-\(design.rawValue)-koyu")
+        }
     }
 
     private func attach(_ sheet: some View, _ name: String) throws {

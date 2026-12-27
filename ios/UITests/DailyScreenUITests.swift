@@ -191,6 +191,40 @@ final class DailyScreenUITests: XCTestCase {
         app.buttons["Uygula"].tap()
     }
 
+    /// Seçim hemen uygulanır, uygulama yeniden açılınca korunur ve günün kayıtlarını değiştirmez.
+    func testTasarimSecimi() {
+        func option(_ name: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name + ".")).firstMatch }
+        func choose(_ name: String) {
+            app.buttons["Ayarlar"].tap()
+            XCTAssertTrue(option(name).waitForExistence(timeout: 15))
+            option(name).tap()
+            XCTAssertTrue(option(name).isSelected)
+            screenshot("tasarim-\(name)-ayarlar")
+            app.buttons["Kapat"].tap()
+            XCTAssertTrue(app.buttons["Kapat"].waitForNonExistence(timeout: 15))
+        }
+        addTeardownBlock { @MainActor in
+            let app = XCUIApplication.turkish()
+            app.launch()
+            app.buttons["Ayarlar"].tap()
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ufuk.")).firstMatch.tap()
+        }
+        for name in ["Kadran", "Damla"] {
+            choose(name)
+            XCTAssertTrue(element(containing: "Bugün, 23 Aralık 2026").exists)
+            screenshot("tasarim-\(name)-gunluk")
+        }
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(element(containing: "Bugün, 23 Aralık 2026").waitForExistence(timeout: 90))
+        app.buttons["Ayarlar"].tap()
+        XCTAssertTrue(option("Damla").waitForExistence(timeout: 15))
+        XCTAssertTrue(option("Damla").isSelected)
+        app.buttons["Kapat"].tap()
+        XCTAssertTrue(app.buttons["Kapat"].waitForNonExistence(timeout: 15))
+        choose("Ufuk")
+    }
+
     func testSesliKomutVeErisilebilirlik() {
         // Mikrofon kapalıdır, seçimler saklanmaz.
         app.terminate()
@@ -220,6 +254,7 @@ final class DailyScreenUITests: XCTestCase {
 
         command("ayarları aç")
         XCTAssertTrue(app.buttons["Daha büyük"].waitForExistence(timeout: 15))
+        app.swipeUp()
         for name in ["Yüksek karşıtlık", "Büyük düğmeler"] {
             let toggle = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
             toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
@@ -227,6 +262,7 @@ final class DailyScreenUITests: XCTestCase {
         }
         screenshot("erisilebilirlik")
         app.buttons["Büyük"].tap()
+        for _ in 0..<5 where !app.buttons["Kapat"].isHittable { app.swipeDown() }
         app.buttons["Kapat"].tap()
         XCTAssertTrue(app.buttons["Kapat"].waitForNonExistence(timeout: 15))
         XCTAssertGreaterThan(app.buttons["Önceki gün"].frame.height, 50)

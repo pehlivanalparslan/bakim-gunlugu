@@ -6,14 +6,16 @@ import WidgetKit
 struct GlucoseActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: GlucoseActivityAttributes.self) { context in
-            // Süreç yaşarken dil uygulamadan değişmiş olabilir.
+            // Süreç yaşarken dil ve görünüm uygulamadan değişmiş olabilir.
             let _ = AppLanguage.restore()
+            let _ = AppDesign.restore()
             ActivityGlance(state: context.state, stale: context.isStale, person: context.attributes.person, large: context.attributes.large == true)
                 .activityBackgroundTint(Palette.surface.opacity(0.9))
                 .activitySystemActionForegroundColor(Palette.text)
                 .foregroundStyle(Palette.text)
         } dynamicIsland: { context in
             AppLanguage.restore()
+            AppDesign.restore()
             let glance = context.state.glance(stale: context.isStale)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.bottom) {

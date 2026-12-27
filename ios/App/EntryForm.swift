@@ -236,7 +236,7 @@ struct MinuteButtons: View {
                 .foregroundStyle(next == nil ? Palette.textMuted : Palette.text)
                 .fixedSize()
                 .frame(minWidth: 44, minHeight: 44)
-                .background(Palette.background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(Palette.background, in: RoundedRectangle(cornerRadius: Corner.icon, style: .continuous))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -264,8 +264,8 @@ struct Chips: View {
                         .padding(.vertical, 8)
                         .frame(maxWidth: .infinity)
                         .tall(48)
-                        .background(on ? Palette.text : Palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .outlined(14)
+                        .background(on ? Palette.text : Palette.surface, in: RoundedRectangle(cornerRadius: Corner.control, style: .continuous))
+                        .outlined(Corner.control)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

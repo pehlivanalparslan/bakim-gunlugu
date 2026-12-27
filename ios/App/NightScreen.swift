@@ -110,7 +110,7 @@ private struct NightButtonStyle: ButtonStyle {
             .padding(.horizontal, 24)
             .tall(52)
             .overlay {
-                RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(on ? Palette.text : Palette.line, lineWidth: on ? 2 : 1)
+                RoundedRectangle(cornerRadius: Corner.row, style: .continuous).strokeBorder(on ? Palette.text : Palette.line, lineWidth: on ? 2 : 1)
             }
             .contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.7 : 1)
@@ -133,7 +133,7 @@ private struct NightValue: View {
             HStack(spacing: 16) {
                 Text(value)
                     // Rakam ekranı doldurur; sığmazsa küçülür.
-                    .font(.system(size: stale ? 100 : 200, weight: .semibold).monospacedDigit())
+                    .font(.number(stale ? 100 : 200))
                     .lineLimit(1)
                     .minimumScaleFactor(0.2)
                     .foregroundStyle(stale ? Palette.textMuted : Palette.text)

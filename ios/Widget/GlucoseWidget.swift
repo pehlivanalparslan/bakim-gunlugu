@@ -23,6 +23,7 @@ private struct GlanceProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<GlanceEntry>) -> Void) {
         AppLanguage.restore()
+        AppDesign.restore()
         // WidgetKit tamamlayıcıyı herhangi bir iş parçacığından bir kez çağırmaya izin verir.
         struct Completion: @unchecked Sendable { let call: (Timeline<GlanceEntry>) -> Void }
         let done = Completion(call: completion)
@@ -76,7 +77,10 @@ struct GlucoseWidget: Widget {
 
 @main
 struct GlucoseWidgets: WidgetBundle {
-    init() { AppLanguage.restore() }
+    init() {
+        AppLanguage.restore()
+        AppDesign.restore()
+    }
 
     var body: some Widget {
         GlucoseWidget()
