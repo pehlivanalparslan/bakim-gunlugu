@@ -7,6 +7,7 @@ struct CareScreen: View {
     let tasks: TaskModel
     let health: HealthModel
     let news: NewsModel
+    let openLive: () -> Void
     @Environment(\.scenePhase) private var scenePhase
 
     private struct Watch: Equatable { let address: String?; let me: Me?; let on: Bool; let language: String }
@@ -20,6 +21,8 @@ struct CareScreen: View {
                     DiarySignIn(model: model.day)
                 }
                 .background(Palette.background)
+            } else if model.day.notConnected {
+                NoDiary(title: tr("Bakım"), about: tr("Set ve sensör değişimi, malzeme, hatırlatmalar, haberler ve acil durum kartı burada görünür."), day: model.day, openLive: openLive)
             } else { page }
         }
         // Süreler zamanla değişir; ekran görünürken dakikada bir yenilenir. Oturum kapalıyken istek gönderilmez.
@@ -55,7 +58,7 @@ struct CareScreen: View {
     }
 
     /// Form açıkken yazılanın altındaki veri değişmesin.
-    private var reads: Bool { scenePhase == .active && !model.day.signedOut && model.form == nil && tasks.form == nil && health.form == nil }
+    private var reads: Bool { scenePhase == .active && !model.day.signedOut && !model.day.notConnected && model.form == nil && tasks.form == nil && health.form == nil }
 
     private var page: some View {
         Page {

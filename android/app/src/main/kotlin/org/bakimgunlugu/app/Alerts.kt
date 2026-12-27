@@ -222,7 +222,7 @@ class SnoozeReceiver : BroadcastReceiver() {
 
 /** Uyarıları açar ve ayarlar. */
 @Composable
-internal fun AlertsCard(on: Boolean, notifications: Boolean, openSettings: () -> Unit, onTurn: (Boolean) -> Unit) {
+internal fun AlertsCard(on: Boolean, notifications: Boolean, openSettings: () -> Unit, brief: Boolean = false, onTurn: (Boolean) -> Unit) {
     val context = LocalContext.current
     var profiles by remember { mutableStateOf(Alerts.profiles(context)) }
     var edited by remember { mutableStateOf(AlertProfile.DAY) }
@@ -253,6 +253,10 @@ internal fun AlertsCard(on: Boolean, notifications: Boolean, openSettings: () ->
             if (!notifications) Notice {
                 NoticeText(tr("Bildirim izni kapalı; uyarı gelmez."))
                 TextButton(openSettings, contentPadding = PaddingValues()) { Text(tr("İzin ver"), color = Tint.noticeText) }
+            }
+            if (brief) {
+                if (notifications) Text(tr("Uyarı açık. Sınırları Canlı sekmesinden değiştirebilirsiniz."))
+                return@Column
             }
             val active = profiles.active(now)
             val inUse = profiles.settings(active.profile)

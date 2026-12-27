@@ -25,7 +25,7 @@ private fun model() = sampleModel(object : FakeDiary() {
 })
 
 /** Bağlantı kurulmamış, yani örnek kipteki uygulama. */
-internal fun sampleModel(diary: Diary) =
+internal fun sampleModel(diary: Diary?) =
     DayViewModel(CredentialStore(File("yok"), DiaryLogin.serializer()) { error("kullanılmaz") }, diary, io = Dispatchers.Unconfined)
 
 // Bütün satırlar oluşsun diye ekran yüksek tutulur.
