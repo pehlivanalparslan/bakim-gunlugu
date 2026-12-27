@@ -292,6 +292,7 @@ private struct TargetForm: View {
             do {
                 try await model.request { try await $0.saveTarget(Target(lowMgDl: low, highMgDl: high, goalPercent: goal)) }
                 open = false
+                model.targetChanged()
                 saved()
             } catch { self.error = (error as? DiaryError)?.message }
             busy = false

@@ -162,6 +162,8 @@ class PersonalDiaryTest {
             // Yinelenen gönderim ikinci ölçüm oluşturmaz, sonraki gönderim eskisini silmez.
             assertEquals(204, browser.send("PUT", "glucose", body).statusCode());
             assertEquals(204, browser.send("PUT", "glucose", body.replace(now, CareRules.iso(time.plusSeconds(300))).replace("123", "130")).statusCode());
+            // Belirlenmemiş aralık, genel aralıkla doldurulmaz; istemci onu kişisel hedef sanırdı.
+            assertFalse(browser.send("GET", "days/today", null).body().contains("\"target\""));
             assertEquals(204, browser.send("PUT", "target", "{\"lowMgDl\":80,\"highMgDl\":125,\"goalPercent\":60}").statusCode());
             assertEquals(400, browser.send("PUT", "target", "{\"lowMgDl\":80,\"highMgDl\":300,\"goalPercent\":60}").statusCode());
             for (var bad : new String[] {"{}", "{\"source\":\"A\",\"readings\":[]}", body.replace("123", "12"), body.replace("123", "12.5"), body.replace("123", "null"),
@@ -185,6 +187,7 @@ class PersonalDiaryTest {
             assertEquals(400, browser.send("GET", "reports/8", null).statusCode());
             var view = json.readValue(browser.send("GET", "days/" + CareRules.day(now), null).body(), DayView.class);
             assertEquals(123, view.events().getFirst().value());
+            assertEquals(new Target(80, 125, 60), view.target());
             assertEquals(204, browser.send("DELETE", "glucose?source=Gizli%20kaynak", null).statusCode());
             assertEquals(0, json.readTree(browser.send("GET", "reports/7", null).body()).get("sources").size());
         }

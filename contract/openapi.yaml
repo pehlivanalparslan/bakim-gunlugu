@@ -1476,6 +1476,7 @@ components:
         events: { type: array, description: "effectiveAt, sonra id sırasında. Gece yarısını aşan bazal dilim iki günde de bulunur.", items: { $ref: "#/components/schemas/Event" } }
         hidden: { type: array, description: Kişiyle paylaşılmayan türler; kayıtları ve toplamı yanıtta yoktur. Hepsi paylaşılıyorsa alan bulunmaz, items: { enum: [glucose, insulin, meals] } }
         overview: { $ref: "#/components/schemas/DayOverview" }
+        target: { $ref: "#/components/schemas/Target", description: "Kişinin belirlediği aralık. Belirlenmemişse veya şeker paylaşılmıyorsa bulunmaz; istemci o zaman 70–180 genel aralığını kullanır ve genel olduğunu yazar" }
     DayOverview:
       type: object
       description: Günün sensör ve öğün özeti; yorum içermez. Paylaşılmayan bölümün alanları yoktur.

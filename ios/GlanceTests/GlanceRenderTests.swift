@@ -34,7 +34,7 @@ final class GlanceRenderTests: XCTestCase {
 
     /// Canlı ekranın üst bölümü: güncel, düşük, eski, ölçümsüz; açık ve koyu.
     func testCanliEkranUstBolumu() throws {
-        defer { Design.use(.standard) }
+        defer { Design.use(.standard); GlucoseLimits.use(.general) }
         // 23 Aralık 2026 13:42 (Türkiye)
         let now = Date(timeIntervalSince1970: 1_798_022_520)
         func readings(_ last: Int, ago: Int) -> [GlucoseReading] {
@@ -44,10 +44,13 @@ final class GlanceRenderTests: XCTestCase {
             }
         }
         let facts = [LiveFact(kind: .carbs, name: "Karbonhidrat", value: "118 g"), LiveFact(kind: .bolus, name: "Bolus", value: "9,4 ünite")]
-        let states: [(String, [GlucoseReading])] = [("guncel", readings(142, ago: 2)), ("dusuk", readings(62, ago: 2)), ("eski", readings(142, ago: 23)), ("bos", [])]
+        let states: [(String, [GlucoseReading])] = [("guncel", readings(142, ago: 2)), ("dusuk", readings(62, ago: 2)), ("eski", readings(142, ago: 23)), ("bos", []),
+                                                   ("hedefli", readings(105, ago: 2))]
         for design in Design.allCases {
             Design.use(design)
             for (name, readings) in states {
+                // Kişinin aralığında sarı, kırmızı ve 70 altı birlikte görünür.
+                GlucoseLimits.use(name == "hedefli" ? GlucoseLimits(Target(lowMgDl: 80, highMgDl: 140, goalPercent: 70)) : .general)
                 func hero(_ scheme: ColorScheme) -> some View {
                     LiveHero(source: "Dexcom · Deniz Örnek", readings: readings, facts: facts, missing: "Son 24 saatte ölçüm yok.", now: now, add: { _ in }, ask: {}) {
                         SquareButton(symbol: "arrow.clockwise", label: "Yenile") {}
@@ -75,7 +78,7 @@ final class GlanceRenderTests: XCTestCase {
                     VStack(spacing: 0) {
                         DiaryHero(view: view, personal: false, go: { _ in })
                         ForEach(Array(parts.enumerated()), id: \.element.id) { index, part in
-                            DayPartSection(part: part, over: index == 0 ? Palette.background : DayPartSection<RecordRow>.color(parts[index - 1].part)) { item in
+                            DayPartSection(part: part, limits: .general, over: index == 0 ? Palette.background : DayPartSection<RecordRow>.color(parts[index - 1].part)) { item in
                                 let row = shortRow(item.events[0])
                                 RecordRow(kind: item.events[0].type == "meal" ? .meal : item.events[0].type == "insulin" ? .insulin : .glucose,
                                           title: row.title, notes: row.notes, value: row.value, muted: !row.counted)

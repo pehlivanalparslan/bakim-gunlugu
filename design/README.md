@@ -12,7 +12,7 @@ geçene kadar `tokens.json` renklerini kullanır.
 
 - Tasarım yalnız görünümü ve yerleşimi değiştirir. Hesap, uyarı, metnin anlamı ve adımlar ortak koddadır; hiçbir tasarımda eksilmez.
 - Düşük, eski ve olmayan değer, doz ekranı ve kopya doz onayı üçünde de aynı bilgiyi taşır; arayüz testleri üç tasarımda da çalışır.
-- Eğrinin 180 üstü ve 70 altı renginin yanında sınır çizgisi, halka veya işaret biçimi de değişir.
+- Eğrinin aralık dışındaki renginin yanında sınır çizgisi, halka, kalınlık veya işaret biçimi de değişir.
 - Yeni ekran, renkleri `Palette`, köşeleri `Corner`, yazıyı `.type(…)` ile alır; sabit renk, köşe veya sistem yazı tipi kullanmaz.
 
 ## Kurallar
@@ -26,9 +26,11 @@ geçene kadar `tokens.json` renklerini kullanır.
 - **Canlı değer:** Yaş ve ölçüm saati her zaman yanındadır. 15 dakikadan eskiyse değer küçülür, `textMuted` olur, yön oku kalkar
   ve uyarı kutusu çıkar. Değer yaşının yanındaki üç nokta 5'er dakikayı gösterir ve süre geçtikçe boşalır; anlamı metinde de yazar.
 - **Grafik:** Her ölçüm bir nokta, ardışıklar birleşik. 11 dakikadan uzun boşluk birleştirilmez. Yana kayar, en yeni ölçümde açılır.
-  Değer 50–250 dışına çıkarsa eksen genişler.
-- **70–180 bandı:** Genel aralıktır, kişisel hedef değildir; grafiğin altında "70–180 mg/dL genel aralıktır, kişisel hedef değildir."
-  yazar. Canlı ve Günlük ekranlarında aralık dışı değer renklendirilmez ve yorumlanmaz.
+  Değer ekseni üst bölümdeki eğrilerde ve bileşende de sabittir: 0, 100, 200, 300, 400 mg/dL.
+- **Aralık ve renkler:** Kişi hedef aralığını belirlediyse o, belirlemediyse 70–180 mg/dL genel aralığı kullanılır; hangisi olduğu
+  her grafiğin yanında yazar. Aralığın üstü sarı (`chartHigh`), altı kırmızı (`chartLow`), 70 mg/dL altı kişinin alt sınırı ne olursa olsun
+  daha vurgulu kırmızıdır (`chartUrgent`, daha büyük işaret ve kalın çizgi). Kural tek yerdedir: iPhone'da `GlucoseLimits`. Sarı, açık zeminde
+  koyu kenarla (`chartHighEdge`) çizilir. Açıklama satırı ve ekran okuyucu düzeyi metinle söyler; renk bir tedavi önerisi değildir.
 - **Rapor:** Kullanıcının kendi hedef aralığını kullanır. Aralıklar `rangeVeryLow`, `rangeLow`, `glucose`, `rangeHigh` ve
   `rangeVeryHigh` ile renklenir; ad, sınır ve yüzde her zaman yanında yazar. Ölçülen süre yüzdesi başlığın altındadır; %70'in altındaysa uyarı
   kutusu çıkar. Öneri önce ölçüleni, sonra yapılacak işi yazar; düşükler ilk sıradadır.

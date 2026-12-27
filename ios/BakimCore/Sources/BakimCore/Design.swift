@@ -85,7 +85,8 @@ public enum ColorName: String, CaseIterable, Sendable {
     case insulin, insulinBasal, insulinSoft, meal, mealSoft, noticeBackground, noticeText, segmentTrack, segmentSelected
     case rangeVeryLow, rangeLow, rangeHigh, rangeVeryHigh
     case sky, onSky, onSkyMuted, ridge, ground, onGround, onGroundMuted, groundButton, sun, add, onAdd
-    case curve, curveHigh, curveLow, lowCard, lowDeep, onLow, staleCard, onStale
+    case chartHigh, chartHighEdge, chartLow, chartUrgent
+    case curve, curveHigh, curveLow, curveUrgent, lowCard, lowDeep, onLow, staleCard, onStale
     case blockA, blockB, blockC, blockD, onBlockD
 }
 

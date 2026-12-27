@@ -143,7 +143,7 @@ struct LiveScreen: View {
             GlucoseChart.Point(id: "\($0.time.timeIntervalSince1970)", time: $0.time, value: $0.mgdl, text: $0.valueText, sensor: true)
         }
         return GlucoseChart(title: tr("Son {0} saat", vendor.historyHours), idle: "", points: points,
-                            marksLatest: model.readings.last?.isStale(now: now) == false,
+                            marksLatest: model.readings.last?.isStale(now: now) == false, limits: .current,
                             start: end.addingTimeInterval(-Double(vendor.historyHours) * 3600), end: end, zone: .current)
             // Kaynak değişince grafik yeniden en yeni ölçümde açılır.
             .id(model.connection)

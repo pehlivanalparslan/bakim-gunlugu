@@ -29,14 +29,14 @@ struct DesignPreview: View {
         ZStack(alignment: .topLeading) {
             Circle().fill(Palette.of(.sun, design)).frame(width: 20, height: 20).offset(x: 62, y: 22)
             value.padding(.leading, 10).padding(.top, 12)
-            Terrain(points: Self.sample.map { CurvePoint(x: $0.x * 0.88, value: $0.value) }, range: -40...230, lineWidth: 2, limits: false, design: design).padding(.top, 56)
+            Terrain(points: Self.sample.map { CurvePoint(x: $0.x * 0.88, value: $0.value) }, range: -40...230, lineWidth: 2, lines: false, design: design, limits: .general).padding(.top, 56)
         }
     }
 
     private var kadran: some View {
         VStack(spacing: 8) {
             ZStack {
-                Dial(points: Self.sample.map { CurvePoint(x: $0.x * 0.57, value: $0.value) }, lineWidth: 2.4, ticks: false, design: design)
+                Dial(points: Self.sample.map { CurvePoint(x: $0.x * 0.57, value: $0.value) }, lineWidth: 2.4, ticks: false, design: design, limits: .general)
                 Text(verbatim: "142").font(.number(24, design)).foregroundStyle(Palette.of(.onGround, design))
             }
             .padding(.horizontal, 6).padding(.top, 8)
@@ -58,7 +58,7 @@ struct DesignPreview: View {
                     .frame(width: 26, height: 32).padding(.top, 4)
             }
             .padding(.horizontal, 10).padding(.top, 10)
-            DotCurve(points: Self.sample, dot: 1.4, marksLatest: false, design: design).frame(height: 32).padding(.horizontal, 8)
+            DotCurve(points: Self.sample, range: 40...240, dot: 1.4, marksLatest: false, design: design, limits: .general).frame(height: 32).padding(.horizontal, 8)
             Spacer(minLength: 0)
             ZStack(alignment: .top) {
                 ForEach(Array([ColorName.blockB, .blockC, .blockD].enumerated()), id: \.offset) { index, name in

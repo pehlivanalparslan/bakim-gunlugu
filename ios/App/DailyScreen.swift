@@ -173,7 +173,7 @@ struct DailyScreen: View {
             }
             VStack(spacing: 0) {
                 ForEach(Array(parts.enumerated()), id: \.element.id) { index, part in
-                    DayPartSection(part: part, over: index == 0 ? Palette.background : DayPartSection<RecordRow>.color(parts[index - 1].part)) { item in
+                    DayPartSection(part: part, limits: GlucoseLimits(view.target), over: index == 0 ? Palette.background : DayPartSection<RecordRow>.color(parts[index - 1].part)) { item in
                         let row = shortRow(item.events[0])
                         recordButton(item, RecordRow(kind: kind(item.events[0]), title: row.title, notes: row.notes,
                                                      value: row.value, muted: !row.counted))
@@ -277,7 +277,7 @@ private struct DayChart: View {
         // Paylaşılmayan türün boş şeridi "kayıt yok" gibi okunmasın.
         let lanes = view.shares("meals") && view.shares("insulin") ? view.events.compactMap(lane) : nil
         GlucoseChart(title: tr("Şeker"), idle: last.map { tr("Son {0} · {1}", formatClock($0.time, timeZone: Self.turkey), $0.text) } ?? "",
-                     points: points, lanes: lanes, marksLatest: isToday,
+                     points: points, lanes: lanes, marksLatest: isToday, limits: GlucoseLimits(view.target),
                      start: start, end: isToday ? date(view.now) : start.addingTimeInterval(86_400), zone: Self.turkey)
     }
 

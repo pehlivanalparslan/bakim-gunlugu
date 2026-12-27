@@ -12,19 +12,34 @@ private extension Array where Element == CurvePoint {
 
 nonisolated private func path(_ points: [CGPoint]) -> Path { Path { $0.addLines(points) } }
 
-/// Ufuk: eğrinin altı zemin, 180 üstü tepe örtüsü, 70 altı pembe dolgu.
+/// Eğrinin aralık dışındaki rengi.
+private func curveColor(_ level: GlucoseLevel, _ design: Design) -> Color {
+    switch level {
+    case .urgent: Palette.of(.curveUrgent, design)
+    case .low: Palette.of(.curveLow, design)
+    case .high: Palette.of(.curveHigh, design)
+    case .inRange: Palette.of(.curve, design)
+    }
+}
+
+/// Üst bölümlerdeki değer ekseni; grafikle aynıdır.
+let heroScale = Double(chartScale.lowerBound)...Double(chartScale.upperBound)
+
+/// Ufuk: eğrinin altı zemin, aralığın üstü sarı tepe örtüsü, altı kırmızı dolgu.
 struct Terrain: View {
     let points: [CurvePoint]
-    var range: ClosedRange<Double> = 40...240
+    var range = heroScale
     var lineWidth: CGFloat = 4
-    var limits = true
+    /// Sınırların noktalı çizgileri ve 100, 200, 300 mg/dL çizgileri.
+    var lines = true
+    /// Çizgilerin sağında yazan değerler.
+    var numbers = false
     /// Son nokta yalnız güncel ölçümde işaretlenir.
     var marksLatest = true
     var design = Design.current
     var ground: Color?
     var limit: Color?
-    /// Çizgilerin yeri; raporda kişinin hedefidir.
-    var bounds = 70.0...180.0
+    let limits: GlucoseLimits
 
     var body: some View {
         Canvas { context, size in
@@ -33,7 +48,8 @@ struct Terrain: View {
                 guard let first = run.first, let last = run.last else { return Path() }
                 return path(run + [CGPoint(x: last.x, y: edge), CGPoint(x: first.x, y: edge)])
             }
-            let high = level(bounds.upperBound, size.height), low = level(bounds.lowerBound, size.height)
+            let high = level(Double(limits.high), size.height), low = level(Double(max(limits.low, GlucoseLimits.urgent)), size.height)
+            let urgent = level(Double(GlucoseLimits.urgent), size.height)
             for run in points.runs {
                 let line = run.map(place)
                 context.fill(area(line, to: size.height), with: .color(ground ?? Palette.of(.ground, design)))
@@ -41,14 +57,21 @@ struct Terrain: View {
                     layer.clip(to: Path(CGRect(x: 0, y: 0, width: size.width, height: high)))
                     layer.fill(area(line, to: size.height), with: .color(Palette.of(.curveHigh, design)))
                 }
-                context.drawLayer { layer in
-                    layer.clip(to: Path(CGRect(x: 0, y: low, width: size.width, height: max(0, size.height - low))))
-                    layer.fill(area(line, to: 0), with: .color(Palette.of(.curveLow, design)))
+                for (top, bottom, level) in [(low, urgent, GlucoseLevel.low), (urgent, size.height, .urgent)] where bottom > top {
+                    context.drawLayer { layer in
+                        layer.clip(to: Path(CGRect(x: 0, y: top, width: size.width, height: bottom - top)))
+                        layer.fill(area(line, to: 0), with: .color(curveColor(level, design)))
+                    }
                 }
             }
-            if limits {
-                for y in [high, low] {
-                    context.stroke(path([CGPoint(x: 0, y: y), CGPoint(x: size.width, y: y)]), with: .color((limit ?? Palette.of(.onSky, design)).opacity(0.5)),
+            let front = limit ?? Palette.of(.onSky, design)
+            if lines {
+                for value in chartTicks.dropFirst() {
+                    let y = max(level(Double(value), size.height), 0.5)
+                    context.stroke(path([CGPoint(x: 0, y: y), CGPoint(x: size.width, y: y)]), with: .color(front.opacity(0.18)), lineWidth: 1)
+                }
+                for y in [high, level(Double(limits.low), size.height)] {
+                    context.stroke(path([CGPoint(x: 0, y: y), CGPoint(x: size.width, y: y)]), with: .color(front.opacity(0.6)),
                                    style: StrokeStyle(lineWidth: 1.5, dash: [2, 5]))
                 }
             }
@@ -60,6 +83,7 @@ struct Terrain: View {
                 context.fill(Path(ellipseIn: around(last, lineWidth * 1.4)), with: .color(ground ?? Palette.of(.ground, design)))
             }
         }
+        .overlay { if numbers { ScaleNumbers(range: range).foregroundStyle(limit ?? Palette.of(.onSky, design)) } }
         .accessibilityHidden(true)
     }
 
@@ -72,7 +96,21 @@ struct Terrain: View {
     }
 }
 
-/// Kadran: 24 saat, 12:00 üstte. Açık halka 70–180 genel aralığıdır.
+/// Çizgilerin değerleri, sağ kenarda çizginin altında.
+struct ScaleNumbers: View {
+    var range = heroScale
+
+    var body: some View {
+        GeometryReader { space in
+            ForEach(chartTicks.dropFirst(), id: \.self) { value in
+                Text(verbatim: "\(value)").position(x: space.size.width - 18, y: CGFloat(Terrain.level(Double(value), range)) * space.size.height + 9)
+            }
+        }
+        .type(TypeStyle(size: 12, weight: .semibold, maxScale: 1))
+    }
+}
+
+/// Kadran: 24 saat, 12:00 üstte. Açık halka kişinin aralığı, ince halkalar 100, 200, 300 ve 400 mg/dL'dir.
 struct Dial: View {
     /// `x` günün saatidir, 0...1.
     let points: [CurvePoint]
@@ -82,6 +120,7 @@ struct Dial: View {
     var design = Design.current
     var face: Color?
     var ring: Color?
+    let limits: GlucoseLimits
 
     var body: some View {
         Canvas { context, size in
@@ -93,8 +132,11 @@ struct Dial: View {
             func place(_ point: CurvePoint) -> CGPoint { spot(point.x, distance(point.value) * radius) }
             let face = face ?? Palette.of(.ground, design)
             context.fill(Path(ellipseIn: around(center, radius)), with: .color(face))
-            context.stroke(Path(ellipseIn: around(center, (distance(70) + distance(180)) / 2 * radius)), with: .color(ring ?? Palette.of(.ridge, design)),
-                           lineWidth: (distance(180) - distance(70)) * radius)
+            context.stroke(Path(ellipseIn: around(center, (distance(Double(limits.low)) + distance(Double(limits.high))) / 2 * radius)), with: .color(ring ?? Palette.of(.ridge, design)),
+                           lineWidth: (distance(Double(limits.high)) - distance(Double(limits.low))) * radius)
+            for value in chartTicks.dropFirst() {
+                context.stroke(Path(ellipseIn: around(center, distance(Double(value)) * radius)), with: .color(Palette.of(.curve, design).opacity(0.22)), lineWidth: 1)
+            }
             if ticks {
                 for hour in 0..<24 {
                     let main = hour % 6 == 0, day = Double(hour) / 24
@@ -104,9 +146,14 @@ struct Dial: View {
             }
             for run in points.runs {
                 context.stroke(path(run.map(place)), with: .color(Palette.of(.curve, design)), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
-                let wide = StrokeStyle(lineWidth: lineWidth * 2, lineCap: .round, lineJoin: .round)
-                for part in run.split(whereSeparator: { $0.value <= 180 }) { context.stroke(path(part.map(place)), with: .color(Palette.of(.curveHigh, design)), style: wide) }
-                for part in run.split(whereSeparator: { $0.value >= 70 }) { context.stroke(path(part.map(place)), with: .color(Palette.of(.curveLow, design)), style: wide) }
+            }
+            // 70 altı daha kalındır ve açık kenarla ayrılır.
+            for piece in levelPieces(points, limits) where piece.level != .inRange {
+                func stroke(_ color: Color, _ width: CGFloat) {
+                    context.stroke(path(piece.points.map(place)), with: .color(color), style: StrokeStyle(lineWidth: lineWidth * width, lineCap: .round, lineJoin: .round))
+                }
+                if piece.level == .urgent { stroke(Palette.of(.curve, design), 3.2) }
+                stroke(curveColor(piece.level, design), piece.level == .urgent ? 2.4 : 1.8)
             }
             if marksLatest, let last = points.last {
                 context.stroke(path([spot(last.x, radius * 0.46), spot(last.x, radius * 0.99)]), with: .color(Palette.of(.curve, design)), lineWidth: 2)
@@ -119,22 +166,24 @@ struct Dial: View {
     }
 
     /// Merkezden uzaklık, yarıçapın payı olarak.
-    nonisolated private func distance(_ value: Double) -> CGFloat { CGFloat(0.5 + (min(max(value, 40), 240) - 40) / 200 * 0.42) }
+    nonisolated private func distance(_ value: Double) -> CGFloat { CGFloat(0.44 + min(max(value, 0), 400) / 400 * 0.46) }
 }
 
 nonisolated private func around(_ center: CGPoint, _ radius: CGFloat) -> CGRect {
     CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
 }
 
-/// Damla: her ölçüm bir nokta; 180 üstü yukarı, 70 altı aşağı bakan üçgendir.
+/// Damla: her ölçüm bir nokta; aralığın üstü yukarı, altı aşağı bakan üçgendir.
 struct DotCurve: View {
     let points: [CurvePoint]
-    var range: ClosedRange<Double> = 50...220
+    var range = heroScale
+    var numbers = false
     var dot: CGFloat = 2.6
     var marksLatest = true
     var design = Design.current
     var band: Color?
     var line: Color?
+    let limits: GlucoseLimits
 
     var body: some View {
         Canvas { context, size in
@@ -143,23 +192,31 @@ struct DotCurve: View {
                 CGFloat((range.upperBound - min(max(value, range.lowerBound), range.upperBound)) / (range.upperBound - range.lowerBound)) * size.height
             }
             func place(_ point: CurvePoint) -> CGPoint { CGPoint(x: 9 + point.x * (size.width - 18), y: level(point.value)) }
-            context.fill(Path(roundedRect: CGRect(x: 0, y: level(180), width: size.width, height: level(70) - level(180)), cornerRadius: 10),
+            context.fill(Path(roundedRect: CGRect(x: 0, y: level(Double(limits.high)), width: size.width, height: level(Double(limits.low)) - level(Double(limits.high))), cornerRadius: 6),
                          with: .color(band ?? Palette.of(.ridge, design)))
+            for value in chartTicks.dropFirst() {
+                let y = max(level(Double(value)), 0.5)
+                context.stroke(path([CGPoint(x: 0, y: y), CGPoint(x: size.width, y: y)]), with: .color(line.opacity(0.18)), lineWidth: 1)
+            }
             for run in points.runs {
                 context.stroke(path(run.map(place)), with: .color(line), lineWidth: 1.5)
                 for point in run {
                     let at = place(point)
-                    if point.value > 180 || point.value < 70 {
-                        let up: CGFloat = point.value > 180 ? -1 : 1
+                    let kind = limits.level(point.value)
+                    if kind != .inRange {
+                        let up: CGFloat = kind == .high ? -1 : 1, dot = kind == .urgent ? dot * 1.5 : dot
                         let mark = path([CGPoint(x: at.x, y: at.y + up * dot * 2), CGPoint(x: at.x + dot * 1.8, y: at.y - up * dot * 1.2), CGPoint(x: at.x - dot * 1.8, y: at.y - up * dot * 1.2)])
-                        context.fill(mark, with: .color(Palette.of(point.value > 180 ? .curveHigh : .curveLow, design)))
+                        // Kenar çizgisi, sarı ve kırmızıyı her renkli katta ayırır.
+                        context.stroke(mark, with: .color(line), style: StrokeStyle(lineWidth: dot * 0.8, lineJoin: .round))
+                        context.fill(mark, with: .color(curveColor(kind, design)))
                     } else {
                         context.fill(Path(ellipseIn: around(at, dot)), with: .color(line))
                     }
                 }
             }
-            if marksLatest, let last = points.last { context.fill(Path(ellipseIn: around(place(last), 8)), with: .color(line)) }
+            if marksLatest, let last = points.last { context.fill(Path(ellipseIn: around(place(last), dot * 3)), with: .color(line)) }
         }
+        .overlay { if numbers { ScaleNumbers(range: range).foregroundStyle(line ?? Palette.of(.curve, design)) } }
         .accessibilityHidden(true)
     }
 }

@@ -1,6 +1,7 @@
 import BackgroundTasks
 import BakimCore
 import SwiftUI
+import WidgetKit
 
 /// project.yml'deki izinli görev adıyla aynıdır.
 private let refreshTask = "org.bakimgunlugu.app.yenile"
@@ -13,6 +14,7 @@ struct BakimGunluguApp: App {
     init() {
         AppLanguage.restore()
         AppDesign.restore()
+        AppLimits.restore()
         // iOS uygulamayı arka planda ekransız açtığında da çalışır.
         RemoteUpdate.shared.start()
         Reminders.shared.start()
@@ -153,6 +155,13 @@ private struct RootView: View {
                 guard let who = day.who, let view = care.view else { return }
                 OfflineCards.shared.update(who, view)
                 if day.may("care") { await Reminders.shared.update(view) }
+            }
+            // Canlı ekran ve bileşen, günlükte belirlenen aralıkla çizer.
+            .onChange(of: day.liveLimits, initial: true) {
+                guard let limits = day.liveLimits, limits != GlucoseLimits.current else { return }
+                AppLimits.save(limits)
+                WidgetCenter.shared.reloadAllTimelines()
+                Task { await LiveModel.shared.present(restart: true) }
             }
             .onChange(of: day.who) {
                 Reminders.shared.clear()

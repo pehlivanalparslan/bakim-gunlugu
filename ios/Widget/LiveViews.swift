@@ -18,7 +18,7 @@ private struct AgeText: View {
     }
 }
 
-/// Son üç saatin birleşik noktaları. Eksen yazısı yoktur; şerit 70–180 mg/dL genel aralığıdır.
+/// Son üç saatin birleşik noktaları. Eksen yazısı yoktur; şerit kişinin, yoksa genel aralıktır.
 struct GlanceChart: View {
     let readings: [GlucoseReading]
     let stale: Bool
@@ -26,21 +26,21 @@ struct GlanceChart: View {
     var body: some View {
         let segments = chartSegments(readings.map(\.time))
         let end = readings.last?.time ?? .now, start = end.addingTimeInterval(Double(-LiveState.historyMinutes) * 60)
-        let range = chartValueRange(readings.map(\.mgdl))
+        let limits = GlucoseLimits.current
         Chart {
             RectangleMark(xStart: .value(tr("Başlangıç"), start), xEnd: .value(tr("Bitiş"), end),
-                          yStart: .value(tr("Alt"), generalRange.lowerBound), yEnd: .value(tr("Üst"), generalRange.upperBound))
+                          yStart: .value(tr("Alt"), limits.low), yEnd: .value(tr("Üst"), limits.high))
                 .foregroundStyle(Palette.glucose.opacity(0.16))
             ForEach(Array(readings.enumerated()), id: \.offset) { index, reading in
-                LineMark(x: .value(tr("Saat"), reading.time), y: .value("mg/dL", reading.mgdl), series: .value(tr("Parça"), segments[index]))
+                LineMark(x: .value(tr("Saat"), reading.time), y: .value("mg/dL", min(reading.mgdl, chartScale.upperBound)), series: .value(tr("Parça"), segments[index]))
                     .lineStyle(StrokeStyle(lineWidth: 1))
-                PointMark(x: .value(tr("Saat"), reading.time), y: .value("mg/dL", reading.mgdl))
-                    .symbolSize(index == readings.count - 1 && !stale ? 40 : 7)
+                PointMark(x: .value(tr("Saat"), reading.time), y: .value("mg/dL", min(reading.mgdl, chartScale.upperBound)))
+                    .symbolSize(index == readings.count - 1 && !stale ? 40 : limits.level(reading.mgdl) == .inRange ? 7 : 16)
             }
             .foregroundStyle(Palette.glucose)
         }
         .chartXScale(domain: start...end.addingTimeInterval(240))
-        .chartYScale(domain: range)
+        .chartYScale(domain: chartScale)
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
         .chartLegend(.hidden)
@@ -59,7 +59,7 @@ struct GlancePicture: View {
 
     private var end: Date { readings.last?.time ?? .now }
     private var points: [CurvePoint] { liveCurve(readings, hours: Double(LiveState.historyMinutes) / 60, now: end) }
-    private var top: Double { max(200, (points.map(\.value).max() ?? 0) + 12) }
+    private var limits: GlucoseLimits { .current }
 
     var body: some View {
         // iOS'un tek renge boyadığı görünümde dolu zemin eğriyi örter; orada çizgi grafik kalır.
@@ -72,17 +72,17 @@ struct GlancePicture: View {
     private var picture: some View {
         switch Design.current {
         case .ufuk:
-            let terrain = Terrain(points: points.map { CurvePoint(x: $0.x * 0.94, value: $0.value, segment: $0.segment) }, range: 20...top, lineWidth: 2.5, marksLatest: !stale)
+            let terrain = Terrain(points: points.map { CurvePoint(x: $0.x * 0.94, value: $0.value, segment: $0.segment) }, lineWidth: 2.5, marksLatest: !stale, limits: limits)
             // Küçük boyda manzara kenarlara kadar uzanır.
             if small { terrain.padding(.horizontal, -16).padding(.bottom, -16) } else { terrain.clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)) }
         case .kadran:
             if small {
-                DotCurve(points: points, range: 40...top, dot: 1.3, marksLatest: !stale)
+                DotCurve(points: points, dot: 1.3, marksLatest: !stale, limits: limits)
             } else {
-                Dial(points: dialCurve(readings, now: end), lineWidth: 4, marksLatest: !stale).frame(maxWidth: .infinity, alignment: .trailing)
+                Dial(points: dialCurve(readings, now: end), lineWidth: 4, marksLatest: !stale, limits: limits).frame(maxWidth: .infinity, alignment: .trailing)
             }
         case .damla:
-            DotCurve(points: points, range: 40...top, dot: 1.4, marksLatest: !stale)
+            DotCurve(points: points, dot: 1.4, marksLatest: !stale, limits: limits)
         }
     }
 }
