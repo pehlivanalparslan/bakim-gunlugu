@@ -71,7 +71,7 @@ struct LiveScreen: View {
                         InsulinSummary(model: model, vendor: login.vendor, now: context.date)
                     }
                     AttentionCard(model: attention, day: day)
-                    GlucoseAlertsCard(readings: model.readings, now: context.date) { showDisplay = true }
+                    GlucoseAlertsCard(readings: model.readings, now: context.date)
                     saving(login)
                     source(login)
                 }

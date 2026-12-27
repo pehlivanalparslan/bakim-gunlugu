@@ -77,31 +77,11 @@ public enum LiveAction: Equatable, Sendable {
     }
 }
 
-/// Uygulamanın Bluetooth ile yanında olduğunu anlayabildiği sensörler. Yalnız bağlantı kurulduğu an kullanılır;
-/// sensörden değer okunmaz, sensöre komut yazılmaz. Pompalar bilerek listelenmez.
-public enum NearbySensor: String, Codable, Sendable {
-    case dexcom, libre
-
-    public init?(name: String) {
-        let name = name.uppercased()
-        if ["DXCM", "DX01", "DX02"].contains(where: name.hasPrefix) { self = .dexcom }
-        else if name.hasPrefix("ABBOTT") { self = .libre }
-        else { return nil }
-    }
-
-    public var title: String {
-        switch self {
-        case .dexcom: "Dexcom (G7, ONE+)"
-        case .libre: "FreeStyle Libre"
-        }
-    }
-}
-
-/// Sensör telefonu uyandırınca sorgulara kadar beklenen saniyeler. Ölçüm, sağlayıcının sunucusuna birkaç saniye
+/// iOS uygulamayı uyandırınca sorgulara kadar beklenen saniyeler. Ölçüm, sağlayıcının sunucusuna birkaç saniye
 /// sonra düşer; iOS arka planda yaklaşık 30 saniye verir.
 public let wakeWaits: [TimeInterval] = [3, 5, 8, 9]
 
-/// Yeni ölçüm beklenmiyorsa uyanınca sorgu yapılmaz: bazı sensörler dakikada bir haber verir.
+/// Yeni ölçüm beklenmiyorsa uyanınca sorgu yapılmaz.
 public func wakeDue(lastReading: Date?, lastTry: Date?, now: Date) -> Bool {
     if let lastTry, now.timeIntervalSince(lastTry) < 60 { return false }
     return lastReading.map { now.timeIntervalSince($0) >= 4 * 60 + 30 } ?? true

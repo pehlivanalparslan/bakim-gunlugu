@@ -3,7 +3,7 @@ import SwiftUI
 import UserNotifications
 
 /// Uygulama ölçümü okuduğu an, arka planda uyandığında da, düşük, yüksek veya hızlı değişen şeker için bildirim gönderir. Uygulamayı
-/// sensörün Bluetooth bağlantısı veya iOS'un arka plan yenilemesi uyandırır; ikisi de güvence altında değildir. Bu yüzden her yeni
+/// arka planda StayAwake veya iOS'un arka plan yenilemesi çalıştırır; ikisi de güvence altında değildir. Bu yüzden her yeni
 /// ölçümde ileri tarihli bir "uyarılar durdu" bildirimi de kurulur: ölçüm gelmeye devam ederse ertelenir, uygulama hiç uyanmazsa
 /// kendiliğinden gelir.
 @MainActor @Observable
@@ -155,18 +155,16 @@ enum AlertNotices {
 struct GlucoseAlertsCard: View {
     let readings: [GlucoseReading]
     let now: Date
-    let chooseSensor: () -> Void
     private let alerts = GlucoseAlerts.shared
-    private let wake = SensorWake.shared
+    private let awake = StayAwake.shared
     @State private var length = 2
     @State private var edited = AlertProfile.day
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
 
-    init(readings: [GlucoseReading], now: Date, chooseSensor: @escaping () -> Void) {
+    init(readings: [GlucoseReading], now: Date) {
         self.readings = readings
         self.now = now
-        self.chooseSensor = chooseSensor
     }
 
     var body: some View {
@@ -175,7 +173,7 @@ struct GlucoseAlertsCard: View {
             Notice {
                 WarningText(tr("Bu uyarı kaçabilir ve sensörün alarmının yerine geçmez. Dexcom veya sensörünüzün kendi uygulamasındaki alarmları açık bırakın."))
             }
-            muted(tr("Şeker düşükken ve 20 dakika içinde düşecek gibi görünürken bildirim gelir. Olağan bildirim sesiyle çalar; telefon sessizdeyken veya Odak açıkken duyulmaz. Sensör telefondan uzaktaysa, internet yoksa veya uygulamayı yukarı kaydırıp kapattıysanız gelmez."))
+            muted(tr("Şeker düşükken ve 20 dakika içinde düşecek gibi görünürken bildirim gelir. Olağan bildirim sesiyle çalar; telefon sessizdeyken veya Odak açıkken duyulmaz. İnternet yoksa, telefon görüşmesi arka plandaki güncellemeyi durdurduysa veya uygulamayı yukarı kaydırıp kapattıysanız gelmez."))
             if alerts.on {
                 problems
                 current
@@ -197,9 +195,9 @@ struct GlucoseAlertsCard: View {
             Button(tr("Bildirim ayarlarını aç")) { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) } }
                 .buttonStyle(SecondaryButtonStyle())
         }
-        if wake.device == nil {
-            Notice { WarningText(tr("Uygulamayı uyandıracak sensör seçilmedi. Uygulama kapalıyken uyarı çok gecikir veya hiç gelmez.")) }
-            Button(tr("Sensörü seç"), action: chooseSensor).buttonStyle(SecondaryButtonStyle())
+        if !awake.on {
+            Notice { WarningText(tr("Arka planda güncelleme kapalı. Uygulama ekranda değilken uyarı çok gecikir veya hiç gelmez.")) }
+            if StayAwake.available { Button(tr("Arka planda güncellemeyi aç")) { awake.turn(true) }.buttonStyle(SecondaryButtonStyle()) }
         }
     }
 

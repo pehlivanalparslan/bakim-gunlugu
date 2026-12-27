@@ -12,8 +12,7 @@ struct BakimGunluguApp: App {
 
     init() {
         AppLanguage.restore()
-        // iOS uygulamayı sensör için arka planda ekransız açtığında da çalışır.
-        SensorWake.shared.start()
+        // iOS uygulamayı arka planda ekransız açtığında da çalışır.
         RemoteUpdate.shared.start()
         Reminders.shared.start()
         Attentions.shared.start()
@@ -23,15 +22,19 @@ struct BakimGunluguApp: App {
     var body: some Scene {
         WindowGroup { RootView().environment(\.bigButtons, Ease.shared.prefs.big) }
             .onChange(of: scenePhase) {
-                if scenePhase == .active { RemoteAlerts.shared.start() }
+                if scenePhase == .active {
+                    StayAwake.shared.end()
+                    RemoteAlerts.shared.start()
+                }
                 if scenePhase == .background { Self.enteredBackground() }
                 // Canlı etkinlik uygulama önde değilken açılamamış olabilir; hangi sekme açık olursa olsun yeniden denenir.
                 // Çalışana dokunulmaz: uzaktan gelen ölçüm bellektekinden yeni olabilir.
                 if scenePhase == .active, !LiveActivity.isRunning { Task { await LiveModel.shared.present(canStart: true) } }
             }
-            // Sensör yakında değilken tek ücretsiz yol; ne zaman çalışacağına iOS karar verir.
+            // Uygulama durdurulduysa yeniden uyandırır; ne zaman çalışacağına iOS karar verir.
             .backgroundTask(.appRefresh(refreshTask)) {
                 Self.scheduleRefresh()
+                await StayAwake.shared.begin()
                 await LiveModel.shared.wake()
             }
     }
@@ -44,15 +47,7 @@ struct BakimGunluguApp: App {
 
     private static func enteredBackground() {
         scheduleRefresh()
-        #if DEBUG
-        // Simülatörde sensör yoktur; arayüz testi arka planda uyanmayı bununla dener.
-        if let delay = ProcessInfo.processInfo.environment["WAKE_AFTER"].flatMap(Double.init) {
-            Background.run("test") {
-                try? await Task.sleep(for: .seconds(delay))
-                await LiveModel.shared.wake()
-            }
-        }
-        #endif
+        StayAwake.shared.begin()
     }
 }
 
