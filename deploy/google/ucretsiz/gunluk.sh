@@ -2,6 +2,7 @@
 # Bir kişi veya aile için ayrı günlük kurar ya da yeni sürüme geçirir: ayrı adres, ayrı şifre anahtarı, ayrı veritabanı şeması, ayrı yedek.
 #   sh gunluk.sh AD                                yeni ve boş günlük
 #   ONAY=false sh gunluk.sh AD                     yalnız kendi aileniz: aydınlatma ve açık rıza ekranı çıkmaz
+#   COK=true sh gunluk.sh ortak                    bütün aileler tek sunucuda, davetle; telefon uygulamaları desteklemeden gerçek kullanıma açmayın
 #   ANAHTAR=/yol/gunluk.key sh gunluk.sh AD        evdeki günlük taşınacaksa onun anahtarıyla
 set -eu
 cd "$(dirname "$0")"
@@ -12,6 +13,8 @@ echo "$AD" | grep -Eq '^[a-z][a-z0-9]{2,19}$' || { echo "AD 3-20 küçük harf v
 : "${PROJE:?ayarlar dosyasında eksik}" "${SUPABASE_KOD:?}" "${SUPABASE_SUNUCU:?}"
 ONAY=${ONAY:-true}
 case "$ONAY" in true | false) ;; *) echo "ONAY true veya false olmalı" >&2; exit 1 ;; esac
+COK=${COK:-false}
+case "$COK" in true | false) ;; *) echo "COK true veya false olmalı" >&2; exit 1 ;; esac
 [ "$ONAY" = false ] || : "${VERI_SORUMLUSU:?Aydınlatma metni için ad ve başvuru adresi gerekir}"
 case "$VERI_SORUMLUSU$VERININ_YERI" in *\"* | *\\*) echo "VERI_SORUMLUSU ve VERININ_YERI içinde \" veya \\ olamaz" >&2; exit 1 ;; esac
 g() { gcloud --project "$PROJE" --quiet "$@"; }
@@ -23,7 +26,7 @@ okusun() { g secrets add-iam-policy-binding "$1" --member "serviceAccount:$2@$PR
 IMAJ=$(cat .imaj)
 DATABASE_USER="gunluk_$AD.$SUPABASE_KOD"
 DATABASE_URL="jdbc:postgresql://$SUPABASE_SUNUCU:5432/postgres?sslmode=verify-full&sslrootcert=/sertifika/supabase.crt"
-export AD PROJE IMAJ DATABASE_URL DATABASE_USER ONAY VERI_SORUMLUSU VERININ_YERI
+export AD PROJE IMAJ DATABASE_URL DATABASE_USER ONAY COK VERI_SORUMLUSU VERININ_YERI
 
 if ! var g secrets describe "gunluk-$AD-anahtar"; then
   if [ -n "${ANAHTAR:-}" ]; then tr -d '\r\n' < "$ANAHTAR" | sakla "gunluk-$AD-anahtar"
@@ -36,7 +39,8 @@ if ! var g secrets describe "gunluk-$AD-veritabani"; then
   sifre=$(openssl rand -hex 24)
   printf %s "$sifre" | sakla "gunluk-$AD-veritabani"
   echo; echo "Aşağıdakini Supabase > SQL Editor'a yapıştırıp çalıştırın. Şifre içerir; kaydetmeyin ve paylaşmayın."; echo
-  sed "/^--/d; s/AD\b/gunluk_$AD/g; s/SIFRE/$sifre/" gunluk.sql
+  [ "$COK" = true ] && yalniz= || yalniz='/^GRANT CREATE ON DATABASE/d;'
+  sed "/^--/d; $yalniz s/AD\b/gunluk_$AD/g; s/SIFRE/$sifre/" gunluk.sql
   echo; printf "Çalıştırdıysanız Enter'a basın. "; read -r _
 fi
 okusun "gunluk-$AD-anahtar" gunluk

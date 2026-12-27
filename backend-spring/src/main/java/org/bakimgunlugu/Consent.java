@@ -24,7 +24,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/consent")
 class Consent {
     /** Metnin sürümü. Metin değişince artırılır; herkesten yeniden istenir. */
-    static final String TEXTS = "taslak-2026-12-27";
+    static final String TEXTS = "taslak-2026-12-27-2";
 
     record Given(String version, String at) {}
 

@@ -58,8 +58,8 @@ class ApplePush {
         }
     }
 
-    /** id: telefondaki aynı adlı bildirimin yerine geçer. critical: Apple izin verdiyse sessizde de çalar. answer: "Ben ilgileniyorum" düğmesi. */
-    record Alert(String id, String title, String text, Level level, boolean critical, boolean answer) {}
+    /** diary: birden çok günlüklü sunucuda hangi günlük için olduğu; uygulama yanıtı oraya yazar. id: telefondaki aynı adlı bildirimin yerine geçer. critical: Apple izin verdiyse sessizde de çalar. answer: "Ben ilgileniyorum" düğmesi. */
+    record Alert(String diary, String id, String title, String text, Level level, boolean critical, boolean answer) {}
 
     private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_2).connectTimeout(Duration.ofSeconds(10)).build();
     private final JsonMapper json;
@@ -136,7 +136,7 @@ class ApplePush {
         aps.put("sound", loud ? Map.of("critical", 1, "name", "default", "volume", 1.0) : "default");
         aps.put("interruption-level", loud ? "critical" : alert.level().apple);
         if (alert.answer()) aps.put("category", "ilgilen");
-        send(sendUrl + "/3/device/" + token, Map.of("aps", aps), Map.of("apns-push-type", "alert", "apns-priority", "10", "apns-topic", app,
+        send(sendUrl + "/3/device/" + token, alert.diary() == null ? Map.of("aps", aps) : Map.of("aps", aps, "diary", alert.diary()), Map.of("apns-push-type", "alert", "apns-priority", "10", "apns-topic", app,
                 "apns-expiration", "" + Instant.now().plus(LiveReading.STALE).getEpochSecond(), "apns-collapse-id", alert.id()));
     }
 

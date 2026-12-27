@@ -90,13 +90,21 @@ Kilit ekranını uygulama kapalıyken yenilemek için sunucunun Apple'a bildirim
 `gunluk.sh`'ı yeniden çalıştırın. Cloud Scheduler sunucuyu dakikada bir uyandırır, böylece sürekli açık ve ücretli bir sunucu gerekmez; ölçüm en çok bir dakika geç gelir.
 Özellik telefonda "Uzaktan güncelle" ile açılır ve o zaman sensör hesabının girişi sunucuya şifreli yazılır. Uygulama tarafı: [ios/TESTFLIGHT.md](../../../ios/TESTFLIGHT.md).
 
-## Herkese açılırken değişecekler
+## Bütün aileler tek sunucuda
 
-Bugünkü yapı bir günlüğe bir sunucu verir. Onlarca kişide bu yönetilemez: kendi kendine kayıt, tek sunucuda ayrı hesaplar, e-postayla şifre yenileme ve avukat onaylı metinler gerekir. Veritabanı aynı
-kaldığı için bu iş sonradan yapılabilir. O noktada Supabase Pro (ayda 25 dolardan, günlük yedekli) veya hep açık bir sunucu gerekir.
+`COK=true sh deploy/google/ucretsiz/gunluk.sh ortak` tek bir sunucu kurar; her aile davetle hesap açar ve kendi günlüğünü kurar. Her günlüğün tabloları ayrı şemada ve kendi anahtarıyladır
+([nasıl çalışır](../../../backend-spring/COK-GUNLUK.md)). Kurulum koduyla açılan ilk hesap yeni aileleri davet eder, günlüklerini göremez.
+**Web ve telefon ekranları bunu henüz desteklemiyor**; o zamana kadar yukarıdaki gibi her aileye ayrı kurulum yapın.
+
+- **Yedek:** Aynı gece görevi bütün günlükleri `gunluk-TARIH/` klasörüne kopyalar: `gunluk.db` ve `gunlukler/`. Geri dönmek için klasörü indirip `kopyala .../gunluk.db bulut` ile boş bir kuruluma yazın.
+- **Ayrı bir günlüğü buraya ekleme:** Yukarıdaki taşıma komutunda `kopyala KAYNAK bulut` yerine `gunluk-ekle KAYNAK bulut "Ece"` yazın; `DIARY_KEY` bu sunucunun, `SOURCE_DIARY_KEY` eski günlüğün anahtarıdır.
+  Komut sahibine tek kullanımlık bir kod verir. Kaynak değişmez, öteki günlüklere dokunulmaz. Paylaşılan kişiler yeniden davet edilir.
+- **Bir ailenin verisini silme:** Günlük sahibi kendisi siler; yedekler 35 günde biter.
+
+Kendi kendine kayıt kapalıdır. Herkese açılmadan önce e-postayla şifre yenileme, avukat onaylı metinler ve Supabase Pro (ayda 25 dolardan, günlük yedekli) veya hep açık bir sunucu gerekir.
 
 ## Neler denendi
 
 | Denenen | Denenmeyen |
 |---|---|
-| Uydurma günlük: ev SQLite → PostgreSQL → yedek dosyası → başka bir şema ve ev sunucusu; imajın kendisiyle ve yönetici olmayan veritabanı kullanıcısıyla. Yanlış anahtar, dolu hedef ve eski sürüm reddedildi. Bir günlüğün kullanıcısı ötekinin şemasını okuyamadı. Betikler sahte bir `gcloud` ile sonuna kadar çalıştı. Dakikada bir uyandırma sahte Apple ve sensör sunucusuyla | Gerçek Google ve Supabase hesabı, harcama sınırının durdurması, gerçek kullanımda ücret, Apple'a gerçek bildirim |
+| Uydurma günlük: ev SQLite → PostgreSQL → yedek dosyası → başka bir şema ve ev sunucusu; imajın kendisiyle ve yönetici olmayan veritabanı kullanıcısıyla. Yanlış anahtar, dolu hedef ve eski sürüm reddedildi. Bir günlüğün kullanıcısı ötekinin şemasını okuyamadı. Betikler sahte bir `gcloud` ile sonuna kadar çalıştı. Dakikada bir uyandırma sahte Apple ve sensör sunucusuyla. Birden çok günlük: yedek, geri dönüş ve ev günlüğünü ekleme, yönetici olmayan veritabanı kullanıcısıyla | Gerçek Google ve Supabase hesabı, harcama sınırının durdurması, gerçek kullanımda ücret, Supabase'de şema açma yetkisi, Apple'a gerçek bildirim |
