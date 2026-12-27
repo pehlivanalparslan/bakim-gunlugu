@@ -156,4 +156,23 @@ class PumpEventsTest {
         var result = assertTimeout(Duration.ofSeconds(30), () -> CareRules.reconcile(events));
         assertEquals(90 * 288, result.stream().filter(e -> e.possibleDuplicateOf() != null).count());
     }
+
+    @Test
+    void lateSourceIsReported() throws Exception {
+        assertEquals(List.of(), store.late(NOW));
+        // Kayıt gelmese de okunan an saklanır ve sunucu yeniden açılınca kaybolmaz.
+        assertTrue(send(NOW, "08:00", "14:00"));
+        assertFalse(send(NOW, "08:00", "14:00"));
+        assertEquals(List.of(), store.late(NOW.plus(Duration.ofMinutes(15))));
+        for (var s : List.of(store, open(folder))) {
+            var late = s.late(NOW.plus(Duration.ofMinutes(16)));
+            assertEquals(1, late.size());
+            assertTrue(late.getFirst().startsWith("Nightscout kayıtları 23.12 14:00"), late.getFirst());
+        }
+        // Eski günün sonradan tamamlanması son okuma anını geri almaz.
+        send(NOW, "2026-12-22T08:00:00+03:00", "2026-12-22T09:00:00+03:00");
+        assertEquals(List.of(), store.late(NOW));
+        // Bırakılan pompa hesabı sonsuza kadar durdurmaz.
+        assertEquals(List.of(), store.late(NOW.plus(Duration.ofDays(3))));
+    }
 }

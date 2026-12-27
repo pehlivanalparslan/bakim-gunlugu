@@ -41,6 +41,17 @@ public func formatClock(_ date: Date, timeZone: TimeZone = .current) -> String {
     return String(format: "%02d:%02d", c.hour!, c.minute!)
 }
 
+/// Telefonun saatine göre gün ve saat: "26 Aralık 14:05".
+public func formatDayClock(_ time: Date) -> String {
+    let day = time.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
+    return "\(formatDayMonth(day)) \(formatClock(time))"
+}
+
+/// Bugünkü an yalnız saatiyle yazılır; dünkü bolus bugünkü sanılmasın diye başka günün adı da yazılır.
+public func formatRecent(_ time: Date, now: Date = .now) -> String {
+    Calendar.current.isDate(time, inSameDayAs: now) ? formatClock(time) : formatDayClock(time)
+}
+
 public func formatDateTime(_ iso: String) -> String {
     let c = local(date(iso))
     return "\(c.day!) \(months[c.month! - 1]) \(formatTime(iso))"

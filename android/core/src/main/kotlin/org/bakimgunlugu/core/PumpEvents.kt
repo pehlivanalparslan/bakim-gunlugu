@@ -25,9 +25,9 @@ data class PumpEvents(val source: Source, val from: String, val to: String, val 
     )
 }
 
-/** Liste eksikse null döner: eksik liste gönderilirse sunucudaki sağlam kayıtlar silinir. */
+/** Liste eksikse veya aralığa henüz kayıt ulaşmadıysa null döner: gönderilirse sunucudaki sağlam kayıtlar silinir. */
 fun InsulinLog.forDiary(sourceName: String): PumpEvents? {
-    if (incomplete) return null
+    if (incomplete || to <= from) return null
     fun inRange(time: Instant) = time >= from && time < to
     // Sunucu bozuk bir değer yüzünden bütün listeyi geri çevirmesin; aşırı değer bilinmiyor sayılır.
     fun Double?.plausible() = this?.takeIf { it in 0.0..100.0 }

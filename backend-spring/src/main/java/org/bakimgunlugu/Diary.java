@@ -77,6 +77,12 @@ class Diary {
         return events;
     }
 
+    /** Pompa kayıtları geride kaldıysa nedenleri; varsa etkisi süren insülin bilinmiyor sayılır. */
+    synchronized List<String> latePumps(Instant now) {
+        events();
+        return pumpEvents.late(now);
+    }
+
     /** Tek kopyada da sırayla yapılması gereken, günlüğün kendisini de değiştirebilen iş. */
     synchronized <T> T locked(Supplier<T> work) {
         return work.get();

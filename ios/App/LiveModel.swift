@@ -5,7 +5,7 @@ import UIKit
 import WidgetKit
 
 @MainActor @Observable
-final class LiveModel {
+final class LiveModel: SourceConnection, InsulinFeed {
     /// Ekran, arka plan okuması ve kestirme aynı modeli kullanır; iOS uygulamayı ekransız da açabilir.
     static let shared = LiveModel()
 
@@ -45,11 +45,12 @@ final class LiveModel {
         }
     }
 
+    var forPump: Bool { false }
     var signedIn: Bool { client != nil }
     var readsInsulin: Bool { client is any InsulinSource }
     var readsLoop: Bool { client is any LoopStatusSource }
 
-    private static func makeClient(_ login: SourceLogin) -> any GlucoseSource {
+    static func makeClient(_ login: SourceLogin) -> any GlucoseSource {
         #if DEBUG
         // Arayüz testleri sahte sunucuya bağlanır; yayın derlemesinde bu yol yoktur.
         let environment = ProcessInfo.processInfo.environment
@@ -92,8 +93,8 @@ final class LiveModel {
     }
 
     /// Girişi kaynakta dener; hiçbir şey saklanmaz ve şu anki bağlantı değişmez.
-    static func check(_ login: SourceLogin) async throws -> [GlucoseReading] {
-        try await makeClient(login).readings(minutes: 1440)
+    func check(_ login: SourceLogin) async throws -> String {
+        connectionResult(try await Self.makeClient(login).readings(minutes: 1440), login.vendor, now: .now)
     }
 
     /// Yalnız adı değiştirir; kaynağa sorulmaz.

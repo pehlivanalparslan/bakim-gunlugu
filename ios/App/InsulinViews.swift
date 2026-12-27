@@ -1,17 +1,55 @@
 import BakimCore
 import SwiftUI
 
+extension PumpModel {
+    static let shared = PumpModel(store: PumpKeychain(), makeSource: LiveModel.makeClient)
+}
+
+/// Ayrı bağlanan pompanın kartı: kayıtların özeti, günlüğe yazma seçimi ve bağlantı.
+struct PumpSection: View {
+    let pump: PumpModel
+    let export: DiaryExport
+    let now: Date
+    @State private var showSignIn = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let login = pump.login {
+                InsulinSummary(feed: pump, vendor: login.vendor, now: now)
+                if pump.insulinError?.needsSignIn == true {
+                    Button(tr("Yeniden giriş yap")) { showSignIn = true }.buttonStyle(PrimaryButtonStyle())
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    Toggle(tr("Pompa dozlarını kişisel günlüğe kaydet"), isOn: Binding { export.isOn(pump.export) } set: { on in
+                        pump.updateExport(login) { $0.choice = on }
+                    })
+                    .type(.bodyStrong)
+                    .disabled(!export.possible)
+                    if let problem = export.insulinProblem(pump.export) {
+                        Text(problem).type(.secondary).foregroundStyle(Palette.textMuted)
+                    }
+                }
+                .card()
+            }
+            LinkCard(title: pump.title ?? tr("Pompa bağla"),
+                     note: pump.login == nil ? tr("Dozlar pompanın hesabından okunur. Pompaya hiçbir şey gönderilmez.") : tr("Pompayı değiştir veya bağlantıyı kes")) { showSignIn = true }
+        }
+        .sheet(isPresented: $showSignIn) { SourceSignIn(model: pump) }
+    }
+}
+
 /// Canlı ekrandaki özet: son bolus, süren geçici bazal ve bütün kayıtlara geçiş.
 struct InsulinSummary: View {
-    let model: LiveModel
+    let feed: any InsulinFeed
     let vendor: Vendor
     let now: Date
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(tr("İnsülin")).sectionTitle()
-            if let error = model.insulinError { Notice { WarningText(errorText(error)) } }
-            if let log = model.insulin {
+            if let error = feed.insulinError { Notice { WarningText(errorText(error)) } }
+            if let log = feed.insulin {
+                if let late = log.lateText(vendor, now: now) { Notice { WarningText(late) } }
                 VStack(spacing: 0) {
                     if let last = log.boluses.first {
                         BolusRow(bolus: last, label: tr("Son bolus"))
@@ -20,10 +58,12 @@ struct InsulinSummary: View {
                     }
                     if let basal = log.currentBasal(now: now) {
                         BasalRow(basal: basal, label: tr("Süren bazal"))
+                    } else if vendor.givesAllBasal {
+                        note(tr("Şu an süren bazal bilinmiyor."))
                     } else {
                         note(tr("Süren geçici bazal kaydı yok. Programlı bazal burada görünmez."))
                     }
-                    NavigationLink { InsulinHistory(log: log) } label: {
+                    NavigationLink { InsulinHistory(log: log, allBasal: vendor.givesAllBasal) } label: {
                         HStack {
                             Text(tr("Son 24 saatin insülin kayıtları")).type(.bodyStrong).foregroundStyle(Palette.accent)
                                 .multilineTextAlignment(.leading)
@@ -40,10 +80,10 @@ struct InsulinSummary: View {
                     .accessibilityLabel(tr("Son 24 saatin insülin kayıtları"))
                 }
                 .rowCard()
-                if let readAt = model.insulinReadAt {
+                if let readAt = feed.insulinReadAt {
                     Text(tr("{0} {1} saatinde okundu", vendor.title, formatClock(readAt))).type(.secondary).foregroundStyle(Palette.textMuted)
                 }
-            } else if model.insulinError == nil {
+            } else if feed.insulinError == nil {
                 ProgressView(tr("Yükleniyor…"))
             }
         }
@@ -65,6 +105,7 @@ struct InsulinSummary: View {
 
 private struct InsulinHistory: View {
     let log: InsulinLog
+    let allBasal: Bool
 
     var body: some View {
         Page {
@@ -75,10 +116,10 @@ private struct InsulinHistory: View {
                 section(tr("Boluslar"), isEmpty: log.boluses.isEmpty) {
                     ForEach(log.boluses) { BolusRow(bolus: $0, label: $0.title) }
                 }
-                section(tr("Geçici bazallar"), isEmpty: log.basals.isEmpty) {
-                    ForEach(log.basals) { BasalRow(basal: $0, label: tr("Geçici bazal")) }
+                section(allBasal ? tr("Bazallar") : tr("Geçici bazallar"), isEmpty: log.basals.isEmpty) {
+                    ForEach(log.basals) { BasalRow(basal: $0, label: allBasal ? tr("Bazal") : tr("Geçici bazal")) }
                 }
-                Text(tr("Hız, verilen miktar değildir. Programlı bazal burada görünmez."))
+                Text(allBasal ? tr("Hız, verilen miktar değildir.") : tr("Hız, verilen miktar değildir. Programlı bazal burada görünmez."))
                     .type(.secondary).foregroundStyle(Palette.textMuted).padding(.horizontal, 8)
             }
             .padding(.horizontal, 12)
@@ -103,7 +144,7 @@ private struct BolusRow: View {
 
     var body: some View {
         RecordRow(kind: .insulin, title: bolus.amountText,
-                  notes: ["\(formatClock(bolus.time)) · \(label)"] + [bolus.enteredBy].compactMap { $0 })
+                  notes: ["\(formatRecent(bolus.time)) · \(label)"] + [bolus.enteredBy].compactMap { $0 })
             .accessibilityElement(children: .combine)
     }
 }
@@ -114,7 +155,7 @@ private struct BasalRow: View {
 
     var body: some View {
         RecordRow(kind: .insulin, title: basal.rateText,
-                  notes: ["\(formatClock(basal.start))–\(basal.end.map { formatClock($0) } ?? tr("sürüyor")) · \(label)"])
+                  notes: ["\(formatRecent(basal.start))–\(basal.end.map { formatClock($0) } ?? tr("sürüyor")) · \(label)"])
             .accessibilityElement(children: .combine)
     }
 }

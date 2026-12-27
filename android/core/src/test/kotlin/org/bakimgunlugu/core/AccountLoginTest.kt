@@ -330,7 +330,7 @@ class AccountLoginTest {
 
     @Test fun `denenmemiş kaynak bunu yazar`() {
         val untried = Vendor.entries.filter { it.untriedNote != null }
-        assertEquals(listOf(Vendor.EVERSENSE, Vendor.MEDTRUM, Vendor.TWIIST, Vendor.TANDEM), untried)
+        assertEquals(listOf(Vendor.EVERSENSE, Vendor.MEDTRUM, Vendor.TWIIST, Vendor.TANDEM, Vendor.GLOOKO), untried)
         assertTrue(untried.all { "henüz denenmedi" in it.via })
         assertEquals("LibreLinkUp hesabıyla", Vendor.LIBRE.via)
     }

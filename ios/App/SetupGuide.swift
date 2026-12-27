@@ -4,6 +4,7 @@ import SwiftUI
 /// İlk açılışta ve Ayarlar'dan açılan kurulum rehberi. Her adım geçilebilir; bağlı olanlar bağlı görünür.
 struct SetupGuide: View {
     let live: LiveModel
+    let pump: PumpModel
     let day: DayModel
     let close: () -> Void
     @State private var step = GuideStep.welcome
@@ -60,12 +61,13 @@ struct SetupGuide: View {
             SetupState(title: live.login.map { "\(tr("Sensör")): \($0.vendor.title)" } ?? tr("Sensör"), line: live.line(now: now)).card()
             if !live.signedIn {
                 Text(tr("Dexcom kullanıyorsanız önce Dexcom uygulamasında Paylaşım'ı açıp en az bir takipçi ekleyin; yoksa değer gelmez.")).type(.secondary).foregroundStyle(Palette.textMuted)
+                DeviceHelp(kinds: [.sensor], connection: live, connected: nil).card()
             }
         case .pump:
             title(tr("Pompa, Loop veya kalem"))
             Text(tr("Dozlarınızın kayda nasıl geçeceğini seçin.")).type(.body)
-            if live.readsInsulin { SetupState(title: tr("Pompa, Loop veya kalem"), line: live.pump(now: now)).card() }
-            PumpHelp(live: live) { source = true }.card()
+            if doses(live, pump) != nil { SetupState(title: tr("Pompa, Loop veya kalem"), line: pumpLine(live, pump, now: now)).card() }
+            PumpHelp(live: live, pump: pump).card()
         case .phone:
             title(tr("Kilit ekranı ve bildirimler"))
             if !live.signedIn { Notice { Text(tr("Sensör bağlı değil. Buradaki seçimler sensörü bağlayınca çalışır.")) } }
@@ -79,7 +81,7 @@ struct SetupGuide: View {
             title(live.signedIn ? tr("Kurulum tamam") : tr("Şimdilik bu kadar"))
             VStack(alignment: .leading, spacing: 16) {
                 SetupState(title: tr("Sensör"), line: live.line(now: now))
-                SetupState(title: tr("Pompa, Loop veya kalem"), line: live.pump(now: now))
+                SetupState(title: tr("Pompa, Loop veya kalem"), line: pumpLine(live, pump, now: now))
                 SetupState(title: tr("Günlük"), line: day.line)
             }
             .card()

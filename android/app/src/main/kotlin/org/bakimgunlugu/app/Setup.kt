@@ -3,6 +3,7 @@ package org.bakimgunlugu.app
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -14,10 +15,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,7 +39,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import java.time.Instant
+import org.bakimgunlugu.core.DeviceKind
+import org.bakimgunlugu.core.KnownDevice
 import org.bakimgunlugu.core.SetupLine
+import org.bakimgunlugu.core.Vendor
 import org.bakimgunlugu.core.pumpLine
 import org.bakimgunlugu.core.sensorLine
 import org.bakimgunlugu.core.setupGaps
@@ -53,7 +61,11 @@ object Setup {
 }
 
 internal fun LiveViewModel.sensorState(now: Instant) = sensorLine(login?.vendor, readings.lastOrNull(), loaded, error, now)
-internal fun LiveViewModel.pumpState(now: Instant) = pumpLine(login?.vendor.takeIf { readsInsulin }, insulinReadAt, insulinError, now)
+/** Dozların geldiği bağlantı: ayrı bağlanan pompa, yoksa insülini de veren sensör kaynağı. */
+internal fun doses(live: LiveViewModel, pump: PumpViewModel): ConnectionViewModel? = pump.takeIf { it.login != null } ?: live.takeIf { it.readsInsulin }
+internal fun pumpState(live: LiveViewModel, pump: PumpViewModel, now: Instant) =
+    doses(live, pump).let { pumpLine(it?.login?.vendor, it?.insulin, it?.insulinReadAt, it?.insulinError, now) }
+internal val pumpTitle get() = tr("Pompa, Loop veya kalem")
 
 internal val DayViewModel.line: SetupLine
     get() {
@@ -112,36 +124,54 @@ internal fun SetupGaps(diary: DayViewModel, openDevices: () -> Unit) {
     if (gaps.isNotEmpty()) LinkCard(tr("Kurulumda eksik var"), gaps.joinToString(" "), openDevices)
 }
 
-/** Pompa, Loop veya kalem kullananın dozlarının günlüğe nasıl geleceği. Yalnız bugün çalışan yolları yazar. */
+/** Cihaz seçilince verisinin buraya nasıl geleceği ve yapılacaklar. [connected], verinin şu an geldiği kaynaktır. */
 @Composable
-internal fun PumpHelp(live: LiveViewModel) = Column(verticalArrangement = gap) {
-    var kind by rememberSaveable { mutableStateOf("pump") }
+internal fun DeviceHelp(devices: List<KnownDevice>, connection: ConnectionViewModel, connected: Vendor?) = Column(verticalArrangement = gap) {
+    var id by rememberSaveable { mutableStateOf<String?>(null) }
+    val device = devices.find { it.id == id }
+    var open by remember { mutableStateOf(false) }
     Text(tr("Ne kullanıyorsunuz?"), style = Type.label)
-    Choice(listOf("pump", "loop", "pen"), kind, { if (it == "pump") tr("Pompa") else if (it == "loop") tr("Loop") else tr("Kalem") }) { kind = it }
-    Text(
-        when (kind) {
-            "pump" -> tr("Pompanın verisi Nightscout sitenize gidiyorsa dozlar oradan kendiliğinden gelir. Gitmiyorsa dozları \"+\" düğmesinden İnsülin'i seçerek yazın.")
-            "loop" -> tr("Loop, Trio, iAPS ve AndroidAPS dozlarını Nightscout'a yazabilir. Kullandığınız uygulamanın ayarlarında Nightscout'u açın, sonra burada kaynak olarak Nightscout'u seçin.")
-            else -> tr("Kalemle yapılan dozu \"+\" düğmesinden İnsülin'i seçerek yazın.")
-        },
-    )
-    if (kind != "pen") {
-        if (live.readsInsulin) Small(tr("Nightscout zaten bağlı."))
-        else {
-            if (live.login != null) Small(tr("Şimdilik tek kaynak seçilebilir: Nightscout'u seçerseniz şeker de oradan okunur."))
-            SecondButton(tr("Nightscout'u bağla"), onClick = live::openSignIn)
+    Box {
+        ChoiceRow(tr("Cihaz"), device?.label ?: tr("Seçin"), true) { open = true }
+        DropdownMenu(open, { open = false }, containerColor = Tint.surface) {
+            devices.forEach {
+                DropdownMenuItem({ Text(it.label) }, onClick = { open = false; id = it.id })
+            }
         }
     }
+    device?.note?.let { Small(it) }
+    device?.routes?.forEach { route ->
+        HorizontalDivider(color = Tint.line)
+        Text(route.title, style = Type.bodyStrong)
+        Text(route.arrives)
+        if (route.untried) Small(tr("Bu yol gerçek bir hesapla henüz denenmedi."))
+        route.steps.forEachIndexed { i, step -> Small("${i + 1}. $step") }
+        route.vendor?.let { vendor ->
+            if (vendor == connected) Small(tr("{0} zaten bağlı.", vendor.title))
+            else SecondButton(tr("{0} ile bağlan", vendor.title)) { connection.openSignIn(vendor) }
+        }
+    }
+}
+
+/** Sensörün verisinin hangi hesaptan veya uygulamadan geleceği. */
+@Composable
+internal fun SensorHelp(live: LiveViewModel) = DeviceHelp(KnownDevice.entries.filter { it.kind == DeviceKind.SENSOR }, live, live.login?.vendor)
+
+/** Pompa, Loop veya kalem kullananın dozlarının günlüğe nasıl geleceği. */
+@Composable
+internal fun PumpHelp(live: LiveViewModel, pump: PumpViewModel) = Column(verticalArrangement = gap) {
+    DeviceHelp(KnownDevice.entries.filter { it.kind != DeviceKind.SENSOR }, pump, doses(live, pump)?.login?.vendor)
     Small(tr("Dozlar günlükte durur; yazmak için günlüğün bağlı olması gerekir. Kendiliğinden gelen dozu elle yazmayın; iki kez sayılabilir. Uygulama pompaya komut göndermez."))
 }
 
 /** Rehber ve cihazlar ekranı; açtıkları giriş formu kapanınca kaldıkları yere dönülür. */
 @Composable
-internal fun SetupPages(live: LiveViewModel, diary: DayViewModel, page: @Composable (Modifier) -> Unit) = Scaffold { insets ->
+internal fun SetupPages(live: LiveViewModel, pump: PumpViewModel, diary: DayViewModel, page: @Composable (Modifier) -> Unit) = Scaffold { insets ->
     val body = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
     val states = rememberSaveableStateHolder()
     when {
         live.signingIn -> SourceSignIn(live, body)
+        pump.signingIn -> SourceSignIn(pump, body)
         diary.connecting -> DiarySignIn(diary, body)
         else -> states.SaveableStateProvider("page") { page(body) }
     }
@@ -149,20 +179,24 @@ internal fun SetupPages(live: LiveViewModel, diary: DayViewModel, page: @Composa
 
 /** Sensör, pompa ve günlük: her birinin durumu ve tek düğmesi. [openDiary] günlük sekmesini açar; oturum kapalıysa giriş formu oradadır. */
 @Composable
-internal fun DevicesScreen(live: LiveViewModel, diary: DayViewModel, openDiary: () -> Unit, modifier: Modifier, close: () -> Unit) = Followed(live) { now ->
+internal fun DevicesScreen(live: LiveViewModel, pump: PumpViewModel, diary: DayViewModel, openDiary: () -> Unit, modifier: Modifier, close: () -> Unit) = Followed(live) { now ->
     val context = LocalContext.current
     BackHandler(onBack = close)
-    var pump by rememberSaveable { mutableStateOf(false) }
+    var sensorHelp by rememberSaveable { mutableStateOf(false) }
+    var pumpHelp by rememberSaveable { mutableStateOf(false) }
     var remind by remember { mutableStateOf(!Setup.diarySkipped(context)) }
     Column(modifier) {
         TopBar(tr("Cihazlarım"), Icons.close, tr("Kapat"), onClose = close)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp), gap) {
             Device(live.login?.let { "${tr("Sensör")}: ${it.vendor.title}" } ?: tr("Sensör"), live.sensorState(now)) {
-                SecondButton(if (live.login == null) tr("Sensörü bağla") else if (live.error?.needsSignIn == true) tr("Yeniden giriş yap") else tr("Sensörü değiştir"), onClick = live::openSignIn)
+                SecondButton(if (live.login == null) tr("Sensörü bağla") else if (live.error?.needsSignIn == true) tr("Yeniden giriş yap") else tr("Sensörü değiştir")) { live.openSignIn() }
+                TextButton({ sensorHelp = !sensorHelp }) { Text(if (sensorHelp) tr("Açıklamayı gizle") else tr("Sensörüm nasıl bağlanır?")) }
+                if (sensorHelp) SensorHelp(live)
             }
-            Device(tr("Pompa, Loop veya kalem"), live.pumpState(now)) {
-                SecondButton(if (pump) tr("Açıklamayı gizle") else tr("Nasıl bağlanır?")) { pump = !pump }
-                if (pump) PumpHelp(live)
+            Device(pump.login?.let { "${tr("Pompa")}: ${it.vendor.title}" } ?: pumpTitle, pumpState(live, pump, now)) {
+                if (pump.login != null) SecondButton(if (pump.error?.needsSignIn == true) tr("Yeniden giriş yap") else tr("Pompayı değiştir veya bağlantıyı kes")) { pump.openSignIn() }
+                SecondButton(if (pumpHelp) tr("Açıklamayı gizle") else tr("Nasıl bağlanır?")) { pumpHelp = !pumpHelp }
+                if (pumpHelp) PumpHelp(live, pump)
             }
             Device(tr("Günlük"), diary.line) {
                 if (diary.personal) SecondButton(if (diary.state is DayState.SignedOut) tr("Giriş yap") else tr("Günlüğü aç"), onClick = openDiary)

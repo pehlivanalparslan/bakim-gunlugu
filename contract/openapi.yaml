@@ -566,8 +566,9 @@ paths:
       summary: Bir kaynağın [from, to) aralığındaki pompa ve Loop kayıtlarını değiştirir (yalnız kişisel kip)
       description: >
         Aralıktaki eski kayıtlar silinir, gönderilenler yazılır; böylece kaynakta düzeltilen veya silinen kayıt burada da
-        düzelir. Aynı istek yinelenebilir. Kaynaktan eksik okunan liste gönderilmemelidir. Kayıtlar /days yanıtında
-        insulin olayı olarak görünür; olası kopya ve bilinmeyen miktar kuralları aynen uygulanır.
+        düzelir. Aynı istek yinelenebilir. Kaynaktan eksik okunan liste gönderilmemelidir. to, kayıtların geldiği son andır:
+        geç gelen kaynakta son kaydın anı verilir. 15 dakikadan geride kalırsa sonrası bilinmiyor sayılır ve doz hesaplanmaz.
+        Kayıtlar /days yanıtında insulin olayı olarak görünür; olası kopya ve bilinmeyen miktar kuralları aynen uygulanır.
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PumpEvents" } } } }
       responses:
         "204": { description: Kaydedildi }

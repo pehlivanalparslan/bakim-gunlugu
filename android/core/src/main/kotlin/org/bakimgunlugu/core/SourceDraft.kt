@@ -53,7 +53,7 @@ data class SourceDraft(
         Vendor.DEXCOM -> Request.Login(DexcomLogin(account.trim(), secret, region))
         Vendor.NIGHTSCOUT -> NightscoutLogin.parse(account, secret)?.let(Request::Login) ?: Request.InvalidSite
         // Pompa hesabı takip hesabı değildir; kişi seçilmez.
-        Vendor.TANDEM -> Request.Login(AccountLogin(vendor, account.trim(), secret, us))
+        Vendor.TANDEM, Vendor.GLOOKO -> Request.Login(AccountLogin(vendor, account.trim(), secret, us))
         Vendor.LIBRE, Vendor.EVERSENSE, Vendor.MEDTRUM, Vendor.TWIIST -> Request.People(vendor, account.trim(), secret, us)
     }
 
@@ -83,6 +83,12 @@ data class SourceDraft(
         }
     }
 }
+
+/** Pompa bağlantısı denemesinin sonucu. */
+fun pumpResult(log: InsulinLog, vendor: Vendor): String =
+    if (log.incomplete) tr("Giriş kabul edildi, ama bazı insülin kayıtları okunamadı.")
+    else if (log.to <= log.from) tr("Giriş kabul edildi, ama son 24 saatte insülin kaydı yok. {0}", vendor.emptyNote)
+    else tr("Bağlantı çalışıyor. Son 24 saatte {0} bolus var; kayıtlar {1} zamanına kadar geldi.", log.boluses.size, log.untilText)
 
 /** Bağlantı denemesinin sonucu; giriş kabul edildikten sonra yazılır. */
 fun connectionResult(readings: List<GlucoseReading>, vendor: Vendor, now: Instant): String {
