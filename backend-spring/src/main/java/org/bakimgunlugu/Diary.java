@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import org.bakimgunlugu.Model.Event;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
@@ -23,6 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Örnek kayıtlar (yalnız örnek kipte), kullanıcının kendi girdikleri, pompa ve Loop kayıtları, dosyadan alınanlar ve ayrı doz onayları.
  * Tekilleştirilmiş liste bellekte tutulur; sunucunun başka bir kopyası yazdıysa yeniden okunur.
  */
+@DiaryScoped
 @Component
 class Diary {
     private static final String SHARED = "diary";
@@ -79,6 +81,11 @@ class Diary {
     synchronized List<String> latePumps(Instant now) {
         events();
         return pumpEvents.late(now);
+    }
+
+    /** Tek kopyada da sırayla yapılması gereken, günlüğün kendisini de değiştirebilen iş. */
+    synchronized <T> T locked(Supplier<T> work) {
+        return work.get();
     }
 
     void saveEntry(UUID id, EntryInput entry, Instant now) {

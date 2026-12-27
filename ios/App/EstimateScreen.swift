@@ -30,6 +30,8 @@ struct EstimateScreen: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { submit }
         .task { await model.load() }
+        .task { await model.ai.load() }
+        .onDisappear { model.ai.stop() }
         .onChange(of: model.done) { if let done = model.done { AccessibilityNotification.Announcement(done).post() } }
     }
 
@@ -63,6 +65,7 @@ struct EstimateScreen: View {
             }
             .card()
         }
+        AiPanel(model: model.ai)
         if !model.offers.isEmpty, !model.editable { muted(tr("Bu ayarları değiştirme izniniz yok.")) }
         if !estimate.skipped.isEmpty {
             DisclosureGroup(tr("Kullanılmayan kayıtlar ({0})", estimate.skipped.reduce(0) { $0 + $1.count })) {
@@ -82,12 +85,16 @@ struct EstimateScreen: View {
             Text(row.text).type(.body)
             if let offer = row.offer, let current = row.current {
                 if model.editable {
-                    Toggle(tr("{0} yerine {1} kullan", formatNumber(current), row.amount(offer)),
-                           isOn: Binding { model.chosen.contains(row.id) } set: { _ in model.toggle(row.id) })
-                        .type(.bodyStrong)
-                        .disabled(model.busy)
+                    choice(tr("{0} yerine {1} kullan", formatNumber(current), row.amount(offer)), row, .app)
                 } else {
                     Text(tr("Önerilen: {0}", row.amount(offer))).type(.bodyStrong)
+                }
+                if let proposal = model.proposal(row) {
+                    let title = proposal.to == offer ? tr("Yapay zeka da bu değeri öneriyor:") : tr("Yapay zekanın önerisi {0}:", row.amount(proposal.to))
+                    Text("\(title) \(proposal.reason)").type(.body)
+                    if proposal.to != offer, model.editable {
+                        choice(tr("{0} yerine {1} kullan (yapay zeka)", formatNumber(current), row.amount(proposal.to)), row, .ai)
+                    }
                 }
             }
             if !row.records.isEmpty {
@@ -95,6 +102,12 @@ struct EstimateScreen: View {
             }
         }
         .card()
+    }
+
+    private func choice(_ title: String, _ row: DoseEstimate.Row, _ source: EstimateModel.Source) -> some View {
+        Toggle(title, isOn: Binding { model.chosen[row.id] == source } set: { _ in model.toggle(row.id, source) })
+            .type(.bodyStrong)
+            .disabled(model.busy)
     }
 
     private func restore(_ previous: DoseEstimate.Previous) -> some View {

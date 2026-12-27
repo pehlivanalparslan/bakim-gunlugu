@@ -63,9 +63,11 @@ class LivePushWorker {
     private volatile Instant lastSent = Instant.MIN;
     private int failures;
 
-    LivePushWorker(Mode mode, JsonMapper json, ApplePush apple, LivePushStore store, PhoneAlerts alerts, @Value("${push.source-url}") String sourceUrl,
+    LivePushWorker(Mode mode, CurrentDiary current, JsonMapper json, ApplePush apple, LivePushStore store, PhoneAlerts alerts, @Value("${push.source-url}") String sourceUrl,
             @Value("${push.retry}") Duration retry, @Value("${push.poll}") Duration poll, @Value("${push.tick-code}") String tickCode,
             ObservationRegistry observations, MeterRegistry meters) {
+        // Görev tek günlüğün ayarını izler; birden çoğunda kimin ölçümünü kime yollayacağı belirsizdir.
+        if (current.many()) throw new IllegalStateException("Birden çok günlükte push.worker=false olmalı");
         this.mode = mode;
         this.json = json;
         this.apple = apple;

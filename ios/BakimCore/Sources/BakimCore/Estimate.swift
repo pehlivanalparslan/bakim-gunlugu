@@ -68,6 +68,8 @@ public struct DoseChanges: Encodable, Equatable, Sendable {
         public let id: String
         public let from: Double
         public let to: Double
+        /// Uygulamanın değil yapay zekanın önerdiği değer; sunucu sınırları yeniden denetler.
+        public var ai: Bool?
     }
 
     public let changes: [Change]
@@ -75,8 +77,19 @@ public struct DoseChanges: Encodable, Equatable, Sendable {
 
 @MainActor @Observable
 public final class EstimateModel {
-    public private(set) var estimate: DoseEstimate?
-    public private(set) var chosen: Set<String> = []
+    /// Seçilen değeri kimin önerdiği.
+    public enum Source: Sendable { case app, ai }
+
+    public private(set) var estimate: DoseEstimate? {
+        didSet {
+            loads += 1
+            ai.update(state: estimate.map { _ in "\(loads)" })
+        }
+    }
+    public private(set) var chosen: [String: Source] = [:]
+    /// Her yüklemede artar; yorum yalnız kendi sonucunun yanında durur.
+    private var loads = 0
+    public let ai: AiModel
     public private(set) var busy = false
     public private(set) var error: String?
     public private(set) var done: String?
@@ -86,15 +99,31 @@ public final class EstimateModel {
     public init(day: DayModel, changed: @escaping (DoseSettings) -> Void) {
         self.day = day
         self.changed = changed
+        ai = AiModel(day: day) { try await $0.askAiEstimate() }
     }
 
     public var editable: Bool { day.may("settings") }
     public var offers: [DoseEstimate.Row] { estimate?.rows.filter { $0.offer != nil && $0.current != nil } ?? [] }
-    public var selected: [DoseEstimate.Row] { offers.filter { chosen.contains($0.id) } }
+    public var selected: [DoseChanges.Change] {
+        offers.compactMap { row in
+            guard let from = row.current, let offer = row.offer else { return nil }
+            switch chosen[row.id] {
+            case .app: return .init(id: row.id, from: from, to: offer)
+            case .ai: return proposal(row).map { .init(id: row.id, from: $0.from, to: $0.to, ai: true) }
+            case nil: return nil
+            }
+        }
+    }
 
-    public func toggle(_ id: String) {
+    /// Yalnız uygulamanın da değişiklik önerdiği satırda vardır.
+    public func proposal(_ row: DoseEstimate.Row) -> AiAnswer.Proposal? {
+        guard row.offer != nil else { return nil }
+        return ai.answer?.proposals.first { $0.id == row.id && $0.from == row.current }
+    }
+
+    public func toggle(_ id: String, _ source: Source = .app) {
         guard !busy, editable else { return }
-        if chosen.remove(id) == nil { chosen.insert(id) }
+        chosen[id] = chosen[id] == source ? nil : source
     }
 
     public func load() async {
@@ -105,10 +134,7 @@ public final class EstimateModel {
     }
 
     public func apply() async {
-        let changes = DoseChanges(changes: selected.compactMap { row in
-            guard let from = row.current, let to = row.offer else { return nil }
-            return .init(id: row.id, from: from, to: to)
-        })
+        let changes = DoseChanges(changes: selected)
         guard !changes.changes.isEmpty else { return }
         await change(tr("Seçtiğiniz değerler doz ayarlarınıza yazıldı.")) { try await $0.applyEstimate(changes) }
     }
@@ -132,7 +158,7 @@ public final class EstimateModel {
     }
 
     private func reload() async {
-        chosen = []
+        chosen = [:]
         do {
             estimate = try await day.request { try await $0.doseEstimate() }
         } catch {
