@@ -22,6 +22,7 @@ import org.bakimgunlugu.core.formatDateTime
 import org.bakimgunlugu.core.formatFieldDate
 import org.bakimgunlugu.core.formatNumber
 import org.bakimgunlugu.core.planStatus
+import org.bakimgunlugu.core.sameAccount
 import org.bakimgunlugu.core.tr
 
 /** Acil durum kartının internetsiz kopyası. Kişi açarsa şifreli saklanır; süresi dolunca veya bağlantı kalkınca silinir. */
@@ -33,9 +34,13 @@ object OfflineCards {
     private fun settings(context: Context) = context.getSharedPreferences("card", Context.MODE_PRIVATE)
     fun isOn(context: Context) = settings(context).getBoolean("on", false)
 
-    fun turnOn(context: Context, address: String, view: CareView) {
+    /** Telefonda tek kart durur; birden çok günlüklü sunucuda hangisinin olduğu. */
+    fun isOnFor(context: Context, address: String) = isOn(context) && openStore(context).load()?.let { !sameAccount(it.address, address) || it.address == address } != false
+
+    fun turnOn(context: Context, address: String, view: CareView, person: String? = null) {
         settings(context).edit { putBoolean("on", true) }
-        update(context, address, view)
+        if (person != null) openStore(context).delete()
+        update(context, address, view, person)
     }
 
     fun turnOff(context: Context) {
@@ -43,14 +48,15 @@ object OfflineCards {
         openStore(context).delete()
     }
 
-    /** Başka günlüğe geçilir veya bağlantı kalkarsa ([address] null) kopya ve izin silinir. */
-    fun update(context: Context, address: String?, view: CareView?) {
+    /** Başka günlüğe geçilir veya bağlantı kalkarsa ([address] null) kopya ve izin silinir. Aynı hesabın öteki günlüğü açıkken durur. */
+    fun update(context: Context, address: String?, view: CareView?, person: String? = null) {
         if (!isOn(context)) return
         val saved = openStore(context).load()
+        if (address != null && saved != null && saved.address != address && sameAccount(saved.address, address)) return
         if (address == null || saved != null && saved.address != address) return turnOff(context)
         // Kart artık paylaşılmıyorsa telefonda da kalmaz.
         if (view != null && "card" in view.hidden) return turnOff(context)
-        if (view != null) runCatching { openStore(context).save(OfflineCard(address, view.now, view.card)) }
+        if (view != null) runCatching { openStore(context).save(OfflineCard(address, view.now, view.card, person.orEmpty())) }
     }
 
     /** Süresi dolan kopya açılmaz ve silinir. */
@@ -69,6 +75,7 @@ internal fun OfflineCardPage(saved: OfflineCard, now: Instant, modifier: Modifie
     Column(modifier.verticalScroll(rememberScrollState())) {
         TopBar(tr("Acil durum kartı"), onClose = onClose)
         Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 24.dp), gap) {
+            if (saved.person.isNotEmpty()) Text(tr("Günlük:") + " " + saved.person, Modifier.padding(horizontal = 8.dp), style = Type.section)
             Small(tr("İnternetsiz kopya. Son eşitleme {0}. Sonraki değişiklikler burada görünmez.", formatDateTime(saved.syncedAt)), Modifier.padding(horizontal = 8.dp))
             if (saved.clockWrong(now)) Problem(tr("Telefonun saati yanlış olabilir; planın geçerliliğini kontrol edin."))
             Panel { Column(verticalArrangement = gap) { CardContent(saved.card, saved.status(now)) } }

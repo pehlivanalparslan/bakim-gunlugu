@@ -27,18 +27,19 @@ class InsulinExport(private val live: LiveViewModel, private val diary: DayViewM
         val source = live.source as? InsulinSource ?: return
         val name = live.login?.vendor?.title ?: return
         val latest = live.insulin ?: return
+        val whom = diary.who
         try {
             val events = latest.forDiary(name)
             if (events == null) {
                 problem = tr("İnsülin kaydedilemiyor: {0} bazı kayıtları eksik gönderdi.", name)
                 return
             }
-            diary.request { it.savePumpEvents(events) }
+            diary.requestFor(whom) { it.savePumpEvents(events) }
             var from = maxOf(live.insulinSentTo ?: latest.to.minus(HISTORY), latest.to.minus(HISTORY))
             while (from < latest.from) {
                 val to = minOf(from.plus(Duration.ofDays(1)), latest.from)
                 // Eksik okunan eski gün atlanır; bir bozuk kayıt sonraki günleri engellemesin.
-                withContext(live.io) { source.insulin(from, to) }.forDiary(name)?.let { day -> diary.request { it.savePumpEvents(day) } }
+                withContext(live.io) { source.insulin(from, to) }.forDiary(name)?.let { day -> diary.requestFor(whom) { it.savePumpEvents(day) } }
                 live.markInsulinSent(to)
                 from = to
             }

@@ -19,7 +19,8 @@ import { Sharing } from './Sharing';
 import { People } from './People';
 import { PeopleSignIn } from './PeopleSignIn';
 import { SignIn } from './SignIn';
-import { keepInvite, takeInvite } from './invite';
+import { isPhone, keepInvite, takeInvite } from './invite';
+import { OpenInApp } from './InviteCard';
 import { Whose } from './Whose';
 import { Tasks } from './Tasks';
 import { newest } from './newest';
@@ -73,6 +74,7 @@ export function App() {
           {tr('Sunucuya ulaşılamadı. Arka ucun çalıştığını kontrol edin.')}{' '}<button onClick={check}>{tr('Yeniden dene')}</button>
         </div>
       )}
+      {invite && isPhone() && <OpenInApp code={invite} />}
       {session && session !== 'error' && (session.manyDiaries ? <PeopleSignIn accountExists={session.accountExists} consent={session.consent} invite={invite} setInvite={setInvite} onSignedIn={check} />
         : <SignIn key={invite} accountExists={session.accountExists} invite={invite} onSignedIn={() => { setInvite(undefined); check(); }} />)}
       {session && session !== 'error' && session.consent && <PrivacyNotice info={session.consent} />}

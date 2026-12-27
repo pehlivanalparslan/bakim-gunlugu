@@ -208,7 +208,7 @@ object Alerts {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(openApp(context))
             .apply { if (canSnooze && alert.kind in listOf(AlertKind.LOW, AlertKind.VERY_LOW)) addAction(0, Recheck.TREATED, Recheck.treatedIntent(context, alert.kind)) }
-            .apply { if (canSnooze && alert.kind in listOf(AlertKind.LOW, AlertKind.VERY_LOW, AlertKind.FALLING) && Attentions.isOn(context)) addAction(0, AttentionKind.HANDLING.label, Attentions.tellIntent(context, AttentionKind.HANDLING)) }
+            .apply { if (canSnooze && alert.kind in listOf(AlertKind.LOW, AlertKind.VERY_LOW, AlertKind.FALLING) && Attentions.canAnswer(context)) addAction(0, AttentionKind.HANDLING.label, Attentions.tellIntent(context, AttentionKind.HANDLING)) }
             .apply { if (canSnooze) addAction(0, if (minutes < 60) tr("{0} dakika sustur", minutes) else tr("{0} saat sustur", minutes / 60), snooze) }
             .build()
     }

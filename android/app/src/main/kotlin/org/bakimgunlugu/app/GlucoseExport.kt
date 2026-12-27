@@ -25,17 +25,22 @@ class GlucoseExport(private val live: LiveViewModel, private val diary: DayViewM
     /** Kişisel günlük bağlı değilse veya kişi kayıt ekleyemiyorsa kaydedilecek yer yoktur. */
     val possible get() = diary.personal && diary.may("glucose", "write")
     /** Seçilmediyse günlüğün sahibinde açıktır. Davetli kişi kendi sensörünü bağlamış olabilir; onda kendiliğinden açılmaz. */
-    val on get() = possible && (live.toDiary ?: diary.owner)
+    val on get() = possible && if (diary.person == null) live.toDiary ?: diary.owner
+        // Bir çocuğun ölçümü ötekinin günlüğüne yazılmasın: yalnız seçilmiş günlüğe. Kişinin tek günlüğü varsa ve kendisininse seçim sorulmaz.
+        else if (live.toWhom != null) live.toDiary == true && live.toWhom == diary.who
+        else live.toDiary != false && diary.owner && diary.account?.diaries?.size == 1
     private val insulin = InsulinExport(live, diary)
     private var problem by mutableStateOf<String?>(null)
     private var sentAt by mutableStateOf<String?>(null)
     private var source: GlucoseSource? = null
+    private var sentFor: String? = null
     private var sent = emptySet<GlucoseReading>()
 
     val status: String
         get() = when {
             diary.personal && !possible -> tr("Günlüğe ölçüm ekleme izniniz yok.")
             !possible -> tr("Raporlar için gerekir. Önce Günlük sekmesinden kişisel günlüğe bağlanın.")
+            !on && diary.person != null -> tr("Kapalı. Yalnız sensör {0} üzerindeyse açın; açınca ölçümler bu günlüğe, yalnız bu günlük açıkken yazılır.", diary.person)
             !on -> tr("Raporlar bu kayıtlardan çıkar. Yalnız ölçümler günlüğün sahibine aitse açın.")
             problem != null -> problem!!
             sentAt != null -> tr("Son kayıt {0}. Uygulama açıkken kaydeder; günde en az iki kez ev ağındayken açın.", sentAt)
@@ -67,14 +72,17 @@ class GlucoseExport(private val live: LiveViewModel, private val diary: DayViewM
 
     fun turn(on: Boolean) {
         problem = null
-        live.saveToDiary(on)
+        // Başka günlük için açık olan seçim, bu günlükten kapatılmaz.
+        if (diary.person == null) live.saveToDiary(on) else if (on || live.toWhom == null || live.toWhom == diary.who) live.saveToDiary(on, diary.who)
     }
 
     suspend fun run() {
         val login = live.login ?: return
         val current = live.source ?: return
-        if (current !== source) {
+        val whom = diary.who
+        if (current !== source || whom != sentFor) {
             source = current
+            sentFor = whom
             sent = emptySet()
             sentAt = null
         }
@@ -89,7 +97,8 @@ class GlucoseExport(private val live: LiveViewModel, private val diary: DayViewM
             val all = (if (history) withContext(live.io) { current.readings(HISTORY_MINUTES) } else live.readings).filter { it.canBeStored }
             val name = listOfNotNull(login.vendor.title, login.person).joinToString(" · ").take(50)
             val new = all.filter { it !in sent }
-            new.chunked(GlucoseUpload.MAX).forEach { part -> diary.request { it.saveGlucose(GlucoseUpload.of(name, part)) } }
+            if (diary.person != null && live.toWhom == null) live.saveToDiary(true, whom)
+            new.chunked(GlucoseUpload.MAX).forEach { part -> diary.requestFor(whom) { it.saveGlucose(GlucoseUpload.of(name, part)) } }
             sent = all.toSet()
             if (new.isNotEmpty()) diary.received()
             if (history) live.markHistorySent()

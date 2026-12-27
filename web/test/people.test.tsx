@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { App } from '../src/App';
-import { inviteLink, keepInvite, qrPath, takeInvite } from '../src/invite';
+import { appLink, inviteLink, keepInvite, qrPath, takeInvite } from '../src/invite';
 
 const NOW = '2027-03-05T09:30:00+03:00';
 const ECE = { id: 'd-ece', person: 'Ece', role: 'Bakım veren', owner: false };
@@ -211,6 +211,9 @@ test('günlük yalnız sahibince ve şifreyle silinir; yönetici yeni aile davet
 test('bağlantı ve kare kod aynı daveti taşır; bozuk bağlantı kodsuz açılır', () => {
   history.replaceState(null, '', new URL(inviteLink('A B/ç')).hash);
   expect(takeInvite()).toBe('A B/ç');
+  history.replaceState(null, '', '/#davet=ABCD-1234&kod=ABCDEFGHJKLMNP23');
+  expect(takeInvite()).toBe('ABCD-1234');
+  expect(appLink('ABCD-1234')).toBe(`bakimgunlugu://davet?sunucu=${encodeURIComponent(`${location.hostname}:${location.port || 443}`)}&davet=ABCD-1234&kod=ABCDEFGHJKLMNP23`);
   keepInvite(undefined);
   history.replaceState(null, '', '/#davet=%E0%A4');
   expect(takeInvite()).toBeUndefined();

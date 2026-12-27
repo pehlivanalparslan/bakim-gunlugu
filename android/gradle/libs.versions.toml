@@ -10,8 +10,10 @@ serialization = "1.13.0"
 core = "1.19.0"
 healthConnect = "1.1.0"
 textRecognition = "16.0.1"
+zxing = "3.5.4"
 
 [libraries]
+zxing = { module = "com.google.zxing:core", version.ref = "zxing" }
 health-connect = { module = "androidx.health.connect:connect-client", version.ref = "healthConnect" }
 text-recognition = { module = "com.google.mlkit:text-recognition", version.ref = "textRecognition" }
 core = { module = "androidx.core:core", version.ref = "core" }

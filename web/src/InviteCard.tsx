@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { formatDateTime } from './format';
 import { tr } from './i18n';
-import { inviteLink, qrPath } from './invite';
+import { appLink, inviteLink, qrPath } from './invite';
 
 /** Davetin ne olduğu, kime verileceği ve nasıl iletileceği. children: bu davetin ne işe yaradığı. */
 export function InviteCard({ code, validUntil, children }: { code: string; validUntil: string; children: ReactNode }) {
@@ -28,3 +28,11 @@ export function InviteCard({ code, validUntil, children }: { code: string; valid
     </>
   );
 }
+
+/** Davet telefonda açıldıysa: uygulama yüklüyse orada, değilse bu sayfada sürer. */
+export const OpenInApp = ({ code }: { code: string }) => (
+  <section className="panel stack" aria-label={tr('Uygulamada aç')}>
+    <a className="out button" href={appLink(code)}>{tr('Uygulamada aç')}</a>
+    <p className="meta">{tr('Bakım Günlüğü bu telefonda yüklüyse daveti orada kabul edin. Yüklü değilse bu sayfadan devam edin; uygulamayı sizi davet eden kişiden isteyebilirsiniz.')}</p>
+  </section>
+);

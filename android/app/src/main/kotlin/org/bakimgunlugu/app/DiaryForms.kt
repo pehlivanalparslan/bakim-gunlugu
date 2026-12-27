@@ -63,6 +63,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.delay
+import org.bakimgunlugu.core.InviteLink
 import org.bakimgunlugu.core.EntryDraft
 import org.bakimgunlugu.core.EntryType
 import org.bakimgunlugu.core.formatFieldDate
@@ -89,14 +90,16 @@ internal fun KeepFresh(model: DayViewModel) {
 @Composable
 internal fun DiarySignIn(model: DayViewModel, modifier: Modifier) {
     val saved = model.login
-    var address by rememberSaveable { mutableStateOf("") }
-    var code by rememberSaveable { mutableStateOf("") }
+    // Davet bağlantısı adresi ve kodları doldurur; kişi yalnız şifresini belirler.
+    val link = model.invitation
+    var address by rememberSaveable { mutableStateOf(link?.address.orEmpty()) }
+    var code by rememberSaveable { mutableStateOf(link?.server.orEmpty()) }
     // Şifre, ekranın kaydedilen durumuna yazılmaz; telefon döndürülürse yeniden girilir.
     var password by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf(saved?.name.orEmpty()) }
-    var joining by rememberSaveable { mutableStateOf(false) }
-    var invite by remember { mutableStateOf("") }
+    var joining by rememberSaveable { mutableStateOf(link != null) }
+    var invite by remember { mutableStateOf(link?.invite.orEmpty()) }
     var different by remember { mutableStateOf(false) }
     var keep by rememberSaveable { mutableStateOf(false) }
     var refused by remember { mutableStateOf(false) }
@@ -121,7 +124,7 @@ internal fun DiarySignIn(model: DayViewModel, modifier: Modifier) {
         if (needed) permission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) else send()
     }
 
-    val complete = password.isNotEmpty() && (!joining || invite.isNotBlank() && again.isNotEmpty()) && (saved != null || address.isNotBlank())
+    val complete = password.isNotEmpty() && (!joining || invite.isNotBlank() && again.isNotEmpty()) && (saved != null || address.isNotBlank() || joining && InviteLink.parse(invite) != null)
     if (saved == null) BackHandler(onBack = model::closeConnect)
     FormPage(
         modifier, if (saved == null) tr("Kişisel günlüğe bağlan") else tr("Günlüğe giriş"), enabled,
@@ -141,14 +144,14 @@ internal fun DiarySignIn(model: DayViewModel, modifier: Modifier) {
             if (model.draft != null) Text(tr("Yazdığınız kayıt henüz kaydedilmedi. Giriş yapınca form yeniden açılır."))
         }
         if (joining) {
-            Text(tr("Günlük sahibinin size verdiği davet kodunu yazın ve kendi şifrenizi belirleyin. Şifrenizi günlük sahibi göremez."))
+            Text(tr("Günlük sahibinin size verdiği davet kodunu veya bağlantının tamamını yazın ve kendi şifrenizi belirleyin. Şifrenizi günlük sahibi göremez."))
             Field(tr("Davet kodu"), invite, enabled, KeyboardType.Ascii, KeyboardCapitalization.Characters) { invite = it }
             Field(tr("Yeni şifre (en az 12 karakter)"), password, enabled, KeyboardType.Password) { password = it }
             Field(tr("Yeni şifre, tekrar"), again, enabled, KeyboardType.Password) { again = it }
         } else {
             Column {
                 Field(tr("Adınız"), name, enabled, KeyboardType.Text, KeyboardCapitalization.Words) { name = it }
-                Small(tr("Günlük sahibiyseniz boş bırakabilirsiniz."))
+                Small(tr("Kendi sunucunuzdaki günlüğün sahibiyseniz boş bırakabilirsiniz. Hesabınızı davetle açtıysanız kullanıcı adınızı yazın."))
             }
             Field(tr("Günlüğün şifresi"), password, enabled, KeyboardType.Password) { password = it }
         }
@@ -274,7 +277,7 @@ internal fun EntryForm(model: DayViewModel, draft: EntryDraft, modifier: Modifie
     BackHandler(onBack = model::closeDraft)
     FormPage(modifier, if (draft.editing) tr("Kaydı düzelt") else tr("Kayıt ekle"), enabled, model::closeDraft, actions = {
         Problem(model.message)
-        MainButton(if (model.busy) tr("Gönderiliyor…") else tr("Kaydet"), enabled, model::save)
+        MainButton(if (model.busy) tr("Gönderiliyor…") else model.person?.let { tr("{0} için kaydet", it) } ?: tr("Kaydet"), enabled, model::save)
     }) {
         if (!model.personal) Small(tr("Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin."))
         model.heard?.let {

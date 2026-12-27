@@ -38,6 +38,16 @@ import org.bakimgunlugu.core.parseDay
 
 /** Testin kullanmadığı çağrı gelirse test düşer. */
 open class FakeDiary : Diary {
+    /** Tek günlüklü sunucu gibi. */
+    override fun server() = org.bakimgunlugu.core.ServerInfo(many = false)
+    override fun open(diary: String?): Diary = error("beklenmeyen çağrı")
+    override fun account(): org.bakimgunlugu.core.Account = error("beklenmeyen çağrı")
+    override fun lookAtInvite(code: String): org.bakimgunlugu.core.InviteInfo = error("beklenmeyen çağrı")
+    override fun signUp(person: org.bakimgunlugu.core.NewPerson): String = error("beklenmeyen çağrı")
+    override fun joinDiary(code: String): org.bakimgunlugu.core.DiaryChoice = error("beklenmeyen çağrı")
+    override fun createDiary(person: String): org.bakimgunlugu.core.DiaryChoice = error("beklenmeyen çağrı")
+    override val consent: org.bakimgunlugu.core.ConsentInfo? = null
+    override fun giveConsent(version: String): Unit = error("beklenmeyen çağrı")
     override fun signIn(password: String): Unit = error("beklenmeyen çağrı")
     override fun signOut(): Unit = error("beklenmeyen çağrı")
     override fun day(day: String): DayView = error("beklenmeyen çağrı")

@@ -201,7 +201,7 @@ private fun Records(model: CareViewModel, view: CareView, write: Boolean) {
         }
     }
 
-    RemindersCard(model.address, view)
+    RemindersCard(model.address, view, model.day.person)
 
     Section(tr("Sensör ve pompa"), tr("Değişim kaydet").takeIf { write }, { model.add(CareKind.CHANGE) }) {
         Lines(view.devices.map { d ->
@@ -292,13 +292,14 @@ private fun EmergencyCard(model: CareViewModel, view: CareView, write: Boolean) 
         return@Section
     }
     val context = LocalContext.current
-    var kept by remember { mutableStateOf(OfflineCards.isOn(context)) }
+    var kept by remember { mutableStateOf(OfflineCards.isOnFor(context, address)) }
     if (kept) {
         Small(tr("Bu telefonda internetsiz de açılır.{0}", view.card.offlineUntil?.let { tr(" Yenilenmezse kopya {0} saatinde silinir.", formatDateTime(it)) }.orEmpty()))
         SecondButton(tr("İnternetsiz kopyayı sil")) { OfflineCards.turnOff(context); kept = false }
     } else {
+        if (model.day.person != null) Small(tr("Bu telefonda tek günlüğün kartı saklanır; açarsanız öncekinin yerine geçer."))
         Small(tr("Kartı internet olmadan ve giriş yapmadan açabilmek için telefonda şifreli bir kopya saklayabilirsiniz. Kilidi açık telefonu eline alan herkes kartı görebilir. Belge ve notlar kopyaya girmez."))
-        SecondButton(tr("İnternetsiz de açılsın")) { OfflineCards.turnOn(context, address, view); kept = OfflineCards.isOn(context) }
+        SecondButton(tr("İnternetsiz de açılsın")) { OfflineCards.turnOn(context, address, view, model.day.person); kept = OfflineCards.isOn(context) }
     }
 }
 

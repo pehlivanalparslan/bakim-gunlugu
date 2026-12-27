@@ -21,7 +21,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /** Günlük sunucusu. Çağrılar engelleyicidir; arka plan iş parçacığında çalıştırın. Hatalar [DiaryException] olur. */
-interface Diary : HealthDiary {
+interface Diary : HealthDiary, PeopleDiary {
     fun signIn(password: String)
     fun signOut()
     fun day(day: String): DayView
@@ -106,11 +106,18 @@ class DiaryException(val problem: DiaryProblem, override val message: String) : 
 
 /**
  * Kişisel günlüğün bağlantısı. Yalnız telefonda, şifrelenmiş olarak saklanır; [password] yalnız kullanıcı isterse.
- * [code] evdeki sunucuyu tanıtır; buluttaki sunucuda boştur. [name] boşsa günlük sahibidir.
+ * [code] evdeki sunucuyu tanıtır; buluttaki sunucuda boştur. [name] boşsa günlük sahibidir. [many]: sunucuda birden çok günlük
+ * vardır; [name] kullanıcı adıdır, açık olan günlük [diary], o günlüğün kime ait olduğu [person].
  */
 @Serializable
-data class DiaryLogin(val address: String, val code: String, val password: String? = null, val name: String = "") {
-    fun makeDiary(): Diary = DiaryClient("https://$address", code.ifEmpty { null }, name)
+data class DiaryLogin(
+    val address: String, val code: String, val password: String? = null, val name: String = "",
+    val many: Boolean = false, val diary: String? = null, val person: String = "",
+) {
+    fun makeDiary(): Diary = DiaryClient("https://$address", code.ifEmpty { null }, name, diary)
+
+    /** Birinin ekranı, formu veya hatırlatması diğerine taşınmasın diye karşılaştırılır. */
+    val who get() = "$address $name" + if (many) "\n${diary.orEmpty()}" else ""
 
     companion object {
         private const val HOME_PORT = 8443
@@ -137,13 +144,18 @@ data class DiaryLogin(val address: String, val code: String, val password: Strin
  * [code] varsa bağlantı yalnız sertifikası bu koda uyan sunucuyla kurulur; şifre ve kayıtlar başkasına gitmez.
  * Kod yoksa sertifikayı telefonun güvendiği bir kuruluş vermiş ve adres için yazılmış olmalıdır; örnek kipte HTTP kullanılır.
  */
-class DiaryClient(private val baseUrl: String, private val code: String? = null, private var name: String = "") : Diary {
+class DiaryClient(
+    private val baseUrl: String, private val code: String? = null, private var name: String = "", private val diary: String? = null,
+    /** Oturum çerezi yalnız bellektedir. */
+    private val cookies: ConcurrentHashMap<String, String> = ConcurrentHashMap(),
+) : Diary {
     private class Reply(val status: Int, val bytes: ByteArray) {
         val body get() = bytes.decodeToString()
     }
 
     @Serializable
-    private class Session(val personal: Boolean, val accountExists: Boolean, val signedIn: Boolean = false, val me: Me? = null)
+    private class Session(val personal: Boolean, val accountExists: Boolean, val signedIn: Boolean = false, val me: Me? = null,
+        val manyDiaries: Boolean = false, val consent: ConsentInfo? = null)
 
     @Serializable
     private class Problem(val detail: String? = null)
@@ -157,21 +169,45 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
     @Serializable
     private class Name(val name: String)
 
-    /** Oturum çerezi yalnız bellektedir. */
-    private val cookies = ConcurrentHashMap<String, String>()
+    @Serializable
+    private class Code(val code: String)
+
+    @Serializable
+    private class RecoveryCode(val recoveryCode: String)
+
+    @Serializable
+    private class Consent(val version: String, val health: Boolean, val abroad: Boolean, val entitled: Boolean)
+
+    @Volatile private var last: Session? = null
     private val trust = code?.let(::OnlyThisServer)
     private val sockets = trust?.let { SSLContext.getInstance("TLS").apply { init(null, arrayOf(it), null) }.socketFactory }
 
-    private fun session(): Session = get("session")
+    private fun session(): Session = get<Session>("session").also { last = it }
 
     /** İstek belirteci de bu ilk yanıtla gelir. */
-    private fun checkServer() {
+    private fun checkServer(): Session {
         val session = session()
         if (!session.personal) throw DiaryException(DiaryProblem.OTHER, tr("Bu sunucu kişisel günlük değil, örnek veri gösteriyor."))
+        if (session.manyDiaries && !session.accountExists) {
+            throw DiaryException(DiaryProblem.OTHER, tr("Bu sunucuda henüz hesap yok. İlk hesabı sunucunun web sayfasından kurulum koduyla açın."))
+        }
         if (!session.accountExists) {
             throw DiaryException(DiaryProblem.OTHER, tr("Günlüğün şifresi henüz belirlenmemiş. Önce bilgisayardaki web ekranından şifre belirleyin."))
         }
+        return session
     }
+
+    override fun server() = checkServer().let { ServerInfo(it.manyDiaries, it.consent) }
+    override fun open(diary: String?): Diary = DiaryClient(baseUrl, code, name, diary, cookies)
+    override fun account(): Account = get("account")
+    override fun lookAtInvite(code: String): InviteInfo = decode(ask("POST", "people/invite", json.encodeToString(Code.serializer(), Code(code)), OFFLINE))
+    override fun signUp(person: NewPerson) = decode<RecoveryCode>(ask("POST", "people", json.encodeToString(NewPerson.serializer(), person),
+        tr("Yanıt alınamadı. Hesap açılmış olabilir; kullanıcı adınız ve şifrenizle giriş yapmayı deneyin."))).recoveryCode.also { name = person.login }
+    override fun joinDiary(code: String): DiaryChoice = decode(ask("POST", "account/join", json.encodeToString(Code.serializer(), Code(code)), OFFLINE))
+    override fun createDiary(person: String): DiaryChoice = decode(ask("POST", "account/diaries", json.encodeToString(Name.serializer(), Name(person)),
+        tr("Kurulduğu doğrulanamadı. Yeniden denemeden önce günlük listesine bakın.")))
+    override val consent get() = last?.consent
+    override fun giveConsent(version: String) = act("PUT", "consent", json.encodeToString(Consent.serializer(), Consent(version, health = true, abroad = true, entitled = true)), OFFLINE)
 
     override fun signIn(password: String) {
         checkServer()
@@ -213,7 +249,8 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
     override fun nameOwner(name: String) {
         put("members/owner", json.encodeToString(Name.serializer(), Name(name)))
         // Bu telefon eski adla kayıtlıysa bir sonraki giriş onunla yapılmasın.
-        this.name = ""
+        // Birden çok günlüklü sunucuda giriş adı değişmez.
+        if (last?.manyDiaries != true) this.name = ""
     }
     override fun accessHistory(): AccessHistory = get("members/log")
 
@@ -465,6 +502,8 @@ class DiaryClient(private val baseUrl: String, private val code: String? = null,
             connection.instanceFollowRedirects = false
             connection.requestMethod = method
             Language.header?.let { connection.setRequestProperty("App-Language", it) }
+            // Günlüğü oturum değil istek söyler; kayıt öteki çocuğun günlüğüne gitmesin.
+            diary?.let { connection.setRequestProperty("Diary-Id", it) }
             if (cookies.isNotEmpty()) connection.setRequestProperty("Cookie", cookies.entries.joinToString("; ") { "${it.key}=${it.value}" })
             cookies["XSRF-TOKEN"]?.let { connection.setRequestProperty("X-XSRF-TOKEN", URLDecoder.decode(it, "UTF-8")) }
             if (body != null) {
