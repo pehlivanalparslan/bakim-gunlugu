@@ -322,7 +322,7 @@ function Day({ personal, view, filter, setFilter, go, open, add, ask }: {
               </p>
             </div>
           ) : <p className="meta">{tr('Veri yok')}</p>}
-          <GlucoseChart key={day} readings={readings} events={events} day={day} hidden={hidden} />
+          <GlucoseChart key={day} readings={readings} events={events} day={day} hidden={hidden} target={view.target} />
         </section>}
 
         {!hidden.includes('insulin') && <section className="panel side" aria-label={tr('İnsülin özeti')}>

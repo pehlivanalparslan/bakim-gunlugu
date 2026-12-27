@@ -29,7 +29,7 @@ geçene kadar `tokens.json` renklerini kullanır.
   Değer ekseni üst bölümdeki eğrilerde ve bileşende de sabittir: 0, 100, 200, 300, 400 mg/dL.
 - **Aralık ve renkler:** Kişi hedef aralığını belirlediyse o, belirlemediyse 70–180 mg/dL genel aralığı kullanılır; hangisi olduğu
   her grafiğin yanında yazar. Aralığın üstü sarı (`chartHigh`), altı kırmızı (`chartLow`), 70 mg/dL altı kişinin alt sınırı ne olursa olsun
-  daha vurgulu kırmızıdır (`chartUrgent`, daha büyük işaret ve kalın çizgi). Kural tek yerdedir: iPhone'da `GlucoseLimits`. Sarı, açık zeminde
+  daha vurgulu kırmızıdır (`chartUrgent`, daha büyük işaret ve kalın çizgi). Kural her uygulamada tek yerdedir: iPhone'da `GlucoseLimits`, web'de `limits.ts`. Sarı, açık zeminde
   koyu kenarla (`chartHighEdge`) çizilir. Açıklama satırı ve ekran okuyucu düzeyi metinle söyler; renk bir tedavi önerisi değildir.
 - **Rapor:** Kullanıcının kendi hedef aralığını kullanır. Aralıklar `rangeVeryLow`, `rangeLow`, `glucose`, `rangeHigh` ve
   `rangeVeryHigh` ile renklenir; ad, sınır ve yüzde her zaman yanında yazar. Ölçülen süre yüzdesi başlığın altındadır; %70'in altındaysa uyarı
