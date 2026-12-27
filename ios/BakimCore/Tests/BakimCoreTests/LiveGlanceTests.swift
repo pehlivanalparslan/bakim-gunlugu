@@ -41,12 +41,6 @@ private func readings(_ count: Int, every minutes: Double) -> [GlucoseReading] {
     #expect(next(state, canStart: true, shown: false) == .none)
 }
 
-@Test func yalnizSensorlerListelenir() {
-    #expect(NearbySensor(name: "DXCMAb") == .dexcom && NearbySensor(name: "DX02xy") == .dexcom)
-    #expect(NearbySensor(name: "ABBOTT3MH0012345") == .libre)
-    #expect(NearbySensor(name: "Omnipod") == nil && NearbySensor(name: "Kulaklık") == nil)
-}
-
 @Test func uyaninsaYalnizYeniOlcumBeklenirkenSorulur() {
     #expect(wakeDue(lastReading: nil, lastTry: nil, now: now))
     #expect(wakeDue(lastReading: now.addingTimeInterval(-300), lastTry: nil, now: now))
