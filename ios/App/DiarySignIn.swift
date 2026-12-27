@@ -20,6 +20,7 @@ struct DiarySignIn: View {
     @State private var visible = false
     @State private var keep = false
     @State private var settings = false
+    @State private var helping = false
     @FocusState private var focus: Field?
 
     private enum Field { case address, code, name, invite, password }
@@ -48,7 +49,7 @@ struct DiarySignIn: View {
                         VStack(alignment: .leading) { title; settingsButton }
                     }
                     .padding(.horizontal, 20).padding(.top, 20)
-                    .sheet(isPresented: $settings) { SettingsSheet { settings = false } }
+                    .sheet(isPresented: $settings) { SettingsSheet(day: model, openDiary: { settings = false }) { settings = false } }
                 }
                 VStack(alignment: .leading, spacing: 18) {
                     if connecting { connection } else if let login = model.login { saved(login) }
@@ -139,8 +140,19 @@ struct DiarySignIn: View {
 
     @ViewBuilder
     private var connection: some View {
-        Text(tr("Günlük evdeki bilgisayarınızdaysa sunucuyu telefon bağlantısıyla başlatın; adresi ve güvenlik kodunu yazar. Telefon bilgisayarla aynı ağda olmalı. iPhone yerel ağ izni isterse izin verin."))
-            .type(.body)
+        Text(tr("Günlük size ait değilse adresi, güvenlik kodunu ve davet kodunu günlük sahibinden isteyin.")).type(.body)
+        DisclosureGroup(tr("Adresi ve kodu nereden bulurum?"), isExpanded: $helping) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(tr("Günlük kendi bilgisayarınızdaysa:"))
+                Text(tr("1. Bilgisayarda günlüğü tarayıcıdan açıp şifresini belirleyin."))
+                Text(tr("2. Sunucuyu telefon bağlantısıyla başlatın; adresi ve güvenlik kodunu ekrana yazar."))
+                Text(tr("3. Telefonu bilgisayarla aynı ağa bağlayın. Telefon yerel ağ izni isterse izin verin."))
+            }
+            .type(.secondary).foregroundStyle(Palette.textMuted)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 8)
+        }
+        .type(.bodyStrong).tint(Palette.accent)
         InputField(label: tr("Adres"), focused: focus == .address) {
             TextField(tr("Adres"), text: $address, prompt: Text(verbatim: "192.168.1.20:8443"))
                 .accessibilityLabel(tr("Adres"))

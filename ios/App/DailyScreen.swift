@@ -24,6 +24,8 @@ struct DailyScreen: View {
             switch model.state {
             case .loading:
                 ProgressView(tr("Yükleniyor…")).frame(maxWidth: .infinity, maxHeight: .infinity).background(Palette.background)
+            case .notConnected:
+                NoDiary(title: tr("Günlük"), about: tr("Öğün, insülin ve ölçüm kayıtlarınız gün gün burada görünür."), day: model, openLive: openLive)
             case .failed(let message):
                 failed(message)
             case .loaded(let view):

@@ -100,6 +100,7 @@ internal fun DiarySignIn(model: DayViewModel, modifier: Modifier) {
     var different by remember { mutableStateOf(false) }
     var keep by rememberSaveable { mutableStateOf(false) }
     var refused by remember { mutableStateOf(false) }
+    var helping by rememberSaveable { mutableStateOf(false) }
     val enabled = !model.busy
 
     fun send() {
@@ -132,7 +133,16 @@ internal fun DiarySignIn(model: DayViewModel, modifier: Modifier) {
         },
     ) {
         if (saved == null) {
-            Text(tr("Günlük evdeki bilgisayarınızdaysa sunucuyu telefon bağlantısıyla başlatın; adresi ve güvenlik kodunu yazar. Telefon bilgisayarla aynı ağda olmalı."))
+            Text(tr("Günlük size ait değilse adresi, güvenlik kodunu ve davet kodunu günlük sahibinden isteyin."))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SecondButton(if (helping) tr("Açıklamayı gizle") else tr("Adresi ve kodu nereden bulurum?")) { helping = !helping }
+                if (helping) {
+                    Small(tr("Günlük kendi bilgisayarınızdaysa:"))
+                    Small(tr("1. Bilgisayarda günlüğü tarayıcıdan açıp şifresini belirleyin."))
+                    Small(tr("2. Sunucuyu telefon bağlantısıyla başlatın; adresi ve güvenlik kodunu ekrana yazar."))
+                    Small(tr("3. Telefonu bilgisayarla aynı ağa bağlayın. Telefon yerel ağ izni isterse izin verin."))
+                }
+            }
             Field(tr("Adres"), address, enabled, KeyboardType.Uri, hint = "192.168.1.20:8443") { address = it }
             Field(tr("Güvenlik kodu"), code, enabled, KeyboardType.Ascii, KeyboardCapitalization.Characters) { code = it }
             Small(tr("Kod, telefonun doğru bilgisayara bağlandığını kanıtlar. Uyuşmazsa şifreniz gönderilmez. Günlük bulut sunucusundaysa kodu boş bırakın."))

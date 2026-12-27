@@ -244,7 +244,7 @@ class VoiceTest {
     }
 
     @Test @Config(qualifiers = "w400dp-h880dp-xhdpi") fun `ayar ekranı`() {
-        page { Heading("Ayarlar"); SettingsPanel() }
+        page { Heading("Ayarlar"); SettingsPanel({}, {}) }
         capture("ayarlar.png")
     }
 
