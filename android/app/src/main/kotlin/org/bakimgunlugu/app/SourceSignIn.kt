@@ -54,20 +54,20 @@ import org.bakimgunlugu.core.SourceDraft
 import org.bakimgunlugu.core.Vendor
 import org.bakimgunlugu.core.tr
 
-/** Kaynak seçimi, giriş, deneme ve bağlantıyı kesme. Bağlıyken aynı ekran, dolu alanlarla düzenleme için açılır. */
+/** Sensör veya pompa için kaynak seçimi, giriş, deneme ve bağlantıyı kesme. Bağlıyken aynı ekran, dolu alanlarla düzenleme için açılır. */
 @Composable
-internal fun SourceSignIn(model: LiveViewModel, modifier: Modifier) =
+internal fun SourceSignIn(model: ConnectionViewModel, modifier: Modifier) =
     if (model.choosingVendor) VendorPage(model, modifier) else SourceForm(model, modifier)
 
 @Composable
-private fun VendorPage(model: LiveViewModel, modifier: Modifier) {
+private fun VendorPage(model: ConnectionViewModel, modifier: Modifier) {
     BackHandler(onBack = model::closeVendors)
     Column(modifier.verticalScroll(rememberScrollState())) {
         TopBar(tr("Kaynak seçin"), Icons.close, tr("Vazgeç"), onClose = model::closeVendors)
         Column(Modifier.padding(horizontal = 20.dp, vertical = 10.dp), Arrangement.spacedBy(18.dp)) {
-            Text(tr("Şeker değeri hangi sistemden gelsin?"), style = Type.section.copy(fontWeight = null))
+            Text(if (model.forPump) tr("Pompa kayıtları hangi sistemden gelsin?") else tr("Şeker değeri hangi sistemden gelsin?"), style = Type.section.copy(fontWeight = null))
             Rows {
-                Vendor.entries.forEachIndexed { i, vendor ->
+                Vendor.entries.filter { !model.forPump || it.givesInsulin }.forEachIndexed { i, vendor ->
                     val on = model.login != null && vendor == model.draft.vendor
                     if (i > 0) HorizontalDivider(color = Tint.line)
                     Row(
@@ -88,7 +88,7 @@ private fun VendorPage(model: LiveViewModel, modifier: Modifier) {
 }
 
 @Composable
-private fun SourceForm(model: LiveViewModel, modifier: Modifier) {
+private fun SourceForm(model: ConnectionViewModel, modifier: Modifier) {
     val draft = model.draft
     val vendor = draft.vendor
     val enabled = !model.busy
@@ -117,10 +117,11 @@ private fun SourceForm(model: LiveViewModel, modifier: Modifier) {
         Text(vendor.intro, color = Tint.muted, style = Type.section.copy(fontWeight = null))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Rows {
-                ChoiceRow(tr("Sensör / hesap"), vendor.title, enabled, model::changeVendor)
+                ChoiceRow(if (model.forPump) tr("Pompa / hesap") else tr("Sensör / hesap"), vendor.title, enabled, model::changeVendor)
             }
             if (connected != null) Small(
-                tr("Başka bir sensöre geçtiyseniz buradan değiştirin. Günlükteki kayıtlarınız silinmez; ölçümleri günlüğe kaydetmeyi yeni kaynakta yeniden açın."),
+                if (model.forPump) tr("Başka bir pompaya geçtiyseniz buradan değiştirin. Günlükteki kayıtlarınız silinmez; dozları günlüğe kaydetmeyi yeni bağlantıda yeniden açın.")
+                else tr("Başka bir sensöre geçtiyseniz buradan değiştirin. Günlükteki kayıtlarınız silinmez; ölçümleri günlüğe kaydetmeyi yeni kaynakta yeniden açın."),
                 Modifier.padding(horizontal = 4.dp),
             )
         }
@@ -136,7 +137,7 @@ private fun SourceForm(model: LiveViewModel, modifier: Modifier) {
                         HorizontalDivider(color = Tint.line)
                         Region(draft.region, vendor.regions, enabled) { model.edit(draft.copy(region = it)) }
                     }
-                    Vendor.LIBRE, Vendor.EVERSENSE, Vendor.MEDTRUM, Vendor.TWIIST, Vendor.TANDEM -> {
+                    Vendor.LIBRE, Vendor.EVERSENSE, Vendor.MEDTRUM, Vendor.TWIIST, Vendor.TANDEM, Vendor.GLOOKO -> {
                         Input(tr("E-posta"), tr("{0} e-postası", vendor.app), draft.account, KeyboardType.Email, "ornek@eposta.com") { draft.copy(account = it) }
                         HorizontalDivider(color = Tint.line)
                         Secret(tr("Şifre"), tr("{0} şifresi", vendor.app))
@@ -152,7 +153,7 @@ private fun SourceForm(model: LiveViewModel, modifier: Modifier) {
                     }
                 }
             }
-            Problem(vendor.untriedNote)
+            Problem(if (model.forPump) vendor.untriedPumpNote else vendor.untriedNote)
             Small(vendor.loginNote, Modifier.padding(horizontal = 4.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -178,7 +179,7 @@ private fun SourceForm(model: LiveViewModel, modifier: Modifier) {
 }
 
 @Composable
-private fun SignOut(model: LiveViewModel) {
+private fun SignOut(model: ConnectionViewModel) {
     var asking by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     SecondButton(tr("Bağlantıyı kes"), enabled = !model.busy) { asking = true }

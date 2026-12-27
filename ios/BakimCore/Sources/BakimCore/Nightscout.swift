@@ -29,6 +29,9 @@ final class NightscoutClient: InsulinSource, LoopStatusSource {
     /// Tek yanıtta istenen en çok tedavi kaydı. 5 dakikada bir mikrobolus ve bazal günde yaklaşık 600 kayıttır.
     static let treatmentLimit = 2000
 
+    /// Döngü ve sensör 5 dakikada bir yazar; bundan eski son kayıt aktarımın durduğunu gösterir.
+    static let live: TimeInterval = 15 * 60
+
     /// Kayıtlar tahmin eğrisi de taşır; son durum için birkaç saatlik kayıt yeter.
     static let statusLimit = 36
 
@@ -60,7 +63,34 @@ final class NightscoutClient: InsulinSource, LoopStatusSource {
             URLQueryItem(name: "find[created_at][$lte]", value: formatter.string(from: to.addingTimeInterval(margin))),
             URLQueryItem(name: "count", value: String(Self.treatmentLimit)),
         ])
-        return try parseTreatments(data, since: from, to: to, now: .now, limit: Self.treatmentLimit)
+        let now = Date.now
+        // Eski günler tamamlanmıştır; son dakikaların bilindiği ayrıca sınanır.
+        let log = try parseTreatments(data, since: from, to: to, now: now, limit: Self.treatmentLimit)
+        guard now.timeIntervalSince(to) <= Self.live else { return log }
+        let newest = [try await lastUpload(now), log.boluses.first?.time, log.basals.first?.start].compactMap(\.self).max() ?? from
+        if now.timeIntervalSince(newest) <= Self.live { return log }
+        return InsulinLog(boluses: log.boluses, basals: log.basals, incomplete: log.incomplete, from: from, to: newest)
+    }
+
+    /// Kayıtları siteye yazan uygulama durmuşsa "doz yok" ile "doz bilinmiyor" ayrılamaz. Loop ve OpenAPS türevleri her
+    /// çalışmada durum yazar; onlar yoksa (xDrip+ ile CareLink gibi) aynı köprüden gelen son şeker ölçümüne bakılır.
+    private func lastUpload(_ now: Date) async throws -> Date? {
+        let since = now.addingTimeInterval(-3 * 86_400)
+        var statuses: [Date] = []
+        for kind in ["loop", "openaps"] {
+            let data = try await get("devicestatus.json", [
+                URLQueryItem(name: "find[created_at][$gte]", value: ISO8601DateFormatter().string(from: since)),
+                URLQueryItem(name: "find[\(kind)][$exists]", value: "true"),
+                URLQueryItem(name: "count", value: "1"),
+            ])
+            statuses += try Fields.list(json: data).compactMap { zonedTime($0.text("created_at")) }
+        }
+        if let newest = statuses.max() { return newest }
+        let data = try await get("entries/sgv.json", [
+            URLQueryItem(name: "find[date][$gte]", value: String(Int(since.timeIntervalSince1970) * 1000)),
+            URLQueryItem(name: "count", value: "1"),
+        ])
+        return try Fields.list(json: data).compactMap { $0.number("date").map { Date(timeIntervalSince1970: $0 / 1000) } }.max()
     }
 
     func loopStatus(now: Date) async throws -> LoopStatus {

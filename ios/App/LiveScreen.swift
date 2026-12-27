@@ -5,6 +5,7 @@ struct LiveScreen: View {
     @Bindable var model: LiveModel
     let day: DayModel
     let export: DiaryExport
+    let pump: PumpModel
     let attention: AttentionModel
     @State private var showSignIn = false
     @State private var showDisplay = false
@@ -39,6 +40,7 @@ struct LiveScreen: View {
                 Text(tr("Şeker değerini burada görmek için verinin geleceği kaynağı seçip bağlanın."))
                     .type(.body).foregroundStyle(Palette.textMuted)
                 Button(tr("Kaynak seç")) { showSignIn = true }.buttonStyle(PrimaryButtonStyle()).padding(.top, 8)
+                PumpSection(pump: pump, export: export, now: .now).padding(.top, 12)
             }
             .padding(.horizontal, 20)
             .padding(.top, 20)
@@ -56,7 +58,7 @@ struct LiveScreen: View {
                         SquareButton(symbol: "arrow.clockwise", label: tr("Yenile")) {
                             refreshing = true
                             Task {
-                                await model.refresh()
+                                await refresh()
                                 refreshing = false
                             }
                         }
@@ -67,9 +69,11 @@ struct LiveScreen: View {
                     Button(tr("Gece ekranı")) { showNight = true }.buttonStyle(SecondaryButtonStyle())
                     if !model.readings.isEmpty { chart(login.vendor, now: context.date) }
                     if model.readsLoop { LoopCard(model: model, vendor: login.vendor, now: context.date) }
-                    if model.readsInsulin {
-                        InsulinSummary(model: model, vendor: login.vendor, now: context.date)
+                    // Pompa ayrıca bağlıysa insülin yalnız oradan gösterilir.
+                    if model.readsInsulin, pump.login == nil {
+                        InsulinSummary(feed: model, vendor: login.vendor, now: context.date)
                     }
+                    PumpSection(pump: pump, export: export, now: context.date)
                     AttentionCard(model: attention, day: day)
                     GlucoseAlertsCard(readings: model.readings, now: context.date)
                     saving(login)
@@ -78,8 +82,14 @@ struct LiveScreen: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 20)
             }
-            .refreshable { await model.refresh() }
+            .refreshable { await refresh() }
         }
+    }
+
+    private func refresh() async {
+        async let doses: Void = pump.refresh()
+        await model.refresh()
+        await doses
     }
 
     private func problem(_ error: SourceError, _ vendor: Vendor) -> some View {
@@ -136,7 +146,7 @@ struct LiveScreen: View {
             .type(.bodyStrong)
             .disabled(!export.possible)
             Text(export.status(model.export)).type(.secondary).foregroundStyle(Palette.textMuted)
-            if let problem = export.insulinProblem(model.export) {
+            if pump.login == nil, let problem = export.insulinProblem(model.export) {
                 Text(problem).type(.secondary).foregroundStyle(Palette.textMuted)
             }
         }

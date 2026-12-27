@@ -11,7 +11,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
-// Eversense, Medtrum, twiist ve Tandem: e-posta ve şifreyle girilen, belgelenmemiş hizmetler. Hiçbiri gerçek bir
+// Eversense, Medtrum, twiist, Tandem ve Glooko: e-posta ve şifreyle girilen, belgelenmemiş hizmetler. Hiçbiri gerçek bir
 // hesapla denenmedi. Uç noktalar her istemcinin başında yazan açık kaynaklı projelerle aynıdır; kod onlardan alınmadı.
 // Yalnız okurlar. Birimi veya saati kesin olmayan yanıt gösterilmez, reddedilir. iOS'taki karşılığı: AccountLogin.swift.
 
@@ -32,6 +32,7 @@ private fun client(login: AccountLogin, send: Transport): GlucoseSource = when (
     Vendor.MEDTRUM -> MedtrumClient(login, send)
     Vendor.TWIIST -> TwiistClient(login, send)
     Vendor.TANDEM -> TandemClient(login, send)
+    Vendor.GLOOKO -> GlookoClient(login, send)
     Vendor.DEXCOM, Vendor.LIBRE, Vendor.NIGHTSCOUT -> error("${login.vendor} bu girişi kullanmaz")
 }
 

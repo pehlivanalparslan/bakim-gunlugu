@@ -39,6 +39,17 @@ struct KeychainItem<Value: Codable> {
     }
 }
 
+/// Pompanın girişi. Yalnız uygulama açıkken okunur; sensörün kaydından ayrıdır.
+struct PumpKeychain: SourceStore {
+    private var item: KeychainItem<SavedSource> {
+        KeychainItem(service: "org.bakimgunlugu.pump", accessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
+    }
+
+    func load() -> SavedSource? { item.load() }
+    func save(_ saved: SavedSource) throws { try item.save(saved) }
+    func delete() throws { try item.delete() }
+}
+
 /// Seçilen kaynağın girişi ve son ölçüm. Uygulama ile kilit ekranı bileşeni, yetkilerindeki tek ortak anahtar
 /// zinciri grubu üzerinden aynı kaydı görür.
 enum CredentialStore {

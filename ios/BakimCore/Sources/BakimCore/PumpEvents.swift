@@ -25,9 +25,9 @@ public struct PumpEvents: Encodable, Equatable, Sendable {
 }
 
 extension InsulinLog {
-    /// Liste eksikse nil döner: eksik liste gönderilirse sunucudaki sağlam kayıtlar silinir.
+    /// Liste eksikse veya aralığa henüz kayıt ulaşmadıysa nil döner: gönderilirse sunucudaki sağlam kayıtlar silinir.
     func forDiary(_ sourceName: String) -> PumpEvents? {
-        guard !incomplete else { return nil }
+        guard !incomplete, to > from else { return nil }
         // Sunucunun göreceği yazıyla karşılaştırılır; yuvarlama sınırdaki kaydı aralığın dışına taşımasın.
         let range = iso(from)..<iso(to)
         func inRange(_ time: Date) -> Bool { range.contains(iso(time)) }

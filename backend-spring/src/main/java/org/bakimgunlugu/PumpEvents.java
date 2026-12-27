@@ -8,11 +8,14 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.bakimgunlugu.Model.Event;
@@ -29,6 +32,8 @@ import tools.jackson.databind.json.JsonMapper;
 class PumpEvents {
     /** Loop bolusu verilmeye başlarken istenen miktarla yazar, bitince düzeltir. Bu süre dolmadan okunan miktar kesin sayılmaz. */
     private static final Duration SETTLED_AFTER = Duration.ofMinutes(15);
+    /** Bundan geride kalan kaynağın son dozları bilinmiyor sayılır; daha uzun süre yazmayan kaynak bırakılmıştır. */
+    private static final Duration LATE = Duration.ofMinutes(15), IN_USE = Duration.ofDays(3);
 
     /** İstemcinin gönderdiği aralık; kaynağın o aralıktaki eski kayıtlarının yerine geçer. */
     record Batch(Source source, OffsetDateTime from, OffsetDateTime to, List<Item> events) {
@@ -81,11 +86,12 @@ class PumpEvents {
         }
     }
 
-    record Payload(Source source, String day, List<Stored> events) {}
+    /** until: kaynağın bu ana kadar okunduğu bilinir; eski kayıtlarda yoktur. */
+    record Payload(Source source, String day, List<Stored> events, String until) {}
 
     private record Key(Source source, LocalDate day) {}
 
-    private record Row(String id, List<Stored> events) {}
+    private record Row(String id, List<Stored> events, String until) {}
 
     private final JdbcClient db;
     private final Seal seal;
@@ -107,7 +113,7 @@ class PumpEvents {
         db.sql("SELECT id, payload FROM sealed_insulin_day").query((row, n) -> {
             var id = row.getString("id");
             var payload = json.readValue(seal.open(id, row.getBytes("payload")), Payload.class);
-            return days.put(new Key(payload.source, LocalDate.parse(payload.day)), new Row(id, payload.events));
+            return days.put(new Key(payload.source, LocalDate.parse(payload.day)), new Row(id, payload.events, payload.until));
         }).list();
     }
 
@@ -115,6 +121,20 @@ class PumpEvents {
         var result = new ArrayList<Event>();
         days.forEach((key, row) -> row.events.forEach(e -> result.add(event(key.source, e))));
         return result;
+    }
+
+    /**
+     * Son günlerde kayıt gönderen, ama verisi geride kalan kaynaklar. O andan sonra verilen doz bilinmediği için doz hesabını durdurur.
+     * Bırakılan pompa birkaç gün sonra kendiliğinden listeden düşer.
+     */
+    List<String> late(Instant now) {
+        var until = new TreeMap<String, Instant>();
+        days.forEach((key, row) -> {
+            if (row.until != null) until.merge(key.source.name(), CareRules.instant(row.until), (a, b) -> a.isAfter(b) ? a : b);
+        });
+        return until.entrySet().stream().filter(e -> e.getValue().isBefore(now.minus(LATE)) && e.getValue().isAfter(now.minus(IN_USE)))
+                .map(e -> tr("{0} kayıtları {1} zamanına kadar geldi. Sonrasında verilen insülin bilinmiyor; pompanın veya uygulamasının ekranına bakın.",
+                        e.getKey(), DateTimeFormatter.ofPattern("dd.MM HH:mm").format(e.getValue().atOffset(CareRules.TURKEY)))).toList();
     }
 
     /** Kaynakta düzeltilen kayıt burada da düzelir, silinen silinir. Bir şey değişmediyse false döner. */
@@ -126,7 +146,7 @@ class PumpEvents {
         var last = to.minusNanos(1).atOffset(CareRules.TURKEY).toLocalDate();
         for (var day = from.atOffset(CareRules.TURKEY).toLocalDate(); !day.isAfter(last); day = day.plusDays(1)) {
             var key = new Key(batch.source, day);
-            var row = days.getOrDefault(key, new Row(UUID.randomUUID().toString(), List.of()));
+            var row = days.getOrDefault(key, new Row(UUID.randomUUID().toString(), List.of(), null));
             var old = row.events.stream().collect(Collectors.toMap(Stored::id, e -> e));
             var next = new ArrayList<Stored>();
             for (var e : row.events) {
@@ -138,7 +158,9 @@ class PumpEvents {
                 var before = old.get(e.id);
                 next.add(before != null && before.sameAs(e) ? before : e);
             }
-            if (!next.equals(row.events)) changed.put(key, new Row(row.id, List.copyOf(next)));
+            // Kayıt gelmese de okunan an saklanır: "doz yok" ile "henüz bilinmiyor" ayrılsın.
+            var until = day.equals(last) && (row.until == null || CareRules.instant(row.until).isBefore(to)) ? CareRules.iso(to) : row.until;
+            if (!next.equals(row.events) || !Objects.equals(until, row.until)) changed.put(key, new Row(row.id, List.copyOf(next), until));
         }
         if (changed.isEmpty()) return false;
         // Ya bütün günler yazılır ya hiçbiri; bellekteki liste ancak yazma bitince değişir.
@@ -148,7 +170,7 @@ class PumpEvents {
     }
 
     private void write(Key key, Row row) {
-        var payload = new Payload(key.source, key.day.toString(), row.events);
+        var payload = new Payload(key.source, key.day.toString(), row.events, row.until);
         db.sql("INSERT INTO sealed_insulin_day (id, payload) VALUES (:id, :payload) ON CONFLICT (id) DO UPDATE SET payload = excluded.payload")
                 .param("id", row.id).param("payload", seal.close(row.id, json.writeValueAsBytes(payload))).update();
     }

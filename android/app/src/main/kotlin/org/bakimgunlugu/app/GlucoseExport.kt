@@ -3,6 +3,7 @@ package org.bakimgunlugu.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import java.time.Instant
 import kotlinx.coroutines.withContext
 import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DiaryProblem
@@ -21,12 +22,18 @@ private const val HISTORY_MINUTES = 90 * 1440
  * Canlı ölçümleri kişisel günlüğe kaydeder; kişi kapatmadıysa ve uygulama açıkken. Bilgisayara ulaşılamazsa bir sonraki
  * ölçümde yeniden dener; kaynak son saatleri yeniden verdiği için kısa kopmalarda ölçüm kaybolmaz.
  */
-class GlucoseExport(private val live: LiveViewModel, private val diary: DayViewModel) {
+class GlucoseExport(private val live: LiveViewModel, private val diary: DayViewModel, private val pump: PumpViewModel) {
     /** Kişisel günlük bağlı değilse veya kişi kayıt ekleyemiyorsa kaydedilecek yer yoktur. */
     val possible get() = diary.personal && diary.may("glucose", "write")
     /** Seçilmediyse günlüğün sahibinde açıktır. Davetli kişi kendi sensörünü bağlamış olabilir; onda kendiliğinden açılmaz. */
     val on get() = possible && (live.toDiary ?: diary.owner)
-    private val insulin = InsulinExport(live, diary)
+    /** Pompa dozlarının seçimi sensörünkinden ayrıdır. */
+    val pumpOn get() = possible && (pump.toDiary ?: diary.owner)
+    private val sensorInsulin = InsulinExport(live, diary)
+    private val pumpInsulin = InsulinExport(pump, diary)
+    /** Pompa ayrıca bağlıysa insülin yalnız oradan yazılır; aynı doz iki kaynaktan gelmesin. */
+    private val insulin get() = if (pump.login == null) sensorInsulin else pumpInsulin
+    private val insulinOn get() = if (pump.login == null) on else pumpOn
     private var problem by mutableStateOf<String?>(null)
     private var sentAt by mutableStateOf<String?>(null)
     private var source: GlucoseSource? = null
@@ -45,24 +52,44 @@ class GlucoseExport(private val live: LiveViewModel, private val diary: DayViewM
     /** Günlük ekranındaki kart: kayıtlar nereden geliyor, neyi elle eklemek gerekiyor. */
     val summary: String
         get() {
+            pump.login?.let { return pumpSummary(it.vendor) }
             val login = live.login ?: return tr("Sensör bağlı değil. Bağlarsanız şeker buraya kendiliğinden yazılır. Kayıtları \"+\" ile elle de ekleyebilirsiniz.")
             if (!on) return tr("Otomatik kayıt kapalı. Canlı sekmesinden açabilir veya kayıtları \"+\" ile ekleyebilirsiniz.")
-            val glucose = problem ?: when {
-                live.error != null -> tr("{0} okunamıyor. Nedeni Canlı sekmesinde yazar.", login.vendor.title)
-                sentAt != null -> tr("Şeker otomatik kaydediliyor. Son ölçüm {0}.", sentAt)
-                else -> tr("Şeker otomatik kaydedilir. Yeni ölçüm bekleniyor.")
-            }
+            val glucose = glucoseNote(login.vendor)
             if (!diary.may("insulin")) return glucose
             val doses = if (!live.readsInsulin) tr("Bu kaynaktan insülin gelmez; dozları \"+\" ile ekleyin.")
                 else insulin.problem ?: tr("Pompa dozları da otomatik gelir; onları elle yazmayın.")
             return "$glucose $doses"
         }
 
+    private fun glucoseNote(vendor: Vendor) = problem ?: when {
+        live.error != null -> tr("{0} okunamıyor. Nedeni Canlı sekmesinde yazar.", vendor.title)
+        sentAt != null -> tr("Şeker otomatik kaydediliyor. Son ölçüm {0}.", sentAt)
+        else -> tr("Şeker otomatik kaydedilir. Yeni ölçüm bekleniyor.")
+    }
+
+    private fun pumpSummary(vendor: Vendor): String {
+        val sensor = live.login?.vendor
+        val glucose = if (sensor == null) tr("Sensör bağlı değil; şekeri \"+\" ile ekleyin.")
+            else if (on) glucoseNote(sensor) else tr("Şeker otomatik kaydedilmiyor; Canlı sekmesinden açabilirsiniz.")
+        if (!diary.may("insulin")) return glucose
+        val log = pump.insulin
+        val doses = when {
+            !pumpOn -> tr("Pompa dozları günlüğe kaydedilmiyor; dozları \"+\" ile ekleyin.")
+            pump.insulinError != null -> pump.insulinError!!.text(vendor)
+            insulin.problem != null -> insulin.problem!!
+            log == null || !log.isLate(Instant.now()) -> tr("Pompa dozları da otomatik gelir; onları elle yazmayın.")
+            log.to <= log.from -> tr("{0} son 24 saat için insülin kaydı vermedi.", vendor.title)
+            else -> tr("Pompa dozları {0} kaynağından geç gelir; elle yazmayın, iki kez sayılabilir. Kayıtlar {1} zamanına kadar geldi.", vendor.title, log.untilText)
+        }
+        return "$glucose $doses"
+    }
+
     /** İnsülin ayrıca gönderilir; ölçümler kaydedilirken insülin takılabilir. */
-    val insulinProblem get() = insulin.problem.takeIf { on }
+    val insulinProblem get() = insulin.problem.takeIf { insulinOn }
 
     suspend fun runInsulin() {
-        if (on && diary.may("insulin") && diary.state !is DayState.SignedOut) insulin.run()
+        if (insulinOn && diary.may("insulin") && diary.state !is DayState.SignedOut) insulin.run()
     }
 
     fun turn(on: Boolean) {

@@ -424,6 +424,15 @@ private final class FakeSource: InsulinSource {
     }
 }
 
+/// Kayıtları yalnız `until` anına kadar gelmiş kaynak.
+private actor LateSource: InsulinSource {
+    private var until: Date
+    init(until: Date) { self.until = until }
+    func set(_ until: Date) { self.until = until }
+    func readings(minutes: Int) async throws -> [GlucoseReading] { [] }
+    func insulin(from: Date, to: Date) async throws -> InsulinLog { InsulinLog(boluses: [], basals: [], incomplete: false, from: from, to: min(to, until)) }
+}
+
 @MainActor struct DiaryExportTests {
     private let phone = Phone()
     private let day: TimeInterval = 86_400
@@ -458,6 +467,31 @@ private final class FakeSource: InsulinSource {
         await export.sendInsulin(latest, from: source, nightscout, state) { $0(&state) }
         sent = await phone.server.pumpEvents
         #expect(sent.count == 93)
+    }
+
+    /// Kaynağın henüz ulaşmadığı günler gönderilmiş sayılmaz; kayıtlar günler sonra yüklenince ara tamamlanır.
+    @Test mutating func gecGelenInsulinSonradanTamamlanir() async throws {
+        try await phone.connect(keep: true)
+        let export = DiaryExport(diary: phone.model)
+        let now = phone.clock
+        let glooko = SourceLogin.account(AccountLogin(vendor: .glooko, email: "a@example.com", password: "x", us: false))
+        let source = LateSource(until: now.addingTimeInterval(-3.5 * day))
+        state.insulinSentTo = now.addingTimeInterval(-5 * day)
+        func send() async throws {
+            let latest = try await source.insulin(from: now.addingTimeInterval(-day), to: now)
+            await export.sendInsulin(latest, from: source, glooko, state) { $0(&state) }
+        }
+        try await send()
+        var sent = await phone.server.pumpEvents
+        #expect(sent.count == 2 && state.insulinSentTo == now.addingTimeInterval(-3.5 * day) && export.insulinProblem(state) == nil)
+        #expect(sent.map(\.from) == ["2026-12-18T15:30:20.000Z", "2026-12-19T15:30:20.000Z"] && sent[1].to == "2026-12-20T03:30:20.000Z")
+
+        await source.set(now.addingTimeInterval(-3600))
+        try await send()
+        sent = await phone.server.pumpEvents
+        // Son 24 saat, sonra aradaki 2,5 gün.
+        #expect(sent.count == 6 && sent[2].to == "2026-12-23T14:30:20.000Z" && sent[3].from == "2026-12-20T03:30:20.000Z")
+        #expect(state.insulinSentTo == now.addingTimeInterval(-3600))
     }
 
     @Test mutating func eksikInsulinListesiAktarilmaz() async throws {

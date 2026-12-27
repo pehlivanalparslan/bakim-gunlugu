@@ -5,6 +5,7 @@ struct DailyScreen: View {
     let model: DayModel
     let sharing: SharingModel
     let live: LiveModel
+    let pump: PumpModel
     let export: DiaryExport
     let openLive: () -> Void
     @State private var filter = Filter.all
@@ -131,8 +132,8 @@ struct DailyScreen: View {
     }
 
     private var automatic: some View {
-        LinkCard(title: live.login.map { [$0.vendor.title, live.person].compactMap(\.self).joined(separator: " · ") } ?? tr("Otomatik kayıt"),
-                 note: export.summary(live.export, source: live.login?.vendor, insulin: live.readsInsulin, failed: live.error != nil),
+        LinkCard(title: live.login.map { [$0.vendor.title, live.person].compactMap(\.self).joined(separator: " · ") } ?? pump.title ?? tr("Otomatik kayıt"),
+                 note: export.summary(live.export, source: live.login?.vendor, insulin: live.readsInsulin, failed: live.error != nil, pump: pump),
                  action: openLive)
     }
 

@@ -60,6 +60,7 @@ import org.bakimgunlugu.core.Asked
 import org.bakimgunlugu.core.Command
 import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DiaryLogin
+import org.bakimgunlugu.core.SavedSource
 import org.bakimgunlugu.core.Spot
 import org.bakimgunlugu.core.answer
 import org.bakimgunlugu.core.liveAnswer
@@ -123,9 +124,15 @@ private enum class Tab(private val labelKey: String, val icon: ImageVector) {
     val label get() = trOf(labelKey)
 }
 
+@Composable
+private fun pumpModel(): PumpViewModel {
+    val folder = LocalContext.current.applicationContext.noBackupFilesDir
+    return viewModel(key = "pump") { PumpViewModel(CredentialStore(File(folder, "pump"), SavedSource.serializer())) }
+}
+
 /** Canlı sensör verisi hangi sekme açık olursa olsun okunur ve kişisel günlük bağlıysa oraya yazılır. */
 @Composable
-fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emptyList(), onSharedTaken: () -> Unit = {}, card: Boolean = false, onCardOpened: () -> Unit = {}, health: HealthViewModel = viewModel(key = "health") { HealthViewModel(diary) }) {
+fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emptyList(), onSharedTaken: () -> Unit = {}, card: Boolean = false, onCardOpened: () -> Unit = {}, health: HealthViewModel = viewModel(key = "health") { HealthViewModel(diary) }, pump: PumpViewModel = pumpModel()) {
     var tab by rememberSaveable { mutableStateOf(if (live.login != null) Tab.LIVE else Tab.DAILY) }
     val care = viewModel(key = "care") { CareViewModel(diary) }
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -180,16 +187,19 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
     }
     val states = rememberSaveableStateHolder()
     val attention = viewModel(key = "attention") { AttentionViewModel(diary) }
-    val export = remember(live, diary) { GlucoseExport(live, diary) }
+    val export = remember(live, diary, pump) { GlucoseExport(live, diary, pump) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, live.source, live.error?.needsSignIn == true) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { live.poll() }
     }
+    LaunchedEffect(lifecycle, pump.source, pump.error?.needsSignIn == true) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { pump.poll() }
+    }
     LaunchedEffect(live.readings, export.on, diary.login, diary.me, diary.state is DayState.SignedOut) { export.run() }
-    LaunchedEffect(live.insulin, export.on, diary.login, diary.me, diary.state is DayState.SignedOut) { export.runInsulin() }
+    LaunchedEffect(if (pump.login == null) live.insulin else pump.insulin, export.on, export.pumpOn, diary.login, diary.me, diary.state is DayState.SignedOut) { export.runInsulin() }
     // Form açıkken sekmeler gizlenir; klavyeye yer kalır.
     val showTabs = when (tab) {
-        Tab.LIVE -> !live.signingIn && !live.showInsulin && !(live.showNight && live.login != null)
+        Tab.LIVE -> !live.signingIn && !live.showInsulin && !pump.signingIn && !pump.showInsulin && !(live.showNight && live.login != null)
         Tab.DAILY -> !diary.formOpen && !sharing.formOpen
         Tab.REPORT -> true
         Tab.CARE -> !care.formOpen && !health.formOpen && !(tasks.opened && tasks.formOpen) && diary.state !is DayState.SignedOut
@@ -269,9 +279,9 @@ fun MainScreen(live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emp
         ) {
             states.SaveableStateProvider(tab) {
                 when (tab) {
-                    Tab.LIVE -> LiveScreen(live, export, attention)
+                    Tab.LIVE -> LiveScreen(live, export, pump, attention)
                     Tab.DAILY -> DailyScreen(diary, sharing) {
-                        if (export.possible) LinkCard(live.login?.let { listOfNotNull(it.vendor.title, live.person).joinToString(" · ") } ?: tr("Otomatik kayıt"), export.summary) { tab = Tab.LIVE }
+                        if (export.possible) LinkCard(live.login?.let { listOfNotNull(it.vendor.title, live.person).joinToString(" · ") } ?: pump.title ?: tr("Otomatik kayıt"), export.summary) { tab = Tab.LIVE }
                     }
                     Tab.REPORT -> ReportScreen(diary)
                     Tab.CARE -> CareScreen(care, tasks, health, news)

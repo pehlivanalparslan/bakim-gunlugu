@@ -75,6 +75,12 @@ class Diary {
         return events;
     }
 
+    /** Pompa kayıtları geride kaldıysa nedenleri; varsa etkisi süren insülin bilinmiyor sayılır. */
+    synchronized List<String> latePumps(Instant now) {
+        events();
+        return pumpEvents.late(now);
+    }
+
     void saveEntry(UUID id, EntryInput entry, Instant now) {
         change(() -> entries.save(id, entry, now));
     }

@@ -12,13 +12,21 @@ public protocol InsulinSource: GlucoseSource {
 public struct InsulinLog: Equatable, Sendable {
     /// Yeniden eskiye.
     public let boluses: [Bolus]
-    /// Geçici bazallar ve pompa durdurmaları, yeniden eskiye. Programlı (temel) bazal burada yoktur.
+    /// Geçici bazallar ve pompa durdurmaları, yeniden eskiye. Programlı (temel) bazal yalnız Glooko'dan gelir.
     public let basals: [Basal]
     /// Kaynak bütün kayıtları göndermedi veya bazıları okunamadı.
     public let incomplete: Bool
-    /// İstenen aralık. Sınırdaki bazal için aralığın biraz dışından kayıt da bulunabilir.
+    /// İstenen aralığın başı. Sınırdaki bazal için aralığın biraz dışından kayıt da bulunabilir.
     public let from: Date
+    /// Kayıtların buraya kadar geldiği bilinir. Canlı kaynakta istenen aralığın sonudur; geç gelen kaynakta son kaydın
+    /// anıdır ve `from` anından önce de olabilir. Sonrası "doz yok" değil, "bilinmiyor" demektir.
     public let to: Date
+
+    /// Bundan geride kalan kaydın son dozları bilinmiyor sayılır; sunucu da aynı süreyi kullanır (PumpEvents).
+    public func isLate(now: Date) -> Bool { now.timeIntervalSince(to) > 15 * 60 }
+
+    /// Kayıtların geldiği son an, günüyle birlikte: geç gelen kaynakta dün veya daha eski olabilir.
+    public var untilText: String { formatDayClock(to) }
 
     /// `now` anında süren geçici bazal veya pompa durdurması.
     public func currentBasal(now: Date) -> Basal? {

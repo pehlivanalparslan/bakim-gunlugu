@@ -54,20 +54,23 @@ import org.bakimgunlugu.core.formatClock
 import org.bakimgunlugu.core.tr
 
 @Composable
-fun LiveScreen(model: LiveViewModel, export: GlucoseExport, attention: AttentionViewModel? = null) {
+fun LiveScreen(model: LiveViewModel, export: GlucoseExport, pump: PumpViewModel, attention: AttentionViewModel? = null) {
     val login = model.login
     Scaffold { insets ->
         val body = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
         when {
             model.signingIn -> SourceSignIn(model, body)
+            pump.signingIn -> SourceSignIn(pump, body)
+            pump.showInsulin -> InsulinHistory(pump, body)
             model.showInsulin -> InsulinHistory(model, body)
-            login != null -> Followed(model) { now -> if (model.showNight) NightScreen(model, now, Modifier.fillMaxSize()) else Live(model, login, now, export, attention, body) }
+            login != null -> Followed(model) { now -> if (model.showNight) NightScreen(model, now, Modifier.fillMaxSize()) else Live(model, login, now, export, pump, attention, body) }
             else -> Column(body.verticalScroll(rememberScrollState())) {
                 TopBar(tr("Canlı şeker"))
                 Column(Modifier.padding(20.dp), gap) {
                     Heading(tr("Sensör bağlı değil"), style = Type.question)
                     Text(tr("Şeker değerini burada görmek için verinin geleceği kaynağı seçip bağlanın."), Modifier.padding(bottom = 12.dp))
-                    MainButton(tr("Kaynak seç"), onClick = model::openSignIn)
+                    MainButton(tr("Kaynak seç")) { model.openSignIn() }
+                    PumpSection(pump, export, Instant.now())
                 }
             }
         }
@@ -92,7 +95,7 @@ private fun Followed(model: LiveViewModel, content: @Composable (Instant) -> Uni
 }
 
 @Composable
-private fun Live(model: LiveViewModel, login: SourceLogin, now: Instant, export: GlucoseExport, attention: AttentionViewModel?, modifier: Modifier) {
+private fun Live(model: LiveViewModel, login: SourceLogin, now: Instant, export: GlucoseExport, pump: PumpViewModel, attention: AttentionViewModel?, modifier: Modifier) {
     Column(modifier.verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 18.dp, top = 12.dp), gap, Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -100,14 +103,17 @@ private fun Live(model: LiveViewModel, login: SourceLogin, now: Instant, export:
                 // Hesap birden çok kişiyi takip edebilir; değerin kime ait olduğu hep görünür.
                 model.person?.let { Small(it) }
             }
-            SquareButton(Icons.refresh, tr("Yenile"), onClick = model::refreshNow)
+            SquareButton(Icons.refresh, tr("Yenile")) {
+                model.refreshNow()
+                pump.refreshNow()
+            }
         }
         Column(Modifier.padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 28.dp), Arrangement.spacedBy(20.dp)) {
             Latest(model, login, now)
             model.error?.let { error ->
                 Notice {
                     NoticeText(error.text(login.vendor))
-                    if (error.needsSignIn) TextButton(onClick = model::openSignIn) { Text(tr("Yeniden giriş yap"), color = Tint.noticeText) }
+                    if (error.needsSignIn) TextButton(onClick = { model.openSignIn() }) { Text(tr("Yeniden giriş yap"), color = Tint.noticeText) }
                 }
             }
         }
@@ -116,10 +122,11 @@ private fun Live(model: LiveViewModel, login: SourceLogin, now: Instant, export:
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 24.dp), Arrangement.spacedBy(14.dp)) {
             attention?.let { AttentionCard(it) }
             if (model.readsLoop) LoopCard(model, login.vendor, now)
-            if (model.readsInsulin) InsulinSummary(model, login.vendor, now)
+            if (model.readsInsulin && pump.login == null) InsulinSummary(model, login.vendor, now)
+            PumpSection(pump, export, now)
             LiveUpdatesCards()
-            ExportCard(export)
-            LinkCard(listOfNotNull(login.vendor.title, model.person).joinToString(" · "), tr("Kaynağı değiştir veya bağlantıyı kes"), model::openSignIn)
+            ExportCard(export, pump.login == null)
+            LinkCard(listOfNotNull(login.vendor.title, model.person).joinToString(" · "), tr("Kaynağı değiştir veya bağlantıyı kes")) { model.openSignIn() }
             Small(tr("Sensörün kendi alarmının yerine geçmez. Sensörün kendi uygulamasını ve takip uygulamasını açık tutun; tedavi kararı için oradaki değere bakın."),
                 Modifier.padding(horizontal = 4.dp))
         }
@@ -128,16 +135,19 @@ private fun Live(model: LiveViewModel, login: SourceLogin, now: Instant, export:
 
 /** Rapor, kişisel günlükte saklanan ölçümlerden çıkar; kaynaklar yalnız son saatleri verir. */
 @Composable
-private fun ExportCard(export: GlucoseExport) = Panel {
-    Row(
-        Modifier.fillMaxWidth().toggleable(export.on, enabled = export.possible, role = Role.Switch) { export.turn(it) }.heightIn(min = 48.dp),
-        gap, Alignment.CenterVertically,
-    ) {
-        Text(tr("Verileri kişisel günlüğe kaydet"), Modifier.weight(1f), style = Type.bodyStrong)
-        Switch(export.on, null, enabled = export.possible)
-    }
+private fun ExportCard(export: GlucoseExport, insulin: Boolean) = Panel {
+    ToggleRow(tr("Verileri kişisel günlüğe kaydet"), export.on, export.possible, export::turn)
     Small(export.status)
-    export.insulinProblem?.let { Small(it) }
+    if (insulin) export.insulinProblem?.let { Small(it) }
+}
+
+@Composable
+internal fun ToggleRow(label: String, on: Boolean, enabled: Boolean, turn: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = turn).heightIn(min = 48.dp),
+    gap, Alignment.CenterVertically,
+) {
+    Text(label, Modifier.weight(1f), style = Type.bodyStrong)
+    Switch(on, null, enabled = enabled)
 }
 
 internal val Trend.angle get() = when (this) {

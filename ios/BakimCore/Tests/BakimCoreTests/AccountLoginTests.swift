@@ -308,7 +308,7 @@ private func tandem(_ pages: Pages, _ clock: Clock = Clock()) -> TandemClient {
 
 @Test func denenmemisKaynakBunuYazarVeGirisiSunucuyaGitmez() {
     for vendor in Vendor.allCases {
-        let untried = [.eversense, .medtrum, .twiist, .tandem].contains(vendor)
+        let untried = [.eversense, .medtrum, .twiist, .tandem, .glooko].contains(vendor)
         #expect((vendor.untriedNote != nil) == untried && vendor.via.contains("henüz denenmedi") == untried)
         #expect(vendor.updatesRemotely != untried)
         if untried { #expect(LivePushRequest(.account(login(vendor)), startToken: nil) == nil) }
