@@ -18,13 +18,14 @@ import org.bakimgunlugu.core.tr
 private const val HISTORY_MINUTES = 90 * 1440
 
 /**
- * Canlı ölçümleri kişisel günlüğe kaydeder; yalnız kişi açtıysa ve uygulama açıkken. Bilgisayara ulaşılamazsa bir sonraki
+ * Canlı ölçümleri kişisel günlüğe kaydeder; kişi kapatmadıysa ve uygulama açıkken. Bilgisayara ulaşılamazsa bir sonraki
  * ölçümde yeniden dener; kaynak son saatleri yeniden verdiği için kısa kopmalarda ölçüm kaybolmaz.
  */
 class GlucoseExport(private val live: LiveViewModel, private val diary: DayViewModel) {
     /** Kişisel günlük bağlı değilse veya kişi kayıt ekleyemiyorsa kaydedilecek yer yoktur. */
     val possible get() = diary.personal && diary.may("glucose", "write")
-    val on get() = possible && live.toDiary
+    /** Seçilmediyse günlüğün sahibinde açıktır. Davetli kişi kendi sensörünü bağlamış olabilir; onda kendiliğinden açılmaz. */
+    val on get() = possible && (live.toDiary ?: diary.owner)
     private val insulin = InsulinExport(live, diary)
     private var problem by mutableStateOf<String?>(null)
     private var sentAt by mutableStateOf<String?>(null)
@@ -39,6 +40,22 @@ class GlucoseExport(private val live: LiveViewModel, private val diary: DayViewM
             problem != null -> problem!!
             sentAt != null -> tr("Son kayıt {0}. Uygulama açıkken kaydeder; günde en az iki kez ev ağındayken açın.", sentAt)
             else -> tr("Açık. Yeni ölçüm gelince kaydedilir.")
+        }
+
+    /** Günlük ekranındaki kart: kayıtlar nereden geliyor, neyi elle eklemek gerekiyor. */
+    val summary: String
+        get() {
+            val login = live.login ?: return tr("Sensör bağlı değil. Bağlarsanız şeker buraya kendiliğinden yazılır. Kayıtları \"+\" ile elle de ekleyebilirsiniz.")
+            if (!on) return tr("Otomatik kayıt kapalı. Canlı sekmesinden açabilir veya kayıtları \"+\" ile ekleyebilirsiniz.")
+            val glucose = problem ?: when {
+                live.error != null -> tr("{0} okunamıyor. Nedeni Canlı sekmesinde yazar.", login.vendor.title)
+                sentAt != null -> tr("Şeker otomatik kaydediliyor. Son ölçüm {0}.", sentAt)
+                else -> tr("Şeker otomatik kaydedilir. Yeni ölçüm bekleniyor.")
+            }
+            if (!diary.may("insulin")) return glucose
+            val doses = if (!live.readsInsulin) tr("Bu kaynaktan insülin gelmez; dozları \"+\" ile ekleyin.")
+                else insulin.problem ?: tr("Pompa dozları da otomatik gelir; onları elle yazmayın.")
+            return "$glucose $doses"
         }
 
     /** İnsülin ayrıca gönderilir; ölçümler kaydedilirken insülin takılabilir. */
@@ -71,8 +88,10 @@ class GlucoseExport(private val live: LiveViewModel, private val diary: DayViewM
             val history = login.vendor == Vendor.NIGHTSCOUT && !live.historySent
             val all = (if (history) withContext(live.io) { current.readings(HISTORY_MINUTES) } else live.readings).filter { it.canBeStored }
             val name = listOfNotNull(login.vendor.title, login.person).joinToString(" · ").take(50)
-            all.filter { it !in sent }.chunked(GlucoseUpload.MAX).forEach { part -> diary.request { it.saveGlucose(GlucoseUpload.of(name, part)) } }
+            val new = all.filter { it !in sent }
+            new.chunked(GlucoseUpload.MAX).forEach { part -> diary.request { it.saveGlucose(GlucoseUpload.of(name, part)) } }
             sent = all.toSet()
+            if (new.isNotEmpty()) diary.received()
             if (history) live.markHistorySent()
             problem = null
             sentAt = all.lastOrNull()?.let { formatClock(it.time) }

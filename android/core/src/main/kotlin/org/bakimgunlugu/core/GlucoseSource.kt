@@ -119,8 +119,8 @@ data class SavedSource(
     val login: SourceLogin, val rejected: SourceError? = null,
     /** Bildirim ve ana ekran bileşeni için son bilinen ölçüm. */
     val last: GlucoseReading? = null,
-    /** Kişi bu hesabın verilerinin kişisel günlüğe kaydedilmesini istedi. */
-    val toDiary: Boolean = false,
+    /** Kişinin bu hesabın verilerini kişisel günlüğe kaydetme seçimi; null ise seçmedi. Eski sürümün kapalı hali de null okunur. */
+    val toDiary: Boolean? = null,
     /** Kaynağın eski ölçümleri günlüğe bir kez aktarıldı. */
     val historySent: Boolean = false,
     /** İnsülin kayıtları günlüğe bu ana kadar aktarıldı (epoch saniye). Uygulama uzun süre açılmazsa ara buradan tamamlanır. */

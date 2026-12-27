@@ -59,8 +59,8 @@ class LiveViewModel(
     var refreshing by mutableStateOf(false)
         private set
     private var failures = 0
-    /** Ölçümler kişisel günlüğe de kaydedilir. Yalnız bu hesap içindir; hesap değişince kapanır. */
-    var toDiary by mutableStateOf(false)
+    /** Ölçümleri kişisel günlüğe kaydetme seçimi; null ise seçilmedi. Yalnız bu hesap içindir; hesap değişince kapanır. */
+    var toDiary by mutableStateOf<Boolean?>(null)
         private set
     var historySent = false
         private set
@@ -134,13 +134,13 @@ class LiveViewModel(
         loopError = null
         showInsulin = false
         showNight = false
-        toDiary = false
+        toDiary = null
         historySent = false
         insulinSentTo = null
     }
 
     /** Saklanamazsa seçim değişmez. */
-    fun saveToDiary(on: Boolean) {
+    fun saveToDiary(on: Boolean?) {
         val login = login ?: return
         val saved = store.load()?.takeIf { it.login == login } ?: SavedSource(login, error?.takeIf { it.needsSignIn }, name = name)
         if (runCatching { store.save(saved.copy(toDiary = on, historySent = historySent, insulinSentTo = insulinSentTo?.epochSecond)) }.isSuccess) toDiary = on
@@ -266,7 +266,7 @@ class LiveViewModel(
         val first = withContext(io) { candidate.readings(DAY_MINUTES) }
         // Aynı hesaba yeniden girişte seçim korunur; başka kişinin verisi günlüğe kendiliğinden karışmaz.
         val same = login?.let { it.vendor == newLogin.vendor && it.account == newLogin.account && it.person == newLogin.person } == true
-        val saved = SavedSource(newLogin, toDiary = same && toDiary, historySent = same && historySent,
+        val saved = SavedSource(newLogin, toDiary = if (same) toDiary else if (login == null) null else false, historySent = same && historySent,
             insulinSentTo = insulinSentTo?.epochSecond?.takeIf { same }, name = newName).received(first.lastOrNull(), Instant.now())
         store.save(saved)
         use(newLogin, candidate)

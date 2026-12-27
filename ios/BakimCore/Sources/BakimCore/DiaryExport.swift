@@ -27,16 +27,28 @@ public struct GlucoseUpload: Encodable, Equatable, Sendable {
 
 /// Kullanıcının kaydetme seçimi ve aktarımın nerede kaldığı. Kaynağın girişiyle birlikte saklanır.
 public struct ExportState: Codable, Equatable, Sendable {
-    public var on = false
+    /// Kişinin seçimi. Seçmediyse günlüğün sahibinde açık, davetli kişide kapalıdır.
+    public var choice: Bool?
     /// Nightscout'taki eski ölçümler gönderildi.
     public var historySent = false
     /// İnsülin kayıtlarının günlüğe aktarıldığı son an.
     public var insulinSentTo: Date?
 
-    public init() {}
+    public init(choice: Bool? = nil) { self.choice = choice }
+
+    private enum OldKeys: String, CodingKey { case on }
+
+    /// Eski sürümde seçim `on` adındaydı ve hiç dokunulmamış anahtar da `false` yazılıyordu; yalnız açılmış olan seçim sayılır.
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let old = try decoder.container(keyedBy: OldKeys.self)
+        choice = try values.decodeIfPresent(Bool.self, forKey: .choice) ?? (old.decodeIfPresent(Bool.self, forKey: .on) == true ? true : nil)
+        historySent = try values.decodeIfPresent(Bool.self, forKey: .historySent) ?? false
+        insulinSentTo = try values.decodeIfPresent(Date.self, forKey: .insulinSentTo)
+    }
 }
 
-/// Canlı ölçümleri, pompa ve Loop kayıtlarını kişisel günlüğe aktarır; yalnız kişi açtıysa ve uygulama açıkken.
+/// Canlı ölçümleri, pompa ve Loop kayıtlarını kişisel günlüğe aktarır; kişi kapatmadıysa ve uygulama açıkken.
 /// Sunucuya ulaşılamazsa sonraki okumada yeniden dener; kaynak son saatleri yeniden verdiği için kısa kopmalarda
 /// kayıt kaybolmaz.
 @MainActor @Observable
@@ -60,12 +72,13 @@ public final class DiaryExport {
     /// Kişisel günlük bağlı değilse veya kişi kayıt ekleyemiyorsa kaydedilecek yer yoktur.
     public var possible: Bool { diary.personal && diary.may("glucose", "write") }
 
-    public func isOn(_ state: ExportState) -> Bool { possible && state.on }
+    /// Davetli kişi kendi sensörünü bağlamış olabilir; onun ölçümleri sahibin günlüğüne kendiliğinden karışmaz.
+    public func isOn(_ state: ExportState) -> Bool { possible && (state.choice ?? diary.owner) }
 
     public func status(_ state: ExportState) -> String {
         if diary.personal, !possible { return tr("Günlüğe ölçüm ekleme izniniz yok.") }
         if !possible { return tr("Raporlar için gerekir. Önce Günlük sekmesinden kişisel günlüğe bağlanın.") }
-        if !state.on { return tr("Raporlar bu kayıtlardan çıkar. Yalnız ölçümler günlüğün sahibine aitse açın.") }
+        if !isOn(state) { return tr("Raporlar bu kayıtlardan çıkar. Yalnız ölçümler günlüğün sahibine aitse açın.") }
         if let problem { return problem }
         guard let sentAt else { return tr("Açık. Yeni ölçüm gelince kaydedilir.") }
         return tr("Son kayıt {0}. Uygulama açıkken kaydeder; günde en az iki kez ev ağındayken açın.", formatClock(sentAt))
@@ -73,6 +86,22 @@ public final class DiaryExport {
 
     /// Ölçümler kaydedilirken insülin takılabilir; ayrı gösterilir.
     public func insulinProblem(_ state: ExportState) -> String? { isOn(state) ? insulinError : nil }
+
+    /// Günlük ekranındaki kart: kayıtlar nereden geliyor, neyi elle eklemek gerekiyor. `source` nil ise sensör bağlı değildir.
+    public func summary(_ state: ExportState, source: Vendor?, insulin: Bool, failed: Bool) -> String {
+        guard let source else {
+            return tr("Sensör bağlı değil. Bağlarsanız şeker buraya kendiliğinden yazılır. Kayıtları \"+\" ile elle de ekleyebilirsiniz.")
+        }
+        guard isOn(state) else { return tr("Otomatik kayıt kapalı. Canlı sekmesinden açabilir veya kayıtları \"+\" ile ekleyebilirsiniz.") }
+        let glucose = if let problem { problem }
+            else if failed { tr("{0} okunamıyor. Nedeni Canlı sekmesinde yazar.", source.title) }
+            else if let sentAt { tr("Şeker otomatik kaydediliyor. Son ölçüm {0}.", formatClock(sentAt)) }
+            else { tr("Şeker otomatik kaydedilir. Yeni ölçüm bekleniyor.") }
+        guard diary.may("insulin") else { return glucose }
+        let doses = !insulin ? tr("Bu kaynaktan insülin gelmez; dozları \"+\" ile ekleyin.")
+            : insulinError ?? tr("Pompa dozları da otomatik gelir; onları elle yazmayın.")
+        return "\(glucose) \(doses)"
+    }
 
     public func sendGlucose(_ latest: [GlucoseReading], from current: any GlucoseSource, _ login: SourceLogin,
                             _ state: ExportState, update: Update) async {
@@ -102,6 +131,7 @@ public final class DiaryExport {
             try Task.checkCancellation()
             sent = Set(all)
             sentAt = all.last?.time
+            if !new.isEmpty { diary.received() }
             if history { update { $0.historySent = true } }
         } catch let error as DiaryError where !Task.isCancelled {
             problem = error.problem == .other ? error.message : Self.needsSignIn
@@ -140,6 +170,7 @@ public final class DiaryExport {
             }
             try Task.checkCancellation()
             update { $0.insulinSentTo = latest.to }
+            diary.received()
         } catch let error as DiaryError where !Task.isCancelled {
             insulinError = error.problem == .other ? tr("İnsülin: {0}", error.message) : nil
         } catch is SourceError where !Task.isCancelled {

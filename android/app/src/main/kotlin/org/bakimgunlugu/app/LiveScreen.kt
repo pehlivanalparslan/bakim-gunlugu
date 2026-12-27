@@ -74,14 +74,11 @@ fun LiveScreen(model: LiveViewModel, export: GlucoseExport, attention: Attention
     }
 }
 
-/** Ekran açıkken kaynağı izler ve geçen dakikayı ekrana bildirir. */
+/** Ekran açıkken geçen dakikayı ekrana bildirir. */
 @Composable
 private fun Followed(model: LiveViewModel, content: @Composable (Instant) -> Unit) {
     var now by remember { mutableStateOf(Instant.now()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle, model.source, model.error?.needsSignIn == true) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { model.poll() }
-    }
     // Ölçümün yaşı, yeni veri gelmese de ilerler.
     LaunchedEffect(lifecycle, model.readings) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {

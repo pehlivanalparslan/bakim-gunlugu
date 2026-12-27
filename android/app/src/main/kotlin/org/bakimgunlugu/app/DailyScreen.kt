@@ -84,8 +84,9 @@ import org.bakimgunlugu.core.separateChoice
 import org.bakimgunlugu.core.toItems
 import org.bakimgunlugu.core.tr
 
+/** [automatic], bugünün altında kayıtların kendiliğinden nereden geldiğini gösterir. */
 @Composable
-fun DailyScreen(model: DayViewModel, sharing: SharingViewModel = viewModel(key = "sharing") { SharingViewModel(model) }) {
+fun DailyScreen(model: DayViewModel, sharing: SharingViewModel = viewModel(key = "sharing") { SharingViewModel(model) }, automatic: @Composable () -> Unit = {}) {
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
     var fold by remember { mutableStateOf<Boolean?>(null) }
     var open by remember { mutableStateOf<Item?>(null) }
@@ -116,7 +117,7 @@ fun DailyScreen(model: DayViewModel, sharing: SharingViewModel = viewModel(key =
                 if (opened != null) {
                     BackHandler { fold = null }
                     FoldPage(opened, body, { open = it }) { fold = null }
-                } else Day(model, sharing, state.view, filter, body, { filter = it }, { fold = it.sensor }) { open = it }
+                } else Day(model, sharing, state.view, filter, body, { filter = it }, { fold = it.sensor }, automatic) { open = it }
             }
             state is DayState.NotShared -> NotShared(model, sharing, body)
             state is DayState.Failed -> Failed(model, state.message, body)
@@ -284,7 +285,7 @@ private fun Filter.shownIn(view: DayView) = when (this) {
 @Composable
 private fun Day(
     model: DayViewModel, sharing: SharingViewModel, view: DayView, filter: Filter, modifier: Modifier,
-    onFilter: (Filter) -> Unit, onFold: (Fold) -> Unit, onOpen: (Item) -> Unit,
+    onFilter: (Filter) -> Unit, onFold: (Fold) -> Unit, automatic: @Composable () -> Unit, onOpen: (Item) -> Unit,
 ) {
     val rows = toItems(view.events, filter)
     val folds = folds(view, filter)
@@ -302,6 +303,7 @@ private fun Day(
                 if ("glucose" !in view.hidden) Panel(padding = PaddingValues(top = 16.dp, bottom = 16.dp)) { GlucoseChart(view) }
                 if (view.day == view.today && model.may("dose")) SecondButton(tr("Şimdi ne yapmalı?"), onClick = model::advise)
                 if ("insulin" !in view.hidden) InsulinCard(view) { onOpen(Item(it.id, listOf(it))) }
+                if (view.day == view.today) automatic()
                 Heading(tr("Kayıtlar"), Modifier.padding(start = 8.dp, top = 16.dp))
                 Choice(Filter.entries.filter { it.shownIn(view) }, filter, { it.label }, track = false, onSelect = onFilter)
                 if (count == 0) {

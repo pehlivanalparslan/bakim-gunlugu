@@ -22,6 +22,7 @@ import org.bakimgunlugu.core.GlucoseUpload
 import org.bakimgunlugu.core.InsulinLog
 import org.bakimgunlugu.core.InsulinSource
 import org.bakimgunlugu.core.MealOutcomes
+import org.bakimgunlugu.core.Me
 import org.bakimgunlugu.core.NightscoutLogin
 import org.bakimgunlugu.core.PumpEvents
 import org.bakimgunlugu.core.Report
@@ -29,7 +30,6 @@ import org.bakimgunlugu.core.SavedSource
 import org.bakimgunlugu.core.SourceLogin
 import org.bakimgunlugu.core.Target
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -58,6 +58,8 @@ class ReportScreenTest {
     private val mealPeriods = mutableListOf<Int>()
     private var outcomes = sampleMeals
     private var problem: DiaryException? = null
+    private var member: Me? = null
+    private var days = 0
     private var report = sampleReport
     private val dexcom = DexcomLogin("ornek", "dogru", DexcomRegion.OUTSIDE_US)
     private val start = Instant.now().minusSeconds(600)
@@ -68,7 +70,8 @@ class ReportScreenTest {
 
     private val fake = object : FakeDiary() {
         override fun signIn(password: String) {}
-        override fun day(day: String) = expected("2026-12-23")
+        override fun day(day: String) = expected("2026-12-23").also { days++ }
+        override fun me() = member
         override fun report(days: Int): Report {
             problem?.let { throw it }
             periods += days
@@ -108,7 +111,7 @@ class ReportScreenTest {
 
     private fun start(personal: Boolean = true, login: SourceLogin? = null) {
         val diaries = store("diary", DiaryLogin.serializer())
-        if (personal) diaries.save(DiaryLogin("192.168.1.20:8443", "ABCDEFGHJKLMNP23"))
+        if (personal) diaries.save(DiaryLogin("192.168.1.20:8443", "ABCDEFGHJKLMNP23", name = member?.name.orEmpty()))
         login?.let { sources.save(SavedSource(it)) }
         val diary = DayViewModel(diaries, fake, makeDiary = { fake }, io = Dispatchers.Unconfined)
         compose.setContent { AppTheme { MainScreen(live, diary) } }
@@ -242,40 +245,69 @@ class ReportScreenTest {
         shows("%88")
     }
 
-    @Test fun `ölçümler yalnız izin verilince ve bir kez kaydedilir`() {
+    @Test fun `ölçümler kendiliğinden ve bir kez kaydedilir, kişi kapatabilir`() {
         start(login = dexcom)
-        shows("Yalnız ölçümler günlüğün sahibine aitse açın")
-        assertEquals(0, uploads.size)
-        click("Verileri kişisel günlüğe kaydet")
         // Ölçüm sayılmayan değer (5) gönderilmez.
         assertEquals(listOf(GlucoseUpload.of("Dexcom", readings.take(1))), uploads)
-        assertTrue(sources.load()!!.toDiary)
         // Bildirim ve bileşenin gösterdiği son ölçüm silinmez.
         assertEquals(readings.last().mgdl, sources.load()!!.last?.mgdl)
         shows("Son kayıt")
         capture("gunluge-kaydet.png")
 
+        // Günlük sekmesi açıkken de okunur, yazılır ve gün hemen yenilenir.
+        click("Günlük")
+        shows("Şeker otomatik kaydediliyor. Son ölçüm")
+        shows("Bu kaynaktan insülin gelmez")
+        capture("gunluk-otomatik.png")
+        val before = days
         readings = readings + GlucoseReading(start.plusSeconds(590), 130, null)
-        compose.onNodeWithContentDescription("Yenile").performClick()
+        compose.runOnIdle { live.refreshNow() }
         compose.waitForIdle()
         assertEquals(listOf(130), uploads.last().readings.map { it.mgDl })
         assertEquals(2, uploads.size)
+        assertEquals(before + 1, days)
 
-        // Başka hesaba geçince izin kendiliğinden sürmez.
+        compose.onNode(hasText("Şeker otomatik", substring = true) and hasClickAction()).performClick()
+        click("Verileri kişisel günlüğe kaydet")
+        shows("Yalnız ölçümler günlüğün sahibine aitse açın")
+        assertEquals(false, sources.load()!!.toDiary)
+        readings = readings + GlucoseReading(start.plusSeconds(599), 140, null)
+        compose.runOnIdle { live.refreshNow() }
+        compose.waitForIdle()
+        assertEquals(2, uploads.size)
+        click("Verileri kişisel günlüğe kaydet")
+        assertEquals(listOf(140), uploads.last().readings.map { it.mgDl })
+
+        // Başka hesaba geçince aktarım kendiliğinden sürmez.
         compose.runOnIdle {
             live.openSignIn()
             live.edit(live.draft.copy(account = "baskasi", secret = "dogru"))
             live.save()
         }
         compose.waitForIdle()
-        assertFalse(live.toDiary)
-        assertEquals(2, uploads.size)
+        assertEquals(false, live.toDiary)
+        assertEquals(3, uploads.size)
+    }
+
+    @Test fun `davetli kişinin sensörü günlüğe kendiliğinden yazılmaz`() {
+        member = Me("x", "Teyze", "Refakatçi", false, listOf("glucose", "write"))
+        start(login = dexcom)
+        assertEquals(0, uploads.size)
+        shows("Yalnız ölçümler günlüğün sahibine aitse açın")
+        click("Verileri kişisel günlüğe kaydet")
+        assertEquals(1, uploads.size)
+    }
+
+    @Test fun `sensör yoksa günlük elle eklemeyi söyler`() {
+        start()
+        shows("Sensör bağlı değil. Bağlarsanız")
+        click("Otomatik kayıt")
+        shows("Kaynak seç")
     }
 
     @Test fun `ulaşılamayan günlüğe sonra yeniden gönderilir`() {
-        start(login = dexcom)
         problem = DiaryException(DiaryProblem.OTHER, "Sunucuya ulaşılamadı.")
-        click("Verileri kişisel günlüğe kaydet")
+        start(login = dexcom)
         shows("Sunucuya ulaşılamadı.")
         problem = null
         readings = readings + GlucoseReading(start.plusSeconds(590), 130, null)
@@ -288,7 +320,6 @@ class ReportScreenTest {
         val site = NightscoutLogin.parse("https://ornek.example", "")!!
         readings = (0 until 4500).map { GlucoseReading(start.minusSeconds((4500L - it) * 300), 120, null) }
         start(login = site)
-        click("Verileri kişisel günlüğe kaydet")
         compose.waitUntil(5_000) { live.historySent }
         assertEquals(listOf(2000, 2000, 500), uploads.map { it.readings.size })
         assertEquals(1, asked.count { it == 90 * 1440 })
@@ -303,8 +334,6 @@ class ReportScreenTest {
             InsulinLog(listOf(Bolus("b$from", from, 1.0, null, false, false, null)), emptyList(), incomplete = broken, from, to)
         }
         start(login = site)
-        assertEquals(0, pumps.size)
-        click("Verileri kişisel günlüğe kaydet")
         compose.waitUntil(10_000) { live.insulinSentTo?.let { it > Instant.now().minusSeconds(60) } == true }
         // İlk aktarım: son gün, sonra 89 eski gün; eksik olan bir gün hariç.
         assertEquals(89, pumps.size)
