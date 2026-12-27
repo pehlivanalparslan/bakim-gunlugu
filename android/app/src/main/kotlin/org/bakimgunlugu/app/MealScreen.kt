@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalLayoutApi::class)
-
 package org.bakimgunlugu.app
 
 import android.content.ActivityNotFoundException
@@ -14,18 +12,21 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Icon
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,9 +37,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -50,9 +55,10 @@ import kotlin.math.roundToInt
 import org.bakimgunlugu.core.AmountUnit
 import org.bakimgunlugu.core.Food
 import org.bakimgunlugu.core.FoodPick
-import org.bakimgunlugu.core.FoodUnit
 import org.bakimgunlugu.core.PhotoService
-import org.bakimgunlugu.core.formatNumber
+import org.bakimgunlugu.core.eatenIn
+import org.bakimgunlugu.core.groups
+import org.bakimgunlugu.core.put
 import org.bakimgunlugu.core.range
 import org.bakimgunlugu.core.search
 import org.bakimgunlugu.core.total
@@ -68,6 +74,23 @@ internal fun MealScreen(model: DayViewModel, meal: MealEstimate, modifier: Modif
     val enabled = !model.busy
     val sum = meal.picks.total(meal.table)
     var query by rememberSaveable { mutableStateOf("") }
+    // Açık başlık ve miktarı seçilen yiyecek; ikincisi öğündeyse sırasıyla, değilse null ile birliktedir.
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    var editing by remember { mutableStateOf<Pair<Int?, FoodPick>?>(null) }
+    fun put(pick: FoodPick) {
+        model.changeMeal(meal.copy(picks = meal.picks.put(pick)))
+        query = ""
+    }
+    editing?.let { (index, pick) ->
+        FoodEditor(pick, meal, index != null, modifier, { editing = null }) { next ->
+            if (index == null) put(next) else model.changeMeal(meal.copy(picks = meal.picks.mapIndexed { i, old -> if (i == index) next else old }))
+            editing = null
+        }
+        return
+    }
+    val choose = { food: Food -> editing = null to FoodPick.of(food) }
+    // İlk porsiyonu hemen ekler; porsiyonu olmayan besinin miktarı sorulur.
+    val add = { food: Food -> FoodPick.of(food).let { if (it.estimate(meal.table) == null) choose(food) else put(it) } }
     BackHandler(onBack = model::closeMeal)
     FormPage(modifier, tr("Karbonhidrat tahmini"), enabled, model::closeMeal, actions = {
         Problem(model.message)
@@ -75,30 +98,42 @@ internal fun MealScreen(model: DayViewModel, meal: MealEstimate, modifier: Modif
         MainButton(tr("Tahmini forma yaz"), enabled && sum != null, model::useMeal)
     }) {
         if (meal.table.photo != PhotoService.NONE) PhotoButtons(model, meal, enabled)
-        SecondButton(tr("Paketli besinin etiketini oku"), enabled, model::openLabel)
         if (meal.picks.any { it.test }) Notice {
             NoticeText(tr("Test verisi."), strong = true)
             NoticeText(tr("Fotoğraf sonucu uydurmadır, fotoğrafınıza bakılmadı. Bu sayıyla insülin yapmayın."))
         }
-        meal.picks.forEachIndexed { index, pick ->
-            PickCard(pick, pick.estimate(meal.table)?.let { tr("{0} g karbonhidrat ({1} g)", it.carbs.roundToInt(), it.range) }, enabled,
-                onRemove = { model.changeMeal(meal.copy(picks = meal.picks.filterIndexed { i, _ -> i != index })) },
-            ) { next -> model.changeMeal(meal.copy(picks = meal.picks.mapIndexed { i, old -> if (i == index) next else old })) }
+        if (meal.picks.isNotEmpty()) FoodCard(tr("Öğündekiler")) {
+            meal.picks.forEachIndexed { index, pick ->
+                val carbs = pick.estimate(meal.table)?.let { tr("{0} g karbonhidrat ({1} g)", it.carbs.roundToInt(), it.range) } ?: tr("Miktarı sayı olarak yazın.")
+                FoodRow(pick.name, "${pick.summary}\n$carbs", tr("{0}: miktarı değiştir", pick.name), enabled, { editing = index to pick }) {
+                    SquareButton(Icons.close, tr("{0}: çıkar", pick.name), enabled) { model.changeMeal(meal.copy(picks = meal.picks.filterIndexed { i, _ -> i != index })) }
+                }
+            }
         }
         Field(tr("Listeden yiyecek ekle"), query, enabled, KeyboardType.Text, hint = tr("Örneğin pilav")) { query = it }
         if (query.isNotBlank()) {
             val found = meal.table.search(query)
-            if (found.isEmpty()) Small(tr("Listede yok. Karbonhidratı paketinden veya bir besin tablosundan forma yazabilirsiniz."))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                found.forEach { food ->
-                    OutlinedButton({
-                        model.changeMeal(meal.copy(picks = meal.picks + FoodPick.of(food)))
-                        query = ""
-                    }, Modifier.heightIn(min = 48.dp), enabled, ControlShape) { Text(food.name, color = Tint.text) }
+            if (found.isEmpty()) {
+                Small(tr("Listede yok. Karbonhidratı paketinden veya bir besin tablosundan forma yazabilirsiniz."))
+                SecondButton(tr("Paketli besinin etiketini oku"), enabled, model::openLabel)
+            } else Panel(padding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) { found.forEach { ListedFood(it, enabled, choose, add) } }
+        } else {
+            SecondButton(tr("Paketli besinin etiketini oku"), enabled, model::openLabel)
+            val eaten = meal.table.eatenIn(model.frequent)
+            if (eaten.isNotEmpty()) FoodCard(tr("Sık yenenler")) { eaten.forEach { ListedFood(it, enabled, choose, add) } }
+            if (meal.table.own.isNotEmpty()) OwnFoods(model, meal, enabled, choose, add)
+            FoodCard(tr("Bütün yiyecekler")) {
+                meal.table.groups.forEach { group ->
+                    val open = group == opened
+                    Row(Modifier.fillMaxWidth().clickable(enabled, role = Role.Button) { opened = if (open) null else group }
+                        .semantics { stateDescription = if (open) tr("Açık") else tr("Kapalı") }.heightIn(min = 52.dp), gap, Alignment.CenterVertically) {
+                        Text(group, Modifier.weight(1f), style = Type.bodyStrong)
+                        Icon(Icons.forward, null, Modifier.size(20.dp).rotate(if (open) -90f else 90f), Tint.muted)
+                    }
+                    if (open) meal.table.foods.filter { it.group == group }.forEach { ListedFood(it, enabled, choose, add) }
                 }
             }
         }
-        if (query.isBlank() && meal.table.own.isNotEmpty()) OwnFoods(model, meal, enabled)
         if (meal.picks.isNotEmpty()) {
             Small(tr("Yağ, sos ve tarif farkı fotoğrafta görünmez. Mutfak terazisiyle tartmak aralığı en çok daraltan adımdır. Buradan insülin dozu hesaplanmaz."))
         }
@@ -138,20 +173,39 @@ internal fun <T> PhotoSource(label: String, enabled: Boolean, open: (Context, Ur
     SecondButton(tr("Galeriden seç"), enabled) { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 }
 
-/** Kişinin etiketten kaydettikleri; dokununca tahmine eklenir. */
 @Composable
-private fun OwnFoods(model: DayViewModel, meal: MealEstimate, enabled: Boolean) {
+private fun FoodCard(title: String, rows: @Composable ColumnScope.() -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Heading(title, style = Type.section)
+    Panel(padding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), content = rows)
+}
+
+/** Dokununca [onOpen]; sağındaki [button] ayrı bir düğmedir. */
+@Composable
+private fun FoodRow(name: String, detail: String, label: String, enabled: Boolean, onOpen: () -> Unit, button: @Composable () -> Unit) =
+    Row(Modifier.fillMaxWidth(), gap, Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).clickable(enabled, label, Role.Button, onClick = onOpen).heightIn(min = 60.dp).padding(vertical = 8.dp), Arrangement.Center) {
+            Text(name, style = Type.bodyStrong)
+            Small(detail)
+        }
+        button()
+    }
+
+@Composable
+private fun ListedFood(food: Food, enabled: Boolean, choose: (Food) -> Unit, add: (Food) -> Unit) =
+    FoodRow(food.name, food.hint, tr("{0}: miktar seç", food.name), enabled, { choose(food) }) {
+        SquareButton(Icons.plus, tr("{0}: ekle", food.name), enabled) { add(food) }
+    }
+
+/** Kişinin etiketten kaydettikleri. */
+@Composable
+private fun OwnFoods(model: DayViewModel, meal: MealEstimate, enabled: Boolean, choose: (Food) -> Unit, add: (Food) -> Unit) {
     var removing by remember { mutableStateOf<Food?>(null) }
-    Heading(tr("Besinlerim"), style = Type.section)
-    meal.table.own.forEach { food ->
-        Row(Modifier.fillMaxWidth(), gap, Alignment.CenterVertically) {
-            OutlinedButton({ model.changeMeal(meal.copy(picks = meal.picks + FoodPick.of(food))) }, Modifier.weight(1f).heightIn(min = 48.dp), enabled, ControlShape) {
-                Column(Modifier.fillMaxWidth()) {
-                    Text(food.name, color = Tint.text)
-                    Small(tr("100 {0}: {1} g", food.measure.wireName, formatNumber(food.carbsPer100g)))
-                }
+    FoodCard(tr("Besinlerim")) {
+        meal.table.own.forEach { food ->
+            FoodRow(food.name, food.hint, tr("{0}: miktar seç", food.name), enabled, { choose(food) }) {
+                SquareButton(Icons.close, tr("{0}: listeden sil", food.name), enabled) { removing = food }
+                SquareButton(Icons.plus, tr("{0}: ekle", food.name), enabled) { add(food) }
             }
-            SquareButton(Icons.close, tr("{0}: listeden sil", food.name), enabled) { removing = food }
         }
     }
     removing?.let { food ->
@@ -159,34 +213,36 @@ private fun OwnFoods(model: DayViewModel, meal: MealEstimate, enabled: Boolean) 
     }
 }
 
+/** Bir yiyeceğin porsiyonunu ve miktarını seçtirir; onaylanınca öğüne girer. */
 @Composable
-private fun PickCard(pick: FoodPick, result: String?, enabled: Boolean, onRemove: () -> Unit, onChange: (FoodPick) -> Unit) = Panel {
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Text(pick.name, Modifier.weight(1f), style = Type.section)
-        SquareButton(Icons.close, tr("{0}: çıkar", pick.name), enabled, onRemove)
-    }
-    Row(Modifier.padding(vertical = 10.dp), gap) {
-        Box(Modifier.weight(1f)) { Field(tr("Miktar"), pick.amount, enabled, KeyboardType.Decimal) { onChange(pick.copy(amount = it)) } }
-        Box(Modifier.weight(2f)) {
-            var open by remember { mutableStateOf(false) }
-            PickField(tr("Birim"), pick.unit.label(pick.measure), enabled, Modifier.fillMaxWidth()) { open = true }
-            DropdownMenu(open, { open = false }) {
-                (pick.portions.map(AmountUnit::Of) + AmountUnit.Weighed).forEach { unit ->
-                    DropdownMenuItem({ Text(unit.label(pick.measure)) }, onClick = {
-                        open = false
-                        onChange(pick.with(unit))
-                    })
+private fun FoodEditor(start: FoodPick, meal: MealEstimate, editing: Boolean, modifier: Modifier, onClose: () -> Unit, onSave: (FoodPick) -> Unit) {
+    var pick by remember { mutableStateOf(start) }
+    val estimate = pick.estimate(meal.table)
+    BackHandler(onBack = onClose)
+    FormPage(modifier, pick.name, true, onClose, actions = {
+        MainButton(if (editing) tr("Miktarı değiştir") else tr("Öğüne ekle"), estimate != null) { onSave(pick) }
+    }) {
+        Row(Modifier.fillMaxWidth(), gap, Alignment.Bottom) {
+            val less = pick.stepped(false)
+            SquareButton(Icons.minus, tr("Azalt"), less != null) { less?.let { pick = it } }
+            Box(Modifier.weight(1f)) { Field(tr("Miktar"), pick.amount, true, KeyboardType.Decimal) { pick = pick.copy(amount = it) } }
+            SquareButton(Icons.plus, tr("Artır")) { pick.stepped(true)?.let { pick = it } }
+        }
+        Panel(Modifier.selectableGroup(), PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
+            // Fotoğraftan gelen gram tahmini yalnız değiştirilene kadar seçenektir.
+            (listOfNotNull(AmountUnit.Photo.takeIf { pick.unit == it }) + pick.portions.map(AmountUnit::Of) + AmountUnit.Weighed).forEach { unit ->
+                val on = unit == pick.unit
+                Row(Modifier.fillMaxWidth().selectable(on, role = Role.RadioButton) { if (!on) pick = pick.with(unit) }.heightIn(min = 52.dp), gap, Alignment.CenterVertically) {
+                    RadioButton(on, null)
+                    Text(unit.label(pick.measure), style = Type.bodyStrong)
                 }
             }
         }
+        if (estimate == null) Small(tr("Miktarı sayı olarak yazın.")) else Column {
+            Text(tr("{0} g karbonhidrat", estimate.carbs.roundToInt()), style = Type.title)
+            Small(tr("{0} g arası olabilir. Porsiyon gramları yaklaşıktır; tartmak aralığı daraltır.", estimate.range))
+        }
     }
-    Small(result ?: tr("Miktarı sayı olarak yazın."))
-}
-
-private fun AmountUnit.label(measure: FoodUnit) = when (this) {
-    AmountUnit.Photo -> tr("gram, tahmin")
-    AmountUnit.Weighed -> if (measure == FoodUnit.ML) tr("ml, ölçüldü") else tr("gram, tartıldı")
-    is AmountUnit.Of -> "${portion.label} (${formatNumber(portion.grams)} ${measure.wireName})"
 }
 
 private fun photoFile(context: Context) = File(context.cacheDir, "photo/ogun.jpg")

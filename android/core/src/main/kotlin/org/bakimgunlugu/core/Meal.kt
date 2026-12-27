@@ -16,12 +16,19 @@ enum class FoodUnit(val wireName: String) {
     @SerialName("g") G("g"), @SerialName("ml") ML("ml")
 }
 
-/** @property own kişinin etiketten kaydettiği besin; listeden silinebilir */
+/**
+ * @property group listedeki başlığı; kişinin kendi besininde yoktur
+ * @property own kişinin etiketten kaydettiği besin; listeden silinebilir
+ */
 @Serializable
 data class Food(
     val id: String, val name: String, val carbsPer100g: Double, val margin: Double, val portions: List<Portion>,
-    val measure: FoodUnit = FoodUnit.G, val own: Boolean = false,
-)
+    val measure: FoodUnit = FoodUnit.G, val own: Boolean = false, val group: String? = null,
+) {
+    /** Listede adın altında yazar: "1 dilim (25 g): 13 g karbonhidrat"; porsiyonu yoksa 100 gramdaki. */
+    val hint get() = portions.firstOrNull()?.let { tr("1 {0}: {1} g karbonhidrat", AmountUnit.Of(it).label(measure), (it.grams * carbsPer100g / 100).roundToInt()) }
+        ?: tr("100 {0}: {1} g", measure.wireName, formatNumber(carbsPer100g))
+}
 
 /** Etiketten kaydedilen besin. [carbsPer100g], ölçü mililitreyse 100 ml içindir. */
 @Serializable
@@ -59,6 +66,12 @@ sealed interface AmountUnit {
     data object Photo : AmountUnit
     data object Weighed : AmountUnit
     data class Of(val portion: Portion) : AmountUnit
+
+    fun label(measure: FoodUnit) = when (this) {
+        Photo -> tr("gram, tahmin")
+        Weighed -> if (measure == FoodUnit.ML) tr("ml, ölçüldü") else tr("gram, tartıldı")
+        is Of -> "${portion.label} (${formatNumber(portion.grams)} ${measure.wireName})"
+    }
 }
 
 /** Karbonhidrat ve olabileceği aralık, gram. */
@@ -88,6 +101,20 @@ data class FoodPick(
     /** Gramdan grama geçince yazılan sayı kalır, porsiyona geçince 1 olur. */
     fun with(next: AmountUnit) = copy(unit = next, amount = if (next is AmountUnit.Of) "1" else if (unit is AmountUnit.Of) "" else amount)
 
+    /** "2 dilim (50 g)" veya "150 g" */
+    val summary: String get() {
+        val number = parseNumber(amount) ?: return tr("Miktar yazılmadı")
+        if (unit !is AmountUnit.Of) return "${formatNumber(number)} ${measure.wireName}"
+        return "${formatNumber(number)} ${unit.portion.label} (${formatNumber(number * unit.portion.grams)} ${measure.wireName})"
+    }
+
+    /** Porsiyonu yarım, gramı onar değiştirir; sıfıra inecekse null. */
+    fun stepped(up: Boolean): FoodPick? {
+        val step = if (unit is AmountUnit.Of) 0.5 else 10.0
+        val next = (parseNumber(amount) ?: 0.0) + if (up) step else -step
+        return if (next > 0) copy(amount = formatNumber(next)) else null
+    }
+
     companion object {
         /** Porsiyonu bilinmeyen besinin miktarı boş kalır; kişi tartıp yazar. */
         fun of(food: Food): FoodPick {
@@ -114,9 +141,42 @@ private val marks = Regex("\\p{M}")
 private fun plain(text: String) =
     marks.replace(Normalizer.normalize(text.lowercase(Locale.forLanguageTag("tr")), Normalizer.Form.NFD), "").replace('ı', 'i')
 
-/** Türkçe harf yazılmasa da bulur; adı aramayla başlayan önce gelir. */
+/**
+ * Yazılan sözcüklerin hepsi adda geçmelidir; Türkçe harf yazılmasa da bulur, "ekmek" yazınca "ekmeği" de çıkar.
+ * Sıra: adı aranan sözcükle başlayan, adı aramayla başlayan, bir sözcüğü aramayla başlayan, ötekiler.
+ */
 fun FoodTable.search(text: String): List<Food> {
-    val wanted = plain(text.trim())
-    if (wanted.isEmpty()) return emptyList()
-    return foods.filter { wanted in plain(it.name) }.sortedByDescending { plain(it.name).startsWith(wanted) }.take(8)
+    val words = plain(text).split(Regex("\\s+")).filter { it.isNotEmpty() }
+    if (words.isEmpty()) return emptyList()
+    val wanted = words.joinToString(" ")
+    fun rank(name: String) = when {
+        name.startsWith(wanted) -> if (name.getOrNull(wanted.length)?.isLetter() == true) 1 else 0
+        " $wanted" in name -> 2
+        else -> 3
+    }
+    return foods.map { it to plain(it.name) }
+        .filter { (_, name) -> words.all { it in name || it.length > 2 && it.endsWith("k") && it.dropLast(1) + "g" in name } }
+        .sortedBy { (_, name) -> rank(name) }.map { it.first }
 }
+
+/** Besin tablosunun başlıkları, tablodaki sırayla. */
+val FoodTable.groups get() = foods.mapNotNull { it.group }.distinct()
+
+/** Sık yenen öğünlerin adında geçen yiyecekler; tahmin formu öğün adına yiyecekleri virgülle yazar. */
+fun FoodTable.eatenIn(meals: List<FrequentMeal>): List<Food> =
+    meals.flatMap { meal -> foods.filter { ", ${plain(it.name)}, " in ", ${plain(meal.name)}, " } }.distinct()
+
+/**
+ * Aynı yiyecek aynı porsiyonla yeniden eklenirse satır çoğalmaz, miktar artar. Uydurma sonuç gerçeğe karışmaz.
+ */
+fun List<FoodPick>.put(added: FoodPick): List<FoodPick> {
+    val index = indexOfFirst {
+        it.unit is AmountUnit.Of && it.unit == added.unit && it.name == added.name && it.carbsPer100g == added.carbsPer100g && it.test == added.test &&
+            parseNumber(it.amount) != null && parseNumber(added.amount) != null
+    }
+    return if (index < 0) this + added
+    else mapIndexed { i, pick -> if (i == index) pick.copy(amount = formatNumber(parseNumber(pick.amount)!! + parseNumber(added.amount)!!)) else pick }
+}
+
+/** Tahminin forma yazdığı öğün adı. */
+val List<FoodPick>.mealName get() = map { it.name }.distinct().joinToString(", ").take(100).trim()
