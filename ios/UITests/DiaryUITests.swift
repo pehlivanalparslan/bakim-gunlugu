@@ -56,9 +56,10 @@ final class DiaryUITests: XCTestCase {
         let settings = app.buttons["Ayarlar"].firstMatch
         // Yiyecek listesinde arama kutusu üstte sabittir; gönderme düğmesi yiyecek seçilince çıkar, arama sırasında gizlenir.
         let search = app.textFields["Listeden yiyecek ekle"], keyboard = app.keyboards.firstMatch
+        func visibleBottom() -> CGFloat { submit.exists ? submit.frame.minY : keyboard.exists ? keyboard.frame.minY : app.frame.maxY }
         for _ in 0..<12 {
-            let bottom = submit.exists ? submit.frame.minY : keyboard.exists ? keyboard.frame.minY : app.frame.maxY
-            let top = search.exists && element.label != "Listeden yiyecek ekle" ? search.frame.maxY + 8 : settings.exists && settings.isHittable && settings.frame.maxY < 140 ? settings.frame.maxY : 56
+            let bottom = visibleBottom()
+            let top = search.exists && search.isHittable && element.label != "Listeden yiyecek ekle" ? search.frame.maxY + 8 : settings.exists && settings.isHittable && settings.frame.maxY < 140 ? settings.frame.maxY : 56
             if element.frame.maxY > bottom - 16 {
                 // Büyük telefonda klavye açıkken formun üst bölümünden sürüklemek kaydırmayabiliyor; düğmenin hemen üstünden başlanır.
                 let start = min(0.46, max(0.36, (bottom - 24) / app.frame.height))
@@ -71,9 +72,10 @@ final class DiaryUITests: XCTestCase {
                 break
             }
         }
-        if element.frame.maxY > submit.frame.minY {
+        let bottom = visibleBottom()
+        if element.frame.maxY > bottom {
             screenshot("ortulu")
-            XCTFail("Gönderme düğmesinin altında kaldı: \(element.frame), düğme \(submit.frame)", file: file, line: line)
+            XCTFail("Gönderme düğmesinin veya klavyenin altında kaldı: \(element.frame), sınır \(bottom)", file: file, line: line)
         }
     }
 
