@@ -416,7 +416,7 @@ class DayViewModel(
         retry()
     }
 
-    fun openMeal() = submit { meal = MealEstimate(ask { it.foods() }) }
+    fun openMeal() = submit { meal = MealEstimate(ask { it.foods() }, draft?.picks.orEmpty()) }
 
     fun changeMeal(next: MealEstimate) {
         message = null

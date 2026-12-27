@@ -100,7 +100,7 @@ struct EntryForm: View {
                     }
                 }
             }
-            Button(tr("Karbonhidratı tahmin et")) {
+            Button(draft.picks.isEmpty ? tr("Yiyecek seç, karbonhidratı hesapla") : tr("Seçilen yiyecekleri düzelt")) {
                 focus = nil
                 Task { await model.openMeal() }
             }
