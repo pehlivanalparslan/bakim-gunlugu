@@ -71,12 +71,20 @@ struct ReportScreen: View {
 
     private var shownPart: Part { parts.contains { $0.0 == part } ? part : .glucose }
 
+    /// Üst bölümde özetlenen rapor; başka bölüm veya dönem seçiliyken nil.
+    private var glucose: Report? {
+        guard let loaded, loaded.days == days, loaded.part == shownPart, case .glucose(let report) = loaded.content else { return nil }
+        return report
+    }
+
     private var page: some View {
-        Page {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(tr("Rapor")).type(.title).accessibilityAddTraits(.isHeader).frame(minHeight: 44).padding(.horizontal, 8)
+        Page(top: ReportHero<EmptyView>.top) {
+            ReportHero(report: glucose) {
                 Segments(label: tr("Rapor türü"), options: parts, selection: Binding { shownPart } set: { part = $0 })
                 Segments(label: tr("Dönem"), options: reportPeriods, selection: $days)
+            }
+        } content: {
+            VStack(alignment: .leading, spacing: 12) {
                 // Başka dönemin sonucu yeni başlık altında görünmez.
                 if let loaded, loaded.days == days, loaded.part == shownPart {
                     switch loaded.content {
@@ -97,19 +105,9 @@ struct ReportScreen: View {
                 }
             }
             .padding(.horizontal, 12)
-            .padding(.top, 20)
+            .padding(.top, 16)
         }
         .scrollDismissesKeyboard(.interactively)
-    }
-}
-
-private func bandColor(_ code: String) -> Color {
-    switch code {
-    case "VERY_LOW": Palette.rangeVeryLow
-    case "LOW": Palette.rangeLow
-    case "IN_RANGE": Palette.glucose
-    case "HIGH": Palette.rangeHigh
-    default: Palette.rangeVeryHigh
     }
 }
 
@@ -138,13 +136,8 @@ private struct ReportContent: View {
 
     private var ranges: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(tr("Hedef aralıkta geçen süre")).sectionTitle()
-            if let inRange = report.inRange {
-                Text(formatPercent(inRange.percent)).type(.total)
-                VStack(alignment: .leading, spacing: 2) {
-                    muted(tr("Günde ortalama {0}. {1}–{2} mg/dL, hedef en az %{3}.", perDay(inRange.percent), report.target.lowMgDl, report.target.highMgDl, report.target.goalPercent))
-                    if let change = report.changeText { muted("\(change).") }
-                }
+            Text(tr("Aralıkların payı")).sectionTitle()
+            if report.inRange != nil {
                 bar
                 VStack(spacing: 0) {
                     ForEach(report.bands.reversed(), id: \.code) { row($0) }

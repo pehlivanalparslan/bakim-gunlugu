@@ -95,7 +95,7 @@ targets:
   BakimGunluguGlanceTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [GlanceTests, Widget/GlanceViews.swift, Widget/LiveViews.swift, App/Theme.swift, App/DesignShapes.swift, App/DesignPreview.swift, App/LiveHero.swift, { path: ../design/fonts, buildPhase: resources }]
+    sources: [GlanceTests, Widget/GlanceViews.swift, Widget/LiveViews.swift, App/Theme.swift, App/DesignShapes.swift, App/DesignPreview.swift, App/LiveHero.swift, App/DiaryHero.swift, App/ReportHero.swift, { path: ../contract/expected/day-2026-12-22.json, buildPhase: resources }, { path: ../contract/expected/day-2026-12-23.json, buildPhase: resources }, { path: ../contract/expected/report-14.json, buildPhase: resources }, { path: ../design/fonts, buildPhase: resources }]
     dependencies: [{ package: BakimCore }]
     settings:
       base:

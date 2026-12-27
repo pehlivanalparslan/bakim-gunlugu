@@ -61,6 +61,41 @@ final class GlanceRenderTests: XCTestCase {
         }
     }
 
+    /// Günlüğün ve raporun üst bölümü ile gün bölümleri, sözleşmedeki örnek veriyle.
+    func testGunlukVeRaporBolumleri() throws {
+        defer { Design.use(.standard) }
+        func data(_ name: String) throws -> Data { try Data(contentsOf: XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: "json"))) }
+        let days = try ["day-2026-12-22", "day-2026-12-23"].map { try parseDay(data($0)) }
+        let report = try JSONDecoder().decode(Report.self, from: data("report-14"))
+        for design in Design.allCases {
+            Design.use(design)
+            for view in days {
+                let parts = dayParts(view, FoldedItems(toItems(view.events, .all)).items, .all)
+                func sheet(_ scheme: ColorScheme) -> some View {
+                    VStack(spacing: 0) {
+                        DiaryHero(view: view, personal: false, go: { _ in })
+                        ForEach(Array(parts.enumerated()), id: \.element.id) { index, part in
+                            DayPartSection(part: part, over: index == 0 ? Palette.background : DayPartSection<RecordRow>.color(parts[index - 1].part)) { item in
+                                let row = shortRow(item.events[0])
+                                RecordRow(kind: item.events[0].type == "meal" ? .meal : item.events[0].type == "insulin" ? .insulin : .glucose,
+                                          title: row.title, notes: row.notes, value: row.value, muted: !row.counted)
+                            }
+                        }
+                    }
+                    .frame(width: 390).background(Palette.background).foregroundStyle(Palette.text).environment(\.colorScheme, scheme)
+                }
+                try attach(HStack(alignment: .top, spacing: 12) { sheet(.light); sheet(.dark) }, "gunluk-\(design.rawValue)-\(view.day)")
+            }
+            func hero(_ scheme: ColorScheme) -> some View {
+                ReportHero(report: report) {
+                    Segments(label: "Dönem", options: reportPeriods, selection: .constant(14))
+                }
+                .frame(width: 390).environment(\.colorScheme, scheme)
+            }
+            try attach(HStack(alignment: .top, spacing: 12) { hero(.light); hero(.dark) }, "rapor-\(design.rawValue)")
+        }
+    }
+
     func testKilitEkraniGorunumleri() throws {
         // 23 Aralık 2026 13:05 (Türkiye)
         let time = Date(timeIntervalSince1970: 1_798_020_300)

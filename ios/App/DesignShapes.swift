@@ -25,6 +25,8 @@ struct Terrain: View {
     var design = Design.current
     var ground: Color?
     var limit: Color?
+    /// Çizgilerin yeri; raporda kişinin hedefidir.
+    var bounds = 70.0...180.0
 
     var body: some View {
         Canvas { context, size in
@@ -33,7 +35,7 @@ struct Terrain: View {
                 guard let first = run.first, let last = run.last else { return Path() }
                 return path(run + [CGPoint(x: last.x, y: edge), CGPoint(x: first.x, y: edge)])
             }
-            let high = level(180, size.height), low = level(70, size.height)
+            let high = level(bounds.upperBound, size.height), low = level(bounds.lowerBound, size.height)
             for run in back.runs { context.fill(area(run.map(place), to: size.height), with: .color(Palette.of(.ridge, design))) }
             for run in points.runs {
                 let line = run.map(place)

@@ -234,7 +234,7 @@ private struct RootView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .background(tab == .live ? .clear : Palette.background)
+        .background(barColor)
         .sheet(isPresented: $settings) { SettingsSheet(day: day, openDiary: { settings = false; tab = .daily }) { settings = false } }
         .background {
             // Aynı görünümde iki sheet, iOS 17'de birbirini bastırabilir.
@@ -344,6 +344,16 @@ private struct RootView: View {
     private var addButton: (() -> Void)? {
         if day.addKinds.isEmpty { return nil }
         return { if day.needsConnection { needsConnection = true } else { adding = true } }
+    }
+
+    /// Üstteki düğme satırı, altındaki ekranın üst bölümüyle aynı renktedir.
+    private var barColor: Color {
+        switch tab {
+        case .live: .clear
+        case .daily where day.view != nil: DiaryHero.top
+        case .report where !day.signedOut && !day.notConnected: ReportHero<EmptyView>.top
+        default: Palette.background
+        }
     }
 
     /// Canlı ekrandaki tek dokunuşluk kayıtlar; türü seçilmediyse "+" menüsü açılır.
