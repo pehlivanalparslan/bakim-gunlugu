@@ -785,7 +785,7 @@ paths:
         "204": { description: Kaldırıldı }
   /api/v1/screen:
     get:
-      summary: Son 3 saatin sensör ölçümleri. Oturum istemez, eşlemede verilen EKRAN çerezine bakar; şekerden başka bilgi vermez
+      summary: Son 3 saatin sensör ölçümleri. Oturum istemez, eşlemede verilen EKRAN çerezine bakar; şeker ve hedef aralıktan başka bilgi vermez
       responses:
         "200":
           description: Ölçümler eskiden yeniye, tek kaynaktan
@@ -798,6 +798,7 @@ paths:
                   now: { type: string, format: date-time }
                   readings: { type: array, items: { type: object, required: [at, mgDl], properties: { at: { type: string, format: date-time }, mgDl: { type: integer } } } }
                   trend: { type: string, enum: [doubleUp, up, slightUp, flat, slightDown, down, doubleDown], description: Son 20 dakikanın yönü; en az üç ölçüm yoksa yoktur }
+                  target: { $ref: "#/components/schemas/Target", description: Kişinin belirlediği aralık. Belirlenmemişse bulunmaz }
         "401": { description: Ekran bağlı değil, kaldırıldı veya 180 günü doldu }
     post:
       summary: Kodla ekranı bağlar ve EKRAN çerezini verir

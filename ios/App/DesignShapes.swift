@@ -78,9 +78,10 @@ struct Terrain: View {
             for run in points.runs {
                 context.stroke(path(run.map(place)), with: .color(Palette.of(.curve, design)), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
             }
-            if marksLatest, let last = points.last.map(place) {
+            if marksLatest, let latest = points.last {
+                let last = place(latest), kind = limits.level(latest.value)
                 context.fill(Path(ellipseIn: around(last, lineWidth * 2.6)), with: .color(Palette.of(.curve, design)))
-                context.fill(Path(ellipseIn: around(last, lineWidth * 1.4)), with: .color(ground ?? Palette.of(.ground, design)))
+                context.fill(Path(ellipseIn: around(last, lineWidth * 1.4)), with: .color(kind == .inRange ? ground ?? Palette.of(.ground, design) : curveColor(kind, design)))
             }
         }
         .overlay { if numbers { ScaleNumbers(range: range).foregroundStyle(limit ?? Palette.of(.onSky, design)) } }
@@ -159,6 +160,7 @@ struct Dial: View {
                 context.stroke(path([spot(last.x, radius * 0.46), spot(last.x, radius * 0.99)]), with: .color(Palette.of(.curve, design)), lineWidth: 2)
                 context.fill(Path(ellipseIn: around(place(last), lineWidth * 2)), with: .color(face))
                 context.fill(Path(ellipseIn: around(place(last), lineWidth * 1.6)), with: .color(Palette.of(.curve, design)))
+                context.fill(Path(ellipseIn: around(place(last), lineWidth * 1.1)), with: .color(curveColor(limits.level(last.value), design)))
             }
         }
         .aspectRatio(1, contentMode: .fit)
@@ -214,7 +216,11 @@ struct DotCurve: View {
                     }
                 }
             }
-            if marksLatest, let last = points.last { context.fill(Path(ellipseIn: around(place(last), dot * 3)), with: .color(line)) }
+            if marksLatest, let last = points.last {
+                let kind = limits.level(last.value)
+                context.fill(Path(ellipseIn: around(place(last), dot * 3)), with: .color(line))
+                if kind != .inRange { context.fill(Path(ellipseIn: around(place(last), dot * 2.1)), with: .color(curveColor(kind, design))) }
+            }
         }
         .overlay { if numbers { ScaleNumbers(range: range).foregroundStyle(line ?? Palette.of(.curve, design)) } }
         .accessibilityHidden(true)

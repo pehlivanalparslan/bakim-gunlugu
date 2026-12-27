@@ -102,6 +102,7 @@ struct LiveHero<Tools: View>: View {
     // MARK: Ufuk
 
     private static var window: Double { 6 }
+    /// Eğrinin sağında, eksenin sayıları için yer kalır.
     private static var room: Double { 0.9 }
 
     private var ufuk: some View {
@@ -274,10 +275,10 @@ struct LiveHero<Tools: View>: View {
                 }
                 let curve = liveCurve(readings, hours: 3, now: now)
                 if !curve.isEmpty {
-                    DotCurve(points: curve, numbers: true, marksLatest: tone != .stale,
+                    DotCurve(points: curve.map { CurvePoint(x: $0.x * Self.room, value: $0.value, segment: $0.segment) }, numbers: true, marksLatest: tone != .stale,
                              band: tone == .stale ? Color.white.opacity(0.35) : colors.ring, line: colors.front, limits: limits)
                         .frame(height: 170)
-                    hours(liveHours(3, every: 1, now: now), scale: 1, inset: 9, last: true)
+                    hours(liveHours(3, every: 1, now: now), scale: Self.room, inset: 9, last: true)
                 }
                 Text("\(tr("Açık renkli bant aralıktır.")) \(limits.note) \(noAlarm)").type(TypeStyle(size: 13))
             }

@@ -1,9 +1,9 @@
 // contract/openapi.yaml ile aynı tipler: gece ve televizyon ekranı.
 import { languageHeader, tr } from './i18n';
-import { send, SignedOut } from './api';
+import { send, SignedOut, type Target } from './api';
 
 export type Trend = 'doubleUp' | 'up' | 'slightUp' | 'flat' | 'slightDown' | 'down' | 'doubleDown';
-export interface ScreenView { now: string; readings: { at: string; mgDl: number }[]; trend?: Trend }
+export interface ScreenView { now: string; readings: { at: string; mgDl: number }[]; trend?: Trend; target?: Target }
 export interface PairedScreen { id: string; name: string; paired: boolean; until: string }
 export interface ScreenCode { id: string; code: string; validUntil: string }
 
