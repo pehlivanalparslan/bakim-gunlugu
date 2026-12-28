@@ -38,12 +38,14 @@ class HealthController {
     private final HealthFile health;
     private final Care care;
     private final Mode mode;
+    private final Plans plans;
     private final Clock clock;
 
-    HealthController(HealthFile health, Care care, Mode mode, Clock clock) {
+    HealthController(HealthFile health, Care care, Mode mode, Plans plans, Clock clock) {
         this.health = health;
         this.care = care;
         this.mode = mode;
+        this.plans = plans;
         this.clock = clock;
     }
 
@@ -78,9 +80,11 @@ class HealthController {
         if (!startsWith(bytes, pdf ? new int[] {'%', 'P', 'D', 'F', '-'} : new int[] {0xff, 0xd8, 0xff})) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, tr("Dosya PDF veya JPEG olmalı"));
         }
-        switch (health.addFile(id, file, new Content(pdf ? MediaType.APPLICATION_PDF_VALUE : MediaType.IMAGE_JPEG_VALUE, bytes))) {
+        var limit = plans.documentBytes();
+        switch (health.addFile(id, file, new Content(pdf ? MediaType.APPLICATION_PDF_VALUE : MediaType.IMAGE_JPEG_VALUE, bytes), limit)) {
             case NO_DOCUMENT -> throw new ResponseStatusException(HttpStatus.NOT_FOUND, tr("Belge bulunamadı"));
             case TOO_MANY -> throw new ResponseStatusException(HttpStatus.CONFLICT, tr("Bir belgeye en çok 10 dosya eklenebilir"));
+            case FULL -> throw plans.documentsFull(limit);
             case DONE -> { }
         }
     }

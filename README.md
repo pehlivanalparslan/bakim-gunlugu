@@ -283,6 +283,31 @@ verin. Bilgisayarın güvenlik duvarı sorarsa yalnız özel (ev) ağ için izin
 - Bilgisayar kapalıyken veya telefon ev dışındayken kayıt eklenemez; telefon kayıtları biriktirmez. Bu sırada alınan sensör
   ölçümleri, kaynak hâlâ veriyorsa sonraki bağlantıda gönderilir.
 
+### Paketler (kapalı)
+
+Uygulama satışa açılırsa kullanılacak ücretsiz, bireysel ve aile paketleri. **Kapalıdır (`plans.enabled=false`) ve kapalıyken her özellik herkese açıktır.**
+Yalnız birden çok günlüklü sunucuda açılır; bulutta `PLANS_ENABLED=true`.
+
+| | Ücretsiz | Bireysel | Aile |
+|---|---|---|---|
+| Canlı şeker, uyarılar, kilit ekranı, elle kayıt, doz hesabı, 7 ve 14 günlük rapor, verinin indirilmesi | var | var | var |
+| Kendi günlüğü | 1 | 1 | 10 |
+| Aynı anda bakım veren | 2 | 2 | sınırsız |
+| Fotoğraftan tahmin ve yapay zeka yorumu, her biri ayda | yok | 30 | 60 |
+| 30 ve 90 günlük rapor, randevu özeti, kayıtlardan K/İ ve İDF | yok | var | var |
+| Bakım görevi açmak | yok | yok | var |
+| Belge alanı, günlük başına | 50 MB | 500 MB | 500 MB |
+| Tasarımlar (istemci denetler) | Ufuk | hepsi | hepsi |
+
+- **Güvenlikle ilgili hiçbir şey pakete bağlı değildir** ve `PlansTest` bunu denetler. Güvenlikle ilgili yeni bir adrese `plans.require` yazmayın.
+- **Biten paket hiçbir şeyi gizlemez:** eklenmiş kişinin erişimi, ikinci günlük, açık görev ve belgeler durur. Yalnız yenisi eklenemez.
+- Paket günlük sahibinin hesabındadır; davetle katılan kişi o günlükte sahibin paketini kullanır.
+- Deneme 14 gün, aile paketi, hesap başına bir kez; servis hakkı bireysel paketinki kadardır. Sunucuyu yöneten kişiye sınır yoktur.
+- Alınamayan sonuç haktan düşmez. Yorum hakkı bitince "Şimdi ne yapmalı?" ekranı uygulamanın kendi önerisiyle sürer.
+- Sınırlar `plans.monthly-photos`, `plans.monthly-comments` ve `plans.document-mb` ile değişir. Haklar tahmini servis ücretine göre seçildi, ölçülmedi.
+- **Ödeme bağlı değildir ve fiyat yazılmaz.** Paketi sunucuyu yöneten kişi verir (`PUT /api/v1/account/plans`). Apple ve Google ödemesi bağlanınca
+  sunucunun doğruladığı satın alma `Plans.grant` ile yazılacaktır. Telefon ve web ekranları henüz yoktur.
+
 ### Karbonhidrat tahmini
 
 Öğün formundaki "Yiyecek seç, karbonhidratı hesapla", yiyecekleri fotoğraftan veya listeden alır, gramdan karbonhidratı ve olabileceği
