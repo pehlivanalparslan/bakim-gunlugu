@@ -44,6 +44,11 @@ Hesap kişinindir, günlüğün değil. Kendiliğinden hesap açılamaz; her hes
 Paket (`Plans`) hesabındır ve `server_plan` tablosundadır; günlükte sahibinin paketi geçer. Aylık haklar `server_usage` tablosunda sahibine yazılır,
 böylece sınır bütün kopyalarda ortaktır. Paket sorgusu başka bir bağlantı kullanır; günlüğün kaydı kilitlenmeden önce yapılır, yoksa küçük havuzda istekler birbirini bekler.
 
+## Uzman randevusu
+
+Randevu günlüğün kendi tablosunda şifrelidir (`sealed_appointment`). Dolu saatler ortaktır (`server_slot`): uzman, saat, günlük ve randevu kimliği yazar,
+ad veya konu yazmaz. Başka aile yalnız saatin dolu olduğunu görür. Günlük silinince saatleri de boşalır.
+
 ## Uygulamalar
 
 Web, iPhone ve Android: açık günlüğün adı her ekranda ve formda, ayrıca doz kaydetme düğmesinde yazar ("Ece için kaydet"). Form açıkken günlük değiştirilemez.
