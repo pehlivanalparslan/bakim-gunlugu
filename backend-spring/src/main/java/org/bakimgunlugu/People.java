@@ -154,8 +154,18 @@ class People {
         requireDeletable(person);
         transaction.executeWithoutResult(status -> {
             db.sql("DELETE FROM server_membership WHERE person = :person").param("person", person.id()).update();
+            db.sql("DELETE FROM server_plan WHERE person = :person").param("person", person.id()).update();
+            db.sql("DELETE FROM server_usage WHERE person = :person").param("person", person.id()).update();
             db.sql("DELETE FROM server_person WHERE id = :person").param("person", person.id()).update();
         });
+    }
+
+    boolean isOperator(String id) {
+        return byId(id).map(r -> r.stored().operator()).orElse(false);
+    }
+
+    Optional<String> idOf(String login) {
+        return byLogin(login).map(Row::id);
     }
 
     void leave(Account person, String diary) {
