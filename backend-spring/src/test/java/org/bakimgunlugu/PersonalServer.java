@@ -88,9 +88,17 @@ class PersonalServer implements AutoCloseable {
             return send(method, path, text, "application/octet-stream");
         }
 
+        Answer jpeg(String method, String path, byte[] body) {
+            return send(method, path, HttpRequest.BodyPublishers.ofByteArray(body), "image/jpeg");
+        }
+
         private Answer send(String method, String path, String body, String type) {
+            return send(method, path, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body), type);
+        }
+
+        private Answer send(String method, String path, HttpRequest.BodyPublisher body, String type) {
             var request = HttpRequest.newBuilder(URI.create(base + path)).header("Content-Type", type).header(LanguageFilter.HEADER, language)
-                    .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
+                    .method(method, body);
             if (diary != null) request.header(DiaryFilter.HEADER, diary);
             cookies.getCookieStore().getCookies().stream().filter(c -> c.getName().equals("XSRF-TOKEN")).findFirst()
                     .ifPresent(t -> request.header("X-XSRF-TOKEN", t.getValue()));
