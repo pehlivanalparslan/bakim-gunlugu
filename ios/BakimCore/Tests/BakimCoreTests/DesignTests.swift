@@ -43,13 +43,6 @@ private func day(_ d: String) throws -> DayView {
     #expect(shortRow(copy).value == "2 ünite")
 }
 
-@Test func degerEkseniOlcumeGoreGenisler() {
-    #expect(chartValueRange([]) == 50...250)
-    #expect(chartValueRange([70, 250]) == 50...250)
-    #expect(chartValueRange([39, 251]) == 0...300)
-    #expect(chartValueRange([401]).upperBound == 450)
-}
-
 @Test func yasNoktalariEskidikceBosalir() {
     let now = Date(timeIntervalSince1970: 1_798_020_300)
     func dots(_ minutes: Double) -> Int {

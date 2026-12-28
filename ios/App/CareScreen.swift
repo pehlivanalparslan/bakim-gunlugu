@@ -103,7 +103,7 @@ private struct CareSections: View {
         }
         if view.shares("care") {
             todos
-            RemindersCard(personal: model.day.personal, view: view)
+            RemindersCard(day: model.day, view: view)
             AlertCheckCard()
             devices
             supplies
@@ -153,7 +153,7 @@ private struct CareSections: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
                     .overlay {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        RoundedRectangle(cornerRadius: Corner.control, style: .continuous)
                             .strokeBorder(next ? Palette.accent : Palette.line, lineWidth: next ? 2 : 1)
                     }
                     .accessibilityElement(children: .combine)
@@ -278,12 +278,13 @@ private struct EmergencyCard: View {
 
     @ViewBuilder
     private func copy(_ address: String) -> some View {
-        if copies.on {
+        if copies.isOn(for: address) {
             muted(tr("Bu telefonda internetsiz de açılır. Uygulama simgesine basılı tutup Acil durum kartı'nı da seçebilirsiniz.{0}", (view.card.offlineUntil.map { tr(" Yenilenmezse kopya {0} saatinde silinir.", formatDateTime($0)) } ?? "")))
             Button(tr("İnternetsiz kopyayı sil")) { copies.turnOff() }.buttonStyle(SecondaryButtonStyle())
         } else {
             muted(tr("Kartı internet olmadan ve giriş yapmadan açabilmek için telefonda şifreli bir kopya saklayabilirsiniz. Kilidi açık telefonu eline alan herkes kartı görebilir. Belge ve notlar kopyaya girmez."))
-            Button(tr("İnternetsiz de açılsın")) { copies.turnOn(address, view) }.buttonStyle(SecondaryButtonStyle())
+            if model.day.person != nil { muted(tr("Bu telefonda tek günlüğün kartı saklanır; açarsanız öncekinin yerine geçer.")) }
+            Button(tr("İnternetsiz de açılsın")) { copies.turnOn(address, view, model.day.person) }.buttonStyle(SecondaryButtonStyle())
             if copies.failed { Notice { WarningText(tr("Kopya bu telefona kaydedilemedi. Yeniden deneyin.")) } }
         }
     }
@@ -301,7 +302,7 @@ struct AdviceBox: View {
         .foregroundStyle(fine ? Palette.text : Palette.noticeText)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(fine ? Palette.accentSoft : Palette.noticeBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(fine ? Palette.accentSoft : Palette.noticeBackground, in: RoundedRectangle(cornerRadius: Corner.control, style: .continuous))
     }
 }
 
@@ -364,7 +365,7 @@ struct CareRow: View {
                     if urgent {
                         Text(status).type(TypeStyle(size: 14, weight: .semibold)).foregroundStyle(Palette.noticeText)
                             .padding(.horizontal, 8).padding(.vertical, 2)
-                            .background(Palette.noticeBackground, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                            .background(Palette.noticeBackground, in: RoundedRectangle(cornerRadius: Corner.icon, style: .continuous))
                     } else { muted(status) }
                 }
             }

@@ -587,12 +587,12 @@ paths:
                 required: [personal, accountExists, signedIn]
                 properties:
                   personal: { type: boolean }
-                  accountExists: { type: boolean, description: "false ise önce /account ile şifre belirlenir" }
+                  accountExists: { type: boolean, description: "false ise önce /account ile şifre belirlenir; manyDiaries true ise ilk hesap kurulum koduyla /people üzerinden açılır" }
                   signedIn: { type: boolean, description: Örnek kipte her zaman true }
                   me: { $ref: "#/components/schemas/Me" }
                   communityUrl: { type: string, description: Ayrı topluluk sayfasının adresi; topluluk kapalıysa yoktur }
                   screen: { type: boolean, description: "Bu cihaz eşlenmiş bir gece veya televizyon ekranıysa true, değilse yoktur" }
-                  manyDiaries: { type: boolean, description: "true ise hesaplar kişiseldir (/people, /account) ve kayıt istekleri günlüğü Diary-Id başlığıyla söyler; me ve consent.givenAt yalnız başlık verildiyse döner. Tek günlüklü sunucuda yoktur" }
+                  manyDiaries: { type: boolean, description: "true ise hesaplar kişiseldir (/people, /account) ve kayıt istekleri günlüğü Diary-Id başlığıyla söyler; me ve consent.givenAt yalnız başlık verildiyse döner. Başlık gönderemeyen bağlantı (belge, indirme) GET adresinde diary parametresini kullanır. Tek günlüklü sunucuda yoktur" }
                   consent:
                     type: object
                     description: Günlük sahibinin açık rızası isteniyorsa vardır; givenAt yoksa bütün kayıt istekleri 403 alır
@@ -819,7 +819,7 @@ paths:
         "204": { description: Kaldırıldı }
   /api/v1/screen:
     get:
-      summary: Son 3 saatin sensör ölçümleri. Oturum istemez, eşlemede verilen EKRAN çerezine bakar; şekerden başka bilgi vermez
+      summary: Son 3 saatin sensör ölçümleri. Oturum istemez, eşlemede verilen EKRAN çerezine bakar; şeker ve hedef aralıktan başka bilgi vermez
       responses:
         "200":
           description: Ölçümler eskiden yeniye, tek kaynaktan
@@ -832,6 +832,7 @@ paths:
                   now: { type: string, format: date-time }
                   readings: { type: array, items: { type: object, required: [at, mgDl], properties: { at: { type: string, format: date-time }, mgDl: { type: integer } } } }
                   trend: { type: string, enum: [doubleUp, up, slightUp, flat, slightDown, down, doubleDown], description: Son 20 dakikanın yönü; en az üç ölçüm yoksa yoktur }
+                  target: { $ref: "#/components/schemas/Target", description: Kişinin belirlediği aralık. Belirlenmemişse bulunmaz }
         "401": { description: Ekran bağlı değil, kaldırıldı veya 180 günü doldu }
     post:
       summary: Kodla ekranı bağlar ve EKRAN çerezini verir
@@ -1600,6 +1601,7 @@ components:
         events: { type: array, description: "effectiveAt, sonra id sırasında. Gece yarısını aşan bazal dilim iki günde de bulunur.", items: { $ref: "#/components/schemas/Event" } }
         hidden: { type: array, description: Kişiyle paylaşılmayan türler; kayıtları ve toplamı yanıtta yoktur. Hepsi paylaşılıyorsa alan bulunmaz, items: { enum: [glucose, insulin, meals] } }
         overview: { $ref: "#/components/schemas/DayOverview" }
+        target: { $ref: "#/components/schemas/Target", description: "Kişinin belirlediği aralık. Belirlenmemişse veya şeker paylaşılmıyorsa bulunmaz; istemci o zaman 70–180 genel aralığını kullanır ve genel olduğunu yazar" }
     DayOverview:
       type: object
       description: Günün sensör ve öğün özeti; yorum içermez. Paylaşılmayan bölümün alanları yoktur.

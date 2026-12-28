@@ -99,7 +99,7 @@ struct LabelScreen: View {
                 .resizable()
                 .scaledToFit()
                 .frame(maxWidth: .infinity, maxHeight: 200)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Corner.control, style: .continuous))
                 .accessibilityLabel(label.reading == nil ? tr("Çekilen etiket") : tr("Etiketin karbonhidrat satırı"))
         }
         if let reading = label.reading { note(tr("Okunan satır: \"{0}\"", reading.line)) }

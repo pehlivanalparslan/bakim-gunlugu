@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { SignedOut } from './api';
 import { formatAge, formatTime } from './format';
 import { tr } from './i18n';
+import { BREAK_MS, depth, levelOf, levelText, limitsNote, limitsOf, outside, TICKS, URGENT, type Limits } from './limits';
 import { fetchScreen, leaveScreen, type ScreenView, type Trend } from './screenApi';
 
 const REFRESH_MS = 30_000;
@@ -10,8 +11,6 @@ const TICK_MS = 10_000;
 const MINUTE = 60_000;
 const STALE_MS = 15 * MINUTE;
 const HISTORY_MS = 3 * 60 * MINUTE;
-/** GlucoseChart ile aynı: bundan uzun ara birleştirilmez. */
-const BREAK_MS = 11 * MINUTE;
 const DIM_KEY = 'gece-ekrani-los';
 
 const TRENDS = (): Record<Trend, [angle: number, double: boolean, text: string]> => ({
@@ -80,6 +79,7 @@ export function NightScreen({ onLeft }: { onLeft: () => void }) {
   const stale = !!last && now !== undefined && now - Date.parse(last.at) > STALE_MS;
   const trend = got?.view.trend && !stale ? TRENDS()[got.view.trend] : undefined;
   const [value, unit] = last ? valueText(last.mgDl) : ['', ''];
+  const limits = limitsOf(got?.view.target);
   // Aynı yerde duran parlak rakam televizyonda iz bırakabilir; içerik birkaç dakikada bir biraz kayar.
   const step = now === undefined ? 0 : Math.floor(now / (5 * MINUTE)) % 4;
 
@@ -94,12 +94,12 @@ export function NightScreen({ onLeft }: { onLeft: () => void }) {
             <div className={stale ? 'night-value stale' : 'night-value'}>
               <strong>{value}</strong>
               {trend && <Arrow angle={trend[0]} double={trend[1]} />}
-              <span>{[unit, trend?.[2]].filter(Boolean).join(', ')}</span>
+              <span>{[unit, trend?.[2], !stale && unit === 'mg/dL' && levelText(levelOf(last.mgDl, limits))].filter(Boolean).join(', ')}</span>
             </div>
             <p className="night-time">{stale ? <><b>{tr('Güncel değil')}</b> · {formatTime(last.at)} · {formatAge(age)}</> : <>{formatAge(Math.max(0, age))} · {tr('Ölçüm {0}', formatTime(last.at))}</>}</p>
             {stale && <p className="night-warning" role="alert">{tr('Yeni ölçüm gelmiyor. Şu anki değer için sensörün kendi uygulamasına bakın.')}</p>}
             {offline && <p className="night-warning" role="alert">{tr('Sunucuya ulaşılamadı. Yeniden deneniyor.')}</p>}
-            <Chart readings={got.view.readings} now={now} />
+            <Chart readings={got.view.readings} now={now} limits={limits} />
           </>
         )}
       </div>
@@ -127,35 +127,40 @@ const Arrow = ({ angle, double }: { angle: number; double: boolean }) => (
 );
 
 /** Son 3 saat. Ölçüsüz çizilir ve ekrana göre uzar; çizgi kalınlığı değişmez. */
-function Chart({ readings, now }: { readings: ScreenView['readings']; now: number }) {
+function Chart({ readings, now, limits }: { readings: ScreenView['readings']; now: number; limits: Limits }) {
   const width = 1000, height = 300;
   const values = readings.map((r) => r.mgDl);
-  const [low, high] = [Math.min(50, ...values), Math.max(250, ...values)];
   const x = (t: number) => ((t - (now - HISTORY_MS)) / HISTORY_MS) * width;
-  const y = (v: number) => (1 - (v - low) / (high - low)) * height;
-  let path = '', dots = '', before = 0;
+  const y = (v: number) => depth(v) * height;
+  const dots: Record<string, string> = {};
+  let path = '', before = 0;
   for (const r of readings) {
     const t = Date.parse(r.at);
     if (t < now - HISTORY_MS) continue;
     path += `${t - before <= BREAK_MS ? 'L' : 'M'}${x(t).toFixed(1)} ${y(r.mgDl).toFixed(1)}`;
-    dots += `M${x(t).toFixed(1)} ${y(r.mgDl).toFixed(1)}h0`;
+    const level = levelOf(r.mgDl, limits);
+    dots[level] = `${dots[level] ?? ''}M${x(t).toFixed(1)} ${y(r.mgDl).toFixed(1)}h0`;
     before = t;
   }
+  const parts = outside(readings.map((r) => ({ t: Date.parse(r.at), value: r.mgDl })).filter((p) => p.t >= now - HISTORY_MS), limits, x, y);
   // Tam saatler: Türkiye saatiyle UTC'nin dakikaları aynıdır.
   const hours = [0, 1, 2].map((i) => (Math.floor(now / (60 * MINUTE)) - i) * 60 * MINUTE).filter((t) => t > now - HISTORY_MS);
   return (
     <figure className="night-chart">
       <div className="night-plot" role="img" aria-label={tr('Son 3 saat: en düşük {0}, en yüksek {1} mg/dL.', Math.min(...values), Math.max(...values))}>
         <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
-          <rect x="0" y={y(180)} width={width} height={y(70) - y(180)} className="band" />
+          <rect x="0" y={y(limits.high)} width={width} height={y(limits.low) - y(limits.high)} className="band" />
           {hours.map((t) => <path key={t} d={`M${x(t)} 0V${height}`} className="grid" />)}
+          <path d={`M0 ${y(URGENT)}H${width}`} className="urgent-line" />
+          {parts.map((p) => <path key={p.area} d={p.area} className={`beyond ${p.level}`} />)}
           <path d={path} className="line" />
-          <path d={dots} className="night-dots" />
+          {parts.map((p) => <path key={p.line} d={p.line} className={`beyond-line ${p.level}`} />)}
+          {Object.entries(dots).map(([level, d]) => <path key={level} d={d} className={`night-dots ${level}`} />)}
         </svg>
-        {[70, 180].map((v) => <span key={v} aria-hidden="true" className="night-level" style={{ top: `${(y(v) / height) * 100}%` }}>{v}</span>)}
+        {TICKS.map((v) => <span key={v} aria-hidden="true" className="night-level" style={{ top: `${(y(v) / height) * 100}%` }}>{v}</span>)}
         {hours.map((t) => <span key={t} aria-hidden="true" className="night-hour" style={{ left: `${(x(t) / width) * 100}%` }}>{formatTime(new Date(t).toISOString())}</span>)}
       </div>
-      <figcaption>{tr('70–180 mg/dL genel aralıktır, kişisel hedef değildir.')}</figcaption>
+      <figcaption>{limitsNote(limits)}</figcaption>
     </figure>
   );
 }

@@ -23,6 +23,8 @@ private struct GlanceProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<GlanceEntry>) -> Void) {
         AppLanguage.restore()
+        AppDesign.restore()
+        AppLimits.restore()
         // WidgetKit tamamlayıcıyı herhangi bir iş parçacığından bir kez çağırmaya izin verir.
         struct Completion: @unchecked Sendable { let call: (Timeline<GlanceEntry>) -> Void }
         let done = Completion(call: completion)
@@ -59,9 +61,10 @@ private struct GlanceView: View {
                 }
             }
         }
+        .foregroundStyle(onHomeScreen ? AnyShapeStyle(Palette.onSky) : AnyShapeStyle(.primary))
         // iPhone ayarlarında kilitliyken bileşen verisi kapatıldıysa değer gizlenir.
         .privacySensitive()
-        .containerBackground(for: .widget) { onHomeScreen ? Palette.surface : .clear }
+        .containerBackground(for: .widget) { onHomeScreen ? Palette.sky : .clear }
     }
 }
 
@@ -76,7 +79,11 @@ struct GlucoseWidget: Widget {
 
 @main
 struct GlucoseWidgets: WidgetBundle {
-    init() { AppLanguage.restore() }
+    init() {
+        AppLanguage.restore()
+        AppDesign.restore()
+        AppLimits.restore()
+    }
 
     var body: some Widget {
         GlucoseWidget()

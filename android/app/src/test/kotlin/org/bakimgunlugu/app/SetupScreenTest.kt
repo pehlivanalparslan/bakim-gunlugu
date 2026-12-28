@@ -77,6 +77,8 @@ class SetupScreenTest {
         }
         capture("ilk-bakim.png")
         click("Kişisel günlüğe bağlan")
+        shows("yeni aile daveti isteyin")
+        click("Adresi kendim yazacağım")
         click("Adresi ve kodu nereden bulurum?")
         shows("1. Bilgisayarda günlüğü")
         capture("ilk-baglan.png")

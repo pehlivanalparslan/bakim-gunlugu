@@ -56,6 +56,8 @@ dependencies {
     // Yazı tanıma modeli uygulamanın içindedir; fotoğraf telefondan çıkmaz.
     implementation(libs.text.recognition)
     implementation(libs.lifecycle.viewmodel.compose)
+    // Davetin kare kodu telefonda çizilir.
+    implementation(libs.zxing)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.robolectric)

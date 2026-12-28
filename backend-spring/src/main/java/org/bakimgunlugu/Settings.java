@@ -30,7 +30,12 @@ class Settings {
     }
 
     Target target() {
-        return read(TARGET, Target.class).orElse(Target.GENERAL);
+        return ownTarget().orElse(Target.GENERAL);
+    }
+
+    /** Yalnız kişinin belirlediği; genel aralık kişisel hedef gibi gösterilmesin diye ayrıdır. */
+    Optional<Target> ownTarget() {
+        return read(TARGET, Target.class);
     }
 
     void saveTarget(Target target) {

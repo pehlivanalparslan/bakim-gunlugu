@@ -9,6 +9,10 @@ public enum DayState: Sendable {
     case notShared
     /// Kişisel günlüğün oturumu yok; şifre istenir.
     case signedOut
+    /// Giriş yapıldı ama kimin günlüğünün açılacağı seçilmedi.
+    case choosing
+    /// Günlük sahibi açık rıza vermeden hiçbir kayıt alınmaz ve gösterilmez.
+    case consent(ConsentInfo)
     /// Bağlı günlük yok ve örnek sunucu da yok; gerçek telefonda ilk açılış böyledir.
     case notConnected
 }
@@ -32,9 +36,15 @@ public final class DayModel {
     public private(set) var state = DayState.loading
     /// Giren kişi ve izinleri; sunucu her gün yanıtından önce yeniden söyler.
     public private(set) var me: Me?
+    /// Birden çok günlüklü sunucudaki hesap ve günlükleri; henüz okunmadıysa nil.
+    public private(set) var account: Account?
+    /// Bağlantıyla gelen veya elle yazılan davet; kabul edilene veya vazgeçilene kadar durur.
+    public var invitation: InviteLink?
     /// Bağlanma formu açık.
     public var connecting: Bool { connectPlace != nil }
     public private(set) var connectPlace: ConnectPlace?
+    /// Davet için gereken formu gösterecek ekran; rehber ana ekranı örterken rehberdir.
+    public var invitePlace = ConnectPlace.main
     /// Açık kayıt formu. Oturum kapansa da yazılanlar durur.
     public private(set) var draft: EntryDraft?
     /// Açık formun üstündeki karbonhidrat tahmini.
@@ -80,7 +90,10 @@ public final class DayModel {
     public var personal: Bool { login != nil }
 
     /// Bağlanılan günlük ve giren kişi; örnek kipte nil. Birinin ekranı veya formu diğerine taşınmasın diye karşılaştırılır.
-    public var who: String? { login.map { "\($0.address) \($0.name ?? "")" } }
+    public var who: String? { login?.who }
+
+    /// Birden çok günlüklü sunucuda açık olan günlüğün kime ait olduğu; diğerlerinde nil.
+    public var person: String? { login?.many == true && login?.diary != nil ? login?.person : nil }
 
     /// Yalnız görünüm içindir: yapılamayacak işin düğmesi gösterilmez. Yetkiyi sunucu denetler.
     public func may(_ needed: String...) -> Bool {
@@ -110,6 +123,16 @@ public final class DayModel {
     public var addKinds: [AddKind] { AddKind.allCases.filter { may("write", $0.permission) && (!$0.ownerOnly || owner) } }
 
     public var view: DayView? { if case .loaded(let view) = state { view } else { nil } }
+
+    /// Canlı grafiklerin aralığı. Örnek günlüğün hedefi gerçek ölçümlere uygulanmaz; yanıt henüz gelmediyse nil.
+    public var liveLimits: GlucoseLimits? {
+        guard personal else { return .general }
+        return switch state {
+        case .loaded(let view): GlucoseLimits(view.target)
+        case .notShared, .notConnected: .general
+        case .loading, .failed, .signedOut, .choosing, .consent: nil
+        }
+    }
 
     public var signedOut: Bool { if case .signedOut = state { true } else { false } }
 
@@ -143,7 +166,7 @@ public final class DayModel {
             return
         }
         state = .loading
-        fetch()
+        if login?.many == true, login?.diary == nil || account == nil { findDiary() } else { fetch() }
     }
 
     /// Gerçek saatte açık kalan ekran eski değeri yeni gibi göstermesin diye bir dakikadan eski günü yerinde yeniler.
@@ -152,8 +175,13 @@ public final class DayModel {
         guard personal, !fetching, !busy, draft == nil, abs(clock().timeIntervalSince(fetchedAt)) >= 60 else { return }
         switch state {
         case .loaded, .notShared, .failed: fetch()
-        case .loading, .signedOut, .notConnected: break
+        case .loading, .signedOut, .notConnected, .choosing, .consent: break
         }
+    }
+
+    /// Hedef değişince açık gün de yeni aralıkla çizilir.
+    public func targetChanged() {
+        if case .loaded = state { fetch() }
     }
 
     func received() {
@@ -168,20 +196,79 @@ public final class DayModel {
         fetching = true
         task = Task {
             do {
-                let (person, view) = try await ask { diary in
+                let (person, view, missing) = try await ask { diary in
                     let me = try await diary.me()
+                    if let missing = diary.consent, missing.givenAt == nil { return (me, nil as DayView?, missing as ConsentInfo?) }
                     let sees = me.map { !Set($0.permissions).isDisjoint(with: ["glucose", "insulin", "meals"]) } ?? true
-                    return (me, sees ? try await diary.day(day) : nil)
+                    return (me, sees ? try await diary.day(day) : nil, nil)
                 }
                 try Task.checkCancellation()
                 me = person
-                state = view.map(DayState.loaded) ?? .notShared
+                state = missing.map(DayState.consent) ?? view.map(DayState.loaded) ?? .notShared
             } catch let error as DiaryError {
                 guard !Task.isCancelled else { return }
                 if !handleSignedOut(error) { state = .failed(error.message) }
             } catch { return }
             fetching = false
         }
+    }
+
+    // MARK: Günlük seçimi
+
+    /// Hesabın günlüklerini okur; seçilmiş olan artık yoksa seçim ekranına döner.
+    private func findDiary() {
+        task?.cancel()
+        fetching = true
+        task = Task {
+            do {
+                let before = login?.diary
+                try await loadAccount()
+                try Task.checkCancellation()
+                fetching = false
+                // Değiştiyse yeni günlük zaten açılıyor.
+                if login?.diary == before { if before == nil { state = .choosing } else { fetch() } }
+            } catch let error as DiaryError {
+                guard !Task.isCancelled else { return }
+                fetching = false
+                if !handleSignedOut(error) { state = .failed(error.message) }
+            } catch {}
+        }
+    }
+
+    /// Günlüğün adı değiştiyse ekranda da değişir; erişim bittiyse veya günlük silindiyse kapanır.
+    public func loadAccount() async throws {
+        let before = who
+        let found = try await ask { try await $0.account() }
+        guard who == before else { return }
+        account = found
+        let opened = found.diaries.first { $0.id == login?.diary } ?? (found.diaries.count == 1 ? found.diaries[0] : nil)
+        if opened?.id != login?.diary { use(opened) } else if let opened, opened.person != login?.person, var next = login {
+            next.person = opened.person
+            if (try? store.save(next)) != nil { login = next }
+        }
+    }
+
+    /// Başka günlüğü açar. Öncekinin ekranı ve formu ondan önce kapanır; gönderilmekte olan kayıt varken geçilmez.
+    @discardableResult
+    public func open(_ choice: DiaryChoice?) -> Bool {
+        guard !busy, login?.many == true else { return false }
+        use(choice)
+        return true
+    }
+
+    private func use(_ choice: DiaryChoice?) {
+        guard var next = login else { return }
+        (next.diary, next.person) = (choice?.id, choice?.person)
+        clearNotice()
+        forgetPerson()
+        // Saklanamazsa yalnız uygulama yeniden açılınca önceki günlük gelir; adı ekranda yazar.
+        try? store.save(next)
+        login = next
+        diary = diary?.open(next.diary)
+        if choice == nil {
+            stopFetching()
+            state = .choosing
+        } else { load("today") }
     }
 
     private func stopFetching() {
@@ -203,6 +290,12 @@ public final class DayModel {
             if !Task.isCancelled { _ = handleSignedOut(error) }
             throw error
         }
+    }
+
+    /// Birden çok istekten oluşan iş: arada başka günlük açıldıysa kalanı ona gitmez.
+    func request<Value: Sendable>(for who: String?, _ action: @Sendable (any Diary) async throws -> Value) async throws -> Value {
+        guard who == self.who else { throw CancellationError() }
+        return try await request(action)
     }
 
     // MARK: Bağlantı
@@ -232,20 +325,32 @@ public final class DayModel {
     }
 
     public func closeConnect() {
-        if !busy { connectPlace = nil }
+        guard !busy, connecting else { return }
+        connectPlace = nil
+        invitation = nil
+    }
+
+    /// Bağlanma ekranına yapıştırılan davet, dokunulan bağlantı gibi açılır.
+    public func openInvite(_ link: InviteLink) {
+        closeConnect()
+        invitation = link
     }
 
     /// `name` boşsa günlük sahibi girer. `invite` varsa kişi davet koduyla katılır ve `password` yeni şifresi olur.
     public func connect(address: String, code: String, name: String = "", password: String, keep: Bool, invite: String? = nil) async {
         await submit {
-            try await signIn(DiaryLogin(address: address, code: code, password: keep ? password : nil), name, password, invite)
+            let link = invite.flatMap { InviteLink($0) }
+            let login = try DiaryLogin(address: link?.address ?? address, code: link?.server ?? code, password: keep ? password : nil)
+            try await signIn(login, name, password, link?.invite ?? invite)
         }
     }
 
     public func signIn(name: String = "", password: String, keep: Bool, invite: String? = nil) async {
         guard var login else { return }
         login.password = keep ? password : nil
-        await submit { [login] in try await signIn(login, name, password, invite) }
+        // Bağlantının tamamı yapıştırıldıysa yalnız kodu kullanılır; sunucu değişmez.
+        let code = invite.map { InviteLink($0)?.invite ?? $0 }
+        await submit { [login] in try await signIn(login, name, password, code) }
     }
 
     /// Giriş önce sunucuda denenir; yalnız kabul edilirse saklanır.
@@ -253,21 +358,72 @@ public final class DayModel {
         var newLogin = given
         let candidate = makeDiary(given)
         if let invite {
+            if try await candidate.server().many {
+                // Bu sunucuda önce kişisel hesap açılır; ayrı ekranı vardır.
+                invitation = InviteLink(address: given.address, server: given.code, invite: invite)
+                connectPlace = nil
+                return
+            }
             newLogin.name = try await candidate.join(invite: invite, password: password)
         } else {
             let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
             newLogin.name = name.isEmpty ? nil : name
             try await candidate.signIn(name: newLogin.name, password: password)
         }
+        try await enter(candidate, newLogin)
+    }
+
+    /// Sunucunun kabul ettiği bağlantıya geçer. Birden çok günlük varsa `wanted`, o yoksa önceki seçim veya tek günlük açılır.
+    private func enter(_ candidate: any Diary, _ given: DiaryLogin, wanted: String? = nil) async throws {
+        var newLogin = given
+        let account = try await candidate.server().many ? try await candidate.account() : nil
+        (newLogin.many, newLogin.diary, newLogin.person) = (nil, nil, nil)
+        if let account {
+            let before = login.flatMap { $0.address == given.address && $0.name == account.login ? $0.diary : nil }
+            let choice = account.diaries.first { $0.id == wanted ?? before } ?? (account.diaries.count == 1 ? account.diaries[0] : nil)
+            (newLogin.name, newLogin.many, newLogin.diary, newLogin.person) = (account.login, true, choice?.id, choice?.person)
+        }
         do { try store.save(newLogin) } catch {
             throw DiaryError(tr("Bağlantı bu telefona kaydedilemedi. Yeniden deneyin."))
         }
         // Başka kişi girdiyse öncekinin yarım formu ve izinleri kalmaz.
-        if newLogin.address != login?.address || newLogin.name != login?.name { forgetPerson() }
+        if newLogin.who != login?.who { forgetPerson() }
         login = newLogin
-        diary = candidate
+        self.account = account
+        diary = account == nil ? candidate : candidate.open(newLogin.diary)
         connectPlace = nil
+        // Tek günlüklü sunucuda davet girişle birlikte kullanıldı; ötekinde katılma ayrıca onaylanır.
+        if account == nil { invitation = nil }
         retry()
+    }
+
+    /// Davetle yeni hesap açar ve günlüğe katılır. Kurtarma kodunu verir; kod yalnız bir kez gösterilir.
+    func signUp(_ link: InviteLink, _ info: InviteInfo, _ person: NewPerson, keep: Bool) async throws -> String {
+        var login = try DiaryLogin(address: link.address, code: link.server, password: keep ? person.password : nil)
+        login.name = person.login
+        let candidate = makeDiary(login)
+        _ = try await candidate.server()
+        let code = try await candidate.signUp(person)
+        // Katılma başarısız olursa davet durur ve girişten sonra yeniden sorulur.
+        let joined = info.newFamily ? nil : try? await candidate.joinDiary(link.invite)
+        if info.newFamily || joined != nil { invitation = nil }
+        do { try await enter(candidate, login, wanted: joined?.id) } catch {
+            // Hesap açıldı ve kod kaybolmamalı; kişi giriş ekranından girer.
+            connectPlace = invitePlace
+            message = tr("Hesabınız açıldı ama günlük açılamadı. Kullanıcı adınız ve şifrenizle giriş yapın.")
+        }
+        return code
+    }
+
+    /// Hesabı olan kişi davetin sunucusuna girer; katılmayı girişten sonra onaylar.
+    func signIn(for link: InviteLink, name: String, password: String, keep: Bool) async throws {
+        try await signIn(DiaryLogin(address: link.address, code: link.server, password: keep ? password : nil), name, password, nil)
+    }
+
+    func look(_ link: InviteLink) async throws -> (ServerInfo, InviteInfo?) {
+        let candidate = makeDiary(try DiaryLogin(address: link.address, code: link.server, password: nil))
+        let server = try await candidate.server()
+        return (server, server.many ? try await candidate.lookAtInvite(link.invite) : nil)
     }
 
     private func forgetPerson() {
@@ -275,11 +431,12 @@ public final class DayModel {
         draft = nil
         meal = nil
         frequent = []
+        advising = false
     }
 
     /// Günlük sahibi adını değiştirdi; telefon eski adla giriş denemesin.
     func ownerRenamed() {
-        guard var next = login, next.name != nil else { return }
+        guard var next = login, next.many != true, next.name != nil else { return }
         next.name = nil
         // Saklanamazsa eski ad kalır; sahip sonraki girişte adını yeniden yazar.
         guard (try? store.save(next)) != nil else { return }
@@ -306,6 +463,7 @@ public final class DayModel {
         stopFetching()
         endSession()
         login = nil
+        account = nil
         diary = sample
         forgetPerson()
         message = nil

@@ -44,7 +44,10 @@ final class SetupUITests: XCTestCase {
         waitFor("Bakım Günlüğü'ne hoş geldiniz")
         screenshot("rehber-1-karsilama")
         tap("Kuruluma başla")
-        waitFor("Adım 1 / 4")
+        waitFor("Adım 1 / 5")
+        screenshot("rehber-2-tasarim")
+        tap("Devam")
+        waitFor("Adım 2 / 5")
         screenshot("rehber-2-sensor")
         tap("Bu adımı geç")
         waitFor("Dozlarınızın kayda nasıl geçeceğini seçin")
@@ -62,7 +65,7 @@ final class SetupUITests: XCTestCase {
         waitFor("Elle giriş. Dozlarınızı günlükte")
         screenshot("rehber-3-kalem")
         tap("Geri")
-        waitFor("Adım 1 / 4")
+        waitFor("Adım 2 / 5")
         tap("Bu adımı geç")
         tap("Devam")
         waitFor("Kilit ekranı ve bildirimler")
@@ -72,6 +75,10 @@ final class SetupUITests: XCTestCase {
         screenshot("rehber-5-gunluk")
         // Form rehberin üstünde açılır ve kapanınca rehbere dönülür.
         tap("Kişisel günlüğe bağlan")
+        XCTAssertTrue(app.textFields["Davet bağlantısı"].waitForExistence(timeout: 15), "Bağlanma ekranı açılmadı")
+        waitFor("yeni aile daveti isteyin")
+        screenshot("gunluk-elinizde-ne-var")
+        tap("Adresi kendim yazacağım")
         XCTAssertTrue(app.textFields["Adres"].waitForExistence(timeout: 15), "Bağlanma formu açılmadı")
         app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Adresi ve kodu nereden bulurum?")).firstMatch.tap()
         waitFor("adresi ve güvenlik kodunu ekrana yazar")
@@ -106,12 +113,13 @@ final class SetupUITests: XCTestCase {
         tap("Nasıl bağlanır?")
         waitFor("Uygulama pompaya komut göndermez")
         tap("Kişisel günlüğe bağlan")
-        XCTAssertTrue(app.textFields["Adres"].waitForExistence(timeout: 15), "Cihazlarım'dan bağlanma formu açılmadı")
+        XCTAssertTrue(app.textFields["Davet bağlantısı"].waitForExistence(timeout: 15), "Cihazlarım'dan bağlanma formu açılmadı")
     }
 
     /// Sensör rehberin içinden bağlanır; canlı değer hemen görünür ve günlüğün eksik olduğu yazar.
     func testRehberdenSensorBaglanir() {
         tap("Kuruluma başla")
+        tap("Devam")
         tap("Sensörü bağla")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Dexcom")).firstMatch.tap()
         let user = app.textFields["E-posta veya kullanıcı adı"]

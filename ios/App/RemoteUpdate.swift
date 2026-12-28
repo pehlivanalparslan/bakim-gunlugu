@@ -13,6 +13,8 @@ final class RemoteUpdate {
         let channel: String
         /// Sunucu kilit ekranındaki metni bu dilde yazar. Eski kayıtta yoktur.
         var language: String?
+        /// Birden çok günlüklü sunucuda güncellemenin açıldığı günlük; kapatma da oraya gider.
+        var diary: String?
     }
 
     static let shared = RemoteUpdate()
@@ -47,7 +49,15 @@ final class RemoteUpdate {
     /// Sunucuyu telefondaki ayarla eşitler. Ulaşılamazsa bir sonraki açılışta yeniden denenir.
     func sync(_ live: LiveModel, _ day: DayModel) async {
         guard !busy else { return }
-        let sent = Self.item.load()
+        var sent = Self.item.load()
+        // Silinen veya erişimi biten günlükte sunucu da güncellemeyi bırakmıştır.
+        if let diary = sent?.diary, let account = day.account, !account.diaries.contains(where: { $0.id == diary }) {
+            try? Self.item.delete()
+            sent = nil
+        }
+        let diary = day.login?.many == true ? sent?.diary ?? live.export.diaryId ?? day.login?.diary : nil
+        // Hangi günlük olduğu seçilmeden sensörün girişi gönderilmez.
+        if day.login?.many == true, diary == nil { return }
         // Anahtar henüz gelmediyse öncekiyle sürer.
         let wanted = isOn ? live.login.flatMap { LivePushRequest($0, person: live.person, startToken: startToken ?? sent?.request.startToken) } : nil
         guard wanted != sent?.request || wanted != nil && Language.code != sent?.language ?? "tr" else {
@@ -57,8 +67,8 @@ final class RemoteUpdate {
         busy = true
         defer { busy = false }
         do {
-            let channel = try await day.livePush(wanted)
-            if let wanted, let channel { try Self.item.save(Sent(request: wanted, channel: channel, language: Language.code)) } else { try Self.item.delete() }
+            let channel = try await day.livePush(wanted, diary: diary)
+            if let wanted, let channel { try Self.item.save(Sent(request: wanted, channel: channel, language: Language.code, diary: diary)) } else { try Self.item.delete() }
             problem = nil
             if channel != sent?.channel { await live.present(restart: true) }
         } catch let error as DiaryError {

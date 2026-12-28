@@ -125,7 +125,7 @@ struct DeviceHelp: View {
                 }
                 .padding(.horizontal, 16)
                 .tall(52)
-                .outlined(14)
+                .outlined(Corner.control)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -302,6 +302,8 @@ struct DevicesScreen: View {
             }
         }
         .background { Color.clear.connectsDiary(day, in: .setup) }
+        // Davet sayfası bu pencerenin altında kalmasın.
+        .onChange(of: day.invitation) { if day.invitation != nil, !day.connecting { dismiss() } }
     }
 
     private func named(_ kind: String, _ name: String?) -> String { name.map { "\(kind): \($0)" } ?? kind }

@@ -3,6 +3,7 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, test } from 'vitest';
 import type { CareEvent } from '../src/api';
 import { GlucoseChart, laneMarks } from '../src/GlucoseChart';
+import { levelOf, levelPieces, limitsOf } from '../src/limits';
 
 afterEach(cleanup);
 
@@ -47,4 +48,37 @@ test('şeritte bilinmeyen ve toplama katılmayan miktar boş işaretlenir, öner
   const x = (iso: string) => Number(iso.slice(14, 16)) * 2;
   expect(laneMarks(events, 'meal', x)).toMatchObject([{ x: 0, label: '45 g', solid: true }, { x: 11, label: undefined, solid: false }]);
   expect(laneMarks(events, 'insulin', x)).toMatchObject([{ label: '2', solid: true }, { label: '3?', solid: false }]);
+});
+
+const own = { lowMgDl: 80, highMgDl: 160, goalPercent: 70 };
+
+test('aralığın üstü, altı ve 70 altı ayrı düzeydir; sınırlar aralığa dahildir', () => {
+  const levels = (values: number[], target?: typeof own) => values.map((v) => levelOf(v, limitsOf(target)));
+  expect(levels([161, 160, 80, 79, 70, 69], own)).toEqual(['high', 'in-range', 'in-range', 'low', 'low', 'urgent']);
+  expect(levels([181, 180, 70, 69])).toEqual(['high', 'in-range', 'in-range', 'urgent']);
+  // Alt sınırı 70'in altında olan kişide de 70 altı vurgulanır.
+  expect(levels([69, 65, 59], { ...own, lowMgDl: 60 })).toEqual(['urgent', 'urgent', 'urgent']);
+});
+
+test('eğri sınırı kestiği yerden bölünür, boşluk birleştirilmez', () => {
+  const at = (minute: number, value: number) => ({ t: minute * 60_000, value });
+  const pieces = levelPieces([at(0, 150), at(5, 170), at(10, 170), at(30, 60), at(35, 100)], limitsOf(own));
+  expect(pieces.map((p) => p.level)).toEqual(['in-range', 'high', 'urgent', 'low', 'in-range']);
+  expect(pieces[0].points.at(-1)).toEqual(at(2.5, 160));
+  expect(pieces[1].points[0]).toBe(pieces[0].points.at(-1));
+});
+
+test('eksen her zaman 0–400, aralık dışı renk ve sözle ayrılır', () => {
+  const readings = [reading('08:00', 150), reading('08:05', 190), reading('08:10', 75), reading('08:15', 55)];
+  const { container, rerender } = render(<GlucoseChart day="2026-12-23" readings={readings} target={own} />);
+  const axis = () => [...container.querySelectorAll('.chart > svg text')].map((t) => t.textContent);
+  expect(axis()).toEqual(['0', '100', '200', '300', '400']);
+  expect([...container.querySelectorAll('.scroll circle.dot')].map((d) => d.getAttribute('class'))).toEqual(['dot in-range', 'dot high', 'dot low', 'dot urgent']);
+  expect(container.querySelectorAll('path.beyond.high, path.beyond.low, path.beyond.urgent').length).toBeGreaterThanOrEqual(3);
+  for (const text of ['80–160 mg/dL, belirlediğiniz hedef aralıktır.', 'Aralığın üstü', 'Aralığın altı', '70 mg/dL altı']) expect(container.textContent).toContain(text);
+
+  rerender(<GlucoseChart day="2026-12-23" readings={[reading('08:00', 420)]} />);
+  expect(axis()).toEqual(['0', '100', '200', '300', '400']);
+  expect(container.textContent).toContain('70–180 mg/dL genel aralıktır, kişisel hedef değildir.');
+  expect(container.textContent).not.toContain('Aralığın altı');
 });

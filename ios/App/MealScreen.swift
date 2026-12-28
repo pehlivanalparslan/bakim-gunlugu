@@ -149,7 +149,7 @@ struct MealScreen: View {
             Color.clear
                 .frame(height: 220)
                 .overlay { Image(uiImage: image).resizable().scaledToFill() }
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
                 .overlay { if model.busy { ProgressView().controlSize(.large) } }
                 .accessibilityElement()
                 .accessibilityLabel(tr("Seçilen öğün fotoğrafı"))

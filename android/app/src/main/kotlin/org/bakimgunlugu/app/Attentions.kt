@@ -53,6 +53,7 @@ import org.bakimgunlugu.core.tr
 
 internal const val ATTENTION_ID = 11
 private const val CHANNEL = "attention"
+private const val WHO = "who"
 
 /**
  * "Ben ilgileniyorum" ve "Bakabilir misiniz?" haberlerinin uygulama kapalıyken alınıp verilmesi. Haber, LiveService her
@@ -76,6 +77,12 @@ object Attentions {
 
     fun isOn(context: Context) = saved(context).getBoolean("on", false) && login(context) != null
 
+    /** Düşük şeker sensörden gelir; birden çok günlük varsa haber yalnız o sensörün günlüğü açıkken verilebilir. */
+    internal fun canAnswer(context: Context): Boolean {
+        val login = login(context) ?: return false
+        return isOn(context) && (!login.many || login.who == LiveUpdates.openStore(context).load()?.diary)
+    }
+
     fun setOn(context: Context, on: Boolean) {
         saved(context).edit { putBoolean("on", on) }
         if (!on) NotificationManagerCompat.from(context).cancel(ATTENTION_ID)
@@ -95,21 +102,23 @@ object Attentions {
     /** Başkasının yeni haberi varsa bildirir. Günlüğe ulaşılamazsa sessiz kalır; bir sonraki uyanmada yeniden bakılır. */
     internal suspend fun check(context: Context, now: Instant = Instant.now()) {
         if (!isOn(context)) return
-        val login = login(context) ?: return
+        val login = login(context)?.takeIf { !it.many || it.diary != null } ?: return
         val view = try { ask(login) { it.attention() } } catch (_: DiaryException) { return }
         if (view.signal == null) NotificationManagerCompat.from(context).cancel(ATTENTION_ID)
         val signal = view.news(saved(context).getString("seen", null), now) ?: return
         seen(context, signal.id)
-        show(context, signal.title, signal.detail, answer = signal.kind == AttentionKind.HELP)
+        show(context, if (login.many) "${login.person}: ${signal.title}" else signal.title, signal.detail, answer = signal.kind == AttentionKind.HELP)
     }
 
     /** Uygulamada görülen haber ayrıca bildirilmez. */
     internal fun seen(context: Context, id: String) = saved(context).edit { putString("seen", id) }
 
-    internal suspend fun tell(context: Context, kind: AttentionKind) {
+    /** [whom]: bildirimin ait olduğu günlük; arada başka günlük açıldıysa haber ona gitmez. */
+    internal suspend fun tell(context: Context, kind: AttentionKind, whom: String? = null) {
         val login = login(context)
         val problem = try {
-            if (login == null) tr("Günlüğe giriş yapılmamış. Önce giriş yapın.") else { ask(login) { it.tell(kind) }; null }
+            if (login != null && whom != null && login.who != whom) tr("Bu bildirim başka bir günlüğe ait.")
+            else if (login == null) tr("Günlüğe giriş yapılmamış. Önce giriş yapın.") else { ask(login) { it.tell(kind) }; null }
         } catch (e: DiaryException) { e.message }
         if (problem != null) show(context, tr("Haber verilemedi"), tr("{0} Diğer kişileri telefonla arayın.", problem))
         else show(context, tr("Haber verildi"), tr("Diğer kişilerin telefonu bir sonraki okumada bildirir; birkaç dakika sürebilir."), quiet = true)
@@ -127,8 +136,9 @@ object Attentions {
             .apply { if (answer) addAction(0, AttentionKind.HANDLING.label, tellIntent(context, AttentionKind.HANDLING)) }.build())
     }
 
+    /** Günlük, işlemin adında da yazar; yoksa Android eski bildirimin düğmesini yeni günlüğe çevirir. */
     internal fun tellIntent(context: Context, kind: AttentionKind): PendingIntent = PendingIntent.getBroadcast(
-        context, kind.ordinal, Intent(context, AttentionReceiver::class.java).putExtra(KIND, kind.name), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        context, kind.ordinal, login(context)?.who.let { Intent(context, AttentionReceiver::class.java).setAction(it).putExtra(KIND, kind.name).putExtra(WHO, it) }, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 }
 
@@ -137,7 +147,7 @@ class AttentionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val kind = AttentionKind.entries.firstOrNull { it.name == intent.getStringExtra(KIND) } ?: return
         val pending = goAsync()
-        CoroutineScope(Dispatchers.Main.immediate).launch { try { Attentions.tell(context, kind) } finally { pending?.finish() } }
+        CoroutineScope(Dispatchers.Main.immediate).launch { try { Attentions.tell(context, kind, intent.getStringExtra(WHO)) } finally { pending?.finish() } }
     }
 }
 

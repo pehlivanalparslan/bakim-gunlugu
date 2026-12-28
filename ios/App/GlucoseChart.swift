@@ -36,8 +36,10 @@ struct GlucoseChart: View {
     /// nil: şerit yok.
     let lanes: [LaneMark]?
     let marksLatest: Bool
+    let limits: GlucoseLimits
     let zone: TimeZone
     private let gaps: [Date]
+    private let pieces: [LevelPiece]
     private let domain: ClosedRange<Date>
     private let hourMarks: [Date]
     /// Saatler, parmak ucu değerleri ve şeritteki miktarlar, işaret kimliğiyle.
@@ -47,12 +49,13 @@ struct GlucoseChart: View {
     /// Görünen aralığa bütünüyle sığan yazılar.
     @State private var shown: Set<String>
 
-    init(title: String, idle: String, points: [Point], lanes: [LaneMark]? = nil, marksLatest: Bool,
+    init(title: String, idle: String, points: [Point], lanes: [LaneMark]? = nil, marksLatest: Bool, limits: GlucoseLimits,
          start: Date, end: Date, zone: TimeZone) {
         self.title = title
         self.idle = idle
         self.lanes = lanes
         self.marksLatest = marksLatest
+        self.limits = limits
         self.zone = zone
         var joined = points.filter(\.sensor)
         for (index, segment) in chartSegments(joined.map(\.time)).enumerated() { joined[index].segment = segment }
@@ -61,6 +64,7 @@ struct GlucoseChart: View {
             let length = b.time.timeIntervalSince(a.time)
             return length > 45 * 60 ? a.time.addingTimeInterval(length / 2) : nil
         }
+        pieces = levelPieces(joined.map { CurvePoint(x: $0.time.timeIntervalSinceReferenceDate, value: Double($0.value), segment: $0.segment) }, limits)
         // İlk ve son nokta kesilmesin diye iki yanda pay bırakılır.
         let span = start.addingTimeInterval(-900)...max(end, start.addingTimeInterval(visibleSeconds)).addingTimeInterval(900)
         domain = span
@@ -108,7 +112,7 @@ struct GlucoseChart: View {
                 chart
                 legend
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(tr("70–180 mg/dL genel aralıktır, kişisel hedef değildir."))
+                    Text(limits.note)
                     Text(tr("Değer için dokunun, önceki saatler için kaydırın."))
                 }
                 .type(TypeStyle(size: 13)).foregroundStyle(Palette.textMuted)
@@ -119,26 +123,29 @@ struct GlucoseChart: View {
     private var heading: some View { Text(title).sectionTitle() }
 
     private var readout: some View {
-        Text(selected.map { "\(formatClock($0.time, timeZone: zone)) · \($0.text)\($0.sensor ? "" : tr(" · Parmak ucu"))" } ?? idle)
+        Text(selected.map { point in
+            [formatClock(point.time, timeZone: zone), point.text, point.sensor ? nil : tr("Parmak ucu"), limits.level(point.value).text].compactMap { $0 }.joined(separator: " · ")
+        } ?? idle)
             .type(.secondary).foregroundStyle(Palette.textMuted)
     }
 
     private var chart: some View {
-        let scale = Scale(points.map(\.value), lanes: lanes != nil)
+        let scale = Scale(lanes: lanes != nil)
         return Chart {
             band(scale)
+            ForEach(Array(pieces.enumerated()), id: \.offset) { pieceMarks($1, id: $0) }
+            urgentLine
             ForEach(points.filter(\.sensor)) { sensorMarks($0) }
             ForEach(gaps, id: \.self) { gapMark($0, scale) }
             if marksLatest, let last = points.last(where: \.sensor) {
-                PointMark(x: .value(tr("Saat"), last.time), y: .value("mg/dL", Double(last.value)))
-                    .symbolSize(113).foregroundStyle(Palette.glucose).accessibilityHidden(true)
+                latestMarks(last)
             }
             ForEach(points.filter { !$0.sensor }) { stickMark($0) }
             ForEach(lanes ?? []) { laneMark($0, scale) }
             if let selected {
                 RuleMark(x: .value(tr("Seçili"), selected.time))
                     .lineStyle(StrokeStyle(lineWidth: 1.5)).foregroundStyle(Palette.text).accessibilityHidden(true)
-                PointMark(x: .value(tr("Saat"), selected.time), y: .value("mg/dL", Double(selected.value)))
+                PointMark(x: .value(tr("Saat"), selected.time), y: .value("mg/dL", min(Double(selected.value), Double(chartScale.upperBound))))
                     .symbolSize(95).foregroundStyle(Palette.text).accessibilityHidden(true)
             }
         }
@@ -151,7 +158,7 @@ struct GlucoseChart: View {
         .chartScrollPosition(x: $position)
         .chartXSelection(value: $selectedTime)
         .background { LabelTracker(labels: labels, position: $position, shown: $shown) }
-        .frame(height: lanes == nil ? 214 : 296)
+        .frame(height: lanes == nil ? 264 : 346)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .onChange(of: domain.upperBound) { old, new in
             // En yeni ölçüme bakılıyorsa grafik yeni veriyle birlikte ilerler; geçmişe bakan kişi yerinde kalır.
@@ -168,10 +175,9 @@ struct GlucoseChart: View {
         let bottom: Double
         let lanes: Bool
 
-        init(_ values: [Int], lanes: Bool) {
-            let range = chartValueRange(values)
-            (low, high) = (Double(range.lowerBound), Double(range.upperBound))
-            let point = (high - low) / 188
+        init(lanes: Bool) {
+            (low, high) = (Double(chartScale.lowerBound), Double(chartScale.upperBound))
+            let point = (high - low) / 238
             meals = low - 30 * point
             doses = low - 64 * point
             bottom = lanes ? low - 82 * point : low
@@ -181,37 +187,88 @@ struct GlucoseChart: View {
 
     private func band(_ scale: Scale) -> some ChartContent {
         RectangleMark(xStart: .value(tr("Başlangıç"), domain.lowerBound), xEnd: .value(tr("Bitiş"), domain.upperBound),
-                      yStart: .value(tr("Alt"), Double(generalRange.lowerBound)), yEnd: .value(tr("Üst"), Double(generalRange.upperBound)))
+                      yStart: .value(tr("Alt"), Double(limits.low)), yEnd: .value(tr("Üst"), Double(limits.high)))
             .foregroundStyle(Palette.glucoseBand)
             .accessibilityHidden(true)
     }
 
+    /// Eğri ve aralığın dışında kalan alan. Üst sınırın üstü sarı, alt sınırın altı kırmızıdır.
+    @ChartContentBuilder
+    private func pieceMarks(_ piece: LevelPiece, id: Int) -> some ChartContent {
+        let points = piece.points.map { (time: Date(timeIntervalSinceReferenceDate: $0.x), value: min(max($0.value, Double(chartScale.lowerBound)), Double(chartScale.upperBound))) }
+        if piece.level != .inRange {
+            let edge = Double(piece.level == .high ? limits.high : max(limits.low, GlucoseLimits.urgent))
+            ForEach(Array(points.enumerated()), id: \.offset) { _, point in
+                AreaMark(x: .value(tr("Saat"), point.time), yStart: .value(tr("Alt"), edge), yEnd: .value(tr("Üst"), point.value), series: .value(tr("Parça"), id))
+            }
+            .foregroundStyle(Self.fill(piece.level).opacity(piece.level == .low ? 0.35 : 0.7))
+            .accessibilityHidden(true)
+        }
+        ForEach(Array(points.enumerated()), id: \.offset) { _, point in
+            LineMark(x: .value(tr("Saat"), point.time), y: .value("mg/dL", point.value), series: .value(tr("Parça"), id))
+        }
+        .lineStyle(StrokeStyle(lineWidth: piece.level == .urgent ? 3 : 1.5, lineJoin: .round))
+        .foregroundStyle(Self.edge(piece.level))
+        .accessibilityHidden(true)
+    }
+
+    /// 70 mg/dL sınırı, kişinin aralığından bağımsız olarak her zaman görünür.
+    private var urgentLine: some ChartContent {
+        RuleMark(y: .value("mg/dL", Double(GlucoseLimits.urgent)))
+            .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4])).foregroundStyle(Palette.chartUrgent).accessibilityHidden(true)
+    }
+
+    fileprivate static func fill(_ level: GlucoseLevel) -> Color {
+        switch level {
+        case .urgent: Palette.chartUrgent
+        case .low: Palette.chartLow
+        case .high: Palette.chartHigh
+        case .inRange: Palette.glucose
+        }
+    }
+
+    /// Sarı, açık zeminde tek başına seçilmez; koyu kenarla çizilir.
+    fileprivate static func edge(_ level: GlucoseLevel) -> Color { level == .high ? Palette.chartHighEdge : fill(level) }
+
+    /// 70 altındaki ölçüm yalnız koyu değil, büyüktür de.
     @ChartContentBuilder
     private func sensorMarks(_ point: Point) -> some ChartContent {
-        LineMark(x: .value(tr("Saat"), point.time), y: .value("mg/dL", Double(point.value)), series: .value(tr("Parça"), point.segment))
-            .lineStyle(StrokeStyle(lineWidth: 1.5, lineJoin: .round))
-            .foregroundStyle(Palette.glucose)
-            .accessibilityHidden(true)
-        PointMark(x: .value(tr("Saat"), point.time), y: .value("mg/dL", Double(point.value)))
-            .symbolSize(17)
-            .foregroundStyle(Palette.glucose)
+        let level = limits.level(point.value), y = min(Double(point.value), Double(chartScale.upperBound))
+        PointMark(x: .value(tr("Saat"), point.time), y: .value("mg/dL", y))
+            .symbolSize(level == .urgent ? 46 : level == .high ? 28 : 17)
+            .foregroundStyle(Self.edge(level))
             .accessibilityLabel(tr("Sensör {0}", formatClock(point.time, timeZone: zone)))
-            .accessibilityValue(point.text)
+            .accessibilityValue([point.text, level.text].compactMap { $0 }.joined(separator: ", "))
+        if level == .high {
+            PointMark(x: .value(tr("Saat"), point.time), y: .value("mg/dL", y))
+                .symbolSize(11).foregroundStyle(Palette.chartHigh).accessibilityHidden(true)
+        }
+    }
+
+    @ChartContentBuilder
+    private func latestMarks(_ point: Point) -> some ChartContent {
+        let level = limits.level(point.value), y = min(Double(point.value), Double(chartScale.upperBound))
+        PointMark(x: .value(tr("Saat"), point.time), y: .value("mg/dL", y))
+            .symbolSize(level == .urgent ? 170 : 113).foregroundStyle(Self.edge(level)).accessibilityHidden(true)
+        if level == .high {
+            PointMark(x: .value(tr("Saat"), point.time), y: .value("mg/dL", y))
+                .symbolSize(60).foregroundStyle(Palette.chartHigh).accessibilityHidden(true)
+        }
     }
 
     private func gapMark(_ time: Date, _ scale: Scale) -> some ChartContent {
-        PointMark(x: .value(tr("Saat"), time), y: .value("mg/dL", 125.0))
+        PointMark(x: .value(tr("Saat"), time), y: .value("mg/dL", 250.0))
             .symbolSize(0)
             .annotation(position: .overlay) { Text(tr("Veri yok")).type(.chartLabel).foregroundStyle(Palette.textMuted) }
             .accessibilityLabel(tr("Veri yok"))
     }
 
     private func stickMark(_ point: Point) -> some ChartContent {
-        PointMark(x: .value(tr("Saat"), point.time), y: .value("mg/dL", Double(point.value)))
+        PointMark(x: .value(tr("Saat"), point.time), y: .value("mg/dL", min(Double(point.value), Double(chartScale.upperBound))))
             .symbol { Diamond() }
             .annotation(position: side(point.id), spacing: 3) { amount(point.id) }
             .accessibilityLabel(tr("Parmak ucu {0}", formatClock(point.time, timeZone: zone)))
-            .accessibilityValue(point.text)
+            .accessibilityValue([point.text, limits.level(point.value).text].compactMap { $0 }.joined(separator: ", "))
     }
 
     private func laneMark(_ mark: LaneMark, _ scale: Scale) -> some ChartContent {
@@ -241,8 +298,8 @@ struct GlucoseChart: View {
     }
 
     private func values(_ scale: Scale) -> some AxisContent {
-        let labels = [scale.high, Double(generalRange.upperBound), Double(generalRange.lowerBound)]
-        let lines = [scale.high, scale.low] + (scale.lanes ? [scale.meals, scale.doses] : [])
+        let labels = chartTicks.map(Double.init)
+        let lines = labels + (scale.lanes ? [scale.meals, scale.doses] : [])
         return AxisMarks(position: .leading, values: Array(Set(labels + lines))) { mark in
             let value = mark.as(Double.self) ?? 0
             if lines.contains(value) { AxisGridLine().foregroundStyle(Palette.line) }
@@ -259,10 +316,7 @@ struct GlucoseChart: View {
     }
 
     private var legend: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 14) { legendItems }
-            VStack(alignment: .leading, spacing: 6) { legendItems }
-        }
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), spacing: 14, alignment: .leading)], alignment: .leading, spacing: 6) { legendItems }
         .type(TypeStyle(size: 13))
         .foregroundStyle(Palette.textMuted)
     }
@@ -282,7 +336,15 @@ struct GlucoseChart: View {
         }
         HStack(spacing: 6) {
             RoundedRectangle(cornerRadius: 3).fill(Palette.glucoseBand).strokeBorder(Palette.line).frame(width: 16, height: 12)
-            Text("70–180 mg/dL").fixedSize()
+            Text(limits.text).fixedSize()
+        }
+        ForEach(limits.levels, id: \.self) { level in
+            HStack(spacing: 6) {
+                Circle().fill(Self.fill(level)).strokeBorder(Self.edge(level), lineWidth: 1.5)
+                    .frame(width: level == .urgent ? 13 : 9, height: level == .urgent ? 13 : 9)
+                    .frame(width: 16)
+                Text(level.text ?? "").fixedSize()
+            }
         }
     }
 }

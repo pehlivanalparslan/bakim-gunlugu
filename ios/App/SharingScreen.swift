@@ -188,7 +188,7 @@ struct SharingSheet: View {
             }
             .padding(.horizontal, 16)
             .frame(minHeight: 52)
-            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(Palette.surface, in: RoundedRectangle(cornerRadius: Corner.control, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -249,9 +249,13 @@ struct SharingSheet: View {
         form(tr("{0} için davet kodu", name), submit: tr("Tamam"), closeLabel: tr("Kapat"), action: { model.back() }) {
             Text(invite.code).type(.question).textSelection(.enabled).accessibilityIdentifier("davet-kodu")
             Text(tr("Bu kodu yalnız {0} ile paylaşın. {1} zamanına kadar, bir kez kullanılır ve bir daha gösterilmez.", name, formatDateTime(invite.validUntil))).type(.body)
-            Text(tr("Giriş ekranında “Davet kodum var”ı seçip kodu ve kendi belirleyeceği şifreyi yazacak. Sonraki girişlerde adını ({0}) ve şifresini kullanacak.", name))
+            let login = model.day.login
+            if let login { InviteShare(link: InviteLink(address: login.address, server: login.code, invite: invite.code)) }
+            Text(login?.many == true
+                ? tr("Bağlantıyı açan kişi kendi hesabını açar veya var olan hesabıyla katılır. Bağlantı açılmazsa giriş ekranında “Davet kodum var”ı seçip kodu yazar.")
+                : tr("Giriş ekranında “Davet kodum var”ı seçip kodu ve kendi belirleyeceği şifreyi yazacak. Sonraki girişlerde adını ({0}) ve şifresini kullanacak.", name))
                 .type(.body)
-            hint(tr("Telefondan bağlanacaksa sunucunun adresini ve güvenlik kodunu da verin. Sunucu evdeki bilgisayardaysa kişi yalnız aynı ağdayken bağlanabilir."))
+            if login?.code.isEmpty != true { hint(tr("Telefondan bağlanacaksa sunucunun adresini ve güvenlik kodunu da verin. Sunucu evdeki bilgisayardaysa kişi yalnız aynı ağdayken bağlanabilir.")) }
         }
     }
 
