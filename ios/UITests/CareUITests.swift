@@ -152,7 +152,8 @@ final class CareUITests: XCTestCase {
         app.buttons["Öğüne ekle"].tap()
         waitFor("Kinoalı nohut salatası")
         app.buttons["Tahmini forma yaz"].tap()
-        waitFor("Lorlu menemen, Kinoalı nohut salatası")
+        waitFor("Tahmin yazıldı")
+        XCTAssertEqual(app.textFields["Ne yendi?"].value as? String, "Lorlu menemen, Kinoalı nohut salatası")
         app.buttons["Vazgeç"].tap()
         waitFor("Yapılacaklar")
     }

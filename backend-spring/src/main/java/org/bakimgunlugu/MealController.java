@@ -45,12 +45,14 @@ class MealController {
     private final OwnFoods own;
     private final Recipes recipes;
     private final MealPhoto photo;
+    private final Plans plans;
 
-    MealController(Foods foods, OwnFoods own, Recipes recipes, MealPhoto photo) {
+    MealController(Foods foods, OwnFoods own, Recipes recipes, MealPhoto photo, Plans plans) {
         this.foods = foods;
         this.own = own;
         this.recipes = recipes;
         this.photo = photo;
+        this.plans = plans;
     }
 
     @GetMapping("/api/v1/foods")
@@ -84,11 +86,17 @@ class MealController {
         if (jpeg.length < 3 || (jpeg[0] & 0xff) != 0xff || (jpeg[1] & 0xff) != 0xd8 || (jpeg[2] & 0xff) != 0xff) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, tr("Fotoğraf JPEG biçiminde olmalı"));
         }
+        var giveBack = plans.take(Plans.Service.PHOTO);
+        var done = false;
         try {
-            return new PhotoResult(photo.kind() == MealPhoto.Kind.test, photo.look(jpeg));
+            var result = new PhotoResult(photo.kind() == MealPhoto.Kind.test, photo.look(jpeg));
+            done = true;
+            return result;
         } catch (MealPhoto.Unavailable e) {
             LoggerFactory.getLogger(MealController.class).warn("Fotoğraf incelenemedi: {}", e.getMessage(), e.getCause());
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, tr("Fotoğraf incelenemedi"));
+        } finally {
+            if (!done) giveBack.run();
         }
     }
 }

@@ -29,14 +29,16 @@ class NowController {
     private final Settings settings;
     private final Care care;
     private final Tasks tasks;
+    private final Plans plans;
     private final Clock clock;
 
-    NowController(Diary diary, Glucose glucose, Settings settings, Care care, Tasks tasks, Clock clock) {
+    NowController(Diary diary, Glucose glucose, Settings settings, Care care, Tasks tasks, Plans plans, Clock clock) {
         this.diary = diary;
         this.glucose = glucose;
         this.settings = settings;
         this.care = care;
         this.tasks = tasks;
+        this.plans = plans;
         this.clock = clock;
     }
 
@@ -71,6 +73,7 @@ class NowController {
     /** Oranların kayıtlardan tahmini. Yalnız gösterir, ayarı değiştirmez. */
     @GetMapping("/api/v1/dose-estimate")
     DoseEstimate doseEstimate(Person person) {
+        plans.require(Plan.Feature.RATIO_ESTIMATE);
         var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
         var today = now.atOffset(CareRules.TURKEY).toLocalDate();
         var events = diary.events();
