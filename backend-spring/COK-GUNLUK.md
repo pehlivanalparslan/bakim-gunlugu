@@ -39,6 +39,11 @@ Hesap kişinindir, günlüğün değil. Kendiliğinden hesap açılamaz; her hes
 - Televizyonun oturumu yoktur; günlüğü çerezindeki anahtar söyler (`günlük.anahtar`, `ScreenDiaries`).
 - Canlı bildirim işçisi her günlüğe ayrı iş parçacığında bakar; birinin yavaş kaynağı ötekileri bekletmez. Bildirimin başlığında kimin olduğu yazar, `diary` alanında kimliği vardır.
 
+## Paket
+
+Paket (`Plans`) hesabındır ve `server_plan` tablosundadır; günlükte sahibinin paketi geçer. Aylık haklar `server_usage` tablosunda sahibine yazılır,
+böylece sınır bütün kopyalarda ortaktır. Paket sorgusu başka bir bağlantı kullanır; günlüğün kaydı kilitlenmeden önce yapılır, yoksa küçük havuzda istekler birbirini bekler.
+
 ## Uygulamalar
 
 Web, iPhone ve Android: açık günlüğün adı her ekranda ve formda, ayrıca doz kaydetme düğmesinde yazar ("Ece için kaydet"). Form açıkken günlük değiştirilemez.

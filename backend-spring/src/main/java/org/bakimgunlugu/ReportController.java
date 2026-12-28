@@ -25,20 +25,24 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 class ReportController {
     private static final List<Integer> PERIODS = List.of(7, 14, 30, 90);
+    /** Daha uzunu pakete bağlıdır. */
+    private static final int FREE_DAYS = 14;
 
     private final Diary diary;
     private final Glucose glucose;
     private final Settings settings;
     private final Care care;
     private final Mode mode;
+    private final Plans plans;
     private final Clock clock;
 
-    ReportController(Diary diary, Glucose glucose, Settings settings, Care care, Mode mode, Clock clock) {
+    ReportController(Diary diary, Glucose glucose, Settings settings, Care care, Mode mode, Plans plans, Clock clock) {
         this.diary = diary;
         this.glucose = glucose;
         this.settings = settings;
         this.care = care;
         this.mode = mode;
+        this.plans = plans;
         this.clock = clock;
     }
 
@@ -78,12 +82,14 @@ class ReportController {
     /** Randevu özeti; hiçbir yere gönderilmez, kişi kendisi yazdırır veya paylaşır. */
     @GetMapping("/api/v1/visit-summary/{days}")
     VisitSummary visit(@PathVariable("days") int days, Person person) {
+        plans.require(Plan.Feature.VISIT_SUMMARY);
         var report = report(days);
         return VisitSummary.of(report, meals(days, person), care.view(CareRules.instant(report.now())));
     }
 
-    private static void checkPeriod(int days) {
+    private void checkPeriod(int days) {
         if (!PERIODS.contains(days)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, tr("Rapor 7, 14, 30 veya 90 günlük olabilir"));
+        if (days > FREE_DAYS) plans.require(Plan.Feature.LONG_REPORTS);
     }
 
     private List<Reading> readings(int days, Instant now, List<Event> events) {

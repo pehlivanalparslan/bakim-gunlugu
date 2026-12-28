@@ -47,6 +47,7 @@ sayısı veritabanını zorlarsa Spring Session'ın Redis bağlantısıyla eklen
 | `PUSH_TICK_CODE` | En az 32 karakter. Verilirse görev kendi zamanlayıcısıyla değil, bu kodla dakikada bir çağrılan `/api/v1/push-tick` ile çalışır; istek yokken duran Cloud Run içindir |
 | `PUSH_APPLE_KEY_FILE`, `PUSH_APPLE_KEY_ID`, `PUSH_APPLE_TEAM_ID` | Apple anahtarı; API ve görev ikisi de ister |
 | `AI_SERVICE`, `ANTHROPIC_API_KEY` | `claude` ve Anthropic anahtarı ise isteğe bağlı yapay zeka yorumu; ücretlidir |
+| `PLANS_ENABLED` | `true` ise ücretsiz, bireysel ve aile paketleri geçerli olur; yalnız `DIARY_MANY=true` ile. Varsayılan kapalıdır, her özellik açıktır |
 
 Gizli değerleri depoya koymayın; bulutun gizli bilgi kasasında tutun. Sunucu yalnız yük dengeleyicinin arkasında olmalıdır: HTTPS bilgisini ondan
 alır, HTTPS'siz gelen isteği reddeder.
