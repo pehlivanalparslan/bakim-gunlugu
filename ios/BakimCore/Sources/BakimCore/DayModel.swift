@@ -130,7 +130,7 @@ public final class DayModel {
         return switch state {
         case .loaded(let view): GlucoseLimits(view.target)
         case .notShared, .notConnected: .general
-        case .loading, .failed, .signedOut: nil
+        case .loading, .failed, .signedOut, .choosing, .consent: nil
         }
     }
 

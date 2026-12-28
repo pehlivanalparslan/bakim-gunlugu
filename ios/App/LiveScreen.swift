@@ -121,7 +121,8 @@ struct LiveScreen: View {
     private func hero(_ login: SourceLogin, now: Date) -> some View {
         // Hesap birden çok kişiyi takip edebilir; değerin kime ait olduğu yanında yazar.
         LiveHero(source: [login.vendor.title, model.person].compactMap { $0 }.joined(separator: " · "), readings: model.readings,
-                 facts: liveFacts(day.view, personal: day.personal, now: now), missing: missing(login.vendor), now: now, add: add, ask: ask) {
+                 // Ölçümler açık günlüğe yazılmıyorsa sensör başka birinin olabilir; onun toplamları yanına konmaz.
+                 facts: day.person == nil || export.isOn(model.export) ? liveFacts(day.view, personal: day.personal, now: now) : [], missing: missing(login.vendor), now: now, add: add, ask: ask) {
             SquareButton(symbol: "arrow.clockwise", label: tr("Yenile")) {
                 refreshing = true
                 Task {
