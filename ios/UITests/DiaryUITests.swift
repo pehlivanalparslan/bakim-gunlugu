@@ -733,7 +733,7 @@ final class DiaryUITests: XCTestCase {
     func testVerilerGunlugeAktarilir() throws {
         try connect()
         app.buttons["Canlı"].tap()
-        tap(app.buttons["Kaynak seç"])
+        tap(app.buttons["Sensörü bağla"])
         tap(row(containing: "Nightscout"))
         write("ornek.example", in: app.textFields["Site adresi (https://…)"])
         write("dogru", in: app.secureTextFields["Erişim anahtarı (gerekiyorsa)"])

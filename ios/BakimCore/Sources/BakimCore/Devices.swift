@@ -46,7 +46,7 @@ public enum DataRoute: String, CaseIterable, Sendable {
         case .twiist: tr("Şeker gelir, birkaç dakika içinde. İnsülin gelmez.")
         case .tandem: tr("Şeker gelir, yaklaşık bir saat geç. İnsülin gelmez.")
         case .glooko: tr("Boluslar ve bazal gelir. Omnipod 5'te en az 30 dakika geç, diğer cihazlarda Glooko'ya yüklendikçe. Son dozlar bilinmediği için doz hesabı yapılmaz.")
-        case .nightscout: tr("Siteye ne yazılıyorsa o gelir, birkaç dakika içinde.")
+        case .nightscout: tr("Nightscout, şeker ve insülin verisini size ait bir sitede toplayan ayrı bir yazılımdır. Böyle bir siteniz yoksa bu yolu kullanmayın. Varsa siteye ne yazılıyorsa o gelir, birkaç dakika içinde.")
         case .file: tr("Geçmiş kayıtlar gelir; canlı değildir.")
         case .manual: tr("Kendiliğinden veri gelmez.")
         }

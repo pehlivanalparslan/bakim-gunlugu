@@ -39,6 +39,19 @@ class SetupTest {
         assertEquals(SetupLine.State.PROBLEM, pumpLine(Vendor.NIGHTSCOUT, log(0), now, SourceError.OFFLINE, now).state)
     }
 
+    @Test fun `kalem seçilince eksik görünmez, bağlı pompa kendi durumunu gösterir`() {
+        assertEquals(SetupLine(SetupLine.State.WORKING, "Elle giriş. Dozlarınızı günlükte \"+\" düğmesiyle yazın."), pumpLine(null, null, null, null, now, pen = true))
+        assertEquals(pumpLine(Vendor.NIGHTSCOUT, log(2), now, null, now), pumpLine(Vendor.NIGHTSCOUT, log(2), now, null, now, pen = true))
+        assertEquals(SetupLine.State.PROBLEM, pumpLine(Vendor.GLOOKO, null, null, SourceError.OFFLINE, now, pen = true).state)
+    }
+
+    @Test fun `özet uyarının kapalı olduğunu yazar`() {
+        assertEquals(SetupLine(SetupLine.State.MISSING, "Kapalı. Şeker düşünce bildirim gelmez."), alertLine(on = false, allowed = true, sensor = true))
+        assertEquals(SetupLine.State.PROBLEM, alertLine(on = true, allowed = false, sensor = true).state)
+        assertEquals(SetupLine(SetupLine.State.WORKING, "Açık. Şeker düşünce bildirim gelir."), alertLine(on = true, allowed = true, sensor = true))
+        assertEquals("Açık. Sensörü bağlayınca çalışır.", alertLine(on = true, allowed = true, sensor = false).text)
+    }
+
     @Test fun `eksikler bilerek geçileni saymaz`() {
         val missing = SetupLine(SetupLine.State.MISSING, "")
         val broken = SetupLine(SetupLine.State.PROBLEM, "")

@@ -12,6 +12,7 @@ import org.bakimgunlugu.core.GlucoseReading
 import org.bakimgunlugu.core.GlucoseSource
 import org.bakimgunlugu.core.SavedSource
 import org.bakimgunlugu.core.Trend
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -106,6 +107,14 @@ class SetupScreenTest {
         click("Omnipod 5")
         shows("Omnipod 5'te en az 30 dakika geç")
         capture("rehber-3-omnipod.png")
+        // Kalem seçimi saklanır ve eksik görünmez.
+        click("Cihaz")
+        click("İnsülin kalemi")
+        shows("Elle giriş. Dozlarınızı günlükte")
+        click("Devam")
+        click("Geri")
+        shows("Elle giriş. Dozlarınızı günlükte")
+        assertEquals("pen", Setup.pumpDevice(context))
         // Pompa sensörden ayrı bağlanır; form kapanınca rehbere dönülür.
         click("Glooko ile bağlan")
         shows("Pompayı veya sensörü kullanan kişinin Glooko hesabını girin.")
@@ -121,6 +130,9 @@ class SetupScreenTest {
         capture("rehber-5.png")
         click("Günlüksüz devam et")
         shows("Kurulum tamam")
+        shows("Elle giriş. Dozlarınızı günlükte")
+        shows("Kapalı. Şeker düşünce bildirim gelmez.")
+        hides("Dozlar kendiliğinden gelmez")
         capture("rehber-6.png")
         click("Uygulamayı aç")
         shows("123")
