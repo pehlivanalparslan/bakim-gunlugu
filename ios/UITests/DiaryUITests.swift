@@ -308,7 +308,6 @@ final class DiaryUITests: XCTestCase {
         screenshot("davet")
         write("teyze", in: app.textFields["Kullanıcı adı"])
         write(password, in: app.secureTextFields["Yeni şifre (en az 12 karakter)"])
-        write(password, in: app.secureTextFields["Yeni şifre, tekrar"])
         keepPassword()
         app.buttons["Hesap aç"].tap()
         waitFor("Kurtarma kodunuzu saklayın")
@@ -347,7 +346,9 @@ final class DiaryUITests: XCTestCase {
         waitFor("Elle girilen bolus, 2,5 ünite verildi.")
 
         app.buttons["Günlük değiştir"].tap()
-        row(containing: "Can").tap()
+        waitFor("Hesabım")
+        // Yalnız "Can" aranırsa arkadaki "Canlı" sekmesi bulunur.
+        row(containing: "Can, ").tap()
         waitFor("Günlük: Can")
         waitFor("Kişisel günlük, saat")
         XCTAssertFalse(element(containing: "2,5 ünite").exists, "Ece'nin dozu Can'ın günlüğünde")
