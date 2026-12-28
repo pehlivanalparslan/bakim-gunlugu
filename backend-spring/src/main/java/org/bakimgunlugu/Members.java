@@ -248,6 +248,18 @@ class Members {
         });
     }
 
+    /** Üye kendi isteğiyle ayrılır; geçmişteki adı kalır. */
+    void leave(String id) {
+        shared.change(SHARED, previous -> {
+            var old = require(UUID.fromString(id));
+            if (old.withdrawnAt() != null) return null;
+            db.sql("UPDATE sealed_member SET login = NULL, password_hash = NULL, invite = NULL, payload = :payload WHERE id = :id")
+                    .param("payload", close(old.withdrawn(clock.instant()))).param("id", old.id()).update();
+            log.event(old.person(), trKey("Günlükten ayrıldı"));
+            return null;
+        });
+    }
+
     void nameOwner(String name) {
         checkName(name);
         shared.change(SHARED, previous -> {

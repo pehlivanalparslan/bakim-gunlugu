@@ -68,13 +68,17 @@ class ScreenController {
     }
 
     private final Screens screens;
+    private final ScreenDiaries diaries;
+    private final Consent consent;
     private final Glucose glucose;
     private final Mode mode;
     private final Clock clock;
     private final Settings settings;
 
-    ScreenController(Screens screens, Glucose glucose, Mode mode, Clock clock, Settings settings) {
+    ScreenController(Screens screens, ScreenDiaries diaries, Consent consent, Glucose glucose, Mode mode, Clock clock, Settings settings) {
         this.screens = screens;
+        this.diaries = diaries;
+        this.consent = consent;
         this.glucose = glucose;
         this.mode = mode;
         this.clock = clock;
@@ -92,7 +96,9 @@ class ScreenController {
     @PostMapping(path = "/api/v1/screens", consumes = MediaType.APPLICATION_JSON_VALUE)
     Screens.Code add(Person person, @RequestBody Name input) {
         requirePersonal();
-        return screens.add(person, input.name());
+        var code = screens.add(person, input.name());
+        diaries.remember(code);
+        return code;
     }
 
     @DeleteMapping("/api/v1/screens/{id}")
@@ -107,23 +113,30 @@ class ScreenController {
     @GetMapping("/api/v1/screen")
     ResponseEntity<View> view(@CookieValue(name = COOKIE, required = false) String token) {
         requirePersonal();
-        if (!screens.known(token)) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, tr("Bu ekranın bağlantısı kaldırıldı veya süresi doldu"));
         var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
         var first = now.minus(HISTORY).atOffset(CareRules.TURKEY).toLocalDate();
-        var view = View.of(now, glucose.between(first, now.atOffset(CareRules.TURKEY).toLocalDate()), settings.ownTarget().orElse(null));
+        var view = diaries.in(token, key -> {
+            if (!screens.known(key)) return null;
+            // Onay günlüğe aittir; günlük ancak burada bellidir.
+            if (consent.missing()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, Security.noConsent());
+            return View.of(now, glucose.between(first, now.atOffset(CareRules.TURKEY).toLocalDate()));
+        }).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, tr("Bu ekranın bağlantısı kaldırıldı veya süresi doldu")));
         return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store").body(view);
     }
 
     @PostMapping(path = "/api/v1/screen", consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<Void> pair(@RequestBody Pairing input, HttpServletRequest request) {
         requirePersonal();
-        return answer(request, screens.pair(input.code()), Screens.LIFE);
+        return answer(request, diaries.pair(input.code(), screens::pair), Screens.LIFE);
     }
 
     @DeleteMapping("/api/v1/screen")
     ResponseEntity<Void> leave(@CookieValue(name = COOKIE, required = false) String token, HttpServletRequest request) {
         requirePersonal();
-        screens.leave(token);
+        diaries.in(token, key -> {
+            screens.leave(key);
+            return null;
+        });
         return answer(request, "", Duration.ZERO);
     }
 

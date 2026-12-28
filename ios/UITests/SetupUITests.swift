@@ -83,7 +83,11 @@ final class SetupUITests: XCTestCase {
         waitFor("Sensör bağlı değil")
 
         tap("Ayarlar")
-        tap("Cihazlarım")
+        waitFor("Kurulum rehberi")
+        // Ayarlar'ın arkasındaki Canlı ekranında da aynı adlı düğme vardır; dokunulabilir olan seçilir.
+        let devices = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Cihazlarım")).allElementsBoundByIndex.first { $0.isHittable }
+        XCTAssertNotNil(devices, "Ayarlar'da Cihazlarım yok")
+        devices?.tap()
         waitFor("Pompa, Loop veya kalem")
         screenshot("cihazlarim")
         tap("Nasıl bağlanır?")
@@ -109,8 +113,12 @@ final class SetupUITests: XCTestCase {
         waitFor("Sensör: Dexcom")
         waitFor("Çalışıyor. Son ölçüm")
         screenshot("rehber-sensor-bagli")
-        for _ in 0..<3 { tap("Devam") }
-        waitFor("Günlüğünüzü bağlayın")
+        // Girişten sonra iOS "Şifreyi Kaydet" penceresini rehberin üstünde açabilir; ilk dokunuş yalnız onu kapatır.
+        for next in ["Dozlarınızın kayda nasıl geçeceğini seçin", "Kilit ekranı ve bildirimler", "Günlüğünüzü bağlayın"] {
+            tap("Devam")
+            if !element(containing: next).waitForExistence(timeout: 8) { tap("Devam") }
+            waitFor(next)
+        }
         // Günlük geçilmeden kapatılırsa eksik diye yazar.
         app.terminate()
         // Rehber görülmüş, günlük bilerek geçilmemiş.
