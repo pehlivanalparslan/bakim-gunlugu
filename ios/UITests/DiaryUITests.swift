@@ -346,7 +346,9 @@ final class DiaryUITests: XCTestCase {
         waitFor("Elle girilen bolus, 2,5 ünite verildi.")
 
         app.buttons["Günlük değiştir"].tap()
-        row(containing: "Can").tap()
+        waitFor("Hesabım")
+        // Yalnız "Can" aranırsa arkadaki "Canlı" sekmesi bulunur.
+        row(containing: "Can, ").tap()
         waitFor("Günlük: Can")
         waitFor("Kişisel günlük, saat")
         XCTAssertFalse(element(containing: "2,5 ünite").exists, "Ece'nin dozu Can'ın günlüğünde")
