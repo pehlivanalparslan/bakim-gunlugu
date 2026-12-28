@@ -60,6 +60,7 @@ import org.bakimgunlugu.core.GlucoseReading
 import org.bakimgunlugu.core.Trend
 import org.bakimgunlugu.core.formatAge
 import org.bakimgunlugu.core.formatClock
+import org.bakimgunlugu.core.lastReadingText
 import org.bakimgunlugu.core.tr
 
 /** Telefon açık temada olsa da ekran siyahtır; design/tokens.json'daki koyu renkler. */
@@ -108,12 +109,16 @@ internal fun NightScreen(model: LiveViewModel, now: Instant, modifier: Modifier)
         Text(listOfNotNull(formatClock(now), model.person).joinToString(" · "), color = Night.muted, style = Type.title)
         if (last == null) Text(if (model.loaded || model.error != null) tr("Veri yok") else tr("Yükleniyor…"), color = Night.text, style = Type.question)
         else {
-            NightValue(last, stale)
-            Text(
-                if (stale) "${tr("Güncel değil")} · ${formatClock(last.time)} · ${formatAge(last.ageMinutes(now))}" else "${formatAge(last.ageMinutes(now))} · ${tr("Ölçüm {0}", formatClock(last.time))}",
-                color = Night.text, style = Type.title,
-            )
-            if (stale) Text(staleText(last, now), color = Night.notice, style = Type.section)
+            val age = formatAge(last.ageMinutes(now))
+            if (stale) {
+                // Uzaktan bakan kişi eski değeri şimdiki sanmasın.
+                Text(tr("Güncel değil"), color = Night.text, style = Type.style(72, 600, 1.0), maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(24.sp, 72.sp, 2.sp))
+                Text("${lastReadingText(last)} · $age", color = Night.text, style = Type.title)
+                Text(staleText(last, now), color = Night.notice, style = Type.section)
+            } else {
+                NightValue(last)
+                Text("$age · ${tr("Ölçüm {0}", formatClock(last.time))}", color = Night.text, style = Type.title)
+            }
         }
         model.error?.let { Text(it.text(model.login!!.vendor), color = Night.notice, style = Type.section) }
         NightChart(model.readings, now)
@@ -132,16 +137,16 @@ private fun NightButton(label: String, modifier: Modifier = Modifier, on: Boolea
 ) { Text(label, style = Type.bodyStrong) }
 
 @Composable
-private fun NightValue(last: GlucoseReading, stale: Boolean) = Column(Modifier.semantics(mergeDescendants = true) {}) {
-    val trend = last.trend.takeIf { !stale }
+private fun NightValue(last: GlucoseReading) = Column(Modifier.semantics(mergeDescendants = true) {}) {
+    val trend = last.trend
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val arrow = 72.dp
         // Rakam ekranı doldurur; ok yanına sığacak yer bırakılır.
         val most = (maxWidth - if (trend != null) arrow + 16.dp else 0.dp).coerceAtLeast(120.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                last.shortText, Modifier.weight(1f, fill = false).heightIn(max = if (stale) 120.dp else 220.dp), if (stale) Night.muted else Night.text, style = Type.live.copy(lineHeight = 1.em),
-                maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(32.sp, (most.value / 1.6f).coerceAtMost(if (stale) 100f else 200f).coerceAtLeast(34f).sp, 2.sp),
+                last.shortText, Modifier.weight(1f, fill = false).heightIn(max = 220.dp), Night.text, style = Type.live.copy(lineHeight = 1.em),
+                maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(32.sp, (most.value / 1.6f).coerceAtMost(200f).coerceAtLeast(34f).sp, 2.sp),
             )
             trend?.let {
                 val fast = it == Trend.DOUBLE_UP || it == Trend.DOUBLE_DOWN

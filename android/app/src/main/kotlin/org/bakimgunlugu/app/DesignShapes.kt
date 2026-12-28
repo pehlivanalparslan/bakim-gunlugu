@@ -280,8 +280,8 @@ internal fun DesignPreview(design: Design, modifier: Modifier) {
             fun Value(size: Int, color: String, at: Modifier) = Text("142", at, Tint.of(color, design), style = Type.style(size, 600, 1.1, number = true, design = design))
             when (design) {
                 Design.UFUK -> {
-                    Box(Modifier.offset(room - 36.dp, 18.dp).size(20.dp).background(Tint.of("sun", design), CircleShape))
-                    Value(30, "onSky", Modifier.padding(start = 10.dp, top = 12.dp))
+                    Box(Modifier.offset(room - 26.dp, 18.dp).size(18.dp).background(Tint.of("sun", design), CircleShape))
+                    Value(24, "onSky", Modifier.padding(start = 8.dp, top = 14.dp))
                     Terrain(sample.map { it.copy(x = it.x * 0.88) }, GlucoseLimits.GENERAL, Modifier.align(Alignment.BottomCenter).height(80.dp), -40.0..230.0, 2.dp, lines = false, design = design)
                 }
                 Design.KADRAN -> Column {
@@ -294,8 +294,8 @@ internal fun DesignPreview(design: Design, modifier: Modifier) {
                     }
                 }
                 Design.DAMLA -> {
-                    Value(30, "onSky", Modifier.padding(start = 10.dp, top = 8.dp))
-                    DropCharacter(Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 10.dp).size(26.dp, 32.dp), fill = Tint.of("accent", design), face = Tint.of("onAccent", design), pupil = Tint.of("accent", design))
+                    Value(24, "onSky", Modifier.padding(start = 8.dp, top = 12.dp))
+                    DropCharacter(Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 8.dp).size(22.dp, 27.dp), fill = Tint.of("accent", design), face = Tint.of("onAccent", design), pupil = Tint.of("accent", design))
                     DotCurve(sample, GlucoseLimits.GENERAL, Modifier.padding(start = 8.dp, end = 8.dp, top = 46.dp).height(32.dp), 40.0..240.0, dot = 1.4.dp, marksLatest = false, design = design)
                     listOf("blockB", "blockC", "blockD").forEachIndexed { i, name ->
                         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height((52 - i * 16).dp).background(Tint.of(name, design), RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)))

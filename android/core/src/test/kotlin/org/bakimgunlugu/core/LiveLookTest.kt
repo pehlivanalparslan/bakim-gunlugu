@@ -24,6 +24,7 @@ class LiveLookTest {
         // Eski düşük değer "şu an düşük" gibi gösterilmez.
         assertEquals(LiveTone.STALE, LiveTone.of(reading(20, 58), now))
         assertEquals("Güncel değil", liveTitle(reading(20, 58, Trend.DOWN), now))
+        assertTrue(lastReadingText(reading(20, 58, Trend.DOWN)).startsWith("Son: 58 mg/dL, "))
         assertEquals("Düşük, hızlı düşüyor", liveTitle(reading(1, 58, Trend.DOWN), now))
         assertEquals("Yön bilinmiyor", liveTitle(reading(1, 120, null), now))
         assertEquals("Hızlı yükseliyor", liveTitle(reading(1, 120, Trend.UP), now))

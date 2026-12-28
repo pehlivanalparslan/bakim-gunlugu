@@ -48,6 +48,7 @@ import org.bakimgunlugu.core.Trend
 import org.bakimgunlugu.core.dialCurve
 import org.bakimgunlugu.core.formatAge
 import org.bakimgunlugu.core.formatClock
+import org.bakimgunlugu.core.lastReadingText
 import org.bakimgunlugu.core.liveCurve
 import org.bakimgunlugu.core.liveHours
 import org.bakimgunlugu.core.liveTitle
@@ -145,26 +146,29 @@ private fun AgeLine(reading: GlucoseReading, now: Instant, c: LiveColors, across
             repeat(3) { Box(Modifier.size(9.dp).clip(CircleShape).background(if (it < full) c.front else Color.Transparent).border(2.dp, c.front, CircleShape)) }
         }
         Text(formatAge(age), color = c.front, style = Type.bodyStrong)
-        Text(tr("Ölçüm {0}", formatClock(reading.time)), color = c.muted)
+        // Eski ölçümün saati değeriyle birlikte yazar.
+        if (!reading.isStale(now)) Text(tr("Ölçüm {0}", formatClock(reading.time)), color = c.muted)
     }
 }
 
-/** Büyük değer, yönü ve yaşı. Eski ölçüm küçülür ve yön oku kalkar. */
+/** Büyük değer, yönü ve yaşı. Eski ölçüm büyük yazılmaz ve yönü gösterilmez; bakan kişi onu şimdiki değer sanmasın. */
 @Composable
 private fun LatestValue(reading: GlucoseReading, now: Instant, c: LiveColors, modifier: Modifier = Modifier) {
-    val stale = reading.isStale(now)
-    val small = stale || reading.mgdl !in 40..400
-    val style = if (small) Type.liveStale else Type.live
+    val small = reading.mgdl !in 40..400
+    val style = if (small) Type.liveWord else Type.live
     Column(modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(6.dp)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.Bottom) {
+        if (reading.isStale(now)) {
+            Text(liveTitle(reading, now), color = c.front, style = Type.liveStale)
+            Text(lastReadingText(reading), color = c.front, style = Type.section)
+        } else FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.Bottom) {
             // Büyük yazı ayarında değer ekrana sığacak kadar küçülür, kesilmez.
             Text(reading.shortText, color = c.front, style = style, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(32.sp, style.fontSize, 2.sp))
             Column(Modifier.padding(bottom = if (small) 8.dp else 16.dp), Arrangement.spacedBy(4.dp)) {
-                if (!stale) reading.trend?.let { Arrow(it, 40.dp, c.front) }
+                reading.trend?.let { Arrow(it, 40.dp, c.front) }
                 Text(reading.rangeText, color = c.front, style = Type.style(16, 600))
             }
         }
-        Text(liveTitle(reading, now), color = c.front, style = Type.question)
+        if (!reading.isStale(now)) Text(liveTitle(reading, now), color = c.front, style = Type.question)
         AgeLine(reading, now, c)
     }
 }
@@ -226,7 +230,7 @@ private fun Kadran(info: LiveInfo, c: LiveColors) {
         Header(info, c)
         if (last == null) Missing(info, c) else Column(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
             LiveDial(info, last, c)
-            Text(liveTitle(last, info.now), color = c.front, style = Type.question, textAlign = TextAlign.Center)
+            if (info.tone != LiveTone.STALE) Text(liveTitle(last, info.now), color = c.front, style = Type.question, textAlign = TextAlign.Center)
             AgeLine(last, info.now, c, Arrangement.Center)
         }
         Stale(info)
@@ -261,11 +265,16 @@ private fun LiveDial(info: LiveInfo, last: GlucoseReading, c: LiveColors) {
     DialFace(c.front, Modifier.widthIn(max = 340.dp).fillMaxWidth()) {
         Dial(dialCurve(info.readings, info.now), AppLimits.current, Modifier.fillMaxWidth(), marksLatest = !stale, face = c.ground, ring = c.ring)
         Column(Modifier.fillMaxWidth(0.42f), horizontalAlignment = Alignment.CenterHorizontally) {
-            val front = if (stale) c.onGroundMuted else c.onGround
-            val style = Type.style(if (stale) 56 else 88, 600, 1.0, number = true).capped()
+            val front = c.onGround
+            if (stale) {
+                Text(liveTitle(last, info.now), color = front, style = Type.style(28, 600, 1.1).capped(), textAlign = TextAlign.Center)
+                Text(lastReadingText(last), Modifier.padding(top = 4.dp), front, style = Type.style(15, 600, 1.25).capped(1.1f), textAlign = TextAlign.Center)
+                return@Column
+            }
+            val style = Type.style(88, 600, 1.0, number = true).capped()
             Text(last.shortText, color = front, style = style, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(16.sp, style.fontSize, 1.sp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (!stale) last.trend?.let { Arrow(it, 22.dp, front) }
+                last.trend?.let { Arrow(it, 22.dp, front) }
                 Text(last.rangeText, color = front, style = Type.style(15, 600).capped(1.1f), textAlign = TextAlign.Center)
             }
         }

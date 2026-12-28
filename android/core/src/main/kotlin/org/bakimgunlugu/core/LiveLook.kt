@@ -31,6 +31,9 @@ fun liveTitle(reading: GlucoseReading, now: Instant): String = when (LiveTone.of
     else -> (reading.trend?.spoken ?: tr("yön bilinmiyor")).replaceFirstChar { it.titlecase(java.util.Locale.forLanguageTag(Language.code)) }
 }
 
+/** Eski ölçüm. Büyük yerde değer değil [liveTitle] yazar; bu satır onun altında küçük durur. */
+fun lastReadingText(reading: GlucoseReading): String = tr("Son: {0}, {1}", reading.valueText, formatClock(reading.time))
+
 /** Üst bölümdeki eğrinin bir ölçümü. [x] çizilen süre içindeki yerdir, 0..1; kadranda günün saati. Yalnız aynı [segment] içindeki noktalar birleşir. */
 data class CurvePoint(val x: Double, val value: Double, val segment: Int = 0)
 

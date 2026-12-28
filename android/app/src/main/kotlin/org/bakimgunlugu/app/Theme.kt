@@ -84,7 +84,10 @@ internal object Type {
     )
 
     val live get() = style(116, 600, 1.0, -5.0, number = true)
-    val liveStale get() = style(76, 600, 1.0, -3.0, number = true)
+    /** Sensörün ölçebildiği aralığın dışında sayı yerine yazan sözcük. */
+    val liveWord get() = style(76, 600, 1.0, -3.0, number = true)
+    /** Eski ölçümde değerin yerinde yazan "Güncel değil". */
+    val liveStale get() = style(40, 600, 1.15, -1.0)
     val entry get() = style(64, 600, 1.1, -2.0, number = true)
     val total get() = style(44, 600, 1.1, -1.5, number = true)
     val compare get() = style(32, 600, 1.25, -1.0, number = true)

@@ -391,6 +391,7 @@ class LiveScreenTest {
         reply = { history(150, minutesAgo = 20) }
         start()
         shows("Güncel değil")
+        shows("Son: 150 mg/dL, ")
         shows("20 dakika önce")
         hides("Yükseliyor")
         hides("yükseliyor")
