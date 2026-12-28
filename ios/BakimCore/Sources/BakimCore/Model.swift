@@ -66,6 +66,8 @@ public struct DayView: Decodable, Sendable {
     public let hidden: [String]?
     /// Eski sunucu göndermez.
     public let overview: DayOverview?
+    /// Kişinin belirlediği aralık; belirlenmediyse, şeker paylaşılmıyorsa veya sunucu eskiyse nil.
+    public let target: Target?
 
     public func shares(_ kind: String) -> Bool { hidden?.contains(kind) != true }
     /// Paylaşılmayanların adları; hepsi paylaşılıyorsa nil.

@@ -34,9 +34,13 @@ test.each([['olağan', color, 4.5], ['yüksek karşıtlık', highContrast, 7]] a
   }
 });
 
-test('iPhone renkleri ortak dosyadakiyle aynı', () => {
-  const swift = read('../../ios/App/Theme.swift');
-  const found = Object.fromEntries([...swift.matchAll(/static let (\w+) = color\(0x(\w+), 0x(\w+), high: 0x(\w+), 0x(\w+)\)/g)].map(([, name, ...hex]) => [name, hex]));
-  const wanted = Object.fromEntries(Object.keys(color).map((k) => [k, [color[k], highContrast[k]].flatMap((c) => [c.light.slice(1), c.dark.slice(1)])]));
-  expect(found).toEqual(wanted);
+test('iPhone renkleri ortak dosyadaki üç tasarımla aynı', () => {
+  const { designs } = JSON.parse(read('../../design/designs.json')) as { designs: Record<string, { color: Colors; highContrast: Colors }> };
+  const parts = read('../../ios/BakimCore/Sources/BakimCore/DesignColors.swift').split(/^ {8}\.(\w+): \[$/m).slice(1);
+  expect(parts.filter((_, i) => i % 2 === 0)).toEqual(Object.keys(designs));
+  Object.values(designs).forEach((look, i) => {
+    const found = Object.fromEntries([...parts[i * 2 + 1].matchAll(/\.(\w+): Shade\(0x(\w+), 0x(\w+), high: 0x(\w+), 0x(\w+)\)/g)].map(([, name, ...hex]) => [name, hex]));
+    const wanted = Object.fromEntries(Object.keys(look.color).map((k) => [k, [look.color[k], look.highContrast[k]].flatMap((c) => [c.light.slice(1), c.dark.slice(1)])]));
+    expect(found).toEqual(wanted);
+  });
 });

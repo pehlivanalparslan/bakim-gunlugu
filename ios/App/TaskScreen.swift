@@ -320,7 +320,7 @@ private struct TaskCard: View {
                             Label(tr("Gecikti"), systemImage: "clock.badge.exclamationmark").type(TypeStyle(size: 14, weight: .semibold))
                                 .foregroundStyle(Palette.noticeText)
                                 .padding(.horizontal, 8).padding(.vertical, 2)
-                                .background(Palette.noticeBackground, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                                .background(Palette.noticeBackground, in: RoundedRectangle(cornerRadius: Corner.icon, style: .continuous))
                         }
                     }
                     .multilineTextAlignment(.leading)

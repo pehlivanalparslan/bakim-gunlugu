@@ -188,7 +188,7 @@ struct SharingSheet: View {
             }
             .padding(.horizontal, 16)
             .frame(minHeight: 52)
-            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(Palette.surface, in: RoundedRectangle(cornerRadius: Corner.control, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

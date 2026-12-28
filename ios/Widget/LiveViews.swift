@@ -1,6 +1,7 @@
 import BakimCore
 import Charts
 import SwiftUI
+import WidgetKit
 
 /// Kendiliğinden ilerleyen yaş: iOS, uygulama çalışmasa da saniyeleri sayar.
 private struct AgeText: View {
@@ -17,7 +18,7 @@ private struct AgeText: View {
     }
 }
 
-/// Son üç saatin birleşik noktaları. Eksen yazısı yoktur; şerit 70–180 mg/dL genel aralığıdır.
+/// Son üç saatin birleşik noktaları. Eksen yazısı yoktur; şerit kişinin, yoksa genel aralıktır.
 struct GlanceChart: View {
     let readings: [GlucoseReading]
     let stale: Bool
@@ -25,26 +26,64 @@ struct GlanceChart: View {
     var body: some View {
         let segments = chartSegments(readings.map(\.time))
         let end = readings.last?.time ?? .now, start = end.addingTimeInterval(Double(-LiveState.historyMinutes) * 60)
-        let range = chartValueRange(readings.map(\.mgdl))
+        let limits = GlucoseLimits.current
         Chart {
             RectangleMark(xStart: .value(tr("Başlangıç"), start), xEnd: .value(tr("Bitiş"), end),
-                          yStart: .value(tr("Alt"), generalRange.lowerBound), yEnd: .value(tr("Üst"), generalRange.upperBound))
+                          yStart: .value(tr("Alt"), limits.low), yEnd: .value(tr("Üst"), limits.high))
                 .foregroundStyle(Palette.glucose.opacity(0.16))
             ForEach(Array(readings.enumerated()), id: \.offset) { index, reading in
-                LineMark(x: .value(tr("Saat"), reading.time), y: .value("mg/dL", reading.mgdl), series: .value(tr("Parça"), segments[index]))
+                LineMark(x: .value(tr("Saat"), reading.time), y: .value("mg/dL", min(reading.mgdl, chartScale.upperBound)), series: .value(tr("Parça"), segments[index]))
                     .lineStyle(StrokeStyle(lineWidth: 1))
-                PointMark(x: .value(tr("Saat"), reading.time), y: .value("mg/dL", reading.mgdl))
-                    .symbolSize(index == readings.count - 1 && !stale ? 40 : 7)
+                PointMark(x: .value(tr("Saat"), reading.time), y: .value("mg/dL", min(reading.mgdl, chartScale.upperBound)))
+                    .symbolSize(index == readings.count - 1 && !stale ? 40 : limits.level(reading.mgdl) == .inRange ? 7 : 16)
             }
             .foregroundStyle(Palette.glucose)
         }
         .chartXScale(domain: start...end.addingTimeInterval(240))
-        .chartYScale(domain: range)
+        .chartYScale(domain: chartScale)
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
         .chartLegend(.hidden)
         .opacity(stale ? 0.45 : 1)
         .accessibilityHidden(true)
+    }
+}
+
+/// Son üç saatin seçili görünümdeki resmi; canlı ekranın üst bölümüyle aynı çizimdir.
+struct GlancePicture: View {
+    let readings: [GlucoseReading]
+    let stale: Bool
+    /// Ana ekrandaki küçük boy.
+    let small: Bool
+    @Environment(\.widgetRenderingMode) private var mode
+
+    private var end: Date { readings.last?.time ?? .now }
+    private var points: [CurvePoint] { liveCurve(readings, hours: Double(LiveState.historyMinutes) / 60, now: end) }
+    private var limits: GlucoseLimits { .current }
+
+    var body: some View {
+        // iOS'un tek renge boyadığı görünümde dolu zemin eğriyi örter; orada çizgi grafik kalır.
+        if mode != .fullColor { GlanceChart(readings: readings, stale: stale) } else {
+            picture.opacity(stale ? 0.45 : 1).accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder
+    private var picture: some View {
+        switch Design.current {
+        case .ufuk:
+            let terrain = Terrain(points: points.map { CurvePoint(x: $0.x * 0.94, value: $0.value, segment: $0.segment) }, lineWidth: 2.5, marksLatest: !stale, limits: limits)
+            // Küçük boyda manzara kenarlara kadar uzanır.
+            if small { terrain.padding(.horizontal, -16).padding(.bottom, -16) } else { terrain.clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)) }
+        case .kadran:
+            if small {
+                DotCurve(points: points, dot: 1.3, marksLatest: !stale, limits: limits)
+            } else {
+                Dial(points: dialCurve(readings, now: end), lineWidth: 4, marksLatest: !stale, limits: limits).frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        case .damla:
+            DotCurve(points: points, dot: 1.4, marksLatest: !stale, limits: limits)
+        }
     }
 }
 
@@ -58,31 +97,31 @@ private struct ValueBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            if let person { Text(person).font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
+            if let person { Text(person).font(.text(12, .semibold)).foregroundStyle(Palette.onSkyMuted) }
             switch glance {
             case .needsApp:
-                Text(tr("Bağlantı gerekli")).font(.headline)
-                Text(tr("Bakım Günlüğü'nü açın")).font(.caption)
+                Text(tr("Bağlantı gerekli")).font(.text(17, .semibold))
+                Text(tr("Bakım Günlüğü'nü açın")).font(.text(12))
             case .noData:
-                Text(tr("Veri yok")).font(.headline)
+                Text(tr("Veri yok")).font(.text(17, .semibold))
             case .current(let r):
                 HStack(spacing: 6) {
-                    Text(short(r)).font(.system(size: size, weight: .semibold)).monospacedDigit().layoutPriority(1)
+                    Text(short(r)).font(.number(size)).layoutPriority(1)
                     if let trend = r.trend { TrendArrow(trend: trend).font(.system(size: size * 0.45, weight: .bold)) }
                     // Sınır dışı değer geniştir; birim onu kısaltmasın.
-                    if (40...400).contains(r.mgdl) { Text("mg/dL").font(.caption2).foregroundStyle(.secondary).fixedSize() }
+                    if (40...400).contains(r.mgdl) { Text("mg/dL").font(.text(11)).foregroundStyle(Palette.onSkyMuted).fixedSize() }
                 }
                 if let loop {
-                    AgeText(time: r.time).font(.caption)
-                    Text(loop).font(.caption).foregroundStyle(.secondary)
+                    AgeText(time: r.time).font(.text(12))
+                    Text(loop).font(.text(12)).foregroundStyle(Palette.onSkyMuted)
                 } else {
-                    Text(tr("Ölçüm {0}", clock(r))).font(.caption)
-                    AgeText(time: r.time).font(.caption).foregroundStyle(.secondary)
+                    Text(tr("Ölçüm {0}", clock(r))).font(.text(12))
+                    AgeText(time: r.time).font(.text(12)).foregroundStyle(Palette.onSkyMuted)
                 }
             case .stale(let r):
-                Text(tr("Güncel değil")).font(.headline)
-                Text(tr("Son: {0} mg/dL, {1}", short(r), clock(r))).font(.caption)
-                AgeText(time: r.time).font(.caption).foregroundStyle(.secondary)
+                Text(tr("Güncel değil")).font(.text(17, .semibold))
+                Text(tr("Son: {0} mg/dL, {1}", short(r), clock(r))).font(.text(12))
+                AgeText(time: r.time).font(.text(12)).foregroundStyle(Palette.onSkyMuted)
             }
         }
         .lineLimit(1)
@@ -112,7 +151,7 @@ struct SmallGlance: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             ValueBlock(glance: glance, size: 38)
-            if glance.hasReading, recent.count > 1 { GlanceChart(readings: recent, stale: glance.isStale) }
+            if glance.hasReading, recent.count > 1 { GlancePicture(readings: recent, stale: glance.isStale, small: true) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: glance.hasReading ? .topLeading : .leading)
     }
@@ -128,7 +167,7 @@ struct WideGlance: View {
     var body: some View {
         HStack(spacing: 14) {
             ValueBlock(glance: glance, person: person, loop: loop).frame(width: 156, alignment: .leading)
-            if glance.hasReading, recent.count > 1 { GlanceChart(readings: recent, stale: glance.isStale) }
+            if glance.hasReading, recent.count > 1 { GlancePicture(readings: recent, stale: glance.isStale, small: false) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -143,14 +182,14 @@ struct LargeGlance: View {
     var body: some View {
         if case .current(let r) = glance {
             HStack(spacing: 12) {
-                Text(short(r)).font(.system(size: 76, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).layoutPriority(1)
+                Text(short(r)).font(.number(76)).lineLimit(1).minimumScaleFactor(0.5).layoutPriority(1)
                 if let trend = r.trend { TrendArrow(trend: trend).font(.system(size: 34, weight: .bold)) }
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 2) {
-                    if let person { Text(person).font(.caption.weight(.semibold)) }
-                    AgeText(time: r.time).font(.caption).multilineTextAlignment(.trailing)
+                    if let person { Text(person).font(.text(12, .semibold)) }
+                    AgeText(time: r.time).font(.text(12)).multilineTextAlignment(.trailing)
                     // Dar sütunda IOB ve COB ayrı satırdadır.
-                    if let loop { Text(loop.replacingOccurrences(of: " · ", with: "\n")).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.trailing).lineLimit(2) }
+                    if let loop { Text(loop.replacingOccurrences(of: " · ", with: "\n")).font(.text(12)).foregroundStyle(Palette.onSkyMuted).multilineTextAlignment(.trailing).lineLimit(2) }
                 }
                 .frame(maxWidth: 110, alignment: .trailing)
             }
@@ -190,7 +229,7 @@ struct CompactValue: View {
         HStack(spacing: 2) {
             switch glance {
             case .current(let r):
-                Text(short(r)).font(.system(size: 16, weight: .bold)).monospacedDigit()
+                Text(short(r)).font(.text(16, .bold))
                 if let trend = r.trend { TrendArrow(trend: trend).font(.system(size: 11, weight: .heavy)) }
             case .needsApp, .noData, .stale:
                 Text("—").font(.system(size: 16, weight: .bold))
@@ -206,8 +245,8 @@ struct CompactClock: View {
 
     var body: some View {
         switch glance {
-        case .current(let r): Text(clock(r)).font(.system(size: 14)).monospacedDigit()
-        case .stale(let r): Text(clock(r)).font(.system(size: 14)).monospacedDigit().foregroundStyle(.secondary)
+        case .current(let r): Text(clock(r)).font(.text(14))
+        case .stale(let r): Text(clock(r)).font(.text(14)).foregroundStyle(.secondary)
         case .needsApp, .noData: EmptyView()
         }
     }

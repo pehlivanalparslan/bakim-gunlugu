@@ -88,7 +88,10 @@ public final class Model {
     public record Summary(
             Double total, Double bolus, Double microbolus, Double basal, Double longActing, String lastBolusId, Boolean estimated, List<Gap> gaps) {}
 
-    /** hidden: isteği yapanla paylaşılmayan türler (glucose, insulin, meals); hepsi paylaşılıyorsa yoktur. */
+    /**
+     * hidden: isteği yapanla paylaşılmayan türler (glucose, insulin, meals); hepsi paylaşılıyorsa yoktur.
+     * target: kişinin belirlediği aralık; belirlenmemişse veya şeker paylaşılmıyorsa yoktur.
+     */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record DayView(String day, String today, String now, Summary summary, List<Event> events, List<String> hidden, DayOverview overview) {}
+    public record DayView(String day, String today, String now, Summary summary, List<Event> events, List<String> hidden, DayOverview overview, Target target) {}
 }

@@ -1,46 +1,92 @@
 import BakimCore
 import SwiftUI
 
-// Renk, boyut ve kurallar design/tokens.json ile aynıdır; web ve Android aynı adları kullanır.
+// Renk, köşe ve yazı tipleri design/designs.json, boyutlar design/tokens.json ile aynıdır.
 
 enum Palette {
-    static let background = color(0xEBF0F3, 0x0A1419, high: 0xFFFFFF, 0x000000)
-    static let surface = color(0xFFFFFF, 0x14222A, high: 0xFFFFFF, 0x0B1418)
-    static let text = color(0x0E212C, 0xEAF1F4, high: 0x000000, 0xFFFFFF)
-    static let textMuted = color(0x4E616D, 0x9FB2BC, high: 0x1F2D35, 0xD5E0E5)
-    static let line = color(0xD3DCE2, 0x2A3C46, high: 0x5C6B75, 0x8FA3AE)
-    static let accent = color(0x00647A, 0x5FCBDB, high: 0x003E4D, 0x8FE6F2)
-    static let onAccent = color(0xFFFFFF, 0x05222A, high: 0xFFFFFF, 0x00161B)
-    static let accentSoft = color(0xE1EDF0, 0x17343D, high: 0xD6E9EE, 0x17343D)
-    static let glucose = color(0x007A94, 0x35A9BA, high: 0x00566A, 0x6FD8E6)
-    static let glucoseBand = color(0xDDECEF, 0x10303A, high: 0xCFE6EB, 0x10303A)
-    static let insulin = color(0x6A4BC4, 0x9A86F0, high: 0x3F2299, 0xC4B7FF)
-    static let insulinBasal = color(0xA08CE0, 0x6A57B8, high: 0x6A4BC4, 0x9A86F0)
-    static let insulinSoft = color(0xECE7FA, 0x2A2548, high: 0xE3DBFA, 0x2A2548)
-    static let meal = color(0xC26A00, 0xD08327, high: 0x7A4000, 0xFFB45E)
-    static let mealSoft = color(0xFBEBD8, 0x3B2A15, high: 0xFBE3C6, 0x3B2A15)
-    static let noticeBackground = color(0xFFF0CC, 0x3A2D0E, high: 0xFFF0CC, 0x2B2000)
-    static let noticeText = color(0x664200, 0xF6D78D, high: 0x3D2700, 0xFFE9AE)
-    static let rangeVeryLow = color(0x8C1D18, 0xFFA79E, high: 0x5E0F0B, 0xFFC9C2)
-    static let rangeLow = color(0xD64545, 0xD9534F, high: 0xA81F1F, 0xFF8A85)
-    static let rangeHigh = color(0xC99700, 0xBE8A10, high: 0x7A5B00, 0xFFCB4D)
-    static let rangeVeryHigh = color(0x8A5A00, 0xF2CC60, high: 0x553700, 0xFFE9A0)
-    static let segmentTrack = color(0xD3DCE2, 0x14222A, high: 0xC3CED5, 0x0B1418)
-    static let segmentSelected = color(0xFFFFFF, 0x33505E, high: 0xFFFFFF, 0x33505E)
+    static var background: Color { of(.background) }
+    static var surface: Color { of(.surface) }
+    static var text: Color { of(.text) }
+    static var textMuted: Color { of(.textMuted) }
+    static var line: Color { of(.line) }
+    static var accent: Color { of(.accent) }
+    static var onAccent: Color { of(.onAccent) }
+    static var accentSoft: Color { of(.accentSoft) }
+    static var glucose: Color { of(.glucose) }
+    static var glucoseBand: Color { of(.glucoseBand) }
+    static var insulin: Color { of(.insulin) }
+    static var insulinBasal: Color { of(.insulinBasal) }
+    static var insulinSoft: Color { of(.insulinSoft) }
+    static var meal: Color { of(.meal) }
+    static var mealSoft: Color { of(.mealSoft) }
+    static var noticeBackground: Color { of(.noticeBackground) }
+    static var noticeText: Color { of(.noticeText) }
+    static var segmentTrack: Color { of(.segmentTrack) }
+    static var segmentSelected: Color { of(.segmentSelected) }
+    static var rangeVeryLow: Color { of(.rangeVeryLow) }
+    static var rangeLow: Color { of(.rangeLow) }
+    static var rangeHigh: Color { of(.rangeHigh) }
+    static var rangeVeryHigh: Color { of(.rangeVeryHigh) }
+    static var sky: Color { of(.sky) }
+    static var onSky: Color { of(.onSky) }
+    static var onSkyMuted: Color { of(.onSkyMuted) }
+    static var ridge: Color { of(.ridge) }
+    static var ground: Color { of(.ground) }
+    static var onGround: Color { of(.onGround) }
+    static var onGroundMuted: Color { of(.onGroundMuted) }
+    static var groundButton: Color { of(.groundButton) }
+    static var sun: Color { of(.sun) }
+    static var add: Color { of(.add) }
+    static var onAdd: Color { of(.onAdd) }
+    static var chartHigh: Color { of(.chartHigh) }
+    static var chartHighEdge: Color { of(.chartHighEdge) }
+    static var chartLow: Color { of(.chartLow) }
+    static var chartUrgent: Color { of(.chartUrgent) }
+    static var curve: Color { of(.curve) }
+    static var curveHigh: Color { of(.curveHigh) }
+    static var curveLow: Color { of(.curveLow) }
+    static var curveUrgent: Color { of(.curveUrgent) }
+    static var lowCard: Color { of(.lowCard) }
+    static var lowDeep: Color { of(.lowDeep) }
+    static var onLow: Color { of(.onLow) }
+    static var staleCard: Color { of(.staleCard) }
+    static var onStale: Color { of(.onStale) }
+    static var blockA: Color { of(.blockA) }
+    static var blockB: Color { of(.blockB) }
+    static var blockC: Color { of(.blockC) }
+    static var blockD: Color { of(.blockD) }
+    static var onBlockD: Color { of(.onBlockD) }
 
-    /// `high`, telefonun "Kontrastı Artır" ayarında veya uygulamanın "Yüksek karşıtlık" seçiminde kullanılır.
-    private static func color(_ light: UInt32, _ dark: UInt32, high highLight: UInt32, _ highDark: UInt32) -> Color {
+    /// Seçim ekranındaki örnekler, seçili olmayan görünümün rengini de okur.
+    static func of(_ name: ColorName, _ design: Design = .current) -> Color { colors[design]![name]! }
+
+    private static let colors = Dictionary(uniqueKeysWithValues: Design.allCases.map { design in
+        (design, Dictionary(uniqueKeysWithValues: ColorName.allCases.map { ($0, color(design.shade($0))) }))
+    })
+
+    /// Yüksek karşıtlık, telefonun "Kontrastı Artır" ayarında veya uygulamanın "Yüksek karşıtlık" seçiminde kullanılır.
+    private static func color(_ shade: Shade) -> Color {
         Color(uiColor: UIColor { traits in
-            let high = traits.accessibilityContrast == .high
-            let hex = traits.userInterfaceStyle == .dark ? (high ? highDark : dark) : (high ? highLight : light)
+            let hex = shade.value(dark: traits.userInterfaceStyle == .dark, high: traits.accessibilityContrast == .high)
             return UIColor(red: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
                            blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
         })
     }
 }
 
+/// Seçili görünümün köşe yarıçapları.
+enum Corner {
+    static var card: CGFloat { CGFloat(Design.current.radius.card) }
+    static var row: CGFloat { CGFloat(Design.current.radius.row) }
+    static var button: CGFloat { CGFloat(Design.current.radius.button) }
+    static var control: CGFloat { CGFloat(Design.current.radius.control) }
+    static var icon: CGFloat { CGFloat(Design.current.radius.icon) }
+}
+
 extension EnvironmentValues {
     @Entry var bigButtons = false
+    /// Düğme biçimi ve değiştiriciler görünüm değişince yeniden çizilsin diye okunur; değer `Design.current` ile aynıdır.
+    @Entry var design = Design.standard
     /// Birden çok günlüklü sunucuda açık olan günlüğün kime ait olduğu; formların başlığında yazar.
     @Entry var whose: String?
 }
@@ -49,8 +95,10 @@ extension EnvironmentValues {
 private struct Outline: ViewModifier {
     let radius: CGFloat
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.design) private var design
 
     func body(content: Content) -> some View {
+        let _ = design
         content.overlay {
             if contrast == .increased {
                 RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Palette.line).allowsHitTesting(false)
@@ -72,10 +120,15 @@ struct TypeStyle {
     var weight = Font.Weight.regular
     /// Zaten çok büyük olan sayılar, yazı ayarıyla ekrana sığmayacak kadar büyümez.
     var maxScale = CGFloat.infinity
+    /// Büyük sayı; Kadran bunları dar rakamlarla yazar.
+    var number = false
 
-    static let liveValue = TypeStyle(size: 116, weight: .semibold, maxScale: 1.1)
-    static let liveValueStale = TypeStyle(size: 76, weight: .semibold, maxScale: 1.2)
-    static let total = TypeStyle(size: 44, weight: .semibold, maxScale: 1.5)
+    static let liveValue = TypeStyle(size: 116, weight: .semibold, maxScale: 1.1, number: true)
+    /// Sensörün ölçebildiği aralığın dışında sayı yerine yazan sözcük.
+    static let liveWord = TypeStyle(size: 76, weight: .semibold, maxScale: 1.2, number: true)
+    /// Eski ölçümde değerin yerinde yazan "Güncel değil".
+    static let liveStale = TypeStyle(size: 40, weight: .semibold, maxScale: 1.5)
+    static let total = TypeStyle(size: 44, weight: .semibold, maxScale: 1.5, number: true)
     static let question = TypeStyle(size: 24, weight: .semibold)
     static let title = TypeStyle(size: 20, weight: .bold)
     static let section = TypeStyle(size: 17, weight: .semibold)
@@ -89,9 +142,25 @@ struct TypeStyle {
 private struct TypeModifier: ViewModifier {
     let style: TypeStyle
     @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
+    @Environment(\.design) private var design
 
     func body(content: Content) -> some View {
-        content.font(.system(size: style.size * min(scale, style.maxScale), weight: style.weight).monospacedDigit())
+        let _ = design
+        let size = style.size * min(scale, style.maxScale)
+        content.font(style.number ? Font.number(size) : Font.text(size, style.weight))
+    }
+}
+
+extension Font {
+    // `Font` içinde `Design` SwiftUI'nin kendi türüdür; bu yüzden paket adıyla yazılır.
+    /// Seçili görünümün yazı tipi, eşit genişlikte rakamlarla. Yazı ayarına göre büyütmeyi çağıran yapar.
+    static func text(_ size: CGFloat, _ weight: Font.Weight = .regular, _ design: BakimCore.Design = .current) -> Font {
+        let kind: BakimCore.Design.FontWeight = weight == .regular ? .regular : weight == .bold || weight == .heavy ? .bold : .semibold
+        return .custom(design.font(kind), fixedSize: size).monospacedDigit()
+    }
+
+    static func number(_ size: CGFloat, _ design: BakimCore.Design = .current) -> Font {
+        .custom(design.numberFont, fixedSize: size).monospacedDigit()
     }
 }
 
@@ -103,8 +172,8 @@ extension View {
     func card() -> some View {
         padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .outlined(22)
+            .background(Palette.surface, in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+            .outlined(Corner.card)
     }
 
     /// Alt alta satırlardan oluşan kart; ilk satırın üst çizgisi kartın dışında kalır.
@@ -112,8 +181,8 @@ extension View {
         padding(.top, -1)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.surface)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .outlined(22)
+            .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+            .outlined(Corner.card)
     }
 
     func rowLine() -> some View {
@@ -126,20 +195,36 @@ extension View {
 }
 
 /// Bütün ekranların kaydırılan zemini. Geniş ekranda içerik ortada kalır; durum çubuğunun altına yazı girmez.
-struct Page<Content: View>: View {
-    @ViewBuilder let content: Content
+struct Page<Hero: View, Content: View>: View {
+    private let top: Color
+    private let hero: Hero
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) where Hero == EmptyView {
+        self.init(top: Palette.background, hero: { EmptyView() }, content: content)
+    }
+
+    /// `hero` ekranın üstünde, kenardan kenara durur; `top` onun rengidir ve durum çubuğunu da boyar.
+    init(top: Color, @ViewBuilder hero: () -> Hero, @ViewBuilder content: () -> Content) {
+        (self.top, self.hero, self.content) = (top, hero(), content())
+    }
 
     var body: some View {
         ScrollView {
-            content
-                .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity)
-                .padding(.bottom, 24)
+            VStack(spacing: 0) {
+                hero
+                content
+                    .frame(maxWidth: 640)
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 24)
+            }
+            // Aşağı çekince üst bölümün rengi sürer. İçerikle birlikte kayar; sabit dursaydı kaydırılan yazıların arkasında kalırdı.
+            .background(alignment: .top) { top.frame(height: 2000).offset(y: -2000).allowsHitTesting(false).accessibilityHidden(true) }
         }
         .foregroundStyle(Palette.text)
-        .background(Palette.background)
+        .background(Palette.background, ignoresSafeAreaEdges: .all)
         .safeAreaInset(edge: .top, spacing: 0) {
-            Color.clear.frame(height: 0).background(Palette.background, ignoresSafeAreaEdges: .top)
+            Color.clear.frame(height: 0).background(top, ignoresSafeAreaEdges: .top)
         }
     }
 }
@@ -157,9 +242,9 @@ struct SquareButton: View {
                 .font(.system(size: big ? 23 : 17, weight: .semibold))
                 .foregroundStyle(enabled ? Palette.text : Palette.line)
                 .frame(width: big ? 58 : 44, height: big ? 58 : 44)
-                .background(enabled ? Palette.surface : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(enabled ? Palette.surface : .clear, in: RoundedRectangle(cornerRadius: Corner.control, style: .continuous))
                 .overlay {
-                    if enabled { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.line) }
+                    if enabled { RoundedRectangle(cornerRadius: Corner.control, style: .continuous).strokeBorder(Palette.line) }
                 }
                 .contentShape(Rectangle())
         }
@@ -191,8 +276,10 @@ struct SheetHeader: View {
 
 struct PrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.design) private var design
 
     func makeBody(configuration: Configuration) -> some View {
+        let _ = design
         configuration.label
             .type(.section)
             .multilineTextAlignment(.center)
@@ -200,13 +287,16 @@ struct PrimaryButtonStyle: ButtonStyle {
             .padding(.horizontal, 20)
             .frame(maxWidth: .infinity)
             .tall(56)
-            .background(enabled ? Palette.accent : Palette.line, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(enabled ? Palette.accent : Palette.line, in: RoundedRectangle(cornerRadius: Corner.button, style: .continuous))
             .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
 
 struct SecondaryButtonStyle: ButtonStyle {
+    @Environment(\.design) private var design
+
     func makeBody(configuration: Configuration) -> some View {
+        let _ = design
         configuration.label
             .type(.bodyStrong)
             .multilineTextAlignment(.center)
@@ -214,7 +304,7 @@ struct SecondaryButtonStyle: ButtonStyle {
             .padding(.horizontal, 20)
             .frame(maxWidth: .infinity)
             .tall(52)
-            .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Palette.textMuted) }
+            .overlay { RoundedRectangle(cornerRadius: Corner.button, style: .continuous).strokeBorder(Palette.textMuted) }
             .contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.6 : 1)
     }
@@ -231,7 +321,7 @@ struct Notice<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 14)
             .padding(.horizontal, 16)
-            .background(Palette.noticeBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(Palette.noticeBackground, in: RoundedRectangle(cornerRadius: Corner.control, style: .continuous))
     }
 }
 
@@ -285,7 +375,7 @@ struct RecordIcon: View {
             .font(.system(size: 17, weight: .medium))
             .foregroundStyle(kind.color)
             .frame(width: 36, height: 36)
-            .background(kind.soft, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .background(kind.soft, in: RoundedRectangle(cornerRadius: Corner.icon, style: .continuous))
             .accessibilityHidden(true)
     }
 }
@@ -359,7 +449,7 @@ struct Segments<Value: Hashable>: View {
                         .padding(.horizontal, 4)
                         .frame(maxWidth: .infinity)
                         .tall(46)
-                        .background(on ? Palette.segmentSelected : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background(on ? Palette.segmentSelected : .clear, in: RoundedRectangle(cornerRadius: Corner.control, style: .continuous))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -367,7 +457,7 @@ struct Segments<Value: Hashable>: View {
             }
         }
         .padding(4)
-        .background(Palette.segmentTrack, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(Palette.segmentTrack, in: RoundedRectangle(cornerRadius: Corner.control + 4, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
     }
@@ -386,9 +476,9 @@ struct InputField<Field: View>: View {
                 .type(TypeStyle(size: 17))
                 .padding(.horizontal, 14)
                 .tall(52)
-                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(Palette.surface, in: RoundedRectangle(cornerRadius: Corner.control, style: .continuous))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    RoundedRectangle(cornerRadius: Corner.control, style: .continuous)
                         .strokeBorder(focused ? Palette.accent : Palette.textMuted, lineWidth: focused ? 2 : 1)
                         .allowsHitTesting(false)
                 }
@@ -412,7 +502,7 @@ struct AmountField<Field: Hashable>: View {
             Text(label).type(TypeStyle(size: 15, weight: .semibold)).accessibilityHidden(true)
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 TextField(label, text: $text, prompt: Text(verbatim: ""))
-                    .type(TypeStyle(size: 64, weight: .semibold, maxScale: 1.2))
+                    .type(TypeStyle(size: 64, weight: .semibold, maxScale: 1.2, number: true))
                     .keyboardType(whole ? .numberPad : .decimalPad)
                     .focused(focus, equals: field)
                     .accessibilityLabel("\(label) (\(unit))")

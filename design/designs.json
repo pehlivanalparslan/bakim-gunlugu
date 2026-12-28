@@ -1,0 +1,1334 @@
+{
+  "use": {
+    "sky": "Ekranın üst bölümü",
+    "onSky": "Üst bölümün yazısı",
+    "onSkyMuted": "Üst bölümün ikincil yazısı",
+    "ridge": "Arka sırt, kadranın ve grafiğin aralık halkası",
+    "ground": "Eğrinin altı, kadran zemini",
+    "onGround": "Zemin yazısı",
+    "onGroundMuted": "Zeminin ikincil yazısı",
+    "groundButton": "Zemin üstündeki düğme",
+    "sun": "Güneş, ay, vurgu",
+    "add": "Kayıt ekle düğmesi",
+    "onAdd": "Kayıt ekle işareti",
+    "curve": "Üst bölümdeki şeker eğrisi",
+    "chartHigh": "Grafikte aralığın üstü (sarı)",
+    "chartHighEdge": "Sarının kenar çizgisi",
+    "chartLow": "Grafikte aralığın altı (kırmızı)",
+    "chartUrgent": "Grafikte 70 mg/dL altı (daha vurgulu kırmızı)",
+    "curveHigh": "Üst bölümdeki eğride aralığın üstü (sarı)",
+    "curveLow": "Üst bölümdeki eğride aralığın altı (kırmızı)",
+    "curveUrgent": "Üst bölümdeki eğride 70 mg/dL altı (daha vurgulu kırmızı)",
+    "lowCard": "Düşük şeker kartı",
+    "lowDeep": "Düşük kartının koyu bölümü",
+    "onLow": "Düşük kartının yazısı",
+    "staleCard": "Güncel olmayan değer kartı",
+    "onStale": "Güncel olmayan kartın yazısı",
+    "blockA": "Renkli blok, gün bölümü 1",
+    "blockB": "Renkli blok, gün bölümü 2",
+    "blockC": "Renkli blok, gün bölümü 3",
+    "blockD": "Renkli blok, gün bölümü 4",
+    "onBlockD": "4. bloğun yazısı"
+  },
+  "designs": {
+    "ufuk": {
+      "color": {
+        "background": {
+          "light": "#B4E1DC",
+          "dark": "#141A42"
+        },
+        "surface": {
+          "light": "#FFFFFF",
+          "dark": "#232C66"
+        },
+        "text": {
+          "light": "#062C33",
+          "dark": "#EEF1FF"
+        },
+        "textMuted": {
+          "light": "#35606A",
+          "dark": "#BAC3EA"
+        },
+        "line": {
+          "light": "#D3E4E3",
+          "dark": "#3D4790"
+        },
+        "accent": {
+          "light": "#0C4F57",
+          "dark": "#FFCB52"
+        },
+        "onAccent": {
+          "light": "#FFFFFF",
+          "dark": "#062C33"
+        },
+        "accentSoft": {
+          "light": "#DDEFED",
+          "dark": "#323D80"
+        },
+        "glucose": {
+          "light": "#0C6A72",
+          "dark": "#A9BBFF"
+        },
+        "glucoseBand": {
+          "light": "#DDEFED",
+          "dark": "#303A7C"
+        },
+        "insulin": {
+          "light": "#5B46B8",
+          "dark": "#CDBBFF"
+        },
+        "insulinBasal": {
+          "light": "#9C8CDD",
+          "dark": "#8E7BDD"
+        },
+        "insulinSoft": {
+          "light": "#E9E5FA",
+          "dark": "#3E3585"
+        },
+        "meal": {
+          "light": "#9A5200",
+          "dark": "#FFB85C"
+        },
+        "mealSoft": {
+          "light": "#FFE9BD",
+          "dark": "#53401F"
+        },
+        "noticeBackground": {
+          "light": "#FFE9BD",
+          "dark": "#53401F"
+        },
+        "noticeText": {
+          "light": "#5C3800",
+          "dark": "#FFE6B0"
+        },
+        "segmentTrack": {
+          "light": "#CFE6E4",
+          "dark": "#151B45"
+        },
+        "segmentSelected": {
+          "light": "#FFFFFF",
+          "dark": "#4553A6"
+        },
+        "rangeVeryLow": {
+          "light": "#5E0428",
+          "dark": "#FFD0DF"
+        },
+        "rangeLow": {
+          "light": "#FF7FA8",
+          "dark": "#FF5C93"
+        },
+        "rangeHigh": {
+          "light": "#FFB341",
+          "dark": "#FFC766"
+        },
+        "rangeVeryHigh": {
+          "light": "#9A5200",
+          "dark": "#C97A14"
+        },
+        "sky": {
+          "light": "#B4E1DC",
+          "dark": "#1A2150"
+        },
+        "onSky": {
+          "light": "#062C33",
+          "dark": "#EEF1FF"
+        },
+        "onSkyMuted": {
+          "light": "#35606A",
+          "dark": "#B3BCE6"
+        },
+        "ridge": {
+          "light": "#6DBBB6",
+          "dark": "#303B80"
+        },
+        "ground": {
+          "light": "#0C4F57",
+          "dark": "#0C1033"
+        },
+        "onGround": {
+          "light": "#FFFFFF",
+          "dark": "#FFFFFF"
+        },
+        "onGroundMuted": {
+          "light": "#BFE0DE",
+          "dark": "#B3BCE6"
+        },
+        "groundButton": {
+          "light": "#1B6F76",
+          "dark": "#2A347A"
+        },
+        "sun": {
+          "light": "#FFCB52",
+          "dark": "#F3EDD2"
+        },
+        "add": {
+          "light": "#FFCB52",
+          "dark": "#FFCB52"
+        },
+        "onAdd": {
+          "light": "#062C33",
+          "dark": "#062C33"
+        },
+        "curve": {
+          "light": "#FFFFFF",
+          "dark": "#FFFFFF"
+        },
+        "chartHigh": {
+          "light": "#FFC91F",
+          "dark": "#FFD54A"
+        },
+        "chartHighEdge": {
+          "light": "#7A5900",
+          "dark": "#FFD54A"
+        },
+        "chartLow": {
+          "light": "#E8575C",
+          "dark": "#FF8A85"
+        },
+        "chartUrgent": {
+          "light": "#B8001F",
+          "dark": "#FF2E43"
+        },
+        "curveHigh": {
+          "light": "#FFC91F",
+          "dark": "#FFD54A"
+        },
+        "curveLow": {
+          "light": "#F0696E",
+          "dark": "#FF8A85"
+        },
+        "curveUrgent": {
+          "light": "#E3122D",
+          "dark": "#FF2E43"
+        },
+        "lowCard": {
+          "light": "#7E0B3A",
+          "dark": "#7E0B3A"
+        },
+        "lowDeep": {
+          "light": "#5A0628",
+          "dark": "#5A0628"
+        },
+        "onLow": {
+          "light": "#FFFFFF",
+          "dark": "#FFFFFF"
+        },
+        "staleCard": {
+          "light": "#D3DAD9",
+          "dark": "#39426A"
+        },
+        "onStale": {
+          "light": "#27424A",
+          "dark": "#DDE2F2"
+        },
+        "blockA": {
+          "light": "#B4E1DC",
+          "dark": "#1A2150"
+        },
+        "blockB": {
+          "light": "#FFD9A0",
+          "dark": "#53401F"
+        },
+        "blockC": {
+          "light": "#F0A48C",
+          "dark": "#5E2F3A"
+        },
+        "blockD": {
+          "light": "#232B66",
+          "dark": "#0C1033"
+        },
+        "onBlockD": {
+          "light": "#FFFFFF",
+          "dark": "#FFFFFF"
+        }
+      },
+      "highContrast": {
+        "background": {
+          "light": "#FFFFFF",
+          "dark": "#000000"
+        },
+        "surface": {
+          "light": "#FFFFFF",
+          "dark": "#0A0D1E"
+        },
+        "text": {
+          "light": "#000000",
+          "dark": "#FFFFFF"
+        },
+        "textMuted": {
+          "light": "#244148",
+          "dark": "#F5F6FC"
+        },
+        "line": {
+          "light": "#4E7F7C",
+          "dark": "#6D77C1"
+        },
+        "accent": {
+          "light": "#0B4B53",
+          "dark": "#FFE5A9"
+        },
+        "onAccent": {
+          "light": "#FFFFFF",
+          "dark": "#000000"
+        },
+        "accentSoft": {
+          "light": "#DDEFED",
+          "dark": "#323D80"
+        },
+        "glucose": {
+          "light": "#0A555B",
+          "dark": "#C8D3FF"
+        },
+        "glucoseBand": {
+          "light": "#DDEFED",
+          "dark": "#303A7C"
+        },
+        "insulin": {
+          "light": "#4C3B9A",
+          "dark": "#DCCFFF"
+        },
+        "insulinBasal": {
+          "light": "#8B78D7",
+          "dark": "#8E7BDD"
+        },
+        "insulinSoft": {
+          "light": "#E9E5FA",
+          "dark": "#3E3585"
+        },
+        "meal": {
+          "light": "#763F00",
+          "dark": "#FFD399"
+        },
+        "mealSoft": {
+          "light": "#FFE9BD",
+          "dark": "#53401F"
+        },
+        "noticeBackground": {
+          "light": "#FFE9BD",
+          "dark": "#53401F"
+        },
+        "noticeText": {
+          "light": "#4D2F00",
+          "dark": "#FFFFFF"
+        },
+        "segmentTrack": {
+          "light": "#CFE6E4",
+          "dark": "#151B45"
+        },
+        "segmentSelected": {
+          "light": "#FFFFFF",
+          "dark": "#4553A6"
+        },
+        "rangeVeryLow": {
+          "light": "#5E0428",
+          "dark": "#FFD0DF"
+        },
+        "rangeLow": {
+          "light": "#EA004B",
+          "dark": "#FF5C93"
+        },
+        "rangeHigh": {
+          "light": "#A76400",
+          "dark": "#FFC766"
+        },
+        "rangeVeryHigh": {
+          "light": "#5D3100",
+          "dark": "#C97A14"
+        },
+        "sky": {
+          "light": "#B4E1DC",
+          "dark": "#1A2150"
+        },
+        "onSky": {
+          "light": "#000000",
+          "dark": "#FFFFFF"
+        },
+        "onSkyMuted": {
+          "light": "#27474F",
+          "dark": "#B3BCE6"
+        },
+        "ridge": {
+          "light": "#6DBBB6",
+          "dark": "#303B80"
+        },
+        "ground": {
+          "light": "#0C4F57",
+          "dark": "#0C1033"
+        },
+        "onGround": {
+          "light": "#FFFFFF",
+          "dark": "#FFFFFF"
+        },
+        "onGroundMuted": {
+          "light": "#CDE7E5",
+          "dark": "#B3BCE6"
+        },
+        "groundButton": {
+          "light": "#1B6F76",
+          "dark": "#2A347A"
+        },
+        "sun": {
+          "light": "#FFCB52",
+          "dark": "#F3EDD2"
+        },
+        "add": {
+          "light": "#FFCB52",
+          "dark": "#FFCB52"
+        },
+        "onAdd": {
+          "light": "#000000",
+          "dark": "#000000"
+        },
+        "curve": {
+          "light": "#FFFFFF",
+          "dark": "#FFFFFF"
+        },
+        "chartHigh": {
+          "light": "#FFC91F",
+          "dark": "#FFD54A"
+        },
+        "chartHighEdge": {
+          "light": "#705200",
+          "dark": "#FFD54A"
+        },
+        "chartLow": {
+          "light": "#E22A30",
+          "dark": "#FF8A85"
+        },
+        "chartUrgent": {
+          "light": "#A4001C",
+          "dark": "#FF2E43"
+        },
+        "curveHigh": {
+          "light": "#FFC91F",
+          "dark": "#FFD54A"
+        },
+        "curveLow": {
+          "light": "#F0696E",
+          "dark": "#FF8A85"
+        },
+        "curveUrgent": {
+          "light": "#E3122D",
+          "dark": "#FF2E43"
+        },
+        "lowCard": {
+          "light": "#7E0B3A",
+          "dark": "#7E0B3A"
+        },
+        "lowDeep": {
+          "light": "#5A0628",
+          "dark": "#5A0628"
+        },
+        "onLow": {
+          "light": "#FFFFFF",
+          "dark": "#FFFFFF"
+        },
+        "staleCard": {
+          "light": "#D3DAD9",
+          "dark": "#39426A"
+        },
+        "onStale": {
+          "light": "#233C43",
+          "dark": "#E8EBF6"
+        },
+        "blockA": {
+          "light": "#B4E1DC",
+          "dark": "#1A2150"
+        },
+        "blockB": {
+          "light": "#FFD9A0",
+          "dark": "#53401F"
+        },
+        "blockC": {
+          "light": "#F0A48C",
+          "dark": "#5E2F3A"
+        },
+        "blockD": {
+          "light": "#232B66",
+          "dark": "#0C1033"
+        },
+        "onBlockD": {
+          "light": "#FFFFFF",
+          "dark": "#FFFFFF"
+        }
+      },
+      "radius": {
+        "card": 26,
+        "row": 24,
+        "button": 28,
+        "control": 20,
+        "icon": 18
+      },
+      "font": {
+        "text": "BricolageGrotesque",
+        "display": "BricolageGrotesque"
+      }
+    },
+    "kadran": {
+      "color": {
+        "background": {
+          "light": "#F2F4FD",
+          "dark": "#070B26"
+        },
+        "surface": {
+          "light": "#FFFFFF",
+          "dark": "#121A4C"
+        },
+        "text": {
+          "light": "#0D1545",
+          "dark": "#F1F4FF"
+        },
+        "textMuted": {
+          "light": "#4B5583",
+          "dark": "#B4BDEA"
+        },
+        "line": {
+          "light": "#D8DEF5",
+          "dark": "#2C3778"
+        },
+        "accent": {
+          "light": "#1F35C7",
+          "dark": "#91A3FF"
+        },
+        "onAccent": {
+          "light": "#FFFFFF",
+          "dark": "#070B26"
+        },
+        "accentSoft": {
+          "light": "#E9EDFD",
+          "dark": "#1F2A6B"
+        },
+        "glucose": {
+          "light": "#1F35C7",
+          "dark": "#91A3FF"
+        },
+        "glucoseBand": {
+          "light": "#E9EDFD",
+          "dark": "#1F2A6B"
+        },
+        "insulin": {
+          "light": "#8A2BB0",
+          "dark": "#DDA0F5"
+        },
+        "insulinBasal": {
+          "light": "#BE7FD8",
+          "dark": "#9A55B5"
+        },
+        "insulinSoft": {
+          "light": "#F5E8FA",
+          "dark": "#43225A"
+        },
+        "meal": {
+          "light": "#985500",
+          "dark": "#FFC83D"
+        },
+        "mealSoft": {
+          "light": "#FFEFCB",
+          "dark": "#4A3A10"
+        },
+        "noticeBackground": {
+          "light": "#FFEFCB",
+          "dark": "#4A3A10"
+        },
+        "noticeText": {
+          "light": "#563700",
+          "dark": "#FFE9A8"
+        },
+        "segmentTrack": {
+          "light": "#DDE3FA",
+          "dark": "#0C123A"
+        },
+        "segmentSelected": {
+          "light": "#FFFFFF",
+          "dark": "#3A49A8"
+        },
+        "rangeVeryLow": {
+          "light": "#8C0F3A",
+          "dark": "#FFCBD8"
+        },
+        "rangeLow": {
+          "light": "#E0567E",
+          "dark": "#F0567F"
+        },
+        "rangeHigh": {
+          "light": "#E89A00",
+          "dark": "#FFC83D"
+        },
+        "rangeVeryHigh": {
+          "light": "#8A4A00",
+          "dark": "#C07A10"
+        },
+        "sky": {
+          "light": "#1F35C7",
+          "dark": "#070B26"
+        },
+        "onSky": {
+          "light": "#FFFFFF",
+          "dark": "#FFFFFF"
+        },
+        "onSkyMuted": {
+          "light": "#D3DBFF",
+          "dark": "#B4BDEA"
+        },
+        "ridge": {
+          "light": "#3148DA",
+          "dark": "#232E78"
+        },
+        "ground": {
+          "light": "#1629A6",
+          "dark": "#111A54"
+        },
+        "onGround": {
+          "light": "#FFFFFF",
+          "dark": "#FFFFFF"
+        },
+        "onGroundMuted": {
+          "light": "#D3DBFF",
+          "dark": "#C2CBF5"
+        },
+        "groundButton": {
+          "light": "#3148DA",
+          "dark": "#232E78"
+        },
+        "sun": {
+          "light": "#FFC83D",
+          "dark": "#FFC83D"
+        },
+        "add": {
+          "light": "#1F35C7",
+          "dark": "#91A3FF"
+        },
+        "onAdd": {
+          "light": "#FFFFFF",
+          "dark": "#070B26"
+        },
+        "curve": {
+          "light": "#FFFFFF",
+          "dark": "#FFFFFF"
+        },
+        "chartHigh": {
+          "light": "#FFC91F",
+          "dark": "#FFD54A"
+        },
+        "chartHighEdge": {
+          "light": "#7A5900",
+          "dark": "#FFD54A"
+        },
+        "chartLow": {
+          "light": "#E8575C",
+          "dark": "#FF8A85"
+        },
+        "chartUrgent": {
+          "light": "#B8001F",
+          "dark": "#FF2E43"
+        },
+        "curveHigh": {
+          "light": "#FFD23D",
+          "dark": "#FFD23D"
+        },
+        "curveLow": {
+          "light": "#FF8A85",
+          "dark": "#FF8A85"
+        },
+        "curveUrgent": {
+          "light": "#FF3344",
+          "dark": "#FF3344"
+        },
+        "lowCard": {
+          "light": "#8C0F3A",
+          "dark": "#8C0F3A"
+        },
+        "lowDeep": {
+          "light": "#6B0A2C",
+          "dark": "#6B0A2C"
+        },
+        "onLow": {
+          "light": "#FFFFFF",
+          "dark": "#FFFFFF"
+        },
+        "staleCard": {
+          "light": "#E4E7F2",
+          "dark": "#2A3056"
+        },
+        "onStale": {
+          "light": "#2B3152",
+          "dark": "#DFE3F5"
+        },
+        "blockA": {
+          "light": "#E9EDFD",
+          "dark": "#1F2A6B"
+        },
+        "blockB": {
+          "light": "#E9EDFD",
+          "dark": "#1F2A6B"
+        },
+        "blockC": {
+          "light": "#E9EDFD",
+          "dark": "#1F2A6B"
+        },
+        "blockD": {
+          "light": "#1F35C7",
+          "dark": "#111A54"
+        },
+        "onBlockD": {
+          "light": "#FFFFFF",
+          "dark": "#FFFFFF"
+        }
+      },
+      "highContrast": {
+        "background": {
+          "light": "#FFFFFF",
+          "dark": "#000000"
+        },
+        "surface": {
+          "light": "#FFFFFF",
+          "dark": "#090D27"
+        },
+        "text": {
+          "light": "#000000",
+          "dark": "#FFFFFF"
+        },
+        "textMuted": {
+          "light": "#353C5C",
+          "dark": "#D0D6F2"
+        },
+        "line": {
+          "light": "#5670D4",
+          "dark": "#6775C7"
+        },
+        "accent": {
+          "light": "#1D31BA",
+          "dark": "#BFC9FF"
+        },
+        "onAccent": {
+          "light": "#FFFFFF",
+          "dark": "#000000"
+        },
+        "accentSoft": {
+          "light": "#E9EDFD",
+          "dark": "#1F2A6B"
+        },
+        "glucose": {
+          "light": "#1F35C7",
+          "dark": "#B0BDFF"
+        },
+        "glucoseBand": {
+          "light": "#E9EDFD",
+          "dark": "#1F2A6B"
+        },
+        "insulin": {
+          "light": "#772597",
+          "dark": "#E2AEF6"
+        },
+        "insulinBasal": {
+          "light": "#B46BD2",
+          "dark": "#9A55B5"
+        },
+        "insulinSoft": {
+          "light": "#F5E8FA",
+          "dark": "#43225A"
+        },
+        "meal": {
+          "light": "#744100",
+          "dark": "#FFC83D"
+        },
+        "mealSoft": {
+          "light": "#FFEFCB",
+          "dark": "#4A3A10"
+        },
+        "noticeBackground": {
+          "light": "#FFEFCB",
+          "dark": "#4A3A10"
+        },
+        "noticeText": {
+          "light": "#513400",
+          "dark": "#FFF5D6"
+        },
+        "segmentTrack": {
+          "light": "#DDE3FA",
+          "dark": "#0C123A"
+        },
+        "segmentSelected": {
+          "light": "#FFFFFF",
+          "dark": "#3A49A8"
+        },
+        "rangeVeryLow": {
+          "light": "#8C0F3A",
+          "dark": "#FFCBD8"
+        },
+        "rangeLow": {
+          "light": "#DA3464",
+          "dark": "#F0567F"
+        },
+        "rangeHigh": {
+          "light": "#A16B00",
+          "dark": "#FFC83D"
+        },
+        "rangeVeryHigh": {
+          "light": "#5C3100",
+          "dark": "#C07A10"
+        },
+        "sky": {
+          "light": "#1F35C7",
+          "dark": "#070B26"
+        },
+        "onSky": {
+          "light": "#FFFFFF",
+          "dark": "#FFFFFF"
+        },
+        "onSkyMuted": {
+          "light": "#E2E8FF",
+          "dark": "#B4BDEA"
+        },
+        "ridge": {
+          "light": "#3148DA",
+          "dark": "#232E78"
+        },
+        "ground": {
+          "light": "#1629A6",
+          "dark": "#111A54"
+        },
+        "onGround": {
+          "light": "#FFFFFF",
+          "dark": "#FFFFFF"
+        },
+        "onGroundMuted": {
+          "light": "#D3DBFF",
+          "dark": "#C2CBF5"
+        },
+        "groundButton": {
+          "light": "#3148DA",
+          "dark": "#232E78"
+        },
+        "sun": {
+          "light": "#FFC83D",
+          "dark": "#FFC83D"
+        },
+        "add": {
+          "light": "#1F35C7",
+          "dark": "#91A3FF"
+        },
+        "onAdd": {
+          "light": "#FFFFFF",
+          "dark": "#000000"
+        },
+        "curve": {
+          "light": "#FFFFFF",
+          "dark": "#FFFFFF"
+        },
+        "chartHigh": {
+          "light": "#FFC91F",
+          "dark": "#FFD54A"
+        },
+        "chartHighEdge": {
+          "light": "#705200",
+          "dark": "#FFD54A"
+        },
+        "chartLow": {
+          "light": "#E22A30",
+          "dark": "#FF8A85"
+        },
+        "chartUrgent": {
+          "light": "#A4001C",
+          "dark": "#FF2E43"
+        },
+        "curveHigh": {
+          "light": "#FFD23D",
+          "dark": "#FFD23D"
+        },
+        "curveLow": {
+          "light": "#FF8A85",
+          "dark": "#FF8A85"
+        },
+        "curveUrgent": {
+          "light": "#FF3344",
+          "dark": "#FF3344"
+        },
+        "lowCard": {
+          "light": "#8C0F3A",
+          "dark": "#8C0F3A"
+        },
+        "lowDeep": {
+          "light": "#6B0A2C",
+          "dark": "#6B0A2C"
+        },
+        "onLow": {
+          "light": "#FFFFFF",
+          "dark": "#FFFFFF"
+        },
+        "staleCard": {
+          "light": "#E4E7F2",
+          "dark": "#2A3056"
+        },
+        "onStale": {
+          "light": "#2B3152",
+          "dark": "#DFE3F5"
+        },
+        "blockA": {
+          "light": "#E9EDFD",
+          "dark": "#1F2A6B"
+        },
+        "blockB": {
+          "light": "#E9EDFD",
+          "dark": "#1F2A6B"
+        },
+        "blockC": {
+          "light": "#E9EDFD",
+          "dark": "#1F2A6B"
+        },
+        "blockD": {
+          "light": "#1F35C7",
+          "dark": "#111A54"
+        },
+        "onBlockD": {
+          "light": "#FFFFFF",
+          "dark": "#FFFFFF"
+        }
+      },
+      "radius": {
+        "card": 14,
+        "row": 14,
+        "button": 12,
+        "control": 11,
+        "icon": 10
+      },
+      "font": {
+        "text": "SofiaSans",
+        "display": "SofiaSansExtraCondensed"
+      }
+    },
+    "damla": {
+      "color": {
+        "background": {
+          "light": "#F1EDF8",
+          "dark": "#170B26"
+        },
+        "surface": {
+          "light": "#FFFFFF",
+          "dark": "#2A1840"
+        },
+        "text": {
+          "light": "#2B1743",
+          "dark": "#F6F0FF"
+        },
+        "textMuted": {
+          "light": "#5D4B73",
+          "dark": "#CBBBE0"
+        },
+        "line": {
+          "light": "#DDD4EA",
+          "dark": "#4A3568"
+        },
+        "accent": {
+          "light": "#4A2478",
+          "dark": "#D5EC6A"
+        },
+        "onAccent": {
+          "light": "#FFFFFF",
+          "dark": "#2B1743"
+        },
+        "accentSoft": {
+          "light": "#EAE2F7",
+          "dark": "#3D2A5C"
+        },
+        "glucose": {
+          "light": "#4A2478",
+          "dark": "#D9C8FF"
+        },
+        "glucoseBand": {
+          "light": "#EAE2F7",
+          "dark": "#3D2A5C"
+        },
+        "insulin": {
+          "light": "#0B6B58",
+          "dark": "#7FDCC2"
+        },
+        "insulinBasal": {
+          "light": "#5FB39E",
+          "dark": "#3E9780"
+        },
+        "insulinSoft": {
+          "light": "#D4F2E8",
+          "dark": "#164A3E"
+        },
+        "meal": {
+          "light": "#9C4A00",
+          "dark": "#FFC68C"
+        },
+        "mealSoft": {
+          "light": "#FFE3C4",
+          "dark": "#55330F"
+        },
+        "noticeBackground": {
+          "light": "#FFE3C4",
+          "dark": "#55330F"
+        },
+        "noticeText": {
+          "light": "#5A2E00",
+          "dark": "#FFE6CC"
+        },
+        "segmentTrack": {
+          "light": "#DED3EE",
+          "dark": "#1E1030"
+        },
+        "segmentSelected": {
+          "light": "#FFFFFF",
+          "dark": "#5B3E88"
+        },
+        "rangeVeryLow": {
+          "light": "#A10D45",
+          "dark": "#FFC2D8"
+        },
+        "rangeLow": {
+          "light": "#E2598C",
+          "dark": "#F0609A"
+        },
+        "rangeHigh": {
+          "light": "#F08A1D",
+          "dark": "#FFB45E"
+        },
+        "rangeVeryHigh": {
+          "light": "#8A3F00",
+          "dark": "#C46A12"
+        },
+        "sky": {
+          "light": "#D5EC6A",
+          "dark": "#34431A"
+        },
+        "onSky": {
+          "light": "#2B1743",
+          "dark": "#F6F0FF"
+        },
+        "onSkyMuted": {
+          "light": "#4B3A60",
+          "dark": "#DDE6C4"
+        },
+        "ridge": {
+          "light": "#EBF6B8",
+          "dark": "#4B5C2C"
+        },
+        "ground": {
+          "light": "#4A2478",
+          "dark": "#D5EC6A"
+        },
+        "onGround": {
+          "light": "#FFFFFF",
+          "dark": "#2B1743"
+        },
+        "onGroundMuted": {
+          "light": "#E3D6F5",
+          "dark": "#43315C"
+        },
+        "groundButton": {
+          "light": "#4A2478",
+          "dark": "#D5EC6A"
+        },
+        "sun": {
+          "light": "#4A2478",
+          "dark": "#D5EC6A"
+        },
+        "add": {
+          "light": "#4A2478",
+          "dark": "#D5EC6A"
+        },
+        "onAdd": {
+          "light": "#FFFFFF",
+          "dark": "#2B1743"
+        },
+        "curve": {
+          "light": "#2B1743",
+          "dark": "#F6F0FF"
+        },
+        "chartHigh": {
+          "light": "#FFC91F",
+          "dark": "#FFD54A"
+        },
+        "chartHighEdge": {
+          "light": "#7A5900",
+          "dark": "#FFD54A"
+        },
+        "chartLow": {
+          "light": "#E8575C",
+          "dark": "#FF8A85"
+        },
+        "chartUrgent": {
+          "light": "#B8001F",
+          "dark": "#FF2E43"
+        },
+        "curveHigh": {
+          "light": "#FFC400",
+          "dark": "#FFD54A"
+        },
+        "curveLow": {
+          "light": "#F0696E",
+          "dark": "#FF8A85"
+        },
+        "curveUrgent": {
+          "light": "#C8001E",
+          "dark": "#FF3B4E"
+        },
+        "lowCard": {
+          "light": "#A10D45",
+          "dark": "#A10D45"
+        },
+        "lowDeep": {
+          "light": "#7C0834",
+          "dark": "#7C0834"
+        },
+        "onLow": {
+          "light": "#FFFFFF",
+          "dark": "#FFFFFF"
+        },
+        "staleCard": {
+          "light": "#D9D4DF",
+          "dark": "#443B50"
+        },
+        "onStale": {
+          "light": "#3A3145",
+          "dark": "#E9E3F0"
+        },
+        "blockA": {
+          "light": "#D5EC6A",
+          "dark": "#34431A"
+        },
+        "blockB": {
+          "light": "#CBBBF5",
+          "dark": "#3A2A66"
+        },
+        "blockC": {
+          "light": "#FFC68C",
+          "dark": "#55330F"
+        },
+        "blockD": {
+          "light": "#A6E3CF",
+          "dark": "#134438"
+        },
+        "onBlockD": {
+          "light": "#2B1743",
+          "dark": "#F6F0FF"
+        }
+      },
+      "highContrast": {
+        "background": {
+          "light": "#FFFFFF",
+          "dark": "#000000"
+        },
+        "surface": {
+          "light": "#FFFFFF",
+          "dark": "#140B1F"
+        },
+        "text": {
+          "light": "#000000",
+          "dark": "#FFFFFF"
+        },
+        "textMuted": {
+          "light": "#3F334E",
+          "dark": "#E3DBEE"
+        },
+        "line": {
+          "light": "#8666B4",
+          "dark": "#8D70B6"
+        },
+        "accent": {
+          "light": "#4A2478",
+          "dark": "#D5EC6A"
+        },
+        "onAccent": {
+          "light": "#FFFFFF",
+          "dark": "#000000"
+        },
+        "accentSoft": {
+          "light": "#EAE2F7",
+          "dark": "#3D2A5C"
+        },
+        "glucose": {
+          "light": "#4A2478",
+          "dark": "#D9C8FF"
+        },
+        "glucoseBand": {
+          "light": "#EAE2F7",
+          "dark": "#3D2A5C"
+        },
+        "insulin": {
+          "light": "#095445",
+          "dark": "#9FE5D1"
+        },
+        "insulinBasal": {
+          "light": "#469480",
+          "dark": "#3E9780"
+        },
+        "insulinSoft": {
+          "light": "#D4F2E8",
+          "dark": "#164A3E"
+        },
+        "meal": {
+          "light": "#783900",
+          "dark": "#FFC68C"
+        },
+        "mealSoft": {
+          "light": "#FFE3C4",
+          "dark": "#55330F"
+        },
+        "noticeBackground": {
+          "light": "#FFE3C4",
+          "dark": "#55330F"
+        },
+        "noticeText": {
+          "light": "#502900",
+          "dark": "#FFF0E0"
+        },
+        "segmentTrack": {
+          "light": "#DED3EE",
+          "dark": "#1E1030"
+        },
+        "segmentSelected": {
+          "light": "#FFFFFF",
+          "dark": "#5B3E88"
+        },
+        "rangeVeryLow": {
+          "light": "#A10D45",
+          "dark": "#FFC2D8"
+        },
+        "rangeLow": {
+          "light": "#DA2E6E",
+          "dark": "#F0609A"
+        },
+        "rangeHigh": {
+          "light": "#B0600C",
+          "dark": "#FFB45E"
+        },
+        "rangeVeryHigh": {
+          "light": "#612C00",
+          "dark": "#C46A12"
+        },
+        "sky": {
+          "light": "#D5EC6A",
+          "dark": "#34431A"
+        },
+        "onSky": {
+          "light": "#000000",
+          "dark": "#FFFFFF"
+        },
+        "onSkyMuted": {
+          "light": "#4B3A60",
+          "dark": "#DDE6C4"
+        },
+        "ridge": {
+          "light": "#EBF6B8",
+          "dark": "#4B5C2C"
+        },
+        "ground": {
+          "light": "#4A2478",
+          "dark": "#D5EC6A"
+        },
+        "onGround": {
+          "light": "#FFFFFF",
+          "dark": "#000000"
+        },
+        "onGroundMuted": {
+          "light": "#E3D6F5",
+          "dark": "#43315C"
+        },
+        "groundButton": {
+          "light": "#4A2478",
+          "dark": "#D5EC6A"
+        },
+        "sun": {
+          "light": "#4A2478",
+          "dark": "#D5EC6A"
+        },
+        "add": {
+          "light": "#4A2478",
+          "dark": "#D5EC6A"
+        },
+        "onAdd": {
+          "light": "#FFFFFF",
+          "dark": "#000000"
+        },
+        "curve": {
+          "light": "#2B1743",
+          "dark": "#F6F0FF"
+        },
+        "chartHigh": {
+          "light": "#FFC91F",
+          "dark": "#FFD54A"
+        },
+        "chartHighEdge": {
+          "light": "#705200",
+          "dark": "#FFD54A"
+        },
+        "chartLow": {
+          "light": "#E22A30",
+          "dark": "#FF8A85"
+        },
+        "chartUrgent": {
+          "light": "#A4001C",
+          "dark": "#FF2E43"
+        },
+        "curveHigh": {
+          "light": "#FFC400",
+          "dark": "#FFD54A"
+        },
+        "curveLow": {
+          "light": "#F0696E",
+          "dark": "#FF8A85"
+        },
+        "curveUrgent": {
+          "light": "#C8001E",
+          "dark": "#FF3B4E"
+        },
+        "lowCard": {
+          "light": "#A10D45",
+          "dark": "#A10D45"
+        },
+        "lowDeep": {
+          "light": "#7C0834",
+          "dark": "#7C0834"
+        },
+        "onLow": {
+          "light": "#FFFFFF",
+          "dark": "#FFFFFF"
+        },
+        "staleCard": {
+          "light": "#D9D4DF",
+          "dark": "#443B50"
+        },
+        "onStale": {
+          "light": "#3A3145",
+          "dark": "#E9E3F0"
+        },
+        "blockA": {
+          "light": "#D5EC6A",
+          "dark": "#34431A"
+        },
+        "blockB": {
+          "light": "#CBBBF5",
+          "dark": "#3A2A66"
+        },
+        "blockC": {
+          "light": "#FFC68C",
+          "dark": "#55330F"
+        },
+        "blockD": {
+          "light": "#A6E3CF",
+          "dark": "#134438"
+        },
+        "onBlockD": {
+          "light": "#000000",
+          "dark": "#FFFFFF"
+        }
+      },
+      "radius": {
+        "card": 32,
+        "row": 26,
+        "button": 26,
+        "control": 20,
+        "icon": 14
+      },
+      "font": {
+        "text": "Baloo2",
+        "display": "Baloo2"
+      }
+    }
+  }
+}

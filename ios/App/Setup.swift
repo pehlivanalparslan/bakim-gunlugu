@@ -125,7 +125,7 @@ struct DeviceHelp: View {
                 }
                 .padding(.horizontal, 16)
                 .tall(52)
-                .outlined(14)
+                .outlined(Corner.control)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

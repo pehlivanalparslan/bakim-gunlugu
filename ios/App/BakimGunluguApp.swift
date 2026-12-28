@@ -1,6 +1,7 @@
 import BackgroundTasks
 import BakimCore
 import SwiftUI
+import WidgetKit
 
 /// project.yml'deki izinli görev adıyla aynıdır.
 private let refreshTask = "org.bakimgunlugu.app.yenile"
@@ -12,6 +13,8 @@ struct BakimGunluguApp: App {
 
     init() {
         AppLanguage.restore()
+        AppDesign.restore()
+        AppLimits.restore()
         // iOS uygulamayı arka planda ekransız açtığında da çalışır.
         RemoteUpdate.shared.start()
         Reminders.shared.start()
@@ -188,6 +191,13 @@ private struct RootView: View {
                 OfflineCards.shared.update(who, view, day.person)
                 if day.may("care") { await Reminders.shared.update(view, day) }
             }
+            // Canlı ekran ve bileşen, günlükte belirlenen aralıkla çizer.
+            .onChange(of: liveLimits, initial: true) {
+                guard let limits = liveLimits, limits != GlucoseLimits.current else { return }
+                AppLimits.save(limits)
+                WidgetCenter.shared.reloadAllTimelines()
+                Task { await LiveModel.shared.present(restart: true) }
+            }
             .onChange(of: day.who) { old, new in
                 RemoteAlerts.shared.sync()
                 // Aynı hesabın öteki günlüğüne geçince ikisinin hatırlatması da sürer.
@@ -221,6 +231,7 @@ private struct RootView: View {
             .sheet(item: Binding { day.draft } set: { if $0 == nil { day.closeDraft() } }) { draft in
                 EntryForm(model: day, opened: draft) { tab = .daily }
             }
+            .environment(\.design, Design.current)
     }
 
     private func closeGuide() {
@@ -236,7 +247,8 @@ private struct RootView: View {
             tools
             // Sistemin sekme çubuğu ortada "+" düğmesine izin vermez; yerini TabBar alır.
             TabView(selection: $tab) {
-                LiveScreen(model: live, day: day, export: export, pump: pump, attention: attention) { tab = .daily }.toolbar(.hidden, for: .tabBar).tag(Tab.live)
+                LiveScreen(model: live, day: day, export: export, pump: pump, attention: attention, openDiary: { tab = .daily }, voice: { listening = true },
+                           settings: { settings = true }, add: quickAdd, ask: askNow).toolbar(.hidden, for: .tabBar).tag(Tab.live)
                 DailyScreen(model: day, sharing: sharing, live: live, pump: pump, export: export) { tab = .live }.id(day.login?.diary).toolbar(.hidden, for: .tabBar).tag(Tab.daily)
                 ReportScreen(model: day, visible: tab == .report) { tab = .live }.id(day.login?.diary).toolbar(.hidden, for: .tabBar).tag(Tab.report)
                 CareScreen(model: care, tasks: tasks, health: health, news: news) { tab = .live }.id(day.login?.diary).toolbar(.hidden, for: .tabBar).tag(Tab.care)
@@ -268,7 +280,8 @@ private struct RootView: View {
     /// Giriş formunda yer kaplamaz: klavye açıkken alanlara yer kalır, ayarlar formun başlığındadır.
     private var tools: some View {
         VStack(spacing: 0) {
-            if tab == .live || !day.signedOut {
+            // Canlı ekranda bu düğmeler üst bölümün içindedir.
+            if tab != .live, !day.signedOut {
                 HStack(spacing: 8) {
                     Spacer(minLength: 0)
                     ToolButton(symbol: "mic", title: tr("Sesli komut")) { listening = true }
@@ -280,7 +293,7 @@ private struct RootView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .background(Palette.background)
+        .background(barColor)
         .sheet(isPresented: $settings) { SettingsSheet(day: day, openDiary: { settings = false; tab = .daily }) { settings = false } }
         .background {
             // Aynı görünümde iki sheet, iOS 17'de birbirini bastırabilir.
@@ -394,6 +407,35 @@ private struct RootView: View {
         return { if day.needsConnection { needsConnection = true } else { adding = true } }
     }
 
+    /// Üstteki düğme satırı, altındaki ekranın üst bölümüyle aynı renktedir.
+    /// Birden çok günlükte sensör, açık günlüğün sahibine ait olmayabilir; ölçümler o günlüğe yazılmıyorsa onun aralığı kullanılmaz.
+    private var liveLimits: GlucoseLimits? {
+        day.person == nil || export.isOn(live.export) ? day.liveLimits : .general
+    }
+
+    private var barColor: Color {
+        switch tab {
+        case .live: .clear
+        case .daily where day.view != nil: DiaryHero.top
+        case .report where !day.signedOut && !day.notConnected: ReportHero<EmptyView>.top
+        default: Palette.background
+        }
+    }
+
+    /// Canlı ekrandaki tek dokunuşluk kayıtlar; türü seçilmediyse "+" menüsü açılır.
+    private var quickAdd: ((AddKind?) -> Void)? {
+        guard let open = addButton else { return nil }
+        return { kind in
+            if let kind, !day.needsConnection, day.addKinds.contains(kind) { add(kind) } else { open() }
+        }
+    }
+
+    /// "Şimdi ne yapmalı?" bugünün günlüğünü ve kişinin ayarlarını kullanır.
+    private var askNow: (() -> Void)? {
+        guard day.personal, !day.signedOut, day.may("dose") else { return nil }
+        return { tab = .daily; day.advising = true }
+    }
+
     /// Kayıt eklenemiyorsa nedeni Günlük sekmesinde yazar: giriş gerekir veya gün alınamamıştır.
     private func add(_ kind: AddKind) {
         if let type = kind.entry {
@@ -427,9 +469,9 @@ private struct TabBar: View {
                 Button(action: add) {
                     Image(systemName: "plus")
                         .font(.system(size: 24, weight: .semibold))
-                        .foregroundStyle(Palette.onAccent)
+                        .foregroundStyle(Palette.onAdd)
                         .frame(width: big ? 70 : 58, height: big ? 70 : 58)
-                        .background(Palette.accent, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .background(Palette.add, in: RoundedRectangle(cornerRadius: Corner.button, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(tr("Kayıt ekle"))
@@ -438,11 +480,7 @@ private struct TabBar: View {
             if shown.contains(.care) { item(.care, tr("Bakım"), "cross.case") }
         }
         .frame(maxWidth: 640)
-        .padding(.horizontal, 20)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity)
-        .background(Palette.background)
-        .rowLine()
+        .modifier(TabBarShape())
         .accessibilityElement(children: .contain)
         .accessibilityLabel(tr("Ana gezinme"))
     }
@@ -462,5 +500,34 @@ private struct TabBar: View {
         .buttonStyle(.plain)
         .accessibilityLabel(title)
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// Ufuk'ta yüzen hap, Kadran'da düz şerit, Damla'da üstü yuvarlak kat.
+private struct TabBarShape: ViewModifier {
+    @Environment(\.design) private var design
+
+    func body(content: Content) -> some View {
+        let _ = design
+        switch Design.current {
+        case .ufuk:
+            content.padding(.horizontal, 10).padding(.vertical, 6)
+                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 36, style: .continuous))
+                .outlined(36)
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .frame(maxWidth: .infinity)
+                .background(Palette.background)
+        case .kadran:
+            content.padding(.horizontal, 16).padding(.vertical, 8)
+                .frame(maxWidth: .infinity)
+                .background(Palette.surface)
+                .rowLine()
+        case .damla:
+            content.padding(.horizontal, 16).padding(.vertical, 8)
+                .frame(maxWidth: .infinity)
+                .background { UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous).fill(Palette.surface).ignoresSafeArea(edges: .bottom) }
+                .background(Palette.background)
+                .outlined(28)
+        }
     }
 }

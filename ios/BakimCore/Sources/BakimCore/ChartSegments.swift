@@ -20,14 +20,8 @@ public func chartHours(_ domain: ClosedRange<Date>, calendar: Calendar) -> [Date
     return stride(from: first, through: domain.upperBound, by: 3600).filter { domain.contains($0) }
 }
 
-/// Grafikteki genel aralık. Kişisel hedef değildir; değerler buna göre yorumlanmaz.
+/// Kişi kendi aralığını belirlemediyse kullanılan genel aralık.
 public let generalRange = 70...180
-
-/// Değer ekseni 50–250'dir; dışına çıkan ölçüm varsa kesilmesin diye 50'şer genişler.
-public func chartValueRange(_ values: [Int]) -> ClosedRange<Int> {
-    let low = values.min() ?? 50, high = values.max() ?? 250
-    return (low < 50 ? 0 : 50)...max(250, (high + 49) / 50 * 50)
-}
 
 /// Grafikte işaretin yanında yazan miktar. Kenarda kesilen "10,8", "0,8" diye okunabilir;
 /// bu yüzden yazı ancak bütünüyle görünüyorsa gösterilir.

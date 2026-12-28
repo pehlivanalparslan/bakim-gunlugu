@@ -44,7 +44,10 @@ final class SetupUITests: XCTestCase {
         waitFor("Bakım Günlüğü'ne hoş geldiniz")
         screenshot("rehber-1-karsilama")
         tap("Kuruluma başla")
-        waitFor("Adım 1 / 4")
+        waitFor("Adım 1 / 5")
+        screenshot("rehber-2-tasarim")
+        tap("Devam")
+        waitFor("Adım 2 / 5")
         screenshot("rehber-2-sensor")
         tap("Bu adımı geç")
         waitFor("Dozlarınızın kayda nasıl geçeceğini seçin")
@@ -62,7 +65,7 @@ final class SetupUITests: XCTestCase {
         waitFor("Elle giriş. Dozlarınızı günlükte")
         screenshot("rehber-3-kalem")
         tap("Geri")
-        waitFor("Adım 1 / 4")
+        waitFor("Adım 2 / 5")
         tap("Bu adımı geç")
         tap("Devam")
         waitFor("Kilit ekranı ve bildirimler")
@@ -116,6 +119,7 @@ final class SetupUITests: XCTestCase {
     /// Sensör rehberin içinden bağlanır; canlı değer hemen görünür ve günlüğün eksik olduğu yazar.
     func testRehberdenSensorBaglanir() {
         tap("Kuruluma başla")
+        tap("Devam")
         tap("Sensörü bağla")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Dexcom")).firstMatch.tap()
         let user = app.textFields["E-posta veya kullanıcı adı"]

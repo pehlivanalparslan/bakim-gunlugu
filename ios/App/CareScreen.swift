@@ -153,7 +153,7 @@ private struct CareSections: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
                     .overlay {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        RoundedRectangle(cornerRadius: Corner.control, style: .continuous)
                             .strokeBorder(next ? Palette.accent : Palette.line, lineWidth: next ? 2 : 1)
                     }
                     .accessibilityElement(children: .combine)
@@ -302,7 +302,7 @@ struct AdviceBox: View {
         .foregroundStyle(fine ? Palette.text : Palette.noticeText)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(fine ? Palette.accentSoft : Palette.noticeBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(fine ? Palette.accentSoft : Palette.noticeBackground, in: RoundedRectangle(cornerRadius: Corner.control, style: .continuous))
     }
 }
 
@@ -365,7 +365,7 @@ struct CareRow: View {
                     if urgent {
                         Text(status).type(TypeStyle(size: 14, weight: .semibold)).foregroundStyle(Palette.noticeText)
                             .padding(.horizontal, 8).padding(.vertical, 2)
-                            .background(Palette.noticeBackground, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                            .background(Palette.noticeBackground, in: RoundedRectangle(cornerRadius: Corner.icon, style: .continuous))
                     } else { muted(status) }
                 }
             }

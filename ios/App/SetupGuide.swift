@@ -57,6 +57,10 @@ struct SetupGuide: View {
             }
             .card()
             Text(tr("Uygulama sensörünüzün alarmının yerine geçmez ve pompaya komut göndermez.")).type(.secondary).foregroundStyle(Palette.textMuted)
+        case .design:
+            title(tr("Görünümü seçin"))
+            Text(tr("Seçtiğiniz görünüm hemen uygulanır; Ayarlar'dan her zaman değiştirebilirsiniz.")).type(.body)
+            DesignSetting()
         case .sensor:
             title(tr("Sensörünüzü bağlayın"))
             Text(tr("Şeker, sensörünüzün markasına ait hesaptan okunur. Markayı seçince hangi hesabın gerektiği yazar; kullanıcı adını ve şifresini hazırlayın. Sensörün kendi uygulamasını silmeyin.")).type(.body)
@@ -108,7 +112,7 @@ struct SetupGuide: View {
         VStack(spacing: 8) {
             switch step {
             case .welcome:
-                Button(tr("Kuruluma başla")) { step = .sensor }.buttonStyle(PrimaryButtonStyle())
+                Button(tr("Kuruluma başla")) { step = .design }.buttonStyle(PrimaryButtonStyle())
                 Button(tr("Kurulumu geç"), action: close).buttonStyle(SecondaryButtonStyle())
             case .sensor where !live.signedIn:
                 Button(tr("Sensörü bağla")) { source = true }.buttonStyle(PrimaryButtonStyle())
@@ -120,7 +124,7 @@ struct SetupGuide: View {
                     step = .done
                 }
                 .buttonStyle(SecondaryButtonStyle())
-            case .sensor, .pump, .phone, .diary:
+            case .design, .sensor, .pump, .phone, .diary:
                 Button(tr("Devam")) { step = step.next }.buttonStyle(PrimaryButtonStyle())
             case .done:
                 Button(tr("Uygulamayı aç"), action: close).buttonStyle(PrimaryButtonStyle())

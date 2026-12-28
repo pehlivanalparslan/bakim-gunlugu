@@ -124,6 +124,16 @@ public final class DayModel {
 
     public var view: DayView? { if case .loaded(let view) = state { view } else { nil } }
 
+    /// Canlı grafiklerin aralığı. Örnek günlüğün hedefi gerçek ölçümlere uygulanmaz; yanıt henüz gelmediyse nil.
+    public var liveLimits: GlucoseLimits? {
+        guard personal else { return .general }
+        return switch state {
+        case .loaded(let view): GlucoseLimits(view.target)
+        case .notShared, .notConnected: .general
+        case .loading, .failed, .signedOut, .choosing, .consent: nil
+        }
+    }
+
     public var signedOut: Bool { if case .signedOut = state { true } else { false } }
 
     /// Son kaydetme veya silmenin sonucu.
@@ -167,6 +177,11 @@ public final class DayModel {
         case .loaded, .notShared, .failed: fetch()
         case .loading, .signedOut, .notConnected, .choosing, .consent: break
         }
+    }
+
+    /// Hedef değişince açık gün de yeni aralıkla çizilir.
+    public func targetChanged() {
+        if case .loaded = state { fetch() }
     }
 
     func received() {

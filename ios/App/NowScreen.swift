@@ -127,7 +127,7 @@ struct NowScreen: View {
         }
         .card()
         .overlay(alignment: .leading) { Rectangle().fill(color(advice)).frame(width: 6) }
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
     }
 
     @ViewBuilder

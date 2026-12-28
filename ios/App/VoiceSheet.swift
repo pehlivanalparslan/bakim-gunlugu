@@ -173,8 +173,8 @@ struct ToolButton: View {
             .padding(.horizontal, 14)
             .frame(maxWidth: wide ? .infinity : nil)
             .tall(44)
-            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.line) }
+            .background(Palette.surface, in: RoundedRectangle(cornerRadius: Corner.control, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: Corner.control, style: .continuous).strokeBorder(Palette.line) }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

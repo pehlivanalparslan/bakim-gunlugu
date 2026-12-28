@@ -26,7 +26,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Gece ve televizyon ekranı: son 3 saatin sensör ölçümleri. İnsülin, öğün, ad veya başka kayıt vermez. */
+/** Gece ve televizyon ekranı: son 3 saatin sensör ölçümleri. Yanında yalnız kişinin hedef aralığı gider; insülin, öğün, ad veya başka kayıt vermez. */
 @RestController
 class ScreenController {
     static final String COOKIE = "EKRAN";
@@ -39,15 +39,15 @@ class ScreenController {
 
     record Dot(String at, int mgDl) {}
 
-    /** trend: LiveReading'deki yön adları; hesaplanamıyorsa yoktur. */
+    /** trend: LiveReading'deki yön adları; hesaplanamıyorsa yoktur. target: kişinin belirlediği aralık; belirlenmemişse yoktur. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record View(String now, List<Dot> readings, String trend) {
-        static View of(Instant now, List<Reading> all) {
+    record View(String now, List<Dot> readings, String trend, Target target) {
+        static View of(Instant now, List<Reading> all, Target target) {
             var recent = all.stream().filter(r -> !r.at().isAfter(now) && r.at().isAfter(now.minus(HISTORY))).toList();
             // İki kaynak birden yazıyorsa çizgi ikisi arasında zıplamasın; en yeni ölçümü veren gösterilir.
             var source = recent.isEmpty() ? null : recent.getLast().source();
             var shown = recent.stream().filter(r -> r.source().equals(source)).toList();
-            return new View(CareRules.iso(now), shown.stream().map(r -> new Dot(CareRules.iso(r.at()), r.mgDl())).toList(), trend(shown));
+            return new View(CareRules.iso(now), shown.stream().map(r -> new Dot(CareRules.iso(r.at()), r.mgDl())).toList(), trend(shown), target);
         }
 
         /** Son 20 dakikadaki en az üç ölçümün eğimi. Sınırlar Dexcom'un oklarıyla aynıdır: dakikada 1, 2 ve 3 mg/dL. */
@@ -73,14 +73,16 @@ class ScreenController {
     private final Glucose glucose;
     private final Mode mode;
     private final Clock clock;
+    private final Settings settings;
 
-    ScreenController(Screens screens, ScreenDiaries diaries, Consent consent, Glucose glucose, Mode mode, Clock clock) {
+    ScreenController(Screens screens, ScreenDiaries diaries, Consent consent, Glucose glucose, Mode mode, Clock clock, Settings settings) {
         this.screens = screens;
         this.diaries = diaries;
         this.consent = consent;
         this.glucose = glucose;
         this.mode = mode;
         this.clock = clock;
+        this.settings = settings;
     }
 
     // Yönetim: AccessRules'ta yazmadığı için yalnız günlük sahibi.
@@ -117,7 +119,7 @@ class ScreenController {
             if (!screens.known(key)) return null;
             // Onay günlüğe aittir; günlük ancak burada bellidir.
             if (consent.missing()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, Security.noConsent());
-            return View.of(now, glucose.between(first, now.atOffset(CareRules.TURKEY).toLocalDate()));
+            return View.of(now, glucose.between(first, now.atOffset(CareRules.TURKEY).toLocalDate()), settings.ownTarget().orElse(null));
         }).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, tr("Bu ekranın bağlantısı kaldırıldı veya süresi doldu")));
         return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store").body(view);
     }

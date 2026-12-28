@@ -25,7 +25,7 @@ final class LiveScreenUITests: XCTestCase {
     /// Satır yüklenip görünene kadar yavaşça kaydırır. Bulunamazsa ekranı hataya yazar.
     @discardableResult
     private func reveal(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
-        for _ in 0..<10 {
+        for _ in 0..<16 {
             if element.waitForExistence(timeout: 3) && element.isHittable && !underTabs(element) { return element }
             app.swipeUp(velocity: .slow)
         }
@@ -55,7 +55,7 @@ final class LiveScreenUITests: XCTestCase {
             screenshot("gorunmedi")
             XCTFail("Görünmedi: \(element)", file: file, line: line)
         }
-        for _ in 0..<10 where !element.isHittable || underSubmit(element) {
+        for _ in 0..<16 where !element.isHittable || underSubmit(element) {
             if submit.exists {
                 // Klavye açıkken ekranın ortası gönderme düğmesidir; formun kenar boşluğundan sürüklenir.
                 app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.42))
@@ -466,6 +466,26 @@ final class LiveScreenUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    /// Üst bölüm düşük şekerde koyu kırmızıdır; kaydırınca altındaki yazılar onun üstünde kalmamalı.
+    func testDusukSekerdeKaydirincaYazilarOkunur() {
+        // Hata olsa da sondaki bağlantı kesme çalışsın.
+        continueAfterFailure = true
+        app.buttons["Canlı"].tap()
+        openForm("Dexcom")
+        write("dusuk", in: app.textFields["E-posta veya kullanıcı adı"])
+        write("dogru", in: app.secureTextFields["Dexcom şifresi"])
+        tap(app.buttons["Bağlan"])
+        XCTAssertTrue(element(containing: "58 mg/dL").waitForExistence(timeout: 15))
+        // Yeniden açılınca iOS'un şifre penceresi kalkar.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(element(containing: "58 mg/dL").waitForExistence(timeout: 30))
+        screenshot("dusuk")
+        app.checkScrolledBackground(at: "Şeker uyarıları")
+        screenshot("dusuk-kaydirilmis")
+        disconnect()
     }
 
     func testEskiOlcumGuncelDegilYazar() {

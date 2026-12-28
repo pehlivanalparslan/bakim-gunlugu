@@ -12,9 +12,9 @@ private struct Empty: DiaryStore {
 }
 
 @Test func rehberAdimlariSirayla() {
-    #expect(GuideStep.count == 4)
-    #expect(GuideStep.allCases.map(\.number) == [nil, 1, 2, 3, 4, nil])
-    #expect(GuideStep.welcome.next == .sensor && GuideStep.diary.next == .done && GuideStep.done.next == .done)
+    #expect(GuideStep.count == 5)
+    #expect(GuideStep.allCases.map(\.number) == [nil, 1, 2, 3, 4, 5, nil])
+    #expect(GuideStep.welcome.next == .design && GuideStep.design.next == .sensor && GuideStep.diary.next == .done && GuideStep.done.next == .done)
     #expect(GuideStep.welcome.previous == nil && GuideStep.pump.previous == .sensor)
 }
 

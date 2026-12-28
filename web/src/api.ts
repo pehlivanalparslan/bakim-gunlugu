@@ -43,6 +43,8 @@ export interface DayView {
   hidden?: ('glucose' | 'insulin' | 'meals')[];
   /** Paylaşılmayan bölümün alanları yoktur. carbsG yalnız miktarı bilinen öğünlerin toplamıdır. */
   overview?: { readings?: number; averageMgDl?: number; lowestMgDl?: number; highestMgDl?: number; meals?: number; carbsG?: number; mealsWithoutCarbs?: number };
+  /** Kişinin belirlediği aralık; belirlenmediyse veya şeker paylaşılmıyorsa yoktur. */
+  target?: Target;
 }
 /** Son 30 günde yinelenen öğün; carbsG en son yazılan miktardır. */
 export interface FrequentMeal { name: string; carbsG?: number; times: number }

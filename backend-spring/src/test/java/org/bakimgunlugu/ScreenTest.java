@@ -51,6 +51,8 @@ class ScreenTest {
             var view = tv.get("screen");
             assertEquals(117, view.at("/readings/0/mgDl").asInt());
             assertEquals(List.of("now", "readings"), view.propertyNames().stream().sorted().toList(), "Şekerden başka bilgi gitmez");
+            owner.ok("PUT", "target", "{\"lowMgDl\":80,\"highMgDl\":160,\"goalPercent\":70}");
+            assertEquals(160, tv.get("screen").at("/target/highMgDl").asInt(), "Grafik kişinin kendi aralığını gösterir");
             for (var path : List.of("days/today", "reports/7", "members", "screens", "care", "tasks", "foods", "live-push")) assertEquals(401, tv.status("GET", path), path);
             assertEquals(401, tv.send("PUT", "entries/" + UUID.randomUUID(), "{}").status());
 
@@ -110,12 +112,12 @@ class ScreenTest {
 
     @Test
     void trendNeedsThreeReadingsAndFollowsTheSlope() {
-        assertNull(ScreenController.View.of(NOW, List.of()).trend());
-        assertNull(ScreenController.View.of(NOW, every5Minutes("a", 100, 130)).trend());
-        assertEquals("flat", ScreenController.View.of(NOW, every5Minutes("a", 100, 102, 104, 103)).trend());
-        assertEquals("slightDown", ScreenController.View.of(NOW, every5Minutes("a", 122, 115, 108, 100)).trend());
-        assertEquals("up", ScreenController.View.of(NOW, every5Minutes("a", 100, 112, 125, 137)).trend());
-        assertEquals("doubleDown", ScreenController.View.of(NOW, every5Minutes("a", 200, 180, 160, 150)).trend());
+        assertNull(ScreenController.View.of(NOW, List.of(), null).trend());
+        assertNull(ScreenController.View.of(NOW, every5Minutes("a", 100, 130), null).trend());
+        assertEquals("flat", ScreenController.View.of(NOW, every5Minutes("a", 100, 102, 104, 103), null).trend());
+        assertEquals("slightDown", ScreenController.View.of(NOW, every5Minutes("a", 122, 115, 108, 100), null).trend());
+        assertEquals("up", ScreenController.View.of(NOW, every5Minutes("a", 100, 112, 125, 137), null).trend());
+        assertEquals("doubleDown", ScreenController.View.of(NOW, every5Minutes("a", 200, 180, 160, 150), null).trend());
     }
 
     @Test
@@ -123,7 +125,7 @@ class ScreenTest {
         var old = new Reading(NOW.minus(Duration.ofHours(4)), 90, "a");
         var other = new Reading(NOW.minusSeconds(90), 300, "b");
         var future = new Reading(NOW.plusSeconds(600), 50, "b");
-        var view = ScreenController.View.of(NOW, List.of(old, other, new Reading(NOW, 100, "a"), future));
+        var view = ScreenController.View.of(NOW, List.of(old, other, new Reading(NOW, 100, "a"), future), null);
         assertEquals(List.of(100), view.readings().stream().map(ScreenController.Dot::mgDl).toList());
     }
 }
