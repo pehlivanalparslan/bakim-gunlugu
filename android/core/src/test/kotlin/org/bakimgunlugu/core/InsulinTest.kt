@@ -1,6 +1,7 @@
 package org.bakimgunlugu.core
 
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -96,6 +97,25 @@ class InsulinTest {
         assertTrue(url.endsWith("&count=2000&token=okuma-1"))
         assertEquals(null, fake.requests[0].body)
         assertSourceError(SourceError.BAD_LOGIN) { source.insulin(now, to) }
+    }
+
+    @Test fun `siteye yazan uygulama durduysa sonrası bilinmiyor sayılır`() {
+        val now = Instant.now().truncatedTo(ChronoUnit.SECONDS)
+        val login = NightscoutLogin.parse("ornek.example", "")!!
+        fun ago(minutes: Long) = now.minusSeconds(minutes * 60)
+        fun status(minutes: Long) = """[{"created_at":"${ago(minutes)}","loop":{}}]""" to 200
+        fun sugar(minutes: Long) = """[{"date":${ago(minutes).toEpochMilli()},"sgv":120}]""" to 200
+        fun bolus(minutes: Long) = """[{"_id":"a","eventType":"Bolus","created_at":"${ago(minutes)}","insulin":1}]""" to 200
+        val none = "[]" to 200
+        fun until(vararg replies: Pair<String, Int>) = NightscoutClient(login, Fake(*replies)).insulin(ago(1440), now).to
+        assertEquals(now, until(none, status(4), none))
+        // Döngü durduysa şekerin sürmesi dozların geldiğini göstermez.
+        assertEquals(ago(40), until(none, status(40), none))
+        assertEquals(ago(20), until(bolus(20), none, status(40)))
+        // Köprüyle gelen kayıtta durum yazılmaz.
+        assertEquals(now, until(bolus(200), none, none, sugar(6)))
+        assertEquals(ago(50), until(bolus(200), none, none, sugar(50)))
+        assertEquals(ago(1440), until(none, none, none, none))
     }
 
     @Test fun `günlüğe eksik liste ve kesin olmayan miktar gönderilmez`() {

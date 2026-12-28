@@ -84,7 +84,7 @@ record NowAdvice(String now, Current glucose, String level, String title, String
 
     /**
      * ketone: Bakım bölümündeki son 24 saatin son ölçümü, yoksa null.
-     * openInsulin: bakım görevlerindeki, günlükte kaydı olmayan insülin (Tasks); varsa etkisi süren insülin bilinmiyor sayılır.
+     * openInsulin: bakım görevlerindeki, günlükte kaydı olmayan insülin (Tasks) ve verisi geride kalan pompa (PumpEvents); varsa etkisi süren insülin bilinmiyor sayılır.
      * hypos: Bakım bölümüne yazılan düşük şeker belirtilerinin zamanları.
      */
     static NowAdvice of(Instant now, List<Reading> readings, List<Event> events, DoseSettings settings, Ketone ketone, Question question, List<String> openInsulin,
@@ -175,6 +175,13 @@ record NowAdvice(String now, Current glucose, String level, String title, String
             steps.add(tr("Keton var. Bu durumda olağan hesap yetmez: hastalık günü planınızı uygulayın; kusma, karın ağrısı, derin nefes alma veya yüksek keton varsa hemen acile gidin."));
             reasons.add(steps.getLast());
         }
+        // Yapılacak bir şey varken başlık sakin kalmaz. Düşük ve düşebilecek şekerin kendi başlığı önce gelir.
+        if ((ketoneRaised || ketonePresent) && !List.of("VERY_LOW", "LOW", "FALLING").contains(level)) {
+            title = ketoneTitle(level, ketoneRaised ? ketone : null);
+        } else if ("IN_RANGE".equals(level)) {
+            if (fallingFast) title = tr("Şeker hızlı düşüyor");
+            else if (!steps.isEmpty()) title = tr("Şeker aralıkta, yeniden ölçün");
+        }
         if (fallingFast) steps.add(tr("Şeker hızlı düşüyor. Hızlı karbonhidratı yanınızda tutun, 10–15 dakika sonra yeniden bakın."));
         if (advice.isEmpty()) {
             advice = !steps.isEmpty() ? String.join(" ", steps) : ketoneRaised ? "" : tr("Yemek yemeyecekseniz şu anda bir şey yapmanız gerekmiyor.");
@@ -208,6 +215,19 @@ record NowAdvice(String now, Current glucose, String level, String title, String
                 || last.mgDl() > SENSOR_HIGHEST || fallingFast;
         return new NowAdvice(CareRules.iso(now), last == null ? null : new Current(last.mgDl(), CareRules.iso(last.at()), last.source(), trend == null ? null : Report.round(trend)),
                 level, title, advice, known ? hundredth(activeUnits) : null, active, dose, dose == null ? reasons : List.of(), notes, basis(now, last, events, settings, action), rulesOnly);
+    }
+
+    /** ketone: uyarı gerektiren kayıt; yoksa kişi yalnız "keton var" demiştir. */
+    private static String ketoneTitle(String level, Ketone ketone) {
+        if (ketone != null && "emergency".equals(ketone.advice().level())) return tr("Keton yüksek: acile gidin");
+        // Keton normalken uyarı yalnız kusmadan gelir.
+        var what = ketone == null ? tr("Keton var") : CareAdvice.raised(ketone.ketoneMmolL()) ? ketone.advice().title() : tr("Kusma var");
+        return switch (level) {
+            case "UNKNOWN" -> tr("{0}, güncel şeker yok", what);
+            case "HIGH" -> tr("{0}, şeker yüksek", what);
+            case "VERY_HIGH" -> tr("{0}, şeker çok yüksek", what);
+            default -> tr("{0}, şeker aralıkta", what);
+        };
     }
 
     /**

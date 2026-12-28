@@ -65,7 +65,9 @@ private struct RootView: View {
     @State private var health: HealthModel
     @State private var news: NewsModel
     @State private var export: DiaryExport
+    @State private var pump: PumpModel
     @State private var attention: AttentionModel
+    @State private var people: PeopleModel
     @State private var tab: Tab
     @State private var adding = false
     @State private var needsConnection = false
@@ -80,15 +82,17 @@ private struct RootView: View {
 
     private struct Said { let command: VoiceCommand; let text: String }
     private struct CareKey: Equatable { let who: String?; let me: Me?; let active: Bool; let language: String }
-    private struct RemoteKey: Equatable { let source: Int; let person: String?; let token: String?; let active: Bool; let language: String }
+    private struct RemoteKey: Equatable { let source: Int; let who: String?; let person: String?; let token: String?; let active: Bool; let language: String }
 
     init() {
         let model = LiveModel.shared
         _live = State(initialValue: model)
         let diary = DayModel(store: DiaryKeychain(), sample: Self.sample.map { DiaryClient(baseURL: $0) })
         _day = State(initialValue: diary)
+        _pump = State(initialValue: PumpModel.shared)
         _export = State(initialValue: DiaryExport(diary: diary))
         _attention = State(initialValue: AttentionModel(day: diary))
+        _people = State(initialValue: PeopleModel(day: diary))
         _care = State(initialValue: CareModel(day: diary))
         _tasks = State(initialValue: TaskModel(day: diary))
         _sharing = State(initialValue: SharingModel(day: diary))
@@ -110,6 +114,31 @@ private struct RootView: View {
     }
 
     var body: some View {
+        ZStack {
+            screens.accessibilityHidden(people.covers)
+            // Rehber açıkken aynı sayfalar onun üstünde gösterilir.
+            if people.covers, !guide { PeoplePages(model: people) }
+        }
+        .tint(Palette.accent)
+        .onChange(of: guide, initial: true) { day.invitePlace = guide ? .setup : .main }
+        // Pencerenin altında kalmasın.
+        .onChange(of: people.covers) { if people.covers { (settings, adding, listening) = (false, false, false) } }
+        .environment(\.locale, Language.locale)
+        // Pencereler de alır: her form kimin günlüğüne yazdığını gösterir.
+        .environment(\.whose, day.person)
+        .onChange(of: day.account) {
+            guard let login = day.login, let ids = day.account?.diaries.map(\.id) else { return }
+            Reminders.shared.keepOnly(ids)
+            RemoteAlerts.shared.keepOnly(ids)
+            OfflineCards.shared.keepOnly(Set(ids.map { id in
+                var other = login
+                other.diary = id
+                return other.who
+            }))
+        }
+    }
+
+    private var screens: some View {
         tabs
             .ignoresSafeArea(.keyboard)
             .background(Palette.background)
@@ -123,6 +152,7 @@ private struct RootView: View {
             .onChange(of: shown) { if !shown.contains(tab) { tab = .daily } }
             // Başka uygulamadan paylaşılan belge. Açık bir form varsa kapanınca açılır.
             .onOpenURL { url in
+                if let link = InviteLink(url.absoluteString) { return people.receive(link) }
                 guard let file = sharedFile(url) else { return }
                 health.receive([file])
                 // Giren kişi henüz bilinmiyorsa izinler gelince sekme kalır veya kapanır.
@@ -139,12 +169,17 @@ private struct RootView: View {
                 await export.sendGlucose(live.readings, from: source, login, live.export) { live.updateExport(login, $0) }
             }
             .task(id: exportKey(live.insulinReadAt)) {
-                guard scenePhase == .active, let source = live.client as? any InsulinSource, let login = live.login,
+                // Pompa ayrıca bağlıysa aynı doz iki kaynaktan yazılmasın diye sensörün kaynağındaki insülin gönderilmez.
+                guard scenePhase == .active, pump.login == nil, let source = live.client as? any InsulinSource, let login = live.login,
                       let insulin = live.insulin else { return }
                 await export.sendInsulin(insulin, from: source, login, live.export) { live.updateExport(login, $0) }
             }
+            .task(id: exportKey(pump.insulinReadAt)) {
+                guard scenePhase == .active, let source = pump.client, let login = pump.login, let insulin = pump.insulin else { return }
+                await export.sendInsulin(insulin, from: source, login, pump.export) { pump.updateExport(login, $0) }
+            }
             // Kaynak değişince, telefonun bildirim anahtarı yenilenince ve uygulama öne gelince sunucu da güncellenir.
-            .task(id: RemoteKey(source: live.connection, person: live.person, token: RemoteUpdate.shared.startToken, active: scenePhase == .active, language: Language.code)) {
+            .task(id: RemoteKey(source: live.connection, who: day.who, person: live.person, token: RemoteUpdate.shared.startToken, active: scenePhase == .active, language: Language.code)) {
                 if scenePhase == .active { await RemoteUpdate.shared.sync(live, day) }
             }
             // Başka cihazda yapılan değişiklik de hatırlatmalara yansısın diye uygulama her açıldığında Bakım bölümü okunur.
@@ -153,8 +188,8 @@ private struct RootView: View {
             }
             .task(id: care.view?.now) {
                 guard let who = day.who, let view = care.view else { return }
-                OfflineCards.shared.update(who, view)
-                if day.may("care") { await Reminders.shared.update(view) }
+                OfflineCards.shared.update(who, view, day.person)
+                if day.may("care") { await Reminders.shared.update(view, day) }
             }
             // Canlı ekran ve bileşen, günlükte belirlenen aralıkla çizer.
             .onChange(of: day.liveLimits, initial: true) {
@@ -163,7 +198,10 @@ private struct RootView: View {
                 WidgetCenter.shared.reloadAllTimelines()
                 Task { await LiveModel.shared.present(restart: true) }
             }
-            .onChange(of: day.who) {
+            .onChange(of: day.who) { old, new in
+                RemoteAlerts.shared.sync()
+                // Aynı hesabın öteki günlüğüne geçince ikisinin hatırlatması da sürer.
+                if let old, let new, sameAccount(old, new) { return }
                 Reminders.shared.clear()
                 OfflineCards.shared.turnOff()
                 Task { await Attentions.shared.forget() }
@@ -171,8 +209,8 @@ private struct RootView: View {
             // Geri alınan iznin hatırlatması ve kartı telefonda kalmaz. İzinler henüz bilinmiyorsa (internetsiz açılış) dokunulmaz.
             .onChange(of: day.me) {
                 guard day.me != nil else { return }
-                if !day.may("care") { Reminders.shared.clear() }
-                if !day.may("card") { OfflineCards.shared.turnOff() }
+                if !day.may("care") { Reminders.shared.clear(diary: day.login?.diary) }
+                if !day.may("card"), let who = day.who { OfflineCards.shared.turnOff(for: who) }
             }
             .onChange(of: OfflineCards.shared.asked, initial: true) {
                 if OfflineCards.shared.asked, shown.contains(.care) { tab = .care }
@@ -182,7 +220,14 @@ private struct RootView: View {
                 OfflineCardSheet()
             }
             .connectsDiary(day, in: .main)
-            .fullScreenCover(isPresented: $guide) { SetupGuide(live: live, day: day, close: closeGuide).environment(\.locale, Language.locale) }
+            .fullScreenCover(isPresented: $guide) {
+                ZStack {
+                    SetupGuide(live: live, pump: pump, day: day, close: closeGuide).accessibilityHidden(people.covers)
+                    if people.covers { PeoplePages(model: people) }
+                }
+                .tint(Palette.accent)
+                .environment(\.locale, Language.locale)
+            }
             .sheet(item: Binding { day.draft } set: { if $0 == nil { day.closeDraft() } }) { draft in
                 EntryForm(model: day, opened: draft) { tab = .daily }
             }
@@ -197,20 +242,25 @@ private struct RootView: View {
 
     private var tabs: some View {
         VStack(spacing: 0) {
+            WhoseBar(people: people, note: tab == .live && live.signedIn && !export.isOn(live.export)
+                ? tr("Canlı ekrandaki sensörün ölçümleri bu günlüğe yazılmıyor. Kimin sensörü olduğunu kontrol edin.") : nil)
             tools
             // Sistemin sekme çubuğu ortada "+" düğmesine izin vermez; yerini TabBar alır.
             TabView(selection: $tab) {
-                LiveScreen(model: live, day: day, export: export, attention: attention, openDiary: { tab = .daily }, voice: { listening = true },
+                LiveScreen(model: live, day: day, export: export, pump: pump, attention: attention, openDiary: { tab = .daily }, voice: { listening = true },
                            settings: { settings = true }, add: quickAdd, ask: askNow).toolbar(.hidden, for: .tabBar).tag(Tab.live)
-                DailyScreen(model: day, sharing: sharing, live: live, export: export) { tab = .live }.toolbar(.hidden, for: .tabBar).tag(Tab.daily)
-                ReportScreen(model: day, visible: tab == .report) { tab = .live }.toolbar(.hidden, for: .tabBar).tag(Tab.report)
-                CareScreen(model: care, tasks: tasks, health: health, news: news) { tab = .live }.toolbar(.hidden, for: .tabBar).tag(Tab.care)
+                DailyScreen(model: day, sharing: sharing, live: live, pump: pump, export: export) { tab = .live }.id(day.login?.diary).toolbar(.hidden, for: .tabBar).tag(Tab.daily)
+                ReportScreen(model: day, visible: tab == .report) { tab = .live }.id(day.login?.diary).toolbar(.hidden, for: .tabBar).tag(Tab.report)
+                CareScreen(model: care, tasks: tasks, health: health, news: news) { tab = .live }.id(day.login?.diary).toolbar(.hidden, for: .tabBar).tag(Tab.care)
             }
             TabBar(tab: $tab, shown: shown, add: addButton)
         }
         // Hangi sekme açık olursa olsun ölçüm okunur ve günlüğe yazılır.
         .task(id: PollKey(connection: live.connection, rejected: live.error?.needsSignIn == true, active: scenePhase == .active)) {
             if scenePhase == .active { await live.poll() }
+        }
+        .task(id: PollKey(connection: pump.connection, rejected: pump.error?.needsSignIn == true, active: scenePhase == .active)) {
+            if scenePhase == .active { await pump.poll() }
         }
         .alert(tr("Önce kişisel günlüğe bağlanın"), isPresented: $needsConnection) {
             Button(tr("Kişisel günlüğe bağlan")) { day.openConnect() }
@@ -264,12 +314,12 @@ private struct RootView: View {
 
     /// Bağlı sensör varsa onun son ölçümü, yoksa günlükteki bugün.
     private func ask(_ question: VoiceCommand.Question) async -> String {
-        if question == .glucose, live.signedIn, let last = live.readings.last { return liveAnswer(last, now: .now) }
+        if question == .glucose, live.signedIn, day.person == nil || export.isOn(live.export), let last = live.readings.last { return liveAnswer(last, now: .now) }
         if day.signedOut { return tr("Günlüğe giriş yapılmamış. Önce giriş yapın.") }
         if day.needsConnection { return tr("Önce Günlük sekmesinden kişisel günlüğe bağlanın.") }
         if !day.may(question == .insulin ? "insulin" : question == .carbs ? "meals" : "glucose") { return notShared() }
         guard let view = try? await day.request({ try await $0.day("today") }) else { return tr("Günlüğe ulaşılamadı. Bu, kayıt olmadığı anlamına gelmez.") }
-        return answer(question, view)
+        return [day.person, answer(question, view)].compactMap(\.self).joined(separator: ": ")
     }
 
     /// Komut uygulanamayacaksa nedeni.
@@ -338,6 +388,8 @@ private struct RootView: View {
         let data: Date?
         let connection: Int
         let on: Bool
+        let pump: Int
+        let pumpOn: Bool
         let diary: DiaryLogin?
         let me: Me?
         let signedOut: Bool
@@ -345,7 +397,7 @@ private struct RootView: View {
     }
 
     private func exportKey(_ data: Date?) -> ExportKey {
-        ExportKey(data: data, connection: live.connection, on: export.isOn(live.export), diary: day.login, me: day.me, signedOut: day.signedOut,
+        ExportKey(data: data, connection: live.connection, on: export.isOn(live.export), pump: pump.connection, pumpOn: export.isOn(pump.export), diary: day.login, me: day.me, signedOut: day.signedOut,
                   active: scenePhase == .active)
     }
 

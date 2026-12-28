@@ -118,7 +118,8 @@ kendilerine açılanı görür. Örnek kipte giriş ve paylaşım yoktur.
 
 - **Yeri:** Web'de Paylaşım sekmesi, telefonlarda Günlük sekmesinin altındaki Paylaşım kartı.
 - **Kişi eklemek:** Rol, izinler ve bitiş zamanı seçilir, kişinin ne göreceği önizlenir, sonra tek kullanımlık davet
-  kodu alınır. Kişi kodu "Davet kodum var" ekranına yazıp kendi şifresini belirler. Süresiz erişim yoktur: okul en çok 366, geçici
+  alınır. Davet bağlantı olarak gönderilir veya kare kodla gösterilir; açan kişi yalnız şifresini belirler. Uygulama yüklü değilse bağlantı ne yapılacağını
+  yazan sayfayı açar. Bağlantı yerine kod da "Davet kodum var" ekranına yazılabilir. Süresiz erişim yoktur: okul en çok 366, geçici
   refakatçi en çok 31 gün.
 - **İzinler:** şeker, insülin, öğün, geçmiş günler, okul kartı, bakım kayıtları, belgeler, görevler, kayıt ekleme, doz hesabı, ayarlar ve
   paylaşımı yönetme ayrı ayrı açılır. Kimse kendisinde olmayan izni veremez. İzinler yaşa göre kendiliğinden genişlemez.
@@ -126,7 +127,9 @@ kendilerine açılanı görür. Örnek kipte giriş ve paylaşım yoktur.
   veya ekran görüntüsünü aldığı bilgi geri alınamaz.
 - **Erişim geçmişi:** kimin hangi bölümü ne zaman açtığı 90 gün saklanır; şeker veya doz değeri içermez. Günlük sahibi ve paylaşımı yöneten kişi görür.
 - **Genç kendi paylaşımını yönetsin istiyorsanız:** paylaşımı yönetme iznini verin veya günlüğü gencin kurmasını sağlayın. Sahip her zaman her şeyi görür.
-- **Unutulan şifre:** sahibi dışındakilere yeni davet kodu verilir, eski şifre geçersiz olur.
+- **Birden çok aile, bir sunucu:** `diary.many=true` ile herkes davetle kendi hesabını açar, iki çocuğa bakan kişi iki günlüğe de katılır
+  ([nasıl çalışır](backend-spring/COK-GUNLUK.md)).
+- **Unutulan şifre:** tek günlüklü sunucuda sahibi dışındakilere yeni davet kodu verilir, eski şifre geçersiz olur.
 - **Sınır:** Sunucu evdeki bilgisayarda çalıştığı sürece okuldaki veya başka evdeki kişi bağlanamaz. Bunun için sunucunun dışarıdan güvenli
   biçimde erişilir olması gerekir ([rehber](deploy/README.md)); modemden kapı açmayın. Bilgisayarı yöneten kişi izinlerden bağımsız olarak bütün kayıtları okuyabilir.
 
@@ -244,10 +247,12 @@ ayrı istekle sonradan gelir. **Kapalıysa, anahtar veya internet yoksa, 45 sani
 - **Doz rakamı yapay zekadan gelmez.** Ünite, insülin yapma talimatı veya gönderilen veride bulunmayan sayı içeren metin gösterilmez (`AiRules.java`).
   Bu denetim bilinen tehlikeli biçimleri eler; yorumun doğru olduğunu göstermez.
 - **Sorulmayan durumlar:** şeker bilinmiyor, düşük, hızlı düşüyor veya yarım saatte düşebilir; son 15 dakikada düşük veya belirti var; keton var; şeker 400'ün üstünde.
-  Buralarda yalnız sabit kurallar yazar, "Yeniden yorumla" düğmesi çıkmaz ve öneride "bir şey yapmanız gerekmiyor" denmez.
+  Buralarda yalnız sabit kurallar yazar, "Yeniden yorumla" düğmesi çıkmaz, öneride "bir şey yapmanız gerekmiyor" denmez. Şeker aralıkta olsa bile
+  kartın başlığı nedeni söyler ("Keton yükselmeye başlamış, şeker aralıkta") ve kenarı uyarı rengine döner.
 - **K/İ ve İDF önerisi** yalnız uygulamanın da değişiklik önerdiği satırda, aynı yönde ve en çok %10 olabilir; daha çok insülin yönünde uygulamanın
   önerisini aşamaz. Sınırı aşan değer kısılmaz, atılır. Kişi seçip uygulamadıkça ayar değişmez ve sunucu uygularken sınırları yeniden denetler.
-- Ekran açılınca bir kez sorulur. Ölçüm veya kayıtlar değişince yorum kalkar, yenisi düğmeyle istenir. Aynı veri için 10 dakika içinde yeniden ücret ödenmez.
+- Ekran açılınca bir kez sorulur. Ölçüm veya kayıtlar değişince yorum kalkar, yenisi düğmeyle istenir. Ekran 10 dakika içinde aynı veriyle
+  yeniden açılırsa saklanan yorum gösterilir, ücret ödenmez. Yorumun altındaki "Yeniden yorumla" her zaman yenisini ister ve günlük sınıra sayılır.
 - **Gizlilik:** Başlangıçta kapalıdır; yalnız günlük sahibi, neyin gittiğini okuyup açar. Ad, öğün ve kaynak adı, not, belge ve tarih gönderilmez
   (gidenlerin tamamı `Assistant.java` içindeki kayıt türleridir). Varsayılan model veriyi 30 gün saklar.
 - **Servis (`ai.service`):** örnek kipte `test`: "Test verisi" yazan uydurma yorum. Kişisel kipte ve bulutta `none`: bölüm hiç görünmez.
@@ -424,7 +429,8 @@ izinleri, günlük. Her adım geçilebilir; Ayarlar > Kurulum rehberi aynı adı
 - **Cihazlarım** (Ayarlar'da ve Canlı sekmesinde): sensör, pompa ve günlüğün durumu, her biri için tek düğme.
 - **Günlük olmadan:** Canlı şeker, kilit ekranı ve şeker uyarısı çalışır. Günlük, Rapor ve Bakım sekmeleri ne göstereceklerini
   ve nasıl bağlanılacağını yazar. Günlüğü bilerek geçene eksik diye hatırlatılmaz.
-- **Pompa:** Dozlar bugün yalnız Nightscout üzerinden okunur; uygulama bunu açıkça yazar. Pompaya komut gönderilmez.
+- **Sensör ve pompa seçimi:** kişi cihazını listeden seçer (`Devices.kt`, `Devices.swift`); verinin hangi yolla, ne kadar geç geldiği ve
+  yapılacaklar yazar. Pompa sensörden ayrı bağlanır, bkz. [Pompa bağlantısı](#pompa-bağlantısı). Pompaya komut gönderilmez.
 - iPhone arayüz testi gerçek telefondaki ilk açılışı `NO_SAMPLE=1` ortam değişkeniyle dener.
 
 ## Canlı şeker
@@ -599,14 +605,16 @@ ile ya da uzaktan güncelleme açıksa sunucudan başlar; canlı etkinlik yalnı
 | Medtrum (denenmedi) | EasyFollow (takip uygulaması) hesabı, `easyview.medtrum.eu` sunucusu. Resmi ve belgelenmiş bir API değildir |
 | twiist (denenmedi) | twiist insiight (takip uygulaması) hesabı. Resmi ve belgelenmiş bir API değildir |
 | Tandem (denenmedi) | Pompayı kullananın Tandem Source hesabı. **Canlı değildir**, pompanın verisi yaklaşık saatte bir yüklenir. Resmi ve belgelenmiş bir API değildir |
-| Nightscout | Kullanıcının kendi sitesi, belgelenmiş API |
+| Glooko (denenmedi) | Pompayı veya sensörü kullananın Glooko hesabı; Omnipod 5 dahil. Şeker ve insülin okunur. **Canlı değildir**: Omnipod 5 en az 30 dakika geç, diğer cihazlar yüklendikçe gelir. Resmi ve belgelenmiş bir API değildir |
+| Nightscout | Kullanıcının kendi sitesi, belgelenmiş API. Şeker ve insülin okunur |
 
-"Denenmedi" yazan dört kaynağın biçimi açık kaynaklı projelerden alındı ve yalnız uydurma yanıtlarla sınandı; uygulama bunu bağlantı
+"Denenmedi" yazan beş kaynağın biçimi açık kaynaklı projelerden alındı ve yalnız uydurma yanıtlarla sınandı; uygulama bunu bağlantı
 ekranında da yazar. Gerçek bir hesapla değer, saat ve yön doğrulanınca `Vendor` içindeki `untried` kaldırılır. Birimi veya saati kesin
-olmayan yanıt gösterilmez. Bu dört kaynağın şifresi Dexcom'unki gibi yalnız telefonda, şifreli saklanır; iPhone'da "Uzaktan güncelle" bu
+olmayan yanıt gösterilmez. Bu beş kaynağın şifresi Dexcom'unki gibi yalnız telefonda, şifreli saklanır; iPhone'da "Uzaktan güncelle" bu
 kaynaklarla çalışmaz ve girişleri sunucuya gönderilmez. Biçimlerin kaynağı: Eversense için [Esel](https://github.com/BernhardRo/Esel),
 Medtrum için [nightscout-easyview](https://github.com/nl-ruud/nightscout-easyview), twiist için [Nocturne](https://github.com/nightscout/nocturne),
-Tandem için [tconnectsync](https://github.com/jwoglom/tconnectsync).
+Tandem için [tconnectsync](https://github.com/jwoglom/tconnectsync), Glooko için
+[nightscout-connect](https://github.com/nightscout/nightscout-connect) ve Nocturne.
 
 Bağlantı ekranında önce kaynak seçilir, sonra o kaynağın hesabı girilir. "Bağlantıyı dene" girişi sınar ve son ölçümü yazar, hiçbir şey
 saklamaz. Bağlıyken aynı ekran dolu açılır: şifre alanı boş kalırsa ve hesap değişmediyse saklanan giriş kullanılır, hesap değiştiyse şifre
@@ -614,7 +622,19 @@ yeniden istenir. "İsim" isteğe bağlıdır; canlı ekranda ve bildirimlerde ka
 
 Telefonda Nightscout seçildiyse "Canlı" sekmesi son 24 saatin boluslarını ve geçici bazallarını da gösterir. Kayıtlar yalnız
 okunur ve telefona yazılmaz. Toplam hesaplanmaz; eksik miktar "bilinmiyor" görünür, sıfır sayılmaz. Bazal hızı
-verilmiş miktar gibi gösterilmez. Öteki kaynaklardan insülin okunmaz.
+verilmiş miktar gibi gösterilmez. Glooko dışındaki öteki kaynaklardan insülin okunmaz.
+
+#### Pompa bağlantısı
+
+"Canlı" sekmesindeki "Pompa bağla", sensörden ayrı bir hesap bağlar: örneğin şeker Dexcom'dan, dozlar Glooko'dan (Omnipod 5) veya
+Nightscout'tan (Loop, Trio, AndroidAPS, xDrip+) gelir. Yalnız okunur; pompaya hiçbir şey gönderilmez ve pompaya veya sensöre
+Bluetooth'la bağlanılmaz. Pompa bağlıyken insülin yalnız oradan gösterilir ve günlüğe yazılır, sensörün kaynağındaki insülin kullanılmaz.
+
+- **Geç gelen kayıt:** kaynağın kayıtları bir ana kadar gelmişse sonrası "doz yok" değil, "bilinmiyor" sayılır. Kayıt 15 dakikadan
+  geride kaldıysa sunucu yakın zamandaki insülini bilinmiyor kabul eder ve doz hesabı yapmaz. Üç gündür hiç kayıt göndermeyen kaynak artık kullanılmıyor sayılır.
+- **Duran köprü:** Nightscout'ta Loop veya OpenAPS durumu, yoksa son şeker ölçümü 15 dakikadan eskiyse aktarım durmuş sayılır.
+- **Medtronic:** CareLink'e doğrudan bağlanılmaz. Canlı veri için xDrip+ CareLink'i izleyip Nightscout'a yükler; geçmiş için CareLink dosyası aktarılır.
+- Cihazlar ve verilerinin geldiği yollar tek listededir: `Devices.kt` ve `Devices.swift`.
 
 Kişisel günlük bu kayıtları `PUT /api/v1/pump-events` ile alıp şifreli saklar ve günün işlem geçmişinde gösterir. Her
 aktarım kaynağın gönderilen aralıktaki eski kayıtlarının yerine geçer; kaynakta düzeltilen veya silinen kayıt günlükte de

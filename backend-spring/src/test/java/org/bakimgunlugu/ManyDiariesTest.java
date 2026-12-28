@@ -163,10 +163,11 @@ class ManyDiariesTest {
     /** Bellekte değişen bir şey tutan bileşen ya günlüğe ayrılır ya da burada, günlüğe ait bir şey tutmadığı nedeniyle yazılır. */
     @Test
     void sharedComponentsKeepNoDiaryData() {
-        var harmless = Map.of(
-                "ApplePush.token", "Apple anahtarı", "ApplePush.tokenMade", "Apple anahtarı", "CurrentDiary.chosen", "seçimin kendisi", "Diaries.prepared", "yalnız kimlikler",
-                "Diaries.seal", "sunucunun anahtarı", "DiaryScope.diaries", "ayrılan nesneler", "DiaryScope.beans", "Spring", "News.slots", "haberler",
-                "Creators.all", "uygulamayla gelen liste", "Foods.all", "uygulamayla gelen liste");
+        var harmless = Map.ofEntries(
+                Map.entry("ApplePush.token", "Apple anahtarı"), Map.entry("ApplePush.tokenMade", "Apple anahtarı"), Map.entry("CurrentDiary.chosen", "seçimin kendisi"),
+                Map.entry("Diaries.prepared", "yalnız kimlikler"), Map.entry("Diaries.seal", "sunucunun anahtarı"), Map.entry("DiaryScope.diaries", "ayrılan nesneler"),
+                Map.entry("DiaryScope.beans", "Spring"), Map.entry("News.slots", "haberler"), Map.entry("LivePushWorker.followers", "her günlüğe ayrı izleyici"),
+                Map.entry("Creators.all", "uygulamayla gelen liste"), Map.entry("Foods.all", "uygulamayla gelen liste"));
         var scanner = new ClassPathScanningCandidateComponentProvider(true);
         var found = new TreeSet<String>();
         for (var bean : scanner.findCandidateComponents("org.bakimgunlugu")) {
@@ -179,8 +180,6 @@ class ManyDiariesTest {
             }
         }
         found.removeAll(harmless.keySet());
-        // Canlı şeker görevi günlük başına ayrılana kadar yalnız tek günlüklü sunucuda çalışır.
-        found.removeIf(f -> f.startsWith("LivePushWorker."));
         assertEquals(Set.of(), found, "@DiaryScoped gerekli (COK-GUNLUK.md)");
     }
 

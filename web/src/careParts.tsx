@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from './Icon';
 import { useMay } from './me';
 import { tr } from './i18n';
+import { Whose } from './Whose';
 
 export function Panel({ title, action, onAction, children }: { title: string; action?: string; onAction: () => void; children: ReactNode }) {
   const write = useMay()('write');
@@ -41,6 +42,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         <button type="button" className="square" aria-label={tr('Kapat')} onClick={onClose}><Icon name="close" /></button>
         <h2 id="care-form-title">{title}</h2>
       </div>
+      <Whose />
       {children}
     </dialog>
   );

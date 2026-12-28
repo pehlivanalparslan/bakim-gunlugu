@@ -45,7 +45,7 @@ final class DiaryUITests: XCTestCase {
     /// Küçük ekranda klavyenin üstündeki gönderme düğmesi alttaki öğeyi örter; öğe düğmenin üstüne kaydırılır.
     /// Kenar boşluğundan sürüklenir; yazı alanının üstünden sürüklenirse imleç kayabilir.
     private func raiseAboveSubmit(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        let submit = app.buttons.matching(NSPredicate(format: "label IN %@", ["Bağlan", "Giriş yap", "Kaydet", "Katıl", "Önizle", "Bildir", "Hesapla", "Ayarları kaydet", "Tahmini forma yaz", "Öğüne ekle", "Miktarı değiştir", "Etiketle karşılaştırdım, ekle"])).firstMatch
+        let submit = app.buttons.matching(NSPredicate(format: "label IN %@", ["Bağlan", "Giriş yap", "Hesap aç", "Kaydet", "Ece için kaydet", "Katıl", "Önizle", "Bildir", "Hesapla", "Ayarları kaydet", "Tahmini forma yaz", "Öğüne ekle", "Miktarı değiştir", "Etiketle karşılaştırdım, ekle"])).firstMatch
         func drag(from start: CGFloat, to end: CGFloat) {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: start))
                 // Sonunda durup beklenir; hızla bırakılırsa form kaymayı sürdürür ve yavaş Mac'te alan iki yöne savrulup durur.
@@ -176,14 +176,17 @@ final class DiaryUITests: XCTestCase {
             screenshot("arti-baglanti-\(tab)")
             alert.buttons[tab == "Canlı" ? "Vazgeç" : "Kişisel günlüğe bağlan"].tap()
         }
-        XCTAssertTrue(app.textFields["Adres"].waitForExistence(timeout: 15), "Bağlanma formu açılmadı")
+        XCTAssertTrue(app.textFields["Davet bağlantısı"].waitForExistence(timeout: 15), "Bağlanma ekranı açılmadı")
     }
 
     /// İlk testte simülatör yeni açılmıştır; yavaş Mac'te form 15 saniyede görünmeyebilir.
     private func openConnect() {
         waitFor("Örnek veri")
         tap(app.buttons["Kişisel günlüğe bağlan"])
-        XCTAssertTrue(app.textFields["Adres"].waitForExistence(timeout: 60), "Bağlanma formu açılmadı")
+        XCTAssertTrue(app.textFields["Davet bağlantısı"].waitForExistence(timeout: 60), "Bağlanma ekranı açılmadı")
+        screenshot("baglanma-secimi")
+        tap(app.buttons["Adresi kendim yazacağım"])
+        XCTAssertTrue(app.textFields["Adres"].waitForExistence(timeout: 15), "Bağlanma formu açılmadı")
     }
 
     /// Şifreyi saklayarak bağlanır. Önceki test yarıda kaldıysa bağlantı zaten vardır.
@@ -290,6 +293,70 @@ final class DiaryUITests: XCTestCase {
         waitFor("Hatırlatmaları aç")
         app.buttons["Günlük"].tap()
         disconnect()
+    }
+
+    /// Bir hesap, iki çocuk: davet bağlantısıyla hesap açılır, ikinci günlüğe katılınır, doz adı yazan günlüğe gider.
+    /// Sunucuyu ve davetleri cok-gunluk.py hazırlar; davetler bir kez kullanıldığı için her çalıştırmada yeniden çalıştırılır.
+    func testCokGunluk() throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard let first = environment["MANY_FIRST"].flatMap(URL.init(string:)), let second = environment["MANY_SECOND"].flatMap(URL.init(string:)) else {
+            throw XCTSkip("Birden çok günlüklü sunucu yok")
+        }
+        let password = "uydurma parola 12"
+        app.open(first)
+        waitFor("Ece için tutulan günlüğe")
+        screenshot("davet")
+        write("teyze", in: app.textFields["Kullanıcı adı"])
+        write(password, in: app.secureTextFields["Yeni şifre (en az 12 karakter)"])
+        write(password, in: app.secureTextFields["Yeni şifre, tekrar"])
+        keepPassword()
+        app.buttons["Hesap aç"].tap()
+        waitFor("Kurtarma kodunuzu saklayın")
+        XCTAssertTrue(app.staticTexts["kurtarma-kodu"].exists)
+        // "Şifre kaydedilsin mi?" penceresi düğmeyi örtebilir; kod bir kez gösterildiği için uygulama kapatılmaz.
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for source in [app, system] {
+            let later = source.buttons.matching(NSPredicate(format: "label IN %@", ["Not Now", "Şimdi Değil"])).firstMatch
+            if later.waitForExistence(timeout: 5) { later.tap() }
+        }
+        app.buttons["Kaydettim, devam et"].tap()
+        waitFor("Günlük: Ece")
+
+        app.open(second)
+        waitFor("teyze hesabıyla katılacaksınız.")
+        app.buttons["Katıl"].tap()
+        waitFor("Günlük: Can")
+        reopen()
+        waitFor("Günlük: Can")
+        app.buttons["Günlük"].tap()
+        waitFor("Kişisel günlük, saat")
+        screenshot("gunluk-can")
+
+        app.buttons["Günlük değiştir"].tap()
+        waitFor("Hesabım")
+        screenshot("hesabim")
+        row(containing: "Ece").tap()
+        waitFor("Günlük: Ece")
+        waitFor("Kişisel günlük, saat")
+        app.buttons["Kayıt ekle"].tap()
+        waitFor("Ne eklenecek?")
+        tapInForm("İnsülin")
+        write("2,5", in: app.textFields["Verilen doz (ünite)"])
+        screenshot("ece-icin-kaydet")
+        app.buttons["Ece için kaydet"].tap()
+        waitFor("Elle girilen bolus, 2,5 ünite verildi.")
+
+        app.buttons["Günlük değiştir"].tap()
+        row(containing: "Can").tap()
+        waitFor("Günlük: Can")
+        waitFor("Kişisel günlük, saat")
+        XCTAssertFalse(element(containing: "2,5 ünite").exists, "Ece'nin dozu Can'ın günlüğünde")
+
+        app.buttons["Günlük değiştir"].tap()
+        tap(app.buttons["Bağlantıyı kaldır"])
+        XCTAssertTrue(app.buttons["Kaldır"].firstMatch.waitForExistence(timeout: 30))
+        app.buttons["Kaldır"].firstMatch.tap()
+        waitFor("Örnek veri")
     }
 
     /// Kartın kopyası giriş yapılmadan açılır; bağlantı kaldırılınca silinir.
@@ -495,7 +562,7 @@ final class DiaryUITests: XCTestCase {
         app.buttons["Günlük"].tap()
         waitFor("Örnek veri")
         tap(app.buttons["Şimdi ne yapmalı?"])
-        waitFor("Şeker aralıkta")
+        waitFor("Keton yükselmeye başlamış, şeker aralıkta")
         let info = app.buttons["Yapay zeka yorumu ekle (isteğe bağlı)"]
         XCTAssertTrue(info.waitForExistence(timeout: 30))
         tap(info)
@@ -504,7 +571,7 @@ final class DiaryUITests: XCTestCase {
         tap(app.buttons["Kabul ediyorum, aç"])
         waitFor("Bu durumda yapay zekaya sorulmaz")
         // Uygulamanın kendi önerisi yerinde durur.
-        XCTAssertTrue(element(containing: "Şeker aralıkta").exists)
+        XCTAssertTrue(element(containing: "Keton yükselmeye başlamış, şeker aralıkta").exists)
         XCTAssertTrue(element(containing: "ketonu yeniden ölçüp kaydedin").exists)
         XCTAssertFalse(element(containing: "bir şey yapmanız gerekmiyor").exists)
         XCTAssertFalse(app.buttons["Yeniden yorumla"].exists)
@@ -521,7 +588,11 @@ final class DiaryUITests: XCTestCase {
         waitFor("Uydurma yorum")
         waitFor("Bunu yapay zeka yazdı")
         XCTAssertTrue(element(containing: "bir şey yapmanız gerekmiyor").exists)
+        XCTAssertTrue(element(containing: "Şeker aralıkta").exists)
         screenshot("yapay-zeka-yorum")
+        // Yorum dururken de yeniden istenebilir.
+        tap(app.buttons["Yeniden yorumla"])
+        waitFor("Uydurma yorum")
 
         // Diğer testler kapalı ve örnek ketonla bulsun.
         tap(app.buttons["Ne gönderiliyor, nasıl kapatılır?"])
@@ -662,7 +733,7 @@ final class DiaryUITests: XCTestCase {
     func testVerilerGunlugeAktarilir() throws {
         try connect()
         app.buttons["Canlı"].tap()
-        tap(app.buttons["Kaynak seç"])
+        tap(app.buttons["Sensörü bağla"])
         tap(row(containing: "Nightscout"))
         write("ornek.example", in: app.textFields["Site adresi (https://…)"])
         write("dogru", in: app.secureTextFields["Erişim anahtarı (gerekiyorsa)"])

@@ -15,7 +15,7 @@ final class LiveScreenUITests: XCTestCase {
         app.launch()
         // Önceki test yarıda kaldıysa bağlantısı kalmıştır; onun hatası bu testi de düşürmesin.
         app.buttons["Canlı"].tap()
-        if !app.buttons["Kaynak seç"].waitForExistence(timeout: 15) { disconnect() }
+        if !app.buttons["Sensörü bağla"].waitForExistence(timeout: 15) { disconnect() }
     }
 
     private func element(containing text: String) -> XCUIElement {
@@ -26,7 +26,7 @@ final class LiveScreenUITests: XCTestCase {
     @discardableResult
     private func reveal(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         for _ in 0..<16 {
-            if element.waitForExistence(timeout: 3) && element.isHittable { return element }
+            if element.waitForExistence(timeout: 3) && element.isHittable && !underTabs(element) { return element }
             app.swipeUp(velocity: .slow)
         }
         screenshot("bulunamadi")
@@ -34,6 +34,12 @@ final class LiveScreenUITests: XCTestCase {
         let screen = app.debugDescription.replacingOccurrences(of: "\n", with: " | ")
         XCTFail("Öğe bulunamadı. Ekran: \(screen)", file: file, line: line)
         return element
+    }
+
+    /// Üst kenarı sekme çubuğunun üstünden görünen öğe de "dokunulabilir" sayılır, ama dokunuş sekmeye gider.
+    private func underTabs(_ element: XCUIElement) -> Bool {
+        let tab = app.buttons["Canlı"].firstMatch
+        return tab.exists && tab.isHittable && element.frame.midY > tab.frame.minY - 12
     }
 
     private func screenshot(_ name: String) {
@@ -99,7 +105,7 @@ final class LiveScreenUITests: XCTestCase {
 
     /// Önce kaynak seçilir, sonra o kaynağın giriş alanları açılır.
     private func openForm(_ vendor: String) {
-        tap(app.buttons["Kaynak seç"])
+        tap(app.buttons["Sensörü bağla"])
         tap(button(containing: vendor))
         XCTAssertTrue(app.buttons["Bağlan"].waitForExistence(timeout: 15))
     }
@@ -111,7 +117,7 @@ final class LiveScreenUITests: XCTestCase {
         app.swipeUp()
         tap(app.buttons["Bağlantıyı kes"])
         app.buttons["Kes ve girişi sil"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Kaynak seç"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Sensörü bağla"].waitForExistence(timeout: 15))
     }
 
     /// Dil uygulama açıkken değişir ve bir sonraki açılışta korunur. Sonunda Türkçeye dönülür ki öteki testler etkilenmesin.
@@ -178,7 +184,7 @@ final class LiveScreenUITests: XCTestCase {
     /// Gerçek sunuculara gidilmez; yalnız seçim ve form denetlenir.
     func testDenenmemisKaynaklarBunuYazar() {
         app.buttons["Canlı"].tap()
-        for (vendor, account) in [("Eversense", "Eversense NOW"), ("Medtrum", "EasyFollow"), ("twiist", "twiist insiight"), ("Tandem", "Tandem Source")] {
+        for (vendor, account) in [("Eversense", "Eversense NOW"), ("Medtrum", "EasyFollow"), ("twiist", "twiist insiight"), ("Tandem", "Tandem Source"), ("Glooko", "Glooko")] {
             openForm(vendor)
             XCTAssertTrue(element(containing: "gerçek bir hesapla henüz denenmedi").waitForExistence(timeout: 15))
             XCTAssertTrue(app.textFields["\(account) e-postası"].exists)
@@ -233,6 +239,49 @@ final class LiveScreenUITests: XCTestCase {
         disconnect()
     }
 
+    /// Şeker bir kaynaktan, dozlar ayrı bağlanan pompadan gelir; biri kesilince öteki kalır.
+    func testPompaSensordenAyriBaglanir() {
+        app.buttons["Canlı"].tap()
+        // Önceki deneme yarıda kaldıysa pompa bağlı kalmıştır.
+        if button(containing: "Pompayı değiştir").waitForExistence(timeout: 5) { disconnectPump() }
+        openForm("Dexcom")
+        write("ornek", in: app.textFields["E-posta veya kullanıcı adı"])
+        write("dogru", in: app.secureTextFields["Dexcom şifresi"])
+        tap(app.buttons["Bağlan"])
+        XCTAssertTrue(element(containing: "123 mg/dL").waitForExistence(timeout: 15))
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(element(containing: "123 mg/dL").waitForExistence(timeout: 15))
+
+        reveal(button(containing: "Pompa bağla")).tap()
+        XCTAssertTrue(element(containing: "Pompa kayıtları hangi sistemden gelsin?").waitForExistence(timeout: 15))
+        XCTAssertFalse(button(containing: "Dexcom").isHittable)
+        screenshot("pompa-secimi")
+        tap(button(containing: "Nightscout"))
+        write("ornek.example", in: app.textFields["Site adresi (https://…)"])
+        write("dogru", in: app.secureTextFields["Erişim anahtarı (gerekiyorsa)"])
+        tap(app.buttons["Bağlan"])
+        XCTAssertTrue(app.buttons["Bağlan"].waitForNonExistence(timeout: 15))
+        app.terminate()
+        app.launch()
+
+        XCTAssertTrue(element(containing: "123 mg/dL").waitForExistence(timeout: 15))
+        reveal(element(containing: "0,15 ünite"))
+        reveal(button(containing: "Pompayı değiştir"))
+        screenshot("pompa-bagli")
+        disconnectPump()
+        disconnect()
+    }
+
+    private func disconnectPump() {
+        reveal(button(containing: "Pompayı değiştir")).tap()
+        XCTAssertTrue(app.buttons["Bağlantıyı kes"].waitForExistence(timeout: 15))
+        app.swipeUp()
+        tap(app.buttons["Bağlantıyı kes"])
+        app.buttons["Kes ve girişi sil"].firstMatch.tap()
+        XCTAssertTrue(button(containing: "Pompa bağla").waitForExistence(timeout: 15))
+    }
+
     func testGirisOlcumYenidenAcmaVeCikis() {
         app.buttons["Canlı"].tap()
         openForm("Dexcom")
@@ -276,7 +325,7 @@ final class LiveScreenUITests: XCTestCase {
         app.terminate()
         app.launch()
         app.buttons["Canlı"].tap()
-        XCTAssertTrue(app.buttons["Kaynak seç"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Sensörü bağla"].waitForExistence(timeout: 15))
     }
 
     /// Uygulama arka planda okumayı sürdürür; kilit ekranındaki değer, uygulama açılmadan değişmeli.

@@ -1,9 +1,9 @@
 import BakimCore
 import SwiftUI
 
-/// Kaynak seçimi, giriş, deneme ve bağlantıyı kesme. Bağlıyken aynı ekran, dolu alanlarla düzenleme için açılır.
+/// Sensör veya pompa için kaynak seçimi, giriş, deneme ve bağlantıyı kesme. Bağlıyken aynı ekran, dolu alanlarla düzenleme için açılır.
 struct SourceSignIn: View {
-    let model: LiveModel
+    let model: any SourceConnection
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var size
     @State private var draft: SourceDraft
@@ -21,13 +21,17 @@ struct SourceSignIn: View {
     private enum Field { case name, account, secret }
     private enum Work { case testing, saving }
 
-    init(model: LiveModel) {
+    /// `first`: cihaz listesinde seçilen yolun kaynağı; verilirse kaynak ayrıca sorulmaz.
+    init(model: any SourceConnection, first: Vendor? = nil) {
         self.model = model
-        _draft = State(initialValue: SourceDraft(saved: model.login, name: model.name, rejected: model.error?.needsSignIn == true))
-        _choosing = State(initialValue: model.login == nil)
+        var draft = SourceDraft(saved: model.login, name: model.name, rejected: model.error?.needsSignIn == true)
+        if let first { draft.choose(first) }
+        _draft = State(initialValue: draft)
+        _choosing = State(initialValue: model.login == nil && first == nil)
     }
 
     private var vendor: Vendor { draft.vendor }
+    private var vendors: [Vendor] { model.forPump ? Vendor.allCases.filter(\.givesInsulin) : Vendor.allCases }
 
     var body: some View {
         Group { if choosing { chooser } else { form } }
@@ -46,9 +50,9 @@ struct SourceSignIn: View {
             VStack(alignment: .leading, spacing: 18) {
                 SheetHeader(title: tr("Kaynak seçin"), closeLabel: tr("Vazgeç")) { if model.login == nil { dismiss() } else { choosing = false } }
                 VStack(alignment: .leading, spacing: 18) {
-                    Text(tr("Şeker değeri hangi sistemden gelsin?")).type(TypeStyle(size: 17))
+                    Text(model.forPump ? tr("Pompa kayıtları hangi sistemden gelsin?") : tr("Şeker değeri hangi sistemden gelsin?")).type(TypeStyle(size: 17))
                     VStack(spacing: 0) {
-                        ForEach(Vendor.allCases, id: \.self) { option in
+                        ForEach(vendors, id: \.self) { option in
                             vendorRow(option, on: model.login != nil && option == vendor)
                         }
                     }
@@ -91,10 +95,10 @@ struct SourceSignIn: View {
                     SheetHeader(title: vendor.title, closeLabel: tr("Vazgeç")) { dismiss() }
                     VStack(alignment: .leading, spacing: 22) {
                         Text(vendor.intro).type(TypeStyle(size: 17)).foregroundStyle(Palette.textMuted)
-                        section(note: model.login == nil ? nil : tr("Başka bir sensöre geçtiyseniz buradan değiştirin. Günlükteki kayıtlarınız silinmez; ölçümleri günlüğe kaydetmeyi yeni kaynakta yeniden açın.")) {
+                        section(note: model.login == nil ? nil : changeNote) {
                             sourceRow
                         }
-                        if let note = vendor.untriedNote { Notice { WarningText(note) } }
+                        if let note = model.forPump ? vendor.untriedPumpNote : vendor.untriedNote { Notice { WarningText(note) } }
                         section(note: vendor.loginNote) { fields }.id("alanlar")
                         if !people.isEmpty { peopleList.id("kisiler") }
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -125,6 +129,13 @@ struct SourceSignIn: View {
         }
     }
 
+    private var changeNote: String {
+        model.forPump ? tr("Başka bir pompaya geçtiyseniz buradan değiştirin. Günlükteki kayıtlarınız silinmez; dozları günlüğe kaydetmeyi yeni bağlantıda yeniden açın.")
+            : tr("Başka bir sensöre geçtiyseniz buradan değiştirin. Günlükteki kayıtlarınız silinmez; ölçümleri günlüğe kaydetmeyi yeni kaynakta yeniden açın.")
+    }
+
+    private var sourceLabel: String { model.forPump ? tr("Pompa / hesap") : tr("Sensör / hesap") }
+
     private func section(note: String?, @ViewBuilder rows: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(spacing: 0, content: rows).rowCard()
@@ -134,10 +145,10 @@ struct SourceSignIn: View {
 
     private var sourceRow: some View {
         Button { choosing = true } label: {
-            FormRow(label: tr("Sensör / hesap")) { chosen(vendor.title, "chevron.right") }
+            FormRow(label: sourceLabel) { chosen(vendor.title, "chevron.right") }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(tr("Sensör / hesap")), \(vendor.title)")
+        .accessibilityLabel("\(sourceLabel), \(vendor.title)")
     }
 
     private func chosen(_ title: String, _ symbol: String) -> some View {
@@ -164,7 +175,7 @@ struct SourceSignIn: View {
             accountRow(tr("Kullanıcı adı"), spoken: tr("E-posta veya kullanıcı adı"))
             secretRow(tr("Şifre"), spoken: tr("Dexcom şifresi"))
             regionRow
-        case .libre, .eversense, .medtrum, .twiist, .tandem:
+        case .libre, .eversense, .medtrum, .twiist, .tandem, .glooko:
             accountRow(tr("E-posta"), spoken: tr("{0} e-postası", vendor.app))
             secretRow(tr("Şifre"), spoken: tr("{0} şifresi", vendor.app))
             if !vendor.regions.isEmpty { regionRow }
@@ -218,7 +229,7 @@ struct SourceSignIn: View {
     }
 
     private var storageNote: String {
-        RemoteUpdate.shared.isOn && vendor.updatesRemotely
+        !model.forPump && RemoteUpdate.shared.isOn && vendor.updatesRemotely
             ? tr("Giriş bilgisi bu telefonun anahtar zincirinde saklanır. \"Uzaktan güncelle\" açık olduğu için seçtiğiniz kaynakla birlikte kişisel günlüğünüzün sunucusuna da gönderilir.")
             : tr("Giriş bilgisi yalnız bu telefonun anahtar zincirinde saklanır ve yalnız seçtiğiniz kaynağa gönderilir.")
     }
@@ -292,7 +303,7 @@ struct SourceSignIn: View {
     private func test() {
         run(.testing) {
             guard let login = try await requested() else { return }
-            result = connectionResult(try await LiveModel.check(login), vendor, now: .now)
+            result = try await model.check(login)
             if let result { AccessibilityNotification.Announcement(result).post() }
         }
     }

@@ -16,7 +16,12 @@ import { ConsentPanel, ConsentScreen, PrivacyNotice, type ConsentInfo } from './
 import { ReportView } from './Report';
 import { Settings, SettingsButton } from './Settings';
 import { Sharing } from './Sharing';
+import { People } from './People';
+import { PeopleSignIn } from './PeopleSignIn';
 import { SignIn } from './SignIn';
+import { isPhone, keepInvite, takeInvite } from './invite';
+import { OpenInApp } from './InviteCard';
+import { Whose } from './Whose';
 import { Tasks } from './Tasks';
 import { newest } from './newest';
 import { useAutoRefresh } from './useAutoRefresh';
@@ -45,10 +50,19 @@ export function App() {
     return () => abort.abort();
   }, [attempt]);
 
-  if (session && session !== 'error' && session.signedIn && session.consent && !session.consent.givenAt) {
-    return <ConsentScreen info={session.consent} owner={!!session.me?.owner} onDone={check} />;
+  // Açık sekmede de davet bağlantısı açılabilir; o zaman sayfa yenilenmez.
+  const [invite, showInvite] = useState(takeInvite);
+  const setInvite = (code: string | undefined) => { keepInvite(code); showInvite(code); };
+  useEffect(() => {
+    const arrived = () => showInvite(takeInvite());
+    window.addEventListener('hashchange', arrived);
+    return () => window.removeEventListener('hashchange', arrived);
+  }, []);
+
+  if (session && session !== 'error' && session.signedIn) {
+    return session.manyDiaries ? <People invite={invite} setInvite={setInvite} onSignedOut={check}>{(opened, reload) => <Opened session={opened} onSignedOut={reload} />}</People>
+      : <Opened session={session} onSignedOut={check} />;
   }
-  if (session && session !== 'error' && session.signedIn) return <MeContext value={session.me}><Sections personal={session.personal} me={session.me} communityUrl={session.communityUrl} consent={session.consent} onSignedOut={check} /></MeContext>;
   if (session && session !== 'error' && session.screen) return <NightScreen onLeft={check} />;
   return (
     <main className="signin">
@@ -60,10 +74,18 @@ export function App() {
           {tr('Sunucuya ulaşılamadı. Arka ucun çalıştığını kontrol edin.')}{' '}<button onClick={check}>{tr('Yeniden dene')}</button>
         </div>
       )}
-      {session && session !== 'error' && <SignIn accountExists={session.accountExists} onSignedIn={check} />}
+      {invite && isPhone() && <OpenInApp code={invite} />}
+      {session && session !== 'error' && (session.manyDiaries ? <PeopleSignIn accountExists={session.accountExists} consent={session.consent} invite={invite} setInvite={setInvite} onSignedIn={check} />
+        : <SignIn key={invite} accountExists={session.accountExists} invite={invite} onSignedIn={() => { setInvite(undefined); check(); }} />)}
       {session && session !== 'error' && session.consent && <PrivacyNotice info={session.consent} />}
     </main>
   );
+}
+
+/** Günlüğün ekranları; açık rıza isteniyorsa ondan önce hiçbiri açılmaz. */
+function Opened({ session: { personal, me, communityUrl, consent }, onSignedOut }: { session: Session; onSignedOut: () => void }) {
+  if (consent && !consent.givenAt) return <ConsentScreen info={consent} owner={!!me?.owner} onDone={onSignedOut} />;
+  return <MeContext value={me}><Sections personal={personal} me={me} communityUrl={communityUrl} consent={consent} onSignedOut={onSignedOut} /></MeContext>;
 }
 
 const SECTIONS = () => ([['diary', tr('Günlük')], ['report', tr('Rapor')], ['care', tr('Bakım')], ['tasks', tr('Görevler')], ['news', tr('Haberler')], ['sharing', tr('Paylaşım')]] as const);
@@ -446,6 +468,7 @@ function Details({ item, events, onClose, onChanged, onEdit }: {
         <h2 id="detail-title">{itemRow(item).title}</h2>
         {write && item.events[0].editable && <button onClick={() => onEdit(item.events[0])}>{tr('Düzelt veya sil')}</button>}
       </div>
+      <Whose />
       {item.events.map((e) => <Separate key={e.id} event={e} events={events} onChanged={onChanged} />)}
       {item.events.map((e) => (
         <dl key={e.id} className="panel fields">

@@ -262,6 +262,7 @@ class SharingTest {
     @Test fun `davet koduyla katılır, adı saklanır`() {
         start(login = null)
         click("Kişisel günlüğe bağlan")
+        click("Adresi kendim yazacağım")
         type("Adres", "192.168.1.20")
         type("Güvenlik kodu", "abcd-efgh-jklm-np23")
         click("Davet kodum var")

@@ -38,11 +38,15 @@ class LivePush {
     private final Mode mode;
     private final ApplePush apple;
     private final LivePushStore store;
+    private final CurrentDiary current;
+    private final Diaries diaries;
 
-    LivePush(Mode mode, ApplePush apple, LivePushStore store) {
+    LivePush(Mode mode, ApplePush apple, LivePushStore store, CurrentDiary current, Diaries diaries) {
         this.mode = mode;
         this.apple = apple;
         this.store = store;
+        this.current = current;
+        this.diaries = diaries;
     }
 
     @GetMapping
@@ -63,7 +67,9 @@ class LivePush {
         // Kaynak değişince eski kanaldaki telefon yeni kişinin değerini almasın.
         var known = store.load().filter(saved -> saved.login().equals(input.login())).map(Saved::channel);
         var channel = known.isPresent() ? known.get() : createChannel();
-        store.save(new Saved(input.login(), input.person(), input.startToken(), channel, Instant.now().getEpochSecond(), Texts.language()));
+        // Kilit ekranında kimin şekeri olduğu telefondaki ada bırakılmaz.
+        var person = current.many() ? diaries.name(current.id()) : input.person();
+        store.save(new Saved(input.login(), person, input.startToken(), channel, Instant.now().getEpochSecond(), Texts.language()));
         return new Reply(channel);
     }
 

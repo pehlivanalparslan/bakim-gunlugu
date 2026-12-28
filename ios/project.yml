@@ -34,6 +34,10 @@ targets:
         UILaunchScreen: {}
         # Üç görünümün yazı tipleri (design/fonts, SIL Open Font License).
         UIAppFonts: [BricolageGrotesque-Regular.ttf, BricolageGrotesque-SemiBold.ttf, BricolageGrotesque-Bold.ttf, SofiaSans-Regular.ttf, SofiaSans-SemiBold.ttf, SofiaSans-Bold.ttf, SofiaSansExtraCondensed-Bold.ttf, Baloo2-Regular.ttf, Baloo2-SemiBold.ttf, Baloo2-Bold.ttf]
+        # Davet sayfasındaki "Uygulamada aç" düğmesi (bakimgunlugu://davet?…); kişi onaylamadan katılınmaz.
+        CFBundleURLTypes:
+          - CFBundleURLName: org.bakimgunlugu.davet
+            CFBundleURLSchemes: [bakimgunlugu]
         # Uygulama simgesine basılı tutunca kart iki dokunuşta açılır.
         UIApplicationShortcutItems:
           - UIApplicationShortcutItemType: kart

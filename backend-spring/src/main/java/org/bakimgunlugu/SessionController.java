@@ -22,6 +22,7 @@ class SessionController {
     /** me: giriş yapan kişi ve izinleri; istemci paylaşılmayan bölümü göstermez. communityUrl: ayrı topluluk sunucusunun adresi; kapalıysa yoktur.
      *  screen: bu cihaz eşlenmiş bir televizyon veya gece ekranıysa true, değilse yoktur.
      *  manyDiaries: hesaplar kişiseldir (PeopleController) ve her istek günlüğünü Diary-Id başlığıyla söyler. me, yalnız günlük seçildiyse vardır.
+     *  O sunucuda accountExists false ise ilk hesap kurulum koduyla açılır.
      *  consent: günlük sahibinin açık rızası isteniyorsa metnin bilgileri ve durumu. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record State(boolean personal, boolean accountExists, boolean signedIn, Person.View me, String communityUrl, Boolean screen, Consent.View consent, Boolean manyDiaries) {}
@@ -40,10 +41,11 @@ class SessionController {
     private final People people;
     private final Sessions sessions;
     private final Screens screens;
+    private final ScreenDiaries screenDiaries;
     private final Consent consent;
     private final String communityUrl;
 
-    SessionController(Mode mode, Account account, Members members, CurrentDiary current, People people, Sessions sessions, Screens screens, Consent consent, @Value("${community.url}") String communityUrl) {
+    SessionController(Mode mode, Account account, Members members, CurrentDiary current, People people, Sessions sessions, Screens screens, ScreenDiaries screenDiaries, Consent consent, @Value("${community.url}") String communityUrl) {
         this.mode = mode;
         this.account = account;
         this.members = members;
@@ -51,6 +53,7 @@ class SessionController {
         this.people = people;
         this.sessions = sessions;
         this.screens = screens;
+        this.screenDiaries = screenDiaries;
         this.consent = consent;
         if (!communityUrl.isEmpty() && !communityUrl.matches("https?://\\S+")) throw new IllegalStateException("community.url http:// veya https:// ile başlamalı");
         this.communityUrl = communityUrl.isEmpty() ? null : communityUrl;
@@ -58,9 +61,10 @@ class SessionController {
 
     @GetMapping("/api/v1/session")
     State state(Person person, People.Account signedIn, @CookieValue(name = ScreenController.COOKIE, required = false) String screen) {
-        if (current.many()) return new State(true, true, signedIn != null, person == null ? null : person.view(), communityUrl, null, consent.view(person != null), true);
+        var known = mode.personal() && screenDiaries.in(screen, screens::known).orElse(false) ? true : null;
+        if (current.many()) return new State(true, people.anyone(), signedIn != null, person == null ? null : person.view(), communityUrl, known, consent.view(person != null), true);
         return new State(mode.personal(), account.exists(), person != null, person == null ? null : person.view(), communityUrl,
-                mode.personal() && screens.known(screen) ? true : null, consent.view(person != null), null);
+                known, consent.view(person != null), null);
     }
 
     @PostMapping(path = "/api/v1/account", consumes = MediaType.APPLICATION_JSON_VALUE)

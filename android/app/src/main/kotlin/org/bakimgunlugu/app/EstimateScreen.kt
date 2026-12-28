@@ -78,8 +78,10 @@ internal fun EstimateScreen(model: DayViewModel, modifier: Modifier, onClose: ()
     val shown = estimate
     val editable = model.may("settings")
     val offers = shown?.rows.orEmpty().filter { it.offer != null }
-    val ai = rememberAiComment(model) { it.askAiEstimate() }
+    val ai = rememberAiComment(model) { diary, again -> diary.askAiEstimate(again) }
     LaunchedEffect(shown) { ai.update(shown, null) }
+    // Yeni yorumun değeri, önceki seçimle kendiliğinden uygulanmasın.
+    ai.asking = { chosen = chosen.filterValues { it == Source.APP } }
     fun proposal(row: DoseEstimate.Row) = ai.answer?.proposals?.firstOrNull { it.id == row.id && it.from == row.current && row.offer != null }
     val selected = offers.mapNotNull { row ->
         val current = row.current ?: return@mapNotNull null

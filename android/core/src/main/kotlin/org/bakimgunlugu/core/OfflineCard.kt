@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Acil durum kartının telefondaki şifreli kopyası. Yalnız kartı içerir; belge, not ve ölçüm içermez. */
 @Serializable
-data class OfflineCard(val address: String, val syncedAt: String, val card: CardView) {
+data class OfflineCard(val address: String, val syncedAt: String, val card: CardView, val person: String = "") {
     /** Kopya sınırsız açılmaz: yenilenmeyen kartta eski telefon veya plan kalabilir. */
     fun canOpen(now: Instant) = card.offlineUntil?.let { now < instantOf(it) } == true
 

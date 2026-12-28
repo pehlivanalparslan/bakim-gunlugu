@@ -119,7 +119,7 @@ class LiveScreenTest {
         start()
         shows("Teyitli insülin")
         click("Canlı")
-        click("Kaynak seç")
+        click("Sensörü bağla")
         capture("kaynak-secimi.png")
         click("Dexcom")
         compose.onNodeWithText("Bağlan").assertIsNotEnabled()
@@ -163,7 +163,7 @@ class LiveScreenTest {
     @Test fun `Libre hesabında kişi seçilmeden değer gösterilmez`() {
         start()
         click("Canlı")
-        click("Kaynak seç")
+        click("Sensörü bağla")
         click("FreeStyle Libre")
         type("LibreLinkUp e-postası", "ornek@example.com")
         type("LibreLinkUp şifresi", "dogru")
@@ -186,7 +186,7 @@ class LiveScreenTest {
         }
         start()
         click("Canlı")
-        click("Kaynak seç")
+        click("Sensörü bağla")
         shows("Tandem Source hesabıyla, canlı değil · henüz denenmedi")
         click("Eversense")
         shows("Bu bağlantı gerçek bir hesapla henüz denenmedi")
@@ -209,7 +209,7 @@ class LiveScreenTest {
         found = { error("kişi sorulmamalı") }
         start()
         click("Canlı")
-        click("Kaynak seç")
+        click("Sensörü bağla")
         click("Tandem")
         shows("Tandem canlı değer vermez")
         type("Tandem Source e-postası", "ornek@example.com")
@@ -227,7 +227,7 @@ class LiveScreenTest {
     @Test fun `kaynak değişince şifre silinir ve şifresiz adres kabul edilmez`() {
         start()
         click("Canlı")
-        click("Kaynak seç")
+        click("Sensörü bağla")
         click("Dexcom")
         type("E-posta veya kullanıcı adı", "ornek")
         type("Dexcom şifresi", "dogru")
@@ -302,7 +302,7 @@ class LiveScreenTest {
         val live = LiveViewModel(store, makeSource = { source }, io = Dispatchers.Unconfined)
         compose.setContent { AppTheme { MainScreen(live, diary) } }
         click("Canlı")
-        click("Kaynak seç")
+        click("Sensörü bağla")
         click("Nightscout")
         type("Site adresi", "ornek.example")
         click("Bağlan")

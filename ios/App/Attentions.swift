@@ -9,6 +9,8 @@ final class Attentions {
     static let shared = Attentions()
     nonisolated static let category = "ilgilen"
     nonisolated static let answer = "ilgileniyorum"
+    /// Bildirimin ait olduğu günlük; sunucudan gelen uyarıda da aynı adla yazar.
+    nonisolated static let diaryKey = "diary"
     private static let id = "haber"
 
     private(set) var on = UserDefaults.standard.bool(forKey: "attention")
@@ -40,25 +42,39 @@ final class Attentions {
     /// Günlükten çıkıldı veya başka kişi girdi.
     func forget() async { if on { await turn(false) } }
 
+    /// Düşük şeker bildirimine haber düğmesi ekler. Şeker sensörden gelir; birden çok günlük varsa haber yalnız o sensörün günlüğüne gider.
+    func addAnswer(_ content: UNMutableNotificationContent) {
+        remember()
+        guard on, let login else { return }
+        if login.many == true {
+            guard let diary = LiveModel.shared.export.diaryId else { return }
+            content.userInfo = [Self.diaryKey: diary]
+        }
+        content.categoryIdentifier = Self.category
+    }
+
     private func remember() { if let saved = DiaryKeychain().load() { login = saved } }
 
     /// Başkasının yeni haberi varsa bildirir. Günlüğe ulaşılamazsa sessiz kalır; bir sonraki uyanmada yeniden bakılır.
     func check(now: Date = .now) async {
         guard on else { return }
         remember()
-        guard let login, let view = try? await session.ask(login, { try await $0.attention() }), on else { return }
+        guard let login, login.many != true || login.diary != nil, let view = try? await session.ask(login, { try await $0.attention() }), on else { return }
         if view.signal == nil { dismiss() }
         guard let signal = view.news(seen: UserDefaults.standard.string(forKey: "attention-seen"), now: now) else { return }
         seen(signal.id)
-        await show(signal.title, signal.detail, answers: signal.kind == .help)
+        await show(login.person.map { "\($0): \(signal.title)" } ?? signal.title, signal.detail, answers: signal.kind == .help, diary: login.diary)
     }
 
     /// Uygulamada görülen haber ayrıca bildirilmez.
     func seen(_ id: String) { UserDefaults.standard.set(id, forKey: "attention-seen") }
 
     /// Bildirimdeki düğme. Sonuç her durumda bildirilir; gitmeyen haber gitmiş sanılmasın.
-    func tell(_ kind: AttentionKind) async {
+    /// `diary`: bildirimin günlüğü; o sırada ekranda başkası açık olabilir.
+    func tell(_ kind: AttentionKind, diary: String?) async {
         remember()
+        var login = login
+        if login?.many == true, let diary { login?.diary = diary }
         var problem: String?
         if let login {
             do { try await session.ask(login) { try await $0.tell(kind) } } catch let error as DiaryError { problem = error.message } catch { problem = tr("Haber verildiği doğrulanamadı. Yeniden deneyin.") }
@@ -68,12 +84,13 @@ final class Attentions {
         }
     }
 
-    private func show(_ title: String, _ text: String, answers: Bool = false, quiet: Bool = false) async {
+    private func show(_ title: String, _ text: String, answers: Bool = false, quiet: Bool = false, diary: String? = nil) async {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = text
         if !quiet { content.sound = .default }
         if answers { content.categoryIdentifier = Self.category }
+        if let diary { content.userInfo = [Self.diaryKey: diary] }
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.id, content: content, trigger: nil))
     }
 

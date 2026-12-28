@@ -1,8 +1,9 @@
 #!/bin/sh
-# Bir kişi veya aile için ayrı günlük kurar ya da yeni sürüme geçirir: ayrı adres, ayrı şifre anahtarı, ayrı veritabanı şeması, ayrı yedek.
-#   sh gunluk.sh AD                                yeni ve boş günlük
+# Sunucu kurar ya da yeni sürüme geçirir. AD, adresin ve gizli değerlerin adıdır.
+#   sh gunluk.sh ortak                             bütün aileler tek sunucuda; herkes davetle hesap açar
 #   ONAY=false sh gunluk.sh AD                     yalnız kendi aileniz: aydınlatma ve açık rıza ekranı çıkmaz
-#   ANAHTAR=/yol/gunluk.key sh gunluk.sh AD        evdeki günlük taşınacaksa onun anahtarıyla
+#   COK=false sh gunluk.sh AD                      tek günlük için ayrı sunucu: ayrı adres, anahtar, şema ve yedek
+#   COK=false ANAHTAR=/yol/gunluk.key sh gunluk.sh AD   evdeki günlük kendi sunucusuna taşınacaksa onun anahtarıyla
 set -eu
 cd "$(dirname "$0")"
 [ -e ayarlar ] && [ -e .imaj ] || { echo "Önce kur.sh" >&2; exit 1; }
@@ -12,6 +13,12 @@ echo "$AD" | grep -Eq '^[a-z][a-z0-9]{2,19}$' || { echo "AD 3-20 küçük harf v
 : "${PROJE:?ayarlar dosyasında eksik}" "${SUPABASE_KOD:?}" "${SUPABASE_SUNUCU:?}"
 ONAY=${ONAY:-true}
 case "$ONAY" in true | false) ;; *) echo "ONAY true veya false olmalı" >&2; exit 1 ;; esac
+# Kurulu bir sunucuda seçim değişirse kayıtlar görünmez olur; ilk kurulumdaki seçim .cok-AD dosyasında durur.
+SECIM=".cok-$AD"
+KURULU=$(cat "$SECIM" 2>/dev/null || true)
+if [ -n "$KURULU" ] && [ "${COK:-$KURULU}" != "$KURULU" ]; then echo "$AD, COK=$KURULU ile kuruldu; değiştirilemez" >&2; exit 1; fi
+COK=${COK:-$KURULU}
+case "$COK" in true | false | "") ;; *) echo "COK true veya false olmalı" >&2; exit 1 ;; esac
 [ "$ONAY" = false ] || : "${VERI_SORUMLUSU:?Aydınlatma metni için ad ve başvuru adresi gerekir}"
 case "$VERI_SORUMLUSU$VERININ_YERI" in *\"* | *\\*) echo "VERI_SORUMLUSU ve VERININ_YERI içinde \" veya \\ olamaz" >&2; exit 1 ;; esac
 g() { gcloud --project "$PROJE" --quiet "$@"; }
@@ -20,10 +27,16 @@ var() { "$@" >/dev/null 2>&1; }
 sakla() { g secrets create "$1" --replication-policy user-managed --locations "$BOLGE" --data-file -; }
 okusun() { g secrets add-iam-policy-binding "$1" --member "serviceAccount:$2@$PROJE.iam.gserviceaccount.com" --role roles/secretmanager.secretAccessor >/dev/null; }
 
+if [ -z "$COK" ]; then
+  mevcut=$(g secrets list --filter "name~/gunluk-$AD-anahtar$" --format 'value(name)')
+  if [ -n "$mevcut" ]; then echo "$AD zaten kurulu. Nasıl kurulduğunu COK=true veya COK=false ile yazın" >&2; exit 1; fi
+  COK=true
+fi
+echo "$COK" > "$SECIM"
 IMAJ=$(cat .imaj)
 DATABASE_USER="gunluk_$AD.$SUPABASE_KOD"
 DATABASE_URL="jdbc:postgresql://$SUPABASE_SUNUCU:5432/postgres?sslmode=verify-full&sslrootcert=/sertifika/supabase.crt"
-export AD PROJE IMAJ DATABASE_URL DATABASE_USER ONAY VERI_SORUMLUSU VERININ_YERI
+export AD PROJE IMAJ DATABASE_URL DATABASE_USER ONAY COK VERI_SORUMLUSU VERININ_YERI
 
 if ! var g secrets describe "gunluk-$AD-anahtar"; then
   if [ -n "${ANAHTAR:-}" ]; then tr -d '\r\n' < "$ANAHTAR" | sakla "gunluk-$AD-anahtar"
@@ -36,7 +49,8 @@ if ! var g secrets describe "gunluk-$AD-veritabani"; then
   sifre=$(openssl rand -hex 24)
   printf %s "$sifre" | sakla "gunluk-$AD-veritabani"
   echo; echo "Aşağıdakini Supabase > SQL Editor'a yapıştırıp çalıştırın. Şifre içerir; kaydetmeyin ve paylaşmayın."; echo
-  sed "/^--/d; s/AD\b/gunluk_$AD/g; s/SIFRE/$sifre/" gunluk.sql
+  [ "$COK" = true ] && yalniz= || yalniz='/^GRANT CREATE ON DATABASE/d;'
+  sed "/^--/d; $yalniz s/AD\b/gunluk_$AD/g; s/SIFRE/$sifre/" gunluk.sql
   echo; printf "Çalıştırdıysanız Enter'a basın. "; read -r _
 fi
 okusun "gunluk-$AD-anahtar" gunluk
