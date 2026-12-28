@@ -106,9 +106,10 @@ class PumpTest {
         try {
             start()
             click("Canlı")
-            click("Kaynak seç")
+            click("Sensörü bağla")
             click("Health Connect")
             shows("Android izin sorunca")
+            shows("Arka planda okuma izni vermezseniz")
             hides("Şifre")
             capture("health-connect.png")
             click("Bağlan")

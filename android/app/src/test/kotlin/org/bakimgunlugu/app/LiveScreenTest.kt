@@ -189,7 +189,7 @@ class LiveScreenTest {
         click("Sensörü bağla")
         shows("Tandem Source hesabıyla, canlı değil · henüz denenmedi")
         click("Eversense")
-        shows("Bu bağlantı gerçek bir hesapla henüz denenmedi")
+        shows("Bu bağlantı gerçek verilerle henüz denenmedi")
         type("Eversense NOW e-postası", "ornek@example.com")
         type("Eversense NOW şifresi", "dogru")
         click("Türkiye ve diğer ülkeler")

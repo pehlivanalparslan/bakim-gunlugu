@@ -98,7 +98,8 @@ struct SourceSignIn: View {
                         section(note: model.login == nil ? nil : changeNote) {
                             sourceRow
                         }
-                        if let note = model.forPump ? vendor.untriedPumpNote : vendor.untriedNote { Notice { WarningText(note) } }
+                        let warnings = vendor.warnings(forPump: model.forPump)
+                        if !warnings.isEmpty { Notice { WarningText(warnings.joined(separator: "\n\n")) } }
                         section(note: vendor.loginNote) { fields }.id("alanlar")
                         if !people.isEmpty { peopleList.id("kisiler") }
                         HStack(alignment: .firstTextBaseline, spacing: 10) {

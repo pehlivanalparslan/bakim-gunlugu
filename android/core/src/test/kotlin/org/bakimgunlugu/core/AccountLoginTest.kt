@@ -399,4 +399,11 @@ class AccountLoginTest {
         assertTrue(untried.all { "henüz denenmedi" in it.via })
         assertEquals("LibreLinkUp hesabıyla", Vendor.LIBRE.via)
     }
+
+    @Test fun `düşük şeker uyarısı gecikecekse kutuda ilk sırada yazar`() {
+        val late = Vendor.entries.filter { "üşük şeker uyarısı" in it.warnings(forPump = false).firstOrNull().orEmpty() }
+        assertEquals(listOf(Vendor.TANDEM, Vendor.GLOOKO, Vendor.HEALTH), late)
+        assertEquals(listOf(Vendor.TANDEM.untriedPumpNote), Vendor.TANDEM.warnings(forPump = true))
+        assertEquals(emptyList<String>(), Vendor.DEXCOM.warnings(forPump = false))
+    }
 }

@@ -75,10 +75,10 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
         case .eversense: tr("Sensörü takan kişi bu hesaba davet göndermiş ve davet kabul edilmiş olmalı. Şifre üç kez yanlış girilirse Eversense hesabı 30 dakika kilitler. Bu, Eversense'in resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
         case .medtrum: tr("Sensörü takan kişi, Medtrum uygulamasından bu hesaba takip izni vermiş olmalı. Bu, Medtrum'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
         case .twiist: tr("Pompayı kullanan kişi verisini bu hesapla paylaşmış olmalı. Yalnız şeker değeri okunur, insülin okunmaz. Bu, twiist'in resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
-        case .tandem: tr("Tandem canlı değer vermez: pompanın verisi yaklaşık saatte bir yüklenir. Değer çoğu zaman \"Güncel değil\" görünür ve düşük şeker uyarısı zamanında gelmez; canlı takip için sensörün kendi kaynağını seçin. Pompanın saati bu telefonun saatiyle aynı olmalı. Bu, Tandem'in resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
-        case .glooko: tr("Glooko canlı değildir: Omnipod 5 kayıtları en az 30 dakika geç gelir, diğer cihazlar yalnız Glooko'ya yüklenince. Düşük şeker uyarısı buradan zamanında gelmez. İki adımlı doğrulaması açık hesapla bağlanılamaz. Pompanın saati bu telefonun saatiyle aynı olmalı. Bu, Glooko'nun resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
+        case .tandem: tr("Tandem canlı değer vermez: pompanın verisi yaklaşık saatte bir yüklenir. Pompanın saati bu telefonun saatiyle aynı olmalı. Bu, Tandem'in resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
+        case .glooko: tr("Glooko canlı değildir: Omnipod 5 kayıtları en az 30 dakika geç gelir, diğer cihazlar yalnız Glooko'ya yüklenince. İki adımlı doğrulaması açık hesapla bağlanılamaz. Pompanın saati bu telefonun saatiyle aynı olmalı. Bu, Glooko'nun resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
         case .nightscout: tr("Site herkese açık değilse okuma yetkili (readable) bir erişim anahtarı gerekir.")
-        case .health: tr("iOS izin sorunca şeker ve insülin okumayı açın, sonra kayıtları yazan uygulamayı seçin. Telefon kilitliyken Sağlık okunamaz; kilit ekranı ve düşük şeker uyarısı gecikir. Dexcom uygulaması şekeri Sağlık'a 3 saat geç yazar; canlı değer için Dexcom hesabını seçin. Son dozlar birkaç dakika geç yazıldığı için doz hesabı çoğu zaman yapılmaz. Kalemle yapılan uzun etkili doz okunmaz.")
+        case .health: [tr("iOS izin sorunca şeker ve insülin okumayı açın, sonra kayıtları yazan uygulamayı seçin."), tr("Dexcom uygulaması şekeri Sağlık'a 3 saat geç yazar; canlı değer için Dexcom hesabını seçin."), tr("Son dozlar birkaç dakika geç yazıldığı için doz hesabı çoğu zaman yapılmaz. Kalemle yapılan uzun etkili doz okunmaz.")].joined(separator: "\n\n")
         }
     }
 
@@ -108,13 +108,28 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
     /// Gerçek bir hesapla hiç denenmedi; bağlantı ekranında yazar. Denendikten sonra kaldırılır.
     var untried: Bool { [.eversense, .medtrum, .twiist, .tandem, .glooko, .health].contains(self) }
 
-    public var untriedNote: String? {
-        untried ? tr("Bu bağlantı gerçek bir hesapla henüz denenmedi. İlk kullanımda değeri, saati ve yönü sensörün kendi uygulamasıyla karşılaştırın; farklıysa bu bağlantıyı kullanmayın.") : nil
+    /// Şeker bu kaynaktan alınınca düşük şeker uyarısını geciktiren kural; küçük yazıda kalmasın diye uyarı kutusunda yazar.
+    var lateAlertNote: String? {
+        switch self {
+        case .tandem: tr("Değer çoğu zaman \"Güncel değil\" görünür ve düşük şeker uyarısı zamanında gelmez; canlı takip için sensörün kendi kaynağını seçin.")
+        case .glooko: tr("Düşük şeker uyarısı buradan zamanında gelmez; canlı takip için sensörün kendi kaynağını seçin.")
+        case .health: tr("Telefon kilitliyken Sağlık okunamaz: kilit ekranındaki değer eskiyebilir, düşük şeker uyarısı geç gelir.")
+        case .dexcom, .libre, .eversense, .medtrum, .twiist, .nightscout: nil
+        }
+    }
+
+    /// Bağlantı ekranındaki uyarı kutusu.
+    public func warnings(forPump: Bool) -> [String] {
+        (forPump ? [untriedPumpNote] : [lateAlertNote, untriedNote]).compactMap { $0 }
+    }
+
+    var untriedNote: String? {
+        untried ? tr("Bu bağlantı gerçek verilerle henüz denenmedi. İlk kullanımda değeri, saati ve yönü sensörün kendi uygulamasıyla karşılaştırın; farklıysa bu bağlantıyı kullanmayın.") : nil
     }
 
     /// Pompa bağlantısında karşılaştırılacak olan dozdur, şeker değil.
-    public var untriedPumpNote: String? {
-        untried ? tr("Bu bağlantı gerçek bir hesapla henüz denenmedi. İlk kullanımda dozları ve saatlerini pompanın ekranıyla karşılaştırın; farklıysa bu bağlantıyı kullanmayın.") : nil
+    var untriedPumpNote: String? {
+        untried ? tr("Bu bağlantı gerçek verilerle henüz denenmedi. İlk kullanımda dozları ve saatlerini pompanın ekranıyla karşılaştırın; farklıysa bu bağlantıyı kullanmayın.") : nil
     }
 
     /// Pompa bağlantısı olarak da seçilebilir; istemcisi InsulinSource'tur.

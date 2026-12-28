@@ -373,6 +373,10 @@ private func wall(_ text: String) -> Date { ISO8601DateFormatter().date(from: "2
     for vendor in Vendor.allCases {
         let untried = [.eversense, .medtrum, .twiist, .tandem, .glooko, .health].contains(vendor)
         #expect((vendor.untriedNote != nil) == untried && vendor.via.contains("henüz denenmedi") == untried)
+        // Şekeri geç veren kaynakta düşük şeker uyarısının gecikeceği kutuda, ilk sırada yazar; pompa bağlantısında yalnız doz karşılaştırması.
+        let late = [Vendor.tandem, .glooko, .health].contains(vendor)
+        #expect((vendor.warnings(forPump: false).first?.contains("üşük şeker uyarısı") ?? false) == late)
+        #expect(vendor.warnings(forPump: true).count == (untried ? 1 : 0))
         #expect(vendor.updatesRemotely != untried)
         if untried, vendor != .health { #expect(LivePushRequest(.account(login(vendor)), startToken: nil) == nil) }
     }

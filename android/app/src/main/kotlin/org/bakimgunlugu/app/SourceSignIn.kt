@@ -157,7 +157,7 @@ private fun SourceForm(model: ConnectionViewModel, modifier: Modifier) {
                     }
                 }
             }
-            Problem(if (model.forPump) vendor.untriedPumpNote else vendor.untriedNote)
+            Problem(vendor.warnings(model.forPump).joinToString("\n\n").ifEmpty { null })
             Small(vendor.loginNote, Modifier.padding(horizontal = 4.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

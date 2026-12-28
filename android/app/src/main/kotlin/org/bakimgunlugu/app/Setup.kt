@@ -149,7 +149,7 @@ internal fun DeviceHelp(devices: List<KnownDevice>, connection: ConnectionViewMo
         HorizontalDivider(color = Tint.line)
         Text(route.title, style = Type.bodyStrong)
         Text(route.arrives)
-        if (route.untried) Small(tr("Bu yol gerçek bir hesapla henüz denenmedi."))
+        if (route.untried) Small(tr("Bu yol gerçek verilerle henüz denenmedi."))
         route.steps.forEachIndexed { i, step -> Small("${i + 1}. $step") }
         route.vendor?.let { vendor ->
             if (vendor == connected) Small(tr("{0} zaten bağlı.", vendor.title))
