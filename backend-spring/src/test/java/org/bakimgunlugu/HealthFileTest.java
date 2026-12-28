@@ -14,6 +14,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -32,6 +33,7 @@ import tools.jackson.databind.json.JsonMapper;
 /** Tıbbi belgeler ve sağlık verileri: süre ve ortalama hesapları, saklama, dosya denetimi. */
 class HealthFileTest {
     private static final LocalDate TODAY = LocalDate.parse("2026-12-23");
+    private static final Instant NOW = CareRules.instant("2026-12-23T14:00:00+03:00");
     private static final String DOCUMENT = "documents/0b9f7c1e-6d2a-4f0e-9a53-3c1d2e4f5a6b";
     private static final String PDF = "%PDF-1.7 gizli içerik";
 
@@ -57,6 +59,35 @@ class HealthFileTest {
         var pump = document("c", "deviceReport", "Pompa raporu", "2026-01-01", LocalDate.parse("2027-01-01"));
         var sensor = document("d", "deviceReport", "Sensör raporu", "2026-06-01", LocalDate.parse("2028-01-01"));
         assertEquals(List.of(new Todo("caution", "Pompa raporu: süresinin dolmasına 9 gün kaldı")), HealthFile.todos(view(pump, sensor), null));
+    }
+
+    /** Uygulama aylarca açılmasa da son güne kadar bildirim gelsin diye hepsi birden gönderilir. */
+    @ParameterizedTest
+    @CsvSource(nullValues = "-", value = {
+        "cozger,-,2027-06-01,2027-03-03 2027-05-02 2027-05-25 2027-06-01", "cozger,180,2027-07-01,2027-01-02 2027-06-01 2027-06-24 2027-07-01",
+        "medicationReport,-,2027-02-01,2027-01-02 2027-01-25 2027-02-01", "medicationReport,14,2027-02-01,2027-01-18 2027-01-25 2027-02-01",
+        "medicationReport,-,2026-12-28,2026-12-28", "medicationReport,-,2026-12-23,-", "medicationReport,3,2027-02-01,2027-01-29 2027-02-01",
+        "labResult,-,2027-02-01,-", "labResult,30,2027-02-01,2027-01-02 2027-01-25 2027-02-01", "cozger,-,-,-"})
+    void remindsUntilTheLastDay(String type, Integer notice, LocalDate until, String days) {
+        var reminders = HealthFile.reminders(view(noticed(type, notice, until)), NOW);
+        assertEquals(days == null ? List.of() : List.of(days.split(" ")), reminders.stream().map(r -> r.at().substring(0, 10)).toList());
+        assertTrue(reminders.stream().allMatch(r -> r.at().endsWith("T10:00:00+03:00")));
+        assertEquals(reminders.size(), reminders.stream().map(CareModel.Reminder::id).distinct().count());
+    }
+
+    @Test
+    void reminderSaysWhatEndsAndStopsAfterRenewal() {
+        var old = document("a", "medicationReport", null, "2025-01-01", LocalDate.parse("2027-01-01"));
+        assertEquals(List.of(new CareModel.Reminder("document-a", "2027-01-01T10:00:00+03:00", "İlaç kullanım raporu: bugün son gün", "Yenilediyseniz yeni belgeyi Bakım bölümüne ekleyin.")),
+                HealthFile.reminders(view(old), CareRules.instant("2026-12-25T10:00:00+03:00")));
+        var renewed = document("b", "medicationReport", null, "2026-12-20", LocalDate.parse("2028-12-20"));
+        assertTrue(HealthFile.reminders(view(old, renewed), NOW).stream().allMatch(r -> r.id().startsWith("document-b")));
+    }
+
+    @Test
+    void chosenNoticeAlsoMovesTheWarning() {
+        assertEquals("soon", view(noticed("cozger", 180, LocalDate.parse("2027-06-01"))).documents().getFirst().status());
+        assertEquals("ok", view(noticed("cozger", 14, LocalDate.parse("2027-01-15"))).documents().getFirst().status());
     }
 
     @ParameterizedTest
@@ -87,7 +118,7 @@ class HealthFileTest {
     @Test
     void keepsDocumentsAndFilesEncryptedAfterRestart() throws Exception {
         var file = DOCUMENT + "/files/" + UUID.randomUUID();
-        var body = "{\"type\":\"cozger\",\"title\":\"Gizli rapor\",\"issued\":\"2026-12-01\",\"validUntil\":\"2028-12-01\"}";
+        var body = "{\"type\":\"cozger\",\"title\":\"Gizli rapor\",\"issued\":\"2026-12-01\",\"validUntil\":\"2028-12-01\",\"noticeDays\":120}";
         try (var server = start()) {
             assertEquals(404, send(server, "PUT", file, "application/pdf", PDF).statusCode(), "Önce belge kaydedilir");
             assertEquals(204, put(server, DOCUMENT, body));
@@ -103,6 +134,7 @@ class HealthFileTest {
             assertEquals(1, saved.size());
             assertEquals(1, saved.getFirst().files().size());
             assertEquals("2029-12-01", saved.getFirst().validUntil().toString());
+            assertEquals(120, saved.getFirst().noticeDays());
             var opened = send(server, "GET", file, null, null);
             assertArrayEquals(PDF.getBytes(StandardCharsets.UTF_8), opened.body());
             assertEquals("application/pdf", opened.headers().firstValue("Content-Type").orElseThrow());
@@ -131,7 +163,7 @@ class HealthFileTest {
             assertEquals(400, send(server, "PUT", file, "image/jpeg", PDF).statusCode());
             assertEquals(415, send(server, "PUT", file, "text/html", PDF).statusCode());
             for (var bad : List.of("{}", "{\"type\":\"x\"}", "{\"type\":\"cozger\",\"issued\":\"2026-12-24\"}",
-                    "{\"type\":\"cozger\",\"issued\":\"2026-12-01\",\"validUntil\":\"2026-11-30\"}", "{\"type\":\"cozger\",\"notes\":\"" + "x".repeat(501) + "\"}")) {
+                    "{\"type\":\"cozger\",\"issued\":\"2026-12-01\",\"validUntil\":\"2026-11-30\"}", "{\"type\":\"cozger\",\"noticeDays\":0}", "{\"type\":\"cozger\",\"noticeDays\":366}", "{\"type\":\"cozger\",\"notes\":\"" + "x".repeat(501) + "\"}")) {
                 assertEquals(400, put(server, DOCUMENT, bad), bad);
             }
             var measure = "measures/" + UUID.randomUUID();
@@ -168,7 +200,11 @@ class HealthFileTest {
     }
 
     private static Document document(String id, String type, String title, String issued, LocalDate until) {
-        return new Document(id, type, title, LocalDate.parse(issued), until, null, null, null, null, null, null);
+        return new Document(id, type, title, LocalDate.parse(issued), until, null, null, null, null, null, null, null);
+    }
+
+    private static Document noticed(String type, Integer notice, LocalDate until) {
+        return new Document("a", type, null, LocalDate.parse("2024-01-01"), until, null, null, notice, null, null, null, null);
     }
 
     private static Measure measure(String id, String type, String day, String value, String source) {

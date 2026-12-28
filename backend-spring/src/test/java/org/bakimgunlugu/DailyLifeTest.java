@@ -84,7 +84,7 @@ class DailyLifeTest {
         assertEquals(6, item.getFirst().need());
         assertEquals(2, item.getFirst().inBag());
         assertTrue(item.stream().filter(i -> i.code().equals("sugar")).allMatch(CareModel.TripItem::done));
-        assertTrue(Care.view(records, null, List.of(), CareRules.instant("2027-01-08T00:01:00+03:00")).trips().isEmpty());
+        assertTrue(Care.view(records, null, HealthFile.Notices.NONE, CareRules.instant("2027-01-08T00:01:00+03:00")).trips().isEmpty());
     }
 
     @ParameterizedTest
@@ -166,7 +166,7 @@ class DailyLifeTest {
     }
 
     private static CareView view(List<CareRecord> records, Card card) {
-        return Care.view(records, card, List.of(), NOW);
+        return Care.view(records, card, HealthFile.Notices.NONE, NOW);
     }
 
     private static Supply box(CareView view, String id) {

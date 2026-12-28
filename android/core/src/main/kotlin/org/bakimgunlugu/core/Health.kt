@@ -29,12 +29,13 @@ data class HealthView(
     val documents: List<HealthDocument>, val series: List<Series>, val sources: List<String>,
 )
 
-@Serializable data class DocumentType(val code: String, val name: String, val hint: String? = null)
+@Serializable data class DocumentType(val code: String, val name: String, val hint: String? = null, val noticeDays: Int? = null)
 @Serializable data class MeasureType(val code: String, val name: String, val unit: String, val group: String, val decimals: Int, val min: Double, val max: Double)
 @Serializable data class StoredFile(val id: String, val type: String)
 @Serializable data class HealthDocument(
     val id: String, val type: String, val title: String, val issued: String? = null, val validUntil: String? = null, val institution: String? = null,
     val notes: String? = null, val files: List<StoredFile>, val status: String, val daysLeft: Int? = null, val editable: Boolean? = null,
+    val noticeDays: Int? = null,
 )
 @Serializable data class Measure(
     val id: String, val type: String, val day: String, val value: Double, val value2: Double? = null, val name: String? = null, val unit: String? = null,
@@ -45,7 +46,10 @@ data class HealthView(
     val type: String, val name: String, val unit: String, val group: String, val average7: Double? = null, val range: String? = null, val values: List<Measure>,
 )
 
-@Serializable data class DocumentInput(val type: String, val title: String? = null, val issued: String? = null, val validUntil: String? = null, val institution: String? = null, val notes: String? = null)
+@Serializable data class DocumentInput(
+    val type: String, val title: String? = null, val issued: String? = null, val validUntil: String? = null, val institution: String? = null, val notes: String? = null,
+    val noticeDays: Int? = null,
+)
 @Serializable data class MeasureInput(
     val type: String, val day: String, val value: Double, val value2: Double? = null, val name: String? = null, val unit: String? = null,
     val low: Double? = null, val high: Double? = null,
@@ -65,6 +69,13 @@ private const val MAX_WAITING_BYTES = 40_000_000
 
 val measureGroups get() = linkedMapOf("growth" to tr("Büyüme"), "vital" to tr("Tansiyon ve nabız"), "lab" to tr("Tahliller"), "daily" to tr("Günlük yaşam"))
 val rangeText get() = mapOf("below" to tr("Rapordaki aralığın altında"), "inside" to tr("Rapordaki aralıkta"), "above" to tr("Rapordaki aralığın üstünde"))
+
+private val NOTICE_DAYS = listOf(7, 14, 30, 60, 90, 120, 180)
+
+/** Hatırlatma seçenekleri; ilki türün önerisidir ve gün göndermez. */
+fun noticeOptions(kind: DocumentType, chosen: Int?): List<Pair<Int?, String>> =
+    listOf(null to (kind.noticeDays?.let { tr("{0} gün önce (önerilen)", it) } ?: tr("Hatırlatma yok"))) +
+        (NOTICE_DAYS + listOfNotNull(chosen)).distinct().filter { it != kind.noticeDays }.sorted().map { it to tr("{0} gün önce", it) }
 
 fun validityText(document: HealthDocument): String? = when (document.status) {
     "expired" -> tr("Süresi doldu")
@@ -98,10 +109,12 @@ class NewFile(val name: String, val type: String, val bytes: ByteArray, val id: 
 data class DocumentDraft(
     val id: String, val editing: Boolean, val type: String, val title: String = "", val issued: String? = null, val validUntil: String? = null,
     val institution: String = "", val notes: String = "", val stored: List<StoredFile> = emptyList(), val added: List<NewFile> = emptyList(),
+    /** Bitişten kaç gün önce hatırlatılacağı; boşsa türün önerisi geçerlidir. */
+    val noticeDays: Int? = null,
 ) {
     fun toInput(): DocumentInput {
         if (issued != null && validUntil != null && validUntil < issued) throw InvalidEntry(tr("Bitiş tarihi belge tarihinden önce olamaz."))
-        return DocumentInput(type, title.orNull(), issued, validUntil, institution.orNull(), notes.orNull())
+        return DocumentInput(type, title.orNull(), issued, validUntil, institution.orNull(), notes.orNull(), noticeDays)
     }
 
     fun with(files: List<NewFile>): DocumentDraft {
@@ -118,7 +131,7 @@ data class DocumentDraft(
         fun new(view: HealthView) = DocumentDraft(UUID.randomUUID().toString(), false, view.documentTypes.first().code)
         fun of(d: HealthDocument, view: HealthView) = DocumentDraft(
             d.id, true, d.type, d.title.takeIf { title -> title != view.documentTypes.firstOrNull { it.code == d.type }?.name }.orEmpty(),
-            d.issued, d.validUntil, d.institution.orEmpty(), d.notes.orEmpty(), d.files,
+            d.issued, d.validUntil, d.institution.orEmpty(), d.notes.orEmpty(), d.files, noticeDays = d.noticeDays,
         )
     }
 }

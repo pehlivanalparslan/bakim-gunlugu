@@ -18,7 +18,7 @@ public protocol HealthDiary: Sendable {
 
 /// contract/openapi.yaml, HealthView. Tür adları, birimler ve süre kuralları sunucudadır.
 public struct HealthView: Decodable, Sendable {
-    public struct DocumentType: Decodable, Sendable { public let code, name: String; public let hint: String? }
+    public struct DocumentType: Decodable, Sendable { public let code, name: String; public let hint: String?; public let noticeDays: Int? }
     public struct MeasureType: Decodable, Sendable {
         public let code, name, unit, group: String
         public let decimals: Int
@@ -45,7 +45,7 @@ public struct HealthDocument: Decodable, Sendable {
     public let issued, validUntil, institution, notes: String?
     public let files: [StoredFile]
     public let status: String
-    public let daysLeft: Int?
+    public let daysLeft, noticeDays: Int?
     public let editable: Bool?
 
     public var urgent: Bool { status == "expired" || status == "soon" }
@@ -59,6 +59,12 @@ public struct HealthDocument: Decodable, Sendable {
         default: nil
         }
     }
+}
+
+/// Hatırlatma seçenekleri; ilki türün önerisidir ve gün göndermez (kodu boştur).
+public func noticeOptions(_ kind: HealthView.DocumentType?, chosen: Int?) -> [(code: String, name: String)] {
+    let days = Set([7, 14, 30, 60, 90, 120, 180] + [chosen].compactMap { $0 }).filter { $0 != kind?.noticeDays }.sorted()
+    return [("", kind?.noticeDays.map { tr("{0} gün önce (önerilen)", $0) } ?? tr("Hatırlatma yok"))] + days.map { (String($0), tr("{0} gün önce", $0)) }
 }
 
 public struct Measure: Decodable, Equatable, Sendable {
@@ -114,6 +120,7 @@ public var rangeTexts: [String: String] { ["below": tr("Rapordaki aralığın al
 public struct DocumentInput: Encodable, Equatable, Sendable {
     public var type: String
     public var title, issued, validUntil, institution, notes: String?
+    public var noticeDays: Int?
 }
 
 public struct MeasureInput: Encodable, Equatable, Sendable {
@@ -183,6 +190,8 @@ public struct DocumentDraft: Equatable, Sendable {
     public var type: String
     public var title = ""
     public var issued, validUntil: String?
+    /// Bitişten kaç gün önce hatırlatılacağı; boşsa türün önerisi geçerlidir.
+    public var noticeDays: Int?
     public var institution = ""
     public var notes = ""
     public internal(set) var stored: [StoredFile] = []
@@ -202,6 +211,7 @@ public struct DocumentDraft: Equatable, Sendable {
         title = document.title == view.documentType(document.type)?.name ? "" : document.title
         issued = document.issued
         validUntil = document.validUntil
+        noticeDays = document.noticeDays
         institution = document.institution ?? ""
         notes = document.notes ?? ""
         stored = document.files
@@ -209,7 +219,8 @@ public struct DocumentDraft: Equatable, Sendable {
 
     func input() throws -> DocumentInput {
         if let issued, let validUntil, validUntil < issued { throw InvalidEntry(message: tr("Bitiş tarihi belge tarihinden önce olamaz.")) }
-        return DocumentInput(type: type, title: filled(title), issued: issued, validUntil: validUntil, institution: filled(institution), notes: filled(notes))
+        return DocumentInput(type: type, title: filled(title), issued: issued, validUntil: validUntil, institution: filled(institution), notes: filled(notes),
+                             noticeDays: noticeDays)
     }
 
     mutating func add(_ files: [NewFile]) throws {

@@ -26,6 +26,10 @@ class HealthTest {
         // Ad, türün adıyla aynıysa ayrıca gönderilmez.
         assertEquals(DocumentInput("cozger", null, "2025-02-12", "2027-02-11", "Örnek Devlet Hastanesi"), draft.toInput())
         assertFailsWith<InvalidEntry> { draft.copy(validUntil = "2025-02-11").toInput() }
+        val kind = view.documentTypes.first { it.code == "cozger" }
+        assertEquals(listOf(null to "90 gün önce (önerilen)", 7 to "7 gün önce", 14 to "14 gün önce", 30 to "30 gün önce", 45 to "45 gün önce", 60 to "60 gün önce", 120 to "120 gün önce", 180 to "180 gün önce"), noticeOptions(kind, 45))
+        assertEquals(null to "Hatırlatma yok", noticeOptions(view.documentTypes.first { it.code == "labResult" }, null).first())
+        assertEquals(180, DocumentDraft.of(view.documents.first { it.type == "cozger" }.copy(noticeDays = 180), view).toInput().noticeDays)
         fun files(count: Int, bytes: Int = 1) = List(count) { NewFile("$it.pdf", PDF, ByteArray(bytes)) }
         assertEquals(10, draft.with(files(10)).added.size)
         assertFailsWith<InvalidEntry> { draft.with(files(10)).with(files(1)) }

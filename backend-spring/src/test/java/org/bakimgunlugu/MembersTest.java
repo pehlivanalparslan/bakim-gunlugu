@@ -179,9 +179,13 @@ class MembersTest {
             var health = add(server, owner, UUID.randomUUID(), member("Amca", "parent", Duration.ofDays(2), "health"));
 
             assertTrue(owner.get("care").get("todos").toString().contains("ÇÖZGER"));
+            assertTrue(owner.get("care").get("reminders").toString().contains("ÇÖZGER"));
             assertTrue(owner.get("health").get("series").toString().contains("hba1c"));
             assertEquals(403, care.status("GET", "health"));
             assertFalse(care.get("care").get("todos").toString().contains("ÇÖZGER"), "Belgenin süresi bakım kayıtlarıyla birlikte açılmaz");
+            assertFalse(care.get("care").get("reminders").toString().contains("ÇÖZGER"), "Bildirimi de gitmez");
+            var both = add(server, owner, UUID.randomUUID(), member("Dede", "parent", Duration.ofDays(2), "care", "health"));
+            assertTrue(both.get("care").get("reminders").toString().contains("ÇÖZGER"));
 
             assertEquals(1, health.get("health").get("documents").size());
             assertEquals(0, health.get("health").get("series").size(), "HbA1c bakım kayıtlarındandır");

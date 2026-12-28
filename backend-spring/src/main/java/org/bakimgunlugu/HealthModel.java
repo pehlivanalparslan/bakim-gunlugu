@@ -28,9 +28,9 @@ final class HealthModel {
 
     record FileInfo(String id, String type, int bytes, String addedAt) {}
 
-    /** status: ok, soon, expired, undated (bitiş tarihi yok) veya replaced (aynı belgenin yenisi var). */
+    /** noticeDays: kişinin seçtiği uyarı süresi; yoksa türünki geçerlidir. status: ok, soon, expired, undated (bitiş tarihi yok) veya replaced (aynı belgenin yenisi var). */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Document(String id, String type, String title, LocalDate issued, LocalDate validUntil, String institution, String notes,
+    record Document(String id, String type, String title, LocalDate issued, LocalDate validUntil, String institution, String notes, Integer noticeDays,
             List<FileInfo> files, String status, Integer daysLeft, Boolean editable) {}
 
     /** value2 yalnız tansiyonda (küçük) vardır. source: aktarıldığı yer; elle girilende yoktur. */

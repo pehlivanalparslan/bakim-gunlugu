@@ -18,10 +18,11 @@ final class HealthInput {
     private static final int MAX_TEXT = 500;
     private static final int MAX_UNIT = 20;
     private static final int MAX_IMPORT = 2000;
+    private static final int MAX_NOTICE_DAYS = 365;
 
     private HealthInput() {}
 
-    record DocumentInput(String type, String title, LocalDate issued, LocalDate validUntil, String institution, String notes) {
+    record DocumentInput(String type, String title, LocalDate issued, LocalDate validUntil, String institution, String notes, Integer noticeDays) {
         void check(LocalDate today) {
             require(type != null && HealthFile.DOCUMENTS.containsKey(type), tr("Belge türü seçilmeli"));
             require(title == null || title.length() <= MAX_NAME, tr("Belgenin adı en çok 100 karakter olmalı"));
@@ -30,6 +31,7 @@ final class HealthInput {
             if (issued != null) checkDay(issued, today);
             require(validUntil == null || !validUntil.isBefore(issued == null ? EARLIEST : issued) && validUntil.isBefore(LATEST),
                     tr("Bitiş tarihi belge tarihinden önce olamaz"));
+            require(noticeDays == null || CareInput.within(noticeDays, 1, MAX_NOTICE_DAYS), tr("Hatırlatma 1 ile 365 gün önce arasında olmalı"));
         }
     }
 

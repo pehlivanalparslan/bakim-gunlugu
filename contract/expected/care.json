@@ -482,10 +482,28 @@
       "text": "Değiştirince Bakım bölümüne kaydedin."
     },
     {
+      "id": "document-health-device",
+      "at": "2027-01-01T10:00:00+03:00",
+      "title": "Sensör raporu: 7 gün kaldı",
+      "text": "Süresi dolmadan yenilemek için randevu alın."
+    },
+    {
+      "id": "document-health-device-2",
+      "at": "2027-01-08T10:00:00+03:00",
+      "title": "Sensör raporu: bugün son gün",
+      "text": "Yenilediyseniz yeni belgeyi Bakım bölümüne ekleyin."
+    },
+    {
       "id": "expiry-care-supply-glucagon",
       "at": "2027-01-08T10:00:00+03:00",
       "title": "Glukagon son kullanma tarihi",
       "text": "7 gün sonra doluyor. Yenisini alın."
+    },
+    {
+      "id": "document-health-cozger",
+      "at": "2027-01-12T10:00:00+03:00",
+      "title": "ÇÖZGER raporu: 30 gün kaldı",
+      "text": "Süresi dolmadan yenilemek için randevu alın."
     },
     {
       "id": "stock-care-supply-set-bag",
@@ -494,10 +512,40 @@
       "text": "Kalan yaklaşık 14 günden az yetecek. Yenisini alın."
     },
     {
+      "id": "document-health-cozger-2",
+      "at": "2027-02-04T10:00:00+03:00",
+      "title": "ÇÖZGER raporu: 7 gün kaldı",
+      "text": "Süresi dolmadan yenilemek için randevu alın."
+    },
+    {
+      "id": "document-health-cozger-3",
+      "at": "2027-02-11T10:00:00+03:00",
+      "title": "ÇÖZGER raporu: bugün son gün",
+      "text": "Yenilediyseniz yeni belgeyi Bakım bölümüne ekleyin."
+    },
+    {
+      "id": "document-health-medication",
+      "at": "2027-05-04T10:00:00+03:00",
+      "title": "İlaç kullanım raporu: 30 gün kaldı",
+      "text": "Süresi dolmadan yenilemek için randevu alın."
+    },
+    {
+      "id": "document-health-medication-2",
+      "at": "2027-05-27T10:00:00+03:00",
+      "title": "İlaç kullanım raporu: 7 gün kaldı",
+      "text": "Süresi dolmadan yenilemek için randevu alın."
+    },
+    {
       "id": "card",
       "at": "2027-05-31T10:00:00+03:00",
       "title": "Acil durum kartını yenileyin",
       "text": "Karttaki planın süresi 30 gün sonra doluyor."
+    },
+    {
+      "id": "document-health-medication-3",
+      "at": "2027-06-03T10:00:00+03:00",
+      "title": "İlaç kullanım raporu: bugün son gün",
+      "text": "Yenilediyseniz yeni belgeyi Bakım bölümüne ekleyin."
     },
     {
       "id": "expiry-care-supply-sensor",
