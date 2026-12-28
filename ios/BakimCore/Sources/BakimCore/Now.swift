@@ -140,7 +140,7 @@ public final class NowModel {
 
     public init(day: DayModel) {
         self.day = day
-        ai = AiModel(day: day) { try await $0.askAiNow() }
+        ai = AiModel(day: day) { try await $0.askAiNow(again: $1) }
     }
 
     public var canCalculate: Bool { advice.map { !$0.low } == true && settings != nil }

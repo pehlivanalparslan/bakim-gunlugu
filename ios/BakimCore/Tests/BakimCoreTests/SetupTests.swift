@@ -44,6 +44,19 @@ private struct Empty: DiaryStore {
     #expect(pumpLine(.nightscout, log: log(0), readAt: now, error: .offline, now: now).state == .problem)
 }
 
+@Test func kalemEksikGorunmezBagliPompaKendiDurumunuGosterir() {
+    #expect(pumpLine(nil, log: nil, readAt: nil, error: nil, pen: true, now: now) == SetupLine(.working, "Elle giriş. Dozlarınızı günlükte \"+\" düğmesiyle yazın."))
+    #expect(pumpLine(.glooko, log: nil, readAt: nil, error: .offline, pen: true, now: now).state == .problem)
+    #expect(pumpLine(.nightscout, log: nil, readAt: nil, error: nil, pen: true, now: now) == pumpLine(.nightscout, log: nil, readAt: nil, error: nil, now: now))
+}
+
+@Test func ozetUyarininKapaliOldugunuYazar() {
+    #expect(alertLine(on: false, allowed: true, sensor: true) == SetupLine(.missing, "Kapalı. Şeker düşünce bildirim gelmez."))
+    #expect(alertLine(on: true, allowed: false, sensor: true).state == .problem)
+    #expect(alertLine(on: true, allowed: true, sensor: true) == SetupLine(.working, "Açık. Şeker düşünce bildirim gelir."))
+    #expect(alertLine(on: true, allowed: true, sensor: false).text == "Açık. Sensörü bağlayınca çalışır.")
+}
+
 @Test func eksiklerBilerekGecileniSaymaz() {
     let missing = SetupLine(.missing, ""), broken = SetupLine(.problem, "")
     func gaps(_ diary: SetupLine, lock: Bool = false, alerts: Bool = false, skipped: Bool = false, sensor: Bool = true) -> Int {

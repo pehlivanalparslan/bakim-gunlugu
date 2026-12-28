@@ -72,7 +72,7 @@ fun LiveScreen(
                 Column(Modifier.padding(20.dp), gap) {
                     Heading(tr("Sensör bağlı değil"), style = Type.question)
                     Text(tr("Şeker değerini burada ve kilit ekranında görmek için sensörünüzün markasını seçip giriş yapın. Hangi hesabın gerektiği sonraki ekranda yazar."), Modifier.padding(bottom = 12.dp))
-                    MainButton(tr("Kaynak seç")) { model.openSignIn() }
+                    MainButton(tr("Sensörü bağla")) { model.openSignIn() }
                     PumpSection(pump, export, Instant.now())
                     SecondButton(tr("Cihazlarım"), onClick = openDevices)
                 }

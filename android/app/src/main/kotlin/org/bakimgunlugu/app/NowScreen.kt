@@ -201,7 +201,7 @@ internal fun NowScreen(model: DayViewModel, modifier: Modifier) {
         complete = false
     }
 
-    val ai = rememberAiComment(model) { it.askAiNow() }
+    val ai = rememberAiComment(model) { diary, again -> diary.askAiNow(again) }
     LaunchedEffect(advice?.level, advice?.basis, advice?.rulesOnly) {
         ai.update(advice?.let { it.level to it.rulesOnly }, advice?.basis, advice?.rulesOnly == true)
     }
@@ -295,7 +295,7 @@ private fun State(advice: NowAdvice) = Row(Modifier.fillMaxWidth().height(Intrin
     val color = when (advice.level) {
         "VERY_LOW" -> Tint.rangeVeryLow
         "LOW", "FALLING" -> Tint.rangeLow
-        "IN_RANGE" -> Tint.glucose
+        "IN_RANGE" -> if (advice.rulesOnly) Tint.rangeLow else Tint.glucose
         "HIGH" -> Tint.rangeHigh
         "VERY_HIGH" -> Tint.rangeVeryHigh
         else -> Tint.muted

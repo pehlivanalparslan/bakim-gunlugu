@@ -54,7 +54,7 @@ enum class DataRoute(
         bringsDoses = true,
     ),
     NIGHTSCOUT(
-        Vendor.NIGHTSCOUT, trKey("Nightscout sitesi"), trKey("Siteye ne yazılıyorsa o gelir, birkaç dakika içinde."),
+        Vendor.NIGHTSCOUT, trKey("Nightscout sitesi"), trKey("Nightscout, şeker ve insülin verisini size ait bir sitede toplayan ayrı bir yazılımdır. Böyle bir siteniz yoksa bu yolu kullanmayın. Varsa siteye ne yazılıyorsa o gelir, birkaç dakika içinde."),
         listOf(trKey("Cihazı okuyan uygulamada (Loop, Trio, AndroidAPS, xDrip+ gibi) Nightscout'a yüklemeyi açın."), trKey("Burada sitenizin adresini ve okuma anahtarını girin.")),
         bringsDoses = true,
     ),

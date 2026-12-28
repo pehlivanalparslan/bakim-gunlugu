@@ -23,7 +23,7 @@ import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.tr
 
 /** İsteğe bağlı yapay zeka yorumu. Ekranın kendi sonucu bunu beklemez. */
-internal class AiComment(private val model: DayViewModel, private val scope: CoroutineScope, private val question: (Diary) -> AiAnswer) {
+internal class AiComment(private val model: DayViewModel, private val scope: CoroutineScope, private val question: (Diary, Boolean) -> AiAnswer) {
     var view by mutableStateOf<AiView?>(null)
         private set
     var busy by mutableStateOf(false)
@@ -36,12 +36,14 @@ internal class AiComment(private val model: DayViewModel, private val scope: Cor
     private var basis by mutableStateOf<String?>(null)
     private var never by mutableStateOf(false)
     private var asked = false
+    /** Her sorudan önce çağrılır. */
+    var asking: () -> Unit = {}
     private var job: Job? = null
 
     /** Ölçüm veya kayıtlar yorumdan sonra değişti. */
     val stale get() = latest?.let { about != state || it.basis != null && it.basis != basis } == true
     val answer get() = latest.takeUnless { stale }
-    val again get() = view?.on == true && !busy && !never && (stale || answer?.retry == true)
+    val again get() = view?.on == true && !busy && !never && (stale || answer?.let { it.by == "ai" || it.retry } == true)
 
     /** Eski sunucuda bu adres yoktur; bölüm görünmez, ekran bugünkü gibi çalışır. */
     suspend fun load() {
@@ -61,7 +63,9 @@ internal class AiComment(private val model: DayViewModel, private val scope: Cor
         if (view?.on == true && state != null && !asked) ask()
     }
 
-    fun ask() {
+    /** [again]: aynı kayıtlar için saklanan yorum yerine yenisi istenir. */
+    fun ask(again: Boolean = false) {
+        asking()
         asked = true
         busy = true
         latest = null
@@ -69,7 +73,7 @@ internal class AiComment(private val model: DayViewModel, private val scope: Cor
         job?.cancel()
         job = scope.launch {
             val answer = try {
-                model.request(question)
+                model.request { question(it, again) }
             } catch (_: DiaryException) {
                 AiAnswer("rules", note = tr("Yapay zekaya ulaşılamadı. Ekrandaki sonuç uygulamanın kendi hesabıdır."), basis = basis, retry = true)
             }
@@ -97,7 +101,7 @@ internal class AiComment(private val model: DayViewModel, private val scope: Cor
 }
 
 @Composable
-internal fun rememberAiComment(model: DayViewModel, question: (Diary) -> AiAnswer): AiComment {
+internal fun rememberAiComment(model: DayViewModel, question: (Diary, Boolean) -> AiAnswer): AiComment {
     val scope = rememberCoroutineScope()
     val comment = remember { AiComment(model, scope, question) }
     LaunchedEffect(Unit) { comment.load() }
@@ -125,7 +129,7 @@ internal fun AiPanel(ai: AiComment, quiet: Boolean = false) {
                 } else answer?.note?.let { Text(it) }
             }
             ai.error?.let { Notice { NoticeText(it) } }
-            if (ai.again) SecondButton(tr("Yeniden yorumla")) { ai.ask() }
+            if (ai.again) SecondButton(tr("Yeniden yorumla")) { ai.ask(again = true) }
             if (view.mayChange) {
                 val title = if (view.on) tr("Ne gönderiliyor, nasıl kapatılır?") else tr("Yapay zeka yorumu ekle (isteğe bağlı)")
                 SecondButton(if (open) tr("Gizle: {0}", title) else title) { open = !open }
