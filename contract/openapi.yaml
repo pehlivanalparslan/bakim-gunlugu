@@ -718,6 +718,35 @@ paths:
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
       responses:
         "204": { description: Davet yok }
+  /api/v1/plan:
+    get:
+      summary: Açık günlükte paketle nelerin açık olduğu. Günlük sahibinin paketi geçer; günlüğü gören herkes sorabilir
+      description: >
+        Paketle açılan bir işe paket yetmezse yanıt 402'dir; detail nedeni, plan işi açan paketi yazar (hiçbir paket açmıyorsa yoktur).
+        Biten paket hiçbir kaydı gizlemez, yalnız yenisini durdurur. Canlı şeker, uyarı, elle kayıt, doz hesabı, 7 ve 14 günlük rapor ve
+        verinin indirilmesi hiçbir pakete bağlı değildir.
+      responses:
+        "200": { description: "enabled false ise başka alan yoktur ve her şey açıktır", content: { application/json: { schema: { $ref: "#/components/schemas/DiaryPlan" } } } }
+  /api/v1/account/plan:
+    get:
+      summary: Giriş yapan kişinin paketi ve bütün paketlerin içeriği (yalnız birden çok günlüklü sunucuda). Fiyat burada yazmaz, mağazadan okunacaktır
+      responses:
+        "200": { description: "enabled false ise başka alan yoktur", content: { application/json: { schema: { $ref: "#/components/schemas/AccountPlan" } } } }
+  /api/v1/account/plan/trial:
+    post:
+      summary: Aile paketinin 14 günlük denemesini başlatır; ödeme bilgisi istemez, bitince kendiliğinden ücretsize döner
+      responses:
+        "200": { description: Başladı, content: { application/json: { schema: { $ref: "#/components/schemas/AccountPlan" } } } }
+        "404": { description: Bu sunucuda paket yok }
+        "409": { description: Deneme kullanılmış veya kişinin paketi sürüyor }
+  /api/v1/account/plans:
+    put:
+      summary: Bir hesaba paket verir (yalnız sunucuyu yöneten kişi)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [login, plan], properties: { login: { type: string }, plan: { $ref: "#/components/schemas/Plan" }, ends: { type: string, format: date-time, description: Yoksa süresizdir } } } } } }
+      responses:
+        "204": { description: Verildi }
+        "403": { description: Yalnız sunucuyu yöneten kişi }
+        "404": { description: Hesap yok veya bu sunucuda paket yok }
   /api/v1/push-tick:
     post:
       summary: Kilit ekranı güncellemesini dışarıdaki zamanlayıcı uyandırır; oturum istemez, yalnız push.tick-code verildiyse vardır
@@ -918,6 +947,46 @@ components:
       description: Tarihlerde önce günün mü ayın mı yazdığı; yalnız dosyadan anlaşılamıyorsa kullanılır
       schema: { type: string, enum: [dayFirst, monthFirst] }
   schemas:
+    Plan: { type: string, enum: [free, individual, family] }
+    PlanFeature: { type: string, enum: [ai, photo, long_reports, visit_summary, ratio_estimate, tasks, designs], description: "designs yalnız istemcide denetlenir" }
+    PlanQuota: { type: object, required: [limit, left], properties: { limit: { type: integer, description: Aylık hak }, left: { type: integer, description: Bu ay kalan } } }
+    DiaryPlan:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+        plan: { $ref: "#/components/schemas/Plan" }
+        name: { type: string }
+        features: { type: array, items: { $ref: "#/components/schemas/PlanFeature" } }
+        photos: { $ref: "#/components/schemas/PlanQuota" }
+        comments: { $ref: "#/components/schemas/PlanQuota" }
+        caregivers: { type: integer, description: Aynı anda erişimi olan en çok kişi; yoksa sınırsız }
+        documentMb: { type: integer }
+    AccountPlan:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+        plan: { $ref: "#/components/schemas/Plan" }
+        name: { type: string }
+        trial: { type: boolean }
+        ends: { type: string, format: date-time, description: Süresizse yoktur }
+        trialAvailable: { type: boolean }
+        trialDays: { type: integer }
+        offers:
+          type: array
+          items:
+            type: object
+            required: [plan, name, features, diaries, photos, comments, documentMb]
+            properties:
+              plan: { $ref: "#/components/schemas/Plan" }
+              name: { type: string }
+              features: { type: array, items: { type: object, required: [code, name], properties: { code: { $ref: "#/components/schemas/PlanFeature" }, name: { type: string } } } }
+              diaries: { type: integer }
+              caregivers: { type: integer, description: Yoksa sınırsız }
+              photos: { type: integer, description: Aylık }
+              comments: { type: integer, description: Aylık }
+              documentMb: { type: integer, description: Günlük başına }
     RecoveryCode: { type: object, required: [recoveryCode], properties: { recoveryCode: { type: string, description: Yalnız bir kez gösterilir; kişi saklar } } }
     DiaryChoice: { type: object, required: [id, person, role, owner], properties: { id: { type: string, description: Diary-Id başlığında gönderilir }, person: { type: string, description: Günlüğün kime ait olduğu }, role: { type: string }, owner: { type: boolean } } }
     ImportResult:

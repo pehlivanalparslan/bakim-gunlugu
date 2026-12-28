@@ -20,6 +20,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -41,6 +42,7 @@ class Ai {
     private final Assistant assistant;
     private final Settings settings;
     private final JsonMapper json;
+    private final Plans plans;
     private final Clock clock;
     private final int dailyLimit;
     /** Ekran aynı veriyle yeniden açılınca servise ikinci kez para ödenmez. Yalnız bellektedir. */
@@ -48,10 +50,11 @@ class Ai {
     private LocalDate day;
     private int asked;
 
-    Ai(Assistant assistant, Settings settings, JsonMapper json, Clock clock, @Value("${ai.daily-limit}") int dailyLimit) {
+    Ai(Assistant assistant, Settings settings, JsonMapper json, Plans plans, Clock clock, @Value("${ai.daily-limit}") int dailyLimit) {
         this.assistant = assistant;
         this.settings = settings;
         this.json = json;
+        this.plans = plans;
         this.clock = clock;
         this.dailyLimit = dailyLimit;
     }
@@ -125,6 +128,24 @@ class Ai {
         var now = clock.instant();
         var last = kept.get(kind);
         if (!again && last != null && last.key().equals(key) && last.at().plus(KEEP).isAfter(now)) return last.answer();
+        Runnable giveBack;
+        try {
+            giveBack = plans.take(Plans.Service.COMMENT);
+        } catch (ResponseStatusException e) {
+            // Yorum ek bir bilgidir; paket yetmeyince de ekran hata vermez, uygulamanın kendi sonucu görünür.
+            return AiAnswer.rules(e.getReason(), basis);
+        }
+        var done = false;
+        try {
+            var answer = askOnce(kind, key, basis, now, work);
+            done = "ai".equals(answer.by());
+            return answer;
+        } finally {
+            if (!done) giveBack.run();
+        }
+    }
+
+    private AiAnswer askOnce(String kind, String key, String basis, Instant now, Work work) {
         if (!count(now)) return AiAnswer.rules(tr("Bugünkü yapay zeka sınırı ({0} yorum) doldu. Ekrandaki sonuç uygulamanın kendi hesabıdır.", dailyLimit), basis);
         try {
             var answer = work.run();
