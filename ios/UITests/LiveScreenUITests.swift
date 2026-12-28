@@ -468,6 +468,26 @@ final class LiveScreenUITests: XCTestCase {
         add(attachment)
     }
 
+    /// Üst bölüm düşük şekerde koyu kırmızıdır; kaydırınca altındaki yazılar onun üstünde kalmamalı.
+    func testDusukSekerdeKaydirincaYazilarOkunur() {
+        // Hata olsa da sondaki bağlantı kesme çalışsın.
+        continueAfterFailure = true
+        app.buttons["Canlı"].tap()
+        openForm("Dexcom")
+        write("dusuk", in: app.textFields["E-posta veya kullanıcı adı"])
+        write("dogru", in: app.secureTextFields["Dexcom şifresi"])
+        tap(app.buttons["Bağlan"])
+        XCTAssertTrue(element(containing: "58 mg/dL").waitForExistence(timeout: 15))
+        // Yeniden açılınca iOS'un şifre penceresi kalkar.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(element(containing: "58 mg/dL").waitForExistence(timeout: 30))
+        screenshot("dusuk")
+        app.checkScrolledBackground(at: "Şeker uyarıları")
+        screenshot("dusuk-kaydirilmis")
+        disconnect()
+    }
+
     func testEskiOlcumGuncelDegilYazar() {
         app.buttons["Canlı"].tap()
         openForm("Dexcom")

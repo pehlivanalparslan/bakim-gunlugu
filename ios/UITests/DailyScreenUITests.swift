@@ -192,7 +192,18 @@ final class DailyScreenUITests: XCTestCase {
     }
 
     /// Seçim hemen uygulanır, uygulama yeniden açılınca korunur ve günün kayıtlarını değiştirmez.
+    func testKaydirincaUstBolumunRengiArkadaKalmaz() {
+        app.checkScrolledBackground(at: "Teyitli insülin")
+        screenshot("gunluk-kaydirilmis")
+    }
+
     func testTasarimSecimi() {
+        // Zorlanan tasarım kayıtlı seçimin önüne geçer; burada kişinin seçimi denenir.
+        if app.launchEnvironment.removeValue(forKey: "DESIGN") != nil {
+            app.terminate()
+            app.launch()
+            XCTAssertTrue(element(containing: "Bugün, 23 Aralık 2026").waitForExistence(timeout: 90))
+        }
         func option(_ name: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name + ".")).firstMatch }
         func choose(_ name: String) {
             app.buttons["Ayarlar"].tap()
@@ -205,6 +216,7 @@ final class DailyScreenUITests: XCTestCase {
         }
         addTeardownBlock { @MainActor in
             let app = XCUIApplication.turkish()
+            app.launchEnvironment["DESIGN"] = nil
             app.launch()
             app.buttons["Ayarlar"].tap()
             app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ufuk.")).firstMatch.tap()
