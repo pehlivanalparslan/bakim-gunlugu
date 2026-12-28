@@ -26,7 +26,7 @@ final class LiveScreenUITests: XCTestCase {
     @discardableResult
     private func reveal(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         for _ in 0..<10 {
-            if element.waitForExistence(timeout: 3) && element.isHittable { return element }
+            if element.waitForExistence(timeout: 3) && element.isHittable && !underTabs(element) { return element }
             app.swipeUp(velocity: .slow)
         }
         screenshot("bulunamadi")
@@ -34,6 +34,12 @@ final class LiveScreenUITests: XCTestCase {
         let screen = app.debugDescription.replacingOccurrences(of: "\n", with: " | ")
         XCTFail("Öğe bulunamadı. Ekran: \(screen)", file: file, line: line)
         return element
+    }
+
+    /// Üst kenarı sekme çubuğunun üstünden görünen öğe de "dokunulabilir" sayılır, ama dokunuş sekmeye gider.
+    private func underTabs(_ element: XCUIElement) -> Bool {
+        let tab = app.buttons["Canlı"].firstMatch
+        return tab.exists && tab.isHittable && element.frame.midY > tab.frame.minY - 12
     }
 
     private func screenshot(_ name: String) {
