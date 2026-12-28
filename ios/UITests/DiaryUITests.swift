@@ -308,7 +308,6 @@ final class DiaryUITests: XCTestCase {
         screenshot("davet")
         write("teyze", in: app.textFields["Kullanıcı adı"])
         write(password, in: app.secureTextFields["Yeni şifre (en az 12 karakter)"])
-        write(password, in: app.secureTextFields["Yeni şifre, tekrar"])
         keepPassword()
         app.buttons["Hesap aç"].tap()
         waitFor("Kurtarma kodunuzu saklayın")
