@@ -44,8 +44,10 @@ struct DesignPreview: View {
         VStack(spacing: 8) {
             ZStack {
                 Dial(points: Self.sample.map { CurvePoint(x: $0.x * 0.57, value: $0.value) }, lineWidth: 2.4, ticks: false, design: design, limits: .general)
-                Text(verbatim: "142").font(.number(24, design)).foregroundStyle(Palette.of(.onGround, design))
+                Text(verbatim: "142").font(.number(18, design)).foregroundStyle(Palette.of(.onGround, design))
             }
+            // Yükseklik verilmezse kadran kartın yarısına sıkışır ve halka sayıya değer.
+            .frame(height: 78)
             .padding(.horizontal, 6).padding(.top, 8)
             HStack(spacing: 4) {
                 ForEach(0..<4, id: \.self) { _ in RoundedRectangle(cornerRadius: 4).fill(Palette.of(.accentSoft, design)).frame(height: 18) }
