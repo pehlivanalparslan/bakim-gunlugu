@@ -113,10 +113,17 @@ struct NowScreen: View {
         VStack(alignment: .leading, spacing: 8) {
             if let glucose = advice.glucose {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(glucose.mgDl) mg/dL").type(TypeStyle(size: 32, weight: .semibold, maxScale: 1.5))
-                        .foregroundStyle(advice.level == "UNKNOWN" ? Palette.textMuted : Palette.text)
-                    Text("\(formatTime(glucose.at)), \(formatAge(ageMinutes(glucose.at, now: advice.now))), \(trendText(glucose.changePerMinute)), \(glucose.source)")
-                        .type(.secondary).foregroundStyle(Palette.textMuted)
+                    let time = formatTime(glucose.at), age = formatAge(ageMinutes(glucose.at, now: advice.now))
+                    // Güncel ölçüm yoksa son değer büyük yazılmaz ve yönü söylenmez.
+                    if advice.level == "UNKNOWN" {
+                        Text(tr("Güncel değil")).type(TypeStyle(size: 32, weight: .semibold, maxScale: 1.5))
+                        Text(tr("Son: {0}, {1}", "\(glucose.mgDl) mg/dL", time)).type(.bodyStrong)
+                        Text("\(age), \(glucose.source)").type(.secondary).foregroundStyle(Palette.textMuted)
+                    } else {
+                        Text("\(glucose.mgDl) mg/dL").type(TypeStyle(size: 32, weight: .semibold, maxScale: 1.5))
+                        Text("\(time), \(age), \(trendText(glucose.changePerMinute)), \(glucose.source)")
+                            .type(.secondary).foregroundStyle(Palette.textMuted)
+                    }
                 }
                 .accessibilityElement(children: .combine)
             }
