@@ -27,6 +27,10 @@
     },
     {
       "level": "caution",
+      "text": "Kayak gezisi: 1 hazırlık adımının günü geldi"
+    },
+    {
+      "level": "caution",
       "text": "Sensör raporu: süresinin dolmasına 16 gün kaldı"
     },
     {
@@ -320,7 +324,13 @@
       "endsOn": "2027-01-27",
       "done": [
         "letter"
-      ]
+      ],
+      "plan": {
+        "country": "AT",
+        "zone": "Europe/Vienna",
+        "flight": true,
+        "insulinPerDay": 20
+      }
     },
     {
       "id": "care-set-4",
@@ -482,16 +492,40 @@
       "text": "Değiştirince Bakım bölümüne kaydedin."
     },
     {
+      "id": "trip-care-trip-1-2026-12-26",
+      "at": "2026-12-26T10:00:00+03:00",
+      "title": "Kayak gezisi: hazırlık zamanı",
+      "text": "Bugün yapılacak 3 hazırlık adımı var. Bakım bölümündeki listeye bakın."
+    },
+    {
       "id": "expiry-care-supply-glucagon",
       "at": "2027-01-08T10:00:00+03:00",
       "title": "Glukagon son kullanma tarihi",
       "text": "7 gün sonra doluyor. Yenisini alın."
     },
     {
+      "id": "trip-care-trip-1-2027-01-09",
+      "at": "2027-01-09T10:00:00+03:00",
+      "title": "Kayak gezisi: hazırlık zamanı",
+      "text": "Bugün yapılacak 2 hazırlık adımı var. Bakım bölümündeki listeye bakın."
+    },
+    {
       "id": "stock-care-supply-set-bag",
       "at": "2027-01-16T10:00:00+03:00",
       "title": "İnfüzyon seti azalıyor",
       "text": "Kalan yaklaşık 14 günden az yetecek. Yenisini alın."
+    },
+    {
+      "id": "trip-care-trip-1-2027-01-16",
+      "at": "2027-01-16T10:00:00+03:00",
+      "title": "Kayak gezisi: hazırlık zamanı",
+      "text": "Kalacağınız yere en yakın hastane ve eczaneyi ve oranın acil yardım numarasını yazın; kâğıtta da dursun."
+    },
+    {
+      "id": "trip-care-trip-1-2027-01-22",
+      "at": "2027-01-22T10:00:00+03:00",
+      "title": "Kayak gezisi: hazırlık zamanı",
+      "text": "Bugün yapılacak 2 hazırlık adımı var. Bakım bölümündeki listeye bakın."
     },
     {
       "id": "card",
@@ -575,7 +609,7 @@
         },
         {
           "code": "insulin",
-          "text": "İnsülin: gerekeceğini düşündüğünüzün iki katı",
+          "text": "İnsülin: 5 gün × 20 ünite × 2 = 200 ünite, 300 ünitelik kalem veya kartuştan en az 2 adet. Hızlı ve uzun etkili ayrı kalemdeyse her birini ayrı sayın.",
           "done": false
         },
         {
@@ -633,7 +667,212 @@
           "text": "Saat farkı varsa bazal ve öğün saatleri doktorla konuşuldu",
           "done": false
         }
-      ]
+      ],
+      "country": "AT",
+      "countryName": "Avusturya",
+      "steps": [
+        {
+          "code": "talk",
+          "on": "2026-12-12",
+          "text": "Diyabet ekibinizle görüşün: hastalık günü, cihaz bozulması ve saat farkında ne yapacağınızı yazılı alın.",
+          "done": false,
+          "due": true
+        },
+        {
+          "code": "askLetter",
+          "on": "2026-12-26",
+          "text": "Doktordan rapor ve reçete isteyin, İngilizcesini de alın: tanı, ilaçların etken madde adı, iğne, pompa ve sensör yazsın.",
+          "done": false,
+          "due": false
+        },
+        {
+          "code": "insurance",
+          "on": "2026-12-26",
+          "text": "Seyahat sağlık sigortası yaptırın; tip 1 diyabetin kapsamda olduğunu yazılı doğrulatın.",
+          "done": false,
+          "due": false
+        },
+        {
+          "code": "sold",
+          "on": "2026-12-26",
+          "text": "İnsülininizin Avusturya içinde satılıp satılmadığını ve oradaki adını öğrenin.",
+          "done": false,
+          "due": false
+        },
+        {
+          "code": "airline",
+          "on": "2027-01-09",
+          "text": "Havayoluna insülin, iğne ve üzerinizdeki cihazlarla uçacağınızı bildirin; istenen belgeyi ve kabin kuralını sorun.",
+          "done": false,
+          "due": false
+        },
+        {
+          "code": "stock",
+          "on": "2027-01-09",
+          "text": "Eksikleri tamamlayın: Sensör 2 adet, İnfüzyon seti 2 adet. O güne kadar kullanılacaklar düşüldü.",
+          "done": false,
+          "due": false
+        },
+        {
+          "code": "nearby",
+          "on": "2027-01-16",
+          "text": "Kalacağınız yere en yakın hastane ve eczaneyi ve oranın acil yardım numarasını yazın; kâğıtta da dursun.",
+          "done": false,
+          "due": false
+        },
+        {
+          "code": "changes",
+          "on": "2027-01-22",
+          "text": "Yolculuk günü değişecekler: Sensör. Yedeğini elinizin altına koyun.",
+          "done": false,
+          "due": false
+        },
+        {
+          "code": "pack",
+          "on": "2027-01-22",
+          "text": "Çantayı aşağıdaki listeyle hazırlayın; biri kaybolursa diye malzemeyi iki çantaya bölün.",
+          "done": false,
+          "due": false
+        },
+        {
+          "code": "clockThere",
+          "on": "2027-01-23",
+          "text": "Varınca pompanın ve ölçüm cihazının saatini, ekibinizle kararlaştırdığınız gibi ayarlayın.",
+          "done": false,
+          "due": false
+        },
+        {
+          "code": "clockBack",
+          "on": "2027-01-27",
+          "text": "Dönünce pompanın ve ölçüm cihazının saatini Türkiye saatine geri alın.",
+          "done": false,
+          "due": false
+        }
+      ],
+      "guides": [
+        {
+          "title": "Havalimanında",
+          "lines": [
+            "İnsülini ve bütün malzemeyi el bagajına koyun. Bagaja verilen insülin donabilir; donmuş insülin kullanılmaz.",
+            "Pompayı ve sensörü X-ray cihazından ve tam vücut tarayıcısından geçirmeyin, elle arama isteyin; yedekler için de böyledir. Takılı cihazı çıkarmanız gerekmez.",
+            "Üreticinin kuralı farklı olabilir: Dexcom, takılı G7 ile metal dedektörden ve vücut tarayıcısından geçilebileceğini, G7'nin bagaj taramasından zarar görmediğini yazıyor. Pompanız için kılavuzuna bakın.",
+            "Kabinde sıvı sınırı kap başına 100 ml'dir. Avrupa Birliği'nde yolculukta gereken ilaç bu sınıra girmez, belge istenebilir.",
+            "Türkiye'de Dışişleri'nin listesinde iğne yasak eşya sayılıyor, insülin için ayrı bir kural yazmıyor. Raporu elinizin altında tutun, kuralı havayoluna önceden sorun."
+          ],
+          "sources": [
+            {
+              "name": "CDC, diyabetle seyahat (2024)",
+              "url": "https://www.cdc.gov/diabetes/about/tips-for-traveling-with-diabetes.html"
+            },
+            {
+              "name": "Diabetes UK, seyahat (2025)",
+              "url": "https://www.diabetes.org.uk/living-with-diabetes/life-with-diabetes/travel"
+            },
+            {
+              "name": "Dexcom, G7 ile havalimanı güvenliği",
+              "url": "https://www.dexcom.com/en-us/faqs/can-i-wear-dexcom-g7-through-security-or-while-flying"
+            },
+            {
+              "name": "Avrupa Komisyonu, hava yolcuları",
+              "url": "https://transport.ec.europa.eu/transport-modes/air/aviation-security/information-air-travellers_en"
+            },
+            {
+              "name": "T.C. Dışişleri Bakanlığı, havayolu yolcu taşımacılığı",
+              "url": "https://www.mfa.gov.tr/havayolu-yolcu-tasimaciligi.tr.mfa"
+            }
+          ]
+        },
+        {
+          "title": "Uçakta",
+          "lines": [
+            "Basınç değişimi pompanın verdiği insülini değiştirebilir. Kalkışta ve inişte şekere daha sık bakın.",
+            "Hızlı şeker, ölçüm cihazı ve insülin elinizin altında dursun.",
+            "Dexcom G7, telefon uçak modundayken de ölçer; uygulamayı açık bırakın. İnternet yokken sizi uzaktan izleyenler canlı şekeri göremez.",
+            "Bir iki saatte bir kalkıp yürüyün."
+          ],
+          "sources": [
+            {
+              "name": "CDC, diyabetle seyahat (2024)",
+              "url": "https://www.cdc.gov/diabetes/about/tips-for-traveling-with-diabetes.html"
+            },
+            {
+              "name": "Diabetes UK, seyahat (2025)",
+              "url": "https://www.diabetes.org.uk/living-with-diabetes/life-with-diabetes/travel"
+            },
+            {
+              "name": "Dexcom, G7 ile havalimanı güvenliği",
+              "url": "https://www.dexcom.com/en-us/faqs/can-i-wear-dexcom-g7-through-security-or-while-flying"
+            }
+          ]
+        },
+        {
+          "title": "İnsülini koruma",
+          "lines": [
+            "İnsülini 4–30 °C arasında tutun. Açılmış kalemin kaç gün dayandığı prospektüsünde yazar.",
+            "Soğutucu çanta ve jel paketi kullanın; insülin buza veya donmuş pakete değmesin, buzluğa girmesin.",
+            "Doğrudan güneşte ve sıcak arabada bırakmayın. Rengi veya görünüşü değişen, donmuş ya da ısınmış insülini kullanmayın."
+          ],
+          "sources": [
+            {
+              "name": "CDC, diyabetle seyahat (2024)",
+              "url": "https://www.cdc.gov/diabetes/about/tips-for-traveling-with-diabetes.html"
+            },
+            {
+              "name": "Diabetes UK, seyahat (2025)",
+              "url": "https://www.diabetes.org.uk/living-with-diabetes/life-with-diabetes/travel"
+            },
+            {
+              "name": "Cleveland Clinic Journal of Medicine (2018)",
+              "url": "https://www.ccjm.org/content/85/7/537"
+            }
+          ]
+        },
+        {
+          "title": "Saat farkı",
+          "lines": [
+            "Orada saat Türkiye'den 2 saat geri.",
+            "Batıya gidince o gün uzar, dönüşte kısalır. Günlük insülin gereksinimi ve öğün araları değişebilir.",
+            "Pompanın bazal programı pompanın saatine göre çalışır: saati değiştirince gece ve gündüz bazalı da kayar.",
+            "Ekibinize sorun: Pompanın saatini ne zaman, tek seferde mi adım adım mı değiştireyim? Uzun etkili insülini yolculuk günü hangi saatte yapayım? Yolda hangi sıklıkta ölçeyim?",
+            "Uygulama saat farkı için doz veya bazal saati yazmaz. Günlük Türkiye saatiyle tutulur; kayıt eklerken saati Türkiye saatine göre yazın."
+          ],
+          "sources": [
+            {
+              "name": "Diabetes UK, seyahat (2025)",
+              "url": "https://www.diabetes.org.uk/living-with-diabetes/life-with-diabetes/travel"
+            },
+            {
+              "name": "CDC Yellow Book, kronik hastalıkla seyahat (2024)",
+              "url": "https://wwwnc.cdc.gov/travel/yellowbook/2024/additional-considerations/travelers-with-chronic-illnesses"
+            },
+            {
+              "name": "Breakthrough T1D İngiltere, seyahat (2026)",
+              "url": "https://breakthrought1d.org.uk/knowledge-support/living-with-type-1-diabetes/everyday-life/travelling/"
+            }
+          ]
+        },
+        {
+          "title": "Gittiğiniz yerde",
+          "lines": [
+            "Sıcakta insülin daha hızlı etki edebilir ve şeker düşebilir; soğukta yavaşlar, ısınınca hızlanır. Şekere daha sık bakın.",
+            "Yürüyüş, yüzme ve kayak şekeri düşürebilir; hızlı şekeri yanınızda taşıyın.",
+            "Yanınızdakilere düşük şekerde ne yapacaklarını ve glukagonun yerini söyleyin.",
+            "Bazı ülkelerde şeker mmol/L ile yazılır: 1 mmol/L yaklaşık 18 mg/dL'dir. Cihazınızın birimini değiştirmeyin.",
+            "İnsülinin adı ülkeden ülkeye değişebilir. Oradan alırken etken maddeyi ve mililitredeki üniteyi eczacıyla karşılaştırın."
+          ],
+          "sources": [
+            {
+              "name": "Diabetes UK, seyahat (2025)",
+              "url": "https://www.diabetes.org.uk/living-with-diabetes/life-with-diabetes/travel"
+            },
+            {
+              "name": "Breakthrough T1D İngiltere, seyahat (2026)",
+              "url": "https://breakthrought1d.org.uk/knowledge-support/living-with-type-1-diabetes/everyday-life/travelling/"
+            }
+          ]
+        }
+      ],
+      "note": "Kurallar, yazılı kaynaklardan 28 Aralık 2026'da alındı; bir sağlık uzmanı incelemedi. Yola çıkmadan havayolunun ve havalimanının güncel kuralına bakın."
     }
   ]
 }

@@ -12,6 +12,7 @@ import java.util.Objects;
 import java.util.stream.Stream;
 import org.bakimgunlugu.CareModel.CareRecord;
 import org.bakimgunlugu.CareModel.Card;
+import org.bakimgunlugu.CareModel.TripPlan;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -19,7 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 record CareInput(
         String kind, OffsetDateTime at, String item, Integer lastsDays, String site, BigDecimal ketoneMmolL, Boolean vomiting,
         String name, Integer minutes, String test, Integer everyMonths, BigDecimal valuePercent, Integer count, LocalDate expires,
-        String place, String text, Boolean share, LocalDate startsOn, LocalDate endsOn, List<String> done, Boolean severe) {
+        String place, String text, Boolean share, LocalDate startsOn, LocalDate endsOn, List<String> done, Boolean severe, TripPlan plan) {
     private static final Instant EARLIEST = CareRules.instant("2000-01-01T00:00:00+03:00");
     /** Tarayıcı milisaniye gönderir, sunucu saniyeye kırpar; cihazların saati de birkaç saniye ayrı olabilir. */
     private static final Duration CLOCK_DIFFERENCE = Duration.ofSeconds(30);
@@ -84,10 +85,11 @@ record CareInput(
                 texted();
             }
             case "trip" -> {
-                only(name, startsOn, endsOn, done);
+                only(name, startsOn, endsOn, done, plan);
                 named();
                 require(startsOn != null && endsOn != null && !endsOn.isBefore(startsOn), tr("Dönüş günü gidiş gününden önce olamaz"));
                 require(!endsOn.isAfter(startsOn.plusDays(MAX_TRIP_DAYS)), tr("Seyahat en çok 90 gün olabilir"));
+                planned();
                 require(done == null || Trips.CODES.containsAll(done), tr("Listedeki madde geçersiz"));
             }
             default -> require(false, tr("Kayıt türü change, ketone, exercise, checkup, supply, sleep, note, question, trip, medicine veya hypo olmalı"));
@@ -99,7 +101,7 @@ record CareInput(
         var time = at.toInstant().isAfter(now) ? now : at.toInstant();
         return new CareRecord(id, kind, CareRules.iso(time), item, lastsDays, site, ketoneMmolL, vomiting,
                 name == null ? null : name.strip(), minutes, test, everyMonths, valuePercent, count, expires, true, place,
-                text == null ? null : text.strip(), share, startsOn, endsOn, done, severe);
+                text == null ? null : text.strip(), share, startsOn, endsOn, done, severe, plan);
     }
 
     static void check(Card card, LocalDate today) {
@@ -125,6 +127,13 @@ record CareInput(
         require(place == null || CareSupplies.PLACES.containsKey(place), tr("Malzemenin yeri geçersiz"));
     }
 
+    private void planned() {
+        if (plan == null) return;
+        require(plan.country() == null || TravelZones.has(plan.country()), tr("Ülke listede yok"));
+        require(plan.zone() == null || plan.country() != null && TravelZones.of(plan.country()).contains(plan.zone()), tr("Saat dilimi bu ülkeye ait değil"));
+        require(plan.insulinPerDay() == null || within(plan.insulinPerDay(), 1, 300), tr("Günlük insülin 1 ile 300 ünite arasında olmalı"));
+    }
+
     private void named() {
         require(name != null && !name.isBlank() && name.strip().length() <= MAX_NAME, tr("Ad 1 ile 100 karakter arasında olmalı"));
     }
@@ -136,7 +145,7 @@ record CareInput(
     /** Türün kullanmadığı alan sessizce atılmaz. */
     private void only(Object... allowed) {
         var filled = Stream.of(item, lastsDays, site, ketoneMmolL, vomiting, name, minutes, test, everyMonths, valuePercent, count, expires,
-                        place, text, share, startsOn, endsOn, done, severe)
+                        place, text, share, startsOn, endsOn, done, severe, plan)
                 .filter(Objects::nonNull).count();
         require(filled == Stream.of(allowed).filter(Objects::nonNull).count(), tr("Bu kayıt türünde başka alan olamaz"));
     }

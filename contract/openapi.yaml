@@ -128,6 +128,11 @@ paths:
       description: Süre, stok ve eşik kuralları ile Türkçe metinler yalnız sunucudadır; istemciler gösterir.
       responses:
         "200": { description: Bakım görünümü, content: { application/json: { schema: { $ref: "#/components/schemas/CareView" } } } }
+  /api/v1/care/countries:
+    get:
+      summary: Seyahat formundaki ülkeler ve saat dilimleri; Türkiye yoktur, adlar isteğin dilindedir
+      responses:
+        "200": { description: Ada göre sıralı, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Country" } } } } }
   /api/v1/care/records/{id}:
     parameters:
       - { name: id, in: path, required: true, description: İstemcinin ürettiği UUID, schema: { type: string, format: uuid } }
@@ -1122,7 +1127,7 @@ components:
       description: >
         Türe göre alanlar. change: item, lastsDays, isteğe bağlı site. ketone: ketoneMmolL, isteğe bağlı vomiting. exercise: name, minutes.
         checkup: test, everyMonths, yalnız hba1c için isteğe bağlı valuePercent. supply: name, count, isteğe bağlı item, expires ve place. change ayrıca place alabilir.
-        sleep: at (uykunun başı), minutes. note ve question: text, isteğe bağlı share (randevu özetine girsin; en çok 3 soru). trip: name, startsOn, endsOn, isteğe bağlı done.
+        sleep: at (uykunun başı), minutes. note ve question: text, isteğe bağlı share (randevu özetine girsin; en çok 3 soru). trip: name, startsOn, endsOn, isteğe bağlı done ve plan.
         medicine: name, isteğe bağlı text. hypo (düşük şeker belirtisi): isteğe bağlı text ve severe.
         Başka alan kabul edilmez.
       properties:
@@ -1145,9 +1150,24 @@ components:
         share: { type: boolean }
         startsOn: { type: string, format: date }
         endsOn: { type: string, format: date }
-        done: { type: array, description: Seyahat listesinde hazır olan maddelerin kodları, items: { type: string } }
+        done: { type: array, description: Seyahat listesinde hazır olan maddelerin ve yapılan adımların kodları, items: { type: string } }
+        plan: { $ref: "#/components/schemas/TripPlan" }
         severe: { type: boolean, description: "Bilinç kaybı veya nöbet oldu ya da başkasının yardımı gerekti. 24 saat boyunca egzersiz uyarısı çıkar" }
     Place: { type: string, enum: [home, school, bag, other], description: "Malzemenin yeri. Yazılmayan kayıt evde sayılır. Değişimde yazılırsa stok yalnız o yerden düşer." }
+    TripPlan:
+      type: object
+      properties:
+        country: { type: string, example: AT, description: "ISO 3166 kodu. Yoksa seyahat Türkiye içindedir" }
+        zone: { type: string, example: Europe/Vienna, description: "Ülkenin saat dilimlerinden biri; tek dilimli ülkede gerekmez" }
+        flight: { type: boolean }
+        insulinPerDay: { type: integer, minimum: 1, maximum: 300, description: Kişinin yazdığı günlük toplam; yalnız kalem sayısı için }
+    Country:
+      type: object
+      required: [code, name, zones]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        zones: { type: array, items: { type: object, required: [id, name], properties: { id: { type: string }, name: { type: string } } } }
     SleepHours:
       type: object
       required: [sleepAt, wakeAt]
@@ -1217,7 +1237,7 @@ components:
         records: { type: array, description: En yeni önce, items: { allOf: [{ $ref: "#/components/schemas/CareInput" }, { type: object, properties: { id: { type: string }, editable: { type: boolean } } }] } }
         reminders: { type: array, description: "Telefonun kuracağı bildirimler, zaman sırasında; yalnız gelecektekiler. id aynı iş için değişmez.", items: { type: object, required: [id, at, title, text], properties: { id: { type: string }, at: { type: string, format: date-time }, title: { type: string }, text: { type: string } } } }
         stocks: { type: array, description: "Parçanın bütün yerlerdeki toplamı. Yeterli değişim kaydı yoksa bitiş tarihi yazılmaz, nedeni note içindedir.", items: { type: object, required: [item, name, remaining], properties: { item: { type: string }, name: { type: string }, remaining: { type: integer }, finishFrom: { type: string, format: date }, finishTo: { type: string, format: date }, note: { type: string } } } }
-        trips: { type: array, description: Dönüş günü geçmemiş seyahatler, items: { type: object, required: [recordId, name, startsOn, endsOn, days, items], properties: { recordId: { type: string }, name: { type: string }, startsOn: { type: string, format: date }, endsOn: { type: string, format: date }, days: { type: integer }, items: { type: array, items: { type: object, required: [code, text, done], properties: { code: { type: string }, text: { type: string }, need: { type: integer }, inBag: { type: integer }, done: { type: boolean } } } } } } }
+        trips: { type: array, description: Dönüş günü geçmemiş seyahatler, items: { type: object, required: [recordId, name, startsOn, endsOn, days, items, steps, guides, note], properties: { recordId: { type: string }, name: { type: string }, startsOn: { type: string, format: date }, endsOn: { type: string, format: date }, days: { type: integer }, country: { type: string }, countryName: { type: string }, items: { type: array, items: { type: object, required: [code, text, done], properties: { code: { type: string }, text: { type: string }, need: { type: integer }, inBag: { type: integer }, done: { type: boolean } } } }, steps: { type: array, description: "Gün sırasında; due: günü geldi ve yapılmadı", items: { type: object, required: [code, on, text, done, due], properties: { code: { type: string }, on: { type: string, format: date }, text: { type: string }, done: { type: boolean }, due: { type: boolean } } } }, guides: { type: array, items: { type: object, required: [title, lines, sources], properties: { title: { type: string }, lines: { type: array, items: { type: string } }, sources: { type: array, items: { type: object, required: [name, url], properties: { name: { type: string }, url: { type: string, format: uri } } } } } } }, note: { type: string } } } }
         hidden: { type: array, description: Kişiyle paylaşılmayan bölüm; boş gönderilir. Hepsi paylaşılıyorsa alan bulunmaz, items: { enum: [card, care] } }
     MealOutcomes:
       type: object

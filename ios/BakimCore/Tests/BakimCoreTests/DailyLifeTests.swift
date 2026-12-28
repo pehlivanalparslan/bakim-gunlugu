@@ -101,6 +101,35 @@ private let now = date("2026-12-23T11:00:00Z")
     #expect(state(trial) == .again)
 }
 
+@Test func seyahatPlaniKorunurSecilmeyenUlkeKaydedilmez() throws {
+    let view: CareView = try contract("care")
+    let trip = try #require(view.records.first { $0.kind == "trip" })
+    var draft = try #require(CareDraft(trip, view))
+    #expect(draft.countryText == "Avusturya")
+    #expect(try draft.record(now: now).plan == trip.plan && trip.plan?.country == "AT")
+    draft.countryText = "Avus"
+    #expect(draft.country == nil && draft.zone == nil)
+    #expect(throws: InvalidEntry.self) { try draft.record(now: now) }
+    draft.choose(country: Country(code: "US", name: "Amerika Birleşik Devletleri", zones: []))
+    draft.zone = "America/Chicago"
+    #expect(try draft.record(now: now).plan == TripPlan(country: "US", zone: "America/Chicago", flight: true, insulinPerDay: 20))
+    (draft.countryText, draft.insulin) = ("", "")
+    #expect(try draft.record(now: now).plan == TripPlan(flight: true))
+}
+
+@Test func ulkeTurkceHarfAranmadanBulunurEskiSunucununSeyahatiOkunur() throws {
+    let all = ["Hindiçin", "Çin", "İtalya"].map { Country(code: $0, name: $0, zones: []) }
+    #expect(all.search("cin").map(\.name) == ["Çin", "Hindiçin"])
+    #expect(all.search("ital").map(\.name) == ["İtalya"])
+    #expect(all.search(" ").isEmpty)
+    let old = try JSONDecoder().decode(CareView.Trip.self, from: Data(#"{"recordId":"a","name":"Gezi","startsOn":"2027-01-01","endsOn":"2027-01-02","days":2,"items":[{"code":"set","text":"Set","done":true}]}"#.utf8))
+    #expect(old.doneCount == 1 && old.size == 1 && old.title == "Gezi")
+    let new: CareView = try contract("care")
+    let trip = try #require(new.trips?.first)
+    #expect(trip.steps?.isEmpty == false && trip.countryName == "Avusturya")
+    #expect(trip.guides?.contains { $0.title == "Saat farkı" && !$0.sources.isEmpty } == true)
+}
+
 private actor TripServer {
     var saved: [CareRecord] = []
     func save(_ record: CareRecord) { saved.append(record) }

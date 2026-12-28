@@ -186,7 +186,7 @@ private fun opener(url: String): () -> Unit {
 }
 
 @Composable
-private fun Out(label: String, url: String) = TextButton(opener(url)) { Text(label, style = Type.label) }
+internal fun Out(label: String, url: String) = TextButton(opener(url)) { Text(label, style = Type.label) }
 
 @Composable
 private fun Headlines(items: List<NewsItem>) = Column {

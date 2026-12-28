@@ -141,7 +141,7 @@ fun List<FoodPick>.total(table: FoodTable): CarbEstimate? {
 val CarbEstimate.range get() = "${low.roundToInt()}–${high.roundToInt()}"
 
 private val marks = Regex("\\p{M}")
-private fun plain(text: String) =
+internal fun plain(text: String) =
     marks.replace(Normalizer.normalize(text.lowercase(Locale.forLanguageTag("tr")), Normalizer.Form.NFD), "").replace('ı', 'i')
 
 /**

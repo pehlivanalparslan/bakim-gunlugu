@@ -35,6 +35,28 @@ public struct CareView: Decodable, Sendable {
         public let recordId, name, startsOn, endsOn: String
         public let days: Int
         public let items: [Item]
+        /// Yola çıkmadan ve yolda yapılacaklar, gün sırasında; eski sunucu bunları ve aşağıdakileri göndermez.
+        public let steps: [Step]?
+        public let guides: [Guide]?
+        public let countryName, note: String?
+
+        public struct Step: Decodable, Sendable {
+            public let code, on, text: String
+            /// `due`: günü geldi ve yapılmadı.
+            public let done, due: Bool
+
+            public var label: String { (due ? tr("Günü geldi, {0}", formatDayMonth(on)) : formatDayMonth(on)) + ": " + text }
+        }
+        public struct Guide: Decodable, Sendable {
+            public struct Source: Decodable, Sendable { public let name, url: String }
+            public let title: String
+            public let lines: [String]
+            public let sources: [Source]
+        }
+
+        public var title: String { [name, countryName].compactMap { $0 }.joined(separator: ", ") }
+        public var size: Int { items.count + (steps ?? []).count }
+        public var doneCount: Int { items.filter(\.done).count + (steps ?? []).filter(\.done).count }
     }
     public struct Checkup: Decodable, Sendable {
         public let test: String
@@ -131,6 +153,30 @@ public struct CareRecord: Codable, Equatable, Sendable {
     public var done: [String]?
     /// Bilinç kaybı, nöbet veya başkasının yardımı.
     public var severe: Bool?
+    public var plan: TripPlan?
+}
+
+/// `country` yoksa seyahat Türkiye içindedir.
+public struct TripPlan: Codable, Equatable, Sendable {
+    public var country, zone: String?
+    public var flight: Bool?
+    public var insulinPerDay: Int?
+}
+
+public struct Country: Decodable, Equatable, Sendable {
+    public struct Zone: Decodable, Equatable, Sendable { public let id, name: String }
+    public let code, name: String
+    public let zones: [Zone]
+}
+
+extension [Country] {
+    /// Yazılanla başlayan ülkeler önce gelir.
+    public func search(_ text: String) -> [Country] {
+        let wanted = plain(text.trimmingCharacters(in: .whitespaces))
+        guard !wanted.isEmpty else { return [] }
+        let found = filter { plain($0.name).contains(wanted) }
+        return Array((found.filter { plain($0.name).hasPrefix(wanted) } + found.filter { !plain($0.name).hasPrefix(wanted) }).prefix(6))
+    }
 }
 
 public struct SupplyMove: Codable, Equatable, Sendable {
@@ -239,6 +285,12 @@ public struct CareDraft: Equatable, Sendable {
     public var startsOn, endsOn: String?
     /// Uykuda uyanma saati; uyku saatinden önceyse ertesi gündür.
     public var until: String?
+    /// Yalnız seyahat. Yazı değişince seçilen ülke düşer; yanlış ülke kaydedilmesin.
+    public var countryText = "" { didSet { if countryText != oldValue { (country, zone) = (nil, nil) } } }
+    public private(set) var country: String?
+    public var zone: String?
+    public var flight = false
+    public var insulin = ""
     /// Seyahat listesinde işaretlenenler; düzeltmede korunur.
     private var done: [String]?
 
@@ -285,6 +337,12 @@ public struct CareDraft: Equatable, Sendable {
         startsOn = record.startsOn
         endsOn = record.endsOn
         done = record.done
+        if let plan = record.plan {
+            // init içinde didSet çalışmaz.
+            countryText = plan.country.map { code in view.trips?.first { $0.recordId == id }?.countryName ?? code } ?? ""
+            (country, zone, flight) = (plan.country, plan.zone, plan.flight == true)
+            insulin = plan.insulinPerDay.map(String.init) ?? ""
+        }
         if kind == .sleep { until = record.minutes.map { turkeyTime(moment.addingTimeInterval(Double($0) * 60)) } }
     }
 
@@ -295,6 +353,17 @@ public struct CareDraft: Equatable, Sendable {
         guard kind == .change, let next else { return }
         let last = view.records.first { $0.kind == "change" && $0.item == next }?.lastsDays
         days = (last ?? defaultDays[next]).map(String.init) ?? ""
+    }
+
+    public mutating func choose(country next: Country) {
+        countryText = next.name
+        (country, zone) = (next.code, nil)
+    }
+
+    private func plan() throws -> TripPlan {
+        if country == nil, filled(countryText) != nil { throw InvalidEntry(message: tr("Ülkeyi çıkan listeden seçin. Türkiye içindeyse alanı boş bırakın.")) }
+        let units = try filled(insulin) == nil ? nil : whole(insulin, tr("Günlük insülini ünite olarak, tam sayı yazın."))
+        return TripPlan(country: country, zone: zone, flight: flight, insulinPerDay: units)
     }
 
     public mutating func choose(test next: String, _ view: CareView) {
@@ -352,6 +421,7 @@ public struct CareDraft: Equatable, Sendable {
             record.startsOn = startsOn
             record.endsOn = endsOn
             record.done = done
+            record.plan = try plan()
         }
         if BakimCore.date(at) > now { throw InvalidEntry(message: tr("Kayıt zamanı {0} saatinden sonra olamaz.", turkeyTime(now))) }
         return record

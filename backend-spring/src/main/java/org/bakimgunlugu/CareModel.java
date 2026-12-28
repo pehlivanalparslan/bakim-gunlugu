@@ -17,7 +17,11 @@ final class CareModel {
             String id, String kind, String at, String item, Integer lastsDays, String site, BigDecimal ketoneMmolL,
             Boolean vomiting, String name, Integer minutes, String test, Integer everyMonths, BigDecimal valuePercent,
             Integer count, LocalDate expires, Boolean editable, String place, String text, Boolean share, LocalDate startsOn, LocalDate endsOn,
-            List<String> done, Boolean severe) {}
+            List<String> done, Boolean severe, TripPlan plan) {}
+
+    /** country: ISO 3166-1 kodu, Türkiye içindeyse yoktur. zone: IANA saat dilimi. insulinPerDay: kişinin yazdığı günlük toplam ünite; kayıtlardan hesaplanmaz. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record TripPlan(String country, String zone, Boolean flight, Integer insulinPerDay) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Device(String item, String recordId, String changedAt, String dueAt, String site, String status) {}
@@ -36,7 +40,17 @@ final class CareModel {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record TripItem(String code, String text, Integer need, Integer inBag, boolean done) {}
 
-    record Trip(String recordId, String name, LocalDate startsOn, LocalDate endsOn, int days, List<TripItem> items) {}
+    /** on: yapılacağı gün. due: günü geldi ve yapılmadı. */
+    record TripStep(String code, LocalDate on, String text, boolean done, boolean due) {}
+
+    record Source(String name, String url) {}
+
+    record TripGuide(String title, List<String> lines, List<Source> sources) {}
+
+    /** items: çanta. steps: gün sırasında yapılacaklar. note: kuralların okunduğu gün ve sınırı. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Trip(String recordId, String name, LocalDate startsOn, LocalDate endsOn, int days, String country, String countryName, List<TripItem> items,
+            List<TripStep> steps, List<TripGuide> guides, String note) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Checkup(String test, int everyMonths, String recordId, LocalDate last, LocalDate next, BigDecimal valuePercent, String status) {}

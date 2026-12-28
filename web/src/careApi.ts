@@ -12,7 +12,7 @@ export type Role = 'responsible' | 'backup' | 'trained';
 export interface CareInput {
   kind: Kind; at: string; item?: Item; lastsDays?: number; site?: string; ketoneMmolL?: number; vomiting?: boolean;
   name?: string; minutes?: number; test?: string; everyMonths?: number; valuePercent?: number; count?: number; expires?: string;
-  place?: Place; text?: string; share?: boolean; startsOn?: string; endsOn?: string; done?: string[];
+  place?: Place; text?: string; share?: boolean; startsOn?: string; endsOn?: string; done?: string[]; plan?: TripPlan;
   /** Yalnız hypo: bilinç kaybı, nöbet veya başkasının yardımı. */
   severe?: boolean;
 }
@@ -24,7 +24,15 @@ export interface Card {
 }
 /** Parçanın bütün yerlerdeki toplamı; bitiş tahmini yoksa nedeni note içindedir. */
 export interface Stock { item: Item; name: string; remaining: number; finishFrom?: string; finishTo?: string; note?: string }
-export interface Trip { recordId: string; name: string; startsOn: string; endsOn: string; days: number; items: { code: string; text: string; need?: number; inBag?: number; done: boolean }[] }
+/** country yoksa seyahat Türkiye içindedir. */
+export interface TripPlan { country?: string; zone?: string; flight?: boolean; insulinPerDay?: number }
+export interface Country { code: string; name: string; zones: { id: string; name: string }[] }
+export interface Trip {
+  recordId: string; name: string; startsOn: string; endsOn: string; days: number; countryName?: string; note: string;
+  steps: { code: string; on: string; text: string; done: boolean; due: boolean }[];
+  guides: { title: string; lines: string[]; sources: { name: string; url: string }[] }[];
+  items: { code: string; text: string; need?: number; inBag?: number; done: boolean }[];
+}
 export interface Supply { recordId: string; name: string; item?: Item; remaining: number; daysLeft?: number; expires?: string; status: 'ok' | 'low' | 'out' | 'expiring' | 'expired'; place?: Place }
 export interface Checkup { test: string; everyMonths: number; recordId?: string; last?: string; next?: string; valuePercent?: number; status: Status }
 export interface CareView {
@@ -61,6 +69,13 @@ export const TESTS = (): Record<string, string> => ({
 
 export async function fetchCare(signal?: AbortSignal): Promise<CareView> {
   const response = await fetch('/api/v1/care', { signal, headers: requestHeaders() });
+  if (response.status === 401) throw new SignedOut();
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+}
+
+export async function fetchCountries(signal?: AbortSignal): Promise<Country[]> {
+  const response = await fetch('/api/v1/care/countries', { signal, headers: requestHeaders() });
   if (response.status === 401) throw new SignedOut();
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();

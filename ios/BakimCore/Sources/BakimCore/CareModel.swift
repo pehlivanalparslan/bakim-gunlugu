@@ -20,6 +20,8 @@ public final class CareModel {
     /// Açık formun hatası.
     public private(set) var message: String?
     public private(set) var notice: String?
+    /// Seyahat formunun ülke listesi; alınamazsa boştur ve form bunu yazar.
+    public private(set) var countries: [Country]?
 
     private var loaded: (address: String?, view: CareView)?
     private var opened: (address: String?, form: CareForm)?
@@ -133,6 +135,12 @@ public final class CareModel {
             try await day.request { try await $0.deleteCare(id: draft.id) }
             done(tr("Kayıt silindi."))
         }
+    }
+
+    public func loadCountries() async {
+        countries = nil
+        let found = try? await day.request { try await $0.countries() }
+        if !Task.isCancelled { countries = found ?? [] }
     }
 
     /// Seyahat listesindeki maddeyi işaretler. Örnek kayıt değiştirilemez.

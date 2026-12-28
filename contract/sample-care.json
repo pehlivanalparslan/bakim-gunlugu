@@ -42,6 +42,7 @@
     { "id": "care-note-2", "kind": "note", "at": "2026-12-21T21:30:00+03:00", "text": "Okulda set çıkınca kimi arayacağımızı bulamadık." },
     { "id": "care-question-1", "kind": "question", "at": "2026-12-19T20:00:00+03:00", "text": "Yüzme günlerinde bazalı azaltalım mı?", "share": true },
     { "id": "care-question-2", "kind": "question", "at": "2026-12-20T20:00:00+03:00", "text": "Akşam yemeğinden sonraki yükseliş için ne yapabiliriz?", "share": true },
-    { "id": "care-trip-1", "kind": "trip", "at": "2026-12-20T12:00:00+03:00", "name": "Kayak gezisi", "startsOn": "2027-01-23", "endsOn": "2027-01-27", "done": ["letter"] }
+    { "id": "care-trip-1", "kind": "trip", "at": "2026-12-20T12:00:00+03:00", "name": "Kayak gezisi", "startsOn": "2027-01-23", "endsOn": "2027-01-27", "done": ["letter"],
+      "plan": { "country": "AT", "zone": "Europe/Vienna", "flight": true, "insulinPerDay": 20 } }
   ]
 }

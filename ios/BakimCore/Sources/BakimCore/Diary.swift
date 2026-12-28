@@ -59,6 +59,8 @@ public protocol Diary: HealthDiary, PeopleDiary {
     func readPhoto(_ jpeg: Data) async throws -> PhotoResult
     func care() async throws -> CareView
     func saveCare(id: String, _ record: CareRecord) async throws
+    /// Seyahat formundaki ülkeler; Türkiye yoktur.
+    func countries() async throws -> [Country]
     func deleteCare(id: String) async throws
     func saveCard(_ card: CareCard) async throws
     func checkExercise(_ check: ExerciseCheck) async throws -> CareAdvice
@@ -268,6 +270,12 @@ public final class DiaryClient: Diary {
 
     public func care() async throws -> CareView {
         let reply = try await send("GET", ["care"])
+        guard reply.status == 200 else { throw failure(reply) }
+        return try decode(reply.body)
+    }
+
+    public func countries() async throws -> [Country] {
+        let reply = try await send("GET", ["care", "countries"])
         guard reply.status == 200 else { throw failure(reply) }
         return try decode(reply.body)
     }

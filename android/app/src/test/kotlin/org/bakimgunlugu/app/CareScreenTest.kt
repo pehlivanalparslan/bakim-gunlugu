@@ -12,6 +12,8 @@ import org.bakimgunlugu.core.CareAdvice
 import org.bakimgunlugu.core.CareCard
 import org.bakimgunlugu.core.CareRecord
 import org.bakimgunlugu.core.CareView
+import org.bakimgunlugu.core.Country
+import org.bakimgunlugu.core.CountryZone
 import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DiaryLogin
 import org.bakimgunlugu.core.DiaryProblem
@@ -19,6 +21,7 @@ import org.bakimgunlugu.core.ExerciseCheck
 import org.bakimgunlugu.core.OfflineCard
 import org.bakimgunlugu.core.SavedSource
 import org.bakimgunlugu.core.SupplyMove
+import org.bakimgunlugu.core.TripPlan
 import org.bakimgunlugu.core.parseCare
 import org.bakimgunlugu.core.parseHealth
 import org.junit.Assert.assertEquals
@@ -52,6 +55,8 @@ class CareScreenTest {
         override fun care(): CareView { problem?.let { throw it }; return view }
         override fun health() = parseHealth(File("../../contract/expected/health.json").readText())
         override fun saveCare(id: String, record: CareRecord) { problem?.let { throw it }; saved[id] = record }
+        override fun countries() = listOf(Country("DE", "Almanya", listOf(CountryZone("Europe/Berlin", "Berlin"))),
+            Country("US", "Amerika Birleşik Devletleri", listOf(CountryZone("America/New_York", "New York"), CountryZone("America/Chicago", "Chicago"))))
         override fun deleteCare(id: String) { saved -= id }
         override fun saveCard(card: CareCard) { cards += card }
         override fun moveSupply(id: String, move: SupplyMove) { moves += id to move; problem?.let { throw it } }
@@ -281,10 +286,35 @@ class CareScreenTest {
         start()
         click("Hızlı şeker ve atıştırmalık")
         assertEquals(listOf("letter", "sugar"), saved.getValue("care-trip-1").done)
+        assertEquals("AT", saved.getValue("care-trip-1").plan?.country)
+        shows("Günü geldi, 12 Aralık: Diyabet ekibinizle görüşün")
+        hides("mililitrede")
+        click("Saat farkı")
+        shows("Orada saat Türkiye'den 2 saat geri.")
+        shows("CDC Yellow Book")
         click("Not ekle")
         type("Bugün beni zorlayan", "Uykusuz kaldık")
         click("Kaydet")
         assertEquals(null, saved.values.last().share)
+    }
+
+    @Test fun `seyahat ülkesi listeden seçilir, seçilmeyen ülke kaydedilmez`() {
+        start()
+        click("Seyahat ekle")
+        type("Seyahatin adı", "Gezi")
+        click("Gidiş")
+        (org.robolectric.shadows.ShadowDatePickerDialog.getLatestDialog() as android.app.DatePickerDialog).let { it.updateDate(2027, 0, 5); it.getButton(-1).performClick() }
+        click("Dönüş")
+        (org.robolectric.shadows.ShadowDatePickerDialog.getLatestDialog() as android.app.DatePickerDialog).let { it.updateDate(2027, 0, 9); it.getButton(-1).performClick() }
+        type("Hangi ülkeye", "ameri")
+        click("Kaydet")
+        shows("Ülkeyi çıkan listeden seçin")
+        click("Amerika Birleşik Devletleri")
+        click("Chicago")
+        click("Uçakla gidiyoruz")
+        type("Günde toplam", "40")
+        click("Kaydet")
+        assertEquals(TripPlan("US", "America/Chicago", true, 40), saved.values.last().plan)
     }
 
     @Test fun `kart internetsizken girişsiz açılır, süresi dolunca ve bağlantı kalkınca silinir`() {

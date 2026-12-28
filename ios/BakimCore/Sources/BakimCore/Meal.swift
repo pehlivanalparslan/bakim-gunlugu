@@ -101,7 +101,7 @@ public struct FoodTable: Decodable, Sendable {
     }
 }
 
-private func plain(_ text: String) -> String {
+func plain(_ text: String) -> String {
     text.lowercased(with: Locale(identifier: "tr_TR")).folding(options: .diacriticInsensitive, locale: nil)
         .replacingOccurrences(of: "ı", with: "i")
 }

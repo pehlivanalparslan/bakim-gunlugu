@@ -9,9 +9,15 @@ const expected = (name: string) => JSON.parse(readFileSync(resolve(__dirname, `.
 const sample = () => expected('care');
 const sent: { url: string; method: string; body: any }[] = [];
 
+const countries = [
+  { code: 'US', name: 'Amerika Birleşik Devletleri', zones: [{ id: 'America/New_York', name: 'New York' }, { id: 'America/Chicago', name: 'Chicago' }] },
+  { code: 'AT', name: 'Avusturya', zones: [{ id: 'Europe/Vienna', name: 'Viyana' }] },
+];
+
 function serve(view = sample(), save: () => Response = () => new Response(null, { status: 204 })) {
   sent.length = 0;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/care/countries')) return new Response(JSON.stringify(countries));
     if (!init?.method) return new Response(JSON.stringify(url.endsWith('/health') ? expected('health') : view));
     sent.push({ url, method: init.method, body: init.body && JSON.parse(String(init.body)) });
     return url.endsWith('exercise-check') ? new Response(JSON.stringify({ level: 'stop', title: 'Henüz başlamayın', steps: ['Karbonhidrat verin.'] })) : save();
@@ -142,6 +148,38 @@ test('seyahat maddesi kaydedilir, kaydedilemezse işaret geri alınır', async (
   expect((await screen.findByRole('alert')).textContent).toContain('doğrulanamadı');
   expect(box.checked).toBe(false);
   expect(sent[0].body).toMatchObject({ kind: 'trip', startsOn: '2027-01-23', done: ['letter', 'set'] });
+});
+
+test('seyahatin günü gelen adımı ve kaynaklı kuralları görünür', async () => {
+  serve();
+  render(<Care />);
+  await screen.findByText(/Diyabet ekibinizle görüşün/);
+  const trips = section('Seyahat hazırlığı');
+  expect(trips.getByRole('checkbox', { name: /Günü geldi, 12 Aralık.*Diyabet ekibinizle/ })).toBeTruthy();
+  const guide = within(trips.getByText('Saat farkı').closest('details')!);
+  expect(guide.getByText(/doz veya bazal saati yazmaz/)).toBeTruthy();
+  for (const link of guide.getAllByRole('link', { hidden: true })) expect(link.getAttribute('href')).toMatch(/^https:/);
+});
+
+test('ülke değişince eski saat dilimi gönderilmez', async () => {
+  const view = sample();
+  view.records.find((r: { id: string }) => r.id === 'care-trip-1').editable = true;
+  serve(view);
+  render(<Care />);
+  fireEvent.click(within(await screen.findByRole('region', { name: 'Kayak gezisi' })).getByRole('button', { name: 'Düzenle' }));
+  await screen.findByRole('option', { name: 'Amerika Birleşik Devletleri' });
+  fill(/Nereye/, 'US');
+  fill(/Saati hangi yerle/, 'America/Chicago');
+  fill(/Günde toplam/, '');
+  click('Kaydet');
+  await screen.findByText(/Seyahat kaydedildi/);
+  expect(sent[0].body.plan).toEqual({ country: 'US', zone: 'America/Chicago', flight: true });
+  fireEvent.click(within(await screen.findByRole('region', { name: 'Kayak gezisi' })).getByRole('button', { name: 'Düzenle' }));
+  await screen.findByRole('option', { name: 'Avusturya' });
+  fill(/Nereye/, '');
+  click('Kaydet');
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect(sent[1].body.plan).toEqual({ flight: true, insulinPerDay: 20 });
 });
 
 test('not, seçilmedikçe özete eklenmez', async () => {

@@ -17,6 +17,7 @@ import org.bakimgunlugu.core.CareKind
 import org.bakimgunlugu.core.CareRecord
 import org.bakimgunlugu.core.CareView
 import org.bakimgunlugu.core.CheckDraft
+import org.bakimgunlugu.core.Country
 import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DiaryProblem
 import org.bakimgunlugu.core.InvalidEntry
@@ -169,6 +170,17 @@ class CareViewModel(val day: DayViewModel, private val clock: () -> Instant = In
         check?.let { form ->
             val check = form.toCheck()
             advice = day.request { it.checkExercise(check) }
+        }
+    }
+
+    /** Seyahat formunun ülke listesi; alınamazsa boştur ve form bunu yazar. */
+    var countries by mutableStateOf<List<Country>?>(null)
+        private set
+
+    fun loadCountries() {
+        countries = null
+        viewModelScope.launch {
+            countries = try { day.request { it.countries() } } catch (e: DiaryException) { emptyList() }
         }
     }
 
