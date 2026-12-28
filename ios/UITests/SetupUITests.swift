@@ -8,6 +8,8 @@ final class SetupUITests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         app = .turkish().guideSeen(false)
+        // Önceki testlerin seçimleri sonucu değiştirmesin.
+        app.launchArguments += ["-doz-cihazi", "", "-low-alerts", "NO"]
         app.launchEnvironment["NO_SAMPLE"] = "1"
         app.launchEnvironment["DEXCOM_URL"] = "http://localhost:8090"
         app.launch()
@@ -54,6 +56,11 @@ final class SetupUITests: XCTestCase {
         tap("Glooko ile bağlan")
         XCTAssertTrue(app.textFields["Glooko e-postası"].waitForExistence(timeout: 15), "Pompa formu açılmadı")
         tap("Vazgeç")
+        // Kalem seçimi adım değişince kaybolmaz ve eksik görünmez.
+        tap("Cihaz")
+        tap("İnsülin kalemi")
+        waitFor("Elle giriş. Dozlarınızı günlükte")
+        screenshot("rehber-3-kalem")
         tap("Geri")
         waitFor("Adım 1 / 4")
         tap("Bu adımı geç")
@@ -72,6 +79,8 @@ final class SetupUITests: XCTestCase {
         tap("Vazgeç")
         tap("Günlüksüz devam et")
         waitFor("Şimdilik bu kadar")
+        XCTAssertTrue(element(containing: "Elle giriş. Dozlarınızı günlükte").exists, "Kalem seçimi özette yok")
+        XCTAssertTrue(element(containing: "Kapalı. Şeker düşünce bildirim gelmez.").exists, "Özet uyarının kapalı olduğunu yazmıyor")
         screenshot("rehber-6-ozet")
         tap("Uygulamayı aç")
 

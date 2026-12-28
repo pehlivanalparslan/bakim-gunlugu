@@ -10,6 +10,12 @@ final class Setup {
     /// Kişi günlük kullanmayacağını söyledi; eksik diye hatırlatılmaz.
     private(set) var diarySkipped = UserDefaults.standard.bool(forKey: "gunluk-istenmiyor")
 
+    /// Dozların cihazı: seçilen `KnownDevice.id`.
+    var pumpDevice = UserDefaults.standard.string(forKey: "doz-cihazi") {
+        didSet { UserDefaults.standard.set(pumpDevice, forKey: "doz-cihazi") }
+    }
+    var usesPen: Bool { pumpDevice == "pen" }
+
     func sawGuide() {
         guideSeen = true
         UserDefaults.standard.set(true, forKey: "rehber-goruldu")
@@ -33,7 +39,7 @@ extension LiveModel {
 
 @MainActor func pumpLine(_ live: LiveModel, _ pump: PumpModel, now: Date) -> SetupLine {
     let feed = doses(live, pump)
-    return pumpLine(feed?.login?.vendor, log: feed?.insulin, readAt: feed?.insulinReadAt, error: feed?.insulinError, now: now)
+    return pumpLine(feed?.login?.vendor, log: feed?.insulin, readAt: feed?.insulinReadAt, error: feed?.insulinError, pen: Setup.shared.usesPen, now: now)
 }
 
 /// Bağlantının durumu: simge, ad ve ne olduğu. Renk tek başına anlam taşımaz.
@@ -99,7 +105,7 @@ struct DeviceHelp: View {
     let connection: any SourceConnection
     /// Verinin şu an geldiği kaynak.
     let connected: Vendor?
-    @State private var chosen: String?
+    @Binding var chosen: String?
     @State private var vendor: Vendor?
 
     var body: some View {
@@ -158,7 +164,7 @@ struct PumpHelp: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            DeviceHelp(kinds: [.pump, .app, .pen], connection: pump, connected: doses(live, pump)?.login?.vendor)
+            DeviceHelp(kinds: [.pump, .app, .pen], connection: pump, connected: doses(live, pump)?.login?.vendor, chosen: Binding { Setup.shared.pumpDevice } set: { Setup.shared.pumpDevice = $0 })
             Text(tr("Dozlar günlükte durur; yazmak için günlüğün bağlı olması gerekir. Kendiliğinden gelen dozu elle yazmayın; iki kez sayılabilir. Uygulama pompaya komut göndermez."))
                 .type(.secondary).foregroundStyle(Palette.textMuted)
         }
@@ -241,6 +247,7 @@ struct DevicesScreen: View {
     @State private var pumpForm = false
     @State private var sensorHelp = false
     @State private var pumpHelp = false
+    @State private var sensorDevice: String?
     @Environment(\.dismiss) private var dismiss
 
     init(live: LiveModel, pump: PumpModel, day: DayModel, openDiary: @escaping () -> Void) {
@@ -263,7 +270,7 @@ struct DevicesScreen: View {
                                 .buttonStyle(SecondaryButtonStyle())
                                 .sheet(isPresented: $source) { SourceSignIn(model: live) }
                             Button(sensorHelp ? tr("Açıklamayı gizle") : tr("Sensörüm nasıl bağlanır?")) { sensorHelp.toggle() }.buttonStyle(SecondaryButtonStyle())
-                            if sensorHelp { DeviceHelp(kinds: [.sensor], connection: live, connected: live.login?.vendor) }
+                            if sensorHelp { DeviceHelp(kinds: [.sensor], connection: live, connected: live.login?.vendor, chosen: $sensorDevice) }
                         }
                         .card()
                         VStack(alignment: .leading, spacing: 12) {
