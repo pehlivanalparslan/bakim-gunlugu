@@ -16,9 +16,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/tasks")
 class TaskController {
     private final Tasks tasks;
+    private final Plans plans;
 
-    TaskController(Tasks tasks) {
+    TaskController(Tasks tasks, Plans plans) {
         this.tasks = tasks;
+        this.plans = plans;
     }
 
     @GetMapping
@@ -29,6 +31,8 @@ class TaskController {
     @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void create(Person person, @PathVariable("id") UUID id, @RequestBody TaskModel.Input input) {
+        // Açılmış görev paket bitince de görülür, üstlenilir ve bildirilir.
+        plans.require(Plan.Feature.TASKS);
         tasks.create(person, id, input);
     }
 
