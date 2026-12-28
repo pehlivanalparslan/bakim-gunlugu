@@ -73,6 +73,7 @@ private struct RootView: View {
     @State private var needsConnection = false
     @State private var listening = false
     @State private var settings = false
+    @State private var helping = false
     @State private var guide = !Setup.shared.guideSeen
     /// Uygulanacak sesli komut; ses penceresi kapanınca uygulanır, iki ekran üst üste açılamaz.
     @State private var said: Said?
@@ -248,7 +249,7 @@ private struct RootView: View {
             // Sistemin sekme çubuğu ortada "+" düğmesine izin vermez; yerini TabBar alır.
             TabView(selection: $tab) {
                 LiveScreen(model: live, day: day, export: export, pump: pump, attention: attention, openDiary: { tab = .daily }, voice: { listening = true },
-                           settings: { settings = true }, add: quickAdd, ask: askNow).toolbar(.hidden, for: .tabBar).tag(Tab.live)
+                           settings: { settings = true }, help: { helping = true }, add: quickAdd, ask: askNow).toolbar(.hidden, for: .tabBar).tag(Tab.live)
                 DailyScreen(model: day, sharing: sharing, live: live, pump: pump, export: export) { tab = .live }.id(day.login?.diary).toolbar(.hidden, for: .tabBar).tag(Tab.daily)
                 ReportScreen(model: day, visible: tab == .report) { tab = .live }.id(day.login?.diary).toolbar(.hidden, for: .tabBar).tag(Tab.report)
                 CareScreen(model: care, tasks: tasks, health: health, news: news) { tab = .live }.id(day.login?.diary).toolbar(.hidden, for: .tabBar).tag(Tab.care)
@@ -284,6 +285,7 @@ private struct RootView: View {
             if tab != .live, !day.signedOut {
                 HStack(spacing: 8) {
                     Spacer(minLength: 0)
+                    ToolButton(symbol: "phone", title: tr("Acil yardım")) { helping = true }
                     ToolButton(symbol: "mic", title: tr("Sesli komut")) { listening = true }
                     ToolButton(symbol: "slider.horizontal.3", title: tr("Ayarlar")) { settings = true }
                 }
@@ -295,6 +297,10 @@ private struct RootView: View {
         .frame(maxWidth: .infinity)
         .background(barColor)
         .sheet(isPresented: $settings) { SettingsSheet(day: day, openDiary: { settings = false; tab = .daily }) { settings = false } }
+        .background {
+            // Günlüğe girilmemişse arama yapılamaz; numara ve harita yine görünür.
+            Color.clear.sheet(isPresented: $helping) { HelpSheet(day: day.needsConnection || day.signedOut ? nil : day) { helping = false } }
+        }
         .background {
             // Aynı görünümde iki sheet, iOS 17'de birbirini bastırabilir.
             Color.clear.sheet(isPresented: $listening, onDismiss: {
