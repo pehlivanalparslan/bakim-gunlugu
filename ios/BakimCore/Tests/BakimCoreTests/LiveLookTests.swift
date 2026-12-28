@@ -17,6 +17,8 @@ private func reading(_ minutesAgo: Double, _ value: Int, _ trend: GlucoseReading
     // Eski düşük değer "şu an düşük" gibi gösterilmez.
     #expect(LiveTone(reading(20, 58), now: now) == .stale)
     #expect(liveTitle(reading(20, 58, .down), now: now) == "Güncel değil")
+    #expect(lastReadingText(reading(20, 58, .down)).hasPrefix("Son: 58 mg/dL, "))
+    #expect(lastReadingText(reading(20, 39)).hasPrefix("Son: DÜŞÜK (40 altı), "))
     #expect(liveTitle(reading(1, 58, .down), now: now).hasPrefix("Düşük, "))
     #expect(liveTitle(reading(1, 58, nil), now: now) == "Düşük")
     #expect(liveTitle(reading(1, 120, nil), now: now) == "Yön bilinmiyor")

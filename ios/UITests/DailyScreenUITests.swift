@@ -253,15 +253,19 @@ final class DailyScreenUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Kapat"].waitForNonExistence(timeout: 15))
 
         command("ayarları aç")
-        XCTAssertTrue(app.buttons["Daha büyük"].waitForExistence(timeout: 15))
-        app.swipeUp()
+        XCTAssertTrue(app.buttons["Kapat"].waitForExistence(timeout: 15))
+        // Erişilebilirlik, tasarım seçiminin altında kalır; görünene kadar kaydırılır.
         for name in ["Yüksek karşıtlık", "Büyük düğmeler"] {
             let toggle = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+            for _ in 0..<8 where !toggle.exists || !toggle.isHittable || toggle.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
             toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
             XCTAssertEqual(toggle.value as? String, "1")
         }
         screenshot("erisilebilirlik")
-        app.buttons["Büyük"].tap()
+        let large = app.buttons["Büyük"]
+        for _ in 0..<5 where !large.exists || !large.isHittable { app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(app.buttons["Daha büyük"].exists)
+        large.tap()
         for _ in 0..<5 where !app.buttons["Kapat"].isHittable { app.swipeDown() }
         app.buttons["Kapat"].tap()
         XCTAssertTrue(app.buttons["Kapat"].waitForNonExistence(timeout: 15))

@@ -23,8 +23,9 @@ geçene kadar `tokens.json` renklerini kullanır.
 - **Yüksek karşıtlık:** `tokens.json` içindeki `highContrast` renkleri; ayardan ya da cihazın kendi ayarından açılır. Panellere çerçeve eklenir.
 - **Büyük düğmeler:** Dokunma alanları büyür; büyük yazıda düğmeler alt alta dizilir, kesilmez.
 - **Gezinme:** Altta Canlı, "+" (Kayıt ekle), Günlük, Rapor. "+" yalnız kayıt eklenebilen uygulamada görünür.
-- **Canlı değer:** Yaş ve ölçüm saati her zaman yanındadır. 15 dakikadan eskiyse değer küçülür, `textMuted` olur, yön oku kalkar
-  ve uyarı kutusu çıkar. Değer yaşının yanındaki üç nokta 5'er dakikayı gösterir ve süre geçtikçe boşalır; anlamı metinde de yazar.
+- **Canlı değer:** Yaş ve ölçüm saati her zaman yanındadır. 15 dakikadan eskiyse büyük değerin yerinde "Güncel değil" yazar,
+  son değer altında küçük ve saatiyle durur, yön oku kalkar ve uyarı çıkar; üç tasarımda, gece ekranında, kilit ekranında ve
+  bileşende aynıdır. Değer yaşının yanındaki üç nokta 5'er dakikayı gösterir ve süre geçtikçe boşalır; anlamı metinde de yazar.
 - **Grafik:** Her ölçüm bir nokta, ardışıklar birleşik. 11 dakikadan uzun boşluk birleştirilmez. Yana kayar, en yeni ölçümde açılır.
   Değer ekseni üst bölümdeki eğrilerde ve bileşende de sabittir: 0, 100, 200, 300, 400 mg/dL.
 - **Aralık ve renkler:** Kişi hedef aralığını belirlediyse o, belirlemediyse 70–180 mg/dL genel aralığı kullanılır; hangisi olduğu
