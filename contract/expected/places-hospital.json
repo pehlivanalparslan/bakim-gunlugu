@@ -1,0 +1,33 @@
+{
+  "test": true,
+  "country": "TR",
+  "duty": "off",
+  "places": [
+    {
+      "name": "Örnek Hastane A",
+      "phone": "+90 000 000 00 01",
+      "address": "Örnek Sokak",
+      "latitude": 39.008,
+      "longitude": 33.0,
+      "distanceM": 890
+    },
+    {
+      "name": "Örnek Hastane B",
+      "phone": "+90 000 000 00 02",
+      "address": "Örnek Sokak",
+      "emergency": true,
+      "hours": "24/7",
+      "latitude": 39.02,
+      "longitude": 33.0,
+      "distanceM": 2224
+    },
+    {
+      "name": "Örnek Göz Hastanesi",
+      "address": "Örnek Sokak",
+      "emergency": false,
+      "latitude": 39.004,
+      "longitude": 33.0,
+      "distanceM": 445
+    }
+  ]
+}
