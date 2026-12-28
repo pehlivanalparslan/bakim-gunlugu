@@ -105,6 +105,12 @@ paths:
       description: Yinelenebilir. Eklenmiş öğünler değişmez.
       responses:
         "204": { description: Silindi }
+  /api/v1/recipes:
+    get:
+      summary: Tarifler; bir porsiyonun karbonhidratı malzemelerin gramından hesaplanır
+      description: Bütün günlüklerde aynıdır, kişiyle ilgili bilgi içermez. Giriş yapan herkes açabilir.
+      responses:
+        "200": { description: Öğün sırasıyla tarifler, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Recipe" } } } } }
   /api/v1/news:
     get:
       summary: Tip 1 diyabet haberleri, bilimsel yayınlar ve kendi diyabetini herkese açık anlatan kişilerin hesapları
@@ -1068,6 +1074,38 @@ components:
               measure: { enum: [g, ml], description: "Yoksa g. ml ise carbsPer100g 100 ml içindir ve grams mililitredir" }
               staple: { type: boolean, description: true ise listede öne çıkarılan temel yiyecektir }
               own: { type: boolean, description: true ise kişinin kendi kaydettiği besindir; silinebilir }
+    Recipe:
+      type: object
+      required: [id, meal, name, about, servings, prepMinutes, cookMinutes, level, margin, perServing, contains, ingredients, steps]
+      properties:
+        id: { type: string, description: "Resmi contract/recipes/tarif-<id>.webp" }
+        meal: { enum: [breakfast, lunch, dinner, snack] }
+        name: { type: string }
+        about: { type: string }
+        servings: { type: integer, minimum: 1, description: ingredients içindeki miktarların porsiyon sayısı }
+        serving: { type: string, description: "Porsiyonun ne olduğu, örneğin 2 kurabiye; yoksa eşit pay" }
+        prepMinutes: { type: integer }
+        cookMinutes: { type: integer }
+        level: { type: integer, minimum: 1, maximum: 3, description: Zorluk }
+        margin: { type: number, description: Porsiyonun karbonhidratının iki yana sapabileceği oran; varsayımdır }
+        perServing:
+          type: object
+          description: Bir porsiyon; gram ve kcal. Karbonhidrat lif hariçtir
+          required: [carbs, kcal, protein, fat, fiber]
+          properties: { carbs: { type: number }, kcal: { type: number }, protein: { type: number }, fat: { type: number }, fiber: { type: number } }
+        contains: { type: array, description: Malzemelerdeki alerjenler, items: { enum: [egg, fish, gluten, milk, nuts, peanut, sesame] } }
+        ingredients:
+          type: array
+          items:
+            type: object
+            required: [name, grams, carbs]
+            properties:
+              name: { type: string }
+              grams: { type: number }
+              amount: { type: number, description: "Ev ölçüsüyle yaklaşık miktar, unit ile birlikte" }
+              unit: { type: string }
+              carbs: { type: number, description: Tarifin tamamındaki bu malzemenin karbonhidratı }
+        steps: { type: array, items: { type: string } }
     NewsKind: { enum: [world, research, post], description: "world: haber siteleri; research: PubMed; post: listedeki kişinin blog yazısı veya videosu" }
     NewsView:
       type: object

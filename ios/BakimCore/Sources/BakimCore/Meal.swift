@@ -171,6 +171,8 @@ public struct FoodPick: Equatable, Sendable, Identifiable {
     public let seen: Bool
     /// Uydurma sonuçtan geldi; miktarı düzeltilse de öyle kalır.
     public let test: Bool
+    /// Tariften geldi; gramı bilinmez, yalnız porsiyonla sayılır.
+    public let recipe: Bool
 
     public init(_ food: Food) {
         name = food.name
@@ -182,6 +184,21 @@ public struct FoodPick: Equatable, Sendable, Identifiable {
         unit = food.portions.first.map(AmountUnit.portion) ?? .weighed
         seen = false
         test = false
+        recipe = false
+    }
+
+    /// Porsiyon 100 g sayılır ki 100 gramdaki karbonhidrat porsiyondakine eşit olsun; bu gram ekranda gösterilmez.
+    init(serving name: String, carbs: Double, margin: Double) {
+        self.name = name
+        carbsPer100g = carbs
+        self.margin = margin
+        portions = [Portion(label: tr("porsiyon"), grams: 100)]
+        measure = .g
+        amount = "1"
+        unit = .portion(portions[0])
+        seen = false
+        test = false
+        recipe = true
     }
 
     init(_ item: PhotoItem, _ table: FoodTable, test: Bool) {
@@ -194,10 +211,16 @@ public struct FoodPick: Equatable, Sendable, Identifiable {
         unit = .photo
         seen = true
         self.test = test
+        recipe = false
     }
 
     /// Kullanıcının seçebileceği birimler.
-    public var units: [AmountUnit] { portions.map(AmountUnit.portion) + [.weighed] }
+    public var units: [AmountUnit] { portions.map(AmountUnit.portion) + (recipe ? [] : [.weighed]) }
+
+    public func label(_ unit: AmountUnit) -> String {
+        if recipe, case .portion(let portion) = unit { return portion.label }
+        return unit.label(measure)
+    }
 
     /// Miktar okunamazsa nil.
     public func estimate(_ table: FoodTable) -> CarbEstimate? {
@@ -216,6 +239,7 @@ public struct FoodPick: Equatable, Sendable, Identifiable {
     public var summary: String {
         guard let number = parseNumber(amount) else { return tr("Miktar yazılmadı") }
         guard case .portion(let portion) = unit else { return "\(formatNumber(number)) \(measure.rawValue)" }
+        if recipe { return "\(formatNumber(number)) \(portion.label)" }
         return "\(formatNumber(number)) \(portion.label) (\(formatNumber(number * portion.grams)) \(measure.rawValue))"
     }
 
@@ -232,7 +256,7 @@ public struct FoodPick: Equatable, Sendable, Identifiable {
 
     /// Aynı yiyecek aynı porsiyonla yeniden eklenirse satır çoğalmaz, miktar artar. Uydurma sonuç gerçeğe karışmaz.
     func joined(_ other: FoodPick) -> FoodPick? {
-        guard case .portion = unit, unit == other.unit, name == other.name, carbsPer100g == other.carbsPer100g, test == other.test,
+        guard case .portion = unit, unit == other.unit, name == other.name, carbsPer100g == other.carbsPer100g, test == other.test, recipe == other.recipe,
               let mine = parseNumber(amount), let more = parseNumber(other.amount) else { return nil }
         var pick = self
         pick.amount = formatNumber(mine + more)
@@ -254,6 +278,8 @@ public struct MealEstimate: Sendable {
     public internal(set) var photo: Data?
     /// Açıksa kişi bir paketin etiketini okutuyor.
     public internal(set) var label: LabelEntry?
+    /// Listeye girmeden önce miktarı sorulacak yiyecek; tarif ekranından gelir.
+    public internal(set) var asked: FoodPick?
 
     public var total: CarbEstimate? { CarbEstimate(picks, table) }
     public var test: Bool { picks.contains(where: \.test) }

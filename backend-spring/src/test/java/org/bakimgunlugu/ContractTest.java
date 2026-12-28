@@ -82,6 +82,14 @@ class ContractTest {
         assertEquals(true, same(expected, actual), () -> "Fark: " + actual);
     }
 
+    /** İstemcilerin testleri bu yanıtı okur. */
+    @Test
+    void sampleRecipes() throws Exception {
+        var expected = json.readTree(Files.readString(Path.of("../contract/expected/recipes.json")));
+        var actual = json.readTree(getPath("recipes").body());
+        assertEquals(true, same(expected, actual), () -> "Fark: " + actual);
+    }
+
     @Test
     void sampleFrequentMeals() throws Exception {
         var expected = json.readTree(Files.readString(Path.of("../contract/expected/frequent-meals.json")));
