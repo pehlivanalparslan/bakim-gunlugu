@@ -77,7 +77,7 @@ struct SetupGuide: View {
             PhoneSetup(live: live)
         case .diary:
             title(tr("Günlüğünüzü bağlayın"))
-            Text(tr("Öğün, insülin ve ölçüm kayıtları, raporlar ve bakım hatırlatmaları günlükte durur. Günlük bu telefonda değil, sizin veya yakınınızın kurduğu bir sunucudadır; bağlanmak için adresi ve şifresi gerekir.")).type(.body)
+            Text(tr("Öğün, insülin ve ölçüm kayıtları, raporlar ve bakım hatırlatmaları günlükte durur. Günlük bu telefonda değil, bir sunucudadır. Bağlanmak için davet bağlantısı veya sunucunun adresi gerekir; ikisi de yoksa sonraki ekran kimden isteyeceğinizi yazar.")).type(.body)
             SetupState(title: tr("Günlük"), line: day.line).card()
             Text(tr("Canlı şeker, kilit ekranı ve şeker uyarısı günlük olmadan da çalışır.")).type(.secondary).foregroundStyle(Palette.textMuted)
         case .done:

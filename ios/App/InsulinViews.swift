@@ -21,10 +21,13 @@ struct PumpSection: View {
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     Toggle(tr("Pompa dozlarını kişisel günlüğe kaydet"), isOn: Binding { export.isOn(pump.export) } set: { on in
-                        pump.updateExport(login) { $0.choice = on }
+                        pump.updateExport(login) { export.choose(on, &$0) }
                     })
                     .type(.bodyStrong)
                     .disabled(!export.possible)
+                    if let hint = export.pumpHint(pump.export) {
+                        Text(hint).type(.secondary).foregroundStyle(Palette.textMuted)
+                    }
                     if let problem = export.insulinProblem(pump.export) {
                         Text(problem).type(.secondary).foregroundStyle(Palette.textMuted)
                     }

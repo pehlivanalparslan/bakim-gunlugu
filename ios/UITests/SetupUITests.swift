@@ -72,6 +72,10 @@ final class SetupUITests: XCTestCase {
         screenshot("rehber-5-gunluk")
         // Form rehberin üstünde açılır ve kapanınca rehbere dönülür.
         tap("Kişisel günlüğe bağlan")
+        XCTAssertTrue(app.textFields["Davet bağlantısı"].waitForExistence(timeout: 15), "Bağlanma ekranı açılmadı")
+        waitFor("yeni aile daveti isteyin")
+        screenshot("gunluk-elinizde-ne-var")
+        tap("Adresi kendim yazacağım")
         XCTAssertTrue(app.textFields["Adres"].waitForExistence(timeout: 15), "Bağlanma formu açılmadı")
         app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Adresi ve kodu nereden bulurum?")).firstMatch.tap()
         waitFor("adresi ve güvenlik kodunu ekrana yazar")
@@ -106,7 +110,7 @@ final class SetupUITests: XCTestCase {
         tap("Nasıl bağlanır?")
         waitFor("Uygulama pompaya komut göndermez")
         tap("Kişisel günlüğe bağlan")
-        XCTAssertTrue(app.textFields["Adres"].waitForExistence(timeout: 15), "Cihazlarım'dan bağlanma formu açılmadı")
+        XCTAssertTrue(app.textFields["Davet bağlantısı"].waitForExistence(timeout: 15), "Cihazlarım'dan bağlanma formu açılmadı")
     }
 
     /// Sensör rehberin içinden bağlanır; canlı değer hemen görünür ve günlüğün eksik olduğu yazar.

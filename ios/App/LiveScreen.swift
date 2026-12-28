@@ -159,7 +159,7 @@ struct LiveScreen: View {
     private func saving(_ login: SourceLogin) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Toggle(tr("Verileri kişisel günlüğe kaydet"), isOn: Binding { export.isOn(model.export) } set: { on in
-                model.updateExport(login) { $0.choice = on }
+                model.updateExport(login) { export.choose(on, &$0) }
             })
             .type(.bodyStrong)
             .disabled(!export.possible)

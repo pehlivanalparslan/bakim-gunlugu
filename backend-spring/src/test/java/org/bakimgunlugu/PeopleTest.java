@@ -148,6 +148,14 @@ class PeopleTest {
                 nurse.diary = ece.diary;
                 assertEquals(403, nurse.status("GET", "export"), "Yalnız günlük sahibi indirir");
                 var files = unzip(ece.bytes("export"));
+                // Tarayıcının bağlantıyla açtığı indirme başlık gönderemez; günlük adreste yazar ve üyelik yine denetlenir.
+                var browser = nurse.diary;
+                nurse.diary = null;
+                assertEquals(200, nurse.status("GET", "days/today?diary=" + can.diary));
+                assertEquals(403, nurse.status("GET", "export?diary=" + can.diary));
+                assertEquals(409, nurse.send("PUT", ENTRY + "?diary=" + can.diary, meal("Yazılamaz")).status(), "Yazma, günlüğü yalnız başlıkla söyler");
+                assertEquals(401, server.phone().status("GET", "export?diary=" + can.diary));
+                nurse.diary = browser;
                 assertTrue(files.get("kayitlar.json").contains("Ece bulgur"));
                 assertFalse(files.toString().contains("Can pilav"));
                 files.forEach((name, text) -> {
@@ -255,7 +263,9 @@ class PeopleTest {
             try (var server = start()) {
                 var stranger = server.phone();
                 assertEquals(403, stranger.send("POST", "people", person("YANLIS-KOD", "yabanci", "Yabancı")).status());
+                assertFalse(stranger.get("session").get("accountExists").asBoolean(), "İlk hesap kurulum koduyla açılacak");
                 var operator = signUp(server, PersonalServer.CODE, "yonetici", "Yönetici");
+                assertTrue(stranger.get("session").get("accountExists").asBoolean());
                 assertEquals(403, stranger.send("POST", "people", person(PersonalServer.CODE, "yabanci", "Yabancı")).status(), "Kurulum kodu bir kez geçer");
                 var code = operator.ok("POST", "account/family-invites", "{\"note\":\"Komşu\"}").json().get("code").asString();
                 assertEquals("Komşu", operator.get("account/family-invites").get(0).get("note").asString());

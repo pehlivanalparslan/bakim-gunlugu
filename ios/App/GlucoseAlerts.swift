@@ -138,7 +138,7 @@ enum AlertNotices {
         content.sound = loud && critical ? .defaultCritical : .default
         // Apple izin vermediyse iOS bunları olağan bildirim sayar.
         content.interruptionLevel = loud && critical ? .critical : answers ? .timeSensitive : .active
-        if answers, Attentions.shared.on { content.categoryIdentifier = Attentions.category }
+        if answers { Attentions.shared.addAnswer(content) }
         return (try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))) != nil
     }
 

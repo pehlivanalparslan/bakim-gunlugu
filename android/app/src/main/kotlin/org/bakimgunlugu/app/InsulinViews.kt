@@ -33,7 +33,8 @@ internal fun PumpSection(pump: PumpViewModel, export: GlucoseExport, now: Instan
         InsulinSummary(pump, login.vendor, now)
         if (pump.error?.needsSignIn == true) MainButton(tr("Yeniden giriş yap")) { pump.openSignIn() }
         Panel {
-            ToggleRow(tr("Pompa dozlarını kişisel günlüğe kaydet"), export.pumpOn, export.possible) { pump.saveToDiary(it) }
+            ToggleRow(tr("Pompa dozlarını kişisel günlüğe kaydet"), export.pumpOn, export.possible, export::turnPump)
+            export.pumpNote?.let { Small(it) }
             export.insulinProblem?.let { Small(it) }
         }
     }

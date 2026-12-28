@@ -20,6 +20,9 @@ struct DiarySignIn: View {
     @State private var visible = false
     @State private var keep = false
     @State private var settings = false
+    @State private var starting = false
+    /// Adresi ve kodları davet bağlantısı doldurdu.
+    @State private var filled = false
     @State private var helping = false
     @FocusState private var focus: Field?
 
@@ -31,9 +34,24 @@ struct DiarySignIn: View {
         self.closeForm = closeForm
         self.unsaved = unsaved
         _name = State(initialValue: model.login?.name ?? "")
+        // Davet bağlantısı adresi ve kodları doldurur; kişi yalnız şifresini belirler.
+        guard connecting else { return }
+        guard let link = model.invitation else {
+            _starting = State(initialValue: true)
+            return
+        }
+        _filled = State(initialValue: true)
+        _address = State(initialValue: link.address)
+        _code = State(initialValue: link.server)
+        _invite = State(initialValue: link.invite)
+        _joining = State(initialValue: true)
     }
 
     var body: some View {
+        if starting { ConnectStart(model: model) { starting = false } } else { form }
+    }
+
+    private var form: some View {
         Page {
             VStack(alignment: .leading, spacing: 18) {
                 if connecting {
@@ -52,13 +70,20 @@ struct DiarySignIn: View {
                     .sheet(isPresented: $settings) { SettingsSheet(day: model, openDiary: { settings = false }) { settings = false } }
                 }
                 VStack(alignment: .leading, spacing: 18) {
-                    if connecting { connection } else if let login = model.login { saved(login) }
+                    if filled {
+                        Text(tr("Sunucu: {0}", address)).type(.secondary).foregroundStyle(Palette.textMuted)
+                        Text(tr("Davetiniz hazır. Kendi şifrenizi belirleyin; günlük sahibi göremez.")).type(.body)
+                    } else if connecting { connection } else if let login = model.login { saved(login) }
                     if joining { invitation } else { account }
-                    Button(joining ? tr("Hesabım var") : tr("Davet kodum var")) {
-                        joining.toggle()
-                        (password, visible) = ("", false)
+                    if filled {
+                        Button(tr("Adresi ve kodları düzelt")) { filled = false }.buttonStyle(SecondaryButtonStyle())
+                    } else {
+                        Button(joining ? tr("Hesabım var") : tr("Davet kodum var")) {
+                            joining.toggle()
+                            (password, visible) = ("", false)
+                        }
+                        .buttonStyle(SecondaryButtonStyle())
                     }
-                    .buttonStyle(SecondaryButtonStyle())
                     Toggle(tr("Şifreyi bu telefonda sakla"), isOn: $keep).type(.body)
                     Text(tr("Saklarsanız telefonunuzun kilidini açabilen herkes günlüğü görebilir. Saklamazsanız 30 dakika kullanılmayınca yeniden sorulur."))
                         .type(.secondary).foregroundStyle(Palette.textMuted)
@@ -99,22 +124,24 @@ struct DiarySignIn: View {
                     .onSubmit { focus = .password }
                     .focused($focus, equals: .name)
             }
-            Text(tr("Günlük sahibiyseniz boş bırakabilirsiniz.")).type(.secondary).foregroundStyle(Palette.textMuted)
+            Text(tr("Kendi sunucunuzdaki günlüğün sahibiyseniz boş bırakabilirsiniz. Hesabınızı davetle açtıysanız kullanıcı adınızı yazın.")).type(.secondary).foregroundStyle(Palette.textMuted)
         }
         secret(tr("Günlüğün şifresi"))
     }
 
     @ViewBuilder
     private var invitation: some View {
-        Text(tr("Günlük sahibinin size verdiği davet kodunu yazın ve kendi şifrenizi belirleyin. Şifrenizi günlük sahibi göremez.")).type(.body)
-        InputField(label: tr("Davet kodu"), focused: focus == .invite) {
-            TextField(tr("Davet kodu"), text: $invite, prompt: Text(verbatim: ""))
-                .accessibilityLabel(tr("Davet kodu"))
-                .keyboardType(.asciiCapable)
-                .textInputAutocapitalization(.characters).autocorrectionDisabled()
-                .submitLabel(.next)
-                .onSubmit { focus = .password }
-                .focused($focus, equals: .invite)
+        if !filled {
+            Text(tr("Günlük sahibinin size verdiği davet kodunu veya bağlantının tamamını yazın ve kendi şifrenizi belirleyin. Şifrenizi günlük sahibi göremez.")).type(.body)
+            InputField(label: tr("Davet kodu"), focused: focus == .invite) {
+                TextField(tr("Davet kodu"), text: $invite, prompt: Text(verbatim: ""))
+                    .accessibilityLabel(tr("Davet kodu"))
+                    .keyboardType(.asciiCapable)
+                    .textInputAutocapitalization(.characters).autocorrectionDisabled()
+                    .submitLabel(.next)
+                    .onSubmit { focus = .password }
+                    .focused($focus, equals: .invite)
+            }
         }
         // iOS'un güçlü şifre önerisi, ikinci gizli alana geçilince ilkini silebiliyor; tekrar yerine yazılan gösterilir.
         secret(tr("Yeni şifre (en az 12 karakter)"))
@@ -178,7 +205,7 @@ struct DiarySignIn: View {
     }
 
     private var complete: Bool {
-        !password.isEmpty && (!joining || !invite.isEmpty) && (!connecting || !address.isEmpty)
+        !password.isEmpty && (!joining || !invite.isEmpty) && (!connecting || !address.isEmpty || joining && InviteLink(invite) != nil)
     }
 
     private func submit() {
@@ -197,6 +224,7 @@ struct DiarySignIn: View {
 
 struct DisconnectButton: View {
     let model: DayModel
+    var done: () -> Void = {}
     @State private var asking = false
     @State private var failed = false
 
@@ -205,7 +233,10 @@ struct DisconnectButton: View {
             .buttonStyle(SecondaryButtonStyle())
             .confirmationDialog(tr("Bağlantı kaldırılsın mı?"), isPresented: $asking, titleVisibility: .visible) {
                 Button(tr("Kaldır"), role: .destructive) {
-                    do { try model.disconnect() } catch { failed = true }
+                    do {
+                        try model.disconnect()
+                        done()
+                    } catch { failed = true }
                 }
             } message: {
                 Text(tr("Adres, kod ve şifre bu telefondan silinir. Bilgisayardaki kayıtlar kalır."))

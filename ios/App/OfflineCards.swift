@@ -20,8 +20,14 @@ final class OfflineCards {
         if !on { try? item.delete() }
     }
 
-    func turnOn(_ address: String, _ view: CareView) {
-        failed = (try? item.save(OfflineCard(address: address, syncedAt: view.now, card: view.card))) == nil
+    /// Telefonda tek kart durur; birden çok günlüklü sunucuda hangisinin olduğu.
+    func isOn(for address: String) -> Bool {
+        guard on, let saved = item.load() else { return on }
+        return saved.address == address || !sameAccount(saved.address, address)
+    }
+
+    func turnOn(_ address: String, _ view: CareView, _ person: String?) {
+        failed = (try? item.save(OfflineCard(address: address, syncedAt: view.now, card: view.card, person: person))) == nil
         set(!failed)
     }
 
@@ -37,11 +43,19 @@ final class OfflineCards {
         UserDefaults.standard.set(value, forKey: "offline-card")
     }
 
-    /// Kart her okunduğunda kopya yenilenir. Başka günlüğün kopyası üstüne yazılmaz, silinir.
-    func update(_ address: String, _ view: CareView) {
+    /// Kart her okunduğunda kopya yenilenir. Başka günlüğün kopyası üstüne yazılmaz, silinir; aynı hesabın öteki günlüğününki durur.
+    func update(_ address: String, _ view: CareView, _ person: String?) {
         guard on else { return }
-        if let saved = item.load(), saved.address != address { return turnOff() }
-        turnOn(address, view)
+        if let saved = item.load(), saved.address != address { return sameAccount(saved.address, address) ? () : turnOff() }
+        turnOn(address, view, person)
+    }
+
+    /// Kart artık bu günlükte paylaşılmıyor.
+    func turnOff(for address: String) { if isOn(for: address) { turnOff() } }
+
+    /// Erişimi biten veya silinen günlüğün kartı kalmaz.
+    func keepOnly(_ addresses: Set<String>) {
+        if on, let saved = item.load(), !addresses.contains(saved.address) { turnOff() }
     }
 
     /// Süresi dolan kopya açılmaz ve silinir.
@@ -68,6 +82,7 @@ struct OfflineCardSheet: View {
                 SheetHeader(title: tr("Acil durum kartı"), closeLabel: tr("Kapat")) { OfflineCards.shared.opened = nil }
                 if let card {
                     VStack(alignment: .leading, spacing: 12) {
+                        if let person = card.person { Text(tr("Günlük:") + " " + person).type(.section).padding(.horizontal, 8) }
                         muted(tr("İnternetsiz kopya. Son eşitleme {0}. Sonraki değişiklikler burada görünmez.", formatDateTime(card.syncedAt))).padding(.horizontal, 8)
                         if card.clockWrong(.now) { Notice { WarningText(tr("Telefonun saati yanlış olabilir; planın geçerliliğini kontrol edin.")) } }
                         VStack(alignment: .leading, spacing: 10) { CardContent(view: card.card, status: card.status(.now)) }.card()

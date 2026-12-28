@@ -4,8 +4,11 @@ import Foundation
 public struct OfflineCard: Codable, Equatable, Sendable {
     public let address, syncedAt: String
     public var card: CareView.Card
+    /// Birden çok günlük varsa kimin kartı olduğu.
+    public var person: String?
 
-    public init(address: String, syncedAt: String, card: CareView.Card) {
+    public init(address: String, syncedAt: String, card: CareView.Card, person: String? = nil) {
+        self.person = person
         self.address = address
         self.syncedAt = syncedAt
         self.card = card

@@ -159,6 +159,7 @@ class PersonalDiaryTest {
 
     private fun connect(keep: Boolean = false) {
         click("Kişisel günlüğe bağlan")
+        click("Adresi kendim yazacağım")
         type("Adres", "192.168.1.20")
         type("Güvenlik kodu", "abcd-efgh-jklm-np23")
         type("Günlüğün şifresi", PASSWORD)
@@ -192,6 +193,7 @@ class PersonalDiaryTest {
         start()
         shows("Örnek veri.")
         click("Kişisel günlüğe bağlan")
+        shows("yeni aile daveti isteyin")
         capture("gunluk-baglan.png")
         click("Vazgeç")
         connect()

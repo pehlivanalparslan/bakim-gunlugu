@@ -137,6 +137,8 @@ data class SavedSource(
     val last: GlucoseReading? = null,
     /** Kişinin bu hesabın verilerini kişisel günlüğe kaydetme seçimi; null ise seçmedi. Eski sürümün kapalı hali de null okunur. */
     val toDiary: Boolean? = null,
+    /** Birden çok günlüklü sunucuda ölçümlerin yazılacağı tek günlük ([DiaryLogin.who]); başka günlük açıkken hiçbir şey yazılmaz. */
+    val diary: String? = null,
     /** Kaynağın eski ölçümleri günlüğe bir kez aktarıldı. */
     val historySent: Boolean = false,
     /** İnsülin kayıtları günlüğe bu ana kadar aktarıldı (epoch saniye). Uygulama uzun süre açılmazsa ara buradan tamamlanır. */

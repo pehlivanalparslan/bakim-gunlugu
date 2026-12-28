@@ -33,6 +33,9 @@ struct DailyScreen: View {
                 day(view)
             case .notShared:
                 notShared
+            // Üstünde hesap ekranı açıktır.
+            case .choosing, .consent:
+                Color.clear
             case .signedOut:
                 // Kayıt formu açıksa giriş orada istenir.
                 DiarySignIn(model: model)

@@ -13,7 +13,13 @@ final class RemoteAlerts {
     private(set) var on = RemoteAlerts.available && UserDefaults.standard.bool(forKey: "remote-alerts")
     private(set) var problem: String?
     @ObservationIgnored private var token: String?
-    @ObservationIgnored private var sent: PhoneAlertsRequest?
+    /// Günlük başına sunucuya son gönderilen.
+    @ObservationIgnored private var sent: [String: PhoneAlertsRequest] = [:]
+    /// Birden çok günlüklü sunucuda uyarıların açıldığı günlükler; kapatma hepsine gider.
+    @ObservationIgnored private var diaries: [String] {
+        get { UserDefaults.standard.stringArray(forKey: "remote-alerts-diaries") ?? [] }
+        set { UserDefaults.standard.set(newValue, forKey: "remote-alerts-diaries") }
+    }
     @ObservationIgnored private var work: Task<Void, Never>?
 
     func start() { if on { UIApplication.shared.registerForRemoteNotifications() } }
@@ -47,20 +53,30 @@ final class RemoteAlerts {
         guard let token else { return }
         let alerts = GlucoseAlerts.shared, news = Attentions.shared
         let request = PhoneAlertsRequest(token: token, news: on && news.on, profiles: on && alerts.on ? alerts.profiles : nil)
-        guard request != sent else { return }
         guard let login = DiaryKeychain().load(), login.password != nil else {
             if on { problem = tr("Bunun için günlüğe şifreyi telefonda saklayarak giriş yapın.") }
             return
         }
-        do {
-            try await news.session.ask(login) { diary in
-                guard let server = diary as? any PhoneAlertsServer else { return }
-                try await server.savePhoneAlerts(request)
-            }
-            sent = request
-            problem = nil
-        } catch let error as DiaryError {
-            problem = on ? error.message : tr("Sunucudaki uyarı kapatılamadı. {0}", error.message)
-        } catch {}
+        if login.many == true, on, let diary = login.diary, !diaries.contains(diary) { diaries.append(diary) }
+        let targets = login.many == true ? diaries.map { id in
+            var other = login
+            (other.diary, other.person) = (id, nil)
+            return other
+        } : [login]
+        var failure: String?
+        for target in targets where sent[target.who] != request {
+            do {
+                try await news.session.ask(target) { diary in
+                    guard let server = diary as? any PhoneAlertsServer else { return }
+                    try await server.savePhoneAlerts(request)
+                }
+                sent[target.who] = request
+            } catch let error as DiaryError { failure = error.message } catch {}
+        }
+        if !on, failure == nil { diaries = [] }
+        problem = failure.map { on ? $0 : tr("Sunucudaki uyarı kapatılamadı. {0}", $0) }
     }
+
+    /// Erişimi biten veya silinen günlükten sunucu artık uyarı göndermez.
+    func keepOnly(_ ids: [String]) { if !diaries.allSatisfy(ids.contains) { diaries.removeAll { !ids.contains($0) } } }
 }

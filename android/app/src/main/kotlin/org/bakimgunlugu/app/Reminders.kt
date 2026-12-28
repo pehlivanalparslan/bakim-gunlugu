@@ -31,6 +31,7 @@ import java.time.Instant
 import org.bakimgunlugu.core.CareView
 import org.bakimgunlugu.core.SavedReminders
 import org.bakimgunlugu.core.formatDateTime
+import org.bakimgunlugu.core.sameAccount
 import org.bakimgunlugu.core.tr
 
 internal const val REMINDER_ID = 5
@@ -55,9 +56,13 @@ object Reminders {
     fun isHidden(context: Context) = settings(context).getBoolean("hidden", false)
     fun setHidden(context: Context, hidden: Boolean) = settings(context).edit { putBoolean("hidden", hidden) }
 
-    /** Bağlı günlüğün son durumu telefona alınır. Bağlantı yoksa ([address] null) eski günlüğün hatırlatmaları silinir. */
-    fun update(context: Context, address: String?, view: CareView?, now: Instant = Instant.now()) {
+    /**
+     * Bağlı günlüğün son durumu telefona alınır. Bağlantı yoksa ([address] null) eski günlüğün hatırlatmaları silinir.
+     * Aynı hesabın öteki günlüklerinin hatırlatmaları durur; iki çocuğa bakan kişide ikisi de gelir.
+     */
+    fun update(context: Context, address: String?, view: CareView?, now: Instant = Instant.now(), person: String? = null) {
         if (!isOn(context)) return
+        if (address != null) bring(context, address, person)
         val saved = openStore(context).load()
         if (saved != null && saved.address != address) clear(context)
         if (address == null || view == null) return
@@ -65,30 +70,58 @@ object Reminders {
         if (saved?.address == address) show(context, now)
         val manager = NotificationManagerCompat.from(context)
         // İş yapılıp yeni zamanı kurulduysa eski bildirimi kalkar.
-        view.reminders.forEach { manager.cancel(it.id, REMINDER_ID) }
-        if (view.ketone?.remeasureDue != true) manager.cancel("ketone", REMINDER_ID)
-        runCatching { openStore(context).save(SavedReminders(address, view.reminders)) }
+        view.reminders.forEach { manager.cancel(tag(address, it.id), REMINDER_ID) }
+        if (view.ketone?.remeasureDue != true) manager.cancel(tag(address, "ketone"), REMINDER_ID)
+        runCatching { openStore(context).save(SavedReminders(address, view.reminders, person.orEmpty(), openStore(context).load()?.others.orEmpty())) }
         show(context, now)
     }
+
+    /** Aynı hesabın açılan günlüğünü öne alır, öncekini saklar. */
+    private fun bring(context: Context, address: String, person: String?) {
+        val saved = openStore(context).load() ?: return
+        if (saved.address == address || !sameAccount(saved.address, address)) return
+        val all = saved.others + saved.copy(others = emptyList())
+        val opened = all.find { it.address == address } ?: SavedReminders(address, emptyList(), person.orEmpty())
+        runCatching { openStore(context).save(opened.copy(others = all.filter { it.address != address })) }
+    }
+
+    /** Erişimi biten, silinen veya bakım bölümü artık paylaşılmayan günlüklerin hatırlatmaları kalmaz. */
+    fun keepOnly(context: Context, addresses: Set<String>, now: Instant = Instant.now()) {
+        val saved = openStore(context).load() ?: return
+        val all = saved.others + saved.copy(others = emptyList())
+        val kept = all.filter { it.address in addresses }
+        if (kept.size == all.size) return
+        val gone = all.filter { it.address !in addresses }.map { tag(it.address, "") }
+        val manager = NotificationManagerCompat.from(context)
+        manager.activeNotifications.filter { n -> n.id == REMINDER_ID && gone.any { n.tag.orEmpty().startsWith(it) } }.forEach { manager.cancel(it.tag, it.id) }
+        if (kept.isEmpty()) openStore(context).delete() else runCatching { openStore(context).save(kept.last().copy(others = kept.dropLast(1))) }
+        show(context, now)
+    }
+
+    /** İki günlüğün aynı adlı işi birbirinin bildirimini kaldırmasın. */
+    private fun tag(address: String, id: String) = if ('\n' in address) "${address.substringAfterLast('\n')} $id" else id
 
     /** Zamanı gelenleri gösterir ve sıradaki için telefonu uyandırır. */
     fun show(context: Context, now: Instant = Instant.now()) {
         if (!isOn(context)) return
-        val (due, rest) = openStore(context).load()?.due(now) ?: return
+        val saved = openStore(context).load() ?: return
+        val parts = (listOf(saved.copy(others = emptyList())) + saved.others).map { it to it.due(now) }
+        val due = parts.flatMap { (diary, split) -> split.first.map { diary to it } }
+        val rest = parts.first().second.second.copy(others = parts.drop(1).map { it.second.second })
         if (due.isNotEmpty()) {
             createChannel(context)
             val hidden = isHidden(context)
-            due.forEach {
-                val title = if (hidden) tr("Bakım zamanı") else it.title
+            due.forEach { (diary, it) ->
+                val title = if (hidden) tr("Bakım zamanı") else if (diary.person.isEmpty()) it.title else "${diary.person}: ${it.title}"
                 val text = if (hidden) tr("Ayrıntı için uygulamayı açın.") else it.text
                 post(context, REMINDER_ID, NotificationCompat.Builder(context, REMINDER_CHANNEL).setSmallIcon(R.drawable.ic_drop)
                     .setContentTitle(title).setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
-                    .setCategory(NotificationCompat.CATEGORY_REMINDER).setAutoCancel(true).setContentIntent(openApp(context)).build(), tag = it.id)
+                    .setCategory(NotificationCompat.CATEGORY_REMINDER).setAutoCancel(true).setContentIntent(openApp(context)).build(), tag = tag(diary.address, it.id))
             }
             runCatching { openStore(context).save(rest) }
         }
         val alarms = context.getSystemService(AlarmManager::class.java)
-        val at = rest.next?.toEpochMilli() ?: return alarms.cancel(alarm(context))
+        val at = (rest.others + rest).mapNotNull { it.next }.minOrNull()?.toEpochMilli() ?: return alarms.cancel(alarm(context))
         if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm(context))
         else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm(context))
     }
@@ -116,7 +149,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
 /** Hatırlatmaları açar ve sıradakileri gösterir. */
 @Composable
-internal fun RemindersCard(address: String?, view: CareView) {
+internal fun RemindersCard(address: String?, view: CareView, person: String? = null) {
     val context = LocalContext.current
     var on by remember { mutableStateOf(Reminders.isOn(context)) }
     var hidden by remember { mutableStateOf(Reminders.isHidden(context)) }
@@ -127,7 +160,7 @@ internal fun RemindersCard(address: String?, view: CareView) {
     }
     fun turn(next: Boolean) {
         Reminders.setOn(context, next)
-        Reminders.update(context, address, view)
+        Reminders.update(context, address, view, person = person)
         on = next
         allowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
     }

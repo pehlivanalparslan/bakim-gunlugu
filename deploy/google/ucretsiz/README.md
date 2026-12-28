@@ -1,7 +1,7 @@
 # 4-5 kişilik, ücretsiz sınırlar içinde kurulum
 
-Sunucu Google Cloud Run'da, veritabanı Supabase'in ücretsiz PostgreSQL'inde durur. Her kişinin veya ailenin **ayrı günlüğü** olur: ayrı adres, ayrı şifre
-anahtarı, ayrı veritabanı şeması, ayrı yedek. Bir günlüğü birden çok kişi izleyecekse ayrı kurulum gerekmez, Paylaşım bölümünden davet edilirler.
+Sunucu Google Cloud Run'da, veritabanı Supabase'in ücretsiz PostgreSQL'inde durur. Tek sunucuya bütün aileler davetle katılır; diyabeti olan her kişinin **ayrı günlüğü**
+olur: ayrı şifre anahtarı, ayrı veritabanı şeması. Bakım verenler günlüğe Paylaşım bölümünden davet edilir; bir kişi birden çok günlüğe katılabilir.
 
 **Gerçek bir Google veya Supabase hesabında denenmedi.** Neyin denendiği [en altta](#neler-denendi).
 
@@ -47,19 +47,22 @@ Hesapları ve ödeme yöntemini siz açarsınız. Komutlar [Google Cloud Shell](
      hesaplandığı için daha düşük tutmayın; hakkın kendisi liste fiyatıyla yaklaşık 6 dolardır. Google durdurmanın gecikebileceğini, aradaki kullanımın faturalanacağını yazıyor.
 4. Cloud Shell'de depoyu indirin, `deploy/google/ucretsiz` içinde `cp ayarlar.ornek ayarlar` yapıp doldurun, sertifikayı aynı klasöre `supabase-ca.crt` adıyla koyun.
 5. `sh deploy/google/ucretsiz/kur.sh`
-6. Her günlük için `sh deploy/google/ucretsiz/gunluk.sh ayse`. Betik, Supabase'e yapıştıracağınız SQL'i ve sonunda adresi yazar.
+6. `sh deploy/google/ucretsiz/gunluk.sh ortak`. Betik, Supabase'e yapıştıracağınız SQL'i ve sonunda adresi yazar.
 7. **Anahtarın kopyasını şifre yöneticinize alın.** Kaybolursa kayıtlar ve yedekler açılamaz.
-8. Adresi tarayıcıda açıp kurulum koduyla şifreyi belirleyin. Telefonda aynı adresi yazın, güvenlik kodunu boş bırakın.
+8. Adresi tarayıcıda açıp kurulum koduyla ilk hesabı açın ve ilk günlüğü kurun. Telefonda aynı adresi yazın, güvenlik kodunu boş bırakın.
+9. Başka aileleri web'de Hesabım bölümünden, bakım verenleri günlüğün Paylaşım bölümünden davet edin. Bağlantıyı gönderin veya kare kodu gösterin; kod bir kez kullanılır.
 
-Yeni sürüm: `kur.sh`, sonra her günlük için `gunluk.sh`. Kayıtlar ve gizli değerler korunur.
+Yeni sürüm: `kur.sh`, sonra `gunluk.sh ortak`. Kayıtlar ve gizli değerler korunur.
 
 ## Evdeki günlüğü taşıma
+
+Ortak sunucuya eklemek için [aşağıdaki](#bütün-aileler-tek-sunucuda) `gunluk-ekle` yolunu kullanın. Buradaki adımlar günlüğü kendi ayrı sunucusuna taşır.
 
 `kopyala` komutu evdeki SQLite dosyasını okur, buluttaki boş şemaya yazar, iki tarafı satır satır karşılaştırır ve ancak aynıysa kaydeder. Kaynağı değiştirmez; dolu hedefe,
 farklı sürüme veya yanlış anahtara karşı durur. Oturumlar taşınmaz: şifreler aynı kalır, herkes yeniden girer.
 
 1. Evdeki sunucuyu bu sürüme güncelleyip bir kez açın, sonra **kapatın**; taşırken eklenen kayıt gelmez.
-2. `gunluk.key` dosyasını Cloud Shell'e yükleyip `ANAHTAR=~/gunluk.key ONAY=false sh deploy/google/ucretsiz/gunluk.sh AD` çalıştırın. Betik "Kayıtları şimdi taşıyın" deyince:
+2. `gunluk.key` dosyasını Cloud Shell'e yükleyip `COK=false ANAHTAR=~/gunluk.key ONAY=false sh deploy/google/ucretsiz/gunluk.sh AD` çalıştırın (tek günlük için ayrı sunucu). Betik "Kayıtları şimdi taşıyın" deyince:
 3. Mac'te, günlüğün durduğu klasörde (`EV`), bu sürümün imajıyla:
 
 ```bash
@@ -78,7 +81,7 @@ docker run --rm --user "$(id -u)" -v "EV:/ev:ro" -v "$PWD/supabase-ca.crt:/serti
 Her gece 04.30'da `gunluk-AD-yedek` görevi günlüğü `gs://PROJE-gunluk-yedek/AD/gunluk-TARIH.db` dosyasına kopyalar. Yedek 30 gün silinemez, 35. günde silinir. Bu dosya evdeki
 sunucunun da doğrudan açtığı biçimdedir, yani buluttan eve dönüş de budur.
 
-Geri dönmek için `ANAHTAR=...` ile **yeni adlı** bir günlük kurun, yedeği indirin ve yukarıdaki komutu yedek dosyasıyla çalıştırın. Eskisi yerinde kalır; yenisi doğrulanınca
+Tek günlüklü sunucuda geri dönmek için `COK=false ANAHTAR=...` ile **yeni adlı** bir günlük kurun, yedeği indirin ve yukarıdaki komutu yedek dosyasıyla çalıştırın. Eskisi yerinde kalır; yenisi doğrulanınca
 Supabase'de `DROP SCHEMA` ile silinir. Kurulumdan hemen sonra bir kez deneyin.
 
 Bir kişinin bütün verisini silmek: Cloud Run hizmetini, görevini, zamanlayıcılarını ve gizli değerlerini silin, Supabase'de şemasını ve kullanıcısını kaldırın. Yedekler 35 günde biter;
@@ -92,9 +95,9 @@ Kilit ekranını uygulama kapalıyken yenilemek için sunucunun Apple'a bildirim
 
 ## Bütün aileler tek sunucuda
 
-`COK=true sh deploy/google/ucretsiz/gunluk.sh ortak` tek bir sunucu kurar; her aile davetle hesap açar ve kendi günlüğünü kurar. Her günlüğün tabloları ayrı şemada ve kendi anahtarıyladır
+`gunluk.sh` varsayılan olarak böyle kurar: her aile davetle hesap açar ve kendi günlüğünü kurar. Her günlüğün tabloları ayrı şemada ve kendi anahtarıyladır
 ([nasıl çalışır](../../../backend-spring/COK-GUNLUK.md)). Kurulum koduyla açılan ilk hesap yeni aileleri davet eder, günlüklerini göremez.
-**Web ve telefon ekranları bunu henüz desteklemiyor**; o zamana kadar yukarıdaki gibi her aileye ayrı kurulum yapın.
+Web, iPhone ve Android uygulaması kimin günlüğünün açık olduğunu her ekranda yazar. Eski uygulama sürümü birden çok günlüğü olan kişide çalışmaz, güncellenmesi gerekir.
 
 - **Yedek:** Aynı gece görevi bütün günlükleri `gunluk-TARIH/` klasörüne kopyalar: `gunluk.db` ve `gunlukler/`. Geri dönmek için klasörü indirip `kopyala .../gunluk.db bulut` ile boş bir kuruluma yazın.
 - **Ayrı bir günlüğü buraya ekleme:** Yukarıdaki taşıma komutunda `kopyala KAYNAK bulut` yerine `gunluk-ekle KAYNAK bulut "Ece"` yazın; `DIARY_KEY` bu sunucunun, `SOURCE_DIARY_KEY` eski günlüğün anahtarıdır.

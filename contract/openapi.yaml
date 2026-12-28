@@ -587,12 +587,12 @@ paths:
                 required: [personal, accountExists, signedIn]
                 properties:
                   personal: { type: boolean }
-                  accountExists: { type: boolean, description: "false ise önce /account ile şifre belirlenir" }
+                  accountExists: { type: boolean, description: "false ise önce /account ile şifre belirlenir; manyDiaries true ise ilk hesap kurulum koduyla /people üzerinden açılır" }
                   signedIn: { type: boolean, description: Örnek kipte her zaman true }
                   me: { $ref: "#/components/schemas/Me" }
                   communityUrl: { type: string, description: Ayrı topluluk sayfasının adresi; topluluk kapalıysa yoktur }
                   screen: { type: boolean, description: "Bu cihaz eşlenmiş bir gece veya televizyon ekranıysa true, değilse yoktur" }
-                  manyDiaries: { type: boolean, description: "true ise hesaplar kişiseldir (/people, /account) ve kayıt istekleri günlüğü Diary-Id başlığıyla söyler; me ve consent.givenAt yalnız başlık verildiyse döner. Tek günlüklü sunucuda yoktur" }
+                  manyDiaries: { type: boolean, description: "true ise hesaplar kişiseldir (/people, /account) ve kayıt istekleri günlüğü Diary-Id başlığıyla söyler; me ve consent.givenAt yalnız başlık verildiyse döner. Başlık gönderemeyen bağlantı (belge, indirme) GET adresinde diary parametresini kullanır. Tek günlüklü sunucuda yoktur" }
                   consent:
                     type: object
                     description: Günlük sahibinin açık rızası isteniyorsa vardır; givenAt yoksa bütün kayıt istekleri 403 alır
