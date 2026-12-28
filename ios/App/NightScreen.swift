@@ -46,10 +46,16 @@ struct NightScreen: View {
             Text([formatClock(now), model.person].compactMap { $0 }.joined(separator: " · ")).type(.title).foregroundStyle(Palette.textMuted)
             if let last = model.readings.last {
                 let stale = last.isStale(now: now)
-                NightValue(reading: last, stale: stale)
-                let passed = formatAge(last.ageMinutes(now: now)), clock = formatClock(last.time)
-                Text(stale ? "\(tr("Güncel değil")) · \(clock) · \(passed)" : "\(passed) · \(tr("Ölçüm {0}", clock))").type(.title)
-                if stale { Text(staleText(last, now: now)).type(.section).foregroundStyle(Palette.noticeText) }
+                let passed = formatAge(last.ageMinutes(now: now))
+                if stale {
+                    // Uzaktan bakan kişi eski değeri şimdiki sanmasın.
+                    Text(tr("Güncel değil")).font(.text(72, .semibold)).lineLimit(1).minimumScaleFactor(0.2)
+                    Text("\(lastReadingText(last)) · \(passed)").type(.title)
+                    Text(staleText(last, now: now)).type(.section).foregroundStyle(Palette.noticeText)
+                } else {
+                    NightValue(reading: last)
+                    Text("\(passed) · \(tr("Ölçüm {0}", formatClock(last.time)))").type(.title)
+                }
             } else {
                 Text(model.loaded || model.error != nil ? tr("Veri yok") : tr("Yükleniyor…")).type(.question)
             }
@@ -119,10 +125,9 @@ private struct NightButtonStyle: ButtonStyle {
 
 private struct NightValue: View {
     let reading: GlucoseReading
-    let stale: Bool
 
     private var measurable: Bool { (40...400).contains(reading.mgdl) }
-    private var trend: GlucoseReading.Trend? { stale ? nil : reading.trend }
+    private var trend: GlucoseReading.Trend? { reading.trend }
     private var value: String { measurable ? "\(reading.mgdl)" : reading.mgdl < 40 ? tr("DÜŞÜK") : tr("YÜKSEK") }
     private var unit: String {
         [measurable ? "mg/dL" : reading.mgdl < 40 ? tr("40 mg/dL altı") : tr("400 mg/dL üstü"), trend?.spoken].compactMap { $0 }.joined(separator: ", ")
@@ -133,10 +138,9 @@ private struct NightValue: View {
             HStack(spacing: 16) {
                 Text(value)
                     // Rakam ekranı doldurur; sığmazsa küçülür.
-                    .font(.number(stale ? 100 : 200))
+                    .font(.number(200))
                     .lineLimit(1)
                     .minimumScaleFactor(0.2)
-                    .foregroundStyle(stale ? Palette.textMuted : Palette.text)
                 if let trend {
                     HStack(spacing: 0) { ForEach(Array(trend.symbols.enumerated()), id: \.offset) { Image(systemName: $1) } }
                         .font(.system(size: trend.symbols.count > 1 ? 36 : 56, weight: .bold))
@@ -146,7 +150,7 @@ private struct NightValue: View {
             Text(unit).type(.question).foregroundStyle(Palette.textMuted)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([stale ? tr("Güncel değil") : nil, reading.valueText, trend?.spoken].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel([reading.valueText, trend?.spoken].compactMap { $0 }.joined(separator: ", "))
     }
 }
 

@@ -25,6 +25,11 @@ public func liveTitle(_ reading: GlucoseReading, now: Date) -> String {
     }
 }
 
+/// Eski ölçüm. Büyük yerde değer değil `liveTitle` yazar; bu satır onun altında küçük durur.
+public func lastReadingText(_ reading: GlucoseReading) -> String {
+    tr("Son: {0}, {1}", reading.valueText, formatClock(reading.time))
+}
+
 /// Üst bölümdeki eğrinin bir ölçümü.
 public struct CurvePoint: Equatable, Sendable {
     /// Çizilen süre içindeki yer, 0...1; kadranda günün saati.

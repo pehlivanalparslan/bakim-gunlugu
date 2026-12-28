@@ -23,12 +23,19 @@ struct DesignPreview: View {
         .accessibilityHidden(true)
     }
 
-    private var value: some View { Text(verbatim: "142").font(.number(30, design)).foregroundStyle(Palette.of(.onSky, design)) }
+    /// Dar kartta da yanındaki şekle değmez ve kesilmez.
+    private var value: some View {
+        Text(verbatim: "142").font(.number(24, design)).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Palette.of(.onSky, design))
+    }
 
     private var ufuk: some View {
         ZStack(alignment: .topLeading) {
-            Circle().fill(Palette.of(.sun, design)).frame(width: 20, height: 20).offset(x: 62, y: 22)
-            value.padding(.leading, 10).padding(.top, 12)
+            HStack(spacing: 4) {
+                value
+                Spacer(minLength: 0)
+                Circle().fill(Palette.of(.sun, design)).frame(width: 18, height: 18)
+            }
+            .padding(.horizontal, 8).padding(.top, 14)
             Terrain(points: Self.sample.map { CurvePoint(x: $0.x * 0.88, value: $0.value) }, range: -40...230, lineWidth: 2, lines: false, design: design, limits: .general).padding(.top, 56)
         }
     }
@@ -55,9 +62,9 @@ struct DesignPreview: View {
                 value
                 Spacer(minLength: 0)
                 DropCharacter(fill: Palette.of(.accent, design), face: Palette.of(.onAccent, design), pupil: Palette.of(.accent, design))
-                    .frame(width: 26, height: 32).padding(.top, 4)
+                    .frame(width: 22, height: 27)
             }
-            .padding(.horizontal, 10).padding(.top, 10)
+            .padding(.horizontal, 8).padding(.top, 12)
             DotCurve(points: Self.sample, range: 40...240, dot: 1.4, marksLatest: false, design: design, limits: .general).frame(height: 32).padding(.horizontal, 8)
             Spacer(minLength: 0)
             ZStack(alignment: .top) {

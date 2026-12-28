@@ -124,7 +124,10 @@ struct TypeStyle {
     var number = false
 
     static let liveValue = TypeStyle(size: 116, weight: .semibold, maxScale: 1.1, number: true)
-    static let liveValueStale = TypeStyle(size: 76, weight: .semibold, maxScale: 1.2, number: true)
+    /// Sensörün ölçebildiği aralığın dışında sayı yerine yazan sözcük.
+    static let liveWord = TypeStyle(size: 76, weight: .semibold, maxScale: 1.2, number: true)
+    /// Eski ölçümde değerin yerinde yazan "Güncel değil".
+    static let liveStale = TypeStyle(size: 40, weight: .semibold, maxScale: 1.5)
     static let total = TypeStyle(size: 44, weight: .semibold, maxScale: 1.5, number: true)
     static let question = TypeStyle(size: 24, weight: .semibold)
     static let title = TypeStyle(size: 20, weight: .bold)

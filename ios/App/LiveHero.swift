@@ -175,7 +175,7 @@ struct LiveHero<Tools: View>: View {
                 if let last {
                     dial(last)
                     VStack(spacing: 4) {
-                        Text(liveTitle(last, now: now)).type(.question)
+                        if tone != .stale { Text(liveTitle(last, now: now)).type(.question) }
                         AgeLine(reading: last, now: now, colors: colors)
                     }
                     .multilineTextAlignment(.center)
@@ -209,13 +209,18 @@ struct LiveHero<Tools: View>: View {
         Dial(points: dialCurve(readings, now: now), marksLatest: tone != .stale, face: colors.ground, ring: colors.ring, limits: limits)
             .overlay {
                 VStack(spacing: 2) {
-                    Text(reading.shortText).type(TypeStyle(size: tone == .stale ? 56 : 88, maxScale: 1, number: true)).lineLimit(1).minimumScaleFactor(0.4)
-                    HStack(spacing: 6) {
-                        if tone != .stale, let trend = reading.trend { TrendSymbols(trend: trend).font(.system(size: 18, weight: .bold)) }
-                        Text(reading.unitText).type(TypeStyle(size: 15, weight: .semibold, maxScale: 1.1)).lineLimit(2).minimumScaleFactor(0.7)
+                    if tone == .stale {
+                        Text(liveTitle(reading, now: now)).type(TypeStyle(size: 28, weight: .semibold, maxScale: 1)).lineLimit(2).minimumScaleFactor(0.6)
+                        Text(lastReadingText(reading)).type(TypeStyle(size: 15, weight: .semibold, maxScale: 1.1)).lineLimit(3).minimumScaleFactor(0.7)
+                    } else {
+                        Text(reading.shortText).type(TypeStyle(size: 88, maxScale: 1, number: true)).lineLimit(1).minimumScaleFactor(0.4)
+                        HStack(spacing: 6) {
+                            if let trend = reading.trend { TrendSymbols(trend: trend).font(.system(size: 18, weight: .bold)) }
+                            Text(reading.unitText).type(TypeStyle(size: 15, weight: .semibold, maxScale: 1.1)).lineLimit(2).minimumScaleFactor(0.7)
+                        }
                     }
                 }
-                .foregroundStyle(tone == .stale ? colors.muted : colors.onGround)
+                .foregroundStyle(colors.onGround)
                 .multilineTextAlignment(.center)
                 .frame(width: 136)
             }
@@ -391,38 +396,47 @@ private struct AgeLine: View {
             }
         }
         Text(formatAge(reading.ageMinutes(now: now))).type(.bodyStrong)
-        Text(tr("Ölçüm {0}", formatClock(reading.time))).type(.body).foregroundStyle(colors.muted)
+        // Eski ölçümün saati değeriyle birlikte yazar.
+        if !reading.isStale(now: now) { Text(tr("Ölçüm {0}", formatClock(reading.time))).type(.body).foregroundStyle(colors.muted) }
     }
 }
 
-/// Büyük değer, yönü ve yaşı. Eski ölçüm küçülür ve yön oku kalkar.
+/// Büyük değer, yönü ve yaşı. Eski ölçüm büyük yazılmaz ve yönü gösterilmez; bakan kişi onu şimdiki değer sanmasın.
 private struct LatestValue: View {
     let reading: GlucoseReading
     let now: Date
     let colors: LiveColors
 
     var body: some View {
-        let stale = reading.isStale(now: now), small = stale || !reading.measurable
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .bottom, spacing: 12) {
-                Text(reading.shortText)
-                    .type(small ? .liveValueStale : .liveValue)
-                    .tracking(small ? -1 : -3)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                VStack(alignment: .leading, spacing: 6) {
-                    if !stale, let trend = reading.trend { TrendSymbols(trend: trend).font(.system(size: trend.symbols.count > 1 ? 24 : 34, weight: .bold)) }
-                    Text(reading.unitText).type(TypeStyle(size: 16, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.bottom, small ? 12 : 20)
-                .layoutPriority(1)
+            if reading.isStale(now: now) {
+                Text(liveTitle(reading, now: now)).type(.liveStale).fixedSize(horizontal: false, vertical: true)
+                Text(lastReadingText(reading)).type(.section).fixedSize(horizontal: false, vertical: true)
+            } else {
+                current
+                Text(liveTitle(reading, now: now)).type(.question).fixedSize(horizontal: false, vertical: true)
             }
-            Text(liveTitle(reading, now: now)).type(.question).fixedSize(horizontal: false, vertical: true)
             AgeLine(reading: reading, now: now, colors: colors)
         }
         .foregroundStyle(colors.front)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(reading.spoken(now: now))
+    }
+
+    private var current: some View {
+        HStack(alignment: .bottom, spacing: 12) {
+            Text(reading.shortText)
+                .type(reading.measurable ? .liveValue : .liveWord)
+                .tracking(reading.measurable ? -3 : -1)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+            VStack(alignment: .leading, spacing: 6) {
+                if let trend = reading.trend { TrendSymbols(trend: trend).font(.system(size: trend.symbols.count > 1 ? 24 : 34, weight: .bold)) }
+                Text(reading.unitText).type(TypeStyle(size: 16, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.bottom, reading.measurable ? 20 : 12)
+            .layoutPriority(1)
+        }
     }
 }
 
