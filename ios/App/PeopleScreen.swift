@@ -90,6 +90,8 @@ private struct TextLine: View {
     @Binding var text: String
     var limit = 200
     var secret = false
+    /// Gizli alanın yazısı okunur gösterilir.
+    var visible = false
     var words = false
     var keyboard = UIKeyboardType.default
     var content: UITextContentType?
@@ -99,7 +101,7 @@ private struct TextLine: View {
         InputField(label: label, focused: focused) {
             Group {
                 let value = Binding { text } set: { text = String($0.prefix(limit)) }
-                if secret { SecureField(label, text: value, prompt: Text(verbatim: "")) } else { TextField(label, text: value, prompt: Text(verbatim: "")) }
+                if secret && !visible { SecureField(label, text: value, prompt: Text(verbatim: "")) } else { TextField(label, text: value, prompt: Text(verbatim: "")) }
             }
             .accessibilityLabel(label)
             .keyboardType(keyboard)
@@ -157,7 +159,7 @@ private struct NewAccount: View {
     @State private var name: String
     @State private var login = ""
     @State private var password = ""
-    @State private var again = ""
+    @State private var visible = false
     @State private var keep = false
     @State private var read = false
     @State private var problem: String?
@@ -170,7 +172,7 @@ private struct NewAccount: View {
     }
 
     private var complete: Bool {
-        !login.isEmpty && !password.isEmpty && (mine || !name.isEmpty && !again.isEmpty && (invited.consent == nil || read))
+        !login.isEmpty && !password.isEmpty && (mine || !name.isEmpty && (invited.consent == nil || read))
     }
 
     var body: some View {
@@ -185,8 +187,9 @@ private struct NewAccount: View {
                 TextLine(label: tr("Kullanıcı adı"), text: $login, limit: 60, keyboard: .emailAddress, content: .username)
                 if !mine { muted(tr("Girişte yazarsınız. Örneğin ayse.kaya; harf, rakam, nokta ve tire olabilir.")) }
             }
-            TextLine(label: mine ? tr("Şifre") : tr("Yeni şifre (en az 12 karakter)"), text: $password, secret: true, content: .password)
-            if !mine { TextLine(label: tr("Yeni şifre, tekrar"), text: $again, secret: true, content: .password) }
+            TextLine(label: mine ? tr("Şifre") : tr("Yeni şifre (en az 12 karakter)"), text: $password, secret: true, visible: visible, content: .password)
+            // iOS'un güçlü şifre önerisi, ikinci gizli alana geçilince ilkini silebiliyor; tekrar yerine yazılan gösterilir.
+            Toggle(tr("Şifreyi göster"), isOn: $visible).type(.body)
             Toggle(tr("Şifreyi bu telefonda sakla"), isOn: $keep).type(.body)
             muted(tr("Saklarsanız telefonunuzun kilidini açabilen herkes günlüğü görebilir. Saklamazsanız 30 dakika kullanılmayınca yeniden sorulur."))
             if !mine, let consent = invited.consent {
@@ -196,7 +199,7 @@ private struct NewAccount: View {
             if !invited.info.newFamily {
                 Button(mine ? tr("Yeni hesap aç") : tr("Zaten hesabım var")) {
                     mine.toggle()
-                    (password, again, problem) = ("", "", nil)
+                    (password, visible, problem) = ("", false, nil)
                 }
                 .buttonStyle(SecondaryButtonStyle())
             }
@@ -208,7 +211,7 @@ private struct NewAccount: View {
     }
 
     private func send() {
-        problem = mine ? nil : password.count < 12 ? tr("Şifre en az 12 karakter olmalı.") : password != again ? tr("İki şifre aynı değil.") : nil
+        problem = mine ? nil : password.count < 12 ? tr("Şifre en az 12 karakter olmalı.") : nil
         guard problem == nil else { return }
         Task {
             if mine { await model.signIn(login: login, password: password, keep: keep) }
