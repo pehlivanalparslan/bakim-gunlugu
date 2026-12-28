@@ -192,8 +192,8 @@ private struct RootView: View {
                 if day.may("care") { await Reminders.shared.update(view, day) }
             }
             // Canlı ekran ve bileşen, günlükte belirlenen aralıkla çizer.
-            .onChange(of: day.liveLimits, initial: true) {
-                guard let limits = day.liveLimits, limits != GlucoseLimits.current else { return }
+            .onChange(of: liveLimits, initial: true) {
+                guard let limits = liveLimits, limits != GlucoseLimits.current else { return }
                 AppLimits.save(limits)
                 WidgetCenter.shared.reloadAllTimelines()
                 Task { await LiveModel.shared.present(restart: true) }
@@ -408,6 +408,11 @@ private struct RootView: View {
     }
 
     /// Üstteki düğme satırı, altındaki ekranın üst bölümüyle aynı renktedir.
+    /// Birden çok günlükte sensör, açık günlüğün sahibine ait olmayabilir; ölçümler o günlüğe yazılmıyorsa onun aralığı kullanılmaz.
+    private var liveLimits: GlucoseLimits? {
+        day.person == nil || export.isOn(live.export) ? day.liveLimits : .general
+    }
+
     private var barColor: Color {
         switch tab {
         case .live: .clear
