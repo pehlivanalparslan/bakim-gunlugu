@@ -84,11 +84,12 @@ class Members {
     private final SignInGuard guard;
     private final Settings settings;
     private final AccessLog log;
+    private final Plans plans;
     private final Clock clock;
     /** Bilinmeyen adda da aynı süre harcansın ki yanıt süresi kimin kayıtlı olduğunu söylemesin. */
     private final String unknownHash;
 
-    Members(JdbcClient db, Seal seal, JsonMapper json, SharedState shared, SignInGuard guard, Settings settings, AccessLog log, Clock clock) {
+    Members(JdbcClient db, Seal seal, JsonMapper json, SharedState shared, SignInGuard guard, Settings settings, AccessLog log, Plans plans, Clock clock) {
         this.db = db;
         this.seal = seal;
         this.json = json;
@@ -96,6 +97,7 @@ class Members {
         this.guard = guard;
         this.settings = settings;
         this.log = log;
+        this.plans = plans;
         this.clock = clock;
         unknownHash = guard.hash(SignInGuard.newCode(CODE));
     }
@@ -195,6 +197,7 @@ class Members {
     void save(Person editor, UUID uuid, Input input) {
         var now = clock.instant();
         check(editor, input, now);
+        var limit = plans.caregivers();
         shared.change(SHARED, previous -> {
             var old = find(uuid.toString()).orElse(null);
             if (old == null && all().size() >= MAX_MEMBERS) throw problem(HttpStatus.CONFLICT, tr("En çok {0} kişi eklenebilir", MAX_MEMBERS));
@@ -205,6 +208,7 @@ class Members {
             }
             var member = new Member(uuid.toString(), name, input.role(), input.permissions().stream().distinct().sorted().toList(), CareRules.iso(input.until().toInstant()),
                     old == null ? null : old.invitedUntil(), old == null ? null : old.joinedAt(), old == null ? null : old.withdrawnAt(), old == null ? 0 : old.epoch());
+            if (member.open(now) && (old == null || !old.open(now))) requireRoom(limit, member.id(), now);
             db.sql("INSERT INTO sealed_member (id, login, payload) VALUES (:id, :login, :payload) ON CONFLICT (id) DO UPDATE SET login = excluded.login, payload = excluded.payload")
                     .param("id", member.id()).param("login", member.withdrawnAt() == null ? login(name) : null).param("payload", close(member)).update();
             if (old == null) log.event(editor, trKey("{0} eklendi. {1}, bitiş {2}. İzinler: {3}"), summary(name, member));
@@ -217,6 +221,7 @@ class Members {
     Invite invite(Person editor, UUID id) {
         var now = clock.instant();
         var code = SignInGuard.newCode(CODE);
+        var limit = plans.caregivers();
         return shared.change(SHARED, previous -> {
             var old = require(id);
             requireEdit(editor, old);
@@ -226,6 +231,7 @@ class Members {
             if (old.withdrawnAt() != null && all().stream().anyMatch(m -> m.withdrawnAt() == null && normal(m.name()).equals(normal(old.name())))) {
                 throw problem(HttpStatus.CONFLICT, tr("Bu adda başka biri var. Önce adı değiştirin"));
             }
+            if (old.withdrawnAt() != null) requireRoom(limit, old.id(), now);
             var end = CareRules.instant(old.until());
             var member = old.invited(now.plus(INVITE).isBefore(end) ? now.plus(INVITE) : end);
             db.sql("UPDATE sealed_member SET login = :login, password_hash = NULL, invite = :invite, payload = :payload WHERE id = :id")
@@ -233,6 +239,11 @@ class Members {
             log.event(editor, trKey("{0} davet edildi"), member.name());
             return new Invite(code.replaceAll("(.{4})(?!$)", "$1-"), member.invitedUntil());
         });
+    }
+
+    /** Erişimi süren kişinin süresi uzatılırken bakılmaz: paketi küçülen günlükte kimse dışarıda kalmaz. */
+    private void requireRoom(Integer limit, String id, Instant now) {
+        if (limit != null && all().stream().filter(m -> !m.id().equals(id) && m.open(now)).count() >= limit) throw Plans.tooManyCaregivers(limit);
     }
 
     /** Kişi, geçmişte kimin ne gördüğü okunabilsin diye listede kalır. */

@@ -97,7 +97,7 @@ class HealthFile {
     record Content(String type, byte[] bytes) {}
 
     /** Belgeye dosya eklenememesinin nedeni kullanıcıya gösterilir. */
-    enum Added { DONE, NO_DOCUMENT, TOO_MANY }
+    enum Added { DONE, NO_DOCUMENT, TOO_MANY, FULL }
 
     private final JdbcClient db;
     private final Seal seal;
@@ -139,21 +139,30 @@ class HealthFile {
     }
 
     /** Aynı kimlikle yinelenen gönderim ikinci dosya oluşturmaz. Depo veritabanı dışında olabilir: içerik satırdan önce yazılır, sonra silinir. */
-    Added addFile(UUID document, UUID file, Content content) {
-        return shared.change(SHARED, previous -> addAlone(document, file, content));
+    /** limit: günlükteki bütün dosyaların toplam baytı; null ise sınır yoktur. */
+    Added addFile(UUID document, UUID file, Content content, Long limit) {
+        return shared.change(SHARED, previous -> addAlone(document, file, content, limit));
     }
 
-    private Added addAlone(UUID document, UUID file, Content content) {
+    private Added addAlone(UUID document, UUID file, Content content, Long limit) {
         if (db.sql("SELECT COUNT(*) FROM sealed_health WHERE id = :id").param("id", "document/" + document).query(Integer.class).single() == 0) return Added.NO_DOCUMENT;
         var others = db.sql("SELECT COUNT(*) FROM sealed_health_file WHERE document = :document AND id <> :id")
                 .param("document", document.toString()).param("id", file.toString()).query(Integer.class).single();
         if (others >= MAX_FILES) return Added.TOO_MANY;
         var name = fileName(document, file);
+        if (limit != null && storedExcept(name) + content.bytes().length > limit) return Added.FULL;
         store.put(name, seal.close(name, content.bytes()));
         var info = new FileInfo(file.toString(), content.type(), content.bytes().length, Instant.now().toString());
         db.sql("INSERT INTO sealed_health_file (document, id, info) VALUES (:document, :id, :info) ON CONFLICT (document, id) DO UPDATE SET info = excluded.info")
                 .param("document", document.toString()).param("id", file.toString()).param("info", seal.close(name + "/info", json.writeValueAsBytes(info))).update();
         return Added.DONE;
+    }
+
+    private long storedExcept(String name) {
+        return db.sql("SELECT document, id, info FROM sealed_health_file").query((row, n) -> {
+            var other = fileName(row.getString("document"), row.getString("id"));
+            return other.equals(name) ? 0L : json.readValue(seal.open(other + "/info", row.getBytes("info")), FileInfo.class).bytes();
+        }).list().stream().mapToLong(Number::longValue).sum();
     }
 
     Optional<Content> file(UUID document, UUID file) {
