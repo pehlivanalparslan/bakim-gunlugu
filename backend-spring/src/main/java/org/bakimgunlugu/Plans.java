@@ -130,7 +130,11 @@ class Plans {
     // Açık günlükte neye izin var
 
     void require(Feature feature) {
-        if (enabled && !here().plan().features.contains(feature)) throw needs(feature);
+        if (lacks(feature)) throw needs(feature);
+    }
+
+    boolean lacks(Feature feature) {
+        return enabled && !here().plan().features.contains(feature);
     }
 
     /** Açık günlüğe eklenebilecek kişi sayısı; sınır yoksa null. Günlüğün kaydı kilitlenmeden önce sorulmalıdır. */
