@@ -9,9 +9,10 @@ ID = "11111111-1111-1111-1111-111111111111"
 OLD = "33333333-3333-3333-3333-333333333333"
 LIVE = "44444444-4444-4444-4444-444444444444"
 FALLING = "55555555-5555-5555-5555-555555555555"
+LOW = "66666666-6666-6666-6666-666666666666"
 # Yeni ölçümü bekleyen hesaplar ve gelecek değer.
 WAITING = {LIVE: (156, "SingleUp"), FALLING: (62, "SingleDown")}
-ACCOUNTS = {"eski": OLD, "bekleyen": LIVE, "dusen": FALLING}
+ACCOUNTS = {"eski": OLD, "bekleyen": LIVE, "dusen": FALLING, "dusuk": LOW}
 PEOPLE = {ID: ("Ada", 104), "22222222-2222-2222-2222-222222222222": ("Deniz", 187)}
 
 
@@ -83,7 +84,8 @@ class Handler(BaseHTTPRequestHandler):
             for account, (value, trend) in WAITING.items():
                 if account in self.path:
                     return self.reply(self.live(now, value, trend))
-            self.reply([{"WT": f"Date({now - i * 300_000})", "Value": 123 + i % 40, "Trend": "FortyFiveUp"} for i in range(288)])
+            first, trend = (58, "FortyFiveDown") if LOW in self.path else (123, "FortyFiveUp")
+            self.reply([{"WT": f"Date({now - i * 300_000})", "Value": first + i % 40, "Trend": trend} for i in range(288)])
         elif right:
             if WAITING.keys() & {ACCOUNTS.get(body.get("accountName")), body.get("accountId")}:
                 # Uygulama her açılışta yeniden giriş yapar; bekleme o andan başlar.

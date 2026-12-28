@@ -218,10 +218,11 @@ struct Page<Hero: View, Content: View>: View {
                     .frame(maxWidth: .infinity)
                     .padding(.bottom, 24)
             }
+            // Aşağı çekince üst bölümün rengi sürer. İçerikle birlikte kayar; sabit dursaydı kaydırılan yazıların arkasında kalırdı.
+            .background(alignment: .top) { top.frame(height: 2000).offset(y: -2000).allowsHitTesting(false).accessibilityHidden(true) }
         }
         .foregroundStyle(Palette.text)
-        // Aşağı çekince üst bölümün rengi sürer.
-        .background { VStack(spacing: 0) { top; Palette.background }.ignoresSafeArea() }
+        .background(Palette.background, ignoresSafeAreaEdges: .all)
         .safeAreaInset(edge: .top, spacing: 0) {
             Color.clear.frame(height: 0).background(top, ignoresSafeAreaEdges: .top)
         }
