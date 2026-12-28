@@ -310,6 +310,7 @@ private struct ChoosePage: View {
 private struct AccountPage: View {
     let model: PeopleModel
     @Environment(\.openURL) private var openURL
+    @State private var plans = false
 
     var body: some View {
         if let login = model.day.login {
@@ -319,6 +320,10 @@ private struct AccountPage: View {
                 if let account = model.day.account, !account.diaries.isEmpty {
                     Text(tr("Günlükler")).sectionTitle()
                     DiaryList(diaries: account.diaries, opened: login.diary, open: model.open)
+                }
+                if let mine = model.day.plans.mine {
+                    LinkCard(title: tr("Paketim"), note: mine.summary) { plans = true }
+                        .sheet(isPresented: $plans) { PlanScreen(plans: model.day.plans) }
                 }
                 if model.day.account?.mayCreate == true {
                     Button(tr("Yeni günlük kur")) { Task { await model.show(.create) } }.buttonStyle(SecondaryButtonStyle())

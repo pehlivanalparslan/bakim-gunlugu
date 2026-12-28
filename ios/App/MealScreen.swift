@@ -81,7 +81,7 @@ struct MealScreen: View {
 
     @ViewBuilder
     private var chosenAndList: some View {
-        if meal.table.photo != .none { photo }
+        if meal.table.photo != .none { if model.plans.has(.photo) { photo } else { LockedFeature(feature: .photo, plans: model.plans).card() } }
         if meal.test {
             Notice {
                 VStack(alignment: .leading, spacing: 4) {
@@ -145,6 +145,7 @@ struct MealScreen: View {
         note(tr("{0} Tabağın tamamını, yanında çatal veya kaşıkla çekin.", (meal.table.photo == .test
               ? tr("Fotoğraf tanıma servisi henüz bağlı değil; fotoğrafa bakılmaz, uydurma test sonucu gelir.")
               : tr("Fotoğraf incelenmek için Anthropic'in Claude servisine gönderilir; günlükte saklanmaz."))))
+        if let quota = model.plans.here?.photos { note(photosLeft(quota)) }
         if let image = meal.photo.flatMap(UIImage.init(data:)) {
             Color.clear
                 .frame(height: 220)

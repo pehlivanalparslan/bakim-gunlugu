@@ -63,16 +63,25 @@ public final class AiModel {
         return about != state || (latest.basis != nil && latest.basis != basis)
     }
     public var answer: AiAnswer? { stale ? nil : latest }
-    public var mayAskAgain: Bool { view?.on == true && !busy && !never && (stale || answer.map { $0.written || $0.retry } == true) }
+    public var mayAskAgain: Bool { !locked && view?.on == true && !busy && !never && (stale || answer.map { $0.written || $0.retry } == true) }
+
+    public var plans: PlanModel { day.plans }
+    /// Yorum günlüğün paketinde yok.
+    public var locked: Bool { !day.plans.has(.ai) }
+    /// Aylık hak varsa ekran açılınca kendiliğinden sorulmaz; hakkı ne zaman kullanacağını kişi seçer.
+    public var quota: PlanQuota? { locked ? nil : day.plans.here?.comments }
+    public var waits: Bool { quota != nil && view?.on == true && state != nil && !asked && !busy && !never }
 
     /// Düşük şekerde açma önerisi gösterilmez.
     public func visible(quiet: Bool = false) -> Bool {
         guard let view, view.service != "none" else { return false }
+        if locked { return !quiet && (view.on || view.mayChange) }
         return view.on || (view.mayChange && !quiet)
     }
 
     /// Eski sunucuda bu adres yoktur; bölüm görünmez, ekran bugünkü gibi çalışır.
     public func load() async {
+        await day.plans.loadOnce()
         view = try? await day.request { try await $0.ai() }
         askOnce()
     }
@@ -84,7 +93,7 @@ public final class AiModel {
     }
 
     private func askOnce() {
-        if view?.on == true, state != nil, !asked { ask(again: false) }
+        if view?.on == true, state != nil, !asked, !locked, quota == nil { ask(again: false) }
     }
 
     /// `again`: aynı kayıtlar için saklanan yorum yerine yenisi istenir.
@@ -103,6 +112,7 @@ public final class AiModel {
             about = now
             latest = answer
             busy = false
+            if quota != nil { await day.plans.load() }
         }
     }
 

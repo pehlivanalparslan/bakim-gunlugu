@@ -84,6 +84,10 @@ public protocol Diary: HealthDiary, PeopleDiary {
     func tell(_ kind: AttentionKind) async throws
     /// Yalnız kendi haberini geri alır.
     func withdrawAttention() async throws
+    /// Açık günlüğün ve giren kişinin paketi; eski sunucuda yoktur.
+    func plan() async throws -> DiaryPlan
+    func accountPlan() async throws -> AccountPlan
+    func startTrial() async throws -> AccountPlan
 }
 
 public struct DiaryError: Error, Equatable {
@@ -92,10 +96,13 @@ public struct DiaryError: Error, Equatable {
     public let problem: Problem
     /// Kullanıcıya gösterilir.
     public let message: String
+    /// Paket yetmediyse işi açacak paket.
+    public let plan: String?
 
-    init(_ message: String, _ problem: Problem = .other) {
+    init(_ message: String, _ problem: Problem = .other, plan: String? = nil) {
         self.problem = problem
         self.message = message
+        self.plan = plan
     }
 }
 
@@ -143,7 +150,7 @@ public struct DiaryLogin: Codable, Equatable, Sendable {
 public final class DiaryClient: Diary {
     private struct Session: Decodable { let personal, accountExists: Bool; let signedIn: Bool?; let me: Me?; let manyDiaries: Bool?; let consent: ConsentInfo? }
     private struct Credentials: Encodable { let password: String; let name: String? }
-    private struct Problem: Decodable { let detail: String? }
+    private struct Problem: Decodable { let detail, plan: String? }
 
     private let baseURL: URL
     private let code: String?
@@ -222,6 +229,14 @@ public final class DiaryClient: Diary {
     public func giveConsent(_ version: String) async throws {
         struct Given: Encodable { let version: String; let health = true, abroad = true, entitled = true }
         _ = try await ask("PUT", ["consent"], body: JSONEncoder().encode(Given(version: version)), failed: Self.offline)
+    }
+
+    // MARK: Paket
+
+    public func plan() async throws -> DiaryPlan { try await get(["plan"]) }
+    public func accountPlan() async throws -> AccountPlan { try await get(["account", "plan"]) }
+    public func startTrial() async throws -> AccountPlan {
+        try decode(await ask("POST", ["account", "plan", "trial"], failed: tr("Denemenin başladığı doğrulanamadı. Yeniden denemeden önce paketinize bakın.")))
     }
 
     // MARK: Oturum
@@ -525,12 +540,11 @@ public final class DiaryClient: Diary {
 
     func failure(_ reply: (status: Int, body: Data), _ message: String = unexpected, detailed: (String) -> String = { "\($0)." }) -> DiaryError {
         if reply.status == 401 { return DiaryError(tr("Oturum kapandı. Yeniden giriş yapın."), .signedOut) }
-        return DiaryError(detail(reply).map(detailed) ?? message)
+        return DiaryError(detail(reply).map(detailed) ?? message, plan: reply.status == 402 ? problem(reply)?.plan : nil)
     }
 
-    private func detail(_ reply: (status: Int, body: Data)) -> String? {
-        reply.status < 500 ? (try? JSONDecoder().decode(Problem.self, from: reply.body))?.detail : nil
-    }
+    private func detail(_ reply: (status: Int, body: Data)) -> String? { reply.status < 500 ? problem(reply)?.detail : nil }
+    private func problem(_ reply: (status: Int, body: Data)) -> Problem? { try? JSONDecoder().decode(Problem.self, from: reply.body) }
 
     func decode<Value: Decodable>(_ body: Data) throws -> Value {
         do { return try JSONDecoder().decode(Value.self, from: body) } catch { throw DiaryError(Self.unexpected) }

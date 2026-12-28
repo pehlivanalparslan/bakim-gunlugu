@@ -50,6 +50,10 @@ extension Diary {
     func saveFood(id: String, _ food: OwnFood) async throws { throw unexpected }
     func deleteFood(id: String) async throws { throw unexpected }
     func readPhoto(_ jpeg: Data) async throws -> PhotoResult { throw unexpected }
+    /// Paketsiz sunucu gibi.
+    func plan() async throws -> DiaryPlan { throw unexpected }
+    func accountPlan() async throws -> AccountPlan { throw unexpected }
+    func startTrial() async throws -> AccountPlan { throw unexpected }
     func join(invite: String, password: String) async throws -> String { throw unexpected }
     /// Kısıtlama yok.
     func me() async throws -> Me? { nil }

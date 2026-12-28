@@ -60,7 +60,7 @@ struct SetupGuide: View {
         case .design:
             title(tr("Görünümü seçin"))
             Text(tr("Seçtiğiniz görünüm hemen uygulanır; Ayarlar'dan her zaman değiştirebilirsiniz.")).type(.body)
-            DesignSetting()
+            DesignSetting(plans: day.plans)
         case .sensor:
             title(tr("Sensörünüzü bağlayın"))
             Text(tr("Şeker, sensörünüzün markasına ait hesaptan okunur. Markayı seçince hangi hesabın gerektiği yazar; kullanıcı adını ve şifresini hazırlayın. Sensörün kendi uygulamasını silmeyin.")).type(.body)

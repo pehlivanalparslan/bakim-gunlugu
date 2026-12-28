@@ -93,7 +93,8 @@ struct ReportScreen: View {
                     case .sleep(let report): SleepContent(report: report, model: model) { attempt += 1 }
                     case .visit(let summary): VisitContent(summary: summary, personal: model.personal)
                     case .failed(let error):
-                        Notice { WarningText(tr("Rapor alınamadı. {0}", error)) }
+                        Notice { WarningText(model.plans.refused(error) ? error : tr("Rapor alınamadı. {0}", error)) }
+                        RefusedByPlan(message: error)
                         Button(tr("Yeniden dene")) {
                             self.loaded = nil
                             attempt += 1

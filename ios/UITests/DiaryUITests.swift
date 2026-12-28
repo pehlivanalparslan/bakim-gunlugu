@@ -45,7 +45,7 @@ final class DiaryUITests: XCTestCase {
     /// Küçük ekranda klavyenin üstündeki gönderme düğmesi alttaki öğeyi örter; öğe düğmenin üstüne kaydırılır.
     /// Kenar boşluğundan sürüklenir; yazı alanının üstünden sürüklenirse imleç kayabilir.
     private func raiseAboveSubmit(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        let submit = app.buttons.matching(NSPredicate(format: "label IN %@", ["Bağlan", "Giriş yap", "Hesap aç", "Kaydet", "Ece için kaydet", "Katıl", "Önizle", "Bildir", "Hesapla", "Ayarları kaydet", "Tahmini forma yaz", "Öğüne ekle", "Miktarı değiştir", "Etiketle karşılaştırdım, ekle"])).firstMatch
+        let submit = app.buttons.matching(NSPredicate(format: "label IN %@", ["Bağlan", "Giriş yap", "Hesap aç", "Günlüğü kur", "Kaydet", "Ece için kaydet", "Katıl", "Önizle", "Bildir", "Hesapla", "Ayarları kaydet", "Tahmini forma yaz", "Öğüne ekle", "Miktarı değiştir", "Etiketle karşılaştırdım, ekle"])).firstMatch
         func drag(from start: CGFloat, to end: CGFloat) {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: start))
                 // Sonunda durup beklenir; hızla bırakılırsa form kaymayı sürdürür ve yavaş Mac'te alan iki yöne savrulup durur.
@@ -302,23 +302,10 @@ final class DiaryUITests: XCTestCase {
         guard let first = environment["MANY_FIRST"].flatMap(URL.init(string:)), let second = environment["MANY_SECOND"].flatMap(URL.init(string:)) else {
             throw XCTSkip("Birden çok günlüklü sunucu yok")
         }
-        let password = "uydurma parola 12"
         app.open(first)
         waitFor("Ece için tutulan günlüğe")
         screenshot("davet")
-        write("teyze", in: app.textFields["Kullanıcı adı"])
-        write(password, in: app.secureTextFields["Yeni şifre (en az 12 karakter)"])
-        keepPassword()
-        app.buttons["Hesap aç"].tap()
-        waitFor("Kurtarma kodunuzu saklayın")
-        XCTAssertTrue(app.staticTexts["kurtarma-kodu"].exists)
-        // "Şifre kaydedilsin mi?" penceresi düğmeyi örtebilir; kod bir kez gösterildiği için uygulama kapatılmaz.
-        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        for source in [app, system] {
-            let later = source.buttons.matching(NSPredicate(format: "label IN %@", ["Not Now", "Şimdi Değil"])).firstMatch
-            if later.waitForExistence(timeout: 5) { later.tap() }
-        }
-        app.buttons["Kaydettim, devam et"].tap()
+        openAccount("teyze")
         waitFor("Günlük: Ece")
 
         app.open(second)
@@ -354,6 +341,70 @@ final class DiaryUITests: XCTestCase {
         XCTAssertFalse(element(containing: "2,5 ünite").exists, "Ece'nin dozu Can'ın günlüğünde")
 
         app.buttons["Günlük değiştir"].tap()
+        tap(app.buttons["Bağlantıyı kaldır"])
+        XCTAssertTrue(app.buttons["Kaldır"].firstMatch.waitForExistence(timeout: 30))
+        app.buttons["Kaldır"].firstMatch.tap()
+        waitFor("Örnek veri")
+    }
+
+    /// Davet sayfasında hesap açar ve kurtarma kodunu geçer.
+    private func openAccount(_ login: String) {
+        write(login, in: app.textFields["Kullanıcı adı"])
+        write("uydurma parola 12", in: app.secureTextFields["Yeni şifre (en az 12 karakter)"])
+        keepPassword()
+        app.buttons["Hesap aç"].tap()
+        waitFor("Kurtarma kodunuzu saklayın")
+        XCTAssertTrue(app.staticTexts["kurtarma-kodu"].exists)
+        // "Şifre kaydedilsin mi?" penceresi düğmeyi örtebilir; kod bir kez gösterildiği için uygulama kapatılmaz.
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for source in [app, system] {
+            let later = source.buttons.matching(NSPredicate(format: "label IN %@", ["Not Now", "Şimdi Değil"])).firstMatch
+            if later.waitForExistence(timeout: 5) { later.tap() }
+        }
+        app.buttons["Kaydettim, devam et"].tap()
+    }
+
+    /// Paketleri açık sunucuda yeni bir aile: ücretsizde kilitli olanlar paketi yazar, deneme başlayınca açılır.
+    func testPaketler() throws {
+        guard let invite = ProcessInfo.processInfo.environment["PLANS"].flatMap(URL.init(string:)) else { throw XCTSkip("Paketleri açık sunucu yok") }
+        app.open(invite)
+        waitFor("Kendi hesabınızı açıp")
+        write("Baba", in: app.textFields["Adınız"])
+        openAccount("baba")
+        tap(app.buttons["Yeni günlük kur"])
+        write("Ece", in: app.textFields["Günlük kimin için?"])
+        app.buttons["Günlüğü kur"].tap()
+        waitFor("Günlük: Ece")
+
+        app.buttons["Rapor"].tap()
+        waitFor("14 gün")
+        XCTAssertFalse(app.buttons["Paketleri gör"].waitForExistence(timeout: 5), "14 günlük rapor ücretsizdir")
+        app.buttons["30 gün"].tap()
+        waitFor("30 ve 90 günlük raporlar Bireysel paketindedir")
+        screenshot("paket-rapor")
+
+        app.buttons["Ayarlar"].tap()
+        let design = ProcessInfo.processInfo.environment["DESIGN"] == "damla" ? "Kadran. " : "Damla. "
+        tap(row(containing: design))
+        waitFor("Bütün tasarımlar Bireysel paketindedir")
+        screenshot("paket-tasarim")
+        app.buttons["Kapat"].firstMatch.tap()
+
+        app.buttons["Hesabım"].tap()
+        tap(row(containing: "Paketim"))
+        waitFor("Hesabınızın paketi")
+        screenshot("paketler")
+        tap(app.buttons["Ücretsiz denemeyi başlat"])
+        waitFor("Aile, deneme, ")
+        screenshot("paket-deneme")
+        app.buttons["Kapat"].firstMatch.tap()
+        app.buttons["Vazgeç"].firstMatch.tap()
+        app.buttons["14 gün"].tap()
+        app.buttons["30 gün"].tap()
+        XCTAssertFalse(app.buttons["Paketleri gör"].waitForExistence(timeout: 10), "Denemede 30 günlük rapor açıktır")
+        screenshot("paket-rapor-acik")
+
+        app.buttons["Hesabım"].tap()
         tap(app.buttons["Bağlantıyı kaldır"])
         XCTAssertTrue(app.buttons["Kaldır"].firstMatch.waitForExistence(timeout: 30))
         app.buttons["Kaldır"].firstMatch.tap()

@@ -11,10 +11,15 @@ struct AiPanel: View {
         if model.visible(quiet: quiet), let view = model.view {
             VStack(alignment: .leading, spacing: 10) {
                 Text(tr("Yapay zeka yorumu")).sectionTitle()
-                if view.on { comment }
+                if model.locked { LockedFeature(feature: .ai, plans: model.plans) } else if view.on { comment }
                 if let error = model.error { Notice { WarningText(error) } }
+                if model.waits { Button(tr("Yorum iste")) { model.ask(again: false) }.buttonStyle(SecondaryButtonStyle()) }
                 if model.mayAskAgain { Button(tr("Yeniden yorumla")) { model.ask(again: true) }.buttonStyle(SecondaryButtonStyle()) }
-                if view.mayChange {
+                if view.on, let quota = model.quota {
+                    muted(commentsLeft(quota))
+                    if quota.left == 0, model.plans.here?.plan != "family" { PlansButton(plans: model.plans) }
+                }
+                if view.mayChange, !model.locked || view.on {
                     DisclosureGroup(view.on ? tr("Ne gönderiliyor, nasıl kapatılır?") : tr("Yapay zeka yorumu ekle (isteğe bağlı)"), isExpanded: $open) {
                         VStack(alignment: .leading, spacing: 10) {
                             ForEach(view.consent, id: \.self) { Text("• \($0)").type(.body) }

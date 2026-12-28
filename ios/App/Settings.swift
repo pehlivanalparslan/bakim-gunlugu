@@ -19,7 +19,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 16) {
                     LinkCard(title: tr("Cihazlarım"), note: tr("Sensör, pompa ve günlük: durumu ve bağlantısı")) { devices = true }
                     LinkCard(title: tr("Kurulum rehberi"), note: tr("İlk açılıştaki adımları yeniden gösterir")) { guide = true }
-                    DesignSetting()
+                    DesignSetting(plans: day.plans)
                     LanguageSetting()
                     VStack(alignment: .leading, spacing: 16) {
                         Text(tr("Erişilebilirlik")).sectionTitle()

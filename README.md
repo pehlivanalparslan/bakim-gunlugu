@@ -303,7 +303,9 @@ Yalnız birden çok günlüklü sunucuda açılır; bulutta `PLANS_ENABLED=true`
 - Alınamayan sonuç haktan düşmez. Yorum hakkı bitince "Şimdi ne yapmalı?" ekranı uygulamanın kendi önerisiyle sürer.
 - Sınırlar `plans.monthly-photos`, `plans.monthly-comments` ve `plans.document-mb` ile değişir. Haklar tahmini servis ücretine göre seçildi, ölçülmedi.
 - **Ödeme bağlı değildir ve fiyat yazılmaz.** Paketi sunucuyu yöneten kişi verir (`PUT /api/v1/account/plans`). Apple ve Google ödemesi bağlanınca
-  sunucunun doğruladığı satın alma `Plans.grant` ile yazılacaktır. Telefon ve web ekranları henüz yoktur.
+  sunucunun doğruladığı satın alma `Plans.grant` ile yazılacaktır. iPhone'da "Hesabım" altındaki "Paketim" paketleri,
+  kalan hakları ve denemeyi gösterir; paketler açıkken yapay zeka yorumu ekran açılınca değil "Yorum iste" düğmesiyle istenir, seçili tasarım paket bitince değişmez.
+  Android ve web ekranları henüz yoktur.
 
 ### Karbonhidrat tahmini
 

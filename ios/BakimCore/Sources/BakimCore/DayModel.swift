@@ -59,6 +59,7 @@ public final class DayModel {
     public var advising = false
     /// Açık formun hatası.
     public private(set) var message: String?
+    public let plans = PlanModel()
 
     private var savedId: String?
     private var deleted = false
@@ -85,6 +86,7 @@ public final class DayModel {
         login = saved
         diary = saved.map(makeDiary) ?? sample
         if diary == nil { state = .notConnected }
+        plans.day = self
     }
 
     public var personal: Bool { login != nil }
@@ -279,7 +281,10 @@ public final class DayModel {
     /// Oturum kapandıysa ve şifre saklıysa bir kez yeniden giriş yapıp isteği yineler.
     func ask<Value: Sendable>(_ action: @Sendable (any Diary) async throws -> Value) async throws -> Value {
         guard let diary else { throw DiaryError(tr("Önce kişisel günlüğe bağlanın.")) }
-        return try await entrance.ask(diary, name: login?.name, password: login?.password, action)
+        do { return try await entrance.ask(diary, name: login?.name, password: login?.password, action) } catch let error as DiaryError {
+            plans.note(error)
+            throw error
+        }
     }
 
     /// Kayıt aktarma gibi günlük ekranı dışındaki istekler. Oturum kapandıysa giriş istenir ve hata yine fırlatılır.
@@ -603,6 +608,8 @@ public final class DayModel {
             meal?.photo = jpeg
             meal?.picks.removeAll(where: \.seen)
             let result = try await ask { try await $0.readPhoto(jpeg) }
+            // Kalan hak değişti.
+            if plans.here != nil { Task { await plans.load() } }
             guard let table = meal?.table else { return }
             meal?.picks += result.items.map { FoodPick($0, table, test: result.test) }
             if result.items.isEmpty { message = tr("Fotoğrafta yiyecek bulunamadı. Listeden seçebilirsiniz.") }

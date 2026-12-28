@@ -122,7 +122,8 @@ struct TaskSheet: View {
     @ViewBuilder
     private func tasks(_ view: TasksView) -> some View {
         let open = view.tasks.filter { !$0.isClosed }, closed = view.tasks.filter(\.isClosed)
-        Button(tr("Görev ekle")) { model.add() }.buttonStyle(PrimaryButtonStyle())
+        if model.day.plans.has(.tasks) { Button(tr("Görev ekle")) { model.add() }.buttonStyle(PrimaryButtonStyle()) }
+        else { LockedFeature(feature: .tasks, plans: model.day.plans).card() }
         if open.isEmpty { hint(tr("Açık görev yok.")) }
         ForEach(open) { TaskCard(model: model, task: $0) }
         if !closed.isEmpty {

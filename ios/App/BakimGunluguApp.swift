@@ -82,6 +82,7 @@ private struct RootView: View {
 
     private struct Said { let command: VoiceCommand; let text: String }
     private struct CareKey: Equatable { let who: String?; let me: Me?; let active: Bool; let language: String }
+    private struct PlanKey: Equatable { let who: String?; let active: Bool; let language: String }
     private struct RemoteKey: Equatable { let source: Int; let who: String?; let person: String?; let token: String?; let active: Bool; let language: String }
 
     init() {
@@ -126,6 +127,11 @@ private struct RootView: View {
         .environment(\.locale, Language.locale)
         // Pencereler de alır: her form kimin günlüğüne yazdığını gösterir.
         .environment(\.whose, day.person)
+        .environment(\.plans, day.plans)
+        // Paket başka cihazda değişmiş veya bitmiş olabilir.
+        .task(id: PlanKey(who: day.signedOut ? nil : day.who, active: scenePhase == .active, language: Language.code)) {
+            if scenePhase == .active { await day.plans.load() }
+        }
         .onChange(of: day.account) {
             guard let login = day.login, let ids = day.account?.diaries.map(\.id) else { return }
             Reminders.shared.keepOnly(ids)
