@@ -178,7 +178,7 @@ struct NewsSheet: View {
                         .fixedSize()
                         .padding(.horizontal, 14)
                         .frame(minHeight: 44)
-                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Palette.line))
+                        .overlay(RoundedRectangle(cornerRadius: Corner.control, style: .continuous).stroke(Palette.line))
                         .contentShape(Rectangle())
                 }
                 .accessibilityLabel("\(creator.name), \(link.label)")

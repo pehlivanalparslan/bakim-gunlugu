@@ -30,12 +30,14 @@ public class DayController {
     private final Glucose glucose;
     private final Clock clock;
     private final Mode mode;
+    private final Settings settings;
 
-    DayController(Diary diary, Glucose glucose, Clock clock, Mode mode) {
+    DayController(Diary diary, Glucose glucose, Clock clock, Mode mode, Settings settings) {
         this.diary = diary;
         this.glucose = glucose;
         this.clock = clock;
         this.mode = mode;
+        this.settings = settings;
     }
 
     @GetMapping("/api/v1/days/{day}")
@@ -59,7 +61,7 @@ public class DayController {
                 .sorted(comparing((Event e) -> CareRules.instant(e.effectiveAt())).thenComparing(Event::id)).toList();
         var hidden = Stream.of(Permission.GLUCOSE, Permission.INSULIN, Permission.MEALS).filter(p -> !person.may(p)).map(Permission::code).toList();
         return new DayView(date.toString(), today.toString(), CareRules.iso(now), summary, events, hidden.isEmpty() ? null : hidden,
-                DayOverview.of(events, person, now));
+                DayOverview.of(events, person, now), person.may(Permission.GLUCOSE) ? settings.ownTarget().orElse(null) : null);
     }
 
     @GetMapping("/api/v1/frequent-meals")

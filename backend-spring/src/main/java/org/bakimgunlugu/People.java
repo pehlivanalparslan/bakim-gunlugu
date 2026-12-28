@@ -88,7 +88,7 @@ class People {
         var login = checkedLogin(input.login());
         SignInGuard.checkNew(input.password());
         if (!consent.isCurrentNotice(input.notice())) throw problem(HttpStatus.CONFLICT, tr("Aydınlatma metni değişti; sayfayı yenileyip yeniden okuyun"));
-        var first = db.sql("SELECT COUNT(*) FROM server_person").query(Integer.class).single() == 0 && setup.isSetupCode(input.code());
+        var first = !anyone() && setup.isSetupCode(input.code());
         var invite = first ? null : invite(input.code()).orElseThrow(People::wrongCode);
         var family = first || invite.diary() == null;
         // Taşınan günlüğün sahibi, davetle katılanlardan farklı olarak başka günlük de kurabilir.
@@ -170,6 +170,10 @@ class People {
 
     void leave(Account person, String diary) {
         db.sql("DELETE FROM server_membership WHERE person = :person AND diary = :diary").param("person", person.id()).param("diary", diary).update();
+    }
+
+    boolean anyone() {
+        return db.sql("SELECT COUNT(*) FROM server_person").query(Integer.class).single() > 0;
     }
 
     private Created renew(Row row, String password) {

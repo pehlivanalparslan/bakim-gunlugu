@@ -10,7 +10,7 @@ targets:
     type: application
     platform: iOS
     # Çeviriler dört parçada ortaktır (contract/i18n).
-    sources: [App, Shared, { path: ../contract/i18n, buildPhase: resources }, { path: ../contract/voice-en.json, buildPhase: resources }]
+    sources: [App, Shared, { path: ../contract/i18n, buildPhase: resources }, { path: ../contract/voice-en.json, buildPhase: resources }, { path: ../design/fonts, buildPhase: resources }]
     dependencies: [{ package: BakimCore }, { target: BakimGunluguWidget }]
     entitlements:
       path: App/App.entitlements
@@ -32,6 +32,12 @@ targets:
         CFBundleDevelopmentRegion: tr
         CFBundleLocalizations: [tr, en]
         UILaunchScreen: {}
+        # Üç görünümün yazı tipleri (design/fonts, SIL Open Font License).
+        UIAppFonts: [BricolageGrotesque-Regular.ttf, BricolageGrotesque-SemiBold.ttf, BricolageGrotesque-Bold.ttf, SofiaSans-Regular.ttf, SofiaSans-SemiBold.ttf, SofiaSans-Bold.ttf, SofiaSansExtraCondensed-Bold.ttf, Baloo2-Regular.ttf, Baloo2-SemiBold.ttf, Baloo2-Bold.ttf]
+        # Davet sayfasındaki "Uygulamada aç" düğmesi (bakimgunlugu://davet?…); kişi onaylamadan katılınmaz.
+        CFBundleURLTypes:
+          - CFBundleURLName: org.bakimgunlugu.davet
+            CFBundleURLSchemes: [bakimgunlugu]
         # Uygulama simgesine basılı tutunca kart iki dokunuşta açılır.
         UIApplicationShortcutItems:
           - UIApplicationShortcutItemType: kart
@@ -71,7 +77,7 @@ targets:
   BakimGunluguWidget:
     type: app-extension
     platform: iOS
-    sources: [Widget, Shared, App/Theme.swift, { path: ../contract/i18n, buildPhase: resources }]
+    sources: [Widget, Shared, App/Theme.swift, App/DesignShapes.swift, { path: ../contract/i18n, buildPhase: resources }, { path: ../design/fonts, buildPhase: resources }]
     dependencies: [{ package: BakimCore }]
     entitlements:
       path: Widget/Widget.entitlements
@@ -82,6 +88,7 @@ targets:
       path: Widget/Info.plist
       properties:
         CFBundleDisplayName: Canlı şeker
+        UIAppFonts: [BricolageGrotesque-Regular.ttf, BricolageGrotesque-SemiBold.ttf, BricolageGrotesque-Bold.ttf, SofiaSans-Regular.ttf, SofiaSans-SemiBold.ttf, SofiaSans-Bold.ttf, SofiaSansExtraCondensed-Bold.ttf, Baloo2-Regular.ttf, Baloo2-SemiBold.ttf, Baloo2-Bold.ttf]
         CFBundleDevelopmentRegion: tr
         CFBundleLocalizations: [tr, en]
         NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
@@ -92,7 +99,7 @@ targets:
   BakimGunluguGlanceTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [GlanceTests, Widget/GlanceViews.swift, Widget/LiveViews.swift, App/Theme.swift]
+    sources: [GlanceTests, Widget/GlanceViews.swift, Widget/LiveViews.swift, App/Theme.swift, App/DesignShapes.swift, App/DesignPreview.swift, App/LiveHero.swift, App/DiaryHero.swift, App/ReportHero.swift, { path: ../contract/expected/day-2026-12-22.json, buildPhase: resources }, { path: ../contract/expected/day-2026-12-23.json, buildPhase: resources }, { path: ../contract/expected/report-14.json, buildPhase: resources }, { path: ../design/fonts, buildPhase: resources }]
     dependencies: [{ package: BakimCore }]
     settings:
       base:

@@ -190,9 +190,10 @@ class HealthViewModel(val day: DayViewModel, private val io: CoroutineDispatcher
     fun importFrom(source: String, read: suspend () -> List<DailyValue>) = submit {
         notice = null
         val view = view ?: return@submit
+        val whom = address
         val found = importable(withContext(io) { read() }, view)
         if (found.isEmpty()) throw InvalidEntry(tr("Son 30 günde aktarılacak veri bulunamadı."))
-        day.request { it.importHealth(HealthImport(source, found)) }
+        day.requestFor(whom) { it.importHealth(HealthImport(source, found)) }
         done(tr("{0}: {1} günlük değer aktarıldı.", source, found.size))
     }
 

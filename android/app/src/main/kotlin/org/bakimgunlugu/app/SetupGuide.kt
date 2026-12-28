@@ -24,8 +24,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 import java.time.Instant
 import org.bakimgunlugu.core.GuideStep
+import org.bakimgunlugu.core.alertLine
 import org.bakimgunlugu.core.tr
 
 /**
@@ -78,6 +80,7 @@ internal fun SetupGuide(live: LiveViewModel, pump: PumpViewModel, diary: DayView
 
 @Composable
 private fun Step(step: GuideStep, live: LiveViewModel, pump: PumpViewModel, diary: DayViewModel, now: Instant) {
+    val context = LocalContext.current
     val sensor = live.login?.let { "${tr("Sensör")}: ${it.vendor.title}" } ?: tr("Sensör")
     when (step) {
         GuideStep.WELCOME -> {
@@ -102,8 +105,10 @@ private fun Step(step: GuideStep, live: LiveViewModel, pump: PumpViewModel, diar
         GuideStep.PUMP -> {
             Heading(pumpTitle)
             Text(tr("Dozlarınızın kayda nasıl geçeceğini seçin."))
-            if (doses(live, pump) != null) Panel { SetupState(pumpTitle, pumpState(live, pump, now)) }
-            Panel { PumpHelp(live, pump) }
+            Small(tr("Emin değilseniz bu adımı geçin; dozları elle de yazabilirsiniz."))
+            val device = rememberPumpDevice()
+            if (doses(live, pump) != null || usesPen(device.value)) Panel { SetupState(pumpTitle, pumpState(live, pump, device.value, now)) }
+            Panel { PumpHelp(live, pump, device) }
         }
         GuideStep.PHONE -> {
             Heading(tr("Kilit ekranı ve bildirimler"))
@@ -112,7 +117,7 @@ private fun Step(step: GuideStep, live: LiveViewModel, pump: PumpViewModel, diar
         }
         GuideStep.DIARY -> {
             Heading(tr("Günlüğünüzü bağlayın"))
-            Text(tr("Öğün, insülin ve ölçüm kayıtları, raporlar ve bakım hatırlatmaları günlükte durur. Günlük bu telefonda değil, sizin veya yakınınızın kurduğu bir sunucudadır; bağlanmak için adresi ve şifresi gerekir."))
+            Text(tr("Öğün, insülin ve ölçüm kayıtları, raporlar ve bakım hatırlatmaları günlükte durur. Günlük bu telefonda değil, bir sunucudadır. Bağlanmak için davet bağlantısı veya sunucunun adresi gerekir; ikisi de yoksa sonraki ekran kimden isteyeceğinizi yazar."))
             Panel { SetupState(tr("Günlük"), diary.line) }
             Small(tr("Canlı şeker, kilit ekranı ve şeker uyarısı günlük olmadan da çalışır."))
         }
@@ -121,7 +126,8 @@ private fun Step(step: GuideStep, live: LiveViewModel, pump: PumpViewModel, diar
             Panel {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     SetupState(sensor, live.sensorState(now))
-                    SetupState(pumpTitle, pumpState(live, pump, now))
+                    SetupState(pumpTitle, pumpState(live, pump, rememberPumpDevice().value, now))
+                    SetupState(tr("Şeker uyarısı"), alertLine(Alerts.isOn(context), NotificationManagerCompat.from(context).areNotificationsEnabled(), live.login != null))
                     SetupState(tr("Günlük"), diary.line)
                 }
             }

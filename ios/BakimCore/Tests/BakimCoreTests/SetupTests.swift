@@ -12,9 +12,9 @@ private struct Empty: DiaryStore {
 }
 
 @Test func rehberAdimlariSirayla() {
-    #expect(GuideStep.count == 4)
-    #expect(GuideStep.allCases.map(\.number) == [nil, 1, 2, 3, 4, nil])
-    #expect(GuideStep.welcome.next == .sensor && GuideStep.diary.next == .done && GuideStep.done.next == .done)
+    #expect(GuideStep.count == 5)
+    #expect(GuideStep.allCases.map(\.number) == [nil, 1, 2, 3, 4, 5, nil])
+    #expect(GuideStep.welcome.next == .design && GuideStep.design.next == .sensor && GuideStep.diary.next == .done && GuideStep.done.next == .done)
     #expect(GuideStep.welcome.previous == nil && GuideStep.pump.previous == .sensor)
 }
 
@@ -42,6 +42,19 @@ private struct Empty: DiaryStore {
     #expect(pumpLine(nil, log: nil, readAt: nil, error: nil, now: now).state == .missing)
     #expect(pumpLine(.nightscout, log: log(2), readAt: now.addingTimeInterval(-120), error: nil, now: now) == SetupLine(.working, "Dozlar Nightscout üzerinden geliyor. Son okuma 2 dakika önce."))
     #expect(pumpLine(.nightscout, log: log(0), readAt: now, error: .offline, now: now).state == .problem)
+}
+
+@Test func kalemEksikGorunmezBagliPompaKendiDurumunuGosterir() {
+    #expect(pumpLine(nil, log: nil, readAt: nil, error: nil, pen: true, now: now) == SetupLine(.working, "Elle giriş. Dozlarınızı günlükte \"+\" düğmesiyle yazın."))
+    #expect(pumpLine(.glooko, log: nil, readAt: nil, error: .offline, pen: true, now: now).state == .problem)
+    #expect(pumpLine(.nightscout, log: nil, readAt: nil, error: nil, pen: true, now: now) == pumpLine(.nightscout, log: nil, readAt: nil, error: nil, now: now))
+}
+
+@Test func ozetUyarininKapaliOldugunuYazar() {
+    #expect(alertLine(on: false, allowed: true, sensor: true) == SetupLine(.missing, "Kapalı. Şeker düşünce bildirim gelmez."))
+    #expect(alertLine(on: true, allowed: false, sensor: true).state == .problem)
+    #expect(alertLine(on: true, allowed: true, sensor: true) == SetupLine(.working, "Açık. Şeker düşünce bildirim gelir."))
+    #expect(alertLine(on: true, allowed: true, sensor: false).text == "Açık. Sensörü bağlayınca çalışır.")
 }
 
 @Test func eksiklerBilerekGecileniSaymaz() {

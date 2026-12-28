@@ -124,6 +124,25 @@ class RemindersTest {
         }
     }
 
+    @Test fun `iki çocuğun hatırlatması birlikte durur, erişimi biteninki silinir`() {
+        Reminders.setOn(app, true)
+        val (ece, can) = listOf("a", "b").map { DiaryLogin(HOME, "", name = "teyze", many = true, diary = it).who }
+        Reminders.update(app, ece, view(set), now, "Ece")
+        Reminders.update(app, can, view(set.copy(at = "2026-12-23T15:10:00+03:00"), eye), now, "Can")
+        assertEquals(listOf(Instant.parse("2026-12-23T12:00:00Z")), alarms)
+        Reminders.show(app, now.plusSeconds(7200))
+        val titles = app.getSystemService(NotificationManager::class.java).activeNotifications.map { it.notification.extras.getString("android.title") }
+        assertEquals(setOf("Ece: ${set.title}", "Can: ${set.title}"), titles.toSet())
+        // Birinin işi yapılınca ötekinin bildirimi durur.
+        Reminders.update(app, ece, view(set.copy(at = "2026-12-26T15:00:00+03:00")), now.plusSeconds(7300), "Ece")
+        assertEquals(listOf("b device-set"), shown)
+        Reminders.keepOnly(app, setOf(ece), now.plusSeconds(7400))
+        assertTrue(shown.isEmpty())
+        assertEquals(listOf(Instant.parse("2026-12-26T12:00:00Z")), alarms)
+        Reminders.update(app, "baska:443 teyze\na", null, now, "Ece")
+        assertNull(reminders.load())
+    }
+
     @Test fun `telefon açılınca yeniden kurulur`() {
         Reminders.setOn(app, true)
         val later = Instant.now().plusSeconds(86_400)

@@ -44,6 +44,18 @@ Hesap kişinindir, günlüğün değil. Kendiliğinden hesap açılamaz; her hes
 Paket (`Plans`) hesabındır ve `server_plan` tablosundadır; günlükte sahibinin paketi geçer. Aylık haklar `server_usage` tablosunda sahibine yazılır,
 böylece sınır bütün kopyalarda ortaktır. Paket sorgusu başka bir bağlantı kullanır; günlüğün kaydı kilitlenmeden önce yapılır, yoksa küçük havuzda istekler birbirini bekler.
 
+## Uygulamalar
+
+Web, iPhone ve Android: açık günlüğün adı her ekranda ve formda, ayrıca doz kaydetme düğmesinde yazar ("Ece için kaydet"). Form açıkken günlük değiştirilemez.
+
+- **Davet bağlantısı:** `https://ADRES/#davet=KOD`; uygulama için `bakimgunlugu://davet?sunucu=ADRES&davet=KOD`. Evdeki sunucuda sertifikanın güvenlik kodu da
+  eklenir (`kod=`). Telefonun kamerası web bağlantısını açar, sayfadaki "Uygulamada aç" düğmesi uygulamaya geçer. Doğrudan uygulamayı açan `https` bağlantısı iPhone'da ücretli
+  Apple üyeliği ister; bu yol ücretsizdir. Katılmadan önce kişi ekranda onaylar.
+- **Sensör:** ölçümler yalnız kişinin seçtiği tek günlüğe ve o günlük açıkken yazılır. Tek günlüğü olan sahipte kendiliğinden bağlanır.
+- **Hatırlatmalar** bütün günlüklerden gelir ve kimin olduğunu yazar. İnternetsiz acil durum kartı telefonda tek günlük için durur.
+- **Yalnız web'de:** ilk hesap, şifre değiştirme ve kurtarma, onayı geri alma, kayıtları indirme, silme, günlükten ayrılma, yeni aile davet etme.
+- **Sınır:** evdeki sunucuda web'den alınan bağlantıda güvenlik kodu yazmaz; telefon uygulamasından alınanda yazar.
+
 ## Yedek, taşıma ve silme
 
 - `kopyala` birden çok günlüklü sunucuda bütün günlükleri birlikte kopyalar ve geri koyar. Hedef boş olmalıdır.

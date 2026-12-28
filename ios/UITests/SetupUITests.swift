@@ -8,6 +8,8 @@ final class SetupUITests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         app = .turkish().guideSeen(false)
+        // Önceki testlerin seçimleri sonucu değiştirmesin.
+        app.launchArguments += ["-doz-cihazi", "", "-low-alerts", "NO"]
         app.launchEnvironment["NO_SAMPLE"] = "1"
         app.launchEnvironment["DEXCOM_URL"] = "http://localhost:8090"
         app.launch()
@@ -42,7 +44,10 @@ final class SetupUITests: XCTestCase {
         waitFor("Bakım Günlüğü'ne hoş geldiniz")
         screenshot("rehber-1-karsilama")
         tap("Kuruluma başla")
-        waitFor("Adım 1 / 4")
+        waitFor("Adım 1 / 5")
+        screenshot("rehber-2-tasarim")
+        tap("Devam")
+        waitFor("Adım 2 / 5")
         screenshot("rehber-2-sensor")
         tap("Bu adımı geç")
         waitFor("Dozlarınızın kayda nasıl geçeceğini seçin")
@@ -54,8 +59,13 @@ final class SetupUITests: XCTestCase {
         tap("Glooko ile bağlan")
         XCTAssertTrue(app.textFields["Glooko e-postası"].waitForExistence(timeout: 15), "Pompa formu açılmadı")
         tap("Vazgeç")
+        // Kalem seçimi adım değişince kaybolmaz ve eksik görünmez.
+        tap("Cihaz")
+        tap("İnsülin kalemi")
+        waitFor("Elle giriş. Dozlarınızı günlükte")
+        screenshot("rehber-3-kalem")
         tap("Geri")
-        waitFor("Adım 1 / 4")
+        waitFor("Adım 2 / 5")
         tap("Bu adımı geç")
         tap("Devam")
         waitFor("Kilit ekranı ve bildirimler")
@@ -65,6 +75,10 @@ final class SetupUITests: XCTestCase {
         screenshot("rehber-5-gunluk")
         // Form rehberin üstünde açılır ve kapanınca rehbere dönülür.
         tap("Kişisel günlüğe bağlan")
+        XCTAssertTrue(app.textFields["Davet bağlantısı"].waitForExistence(timeout: 15), "Bağlanma ekranı açılmadı")
+        waitFor("yeni aile daveti isteyin")
+        screenshot("gunluk-elinizde-ne-var")
+        tap("Adresi kendim yazacağım")
         XCTAssertTrue(app.textFields["Adres"].waitForExistence(timeout: 15), "Bağlanma formu açılmadı")
         app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Adresi ve kodu nereden bulurum?")).firstMatch.tap()
         waitFor("adresi ve güvenlik kodunu ekrana yazar")
@@ -72,6 +86,8 @@ final class SetupUITests: XCTestCase {
         tap("Vazgeç")
         tap("Günlüksüz devam et")
         waitFor("Şimdilik bu kadar")
+        XCTAssertTrue(element(containing: "Elle giriş. Dozlarınızı günlükte").exists, "Kalem seçimi özette yok")
+        XCTAssertTrue(element(containing: "Kapalı. Şeker düşünce bildirim gelmez.").exists, "Özet uyarının kapalı olduğunu yazmıyor")
         screenshot("rehber-6-ozet")
         tap("Uygulamayı aç")
 
@@ -97,12 +113,13 @@ final class SetupUITests: XCTestCase {
         tap("Nasıl bağlanır?")
         waitFor("Uygulama pompaya komut göndermez")
         tap("Kişisel günlüğe bağlan")
-        XCTAssertTrue(app.textFields["Adres"].waitForExistence(timeout: 15), "Cihazlarım'dan bağlanma formu açılmadı")
+        XCTAssertTrue(app.textFields["Davet bağlantısı"].waitForExistence(timeout: 15), "Cihazlarım'dan bağlanma formu açılmadı")
     }
 
     /// Sensör rehberin içinden bağlanır; canlı değer hemen görünür ve günlüğün eksik olduğu yazar.
     func testRehberdenSensorBaglanir() {
         tap("Kuruluma başla")
+        tap("Devam")
         tap("Sensörü bağla")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Dexcom")).firstMatch.tap()
         let user = app.textFields["E-posta veya kullanıcı adı"]

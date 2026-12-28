@@ -15,7 +15,7 @@ final class LiveScreenUITests: XCTestCase {
         app.launch()
         // Önceki test yarıda kaldıysa bağlantısı kalmıştır; onun hatası bu testi de düşürmesin.
         app.buttons["Canlı"].tap()
-        if !app.buttons["Kaynak seç"].waitForExistence(timeout: 15) { disconnect() }
+        if !app.buttons["Sensörü bağla"].waitForExistence(timeout: 15) { disconnect() }
     }
 
     private func element(containing text: String) -> XCUIElement {
@@ -25,8 +25,8 @@ final class LiveScreenUITests: XCTestCase {
     /// Satır yüklenip görünene kadar yavaşça kaydırır. Bulunamazsa ekranı hataya yazar.
     @discardableResult
     private func reveal(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
-        for _ in 0..<10 {
-            if element.waitForExistence(timeout: 3) && element.isHittable { return element }
+        for _ in 0..<16 {
+            if element.waitForExistence(timeout: 3) && element.isHittable && !underTabs(element) { return element }
             app.swipeUp(velocity: .slow)
         }
         screenshot("bulunamadi")
@@ -34,6 +34,12 @@ final class LiveScreenUITests: XCTestCase {
         let screen = app.debugDescription.replacingOccurrences(of: "\n", with: " | ")
         XCTFail("Öğe bulunamadı. Ekran: \(screen)", file: file, line: line)
         return element
+    }
+
+    /// Üst kenarı sekme çubuğunun üstünden görünen öğe de "dokunulabilir" sayılır, ama dokunuş sekmeye gider.
+    private func underTabs(_ element: XCUIElement) -> Bool {
+        let tab = app.buttons["Canlı"].firstMatch
+        return tab.exists && tab.isHittable && element.frame.midY > tab.frame.minY - 12
     }
 
     private func screenshot(_ name: String) {
@@ -49,7 +55,7 @@ final class LiveScreenUITests: XCTestCase {
             screenshot("gorunmedi")
             XCTFail("Görünmedi: \(element)", file: file, line: line)
         }
-        for _ in 0..<10 where !element.isHittable || underSubmit(element) {
+        for _ in 0..<16 where !element.isHittable || underSubmit(element) {
             if submit.exists {
                 // Klavye açıkken ekranın ortası gönderme düğmesidir; formun kenar boşluğundan sürüklenir.
                 app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.42))
@@ -99,7 +105,7 @@ final class LiveScreenUITests: XCTestCase {
 
     /// Önce kaynak seçilir, sonra o kaynağın giriş alanları açılır.
     private func openForm(_ vendor: String) {
-        tap(app.buttons["Kaynak seç"])
+        tap(app.buttons["Sensörü bağla"])
         tap(button(containing: vendor))
         XCTAssertTrue(app.buttons["Bağlan"].waitForExistence(timeout: 15))
     }
@@ -111,7 +117,7 @@ final class LiveScreenUITests: XCTestCase {
         app.swipeUp()
         tap(app.buttons["Bağlantıyı kes"])
         app.buttons["Kes ve girişi sil"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Kaynak seç"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Sensörü bağla"].waitForExistence(timeout: 15))
     }
 
     /// Dil uygulama açıkken değişir ve bir sonraki açılışta korunur. Sonunda Türkçeye dönülür ki öteki testler etkilenmesin.
@@ -319,7 +325,7 @@ final class LiveScreenUITests: XCTestCase {
         app.terminate()
         app.launch()
         app.buttons["Canlı"].tap()
-        XCTAssertTrue(app.buttons["Kaynak seç"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Sensörü bağla"].waitForExistence(timeout: 15))
     }
 
     /// Uygulama arka planda okumayı sürdürür; kilit ekranındaki değer, uygulama açılmadan değişmeli.
@@ -460,6 +466,26 @@ final class LiveScreenUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    /// Üst bölüm düşük şekerde koyu kırmızıdır; kaydırınca altındaki yazılar onun üstünde kalmamalı.
+    func testDusukSekerdeKaydirincaYazilarOkunur() {
+        // Hata olsa da sondaki bağlantı kesme çalışsın.
+        continueAfterFailure = true
+        app.buttons["Canlı"].tap()
+        openForm("Dexcom")
+        write("dusuk", in: app.textFields["E-posta veya kullanıcı adı"])
+        write("dogru", in: app.secureTextFields["Dexcom şifresi"])
+        tap(app.buttons["Bağlan"])
+        XCTAssertTrue(element(containing: "58 mg/dL").waitForExistence(timeout: 15))
+        // Yeniden açılınca iOS'un şifre penceresi kalkar.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(element(containing: "58 mg/dL").waitForExistence(timeout: 30))
+        screenshot("dusuk")
+        app.checkScrolledBackground(at: "Şeker uyarıları")
+        screenshot("dusuk-kaydirilmis")
+        disconnect()
     }
 
     func testEskiOlcumGuncelDegilYazar() {

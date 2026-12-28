@@ -32,13 +32,24 @@ fun sensorLine(vendor: Vendor?, last: GlucoseReading?, loaded: Boolean, error: S
     else -> SetupLine(SetupLine.State.WORKING, tr("Çalışıyor. Son ölçüm {0}.", formatAge(last.ageMinutes(now))))
 }
 
-/** [vendor], insülin kayıtlarını okuyabilen kaynaktır; yoksa null. Geç gelen kaynakta son dozlar bilinmez. */
-fun pumpLine(vendor: Vendor?, log: InsulinLog?, readAt: Instant?, error: SourceError?, now: Instant): SetupLine = when {
+/**
+ * [vendor], insülin kayıtlarını okuyabilen kaynaktır; yoksa null. Geç gelen kaynakta son dozlar bilinmez.
+ * [pen]: kişi kalem kullandığını söyledi; bağlanacak bir şey yoktur ve eksik sayılmaz.
+ */
+fun pumpLine(vendor: Vendor?, log: InsulinLog?, readAt: Instant?, error: SourceError?, now: Instant, pen: Boolean = false): SetupLine = when {
+    vendor == null && pen -> SetupLine(SetupLine.State.WORKING, tr("Elle giriş. Dozlarınızı günlükte \"+\" düğmesiyle yazın."))
     vendor == null -> SetupLine(SetupLine.State.MISSING, tr("Bağlı değil. Dozlar kendiliğinden gelmez; elle yazılır."))
     error != null -> SetupLine(SetupLine.State.PROBLEM, error.text(vendor))
     readAt == null -> SetupLine(SetupLine.State.WORKING, tr("Dozlar {0} üzerinden gelecek. İlk okuma bekleniyor.", vendor.title))
     else -> log?.lateText(vendor, now)?.let { SetupLine(SetupLine.State.PROBLEM, it) } ?: SetupLine(SetupLine.State.WORKING,
         tr("Dozlar {0} üzerinden geliyor. Son okuma {1}.", vendor.title, formatAge(Duration.between(readAt, now).toMinutes().coerceAtLeast(0))))
+}
+
+/** Rehberin özetinde şeker uyarısı; açılmadan geçildiyse kapalı olduğu yazar. */
+fun alertLine(on: Boolean, allowed: Boolean, sensor: Boolean): SetupLine = when {
+    !on -> SetupLine(SetupLine.State.MISSING, tr("Kapalı. Şeker düşünce bildirim gelmez."))
+    !allowed -> SetupLine(SetupLine.State.PROBLEM, tr("Bildirim izni kapalı; uyarı gelmez."))
+    else -> SetupLine(SetupLine.State.WORKING, if (sensor) tr("Açık. Şeker düşünce bildirim gelir.") else tr("Açık. Sensörü bağlayınca çalışır."))
 }
 
 /** Canlı ekranın başında yazan eksikler. Kişinin bilerek geçtiği günlük eksik sayılmaz. */

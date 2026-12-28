@@ -181,6 +181,7 @@ public final class HealthModel {
     /// Aynı gün yeniden aktarılınca eskisinin yerine geçer. `read` nil dönerse veri okunamamıştır.
     public func importFrom(_ source: String, days: Int, _ read: () async -> [DailyValue]?) async {
         notice = nil
+        let whom = address
         await submit {
             guard let raw = await read() else { throw InvalidEntry(message: tr("{0} okunamadı. Yeniden deneyin.", source)) }
             guard let view else { return }
@@ -188,7 +189,7 @@ public final class HealthModel {
             guard !values.isEmpty else {
                 throw InvalidEntry(message: tr("Son {0} günde aktarılacak veri bulunamadı. İzin vermediyseniz Sağlık uygulamasında Paylaşım > Uygulamalar bölümünden açabilirsiniz.", days))
             }
-            try await day.request { try await $0.importHealth(HealthImport(source: source, measures: values)) }
+            try await day.request(for: whom) { try await $0.importHealth(HealthImport(source: source, measures: values)) }
             done(tr("{0}: {1} günlük değer aktarıldı.", source, values.count))
         }
         await load()

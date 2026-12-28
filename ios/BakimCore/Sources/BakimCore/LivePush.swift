@@ -59,9 +59,10 @@ extension DiaryClient: LivePushServer {
 
 extension DayModel {
     /// `request` nil ise sunucudaki güncellemeyi kapatır ve girişi siler. Oturum kapalıysa saklı şifreyle yeniden açılır.
-    public func livePush(_ request: LivePushRequest?) async throws -> String? {
+    /// `other`: birden çok günlüklü sunucuda sensörün günlüğü; ekranda başkası açık olabilir.
+    public func livePush(_ request: LivePushRequest?, diary other: String? = nil) async throws -> String? {
         try await ask { diary in
-            guard let server = diary as? any LivePushServer else { throw DiaryError(tr("Önce Günlük sekmesinden kişisel günlüğe bağlanın.")) }
+            guard let server = (other.map { diary.open($0) } ?? diary) as? any LivePushServer else { throw DiaryError(tr("Önce Günlük sekmesinden kişisel günlüğe bağlanın.")) }
             guard let request else {
                 try await server.stopLivePush()
                 return nil

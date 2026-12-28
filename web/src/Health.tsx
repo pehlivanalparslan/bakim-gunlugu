@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { diaryUrl } from './diary';
 import { SignedOut } from './api';
 import { Panel, Remove, Row, Rows, Sheet, useRun } from './careParts';
 import { newId } from './EntryForm';
@@ -118,7 +119,7 @@ function about(s: Series) {
 }
 
 function FileLink({ document, file, number }: { document: string; file: StoredFile; number: number }) {
-  const url = `/api/v1/${filePath(document, file.id)}`;
+  const url = diaryUrl(filePath(document, file.id));
   return (
     <a href={url} target="_blank" rel="noopener noreferrer">
       {file.type === 'image/jpeg' ? <img src={url} alt="" loading="lazy" /> : <span className="pdf" aria-hidden="true">PDF</span>}

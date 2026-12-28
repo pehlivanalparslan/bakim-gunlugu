@@ -302,7 +302,7 @@ class ReportScreenTest {
         start()
         shows("Sensör bağlı değil. Bağlarsanız")
         click("Otomatik kayıt")
-        shows("Kaynak seç")
+        shows("Sensörü bağla")
     }
 
     @Test fun `ulaşılamayan günlüğe sonra yeniden gönderilir`() {
