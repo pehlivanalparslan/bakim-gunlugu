@@ -55,12 +55,14 @@ class PeopleController {
     private final Diaries diaries;
     private final Members members;
     private final Sessions sessions;
+    private final Plans plans;
 
-    PeopleController(People people, Diaries diaries, Members members, Sessions sessions) {
+    PeopleController(People people, Diaries diaries, Members members, Sessions sessions, Plans plans) {
         this.people = people;
         this.diaries = diaries;
         this.members = members;
         this.sessions = sessions;
+        this.plans = plans;
     }
 
     // Oturum istemeyenler (Security)
@@ -102,7 +104,9 @@ class PeopleController {
     DiaryView create(Account person, @RequestBody PersonName input) {
         if (!person.mayCreate()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, tr("Hesabınız bir günlüğe katılmak için açıldı. Kendi günlüğünüzü kurmak için ayrı bir davet gerekir"));
         var name = People.checkedName(input.name());
-        if (people.memberships(person).stream().filter(m -> m.member().equals(Person.OWNER)).count() >= MAX_OWN) {
+        var owned = (int) people.memberships(person).stream().filter(m -> m.member().equals(Person.OWNER)).count();
+        plans.requireDiary(person.id(), owned);
+        if (owned >= MAX_OWN) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, tr("En çok {0} günlük kurulabilir", MAX_OWN));
         }
         var id = diaries.create();

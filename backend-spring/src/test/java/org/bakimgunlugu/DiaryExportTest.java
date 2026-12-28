@@ -38,7 +38,7 @@ class DiaryExportTest {
             db.sql("INSERT INTO sealed_health (id, payload) VALUES (:id, :payload)").param("id", "document/" + document)
                     .param("payload", seal.close("health/document/" + document, "{\"title\":\"Uydurma rapor\"}".getBytes(StandardCharsets.UTF_8))).update();
             var bytes = new byte[] {'%', 'P', 'D', 'F', 1, 2, 3};
-            assertEquals(HealthFile.Added.DONE, health.addFile(document, file, new HealthFile.Content("application/pdf", bytes)));
+            assertEquals(HealthFile.Added.DONE, health.addFile(document, file, new HealthFile.Content("application/pdf", bytes), null));
             db.sql("INSERT INTO live_push (id, payload) VALUES (1, :payload)").param("payload", seal.close("live-push", "{\"password\":\"gizli-sifre\"}".getBytes(StandardCharsets.UTF_8))).update();
 
             var files = new HashMap<String, byte[]>();
