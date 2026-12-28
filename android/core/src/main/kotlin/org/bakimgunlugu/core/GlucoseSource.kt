@@ -36,6 +36,8 @@ enum class Vendor(
     val regions: List<DexcomRegion> = emptyList(),
     /** Gerçek bir hesapla hiç denenmedi; bağlantı ekranında yazar. Denendikten sonra kaldırılır. */
     val untried: Boolean = false,
+    /** Pompa bağlantısı olarak da seçilebilir; istemcisi InsulinSource'tur. */
+    val givesInsulin: Boolean = false,
 ) {
     DEXCOM(
         "Dexcom", "Dexcom",
@@ -81,12 +83,21 @@ enum class Vendor(
         trKey("Pompanın telefon uygulamasının veri yüklediğini ve ölçümlerin Tandem Source sitesinde göründüğünü kontrol edin."),
         regions = listOf(DexcomRegion.OUTSIDE_US, DexcomRegion.US), untried = true,
     ),
+    GLOOKO(
+        "Glooko", "Glooko",
+        trKey("Glooko hesabıyla, canlı değil"),
+        trKey("Pompayı veya sensörü kullanan kişinin Glooko hesabını girin."),
+        trKey("Glooko canlı değildir: Omnipod 5 kayıtları en az 30 dakika geç gelir, diğer cihazlar yalnız Glooko'ya yüklenince. Düşük şeker uyarısı buradan zamanında gelmez. İki adımlı doğrulaması açık hesapla bağlanılamaz. Pompanın saati bu telefonun saatiyle aynı olmalı. Bu, Glooko'nun resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir."),
+        trKey("Cihazın Glooko'ya veri yüklediğini ve kayıtların my.glooko.com sitesinde göründüğünü kontrol edin."),
+        untried = true, givesInsulin = true,
+    ),
     NIGHTSCOUT(
         "Nightscout", "Nightscout",
         trKey("Kendi sitenizden"),
         trKey("Kendi Nightscout sitenizin adresini girin."),
         trKey("Site herkese açık değilse okuma yetkili (readable) bir erişim anahtarı gerekir."),
         trKey("Nightscout sitenize veri gelip gelmediğini kontrol edin."),
+        givesInsulin = true,
     );
 
     val via get() = if (untried) tr("{0} · henüz denenmedi", trOf(viaKey)) else trOf(viaKey)
@@ -95,6 +106,11 @@ enum class Vendor(
     val loginNote get() = trOf(loginNoteKey)
     val untriedNote get() = if (untried)
         tr("Bu bağlantı gerçek bir hesapla henüz denenmedi. İlk kullanımda değeri, saati ve yönü sensörün kendi uygulamasıyla karşılaştırın; farklıysa bu bağlantıyı kullanmayın.") else null
+    /** Pompa bağlantısında karşılaştırılacak olan dozdur, şeker değil. */
+    val untriedPumpNote get() = if (untried)
+        tr("Bu bağlantı gerçek bir hesapla henüz denenmedi. İlk kullanımda dozları ve saatlerini pompanın ekranıyla karşılaştırın; farklıysa bu bağlantıyı kullanmayın.") else null
+    /** Programlı (temel) bazalı da verir; ötekilerde yalnız geçici bazal vardır. */
+    val givesAllBasal get() = this == GLOOKO
     val emptyNote get() = emptyNoteKey?.let(::trOf)
         ?: tr("Sensörü takan kişinin telefonunun internete bağlı olduğunu ve {0} uygulamasında değerin göründüğünü kontrol edin.", app)
 }
@@ -121,6 +137,8 @@ data class SavedSource(
     val last: GlucoseReading? = null,
     /** Kişinin bu hesabın verilerini kişisel günlüğe kaydetme seçimi; null ise seçmedi. Eski sürümün kapalı hali de null okunur. */
     val toDiary: Boolean? = null,
+    /** Birden çok günlüklü sunucuda ölçümlerin yazılacağı tek günlük ([DiaryLogin.who]); başka günlük açıkken hiçbir şey yazılmaz. */
+    val diary: String? = null,
     /** Kaynağın eski ölçümleri günlüğe bir kez aktarıldı. */
     val historySent: Boolean = false,
     /** İnsülin kayıtları günlüğe bu ana kadar aktarıldı (epoch saniye). Uygulama uzun süre açılmazsa ara buradan tamamlanır. */

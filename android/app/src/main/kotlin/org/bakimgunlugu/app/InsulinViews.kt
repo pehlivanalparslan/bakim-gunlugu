@@ -23,11 +23,30 @@ import org.bakimgunlugu.core.Bolus
 import org.bakimgunlugu.core.SourceError
 import org.bakimgunlugu.core.Vendor
 import org.bakimgunlugu.core.formatClock
+import org.bakimgunlugu.core.formatRecent
 import org.bakimgunlugu.core.tr
+
+/** Ayrı bağlanan pompanın kartı: kayıtların özeti, günlüğe yazma seçimi ve bağlantı. */
+@Composable
+internal fun PumpSection(pump: PumpViewModel, export: GlucoseExport, now: Instant) {
+    pump.login?.let { login ->
+        InsulinSummary(pump, login.vendor, now)
+        if (pump.error?.needsSignIn == true) MainButton(tr("Yeniden giriş yap")) { pump.openSignIn() }
+        Panel {
+            ToggleRow(tr("Pompa dozlarını kişisel günlüğe kaydet"), export.pumpOn, export.possible, export::turnPump)
+            export.pumpNote?.let { Small(it) }
+            export.insulinProblem?.let { Small(it) }
+        }
+    }
+    LinkCard(
+        pump.title ?: tr("Pompa bağla"),
+        if (pump.login == null) tr("Dozlar pompanın hesabından okunur. Pompaya hiçbir şey gönderilmez.") else tr("Pompayı değiştir veya bağlantıyı kes"),
+    ) { pump.openSignIn() }
+}
 
 /** Canlı ekrandaki özet: son bolus, süren geçici bazal ve bütün kayıtlara geçiş. */
 @Composable
-internal fun InsulinSummary(model: LiveViewModel, vendor: Vendor, now: Instant) {
+internal fun InsulinSummary(model: ConnectionViewModel, vendor: Vendor, now: Instant) {
     val log = model.insulin
     Heading(tr("İnsülin"), style = Type.section)
     model.insulinError?.let {
@@ -40,20 +59,23 @@ internal fun InsulinSummary(model: LiveViewModel, vendor: Vendor, now: Instant) 
         if (model.insulinError == null) Small(tr("Yükleniyor…"))
         return
     }
+    log.lateText(vendor, now)?.let { Problem(it) }
     Panel {
         val last = log.boluses.firstOrNull()
         if (last != null) BolusRow(last, tr("Son bolus")) else Text(tr("Son 24 saatte bolus kaydı yok. Kaynağa yazılmamış bir doz burada görünmez."))
         HorizontalDivider(Modifier.padding(vertical = 12.dp), color = Tint.line)
         val basal = log.currentBasal(now)
-        if (basal != null) BasalRow(basal, tr("Süren bazal")) else Small(tr("Süren geçici bazal kaydı yok. Programlı bazal burada görünmez."))
+        if (basal != null) BasalRow(basal, tr("Süren bazal")) 
+        else Small(if (vendor.givesAllBasal) tr("Şu an süren bazal bilinmiyor.") else tr("Süren geçici bazal kaydı yok. Programlı bazal burada görünmez."))
         model.insulinReadAt?.let { Small(tr("{0} {1} saatinde okundu", vendor.title, formatClock(it)), Modifier.padding(top = 12.dp)) }
     }
     SecondButton(tr("Son 24 saatin insülin kayıtları")) { model.showInsulin = true }
 }
 
 @Composable
-internal fun InsulinHistory(model: LiveViewModel, modifier: Modifier) {
+internal fun InsulinHistory(model: ConnectionViewModel, modifier: Modifier) {
     val log = model.insulin ?: return
+    val all = model.login?.vendor?.givesAllBasal == true
     val close = { model.showInsulin = false }
     BackHandler(onBack = close)
     Column(modifier) {
@@ -66,8 +88,8 @@ internal fun InsulinHistory(model: LiveViewModel, modifier: Modifier) {
                 }
             }
             section(tr("Boluslar"), log.boluses) { BolusRow(it, it.title) }
-            section(tr("Geçici bazallar"), log.basals) { BasalRow(it, tr("Geçici bazal")) }
-            item { Small(tr("Hız, verilen miktar değildir. Programlı bazal burada görünmez.")) }
+            section(if (all) tr("Bazallar") else tr("Geçici bazallar"), log.basals) { BasalRow(it, if (all) tr("Bazal") else tr("Geçici bazal")) }
+            item { Small(if (all) tr("Hız, verilen miktar değildir.") else tr("Hız, verilen miktar değildir. Programlı bazal burada görünmez.")) }
         }
     }
 }
@@ -86,13 +108,13 @@ private fun <T> LazyListScope.section(title: String, rows: List<T>, row: @Compos
 
 @Composable
 private fun BolusRow(bolus: Bolus, label: String) = Column(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(2.dp)) {
-    Small("${formatClock(bolus.time)} · $label")
+    Small("${formatRecent(bolus.time)} · $label")
     Text(bolus.amountText, style = Type.bodyStrong)
     bolus.enteredBy?.let { Small(it) }
 }
 
 @Composable
 private fun BasalRow(basal: Basal, label: String) = Column(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(2.dp)) {
-    Small("${formatClock(basal.start)}–${basal.end?.let { formatClock(it) } ?: tr("sürüyor")} · $label")
+    Small("${formatRecent(basal.start)}–${basal.end?.let { formatClock(it) } ?: tr("sürüyor")} · $label")
     Text(basal.rate.text, style = Type.bodyStrong)
 }

@@ -30,6 +30,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import org.bakimgunlugu.core.Invite
+import org.bakimgunlugu.core.InviteLink
 import org.bakimgunlugu.core.Member
 import org.bakimgunlugu.core.MemberDraft
 import org.bakimgunlugu.core.MemberInput
@@ -191,8 +192,11 @@ private fun InvitePage(model: SharingViewModel, name: String, invite: Invite, mo
     FormPage(modifier, tr("{0} için davet kodu", name), true, model::back, actions = { MainButton(tr("Tamam"), onClick = model::back) }) {
         SelectionContainer { Text(invite.code, style = Type.question) }
         Text(tr("Bu kodu yalnız {0} ile paylaşın. {1} zamanına kadar, bir kez kullanılır ve bir daha gösterilmez.", name, formatDateTime(invite.validUntil)))
-        Text(tr("Giriş ekranında “Davet kodum var”ı seçip kodu ve kendi belirleyeceği şifreyi yazacak. Sonraki girişlerde adını ({0}) ve şifresini kullanacak.", name))
-        Small(tr("Telefondan bağlanacaksa sunucunun adresini ve güvenlik kodunu da verin. Sunucu evdeki bilgisayardaysa kişi yalnız aynı ağdayken bağlanabilir."))
+        val login = model.day.login
+        login?.let { InviteShare(InviteLink(it.address, it.code, invite.code)) }
+        if (login?.many == true) Text(tr("Bağlantıyı açan kişi kendi hesabını açar veya var olan hesabıyla katılır. Bağlantı açılmazsa giriş ekranında “Davet kodum var”ı seçip kodu yazar."))
+        else Text(tr("Giriş ekranında “Davet kodum var”ı seçip kodu ve kendi belirleyeceği şifreyi yazacak. Sonraki girişlerde adını ({0}) ve şifresini kullanacak.", name))
+        if (login?.code?.isNotEmpty() != false) Small(tr("Telefondan bağlanacaksa sunucunun adresini ve güvenlik kodunu da verin. Sunucu evdeki bilgisayardaysa kişi yalnız aynı ağdayken bağlanabilir."))
     }
 }
 

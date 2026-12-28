@@ -1,5 +1,6 @@
 package org.bakimgunlugu.core
 
+import java.time.Duration
 import java.time.Instant
 
 // İnsülin yalnız okunur ve gösterilir. Toplam hesaplanmaz, doz önerilmez; tekilleştirme kuralı arka uçtadır.
@@ -17,14 +18,31 @@ interface InsulinSource : GlucoseSource {
 data class InsulinLog(
     /** Yeniden eskiye. */
     val boluses: List<Bolus>,
-    /** Geçici bazallar ve pompa durdurmaları, yeniden eskiye. Programlı (temel) bazal burada yoktur. */
+    /** Geçici bazallar ve pompa durdurmaları, yeniden eskiye. Programlı (temel) bazal yalnız Glooko'dan gelir. */
     val basals: List<Basal>,
     /** Kaynak bütün kayıtları göndermedi veya bazıları okunamadı. */
     val incomplete: Boolean,
-    /** İstenen aralık. Sınırdaki bazal için aralığın biraz dışından kayıt da bulunabilir. */
+    /** İstenen aralığın başı. Sınırdaki bazal için aralığın biraz dışından kayıt da bulunabilir. */
     val from: Instant,
+    /**
+     * Kayıtların buraya kadar geldiği bilinir. Canlı kaynakta istenen aralığın sonudur; geç gelen kaynakta son kaydın
+     * anıdır ve [from] anından önce de olabilir. Sonrası "doz yok" değil, "bilinmiyor" demektir.
+     */
     val to: Instant,
 ) {
+    /** Bundan geride kalan kaydın son dozları bilinmiyor sayılır; sunucu da aynı süreyi kullanır (PumpEvents). */
+    fun isLate(now: Instant) = Duration.between(to, now) > Duration.ofMinutes(15)
+
+    /** Kayıtların geldiği son an, günüyle birlikte: geç gelen kaynakta dün veya daha eski olabilir. */
+    val untilText get() = formatDayClock(to)
+
+    /** Kayıtlar geride kaldıysa ne zamana kadar bilindiği; değilse null. */
+    fun lateText(vendor: Vendor, now: Instant) = when {
+        !isLate(now) -> null
+        to <= from -> tr("{0} son 24 saat için insülin kaydı vermedi. Verilen dozlar bilinmiyor; pompanın ekranına bakın.", vendor.title)
+        else -> tr("Kayıtlar {0} zamanına kadar geldi. Sonraki dozlar bilinmiyor; pompanın ekranına bakın.", untilText)
+    }
+
     /** [now] anında süren geçici bazal veya pompa durdurması. */
     fun currentBasal(now: Instant) = basals.firstOrNull { it.start <= now && (it.end == null || it.end > now) }
 }

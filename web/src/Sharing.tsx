@@ -8,6 +8,8 @@ import type { Me, Permission } from './me';
 import { Screens } from './Screens';
 import { fetchLog, fetchMembers, inviteMember, nameOwner, previewMember, saveMember, withdrawMember, type Invite, type Line, type Member, type MemberInput, type MembersView, type PermissionInfo, type Preview } from './shareApi';
 import { tr } from './i18n';
+import { InviteCard } from './InviteCard';
+import { useWhose } from './diary';
 
 const STATUS = (): Record<Member['status'], string> => ({
   new: tr('Davet edilmedi'), invited: tr('Davet bekliyor'), active: tr('Erişimi var'), ending: tr('Yakında bitiyor, izinleri gözden geçirin'), ended: tr('Süresi doldu, erişim yok'), withdrawn: tr('Erişim bitirildi'),
@@ -20,6 +22,7 @@ export function Sharing({ me, onSignedOut = () => {} }: { me?: Me; onSignedOut?:
   const [form, setForm] = useState<{ member?: Member } | { name: true }>();
   const [invite, setInvite] = useState<{ name: string; invite: Invite }>();
   const [log, setLog] = useState<{ days: number; lines: Line[] }>();
+  const whose = useWhose();
   const signedOut = useRef(onSignedOut);
   signedOut.current = onSignedOut;
 
@@ -73,11 +76,12 @@ export function Sharing({ me, onSignedOut = () => {} }: { me?: Me; onSignedOut?:
         : <MemberForm view={view} member={form.member} onClose={() => { setForm(undefined); load(); }}
           onDone={(member, ask) => { setForm(undefined); if (ask) showInvite(member); else load(); }} />)}
       {invite && (
-        <Sheet title={tr('{0} için davet kodu', invite.name)} onClose={() => setInvite(undefined)}>
-          <p className="big code">{invite.invite.code}</p>
-          <p>{tr('Bu kodu yalnız {0} ile paylaşın. {1} zamanına kadar, bir kez kullanılır ve bir daha gösterilmez.', invite.name, formatDateTime(invite.invite.validUntil))}</p>
-          <p>{tr('Giriş ekranında "Davet kodum var"ı seçip kodu ve kendi belirleyeceği şifreyi yazacak. Sonraki girişlerde adını ({0}) ve şifresini kullanacak.', invite.name)}</p>
-          <p className="meta">{tr('Sunucu evdeki bilgisayardaysa kişi yalnız aynı ağdayken bağlanabilir.')}</p>
+        <Sheet title={tr('{0} için davet', invite.name)} onClose={() => setInvite(undefined)}>
+          <InviteCard {...invite.invite}>
+            <p>{whose === undefined ? tr('Bu davetle {0} günlüğünüze katılır ve yalnız seçtiğiniz bölümleri görür. Bağlantıyı açınca kod yazılı gelir; kişi yalnız kendi şifresini belirler.', invite.name)
+              : tr('Bu davetle {0}, {1} için tutulan günlüğe katılır ve yalnız seçtiğiniz bölümleri görür. Bağlantıyı açınca kendi hesabını açar veya var olan hesabıyla katılır.', invite.name, whose)}</p>
+            {whose === undefined && <p className="meta">{tr('Sonraki girişlerde adını ({0}) ve şifresini kullanır. Sunucu evdeki bilgisayardaysa yalnız aynı ağdayken bağlanabilir.', invite.name)}</p>}
+          </InviteCard>
         </Sheet>
       )}
     </main>
@@ -118,6 +122,7 @@ function MemberForm({ view, member, onClose, onDone }: { view: MembersView; memb
   const [preview, setPreview] = useState<{ input: MemberInput; result: Preview }>();
   const [ending, setEnding] = useState(false);
   const { busy, error, setError, run } = useRun();
+  const whose = useWhose();
   const info = view.roles.find((r) => r.code === role);
 
   const chooseRole = (code: string) => {
@@ -157,7 +162,7 @@ function MemberForm({ view, member, onClose, onDone }: { view: MembersView; memb
           <option value="" disabled>{tr('Seçin')}</option>
           {view.roles.map((r) => <option key={r.code} value={r.code}>{r.name}</option>)}
         </select></label>
-        <label>{tr('Ad (girişte kullanacak)')}<input value={name} required maxLength={40} autoComplete="off" onChange={(e) => setName(e.target.value)} /></label>
+        <label>{whose === undefined ? tr('Ad (girişte kullanacak)') : tr('Günlükte görünecek adı')}<input value={name} required maxLength={40} autoComplete="off" onChange={(e) => setName(e.target.value)} /></label>
         {info && (
           <>
             {group(tr('Görebilecekleri'), false)}

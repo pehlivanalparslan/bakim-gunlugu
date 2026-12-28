@@ -3,7 +3,7 @@ import Foundation
 import FoundationNetworking
 #endif
 
-// Eversense, Medtrum, twiist ve Tandem: e-posta ve şifreyle girilen, belgelenmemiş hizmetler. Hiçbiri gerçek bir
+// Eversense, Medtrum, twiist, Tandem ve Glooko: e-posta ve şifreyle girilen, belgelenmemiş hizmetler. Hiçbiri gerçek bir
 // hesapla denenmedi. Uç noktalar her istemcinin başında yazan açık kaynaklı projelerle aynıdır; kod onlardan alınmadı.
 // Yalnız okurlar. Birimi veya saati kesin olmayan yanıt gösterilmez, reddedilir. Android'deki karşılığı: AccountLogin.kt.
 
@@ -22,6 +22,7 @@ public struct AccountLogin: Codable, Equatable, Sendable {
         case .medtrum: MedtrumClient(login: self)
         case .twiist: TwiistClient(login: self)
         case .tandem: TandemClient(login: self)
+        case .glooko: GlookoClient(login: self)
         case .dexcom, .libre, .nightscout: preconditionFailure("\(vendor) bu girişi kullanmaz")
         }
     }
@@ -39,7 +40,7 @@ public struct AccountLogin: Codable, Equatable, Sendable {
         case .eversense: people = try await EversenseClient(login: login, send: send).people()
         case .medtrum: people = try await MedtrumClient(login: login, send: send).people()
         case .twiist: people = try await TwiistClient(login: login, send: send).people()
-        case .dexcom, .libre, .nightscout, .tandem: preconditionFailure("\(vendor) kişi listesi vermez")
+        case .dexcom, .libre, .nightscout, .tandem, .glooko: preconditionFailure("\(vendor) kişi listesi vermez")
         }
         guard !people.isEmpty else { throw SourceError.noPerson }
         return people.map {

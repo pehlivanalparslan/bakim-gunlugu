@@ -6,6 +6,7 @@ import { Icon } from './Icon';
 import { useMay } from './me';
 import { formatAge, formatNumber, formatTime, formatUnits, parseNumber } from './format';
 import { tr } from './i18n';
+import { Whose } from './Whose';
 
 const COLOR: Record<NowAdvice['level'], string> = {
   UNKNOWN: '', VERY_LOW: 'very-low', LOW: 'low', FALLING: 'low', IN_RANGE: 'in-range', HIGH: 'high', VERY_HIGH: 'very-high',
@@ -168,6 +169,7 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
         <button type="button" className="square" aria-label={tr('Kapat')} onClick={onClose}><Icon name="close" /></button>
         <h2 id="now-title">{editing ? tr('Doz ayarlarım') : estimating ? tr('Kayıtlardan K/İ ve İDF') : tr('Şimdi ne yapmalı?')}</h2>
       </div>
+      <Whose />
       {!personal && <p className="banner">{tr('Örnek kip: değerler sentetiktir, gerçek karar için kullanmayın.')}</p>}
       {editing ? (
         <SettingsForm settings={settings ?? undefined} draft={draft} onCancel={() => { setEditing(false); setDraft(undefined); }}
@@ -179,7 +181,7 @@ export function NowDialog({ personal, onClose }: { personal: boolean; onClose: (
         <>
           {!advice && busy && <p role="status">{tr('Yükleniyor…')}</p>}
           {advice && (
-            <section className={`panel state ${COLOR[advice.level]}`} aria-label={tr('Şu anki durum')}>
+            <section className={`panel state ${advice.rulesOnly && advice.level === 'IN_RANGE' ? 'low' : COLOR[advice.level]}`} aria-label={tr('Şu anki durum')}>
               {glucose && (
                 <p><span className={advice.level === 'UNKNOWN' ? 'big stale' : 'big'}>{glucose.mgDl} <small>mg/dL</small></span>{' '}
                   <span className="meta">{formatTime(glucose.at)}, {formatAge(Math.floor((Date.parse(advice.now) - Date.parse(glucose.at)) / 60_000))} · {trendText(glucose.changePerMinute)} · {glucose.source}</span></p>

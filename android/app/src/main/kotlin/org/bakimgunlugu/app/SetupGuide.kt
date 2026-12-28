@@ -24,8 +24,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 import java.time.Instant
 import org.bakimgunlugu.core.GuideStep
+import org.bakimgunlugu.core.alertLine
 import org.bakimgunlugu.core.tr
 
 /**
@@ -33,7 +35,7 @@ import org.bakimgunlugu.core.tr
  * [firstRun] doğruysa ilk adımda geri tuşu uygulamadan çıkar, değilse rehberi kapatır.
  */
 @Composable
-internal fun SetupGuide(live: LiveViewModel, diary: DayViewModel, firstRun: Boolean, modifier: Modifier, close: () -> Unit) = Followed(live) { now ->
+internal fun SetupGuide(live: LiveViewModel, pump: PumpViewModel, diary: DayViewModel, firstRun: Boolean, modifier: Modifier, close: () -> Unit) = Followed(live) { now ->
     var step by rememberSaveable { mutableStateOf(GuideStep.WELCOME) }
     val previous = step.previous
     BackHandler(previous != null || !firstRun) { if (previous != null) step = previous else close() }
@@ -47,7 +49,7 @@ internal fun SetupGuide(live: LiveViewModel, diary: DayViewModel, firstRun: Bool
                         Small(tr("Adım {0} / {1}", number, GuideStep.count))
                     }
                 }
-                Step(step, live, diary, now)
+                Step(step, live, pump, diary, now)
             }
         }
         HorizontalDivider(color = Tint.line)
@@ -59,7 +61,7 @@ internal fun SetupGuide(live: LiveViewModel, diary: DayViewModel, firstRun: Bool
                     SecondButton(tr("Kurulumu geç"), onClick = close)
                 }
                 step == GuideStep.SENSOR && live.login == null -> {
-                    MainButton(tr("Sensörü bağla"), onClick = live::openSignIn)
+                    MainButton(tr("Sensörü bağla")) { live.openSignIn() }
                     SecondButton(tr("Bu adımı geç")) { step = step.next }
                 }
                 step == GuideStep.DIARY && !diary.personal -> {
@@ -77,7 +79,8 @@ internal fun SetupGuide(live: LiveViewModel, diary: DayViewModel, firstRun: Bool
 }
 
 @Composable
-private fun Step(step: GuideStep, live: LiveViewModel, diary: DayViewModel, now: Instant) {
+private fun Step(step: GuideStep, live: LiveViewModel, pump: PumpViewModel, diary: DayViewModel, now: Instant) {
+    val context = LocalContext.current
     val sensor = live.login?.let { "${tr("Sensör")}: ${it.vendor.title}" } ?: tr("Sensör")
     when (step) {
         GuideStep.WELCOME -> {
@@ -97,12 +100,15 @@ private fun Step(step: GuideStep, live: LiveViewModel, diary: DayViewModel, now:
             Text(tr("Şeker, sensörünüzün markasına ait hesaptan okunur. Markayı seçince hangi hesabın gerektiği yazar; kullanıcı adını ve şifresini hazırlayın. Sensörün kendi uygulamasını silmeyin."))
             Panel { SetupState(sensor, live.sensorState(now)) }
             if (live.login == null) Small(tr("Dexcom kullanıyorsanız önce Dexcom uygulamasında Paylaşım'ı açıp en az bir takipçi ekleyin; yoksa değer gelmez."))
+            if (live.login == null) Panel { SensorHelp(live) }
         }
         GuideStep.PUMP -> {
-            Heading(tr("Pompa, Loop veya kalem"))
+            Heading(pumpTitle)
             Text(tr("Dozlarınızın kayda nasıl geçeceğini seçin."))
-            if (live.readsInsulin) Panel { SetupState(tr("Pompa, Loop veya kalem"), live.pumpState(now)) }
-            Panel { PumpHelp(live) }
+            Small(tr("Emin değilseniz bu adımı geçin; dozları elle de yazabilirsiniz."))
+            val device = rememberPumpDevice()
+            if (doses(live, pump) != null || usesPen(device.value)) Panel { SetupState(pumpTitle, pumpState(live, pump, device.value, now)) }
+            Panel { PumpHelp(live, pump, device) }
         }
         GuideStep.PHONE -> {
             Heading(tr("Kilit ekranı ve bildirimler"))
@@ -111,7 +117,7 @@ private fun Step(step: GuideStep, live: LiveViewModel, diary: DayViewModel, now:
         }
         GuideStep.DIARY -> {
             Heading(tr("Günlüğünüzü bağlayın"))
-            Text(tr("Öğün, insülin ve ölçüm kayıtları, raporlar ve bakım hatırlatmaları günlükte durur. Günlük bu telefonda değil, sizin veya yakınınızın kurduğu bir sunucudadır; bağlanmak için adresi ve şifresi gerekir."))
+            Text(tr("Öğün, insülin ve ölçüm kayıtları, raporlar ve bakım hatırlatmaları günlükte durur. Günlük bu telefonda değil, bir sunucudadır. Bağlanmak için davet bağlantısı veya sunucunun adresi gerekir; ikisi de yoksa sonraki ekran kimden isteyeceğinizi yazar."))
             Panel { SetupState(tr("Günlük"), diary.line) }
             Small(tr("Canlı şeker, kilit ekranı ve şeker uyarısı günlük olmadan da çalışır."))
         }
@@ -120,7 +126,8 @@ private fun Step(step: GuideStep, live: LiveViewModel, diary: DayViewModel, now:
             Panel {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     SetupState(sensor, live.sensorState(now))
-                    SetupState(tr("Pompa, Loop veya kalem"), live.pumpState(now))
+                    SetupState(pumpTitle, pumpState(live, pump, rememberPumpDevice().value, now))
+                    SetupState(tr("Şeker uyarısı"), alertLine(Alerts.isOn(context), NotificationManagerCompat.from(context).areNotificationsEnabled(), live.login != null))
                     SetupState(tr("Günlük"), diary.line)
                 }
             }

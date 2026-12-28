@@ -129,7 +129,7 @@ class VoiceTest {
         }
         compose.onNode(hasText("Kişisel günlüğe bağlan") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
         compose.waitForIdle()
-        compose.onNode(hasContentDescription("Adres", substring = true) and hasSetTextAction()).assertExists()
+        compose.onNode(hasContentDescription("Davet bağlantısı") and hasSetTextAction()).assertExists()
     }
 
     @Test fun `emin olunmayan doz boş kalır, elle değişince bildirim kalkar`() {

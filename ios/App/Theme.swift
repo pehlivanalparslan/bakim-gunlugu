@@ -87,6 +87,8 @@ extension EnvironmentValues {
     @Entry var bigButtons = false
     /// Düğme biçimi ve değiştiriciler görünüm değişince yeniden çizilsin diye okunur; değer `Design.current` ile aynıdır.
     @Entry var design = Design.standard
+    /// Birden çok günlüklü sunucuda açık olan günlüğün kime ait olduğu; formların başlığında yazar.
+    @Entry var whose: String?
 }
 
 /// Yüksek karşıtlıkta zemin ve kart aynı renktedir; kartı çizgi ayırır.
@@ -252,11 +254,15 @@ struct SheetHeader: View {
     let title: String
     let closeLabel: String
     let close: () -> Void
+    @Environment(\.whose) private var whose
 
     var body: some View {
         HStack(spacing: 14) {
             SquareButton(symbol: "xmark", label: closeLabel, action: close)
-            Text(title).type(.title).accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).type(.title).accessibilityAddTraits(.isHeader)
+                if let whose { Text(tr("Günlük:") + " " + whose).type(.bodyStrong).foregroundStyle(Palette.accent) }
+            }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 20)

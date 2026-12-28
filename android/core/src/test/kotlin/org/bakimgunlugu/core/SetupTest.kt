@@ -9,6 +9,8 @@ class SetupTest {
     private val now = Instant.parse("2026-12-27T09:00:00Z")
     private fun reading(minutes: Long) = GlucoseReading(now.minusSeconds(minutes * 60), 120, Trend.FLAT)
 
+    private fun log(minutes: Long) = InsulinLog(emptyList(), emptyList(), incomplete = false, now.minusSeconds(86_400), now.minusSeconds(minutes * 60))
+
     @Test fun `rehber adımları sırayla`() {
         assertEquals(4, GuideStep.count)
         assertEquals(listOf(null, 1, 2, 3, 4, null), GuideStep.entries.map { it.number })
@@ -30,9 +32,24 @@ class SetupTest {
     }
 
     @Test fun `pompa yalnız okunabiliyorsa bağlı görünür`() {
-        assertEquals(SetupLine.State.MISSING, pumpLine(null, null, null, now).state)
-        assertEquals(SetupLine(SetupLine.State.WORKING, "Dozlar Nightscout üzerinden geliyor. Son okuma 2 dakika önce."), pumpLine(Vendor.NIGHTSCOUT, now.minusSeconds(120), null, now))
-        assertEquals(SetupLine.State.PROBLEM, pumpLine(Vendor.NIGHTSCOUT, now, SourceError.OFFLINE, now).state)
+        assertEquals(SetupLine.State.MISSING, pumpLine(null, null, null, null, now).state)
+        assertEquals(SetupLine(SetupLine.State.WORKING, "Dozlar Nightscout üzerinden geliyor. Son okuma 2 dakika önce."), pumpLine(Vendor.NIGHTSCOUT, log(2), now.minusSeconds(120), null, now))
+        // Glooko gibi geç gelen kaynakta okuma yeni olsa da son dozlar bilinmez.
+        assertTrue(pumpLine(Vendor.GLOOKO, log(40), now, null, now).run { state == SetupLine.State.PROBLEM && "Sonraki dozlar bilinmiyor" in text })
+        assertEquals(SetupLine.State.PROBLEM, pumpLine(Vendor.NIGHTSCOUT, log(0), now, SourceError.OFFLINE, now).state)
+    }
+
+    @Test fun `kalem seçilince eksik görünmez, bağlı pompa kendi durumunu gösterir`() {
+        assertEquals(SetupLine(SetupLine.State.WORKING, "Elle giriş. Dozlarınızı günlükte \"+\" düğmesiyle yazın."), pumpLine(null, null, null, null, now, pen = true))
+        assertEquals(pumpLine(Vendor.NIGHTSCOUT, log(2), now, null, now), pumpLine(Vendor.NIGHTSCOUT, log(2), now, null, now, pen = true))
+        assertEquals(SetupLine.State.PROBLEM, pumpLine(Vendor.GLOOKO, null, null, SourceError.OFFLINE, now, pen = true).state)
+    }
+
+    @Test fun `özet uyarının kapalı olduğunu yazar`() {
+        assertEquals(SetupLine(SetupLine.State.MISSING, "Kapalı. Şeker düşünce bildirim gelmez."), alertLine(on = false, allowed = true, sensor = true))
+        assertEquals(SetupLine.State.PROBLEM, alertLine(on = true, allowed = false, sensor = true).state)
+        assertEquals(SetupLine(SetupLine.State.WORKING, "Açık. Şeker düşünce bildirim gelir."), alertLine(on = true, allowed = true, sensor = true))
+        assertEquals("Açık. Sensörü bağlayınca çalışır.", alertLine(on = true, allowed = true, sensor = false).text)
     }
 
     @Test fun `eksikler bilerek geçileni saymaz`() {

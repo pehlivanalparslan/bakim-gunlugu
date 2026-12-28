@@ -61,7 +61,7 @@ struct EntryForm: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            SubmitBar(title: model.busy ? tr("Gönderiliyor…") : tr("Kaydet"), message: model.message, enabled: true) {
+            SubmitBar(title: model.busy ? tr("Gönderiliyor…") : model.person.map { tr("{0} için kaydet", $0) } ?? tr("Kaydet"), message: model.message, enabled: true) {
                 focus = nil
                 Task { if await model.save() { done() } }
             }

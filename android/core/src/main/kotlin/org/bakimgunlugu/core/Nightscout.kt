@@ -55,7 +55,28 @@ internal class NightscoutClient(private val login: NightscoutLogin, private val 
             "find%5Bcreated_at%5D%5B%24$name%5D=${URLEncoder.encode(time.truncatedTo(ChronoUnit.SECONDS).toString(), "UTF-8")}"
         // Aralıktan önce başlayıp süren bazal ve onu bitiren sonraki kayıt da gelsin diye iki yandan 12 saat fazla istenir.
         val body = get("treatments.json?${limit("gte", from.minusSeconds(MARGIN))}&${limit("lte", to.plusSeconds(MARGIN))}&count=$TREATMENT_LIMIT")
-        return parseTreatments(body, from, Instant.now(), TREATMENT_LIMIT).copy(to = to)
+        val now = Instant.now()
+        val log = parseTreatments(body, from, now, TREATMENT_LIMIT)
+        // Eski günler tamamlanmıştır; son dakikaların bilindiği ayrıca sınanır.
+        if (Duration.between(to, now) > LIVE) return log.copy(to = to)
+        val newest = listOfNotNull(lastUpload(now), log.boluses.firstOrNull()?.time, log.basals.firstOrNull()?.start).maxOrNull() ?: from
+        return log.copy(to = if (Duration.between(newest, now) <= LIVE) to else newest)
+    }
+
+    /**
+     * Kayıtları siteye yazan uygulama durmuşsa "doz yok" ile "doz bilinmiyor" ayrılamaz. Loop ve OpenAPS türevleri her
+     * çalışmada durum yazar; onlar yoksa (xDrip+ ile CareLink gibi) aynı köprüden gelen son şeker ölçümüne bakılır.
+     */
+    private fun lastUpload(now: Instant): Instant? {
+        fun newest(path: String, time: (JsonObject) -> Instant?) =
+            (decodeOrNull(ListSerializer(JsonObject.serializer()), get("$path&count=1")) ?: serviceChanged()).mapNotNull(time).maxOrNull()
+        val since = now.minus(Duration.ofDays(3))
+        val created = URLEncoder.encode(since.truncatedTo(ChronoUnit.SECONDS).toString(), "UTF-8")
+        val statuses = listOf("loop", "openaps").mapNotNull { kind ->
+            newest("devicestatus.json?find%5Bcreated_at%5D%5B%24gte%5D=$created&find%5B$kind%5D%5B%24exists%5D=true") { it.textOf("created_at")?.let { at -> runCatching { OffsetDateTime.parse(at).toInstant() }.getOrNull() } }
+        }
+        return statuses.maxOrNull()
+            ?: newest("entries/sgv.json?find%5Bdate%5D%5B%24gte%5D=${since.toEpochMilli()}") { it.numberOf("date")?.let { at -> Instant.ofEpochMilli(at.toLong()) } }
     }
 
     override fun loopStatus(now: Instant): LoopStatus {
@@ -80,6 +101,8 @@ internal class NightscoutClient(private val login: NightscoutLogin, private val 
 
     private companion object {
         const val MARGIN = 12 * 3600L
+        /** Döngü ve sensör 5 dakikada bir yazar; bundan eski son kayıt aktarımın durduğunu gösterir. */
+        val LIVE: Duration = Duration.ofMinutes(15)
         /** Tek yanıtta istenen en çok tedavi kaydı. 5 dakikada bir mikrobolus ve bazal günde yaklaşık 600 kayıttır. */
         const val TREATMENT_LIMIT = 2000
         /** Kayıtlar tahmin eğrisi de taşır; son durum için birkaç saatlik kayıt yeter. */

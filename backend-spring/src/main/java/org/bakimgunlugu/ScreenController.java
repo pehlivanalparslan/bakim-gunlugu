@@ -119,7 +119,7 @@ class ScreenController {
             if (!screens.known(key)) return null;
             // Onay günlüğe aittir; günlük ancak burada bellidir.
             if (consent.missing()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, Security.noConsent());
-            return View.of(now, glucose.between(first, now.atOffset(CareRules.TURKEY).toLocalDate()));
+            return View.of(now, glucose.between(first, now.atOffset(CareRules.TURKEY).toLocalDate()), settings.ownTarget().orElse(null));
         }).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, tr("Bu ekranın bağlantısı kaldırıldı veya süresi doldu")));
         return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store").body(view);
     }

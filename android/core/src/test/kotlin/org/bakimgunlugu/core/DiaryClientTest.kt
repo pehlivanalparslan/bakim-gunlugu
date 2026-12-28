@@ -110,6 +110,44 @@ class DiaryClientTest {
         assertTrue("eski sürüm" in assertFailsWith<DiaryException> { diary.health() }.message)
     }
 
+    @Test fun `her istek günlüğünü söyler, günlük değişince aynı oturum sürer`() {
+        val asked = mutableListOf<Pair<String, String?>>()
+        reply = { exchange, path ->
+            asked += path to exchange.requestHeaders.getFirst("Diary-Id")
+            when {
+                path == "session" && exchange.requestMethod == "GET" -> 200 to """{"personal":true,"accountExists":true,"signedIn":true,"manyDiaries":true,"consent":{"version":"v1","controller":"Ali","place":"Paris"}}"""
+                path == "session" -> { exchange.responseHeaders.add("Set-Cookie", "JSESSIONID=oturum; Path=/; Secure; HttpOnly"); 204 to "" }
+                "JSESSIONID=oturum" !in exchange.requestHeaders.getFirst("Cookie").orEmpty() -> 401 to ""
+                path == "account" -> 200 to """{"login":"teyze","name":"Teyze","mayCreate":false,"operator":false,"diaries":[{"id":"a","person":"Ece","role":"Refakatçi","owner":false}]}"""
+                else -> 204 to ""
+            }
+        }
+        val account = DiaryLogin(address, code, name = "teyze", many = true).makeDiary()
+        account.signIn("uzun bir şifre 1")
+        assertEquals(listOf("Ece"), account.account().diaries.map { it.person })
+        assertTrue(asked.all { it.second == null })
+        account.open("a").saveEntry("k", Entry("meal", "2026-12-23T08:00:00+03:00"))
+        account.open("b").deleteEntry("k")
+        assertEquals(listOf<Pair<String, String?>>("entries/k" to "a", "entries/k" to "b"), asked.takeLast(2))
+        DiaryLogin(address, code, name = "teyze", many = true, diary = "b").makeDiary().let { diary ->
+            assertEquals(null, diary.me())
+            assertEquals("v1", diary.consent?.version)
+            assertEquals("session" to "b", asked.last())
+        }
+    }
+
+    @Test fun `davet bağlantısı adresi ve kodları taşır, bozuk olan açılmaz`() {
+        val home = InviteLink("192.168.1.20:8443", "ABCDEFGHJKLMNP23", "ABCD-1234")
+        assertEquals("https://192.168.1.20:8443/#davet=ABCD-1234&kod=ABCDEFGHJKLMNP23", home.web)
+        assertEquals(home, InviteLink.parse(home.web))
+        val cloud = InviteLink("gunluk.example.com:443", "", "A B/ç")
+        assertEquals("https://gunluk.example.com/#davet=A%20B%2F%C3%A7", cloud.web)
+        assertEquals(cloud, InviteLink.parse(" ${cloud.web} "))
+        assertEquals(home, InviteLink.parse("bakimgunlugu://davet?sunucu=192.168.1.20%3A8443&davet=ABCD-1234&kod=ABCDEFGHJKLMNP23"))
+        listOf("ABCD-1234", "http://x.example/#davet=A", "https://x.example/", "https://x.example/#davet=", "https://x.example/#davet=%E0%", "bakimgunlugu://davet?davet=A", "https://a@x.example/#davet=A")
+            .forEach { assertEquals(null, InviteLink.parse(it), it) }
+    }
+
     @Test fun `davetle katılır, sonraki girişi adıyla yapar`() {
         var signedIn = false
         reply = { exchange, path ->
@@ -261,6 +299,7 @@ class DiaryClientTest {
         slow.executor = Executors.newCachedThreadPool()
         slow.createContext("/api/v1/") { exchange ->
             val text = if (exchange.requestURI.path.endsWith("/now/ai")) {
+                assertEquals("again=true", exchange.requestURI.query)
                 waiting.countDown()
                 release.await(20, TimeUnit.SECONDS)
                 """{"by":"ai","test":false,"summary":"Yorum","points":[],"proposals":[]}"""
@@ -272,7 +311,7 @@ class DiaryClientTest {
         val pool = Executors.newSingleThreadExecutor()
         try {
             val diary = DiaryClient("http://127.0.0.1:${slow.address.port}")
-            val comment = pool.submit<AiAnswer> { diary.askAiNow() }
+            val comment = pool.submit<AiAnswer> { diary.askAiNow(again = true) }
             assertTrue(waiting.await(10, TimeUnit.SECONDS))
             assertTrue(diary.ai().on)
             assertTrue(!comment.isDone)

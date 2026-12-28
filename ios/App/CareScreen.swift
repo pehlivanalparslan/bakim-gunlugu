@@ -103,7 +103,7 @@ private struct CareSections: View {
         }
         if view.shares("care") {
             todos
-            RemindersCard(personal: model.day.personal, view: view)
+            RemindersCard(day: model.day, view: view)
             AlertCheckCard()
             devices
             supplies
@@ -278,12 +278,13 @@ private struct EmergencyCard: View {
 
     @ViewBuilder
     private func copy(_ address: String) -> some View {
-        if copies.on {
+        if copies.isOn(for: address) {
             muted(tr("Bu telefonda internetsiz de açılır. Uygulama simgesine basılı tutup Acil durum kartı'nı da seçebilirsiniz.{0}", (view.card.offlineUntil.map { tr(" Yenilenmezse kopya {0} saatinde silinir.", formatDateTime($0)) } ?? "")))
             Button(tr("İnternetsiz kopyayı sil")) { copies.turnOff() }.buttonStyle(SecondaryButtonStyle())
         } else {
             muted(tr("Kartı internet olmadan ve giriş yapmadan açabilmek için telefonda şifreli bir kopya saklayabilirsiniz. Kilidi açık telefonu eline alan herkes kartı görebilir. Belge ve notlar kopyaya girmez."))
-            Button(tr("İnternetsiz de açılsın")) { copies.turnOn(address, view) }.buttonStyle(SecondaryButtonStyle())
+            if model.day.person != nil { muted(tr("Bu telefonda tek günlüğün kartı saklanır; açarsanız öncekinin yerine geçer.")) }
+            Button(tr("İnternetsiz de açılsın")) { copies.turnOn(address, view, model.day.person) }.buttonStyle(SecondaryButtonStyle())
             if copies.failed { Notice { WarningText(tr("Kopya bu telefona kaydedilemedi. Yeniden deneyin.")) } }
         }
     }

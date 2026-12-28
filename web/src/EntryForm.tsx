@@ -8,7 +8,9 @@ import { speak } from './speech';
 import { understand, type SpokenEntry } from './voice';
 import { Dictate } from './VoiceSheet';
 import { readBack, refusal, spokenTime } from './voiceText';
+import { useWhose } from './diary';
 import { When } from './When';
+import { Whose } from './Whose';
 import { formatNumber, formatTime, parseNumber, turkeyDay } from './format';
 import { tr } from './i18n';
 
@@ -28,6 +30,7 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
   // Kimlik form açılınca bir kez üretilir: yanıt kaybolup yeniden kaydedilirse ikinci kayıt oluşmaz.
   const [id] = useState(() => event?.id ?? newId());
   const may = useMay();
+  const whose = useWhose();
   const types = TYPES().filter(([key]) => may(key === 'meal' ? 'meals' : key === 'insulin' ? 'insulin' : 'glucose'));
   const [type, setType] = useState<EntryType>(event ? (event.type as EntryType) : chosen ?? types[0]?.[0] ?? 'meal');
   const [frequent, setFrequent] = useState<FrequentMeal[]>([]);
@@ -129,6 +132,7 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
         <button type="button" className="square" aria-label={tr('Vazgeç')} onClick={onClose}><Icon name="close" /></button>
         <h2 id="entry-title">{event ? tr('Kaydı düzelt') : tr('Kayıt ekle')}</h2>
       </div>
+      <Whose />
       {!personal && <p className="banner">{tr('Örnek kip: giriş koruması yok. Gerçek sağlık verisi girmeyin.')}</p>}
       {heard && (
         <div role="status" className="banner heard-note">
@@ -217,7 +221,7 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
         )}
         <When date={date} time={time} now={now} onChange={(d, t) => { setDate(d); setTime(t); }} />
         {error && <p role="alert" className="banner">{error}</p>}
-        <button type="submit" className="primary" disabled={busy}>{tr('Kaydet')}</button>
+        <button type="submit" className="primary" disabled={busy}>{whose === undefined ? tr('Kaydet') : tr('{0} için kaydet', whose)}</button>
       </form>
       {event && (asking ? (
         <section className="banner" aria-label={tr('Silme onayı')}>
