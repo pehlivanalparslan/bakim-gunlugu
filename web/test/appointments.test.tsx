@@ -10,10 +10,12 @@ const appointment = (more: Partial<Appointment> = {}): Appointment => ({
   id: 'r1', professional: doctor, visit: 'online', startsAt: '2026-12-30T14:00:00+03:00', endsAt: '2026-12-30T14:30:00+03:00', state: 'upcoming', joinFrom: '2026-12-30T13:50:00+03:00', bookedBy: 'Deniz', ...more,
 });
 const view = (more: Partial<OpenView> = {}): OpenView => ({
-  enabled: true, sample: true, now: '2026-12-28T10:00:00+03:00', mayBook: true, needsPlan: false, emergency: 'Bu bölüm acil durumlar için değildir.', notice: { version: 'v1', lines: ['Yüz yüze muayenenin yerini tutmaz.'] },
+  enabled: true, sample: true, now: '2026-12-28T10:00:00+03:00', mayBook: true, needsPlan: false, emergency: 'Bu bölüm acil durumlar için değildir.', notice: { version: 'v1', lines: ['Yüz yüze muayenenin yerini tutmaz.'], inPerson: ['Muayene kurumda yapılır.'] },
   kinds: [{ code: 'doctor', name: 'Doktor' }, { code: 'nurse', name: 'Hemşire' }], days: [7, 14], keeps: [{ code: 'visit', name: 'Görüşme bitince kapansın' }, { code: 'week', name: '7 gün' }],
   parts: [{ code: 'summary', name: 'Randevu özeti', description: 'Özet', allowed: true }, { code: 'health', name: 'Tahliller', description: 'Tahlil', allowed: false }], appointments: [], ...more,
 });
+
+const hospital = { ...doctor, id: 'ornek-doktor-c', name: 'Örnek Doktor C', visits: ['inPerson'], institution: { name: 'Örnek Özel Hastane', address: 'Uydurma adres', phone: '0000 000 00 00' } };
 
 const sent: { url: string; method: string; body?: any }[] = [];
 function serve(first: unknown, answer: (url: string, method: string) => Response | undefined = () => undefined) {
@@ -24,6 +26,7 @@ function serve(first: unknown, answer: (url: string, method: string) => Response
     const special = answer(url, method);
     if (special) return special;
     if (url === '/api/v1/appointments') return Response.json(first);
+    if (url.endsWith('type=inPerson')) return Response.json([{ ...hospital, slots: ['2026-12-31T10:00:00+03:00'] }]);
     if (url.includes('/professionals')) return Response.json([{ ...doctor, about: 'Uydurma profil.', slots: ['2026-12-30T14:00:00+03:00', '2026-12-31T09:00:00+03:00'] }, { ...nurse, slots: [] }]);
     if (url.endsWith('/preview')) return Response.json({ open: false, sections: [{ title: 'Özet', lines: ['Aralıkta %70'] }] });
     return new Response(null, { status: 204 });
@@ -141,10 +144,43 @@ test('iptal onayla olur; başlamış randevu iptal edilemez; izni olmayan yalnı
   for (const name of ['Randevu al', 'Kayıt paylaş', 'Randevuyu iptal et']) expect(screen.queryByRole('button', { name })).toBeNull();
 });
 
-test('paket yetmezse yeni randevu düğmesi yoktur, eskisi durur', async () => {
+test('yüz yüze: kurum, adres ve kendi bilgilendirmesi; devlet hastanesi için MHRS', async () => {
+  serve(view());
+  draw();
+  fireEvent.click(await screen.findByRole('button', { name: 'Randevu al' }));
+  const sheet = within(screen.getByRole('dialog'));
+  await sheet.findByRole('button', { name: /Örnek Doktor A/ });
+  click('Yüz yüze');
+  fireEvent.click(await sheet.findByRole('button', { name: /Örnek Doktor C.*Örnek Özel Hastane/ }));
+  expect(sheet.queryByRole('button', { name: /Örnek Doktor A/ })).toBeNull();
+  expect(sheet.getByText('Yüz yüze, 30 dakika')).toBeTruthy();
+  expect(sheet.getByText('Uydurma adres')).toBeTruthy();
+  // Örnek numara aranabilir görünmez.
+  expect(sheet.getByText('0000 000 00 00').closest('a')).toBeNull();
+  click('Başka uzman seç');
+  expect(sheet.getByRole('link', { name: "MHRS'yi aç" }).getAttribute('href')).toBe('https://www.mhrs.gov.tr/');
+  click(/Örnek Doktor C/);
+  click('10:00');
+  expect(sheet.getByText('Örnek Özel Hastane, Uydurma adres')).toBeTruthy();
+  expect(sheet.getByText('Muayene kurumda yapılır.')).toBeTruthy();
+  expect(sheet.queryByText('Yüz yüze muayenenin yerini tutmaz.')).toBeNull();
+  fireEvent.click(sheet.getByLabelText('Durum acil değil'));
+  fireEvent.click(sheet.getByLabelText('Bilgilendirmeyi okudum'));
+  click('Randevuyu al');
+  await screen.findByText(/Randevu alındı: Örnek Doktor C/);
+  expect(writes()[0].body).toMatchObject({ professional: 'ornek-doktor-c', visit: 'inPerson', startsAt: '2026-12-31T10:00:00+03:00' });
+});
+
+test('paket yetmezse yalnız görüntülü randevu kapanır; yüz yüze alınır, eskisi durur', async () => {
   serve(view({ needsPlan: true, appointments: [appointment()] }));
   draw();
   expect(await screen.findByText(/bireysel ve aile paketindedir/)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Randevu al' })).toBeNull();
   expect(screen.getByRole('button', { name: /Örnek Doktor A/ })).toBeTruthy();
+  click('Randevu al');
+  const sheet = within(screen.getByRole('dialog'));
+  await sheet.findByRole('button', { name: /Örnek Doktor C/ });
+  click('Görüntülü görüşme');
+  expect(sheet.getByText(/bireysel ve aile paketindedir/)).toBeTruthy();
+  expect(sheet.queryByRole('button', { name: /Örnek Doktor/ })).toBeNull();
+  expect(sent.some((s) => s.url.endsWith('type=online'))).toBe(false);
 });

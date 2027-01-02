@@ -308,7 +308,7 @@ Yalnız birden çok günlüklü sunucuda açılır; bulutta `PLANS_ENABLED=true`
 
 ### Uzman görüşmesi (kapalı)
 
-Tip 1 diyabetle ilgilenen doktor, hemşire ve diyetisyenden randevu alma ve görüntülü görüşme. **Kapalıdır (`appointments.mode=off`); açılınca yalnız
+Tip 1 diyabetle ilgilenen doktor, hemşire ve diyetisyenden görüntülü veya yüz yüze randevu alma ve görüntülü görüşme. **Kapalıdır (`appointments.mode=off`); açılınca yalnız
 uydurma uzmanlarla çalışır (`sample`, `contract/sample-professionals.json`) ve ekranda bu yazar.** Gerçek uzman eklemenin bir yolu bilerek yoktur.
 Bakım bölümünde, web'dedir; telefon ekranları henüz yoktur.
 
@@ -319,11 +319,14 @@ cd ../backend-spring && mvn spring-boot:run -Dspring-boot.run.profiles=kisisel -
 
 - **Randevu:** 14 günün boş saatleri, en erken 1 saat sonrası, en çok 3 yaklaşan randevu. Bir saat iki aileye verilmez (`server_slot`).
   24 saat ve 15 dakika önce hatırlatma gelir. Görüşmeye 10 dakika kala katılınır.
+- **Yüz yüze:** "Görüşme türü"nden seçilir; özel hastane ve merkezlerdeki uzman, kurumun adresi ve telefonu, günü ve saati görünür. Bilgilendirmesi ayrıdır
+  (`Appointments.inPersonNotice`). Aynı uzmanın görüntülü saatiyle ortak takvim kullanır. Gerçek hastane bağlantısı yoktur: bunun için hastaneyle veya
+  randevu sağlayıcısıyla anlaşma gerekir. Devlet hastanesi randevusu MHRS'dedir, ekran oraya bağlantı verir.
 - **Acil durum için değildir:** kartta, randevu alırken ve katılırken önce 112 yazar; "acil değil" denmeden ilerlenmez.
 - **Kayıt paylaşımı:** hiçbir kayıt kendiliğinden seçili gelmez. Kişi bölümü, dönemi ve ne zaman kapanacağını seçer, uzmanın göreceğinin aynısına bakar ve
   ayrıca açık rıza verir. Paylaşım 1 gün önce açılır, kopya çıkarılmaz, istenen an durur. Belge dosyaları ve telefon numaraları paylaşılmaz.
 - **İzin:** görmek ve katılmak "sağlık" veya "paylaşım" izniyle, geri kalanı "paylaşım" izniyledir. Kişi kendisinin göremediği kaydı paylaşamaz.
-- **Paket:** görüntülü randevu bireysel ve aile paketindedir. Paket bitince alınmış randevu, katılma, iptal ve paylaşımı durdurma sürer.
+- **Paket:** görüntülü randevu bireysel ve aile paketindedir, yüz yüze randevu her pakette alınır. Paket bitince alınmış randevu, katılma, iptal ve paylaşımı durdurma sürer.
 - **Görüntü servisi:** ayarlanmadıysa görüşme ekranı bağlantısız, örnek olarak açılır. Önerilen, Türkiye'deki kendi sunucumuzda LiveKit'tir (Apache 2.0);
   LiveKit Cloud da aynı ayarlarla çalışır. Kayıt alınmaz. Bu bilgisayarda denemek için `livekit-server --config deploy/gorusme/livekit.yaml` ve
   `--appointments.video-url=ws://127.0.0.1:7880 --appointments.video-key=deneme --appointments.video-secret=yalniz-bu-bilgisayarda-deneme-icin-anahtar`.
