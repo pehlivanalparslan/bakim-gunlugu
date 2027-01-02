@@ -3,6 +3,7 @@ package org.bakimgunlugu;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
 import org.bakimgunlugu.CareInput.ExerciseCheck;
 import org.bakimgunlugu.CareModel.Advice;
@@ -70,6 +71,12 @@ class CareController {
         var now = now();
         CareInput.check(card, now.atOffset(CareRules.TURKEY).toLocalDate());
         care.saveCard(card, now);
+    }
+
+    /** Seyahat formundaki ülkeler; Türkiye yoktur. */
+    @GetMapping("/countries")
+    List<TravelZones.Country> countries() {
+        return TravelZones.countries();
     }
 
     /** Hiçbir şey saklamaz. Değerler adreste görünmesin diye POST'tur. */

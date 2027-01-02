@@ -72,6 +72,8 @@ interface Diary : HealthDiary, PeopleDiary, AppointmentDiary {
     fun now(question: NowQuestion): NowAdvice
     fun care(): CareView
     fun saveCare(id: String, record: CareRecord)
+    /** Seyahat formundaki ülkeler; Türkiye yoktur. */
+    fun countries(): List<Country>
     fun deleteCare(id: String)
     fun saveCard(card: CareCard)
     fun checkExercise(check: ExerciseCheck): CareAdvice
@@ -295,6 +297,11 @@ class DiaryClient(
         return decode(reply.body)
     }
 
+    override fun countries(): List<Country> {
+        val reply = send("GET", "care/countries", null, OFFLINE)
+        if (reply.status != 200) fail(reply, UNEXPECTED)
+        return decode(reply.body)
+    }
     override fun saveCare(id: String, record: CareRecord) = put("care/records/${pathPart(id)}", json.encodeToString(CareRecord.serializer(), record))
     override fun deleteCare(id: String) = delete("care/records/${pathPart(id)}")
     override fun saveCard(card: CareCard) = put("care/card", json.encodeToString(CareCard.serializer(), card))

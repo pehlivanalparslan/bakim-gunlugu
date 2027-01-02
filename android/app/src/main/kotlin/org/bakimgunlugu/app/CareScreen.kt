@@ -419,6 +419,7 @@ private fun RecordForm(model: CareViewModel, view: CareView, draft: CareDraft, m
                 Field(tr("Seyahatin adı"), draft.name, enabled, KeyboardType.Text, KeyboardCapitalization.Sentences) { set(draft.copy(name = it.take(100))) }
                 PickField(tr("Gidiş"), draft.startsOn?.let(::day) ?: tr("Gün seçin"), enabled, Modifier.fillMaxWidth()) { pickDate(context, draft.startsOn ?: draft.date) { set(draft.copy(startsOn = it)) } }
                 PickField(tr("Dönüş"), draft.endsOn?.let(::day) ?: tr("Gün seçin"), enabled, Modifier.fillMaxWidth()) { pickDate(context, draft.endsOn ?: draft.startsOn ?: draft.date) { set(draft.copy(endsOn = it)) } }
+                TripPlanFields(model, draft, enabled, ::set)
             }
         }
         if (draft.kind == CareKind.SLEEP) Small(tr("Aşağıya uyuduğunuz günü ve saati yazın."))

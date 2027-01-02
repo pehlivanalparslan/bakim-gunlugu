@@ -80,6 +80,7 @@ class AccessRules implements AuthorizationManager<RequestAuthorizationContext> {
             all(DELETE, "/api/v1/care/records/*", CARE_AREA, CARE, WRITE),
             all(POST, "/api/v1/care/supplies/*/move", CARE_AREA, CARE, WRITE),
             all(POST, "/api/v1/care/exercise-check", null),
+            all(GET, "/api/v1/care/countries", null),
             all(GET, "/api/v1/health/**", HEALTH_AREA, HEALTH),
             all(PUT, "/api/v1/health/**", HEALTH_AREA, HEALTH, WRITE),
             all(DELETE, "/api/v1/health/**", HEALTH_AREA, HEALTH, WRITE),

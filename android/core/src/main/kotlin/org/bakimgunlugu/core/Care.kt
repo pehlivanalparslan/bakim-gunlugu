@@ -25,7 +25,27 @@ data class CareView(
 /** Parçanın bütün yerlerdeki toplamı. Bitiş tahmini yoksa nedeni [note] içindedir. */
 @Serializable data class Stock(val item: String, val name: String, val remaining: Int, val finishFrom: String? = null, val finishTo: String? = null, val note: String? = null)
 @Serializable data class TripItem(val code: String, val text: String, val need: Int? = null, val inBag: Int? = null, val done: Boolean)
-@Serializable data class Trip(val recordId: String, val name: String, val startsOn: String, val endsOn: String, val days: Int, val items: List<TripItem>)
+@Serializable data class Trip(val recordId: String, val name: String, val startsOn: String, val endsOn: String, val days: Int, val items: List<TripItem>,
+    /** Eski sunucu göndermez. */
+    val steps: List<TripStep> = emptyList(), val guides: List<TripGuide> = emptyList(), val country: String? = null, val countryName: String? = null, val note: String? = null) {
+    val doneCount get() = items.count { it.done } + steps.count { it.done }
+    val size get() = items.size + steps.size
+}
+/** [on]: yapılacağı gün. [due]: günü geldi ve yapılmadı. */
+@Serializable data class TripStep(val code: String, val on: String, val text: String, val done: Boolean, val due: Boolean)
+@Serializable data class TripSource(val name: String, val url: String)
+@Serializable data class TripGuide(val title: String, val lines: List<String>, val sources: List<TripSource>)
+/** [country] yoksa seyahat Türkiye içindedir. */
+@Serializable data class TripPlan(val country: String? = null, val zone: String? = null, val flight: Boolean? = null, val insulinPerDay: Int? = null)
+@Serializable data class CountryZone(val id: String, val name: String)
+@Serializable data class Country(val code: String, val name: String, val zones: List<CountryZone>)
+
+/** Yazılanla başlayan ülkeler önce gelir. */
+fun List<Country>.search(text: String): List<Country> {
+    val wanted = plain(text)
+    if (wanted.isEmpty()) return emptyList()
+    return filter { wanted in plain(it.name) }.sortedBy { !plain(it.name).startsWith(wanted) }.take(6)
+}
 @Serializable data class SupplyMove(val newId: String, val to: String, val count: Int)
 @Serializable data class Checkup(val test: String, val everyMonths: Int, val recordId: String? = null, val last: String? = null, val next: String? = null, val valuePercent: Double? = null, val status: String)
 @Serializable data class CareAdvice(val level: String, val title: String, val steps: List<String>)
@@ -44,7 +64,7 @@ data class CareRecord(
     val name: String? = null, val minutes: Int? = null, val test: String? = null, val everyMonths: Int? = null, val valuePercent: Double? = null,
     val count: Int? = null, val expires: String? = null, val place: String? = null, val text: String? = null, val share: Boolean? = null,
     val startsOn: String? = null, val endsOn: String? = null, val done: List<String>? = null,
-    val severe: Boolean? = null,
+    val severe: Boolean? = null, val plan: TripPlan? = null,
 )
 
 @Serializable data class ExerciseCheck(val glucoseMgDl: Int, val ketoneMmolL: Double? = null, val falling: Boolean, val severeLow: Boolean, val loop: Boolean)
@@ -95,11 +115,22 @@ data class CareDraft(
     val until: String? = null,
     /** Bilinç kaybı, nöbet veya başkasının yardımı. */
     val severe: Boolean = false,
+    /** Yalnız seyahat: seçilen ülke ve arama alanında yazan. */
+    val country: String? = null, val countryText: String = "", val zone: String? = null, val flight: Boolean = false, val insulin: String = "",
 ) {
     val onBody get() = item == "sensor" || item == "set"
 
     fun withItem(next: String?, view: CareView) = copy(item = next, days = if (kind == CareKind.CHANGE && next != null) lastDays(view, next) else days)
     fun withTest(next: String, view: CareView) = copy(test = next, months = months(view, next))
+
+    /** Yazı değişince seçim düşer; yanlış ülke kaydedilmesin. */
+    fun withCountryText(text: String) = copy(countryText = text, country = null, zone = null)
+    fun withCountry(next: Country) = copy(countryText = next.name, country = next.code, zone = null)
+
+    private fun plan(): TripPlan {
+        if (country == null && countryText.isNotBlank()) throw InvalidEntry(tr("Ülkeyi çıkan listeden seçin. Türkiye içindeyse alanı boş bırakın."))
+        return TripPlan(country, zone, flight, insulin.takeIf { it.isNotBlank() }?.let { whole(it, tr("Günlük insülini ünite olarak, tam sayı yazın.")) })
+    }
 
     fun toRecord(now: Instant): CareRecord {
         // Stok sayımı kaydetme anına aittir; sonraki değişimler bundan düşer.
@@ -121,7 +152,7 @@ data class CareDraft(
             CareKind.TRIP -> {
                 if (startsOn == null || endsOn == null) throw InvalidEntry(tr("Gidiş ve dönüş gününü seçin."))
                 if (endsOn < startsOn) throw InvalidEntry(tr("Dönüş günü gidiş gününden önce olamaz."))
-                CareRecord(kind.wireName, at, name = named(tr("Seyahatin adını yazın.")), startsOn = startsOn, endsOn = endsOn, done = done)
+                CareRecord(kind.wireName, at, name = named(tr("Seyahatin adını yazın.")), startsOn = startsOn, endsOn = endsOn, done = done, plan = plan())
             }
         }
         if (instantOf(at) > now) throw InvalidEntry(tr("Kayıt zamanı {0} saatinden sonra olamaz.", formatTime(now.toString())))
@@ -157,6 +188,8 @@ data class CareDraft(
             record.place ?: "home".takeIf { record.kind == "supply" }, record.text.orEmpty(), record.share == true, record.startsOn, record.endsOn, record.done,
             record.minutes?.takeIf { record.kind == "sleep" }?.let { formatTime(formatIso(instantOf(record.at).plusSeconds(it * 60L))) },
             record.severe == true,
+            record.plan?.country, record.plan?.country?.let { code -> view.trips.firstOrNull { it.recordId == record.id }?.countryName ?: code }.orEmpty(),
+            record.plan?.zone, record.plan?.flight == true, record.plan?.insulinPerDay?.toString().orEmpty(),
         )
     }
 }

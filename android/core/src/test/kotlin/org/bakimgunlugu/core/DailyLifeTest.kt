@@ -45,6 +45,22 @@ class DailyLifeTest {
         val trip = view.records.first { it.kind == "trip" }
         assertEquals(trip.done, CareDraft.of(trip, view).copy(name = "Kamp").toRecord(now).done)
         assertFailsWith<InvalidEntry> { CareDraft.of(trip, view).copy(endsOn = "2027-01-01").toRecord(now) }
+        // Plan düzeltmede korunur; ülke yazısı değişince seçim düşer ve kaydedilmez.
+        val draft = CareDraft.of(trip, view)
+        assertEquals(trip.plan, draft.toRecord(now).plan)
+        assertEquals("Avusturya", draft.countryText)
+        assertFailsWith<InvalidEntry> { draft.withCountryText("Avus").toRecord(now) }
+        assertEquals(TripPlan(flight = true), draft.withCountryText("").copy(insulin = "").toRecord(now).plan)
+        assertFailsWith<InvalidEntry> { draft.copy(insulin = "çok").toRecord(now) }
+    }
+
+    @Test fun `ülke Türkçe harf aranmadan bulunur, eski sunucunun seyahati okunur`() {
+        val all = listOf("Çin", "Hindiçin", "İtalya").map { Country(it, it, emptyList()) }
+        assertEquals(listOf("Çin", "Hindiçin"), all.search("cin").map { it.name })
+        assertEquals(listOf("İtalya"), all.search("ital").map { it.name })
+        assertEquals(emptyList(), all.search(" "))
+        val old = Json.decodeFromString<Trip>("""{"recordId":"a","name":"Gezi","startsOn":"2027-01-01","endsOn":"2027-01-02","days":2,"items":[{"code":"set","text":"Set","done":true}]}""")
+        assertEquals(1 to 1, old.doneCount to old.size)
     }
 
     @Test fun `telefondaki kart süreyle açılır ve dolan planı kendisi söyler`() {

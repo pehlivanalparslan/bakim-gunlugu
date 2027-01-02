@@ -3,34 +3,35 @@ package org.bakimgunlugu.app
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import java.io.File
+import org.bakimgunlugu.core.AccessHistory
 import org.bakimgunlugu.core.CareAdvice
 import org.bakimgunlugu.core.CareCard
 import org.bakimgunlugu.core.CareRecord
 import org.bakimgunlugu.core.CareView
+import org.bakimgunlugu.core.Country
 import org.bakimgunlugu.core.DayView
-import org.bakimgunlugu.core.DocumentInput
-import org.bakimgunlugu.core.HealthImport
-import org.bakimgunlugu.core.HealthView
-import org.bakimgunlugu.core.MeasureInput
 import org.bakimgunlugu.core.Diary
+import org.bakimgunlugu.core.DocumentInput
 import org.bakimgunlugu.core.DoseSettings
 import org.bakimgunlugu.core.Entry
 import org.bakimgunlugu.core.ExerciseCheck
 import org.bakimgunlugu.core.FoodTable
 import org.bakimgunlugu.core.GlucoseUpload
+import org.bakimgunlugu.core.HealthImport
+import org.bakimgunlugu.core.HealthView
+import org.bakimgunlugu.core.Invite
+import org.bakimgunlugu.core.Me
 import org.bakimgunlugu.core.MealOutcomes
+import org.bakimgunlugu.core.MeasureInput
+import org.bakimgunlugu.core.MemberInput
+import org.bakimgunlugu.core.MembersView
 import org.bakimgunlugu.core.NowAdvice
 import org.bakimgunlugu.core.NowQuestion
 import org.bakimgunlugu.core.PhotoResult
 import org.bakimgunlugu.core.PumpEvents
 import org.bakimgunlugu.core.Report
-import org.bakimgunlugu.core.Target
-import org.bakimgunlugu.core.AccessHistory
-import org.bakimgunlugu.core.Invite
-import org.bakimgunlugu.core.Me
-import org.bakimgunlugu.core.MemberInput
-import org.bakimgunlugu.core.MembersView
 import org.bakimgunlugu.core.SharePreview
+import org.bakimgunlugu.core.Target
 import org.bakimgunlugu.core.TaskAction
 import org.bakimgunlugu.core.TaskInput
 import org.bakimgunlugu.core.TasksView
@@ -79,6 +80,7 @@ open class FakeDiary : Diary {
     override fun restoreRatios(): DoseSettings = error("beklenmeyen çağrı")
     override fun now(question: NowQuestion): NowAdvice = error("beklenmeyen çağrı")
     override fun care(): CareView = error("beklenmeyen çağrı")
+    override fun countries(): List<Country> = error("beklenmeyen çağrı")
     override fun saveCare(id: String, record: CareRecord): Unit = error("beklenmeyen çağrı")
     override fun deleteCare(id: String): Unit = error("beklenmeyen çağrı")
     override fun saveCard(card: CareCard): Unit = error("beklenmeyen çağrı")

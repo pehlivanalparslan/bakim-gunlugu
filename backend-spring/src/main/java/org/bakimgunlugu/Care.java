@@ -32,6 +32,7 @@ import org.bakimgunlugu.CareModel.Reminder;
 import org.bakimgunlugu.CareModel.Site;
 import org.bakimgunlugu.CareModel.Supply;
 import org.bakimgunlugu.CareModel.Todo;
+import org.bakimgunlugu.CareModel.Trip;
 import org.bakimgunlugu.CareSupplies.Move;
 import org.bakimgunlugu.HealthFile.Notices;
 import org.springframework.core.io.ClassPathResource;
@@ -97,6 +98,12 @@ class Care {
         if (record.kind().equals("question") && Boolean.TRUE.equals(record.share())) {
             var selected = records().stream().filter(VisitSummary::isSelectedQuestion).filter(r -> !r.id().equals(record.id())).count();
             CareInput.require(selected < VisitSummary.QUESTIONS, tr("Randevu özetine en çok 3 soru seçilebilir; önce birinin seçimini kaldırın"));
+        }
+        // Ülkeyi henüz bilmeyen eski uygulama listeyi işaretleyince ülke ve uçuş silinmesin.
+        if (record.kind().equals("trip") && record.plan() == null) {
+            var known = records().stream().filter(r -> r.id().equals(record.id())).findFirst();
+            store(id.toString(), known.map(r -> record.with(r.plan())).orElse(record));
+            return;
         }
         store(id.toString(), record);
     }
@@ -199,9 +206,11 @@ class Care {
                 .filter(until -> until.isAfter(now)).map(CareRules::iso).orElse(null);
         var severeLow = records.stream().anyMatch(r -> r.kind().equals("hypo") && Boolean.TRUE.equals(r.severe()) && instant(r).isAfter(now.minus(WATCH)));
         var status = cardStatus(card, today);
-        return new CareView(CareRules.iso(now), todos(devices, supplies, checkups, ketone, severeLow, watch, status, health.todos()), devices, sites, nextSite(sites, devices), supplies,
+        var trips = Trips.view(records, supplies, today);
+        var others = Stream.concat(Trips.todos(trips, today).stream(), health.todos().stream()).toList();
+        return new CareView(CareRules.iso(now), todos(devices, supplies, checkups, ketone, severeLow, watch, status, others), devices, sites, nextSite(sites, devices), supplies,
                 checkups, ketone, watch, new CardView(card, CareAdvice.card(card == null ? null : card.weightKg()), status, CareRules.iso(now.plus(OFFLINE))), records,
-                reminders(records, devices, supplies, checkups, ketone, card, health.reminders(), now), stocks, Trips.view(records, supplies, today), null);
+                reminders(records, devices, supplies, checkups, ketone, card, health.reminders(), trips, now), stocks, trips, null);
     }
 
     private static String cardStatus(Card card, LocalDate today) {
@@ -245,7 +254,7 @@ class Care {
 
     /** Önemliden önemsize, kısa ve kendi başına anlaşılır satırlar. */
     private static List<Todo> todos(List<Device> devices, List<Supply> supplies, List<Checkup> checkups, Ketone ketone, boolean severeLow, String watch, String card,
-            List<Todo> health) {
+            List<Todo> others) {
         var todos = new ArrayList<Todo>();
         if (ketone != null && !ketone.advice().level().equals("ok")) {
             todos.add(new Todo(ketone.advice().level(), tr("Keton {0} mmol/L: {1}{2}", number(ketone.ketoneMmolL()), ketone.advice().title(), (ketone.remeasureDue() ? tr(". Ölçümün üzerinden 2 saat geçti, yeniden ölçün") : ""))));
@@ -276,14 +285,14 @@ class Care {
         }
         if (card.equals("expired")) todos.add(new Todo("stop", tr("Acil durum kartındaki planın süresi geçti; yeni planı alıp kartı güncelleyin")));
         if (card.equals("soon")) todos.add(new Todo("caution", tr("Acil durum kartındaki planın süresi yaklaşıyor")));
-        todos.addAll(health);
+        todos.addAll(others);
         // Aynı malzemenin iki kutusu aynı satırı iki kez yazmasın.
         return todos.stream().distinct().sorted(Comparator.comparing(t -> LEVELS.indexOf(t.level()))).toList();
     }
 
     /** Yalnız gelecektekiler, zaman sırasında. Zamanı geçen iş todos listesindedir. */
     private static List<Reminder> reminders(List<CareRecord> records, List<Device> devices, List<Supply> supplies, List<Checkup> checkups, Ketone ketone,
-            Card card, List<Reminder> health, Instant now) {
+            Card card, List<Reminder> health, List<Trip> trips, Instant now) {
         var result = new ArrayList<>(health);
         // Keton gece de ölçülür; öbürleri gündüze alınır.
         if (ketone != null && !ketone.advice().level().equals("ok")) {
@@ -315,6 +324,7 @@ class Care {
                     .ifPresent(days -> result.add(new Reminder("card", morning(card.validUntil().minusDays(days)), tr("Acil durum kartını yenileyin"),
                             tr("Karttaki planın süresi {0} gün sonra doluyor.", days))));
         }
+        result.addAll(Trips.reminders(trips));
         return result.stream().filter(r -> CareRules.instant(r.at()).isAfter(now)).sorted(Comparator.comparing((Reminder r) -> CareRules.instant(r.at())).thenComparing(Reminder::id)).toList();
     }
 
