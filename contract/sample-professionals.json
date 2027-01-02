@@ -1,0 +1,46 @@
+[
+  {
+    "id": "ornek-doktor-a", "kind": "doctor", "name": { "tr": "Örnek Doktor A", "en": "Sample Doctor A" },
+    "specialty": { "tr": "Çocuk endokrinolojisi", "en": "Paediatric endocrinology" },
+    "about": { "tr": "Uydurma profil. Çocuk ve ergenlerde tip 1 diyabet izlemi, sensör ve pompa verisinin birlikte değerlendirilmesi.", "en": "Invented profile. Follow-up of type 1 diabetes in children and teenagers, reviewing sensor and pump data together." },
+    "languages": ["tr", "en"], "visits": ["online"], "minutes": 30,
+    "weekly": [{ "day": "MONDAY", "from": "09:00", "to": "12:00" }, { "day": "WEDNESDAY", "from": "14:00", "to": "17:00" }, { "day": "FRIDAY", "from": "09:00", "to": "11:00" }]
+  },
+  {
+    "id": "ornek-doktor-b", "kind": "doctor", "name": { "tr": "Örnek Doktor B", "en": "Sample Doctor B" },
+    "specialty": { "tr": "Erişkin endokrinolojisi", "en": "Adult endocrinology" },
+    "about": { "tr": "Uydurma profil. Erişkinlerde tip 1 diyabet, gebelik öncesi hazırlık ve pompa kullanımı.", "en": "Invented profile. Type 1 diabetes in adults, preparing for pregnancy, and pump use." },
+    "languages": ["tr"], "visits": ["online", "inPerson"], "minutes": 30,
+    "institution": { "name": { "tr": "Örnek Özel Hastane", "en": "Sample Private Hospital" }, "address": { "tr": "Uydurma adres", "en": "Invented address" }, "phone": "0000 000 00 00" },
+    "weekly": [{ "day": "TUESDAY", "from": "10:00", "to": "12:30" }, { "day": "THURSDAY", "from": "13:30", "to": "17:00" }]
+  },
+  {
+    "id": "ornek-hemsire-a", "kind": "nurse", "name": { "tr": "Örnek Hemşire A", "en": "Sample Nurse A" },
+    "specialty": { "tr": "Diyabet eğitimi", "en": "Diabetes education" },
+    "about": { "tr": "Uydurma profil. Set ve sensör takma, enjeksiyon bölgeleri, düşük şekere hazırlık.", "en": "Invented profile. Inserting sets and sensors, injection sites, preparing for low glucose." },
+    "languages": ["tr", "en"], "visits": ["online"], "minutes": 30,
+    "weekly": [{ "day": "MONDAY", "from": "13:00", "to": "16:00" }, { "day": "THURSDAY", "from": "09:00", "to": "12:00" }, { "day": "SATURDAY", "from": "10:00", "to": "12:00" }]
+  },
+  {
+    "id": "ornek-hemsire-b", "kind": "nurse", "name": { "tr": "Örnek Hemşire B", "en": "Sample Nurse B" },
+    "specialty": { "tr": "Okul ve bakım veren eğitimi", "en": "School and caregiver training" },
+    "about": { "tr": "Uydurma profil. Öğretmen ve bakım verenlerle okul planı, acil durum adımları.", "en": "Invented profile. School plans with teachers and caregivers, emergency steps." },
+    "languages": ["tr"], "visits": ["online"], "minutes": 30,
+    "weekly": [{ "day": "TUESDAY", "from": "17:00", "to": "20:00" }, { "day": "FRIDAY", "from": "13:00", "to": "15:00" }]
+  },
+  {
+    "id": "ornek-diyetisyen-a", "kind": "dietitian", "name": { "tr": "Örnek Diyetisyen A", "en": "Sample Dietitian A" },
+    "specialty": { "tr": "Karbonhidrat sayımı", "en": "Carbohydrate counting" },
+    "about": { "tr": "Uydurma profil. Karbonhidrat sayımı, öğün sonrası yükselişler, çocuklarda beslenme.", "en": "Invented profile. Carbohydrate counting, rises after meals, nutrition for children." },
+    "languages": ["tr", "en"], "visits": ["online"], "minutes": 30,
+    "weekly": [{ "day": "MONDAY", "from": "10:00", "to": "13:00" }, { "day": "WEDNESDAY", "from": "10:00", "to": "13:00" }]
+  },
+  {
+    "id": "ornek-diyetisyen-b", "kind": "dietitian", "name": { "tr": "Örnek Diyetisyen B", "en": "Sample Dietitian B" },
+    "specialty": { "tr": "Spor ve çölyakla beslenme", "en": "Nutrition for sport and coeliac disease" },
+    "about": { "tr": "Uydurma profil. Spor günleri, çölyak eşlik eden diyabet, vejetaryen beslenme.", "en": "Invented profile. Sports days, diabetes with coeliac disease, vegetarian eating." },
+    "languages": ["tr"], "visits": ["online", "inPerson"], "minutes": 30,
+    "institution": { "name": { "tr": "Örnek Beslenme Merkezi", "en": "Sample Nutrition Centre" }, "address": { "tr": "Uydurma adres", "en": "Invented address" }, "phone": "0000 000 00 00" },
+    "weekly": [{ "day": "THURSDAY", "from": "15:00", "to": "18:00" }, { "day": "SATURDAY", "from": "10:00", "to": "13:00" }]
+  }
+]
