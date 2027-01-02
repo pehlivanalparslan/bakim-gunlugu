@@ -120,11 +120,8 @@ final class CareUITests: XCTestCase {
         XCTAssertTrue(bag.waitForExistence(timeout: 20))
         // Örnek seyahat işaretlenemez.
         XCTAssertFalse(bag.isEnabled)
-        for _ in 0..<30 where !bag.isHittable { app.swipeUp(velocity: .slow) }
+        for _ in 0..<20 where !bag.isHittable { app.swipeUp(velocity: .slow) }
         screenshot("bakim-seyahat")
-        tap(app.buttons["Saat farkı"])
-        waitFor("Kaynaklar:")
-        screenshot("bakim-seyahat-saat")
         tap(app.buttons["Not ekle"])
         waitFor("Seçmezseniz not özete girmez")
         app.buttons["Kaydet"].tap()

@@ -43,12 +43,14 @@ class MealController {
 
     private final Foods foods;
     private final OwnFoods own;
+    private final Recipes recipes;
     private final MealPhoto photo;
     private final Plans plans;
 
-    MealController(Foods foods, OwnFoods own, MealPhoto photo, Plans plans) {
+    MealController(Foods foods, OwnFoods own, Recipes recipes, MealPhoto photo, Plans plans) {
         this.foods = foods;
         this.own = own;
+        this.recipes = recipes;
         this.photo = photo;
         this.plans = plans;
     }
@@ -58,6 +60,11 @@ class MealController {
         // Kişinin kendi besinleri ne yediğini gösterir; öğünleri göremeyen onları da göremez.
         var all = Stream.concat(person.may(Permission.MEALS) ? own.all().stream() : Stream.empty(), foods.all().stream()).toList();
         return new FoodTable(photo.kind(), WEIGHED_MARGIN, PHOTO_MARGIN, LABEL_MARGIN, all);
+    }
+
+    @GetMapping("/api/v1/recipes")
+    List<Recipes.RecipeView> recipes() {
+        return recipes.all();
     }
 
     @PutMapping(path = "/api/v1/foods/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)

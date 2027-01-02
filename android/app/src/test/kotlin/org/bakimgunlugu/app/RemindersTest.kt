@@ -177,7 +177,9 @@ class RemindersTest {
         }
         fun open() {
             val logins = store("diary", DiaryLogin.serializer()).apply { save(DiaryLogin(HOME, "ABCDEFGHJKLMNP23")) }
-            compose.setContent { AppTheme { MainScreen(LiveViewModel(store("source", SavedSource.serializer())), DayViewModel(logins, diary, makeDiary = { diary }, io = Dispatchers.Unconfined)) } }
+            val live = LiveViewModel(store("source", SavedSource.serializer()))
+            val day = DayViewModel(logins, diary, makeDiary = { diary }, io = Dispatchers.Unconfined)
+            compose.setContent { AppTheme { MainScreen(live, day) } }
             compose.waitForIdle()
         }
         Reminders.setOn(app, true)
@@ -198,7 +200,8 @@ class RemindersTest {
         val model = DayViewModel(store("diary", DiaryLogin.serializer()).apply { save(login) }, diary, makeDiary = { diary }, io = Dispatchers.Unconfined)
         Reminders.setOn(app, true)
         Reminders.update(app, model.who, view(eye.copy(at = Instant.now().plusSeconds(86_400).toString())))
-        compose.setContent { AppTheme { MainScreen(LiveViewModel(store("source", SavedSource.serializer())), model) } }
+        val live = LiveViewModel(store("source", SavedSource.serializer()))
+        compose.setContent { AppTheme { MainScreen(live, model) } }
         compose.waitForIdle()
         assertEquals(1, alarms.size)
         me = Me("x", "Teyze", "Refakatçi", false, listOf("glucose"))

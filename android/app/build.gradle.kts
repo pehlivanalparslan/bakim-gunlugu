@@ -39,7 +39,14 @@ android {
         compose = true
         buildConfig = true
     }
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    // Tasarım renkleri, yazı tipleri, lisansları ve tarif resimleri iPhone ile ortaktır.
+    sourceSets["main"].assets.directories.addAll(listOf("../../design", "../../contract/recipes"))
+    androidResources.ignoreAssetsPattern = "tokens.json:README.md:draw.js"
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        // Aynı testler her tasarımda çalışır: ./gradlew test -Pdesign=kadran
+        unitTests.all { it.systemProperty("design", providers.gradleProperty("design").getOrElse("ufuk")) }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

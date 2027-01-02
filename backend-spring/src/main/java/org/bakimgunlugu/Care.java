@@ -98,6 +98,12 @@ class Care {
             var selected = records().stream().filter(VisitSummary::isSelectedQuestion).filter(r -> !r.id().equals(record.id())).count();
             CareInput.require(selected < VisitSummary.QUESTIONS, tr("Randevu özetine en çok 3 soru seçilebilir; önce birinin seçimini kaldırın"));
         }
+        // Ülkeyi henüz bilmeyen eski uygulama listeyi işaretleyince ülke ve uçuş silinmesin.
+        if (record.kind().equals("trip") && record.plan() == null) {
+            var known = records().stream().filter(r -> r.id().equals(record.id())).findFirst();
+            store(id.toString(), known.map(r -> record.with(r.plan())).orElse(record));
+            return;
+        }
         store(id.toString(), record);
     }
 

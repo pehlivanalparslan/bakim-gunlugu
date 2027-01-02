@@ -68,7 +68,6 @@ import org.bakimgunlugu.core.HourBand
 import org.bakimgunlugu.core.Report
 import org.bakimgunlugu.core.ReportDay
 import org.bakimgunlugu.core.Target
-import org.bakimgunlugu.core.changeText
 import org.bakimgunlugu.core.dayText
 import org.bakimgunlugu.core.formatDayMonth
 import org.bakimgunlugu.core.formatPercent
@@ -85,11 +84,11 @@ private enum class Section(private val labelKey: String) {
     val label get() = trOf(labelKey)
 }
 
-private class Loaded(val section: Section, val days: Int, val error: String? = null, val show: (@Composable (reload: () -> Unit) -> Unit)? = null)
+private class Loaded(val section: Section, val days: Int, val error: String? = null, val report: Report? = null, val show: (@Composable (reload: () -> Unit) -> Unit)? = null)
 
 private suspend fun DayViewModel.read(section: Section, days: Int): Loaded {
     return when (section) {
-        Section.GLUCOSE -> request { it.report(days) }.let { Loaded(section, days) { reload -> Content(it, this, reload) } }
+        Section.GLUCOSE -> request { it.report(days) }.let { Loaded(section, days, report = it) { reload -> Content(it, this, reload) } }
         Section.MEALS -> request { it.meals(days) }.let { Loaded(section, days) { _ -> MealsContent(it, personal) } }
         Section.SLEEP -> request { it.sleep(days) }.let { Loaded(section, days) { reload -> SleepContent(it, this, reload) } }
         Section.VISIT -> request { it.visit(days) }.let { Loaded(section, days) { _ -> VisitContent(it, personal) } }
@@ -120,12 +119,13 @@ fun ReportScreen(model: DayViewModel) {
             return@Scaffold
         }
         Column(body.verticalScroll(rememberScrollState())) {
-            TopBar(tr("Rapor"))
-            Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 24.dp), gap) {
+            // Başka dönemin sonucu yeni başlık altında görünmez.
+            val current = loaded?.takeIf { it.days == days && it.section == section }
+            ReportHero(current?.report) {
                 Choice(Section.entries.filter { model.owner || it == Section.GLUCOSE || it == Section.MEALS }, section, { it.label }) { section = it }
                 Choice(reportPeriods, reportPeriods.first { it.first == days }, { it.second }) { days = it.first }
-                // Başka dönemin sonucu yeni başlık altında görünmez.
-                val current = loaded?.takeIf { it.days == days && it.section == section }
+            }
+            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 24.dp), gap) {
                 val show = current?.show
                 when {
                     current == null -> Text(tr("Yükleniyor…"), Modifier.padding(8.dp), color = Tint.muted)
@@ -141,15 +141,6 @@ fun ReportScreen(model: DayViewModel) {
 }
 
 @Composable
-private fun bandColor(code: String) = when (code) {
-    "VERY_LOW" -> Tint.rangeVeryLow
-    "LOW" -> Tint.rangeLow
-    "IN_RANGE" -> Tint.glucose
-    "HIGH" -> Tint.rangeHigh
-    else -> Tint.rangeVeryHigh
-}
-
-@Composable
 private fun Content(report: Report, model: DayViewModel, reload: () -> Unit) {
     val target = report.target
     Small(tr("{0} – {1}. Ölçülen süre {2}, {3} günde veri var.", formatDayMonth(report.from), formatDayMonth(report.to), formatPercent(report.coveragePercent), report.daysWithData) +
@@ -158,12 +149,8 @@ private fun Content(report: Report, model: DayViewModel, reload: () -> Unit) {
         Problem(tr("Bu dönemin yalnız bir kısmı ölçüldü. Yüzdeler ölçülen süreye göredir; ölçülmeyen süre hiçbir aralığa yazılmadı."))
     }
     Panel {
-        Heading(tr("Hedef aralıkta geçen süre"), style = Type.section)
-        val inRange = report.inRange
-        if (inRange == null) Text(tr("Veri yok"), Modifier.padding(vertical = 6.dp), color = Tint.muted, style = Type.question) else {
-            Text(formatPercent(inRange.percent), style = Type.total)
-            Small(tr("Günde ortalama {0}. {1}–{2} mg/dL, hedef en az %{3}.", perDay(inRange.percent), target.lowMgDl, target.highMgDl, target.goalPercent))
-            changeText(report)?.let { Small("$it.") }
+        Heading(tr("Aralıkların payı"), style = Type.section)
+        if (report.inRange == null) Text(tr("Veri yok"), Modifier.padding(vertical = 6.dp), color = Tint.muted, style = Type.question) else {
             Row(Modifier.padding(top = 14.dp, bottom = 6.dp).fillMaxWidth().height(28.dp), Arrangement.spacedBy(2.dp)) {
                 report.bands.filter { it.percent > 0 }.forEach {
                     Box(Modifier.weight(max(it.percent, 1.0).toFloat()).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(bandColor(it.code)))
@@ -270,6 +257,7 @@ private fun TargetForm(target: Target, model: DayViewModel, onSaved: () -> Unit)
                 try {
                     model.request { it.saveTarget(Target(next[0]!!, next[1]!!, next[2]!!)) }
                     open = false
+                    model.targetChanged()
                     onSaved()
                 } catch (e: DiaryException) {
                     error = e.message

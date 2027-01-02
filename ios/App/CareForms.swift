@@ -161,34 +161,9 @@ struct CareFormSheet: View {
                 dayPicker(tr("Dönüş"), bind(draft, \.endsOn))
             }
             .turkishPicker()
-            trip(draft).task { await model.loadCountries() }
         }
         if draft.kind != .supply, draft.kind != .trip { moment(draft) }
         if draft.editing { deleteButton }
-    }
-
-    @ViewBuilder
-    private func destination(_ draft: CareDraft) -> some View {
-        let found = draft.country == nil ? (model.countries ?? []).search(draft.countryText) : []
-        let zones = model.countries?.first { $0.code == draft.country }?.zones ?? []
-        field(tr("Hangi ülkeye?"), bind(draft, \.countryText), limit: 60)
-        if !found.isEmpty { Chips(options: found.map(\.name), chosen: nil) { index in choose { next, _ in next.choose(country: found[index]) } } }
-        hint(model.countries?.isEmpty == true ? tr("Ülke listesi alınamadı. Seyahati şimdi kaydedip ülkeyi sonra seçebilirsiniz.") : tr("Yazıp listeden seçin. Türkiye içindeyse boş bırakın."))
-        if zones.count > 1 {
-            Text(tr("Saati hangi yerle aynı?")).type(.bodyStrong)
-            Chips(options: zones.map(\.name), chosen: zones.firstIndex { $0.id == draft.zone }) { index in
-                bind(draft, \.zone).wrappedValue = zones[index].id == draft.zone ? nil : zones[index].id
-            }
-        }
-    }
-
-    private func trip(_ draft: CareDraft) -> some View {
-        VStack(alignment: .leading, spacing: 20) {
-            destination(draft)
-            Toggle(tr("Uçakla gidiyoruz"), isOn: bind(draft, \.flight)).type(.body)
-            field(tr("Günde toplam kaç ünite insülin? (isteğe bağlı)"), bind(draft, \.insulin), .numberPad, limit: 3)
-            hint(tr("Yalnız yanınıza kaç kalem alacağınızı saymak içindir; doz önerisi değildir."))
-        }
     }
 
     private func bind<Value>(_ draft: CareDraft, _ path: WritableKeyPath<CareDraft, Value> & Sendable) -> Binding<Value> {

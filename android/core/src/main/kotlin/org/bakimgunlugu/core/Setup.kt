@@ -5,9 +5,9 @@ import java.time.Instant
 
 /** İlk açılış rehberinin adımları; her biri geçilebilir. */
 enum class GuideStep {
-    WELCOME, SENSOR, PUMP, PHONE, DIARY, DONE;
+    WELCOME, DESIGN, SENSOR, PUMP, PHONE, DIARY, DONE;
 
-    /** Karşılama ve özet sayılmaz: "Adım 2 / 4". */
+    /** Karşılama ve özet sayılmaz: "Adım 2 / 5". */
     val number get() = ordinal.takeIf { this != WELCOME && this != DONE }
     val next get() = entries.getOrElse(ordinal + 1) { DONE }
     val previous get() = entries.getOrNull(ordinal - 1)

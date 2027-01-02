@@ -43,6 +43,7 @@ import org.bakimgunlugu.core.VisitSummary
 import org.bakimgunlugu.core.carePlaces
 import org.bakimgunlugu.core.formatDateTime
 import org.bakimgunlugu.core.formatDayMonth
+import org.bakimgunlugu.core.countryName
 import org.bakimgunlugu.core.search
 import org.bakimgunlugu.core.tr
 
@@ -75,6 +76,11 @@ internal fun TripsSection(model: CareViewModel, view: CareView) = Section(tr("Se
             Text(tr("Bilmeniz gerekenler"), style = Type.label)
             Column { trip.guides.forEach { TripGuideRow(it) } }
         }
+        // Ülke sorulmadan önce yazılmış seyahatte nereye gidildiği bilinmez; numara tahmin edilmez.
+        val country = trip.country ?: "TR".takeIf { view.records.any { it.id == trip.recordId && it.plan != null } }
+        var help by rememberSaveable(trip.recordId) { mutableStateOf(false) }
+        SecondButton(country?.let { tr("Acil yardım: {0}", countryName(it)) } ?: tr("Acil yardım")) { help = true }
+        if (help) HelpSheet(country, { kind, here -> model.day.request { it.places(kind, here) } }) { help = false }
         trip.note?.let { Small(it) }
         if (record == null) Small(tr("Örnek seyahat; işaretlenemez.")) else SecondButton(tr("Seyahati düzenle")) { model.edit(record) }
     }

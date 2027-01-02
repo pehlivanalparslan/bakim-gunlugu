@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { deleteFood, fetchFoods, readPhoto, type Food, type FoodTable, type FrequentMeal } from './api';
 import { formatNumber } from './format';
 import { Icon } from './Icon';
+import { RecipeBook } from './Recipes';
+import { fromRecipe } from './recipeBook';
 import { LabelForm } from './LabelForm';
 import { eaten, estimate, fromList, fromPhoto, groups, hint, put, search, shrink, staples, stepped, total, type Pick, type Total, type Unit } from './meal';
 import { tr } from './i18n';
@@ -17,10 +19,15 @@ export function MealEstimate({ chosen, frequent, onUse, onClose }: {
   const [looking, setLooking] = useState(false);
   const [message, setMessage] = useState<string>();
   const [label, setLabel] = useState(false);
+  const [cooking, setCooking] = useState(false);
   const [removing, setRemoving] = useState<Food>();
 
   useEffect(() => { fetchFoods().then(setTable, (e: Error) => setMessage(e.message)); }, []);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+
+  // Tariften gelen yiyeceğin miktarı, küçük ekranda da hemen görünsün.
+  const chosenList = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (table && !cooking && picks.at(-1)?.recipe) chosenList.current?.scrollIntoView?.({ block: 'start' }); }, [table, cooking]);
 
   const nextKey = useRef(chosen.length);
   const add = (added: Pick[]) => {
@@ -78,6 +85,15 @@ export function MealEstimate({ chosen, frequent, onUse, onClose }: {
       <span><span>{f.name}</span> <span className="meta">{hint(f)}</span></span><Icon name="plus" />
     </button>
   );
+  if (cooking) return (
+    <section className="panel estimate" aria-label={tr('Tariflerden seç')}>
+      <div className="sheet-top">
+        <h3>{tr('Tarifler')}</h3>
+        <button type="button" className="square" aria-label={tr('Kapat')} onClick={() => setCooking(false)}><Icon name="close" /></button>
+      </div>
+      <RecipeBook onAdd={(recipe) => { add([fromRecipe(recipe)]); setCooking(false); }} />
+    </section>
+  );
   return (
     <section className="panel estimate" aria-label={tr('Karbonhidrat tahmini')}
       // Enter, içinde bulunduğu kayıt formunu göndermesin.
@@ -113,11 +129,12 @@ export function MealEstimate({ chosen, frequent, onUse, onClose }: {
       )}
       {table && (label ? <LabelForm margin={table.labelMargin ?? 0.2} onAdd={addLabel} onClose={() => setLabel(false)} />
         : <button type="button" className="with-icon" onClick={() => setLabel(true)}><Icon name="camera" />{' '}{tr('Paketli besinin etiketini oku')}</button>)}
+      {table && !label && <button type="button" onClick={() => setCooking(true)}>{tr('Tariflerden seç')}</button>}
       {preview && <img className="preview" src={preview} alt={tr('Seçilen öğün fotoğrafı')} />}
       {test && <p className="banner"><strong>{tr('Test verisi.')}</strong>{' '}{tr('Fotoğraf sonucu uydurmadır, fotoğrafınıza bakılmadı. Bu sayıyla insülin yapmayın.')}</p>}
       {message && <p role="alert" className="banner">{message}</p>}
       {table && picks.length > 0 && (
-        <div role="group" aria-label={tr('Öğündekiler')}>
+        <div role="group" aria-label={tr('Öğündekiler')} ref={chosenList}>
           <h3>{tr('Öğündekiler')}</h3>
           {picks.map((p) => {
             const part = estimate(p, table);
@@ -136,8 +153,8 @@ export function MealEstimate({ chosen, frequent, onUse, onClose }: {
                     change(p.key, { unit, amount: typeof unit === 'number' ? '1' : typeof p.unit === 'number' ? '' : p.amount });
                   }}>
                     {p.unit === 'photo' && <option value="photo">{tr('gram, fotoğraftan tahmin')}</option>}
-                    {p.portions.map((o, i) => <option key={o.label} value={i}>{o.label} ({formatNumber(o.grams)} {p.measure ?? 'g'})</option>)}
-                    <option value="weighed">{p.measure === 'ml' ? tr('ml, ölçüldü') : tr('gram, tartıldı')}</option>
+                    {p.portions.map((o, i) => <option key={o.label} value={i}>{p.recipe ? o.label : `${o.label} (${formatNumber(o.grams)} ${p.measure ?? 'g'})`}</option>)}
+                    {!p.recipe && <option value="weighed">{p.measure === 'ml' ? tr('ml, ölçüldü') : tr('gram, tartıldı')}</option>}
                   </select>
                 </label>
                 <p className="meta">{part ? tr('{0} g karbonhidrat ({1}–{2} g)', Math.round(part.carbs), Math.round(part.low), Math.round(part.high)) : tr('Miktarı sayı olarak yazın.')}</p>

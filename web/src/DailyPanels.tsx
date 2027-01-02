@@ -3,6 +3,8 @@ import { saveCare, type CareRecord, type CareView, type Trip } from './careApi';
 import type { FormRequest } from './CareForms';
 import { Panel, Row, Rows } from './careParts';
 import { formatShortDay, turkeyDay } from './format';
+import { Help } from './Help';
+import { countryName } from './help';
 import { Icon } from './Icon';
 import { tr } from './i18n';
 
@@ -25,6 +27,9 @@ function TripList({ trip, record, ask, reload }: { trip: Trip; record?: CareReco
   useEffect(() => setDone(saved), [saved.join()]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [help, setHelp] = useState(false);
+  // Ülke sorulmadan önce yazılmış seyahatte nereye gidildiği bilinmez; numara tahmin edilmez.
+  const country = trip.country ?? (record?.plan && 'TR');
   const toggle = (code: string) => {
     const next = done.includes(code) ? done.filter((c) => c !== code) : [...done, code];
     setDone(next);
@@ -46,39 +51,43 @@ function TripList({ trip, record, ask, reload }: { trip: Trip; record?: CareReco
     </li>
   );
   return (
-    <section className="trip" aria-label={trip.name}>
-      <div className="panel-top">
-        <h3>{trip.name}{trip.countryName && `, ${trip.countryName}`}</h3>
-        {record?.editable && <button onClick={() => ask({ kind: 'trip', record })}>{tr('Düzenle')}</button>}
-      </div>
-      <p className="meta">{tr('{0} – {1}, {2} gün · {3}/{4} hazır', formatShortDay(trip.startsOn), formatShortDay(trip.endsOn), trip.days, done.length, all.length)}</p>
-      <h4>{tr('Yola çıkmadan ve yolda')}</h4>
-      <ul>
-        {trip.steps.map((s) => tick(s.code, <>
-          <span className={s.due && !done.includes(s.code) ? 'tag' : 'meta'}>{s.due && !done.includes(s.code) ? tr('Günü geldi, {0}', formatShortDay(s.on)) : formatShortDay(s.on)}</span>{' '}
-          {s.text}
-        </>))}
-      </ul>
-      <h4>{tr('Çanta')}</h4>
-      <ul>
-        {trip.items.map((i) => tick(i.code, <>
-          {i.text}{i.need !== undefined && `: ${tr('{0} adet', i.need)}`}{i.inBag !== undefined && <>{' '}<span className="meta">{tr('(çantada {0})', i.inBag)}</span></>}
-        </>))}
-      </ul>
-      <h4>{tr('Bilmeniz gerekenler')}</h4>
-      {trip.guides.map((g) => (
-        <details key={g.title}>
-          <summary><span>{g.title}</span><Icon name="next" size={18} /></summary>
-          <ul className="bullets">{g.lines.map((l) => <li key={l}>{l}</li>)}</ul>
-          <p className="meta">{tr('Kaynaklar:')}{' '}
-            {g.sources.map((s, i) => <span key={s.url}>{i > 0 && ' · '}<a href={s.url} target="_blank" rel="noopener noreferrer">{s.name}</a></span>)}
-          </p>
-        </details>
-      ))}
-      <p className="meta">{trip.note}</p>
-      {!record?.editable && <p className="meta">{tr('Örnek seyahat; işaretler kaydedilmez.')}</p>}
-      {error && <p role="alert" className="banner">{error}</p>}
-    </section>
+    <>
+      <section className="trip" aria-label={trip.name}>
+        <div className="panel-top">
+          <h3>{trip.name}{trip.countryName && `, ${trip.countryName}`}</h3>
+          {record?.editable && <button onClick={() => ask({ kind: 'trip', record })}>{tr('Düzenle')}</button>}
+        </div>
+        <p className="meta">{tr('{0} – {1}, {2} gün · {3}/{4} hazır', formatShortDay(trip.startsOn), formatShortDay(trip.endsOn), trip.days, done.length, all.length)}</p>
+        <h4>{tr('Yola çıkmadan ve yolda')}</h4>
+        <ul>
+          {trip.steps.map((s) => tick(s.code, <>
+            <span className={s.due && !done.includes(s.code) ? 'tag' : 'meta'}>{s.due && !done.includes(s.code) ? tr('Günü geldi, {0}', formatShortDay(s.on)) : formatShortDay(s.on)}</span>{' '}
+            {s.text}
+          </>))}
+        </ul>
+        <h4>{tr('Çanta')}</h4>
+        <ul>
+          {trip.items.map((i) => tick(i.code, <>
+            {i.text}{i.need !== undefined && `: ${tr('{0} adet', i.need)}`}{i.inBag !== undefined && <>{' '}<span className="meta">{tr('(çantada {0})', i.inBag)}</span></>}
+          </>))}
+        </ul>
+        <h4>{tr('Bilmeniz gerekenler')}</h4>
+        {trip.guides.map((g) => (
+          <details key={g.title}>
+            <summary><span>{g.title}</span><Icon name="next" size={18} /></summary>
+            <ul className="bullets">{g.lines.map((l) => <li key={l}>{l}</li>)}</ul>
+            <p className="meta">{tr('Kaynaklar:')}{' '}
+              {g.sources.map((s, i) => <span key={s.url}>{i > 0 && ' · '}<a href={s.url} target="_blank" rel="noopener noreferrer">{s.name}</a></span>)}
+            </p>
+          </details>
+        ))}
+        <button className="with-icon" onClick={() => setHelp(true)}><Icon name="phone" />{country ? tr('Acil yardım: {0}', countryName(country)) : tr('Acil yardım')}</button>
+        <p className="meta">{trip.note}</p>
+        {!record?.editable && <p className="meta">{tr('Örnek seyahat; işaretler kaydedilmez.')}</p>}
+        {error && <p role="alert" className="banner">{error}</p>}
+      </section>
+      {help && <Help canSearch country={country} onClose={() => setHelp(false)} />}
+    </>
   );
 }
 

@@ -8,73 +8,35 @@ struct TripsSection: View {
     var body: some View {
         CareSection(title: tr("Seyahat hazırlığı"), action: tr("Seyahat ekle"), perform: { model.add(.trip) }) {
             let trips = view.trips ?? []
-            if trips.isEmpty { muted(tr("Nereye ve ne zaman gideceğinizi yazın; yapılacaklar günlere bölünür, gereken malzeme iki katıyla hesaplanır.")) }
-            ForEach(trips, id: \.recordId) { trip in TripRows(model: model, trip: trip, own: view.editable(trip.recordId) != nil) }
-        }
-    }
-}
-
-private struct TripRows: View {
-    let model: CareModel
-    let trip: CareView.Trip
-    let own: Bool
-
-    var body: some View {
-        Text(trip.title).type(.bodyStrong)
-        muted(tr("{0} – {1}, {2} gün. {3}/{4} hazır.", formatDayMonth(trip.startsOn), formatDayMonth(trip.endsOn), trip.days, trip.doneCount, trip.size))
-        if let steps = trip.steps, !steps.isEmpty {
-            Text(tr("Yola çıkmadan ve yolda")).type(.bodyStrong)
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(steps, id: \.code) { row($0.code, $0.label, $0.done) }
-            }
-        }
-        Text(tr("Çanta")).type(.bodyStrong)
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(trip.items, id: \.code) { row($0.code, $0.label, $0.done) }
-        }
-        if let guides = trip.guides, !guides.isEmpty {
-            Text(tr("Bilmeniz gerekenler")).type(.bodyStrong)
-            ForEach(guides, id: \.title) { guide($0) }
-        }
-        if let note = trip.note { muted(note) }
-        if own {
-            Button(tr("Seyahati düzenle")) { model.edit(trip.recordId, orAdd: .trip) }.buttonStyle(SecondaryButtonStyle())
-        } else { muted(tr("Örnek seyahat; işaretlenemez.")) }
-    }
-
-    private func row(_ code: String, _ label: String, _ done: Bool) -> some View {
-        Button { Task { await model.toggle(trip: trip.recordId, code) } } label: {
-            HStack(spacing: 12) {
-                Image(systemName: done ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 22)).foregroundStyle(done ? Palette.accent : Palette.textMuted).accessibilityHidden(true)
-                Text(label).type(.body).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.vertical, 6)
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityValue(done ? tr("Hazır") : tr("Hazır değil"))
-        .disabled(!own || model.busy)
-    }
-
-    /// Başlığa dokununca açılır; kuralların altında kaynakları vardır.
-    private func guide(_ guide: CareView.Trip.Guide) -> some View {
-        DisclosureGroup {
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(guide.lines, id: \.self) { Text(verbatim: "• " + $0).type(.body).frame(maxWidth: .infinity, alignment: .leading) }
-                muted(tr("Kaynaklar:"))
-                ForEach(guide.sources, id: \.url) { source in
-                    if let url = URL(string: source.url) {
-                        Link(source.name, destination: url).type(.secondary).foregroundStyle(Palette.accent).multilineTextAlignment(.leading).frame(minHeight: 44)
+            if trips.isEmpty { muted(tr("Gidiş ve dönüş gününü yazın; gereken set ve sensör sayısı iki katıyla hesaplanır.")) }
+            ForEach(trips, id: \.recordId) { trip in
+                let own = view.editable(trip.recordId) != nil
+                Text(trip.name).type(.bodyStrong)
+                muted(tr("{0} – {1}, {2} gün. {3}/{4} hazır.", formatDayMonth(trip.startsOn), formatDayMonth(trip.endsOn), trip.days, trip.items.filter(\.done).count, trip.items.count))
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(trip.items, id: \.code) { item in
+                        Button { Task { await model.toggle(trip: trip.recordId, item.code) } } label: { row(item) }
+                            .buttonStyle(.plain)
+                            .accessibilityValue(item.done ? tr("Hazır") : tr("Hazır değil"))
+                            .disabled(!own || model.busy)
                     }
                 }
+                if own {
+                    Button(tr("Seyahati düzenle")) { model.edit(trip.recordId, orAdd: .trip) }.buttonStyle(SecondaryButtonStyle())
+                } else { muted(tr("Örnek seyahat; işaretlenemez.")) }
             }
-            .padding(.top, 4)
-        } label: {
-            Text(guide.title).type(.bodyStrong).foregroundStyle(Palette.text).multilineTextAlignment(.leading).frame(minHeight: 44)
         }
-        .tint(Palette.accent)
+    }
+
+    private func row(_ item: CareView.Trip.Item) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: item.done ? "checkmark.square.fill" : "square")
+                .font(.system(size: 22)).foregroundStyle(item.done ? Palette.accent : Palette.textMuted).accessibilityHidden(true)
+            Text(item.label).type(.body).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, 6)
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
     }
 }
 

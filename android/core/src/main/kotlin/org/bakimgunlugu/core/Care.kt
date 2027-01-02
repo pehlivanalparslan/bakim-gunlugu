@@ -27,7 +27,7 @@ data class CareView(
 @Serializable data class TripItem(val code: String, val text: String, val need: Int? = null, val inBag: Int? = null, val done: Boolean)
 @Serializable data class Trip(val recordId: String, val name: String, val startsOn: String, val endsOn: String, val days: Int, val items: List<TripItem>,
     /** Eski sunucu göndermez. */
-    val steps: List<TripStep> = emptyList(), val guides: List<TripGuide> = emptyList(), val countryName: String? = null, val note: String? = null) {
+    val steps: List<TripStep> = emptyList(), val guides: List<TripGuide> = emptyList(), val country: String? = null, val countryName: String? = null, val note: String? = null) {
     val doneCount get() = items.count { it.done } + steps.count { it.done }
     val size get() = items.size + steps.size
 }

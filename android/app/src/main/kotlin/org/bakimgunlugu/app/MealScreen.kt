@@ -1,7 +1,9 @@
 package org.bakimgunlugu.app
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
@@ -23,17 +25,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,6 +58,7 @@ import java.io.File
 import java.io.IOException
 import kotlin.math.max
 import kotlin.math.roundToInt
+import androidx.lifecycle.viewmodel.compose.viewModel
 import org.bakimgunlugu.core.AmountUnit
 import org.bakimgunlugu.core.Food
 import org.bakimgunlugu.core.FoodPick
@@ -80,6 +85,13 @@ internal fun MealScreen(model: DayViewModel, meal: MealEstimate, modifier: Modif
     // Açık başlık ve miktarı seçilen yiyecek; ikincisi öğündeyse sırasıyla, değilse null ile birliktedir.
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Pair<Int?, FoodPick>?>(null) }
+    var cooking by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        meal.asked?.let {
+            editing = null to it
+            model.changeMeal(meal.copy(asked = null))
+        }
+    }
     fun put(pick: FoodPick) {
         model.changeMeal(meal.copy(picks = meal.picks.put(pick)))
         query = ""
@@ -88,6 +100,13 @@ internal fun MealScreen(model: DayViewModel, meal: MealEstimate, modifier: Modif
         FoodEditor(pick, meal, index != null, modifier, { editing = null }) { next ->
             if (index == null) put(next) else model.changeMeal(meal.copy(picks = meal.picks.mapIndexed { i, old -> if (i == index) next else old }))
             editing = null
+        }
+        return
+    }
+    if (cooking) {
+        RecipeScreen(viewModel(key = "mealRecipes") { RecipeViewModel(model) }, modifier, { cooking = false }) {
+            editing = null to FoodPick.of(it)
+            cooking = false
         }
         return
     }
@@ -126,6 +145,7 @@ internal fun MealScreen(model: DayViewModel, meal: MealEstimate, modifier: Modif
             }
         }
         SecondButton(tr("Paketli besinin etiketini oku"), enabled, model::openLabel)
+        SecondButton(tr("Tariflerden seç"), enabled) { cooking = true }
         val eaten = meal.table.eatenIn(model.frequent)
         if (eaten.isNotEmpty()) FoodCard(tr("Sık yenenler")) { eaten.forEach { ListedFood(it, enabled, choose, add) } }
         if (meal.table.own.isNotEmpty()) OwnFoods(model, meal, enabled, choose, add)
@@ -157,11 +177,28 @@ private fun PhotoButtons(model: DayViewModel, meal: MealEstimate, enabled: Boole
     if (picture != null) Image(picture, tr("Seçilen öğün fotoğrafı"), Modifier.fillMaxWidth().heightIn(max = 220.dp).clip(CardShape), contentScale = ContentScale.Crop)
 }
 
+/**
+ * Kamera uygulamasını açmadan önce kamera iznini ister. Uygulama görüntülü görüşme için bu izni bildirdiğinden, izin yokken
+ * Android başka kamera uygulamasını da açtırmaz. [onResult] izin verilmediyse false alır.
+ */
+@Composable
+internal fun rememberCameraPermission(onResult: (Boolean) -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val latest by rememberUpdatedState(onResult)
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { latest(it) }
+    return {
+        if (context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) latest(true)
+        else permission.launch(Manifest.permission.CAMERA)
+    }
+}
+
+internal val CAMERA_REFUSED get() = tr("Kamera izni verilmedi. İzni telefonun ayarlarından açabilir veya galeriden seçebilirsiniz.")
+
 /** Kamera veya galeri. [open] arka planda çalışır; kameranın geçici dosyası okununca silinir. */
 @Composable
 internal fun <T> PhotoSource(label: String, enabled: Boolean, open: (Context, Uri) -> T?, onPhoto: (() -> T?) -> Unit) {
     val context = LocalContext.current
-    var noCamera by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
         val file = photoFile(context)
         if (taken) onPhoto { try { open(context, Uri.fromFile(file)) } finally { file.delete() } } else file.delete()
@@ -169,15 +206,17 @@ internal fun <T> PhotoSource(label: String, enabled: Boolean, open: (Context, Ur
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) onPhoto { open(context, uri) }
     }
-    MainButton(label, enabled) {
+    val shoot = rememberCameraPermission { given ->
         val file = photoFile(context).apply { parentFile!!.mkdirs() }
-        try {
+        problem = if (!given) CAMERA_REFUSED else try {
             camera.launch(FileProvider.getUriForFile(context, "${context.packageName}.photo", file))
+            null
         } catch (_: ActivityNotFoundException) {
-            noCamera = true
+            tr("Bu telefonda kamera uygulaması bulunamadı. Galeriden seçebilirsiniz.")
         }
     }
-    if (noCamera) Problem(tr("Bu telefonda kamera uygulaması bulunamadı. Galeriden seçebilirsiniz."))
+    MainButton(label, enabled, shoot)
+    Problem(problem)
     SecondButton(tr("Galeriden seç"), enabled) { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 }
 
@@ -235,21 +274,22 @@ private fun FoodEditor(start: FoodPick, meal: MealEstimate, editing: Boolean, mo
         Row(Modifier.fillMaxWidth(), gap, Alignment.Bottom) {
             val less = pick.stepped(false)
             SquareButton(Icons.minus, tr("Azalt"), less != null) { less?.let { pick = it } }
-            Box(Modifier.weight(1f)) { Field(tr("Miktar: {0}", pick.unit.label(pick.measure)), pick.amount, true, KeyboardType.Decimal) { pick = pick.copy(amount = it) } }
+            Box(Modifier.weight(1f)) { Field(tr("Miktar: {0}", pick.label(pick.unit)), pick.amount, true, KeyboardType.Decimal) { pick = pick.copy(amount = it) } }
             SquareButton(Icons.plus, tr("Artır")) { pick.stepped(true)?.let { pick = it } }
         }
         Panel(Modifier.selectableGroup(), PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
             // Fotoğraftan gelen gram tahmini yalnız değiştirilene kadar seçenektir.
-            (listOfNotNull(AmountUnit.Photo.takeIf { pick.unit == it }) + pick.portions.map(AmountUnit::Of) + AmountUnit.Weighed).forEach { unit ->
+            (listOfNotNull(AmountUnit.Photo.takeIf { pick.unit == it }) + pick.units).forEach { unit ->
                 val on = unit == pick.unit
                 Row(Modifier.fillMaxWidth().selectable(on, role = Role.RadioButton) { if (!on) pick = pick.with(unit) }.heightIn(min = 52.dp), gap, Alignment.CenterVertically) {
                     RadioButton(on, null)
-                    Text(unit.label(pick.measure), style = Type.bodyStrong)
+                    Text(pick.label(unit), style = Type.bodyStrong)
                 }
             }
         }
         estimate?.let {
-            Small(tr("{0} g arası olabilir. Porsiyon gramları yaklaşıktır; tartmak aralığı daraltır.", it.range))
+            Small(if (pick.recipe) tr("{0} g arası olabilir. Malzemeleri tartmak ve yemeği eşit porsiyonlara bölmek aralığı daraltır.", it.range)
+            else tr("{0} g arası olabilir. Porsiyon gramları yaklaşıktır; tartmak aralığı daraltır.", it.range))
         }
     }
 }

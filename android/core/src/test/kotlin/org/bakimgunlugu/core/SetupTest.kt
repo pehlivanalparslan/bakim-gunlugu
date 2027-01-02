@@ -12,8 +12,8 @@ class SetupTest {
     private fun log(minutes: Long) = InsulinLog(emptyList(), emptyList(), incomplete = false, now.minusSeconds(86_400), now.minusSeconds(minutes * 60))
 
     @Test fun `rehber adımları sırayla`() {
-        assertEquals(4, GuideStep.count)
-        assertEquals(listOf(null, 1, 2, 3, 4, null), GuideStep.entries.map { it.number })
+        assertEquals(5, GuideStep.count)
+        assertEquals(listOf(null, 1, 2, 3, 4, 5, null), GuideStep.entries.map { it.number })
         assertEquals(GuideStep.DONE, GuideStep.DONE.next)
         assertEquals(null, GuideStep.WELCOME.previous)
         assertEquals(GuideStep.SENSOR, GuideStep.PUMP.previous)

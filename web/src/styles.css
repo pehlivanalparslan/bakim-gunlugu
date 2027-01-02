@@ -319,9 +319,34 @@ dialog > * + * { margin-top: 1.25rem; }
 
 /* Bölümler ve bakım */
 .sections { max-width: 74rem; margin: 0 auto; padding: .75rem .75rem 0; }
-.sections .segments { max-width: 46rem; margin: 0 auto; overflow-x: auto; } .sections .segments button { padding-inline: 0; font-size: clamp(.8125rem, 3.7vw, 1rem); }
+.sections .segments { max-width: 46rem; margin: 0 auto; overflow-x: auto; } .sections .segments button { flex: 1 0 auto; padding-inline: .5rem; font-size: clamp(.8125rem, 3.7vw, 1rem); }
 .segments a { flex: 1; display: grid; place-items: center; padding: .5rem 0; border-radius: .875rem; color: inherit; font-weight: 600; text-decoration: none; font-size: clamp(.8125rem, 3.7vw, 1rem); }
 .segments button[aria-current="page"] { background: var(--segment-selected); }
+/* Tarifler. En büyük sayı bir porsiyonun karbonhidratıdır. */
+main.recipes { padding-bottom: 2rem; }
+.recipe-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; } .recipe-list[hidden] { display: none; }
+.recipe-list section { display: grid; grid-template-columns: minmax(0, 1fr); gap: .625rem; }
+.recipe-list > section > .recipe-card { max-width: 30rem; }
+.recipe-strip { display: flex; gap: .75rem; overflow-x: auto; padding-bottom: .5rem; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.recipe-strip > .recipe-card { flex: 0 0 14.5rem; scroll-snap-align: start; }
+.recipe-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .75rem; }
+.recipe-card { display: flex; flex-direction: column; align-items: stretch; gap: .125rem; padding: 0 0 .75rem; overflow: hidden; text-align: left; border-radius: 1.375rem; background: var(--surface); }
+.recipe-card:focus-visible { outline-offset: -3px; }
+.recipe-card > :not(.recipe-picture) { padding: 0 .875rem; } .recipe-card .meta { font-weight: 400; }
+.recipe-picture { display: grid; place-items: center; margin-bottom: .625rem; background: var(--meal-soft); }
+.recipe-picture.lunch { background: var(--accent-soft); } .recipe-picture.dinner { background: var(--glucose-band); } .recipe-picture.snack { background: var(--insulin-soft); }
+.recipe-picture img { display: block; width: 100%; height: 9rem; object-fit: contain; }
+.recipe-carbs { font-size: 1.1875rem; font-weight: 600; } .recipe-carbs, .recipe-total { color: var(--meal); }
+.recipe-page { scroll-margin-top: .5rem; display: grid; gap: .75rem; } .recipe-page h2:focus { outline: 0; }
+.recipe-page .recipe-picture { margin: 0; border-radius: 1.375rem; overflow: hidden; } .recipe-page .recipe-picture img { height: 15rem; }
+.recipe-main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: .75rem; align-items: start; }
+.recipe-main > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+.recipe-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; } .recipe-facts div { padding: .625rem .875rem; border-radius: .875rem; background: var(--surface); }
+.recipe-facts dd { font-weight: 600; }
+.recipe-servings { display: flex; align-items: center; gap: .5rem; margin: .5rem 0; } .recipe-servings strong { flex: 1; }
+.recipe-rows li { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .625rem 0; } .recipe-rows li > :last-child { text-align: right; } .recipe-rows .meta { display: block; }
+.recipe-steps { margin: .5rem 0 0; padding-left: 1.5rem; display: grid; gap: .75rem; } .recipe-steps li::marker { color: var(--accent); font-weight: 600; }
+.estimate .recipe-main, .estimate .recipe-facts { grid-template-columns: minmax(0, 1fr); } .estimate .recipe-page .panel, .estimate .recipe-facts div { border: 1px solid var(--line); }
 main.care { padding-bottom: 2rem; }
 .care-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; align-items: start; }
 .care-panel { display: grid; gap: .75rem; }
@@ -355,6 +380,8 @@ main.care { padding-bottom: 2rem; }
 main.news { max-width: 48rem; padding-bottom: 2rem; }
 .out { color: var(--accent); text-underline-offset: .2em; } .meta .out { font-weight: 600; }
 .out.button { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .5rem 1rem; border: 1px solid var(--line); border-radius: .875rem; font-weight: 600; text-decoration: none; }
+.help h4 { margin: 0; }
+.help { display: grid; gap: .75rem; } .help .call { display: grid; place-items: center; min-height: 3.75rem; border-radius: 1.125rem; background: var(--range-very-low); color: var(--background); font-size: 1.25rem; font-weight: 700; text-decoration: none; } .help .call span { display: inline-flex; align-items: center; gap: .5rem; }
 .headline { padding: .5rem 0; } .headline .out { display: block; padding: .25rem 0; color: var(--text); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; } .headline .out:hover { text-decoration: underline; }
 .person { display: grid; gap: .375rem; padding: .875rem 0; } .person h3 { font-size: 1rem; font-weight: 600; }
 
@@ -402,6 +429,21 @@ dialog > .primary { width: 100%; }
 :root[data-big] :is(button, .check, .tick, .photo, .files a, summary) { min-height: max(2.75rem, 60px); } :root[data-big] .primary { min-height: max(3.5rem, 72px); }
 :root[data-big] :is(.square, .clock button) { width: max(2.75rem, 60px); } :root[data-big] :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, .clock button) { min-height: max(3.25rem, 64px); }
 :root[data-big] :is(.tick, .check) input { width: max(1.5rem, 32px); height: max(1.5rem, 32px); }
+
+/* Uzman görüşmesi */
+.emergency-note { padding-left: .75rem; border-left: 5px solid currentColor; font-size: .9375rem; } .emergency-note a { display: inline-block; padding: .25rem 0; color: inherit; font-weight: 600; }
+.share-fields, .share-state, .shared-records { display: grid; gap: .625rem; } dialog h3 { font-size: 1.0625rem; font-weight: 600; } dialog form > section > .notes { margin-top: .5rem; }
+.share-fields .tick > span { display: grid; padding: .25rem 0; }
+.shared-records { max-height: 22rem; overflow: auto; padding: .875rem 1rem; border: 1px solid var(--line); border-radius: .875rem; font-size: .9375rem; } .shared-records h4 { font-size: 1rem; font-weight: 600; } .shared-records ul { list-style: disc; padding-left: 1.125rem; }
+.call-window { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border-radius: 0; background: #0A1419; }
+.call { display: flex; flex-direction: column; gap: .75rem; height: 100dvh; padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom)); background: #0A1419; color: #EAF1F4; }
+.call-status { font-weight: 600; } .call-note { font-size: .875rem; } .call-note a { color: inherit; font-weight: 600; }
+.call-view { position: relative; flex: 1; min-height: 8rem; overflow: hidden; border-radius: 1.125rem; background: #14222A; }
+.call-other, .call-other video { width: 100%; height: 100%; object-fit: contain; } .call-other audio { display: none; }
+.call-empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; text-align: center; font-size: 1.5rem; font-weight: 600; }
+.call-self { position: absolute; right: .75rem; bottom: .75rem; width: min(30%, 12rem); max-height: 40%; border: 2px solid #EAF1F4; border-radius: .75rem; background: #000; object-fit: cover; transform: scaleX(-1); }
+.call-buttons { display: flex; flex-wrap: wrap; gap: .5rem; } .call-buttons button { flex: 1 1 9rem; min-height: 3.25rem; border: 1px solid #5B707B; background: #14222A; color: #EAF1F4; }
+.call-buttons button[aria-pressed="true"] { border-color: #EAF1F4; } .call-buttons .leave { border: 0; background: #C6283A; color: #FFFFFF; }
 
 @media (min-width: 60rem) {
   main { padding: 1.5rem 2rem 3rem; gap: 1rem; }

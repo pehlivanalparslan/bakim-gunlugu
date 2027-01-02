@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -26,16 +27,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,10 +49,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -56,15 +64,19 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.io.File
 import java.time.Instant
+import org.bakimgunlugu.core.FoodPick
 import org.bakimgunlugu.core.Asked
 import org.bakimgunlugu.core.Command
+import org.bakimgunlugu.core.Design
 import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DiaryLogin
+import org.bakimgunlugu.core.GlucoseLimits
 import org.bakimgunlugu.core.InviteLink
 import org.bakimgunlugu.core.SavedSource
 import org.bakimgunlugu.core.Spot
 import org.bakimgunlugu.core.answer
 import org.bakimgunlugu.core.liveAnswer
+import org.bakimgunlugu.core.liveFacts
 import org.bakimgunlugu.core.notShared
 import org.bakimgunlugu.core.tr
 import org.bakimgunlugu.core.trKey
@@ -85,6 +97,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppLimits.restore(this)
         enableEdgeToEdge()
         // Ekran dönünce aynı paylaşım yeniden açılmasın.
         if (savedInstanceState == null) {
@@ -155,6 +168,7 @@ fun MainScreen(
     var needsConnection by rememberSaveable { mutableStateOf(false) }
     var listening by rememberSaveable { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
+    var help by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current.applicationContext
     val signedOut = diary.state is DayState.SignedOut
     // Başka cihazda yapılan değişiklik de hatırlatmalara yansısın diye uygulama her açıldığında Bakım bölümü okunur.
@@ -198,6 +212,8 @@ fun MainScreen(
     }
     val tasks = viewModel(key = "tasks") { TaskViewModel(diary) }
     val news = viewModel(key = "news") { NewsViewModel(diary) }
+    val appointments = viewModel(key = "appointments") { AppointmentsViewModel(diary) }
+    val recipes = viewModel(key = "recipes") { RecipeViewModel(diary) }
     val sharing = viewModel(key = "sharing") { SharingViewModel(diary) }
     // Davetli kişinin izinleri sunucuya ulaşılınca öğrenilir; telefondaki kart o zamana kadar da açılabilsin.
     val seesCare = diary.seesCare || diary.me == null && OfflineCards.isOn(context)
@@ -239,7 +255,7 @@ fun MainScreen(
         Tab.LIVE -> !live.signingIn && !live.showInsulin && !pump.signingIn && !pump.showInsulin && !(live.showNight && live.login != null)
         Tab.DAILY -> !diary.formOpen && !sharing.formOpen
         Tab.REPORT -> true
-        Tab.CARE -> !care.formOpen && !health.formOpen && !(tasks.opened && tasks.formOpen) && diary.state !is DayState.SignedOut
+        Tab.CARE -> !care.formOpen && !health.formOpen && !appointments.formOpen && !(tasks.opened && tasks.formOpen) && diary.state !is DayState.SignedOut
     }
     fun connectDiary() {
         sharing.leave()
@@ -254,6 +270,7 @@ fun MainScreen(
         } else {
             tasks.leave()
             news.leave()
+            recipes.leave()
             if (choice.measure != null) health.startMeasure(choice.measure) else choice.care?.let(care::start)
             tab = Tab.CARE
         }
@@ -286,9 +303,9 @@ fun MainScreen(
                 Spot.PREVIOUS -> open(Tab.DAILY, diary.may("history")) { sharing.leave(); diary.step(-1) }
                 Spot.NEXT -> open(Tab.DAILY, diary.may("history")) { sharing.leave(); diary.step(1) }
                 Spot.REPORT -> open(Tab.REPORT)
-                Spot.CARE -> open(Tab.CARE) { tasks.leave(); news.leave() }
+                Spot.CARE -> open(Tab.CARE) { tasks.leave(); news.leave(); recipes.leave() }
                 Spot.TASKS -> open(Tab.CARE, diary.may("tasks")) { tasks.open() }
-                Spot.NEWS -> open(Tab.CARE) { tasks.leave(); news.open() }
+                Spot.NEWS -> open(Tab.CARE) { tasks.leave(); recipes.leave(); news.open() }
                 Spot.SHARING -> open(Tab.DAILY, diary.may("sharing") && diary.me != null) { sharing.open() }
                 Spot.SETTINGS -> { settings = true; null }
             }
@@ -323,13 +340,38 @@ fun MainScreen(
         }
         return
     }
+    fun open() { if (diary.needsConnection) needsConnection = true else adding = true }
+    val choices = addings(diary)
+    val app = LocalContext.current.applicationContext
+    // Canlı ekran, günlükte belirlenen aralıkla çizer.
+    // Birden çok günlükte sensör, açık günlüğün sahibine ait olmayabilir; ölçümler o günlüğe yazılmıyorsa onun aralığı ve toplamları kullanılmaz.
+    val same = diary.person == null || export.on
+    val limits = if (same) diary.liveLimits else GlucoseLimits.GENERAL
+    LaunchedEffect(limits) { limits?.let { AppLimits.save(app, it) } }
+    val link = DiaryLink(
+        { now -> if (same) liveFacts((diary.state as? DayState.Loaded)?.view, diary.personal, now) else emptyList() },
+        // Tür seçilmediyse veya kişi o türü ekleyemiyorsa "+" menüsü açılır.
+        if (choices.isEmpty()) null else { choice -> if (choice != null && !diary.needsConnection && choice in choices) pick(choice) else open() },
+        // Bugünün günlüğünü ve kişinin ayarlarını kullanır.
+        if (diary.personal && !signedOut && diary.may("dose")) ({ sharing.leave(); tab = Tab.DAILY; diary.advise() }) else null,
+    )
     // Giriş formunda da ayarlara ulaşılır: yazıyı büyütmek için önce giriş gerekmesin.
     val showTools = showTabs || tab == Tab.DAILY && (diary.connecting || diary.state is DayState.SignedOut)
-    Whose(people, showTabs, tr("Canlı ekrandaki sensörün ölçümleri bu günlüğe yazılmıyor. Kimin sensörü olduğunu kontrol edin.").takeIf { tab == Tab.LIVE && live.login != null && !export.on }) {
+    val top = remember { mutableStateOf<Color?>(null) }
+    val bar = top.value ?: Tint.background
+    // Günlüğün kime ait olduğunu yazan şerit varsa durum çubuğu onun rengindedir.
+    val status = if (diary.person != null && !signedOut) Tint.accentSoft else bar
+    val window = LocalActivity.current?.window
+    val screen = LocalView.current
+    // Üst bölümün rengi koyuysa durum çubuğunun simgeleri açık renkte çizilir.
+    SideEffect { window?.let { WindowCompat.getInsetsController(it, screen).isAppearanceLightStatusBars = status.luminance() > 0.35f } }
+    CompositionLocalProvider(LocalTop provides top) {
+        Whose(people, showTabs, bar, tr("Canlı ekrandaki sensörün ölçümleri bu günlüğe yazılmıyor. Kimin sensörü olduğunu kontrol edin.").takeIf { tab == Tab.LIVE && live.login != null && !export.on }) {
         if (showTools) FlowRow(
             Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 6.dp),
             Arrangement.spacedBy(8.dp, Alignment.End), Arrangement.spacedBy(8.dp),
         ) {
+            ToolButton(Icons.phone, tr("Acil yardım")) { help = true }
             if (showTabs) ToolButton(Icons.mic, tr("Sesli komut")) { listening = true }
             ToolButton(Icons.settings, tr("Ayarlar")) { settings = true }
         }
@@ -347,12 +389,17 @@ fun MainScreen(
                 }
                 if (unconnected && !diary.connecting && about != null) NoDiary(tab.label, about, ::connectDiary) { tab = Tab.LIVE }
                 else when (tab) {
-                    Tab.LIVE -> LiveScreen(live, export, pump, attention, { setup = SetupPage.DEVICES }, ::connectDiary) { SetupGaps(diary) { setup = SetupPage.DEVICES } }
+                    Tab.LIVE -> LiveScreen(live, export, pump, attention, { setup = SetupPage.DEVICES }, ::connectDiary, { SetupGaps(diary) { setup = SetupPage.DEVICES } }, link)
                     Tab.DAILY -> DailyScreen(diary, sharing) {
                         if (export.possible) LinkCard(live.login?.let { listOfNotNull(it.vendor.title, live.person).joinToString(" · ") } ?: pump.title ?: tr("Otomatik kayıt"), export.summary) { tab = Tab.LIVE }
                     }
                     Tab.REPORT -> ReportScreen(diary)
-                    Tab.CARE -> CareScreen(care, tasks, health, news)
+                    Tab.CARE -> CareScreen(care, tasks, health, news, appointments, recipes) {
+                        recipes.leave()
+                        sharing.leave()
+                        diary.add(FoodPick.of(it))
+                        tab = Tab.DAILY
+                    }
                 }
             }
         }
@@ -362,8 +409,8 @@ fun MainScreen(
             // Kayıt ekleyemeyen kişide düğme hiç görünmez.
             // Bağlanılmamış günlükte düğme açıktır ve nedenini söyler.
             canAdd = if (addings(diary).isEmpty()) null else if (diary.needsConnection) true else if (tab == Tab.DAILY) diary.state is DayState.Loaded || diary.state is DayState.NotShared else diary.state !is DayState.Loading,
-        ) { if (diary.needsConnection) needsConnection = true else adding = true }
-    }
+        ) { open() }
+    } }
     if (adding && showTabs) AddMenu(addings(diary), { adding = false }) { choice ->
         adding = false
         pick(choice)
@@ -381,6 +428,8 @@ fun MainScreen(
         dismissButton = { TextButton(onClick = { needsConnection = false }) { Text(tr("Vazgeç")) } },
     )
     if (listening) BottomSheet(tr("Sesli komut"), { listening = false }) { VoicePanel(::ask, ::obey) }
+    // Günlüğe girilmemişse arama yapılamaz; numara ve harita yine görünür.
+    if (help) HelpSheet(find = if (diary.needsConnection || signedOut) null else { kind, here -> diary.request { it.places(kind, here) } }) { help = false }
     if (settings) BottomSheet(tr("Ayarlar"), { settings = false }) {
         SettingsPanel({ settings = false; setup = SetupPage.DEVICES }) { settings = false; setup = SetupPage.GUIDE }
     }
@@ -403,14 +452,25 @@ private fun TabBar(shown: List<Tab>, selected: Tab, onSelect: (Tab) -> Unit, can
             Text(tab.label, color = color, style = Type.tab)
         }
     }
-    Column(Modifier.background(Tint.surface)) {
-        HorizontalDivider(color = Tint.line)
-        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    val design = AppDesign.current
+    // Ufuk'ta yüzen hap, Kadran'da düz şerit, Damla'da üstü yuvarlak kat.
+    val pill = RoundedCornerShape(36.dp)
+    val shape = when (design) {
+        Design.UFUK -> Modifier.background(Tint.background).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp).clip(pill).background(Tint.surface).outlined(pill)
+        Design.KADRAN -> Modifier.background(Tint.surface)
+        Design.DAMLA -> RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp).let { Modifier.background(Tint.background).background(Tint.surface, it).outlined(it) }
+    }
+    Column(shape) {
+        if (design == Design.KADRAN) HorizontalDivider(color = Tint.line)
+        Row(
+            Modifier.fillMaxWidth().then(if (design == Design.UFUK) Modifier else Modifier.navigationBarsPadding()).padding(horizontal = if (design == Design.UFUK) 10.dp else 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Item(Tab.LIVE)
             Item(Tab.DAILY)
             if (canAdd != null) FilledIconButton(
-                onAdd, Modifier.size(tall(58)), canAdd, RoundedCornerShape(20.dp),
-                IconButtonDefaults.filledIconButtonColors(Tint.accent, Tint.onAccent, Tint.line, Tint.muted),
+                onAdd, Modifier.size(tall(58)), canAdd, if (design == Design.KADRAN) ButtonShape else CircleShape,
+                IconButtonDefaults.filledIconButtonColors(Tint.add, Tint.onAdd, Tint.line, Tint.muted),
             ) { Icon(Icons.plus, tr("Kayıt ekle"), Modifier.size(26.dp)) }
             Item(Tab.REPORT)
             Item(Tab.CARE)

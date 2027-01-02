@@ -292,6 +292,9 @@ class CareScreenTest {
         click("Saat farkı")
         shows("Orada saat Türkiye'den 2 saat geri.")
         shows("CDC Yellow Book")
+        click("Acil yardım: Avusturya")
+        shows("Acil çağrı: 144")
+        compose.runOnIdle { org.robolectric.shadows.ShadowDialog.getLatestDialog().cancel() }
         click("Not ekle")
         type("Bugün beni zorlayan", "Uykusuz kaldık")
         click("Kaydet")

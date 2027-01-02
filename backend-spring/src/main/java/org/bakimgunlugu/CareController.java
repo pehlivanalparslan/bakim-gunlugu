@@ -26,16 +26,19 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/care")
 class CareController {
     private final Care care;
+    private final Appointments appointments;
     private final Clock clock;
 
-    CareController(Care care, Clock clock) {
+    CareController(Care care, Appointments appointments, Clock clock) {
         this.care = care;
+        this.appointments = appointments;
         this.clock = clock;
     }
 
     @GetMapping
     CareView view(Person person) {
-        return care.view(now(), person);
+        var now = now();
+        return care.view(now, person).with(appointments.reminders(person, now));
     }
 
     /** Kimliği istemci üretir: yanıtı kaybolan istek yinelenince ikinci bir kayıt oluşmaz. */

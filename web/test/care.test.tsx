@@ -159,6 +159,8 @@ test('seyahatin günü gelen adımı ve kaynaklı kuralları görünür', async 
   const guide = within(trips.getByText('Saat farkı').closest('details')!);
   expect(guide.getByText(/doz veya bazal saati yazmaz/)).toBeTruthy();
   for (const link of guide.getAllByRole('link', { hidden: true })) expect(link.getAttribute('href')).toMatch(/^https:/);
+  fireEvent.click(trips.getByRole('button', { name: 'Acil yardım: Avusturya' }));
+  expect(screen.getByRole('link', { name: /Acil çağrı: 144/ })).toBeTruthy();
 });
 
 test('ülke değişince eski saat dilimi gönderilmez', async () => {

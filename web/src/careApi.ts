@@ -28,7 +28,7 @@ export interface Stock { item: Item; name: string; remaining: number; finishFrom
 export interface TripPlan { country?: string; zone?: string; flight?: boolean; insulinPerDay?: number }
 export interface Country { code: string; name: string; zones: { id: string; name: string }[] }
 export interface Trip {
-  recordId: string; name: string; startsOn: string; endsOn: string; days: number; countryName?: string; note: string;
+  recordId: string; name: string; startsOn: string; endsOn: string; days: number; country?: string; countryName?: string; note: string;
   steps: { code: string; on: string; text: string; done: boolean; due: boolean }[];
   guides: { title: string; lines: string[]; sources: { name: string; url: string }[] }[];
   items: { code: string; text: string; need?: number; inBag?: number; done: boolean }[];

@@ -3,6 +3,7 @@ package org.bakimgunlugu;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
@@ -17,7 +18,12 @@ final class CareModel {
             String id, String kind, String at, String item, Integer lastsDays, String site, BigDecimal ketoneMmolL,
             Boolean vomiting, String name, Integer minutes, String test, Integer everyMonths, BigDecimal valuePercent,
             Integer count, LocalDate expires, Boolean editable, String place, String text, Boolean share, LocalDate startsOn, LocalDate endsOn,
-            List<String> done, Boolean severe, TripPlan plan) {}
+            List<String> done, Boolean severe, TripPlan plan) {
+        CareRecord with(TripPlan known) {
+            return new CareRecord(id, kind, at, item, lastsDays, site, ketoneMmolL, vomiting, name, minutes, test, everyMonths, valuePercent,
+                    count, expires, editable, place, text, share, startsOn, endsOn, done, severe, known);
+        }
+    }
 
     /** country: ISO 3166-1 kodu, Türkiye içindeyse yoktur. zone: IANA saat dilimi. insulinPerDay: kişinin yazdığı günlük toplam ünite; kayıtlardan hesaplanmaz. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -88,6 +94,13 @@ final class CareModel {
             String now, List<Todo> todos, List<Device> devices, List<Site> sites, String nextSite, List<Supply> supplies,
             List<Checkup> checkups, Ketone ketone, String lowWatchUntil, CardView card, List<CareRecord> records, List<Reminder> reminders,
             List<Stock> stocks, List<Trip> trips, List<String> hidden) {
+
+        /** Bakım kaydı olmayan hatırlatmalarla birlikte, zaman sırasında. */
+        CareView with(List<Reminder> more) {
+            if (more.isEmpty()) return this;
+            var all = Stream.concat(reminders.stream(), more.stream()).sorted(Comparator.comparing((Reminder r) -> CareRules.instant(r.at())).thenComparing(Reminder::id)).toList();
+            return new CareView(now, todos, devices, sites, nextSite, supplies, checkups, ketone, lowWatchUntil, card, records, all, stocks, trips, hidden);
+        }
 
         /** Yalnız paylaşılan bölümler. hidden: care, card; hepsi paylaşılıyorsa yoktur. */
         CareView forPerson(Person person) {

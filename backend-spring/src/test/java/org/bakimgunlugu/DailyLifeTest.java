@@ -132,6 +132,22 @@ class DailyLifeTest {
         }
     }
 
+    /** Güncellenmemiş uygulama "plan" göndermez; listeyi işaretleyince ülke silinmemeli. */
+    @Test
+    void oldAppDoesNotEraseTheTripsCountry() throws Exception {
+        try (var server = start()) {
+            var trip = "{\"kind\":\"trip\",\"at\":\"2026-12-23T13:00:00+03:00\",\"name\":\"Gezi\",\"startsOn\":\"2027-01-02\",\"endsOn\":\"2027-01-05\"";
+            assertEquals(204, send(server, "PUT", "care/records/" + A, trip + ",\"plan\":{\"country\":\"DE\",\"flight\":true}}"));
+            assertEquals(204, send(server, "PUT", "care/records/" + A, trip + ",\"done\":[\"sugar\"]}"));
+            var saved = care(server).records().stream().filter(r -> r.id().equals(A)).findFirst().orElseThrow();
+            assertEquals("DE", saved.plan().country());
+            assertEquals(List.of("sugar"), saved.done());
+            // Türkiye içi seçilince boş plan gelir ve ülke gider.
+            assertEquals(204, send(server, "PUT", "care/records/" + A, trip + ",\"plan\":{\"flight\":false}}"));
+            assertNull(care(server).trips().stream().filter(t -> t.recordId().equals(A)).findFirst().orElseThrow().country());
+        }
+    }
+
     @Test
     void unselectedNotesStayOutOfTheVisitSummary() throws Exception {
         try (var server = start()) {

@@ -25,7 +25,6 @@ extension Diary {
     func now(_ question: NowQuestion) async throws -> NowAdvice { throw unexpected }
     func care() async throws -> CareView { throw unexpected }
     func saveCare(id: String, _ record: CareRecord) async throws { throw unexpected }
-    func countries() async throws -> [Country] { throw unexpected }
     func deleteCare(id: String) async throws { throw unexpected }
     func saveCard(_ card: CareCard) async throws { throw unexpected }
     func checkExercise(_ check: ExerciseCheck) async throws -> CareAdvice { throw unexpected }

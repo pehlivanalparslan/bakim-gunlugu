@@ -1,3 +1,4 @@
+import { HelpButton } from './Help';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccountSheet } from './AccountSheet';
 import { CreateDiary } from './CreateDiary';
@@ -84,7 +85,7 @@ export function People({ invite, setInvite, onSignedOut, children }: {
   );
 }
 
-const Plain = ({ children }: { children: ReactNode }) => <main className="signin"><div className="tools"><SettingsButton /></div><h1>{tr('Bakım Günlüğü')}</h1>{children}</main>;
+const Plain = ({ children }: { children: ReactNode }) => <main className="signin"><div className="tools"><HelpButton /><SettingsButton /></div><h1>{tr('Bakım Günlüğü')}</h1>{children}</main>;
 
 function Choose({ diaries, onChoose }: { diaries: DiaryChoice[]; onChoose: (id: string) => void }) {
   return (

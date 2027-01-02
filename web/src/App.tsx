@@ -9,7 +9,11 @@ import { EntryForm } from './EntryForm';
 import { GlucoseChart } from './GlucoseChart';
 import { Icon, type IconName } from './Icon';
 import { may, MeContext, useMay, type Me } from './me';
+import { HelpButton } from './Help';
+import type { Pick } from './meal';
 import { News } from './News';
+import { Recipes } from './Recipes';
+import { fromRecipe } from './recipeBook';
 import { NightScreen } from './NightScreen';
 import { NowDialog } from './Now';
 import { ConsentPanel, ConsentScreen, PrivacyNotice, type ConsentInfo } from './Privacy';
@@ -66,7 +70,7 @@ export function App() {
   if (session && session !== 'error' && session.screen) return <NightScreen onLeft={check} />;
   return (
     <main className="signin">
-      <div className="tools"><SettingsButton /></div>
+      <div className="tools"><HelpButton /><SettingsButton /></div>
       <h1>{tr('Bakım Günlüğü')}</h1>
       {!session && <p role="status">{tr('Yükleniyor…')}</p>}
       {session === 'error' && (
@@ -88,7 +92,7 @@ function Opened({ session: { personal, me, communityUrl, consent }, onSignedOut 
   return <MeContext value={me}><Sections personal={personal} me={me} communityUrl={communityUrl} consent={consent} onSignedOut={onSignedOut} /></MeContext>;
 }
 
-const SECTIONS = () => ([['diary', tr('Günlük')], ['report', tr('Rapor')], ['care', tr('Bakım')], ['tasks', tr('Görevler')], ['news', tr('Haberler')], ['sharing', tr('Paylaşım')]] as const);
+const SECTIONS = () => ([['diary', tr('Günlük')], ['report', tr('Rapor')], ['care', tr('Bakım')], ['tasks', tr('Görevler')], ['recipes', tr('Tarifler')], ['news', tr('Haberler')], ['sharing', tr('Paylaşım')]] as const);
 type Section = ReturnType<typeof SECTIONS>[number][0];
 
 function visible(section: Section, personal: boolean, me?: Me): boolean {
@@ -98,6 +102,7 @@ function visible(section: Section, personal: boolean, me?: Me): boolean {
     case 'care': return may(me, 'care') || may(me, 'card') || may(me, 'health');
     case 'tasks': return may(me, 'tasks');
     // Hiçbir şey paylaşılmayan kişiye yalnız haberler değil, bunun nedeni gösterilir.
+    case 'recipes':
     case 'news': return !me || me.permissions.length > 0;
     case 'sharing': return personal && !!me && may(me, 'sharing');
   }
@@ -111,6 +116,7 @@ function Sections({ personal, me, communityUrl, consent, onSignedOut }: { person
   const [listening, setListening] = useState(false);
   const [settings, setSettings] = useState(false);
   const [spoken, setSpoken] = useState<Spoken>();
+  const [pick, setPick] = useState<Pick>();
   const addable = useAddable();
   const allowed = useMay();
 
@@ -133,6 +139,7 @@ function Sections({ personal, me, communityUrl, consent, onSignedOut }: { person
     <>
       <a className="skip" href="#icerik">{tr('İçeriğe geç')}</a>
       <div className="tools">
+        <HelpButton canSearch />
         <button className="with-icon" onClick={() => setListening(true)}><Icon name="mic" />{tr('Sesli komut')}</button>
         <button className="with-icon" onClick={() => setSettings(true)}><Icon name="settings" />{tr('Ayarlar')}</button>
       </div>
@@ -152,8 +159,10 @@ function Sections({ personal, me, communityUrl, consent, onSignedOut }: { person
       {!section ? <main><p>{tr('Sizinle henüz bir bölüm paylaşılmadı.')}</p><button onClick={() => signOut().then(onSignedOut, () => {})}>{tr('Çıkış yap')}</button></main>
         : section === 'tasks' ? <Tasks personal={personal} onSignedOut={onSignedOut} />
         : section === 'news' ? <News personal={personal} onSignedOut={onSignedOut} />
+        : section === 'recipes' ? <Recipes personal={personal} onSignedOut={onSignedOut} onAdd={allowed('write', 'meals') ? (recipe) => { setPick(fromRecipe(recipe)); setSection('diary'); } : undefined} />
         : section === 'sharing' ? <><Sharing me={me} onSignedOut={onSignedOut} />{consent && me?.owner && <ConsentPanel info={consent} onWithdrawn={onSignedOut} />}</>
-        : section === 'care' ? <Care personal={personal} onSignedOut={onSignedOut} /> : <Diary tab={section} personal={personal} onSignedOut={onSignedOut} spoken={spoken} onSpokenTaken={() => setSpoken(undefined)} />}
+        : section === 'care' ? <Care personal={personal} onSignedOut={onSignedOut} /> : <Diary tab={section} personal={personal} onSignedOut={onSignedOut} spoken={spoken} onSpokenTaken={() => setSpoken(undefined)}
+            pick={pick} onPickTaken={() => setPick(undefined)} />}
     </>
   );
 }
@@ -169,15 +178,15 @@ function placeOf(command: Command): Section | 'settings' {
   }
 }
 
-export function Diary({ tab = 'diary', personal = false, onSignedOut = () => {}, spoken, onSpokenTaken = () => {} }: {
-  tab?: 'diary' | 'report'; personal?: boolean; onSignedOut?: () => void; spoken?: Spoken; onSpokenTaken?: () => void;
+export function Diary({ tab = 'diary', personal = false, onSignedOut = () => {}, spoken, onSpokenTaken = () => {}, pick, onPickTaken = () => {} }: {
+  tab?: 'diary' | 'report'; personal?: boolean; onSignedOut?: () => void; spoken?: Spoken; onSpokenTaken?: () => void; pick?: Pick; onPickTaken?: () => void;
 }) {
   const [requested, setRequested] = useState('today');
   const [result, setResult] = useState<{ requested: string; view?: DayView; error?: boolean }>();
   const [attempt, setAttempt] = useState(0);
   const [filter, setFilter] = useState<Filter>('all');
   const [open, setOpen] = useState<Item>();
-  const [form, setForm] = useState<{ event?: CareEvent; type?: EntryType; spoken?: { entry: SpokenEntry; text: string } }>();
+  const [form, setForm] = useState<{ event?: CareEvent; type?: EntryType; spoken?: { entry: SpokenEntry; text: string }; pick?: Pick }>();
   const [adding, setAdding] = useState<boolean | Addable>(false);
   const [asking, setAsking] = useState(false);
   const [notice, setNotice] = useState<{ savedId?: string; text?: string }>();
@@ -236,6 +245,13 @@ export function Diary({ tab = 'diary', personal = false, onSignedOut = () => {},
     if (command.kind === 'ask') setAsking(true);
   }, [spoken, current]);
 
+  // Tariflerden gelen yiyecek; kayıt, miktar onaylanınca formdan eklenir.
+  useEffect(() => {
+    if (!pick || !current) return;
+    onPickTaken();
+    if (current.view) setForm({ type: 'meal', pick });
+  }, [pick, current]);
+
   return (
     <main className={personal ? 'diary personal' : 'diary'}>
       <div className="top">
@@ -269,7 +285,7 @@ export function Diary({ tab = 'diary', personal = false, onSignedOut = () => {},
           onDone={(text) => { setAdding(false); setNotice({ text }); reload(); }} />
       )}
       {form && current?.view && (
-        <EntryForm personal={personal} event={form.event} type={form.type} spoken={form.spoken} day={current.view.day} today={current.view.today} now={current.view.now}
+        <EntryForm personal={personal} event={form.event} type={form.type} spoken={form.spoken} pick={form.pick} day={current.view.day} today={current.view.today} now={current.view.now}
           onClose={() => setForm(undefined)}
           onSaved={(savedId, day) => {
             setForm(undefined);
