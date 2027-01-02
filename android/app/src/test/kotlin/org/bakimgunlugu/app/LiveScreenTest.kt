@@ -138,7 +138,7 @@ class LiveScreenTest {
         assertNull(store.load())
         click("Bağlan")
         shows("123")
-        shows("mg/dL, yükseliyor")
+        shows("Yükseliyor")
         shows("Son 24 saat")
         // En yeni ölçümde açılır; önceki saatler kaydırılınca görünür.
         val chart = compose.onNode(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange))
@@ -391,10 +391,29 @@ class LiveScreenTest {
         reply = { history(150, minutesAgo = 20) }
         start()
         shows("Güncel değil")
+        shows("Son: 150 mg/dL, ")
         shows("20 dakika önce")
+        hides("Yükseliyor")
         hides("yükseliyor")
         shows("20 dakikadır yeni ölçüm gelmedi")
         capture("canli-eski.png")
+    }
+
+    /** Üst bölüm düşük şekerde her tasarımda koyu kırmızıdır; kaydırınca altındaki koyu yazılar onun üstünde kalmamalı. */
+    @Test fun `düşük şekerde kaydırınca yazıların zemini açıktır`() {
+        store.save(SavedSource(dexcom))
+        reply = { history(30, minutesAgo = 2) }
+        start()
+        shows("Düşük")
+        compose.onNodeWithText("Şeker uyarıları").performScrollTo()
+        compose.onNodeWithText("Şeker uyarıları").performTouchInput { swipeUp(startY = 0f, endY = -500f) }
+        compose.waitForIdle()
+        capture("dusuk-kaydirilmis.png")
+        val screen = compose.onRoot().captureToImage().asAndroidBitmap()
+        for (place in listOf(0.18, 0.27, 0.36, 0.45, 0.6)) {
+            val color = screen.getPixel(6, (screen.height * place).toInt())
+            assert(android.graphics.Color.luminance(color) > 0.4f) { "Zemin koyu kaldı, $place: ${Integer.toHexString(color)}" }
+        }
     }
 
     @Test fun `bağlantı kopunca son ölçüm yaşıyla kalır`() {

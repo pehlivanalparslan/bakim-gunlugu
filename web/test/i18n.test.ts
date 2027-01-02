@@ -31,7 +31,12 @@ function keysIn(file: string, source: string): string[] {
 /** Yiyecek ve porsiyon adları kodda değil, yiyecek tablosundadır. */
 const foods: { group: string; name: string; portions: { label: string }[] }[] = JSON.parse(readFileSync(resolve(root, 'contract/foods.json'), 'utf8'));
 
-const used = new Set([...foods.flatMap((f) => [f.group, f.name, ...f.portions.map((p) => p.label)]), ...SOURCES.flatMap((folder) =>
+/** Tariflerin metinleri de kendi dosyasındadır. */
+const book: { ingredients: { name: string }[]; recipes: { name: string; about: string; serving?: string; ingredients: { unit?: string }[]; steps: string[] }[] } =
+  JSON.parse(readFileSync(resolve(root, 'contract/recipes.json'), 'utf8'));
+const recipeTexts = [...book.ingredients.map((i) => i.name), ...book.recipes.flatMap((r) => [r.name, r.about, r.serving ?? [], r.ingredients.flatMap((i) => i.unit ?? []), r.steps].flat())];
+
+const used = new Set([...recipeTexts, ...foods.flatMap((f) => [f.group, f.name, ...f.portions.map((p) => p.label)]), ...SOURCES.flatMap((folder) =>
   readdirSync(resolve(root, folder), { recursive: true, encoding: 'utf8' })
     .map((name) => `${folder}/${name}`)
     .filter((name) => /\.(tsx?|java|kt|swift)$/.test(name) && !DEFINITIONS.test(name))

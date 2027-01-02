@@ -25,12 +25,12 @@ geçene kadar `tokens.json` renklerini kullanır.
 - **Gezinme:** Altta Canlı, "+" (Kayıt ekle), Günlük, Rapor. "+" yalnız kayıt eklenebilen uygulamada görünür.
 - **Canlı değer:** Yaş ve ölçüm saati her zaman yanındadır. 15 dakikadan eskiyse büyük değerin yerinde "Güncel değil" yazar,
   son değer altında küçük ve saatiyle durur, yön oku kalkar ve uyarı çıkar; üç tasarımda, gece ekranında, kilit ekranında ve
-  bileşende aynıdır. Değer yaşının yanındaki üç nokta 5'er dakikayı gösterir ve süre geçtikçe boşalır; anlamı metinde de yazar.
+  bileşende aynıdır. "Şimdi ne yapmalı?" ekranı da böyle yazar; orada sınır sunucunun doz kuralındaki 10 dakikadır. Değer yaşının yanındaki üç nokta 5'er dakikayı gösterir ve süre geçtikçe boşalır; anlamı metinde de yazar.
 - **Grafik:** Her ölçüm bir nokta, ardışıklar birleşik. 11 dakikadan uzun boşluk birleştirilmez. Yana kayar, en yeni ölçümde açılır.
   Değer ekseni üst bölümdeki eğrilerde ve bileşende de sabittir: 0, 100, 200, 300, 400 mg/dL.
 - **Aralık ve renkler:** Kişi hedef aralığını belirlediyse o, belirlemediyse 70–180 mg/dL genel aralığı kullanılır; hangisi olduğu
   her grafiğin yanında yazar. Aralığın üstü sarı (`chartHigh`), altı kırmızı (`chartLow`), 70 mg/dL altı kişinin alt sınırı ne olursa olsun
-  daha vurgulu kırmızıdır (`chartUrgent`, daha büyük işaret ve kalın çizgi). Kural her uygulamada tek yerdedir: iPhone'da `GlucoseLimits`, web'de `limits.ts`. Sarı, açık zeminde
+  daha vurgulu kırmızıdır (`chartUrgent`, daha büyük işaret ve kalın çizgi). Kural her uygulamada tek yerdedir: iPhone ve Android'de `GlucoseLimits`, web'de `limits.ts`. Sarı, açık zeminde
   koyu kenarla (`chartHighEdge`) çizilir. Açıklama satırı ve ekran okuyucu düzeyi metinle söyler; renk bir tedavi önerisi değildir.
 - **Rapor:** Kullanıcının kendi hedef aralığını kullanır. Aralıklar `rangeVeryLow`, `rangeLow`, `glucose`, `rangeHigh` ve
   `rangeVeryHigh` ile renklenir; ad, sınır ve yüzde her zaman yanında yazar. Ölçülen süre yüzdesi başlığın altındadır; %70'in altındaysa uyarı

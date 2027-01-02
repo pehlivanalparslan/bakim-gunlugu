@@ -188,7 +188,7 @@ struct RemindersCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(tr("Telefon hatırlatmaları")).sectionTitle()
-            muted(tr("Set ve sensör değişimi, keton tekrarı, azalan malzeme, son kullanma, kontrol zamanı ve rapor bitişi yaklaşınca bildirim gelir."))
+            muted(tr("Set ve sensör değişimi, keton tekrarı, azalan malzeme, son kullanma ve kontrol zamanı gelince bildirim gelir."))
             ForEach((view.reminders ?? []).prefix(3)) { Text("\(formatDateTime($0.at)): \($0.title)").type(.body) }
             if !day.personal {
                 muted(tr("Örnek veriler için bildirim kurulmaz. Önce Günlük sekmesinden kişisel günlüğe bağlanın."))

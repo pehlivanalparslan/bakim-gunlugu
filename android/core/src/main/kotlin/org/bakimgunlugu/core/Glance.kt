@@ -30,7 +30,7 @@ sealed interface Glance {
     /** Eski ölçüm büyük yazılmaz ve yönü gösterilmez; bakan kişi onu şimdiki değer sanmasın. */
     data class Stale(val reading: GlucoseReading) : Glance {
         override val title = tr("Güncel değil")
-        override val detail = tr("Son: {0}, {1}", reading.valueText, formatClock(reading.time))
+        override val detail = lastReadingText(reading)
     }
 
     companion object {

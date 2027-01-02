@@ -1,0 +1,762 @@
+{
+  "ingredients": [
+    {"id": "yumurta", "name": "Yumurta", "food": "yumurta", "kcal": 143, "protein": 12.6, "fat": 9.51, "fiber": 0, "fdc": 171287, "contains": ["egg"]},
+    {"id": "domates", "name": "Domates", "food": "domates", "kcal": 18, "protein": 0.88, "fat": 0.2, "fiber": 1.2, "fdc": 170457},
+    {"id": "yesil-biber", "name": "Yeşil biber", "food": "yesil-biber", "kcal": 20, "protein": 0.86, "fat": 0.17, "fiber": 1.7, "fdc": 170427},
+    {"id": "kirmizi-biber", "name": "Kırmızı biber", "carbsPer100g": 3.9, "kcal": 26, "protein": 0.99, "fat": 0.3, "fiber": 2.1, "fdc": 170108},
+    {"id": "lor", "name": "Lor peyniri", "food": "lor", "kcal": 72, "protein": 10.3, "fat": 0.29, "fiber": 0, "fdc": 172181, "contains": ["milk"]},
+    {"id": "beyaz-peynir", "name": "Beyaz peynir", "food": "peynir", "kcal": 265, "protein": 14.2, "fat": 21.5, "fiber": 0, "fdc": 173420, "contains": ["milk"]},
+    {"id": "kasar", "name": "Kaşar peyniri", "food": "kasar", "kcal": 356, "protein": 24.9, "fat": 27.4, "fiber": 0, "fdc": 171241, "contains": ["milk"]},
+    {"id": "zeytinyagi", "name": "Zeytinyağı", "carbsPer100g": 0.0, "kcal": 884, "protein": 0.0, "fat": 100, "fiber": 0, "fdc": 171413},
+    {"id": "maydanoz", "name": "Maydanoz", "carbsPer100g": 3.0, "kcal": 36, "protein": 2.97, "fat": 0.79, "fiber": 3.3, "fdc": 170416},
+    {"id": "dereotu", "name": "Dereotu", "carbsPer100g": 4.9, "kcal": 43, "protein": 3.46, "fat": 1.12, "fiber": 2.1, "fdc": 172233},
+    {"id": "ekmek", "name": "Tam buğday ekmeği", "food": "tam-bugday-ekmek", "kcal": 252, "protein": 12.4, "fat": 3.5, "fiber": 6.0, "fdc": 172688, "contains": ["gluten"]},
+    {"id": "cavdar", "name": "Çavdar ekmeği", "food": "cavdar-ekmek", "kcal": 259, "protein": 8.5, "fat": 3.3, "fiber": 5.8, "fdc": 172684, "contains": ["gluten"]},
+    {"id": "lavas", "name": "Lavaş", "food": "lavas", "kcal": 275, "protein": 9.1, "fat": 1.2, "fiber": 2.2, "fdc": 174915, "contains": ["gluten"]},
+    {"id": "yulaf", "name": "Yulaf ezmesi", "food": "yulaf-ezmesi", "kcal": 371, "protein": 13.7, "fat": 6.87, "fiber": 9.4, "fdc": 172989, "contains": ["gluten"]},
+    {"id": "yogurt", "name": "Yoğurt", "food": "yogurt", "kcal": 61, "protein": 3.47, "fat": 3.25, "fiber": 0, "fdc": 171284, "contains": ["milk"]},
+    {"id": "suzme", "name": "Süzme yoğurt", "food": "suzme-yogurt", "kcal": 97, "protein": 9.0, "fat": 5.0, "fiber": 0, "fdc": 171304, "contains": ["milk"]},
+    {"id": "sut", "name": "Süt", "food": "sut", "kcal": 61, "protein": 3.15, "fat": 3.25, "fiber": 0, "fdc": 171265, "contains": ["milk"]},
+    {"id": "chia", "name": "Chia tohumu", "carbsPer100g": 7.7, "kcal": 486, "protein": 16.5, "fat": 30.7, "fiber": 34.4, "fdc": 170554},
+    {"id": "cilek", "name": "Çilek", "food": "cilek", "kcal": 32, "protein": 0.67, "fat": 0.3, "fiber": 2.0, "fdc": 167762},
+    {"id": "ceviz", "name": "Ceviz içi", "food": "ceviz", "kcal": 654, "protein": 15.2, "fat": 65.2, "fiber": 6.7, "fdc": 170187, "contains": ["nuts"]},
+    {"id": "badem", "name": "Badem", "food": "badem", "kcal": 579, "protein": 21.2, "fat": 49.9, "fiber": 12.5, "fdc": 170567, "contains": ["nuts"]},
+    {"id": "avokado", "name": "Avokado", "food": "avokado", "kcal": 160, "protein": 2.0, "fat": 14.7, "fiber": 6.7, "fdc": 171705},
+    {"id": "limon-suyu", "name": "Limon suyu", "carbsPer100g": 6.6, "kcal": 22, "protein": 0.35, "fat": 0.24, "fiber": 0.3, "fdc": 167747},
+    {"id": "ispanak", "name": "Ispanak", "carbsPer100g": 1.4, "kcal": 23, "protein": 2.86, "fat": 0.39, "fiber": 2.2, "fdc": 168462},
+    {"id": "nohut-unu", "name": "Nohut unu", "carbsPer100g": 47.0, "kcal": 387, "protein": 22.4, "fat": 6.69, "fiber": 10.8, "fdc": 174288},
+    {"id": "kabak", "name": "Kabak", "carbsPer100g": 2.1, "kcal": 17, "protein": 1.21, "fat": 0.32, "fiber": 1.0, "fdc": 169291},
+    {"id": "karabugday", "name": "Karabuğday, kuru", "carbsPer100g": 64.7, "kcal": 346, "protein": 11.7, "fat": 2.71, "fiber": 10.3, "fdc": 170685},
+    {"id": "elma", "name": "Elma", "food": "elma", "kcal": 52, "protein": 0.26, "fat": 0.17, "fiber": 2.4, "fdc": 171688},
+    {"id": "tarcin", "name": "Tarçın", "carbsPer100g": 27.5, "kcal": 247, "protein": 3.99, "fat": 1.24, "fiber": 53.1, "fdc": 171320},
+    {"id": "zeytin", "name": "Zeytin", "food": "zeytin", "kcal": 116, "protein": 0.84, "fat": 10.9, "fiber": 1.6, "fdc": 169094},
+    {"id": "salatalik", "name": "Salatalık", "food": "salatalik", "kcal": 15, "protein": 0.65, "fat": 0.11, "fiber": 0.5, "fdc": 168409},
+    {"id": "nohut", "name": "Haşlanmış nohut", "carbsPer100g": 19.8, "kcal": 164, "protein": 8.86, "fat": 2.59, "fiber": 7.6, "fdc": 173757},
+    {"id": "kuru-nohut", "name": "Kuru nohut", "carbsPer100g": 50.8, "kcal": 378, "protein": 20.5, "fat": 6.04, "fiber": 12.2, "fdc": 173756},
+    {"id": "tahin", "name": "Tahin", "food": "tahin", "kcal": 595, "protein": 17.0, "fat": 53.8, "fiber": 9.3, "fdc": 170189, "contains": ["sesame"]},
+    {"id": "sarimsak", "name": "Sarımsak", "carbsPer100g": 31.0, "kcal": 149, "protein": 6.36, "fat": 0.5, "fiber": 2.1, "fdc": 169230},
+    {"id": "kimyon", "name": "Kimyon", "carbsPer100g": 33.7, "kcal": 375, "protein": 17.8, "fat": 22.3, "fiber": 10.5, "fdc": 170923},
+    {"id": "havuc", "name": "Havuç", "food": "havuc", "kcal": 41, "protein": 0.93, "fat": 0.24, "fiber": 2.8, "fdc": 170393},
+    {"id": "sogan", "name": "Soğan", "food": "sogan", "kcal": 40, "protein": 1.1, "fat": 0.1, "fiber": 1.7, "fdc": 170000},
+    {"id": "kirmizi-mercimek", "name": "Kırmızı mercimek, kuru", "carbsPer100g": 52.3, "kcal": 358, "protein": 23.9, "fat": 2.17, "fiber": 10.8, "fdc": 174284},
+    {"id": "yesil-mercimek", "name": "Yeşil mercimek, kuru", "carbsPer100g": 52.7, "kcal": 352, "protein": 24.6, "fat": 1.06, "fiber": 10.7, "fdc": 172420},
+    {"id": "salca", "name": "Domates salçası", "food": "salca", "kcal": 82, "protein": 4.32, "fat": 0.47, "fiber": 4.1, "fdc": 170459},
+    {"id": "kinoa", "name": "Kinoa, kuru", "carbsPer100g": 57.2, "kcal": 368, "protein": 14.1, "fat": 6.07, "fiber": 7.0, "fdc": 168874},
+    {"id": "bulgur", "name": "Bulgur, kuru", "carbsPer100g": 63.4, "kcal": 342, "protein": 12.3, "fat": 1.33, "fiber": 12.5, "fdc": 170688, "contains": ["gluten"]},
+    {"id": "tavuk", "name": "Tavuk göğsü, çiğ", "food": "tavuk", "kcal": 120, "protein": 22.5, "fat": 2.62, "fiber": 0, "fdc": 171077},
+    {"id": "hindi", "name": "Hindi kıyma, çiğ", "carbsPer100g": 0.0, "kcal": 148, "protein": 19.7, "fat": 7.66, "fiber": 0, "fdc": 171505},
+    {"id": "kiyma", "name": "Yağsız dana kıyma, çiğ", "carbsPer100g": 0.0, "kcal": 176, "protein": 20.0, "fat": 10.0, "fiber": 0, "fdc": 174030},
+    {"id": "fasulye", "name": "Haşlanmış kuru fasulye", "carbsPer100g": 18.8, "kcal": 139, "protein": 9.73, "fat": 0.35, "fiber": 6.3, "fdc": 175203},
+    {"id": "ton", "name": "Ton balığı, süzülmüş", "food": "ton-baligi", "kcal": 86, "protein": 19.4, "fat": 0.96, "fiber": 0, "fdc": 173709, "contains": ["fish"]},
+    {"id": "somon", "name": "Somon, çiğ", "food": "balik", "kcal": 208, "protein": 20.4, "fat": 13.4, "fiber": 0, "fdc": 175167, "contains": ["fish"]},
+    {"id": "levrek", "name": "Levrek, çiğ", "food": "balik", "kcal": 97, "protein": 18.4, "fat": 2.0, "fiber": 0, "fdc": 175142, "contains": ["fish"]},
+    {"id": "roka", "name": "Roka", "carbsPer100g": 2.0, "kcal": 25, "protein": 2.58, "fat": 0.66, "fiber": 1.6, "fdc": 169387},
+    {"id": "marul", "name": "Marul", "food": "marul", "kcal": 15, "protein": 1.36, "fat": 0.15, "fiber": 1.3, "fdc": 169249},
+    {"id": "semizotu", "name": "Semizotu", "carbsPer100g": 3.4, "kcal": 20, "protein": 2.03, "fat": 0.36, "fiber": 0, "fdc": 169274},
+    {"id": "nar", "name": "Nar taneleri", "food": "nar", "kcal": 83, "protein": 1.67, "fat": 1.17, "fiber": 4.0, "fdc": 169134},
+    {"id": "brokoli", "name": "Brokoli", "carbsPer100g": 4.0, "kcal": 34, "protein": 2.82, "fat": 0.37, "fiber": 2.6, "fdc": 170379},
+    {"id": "patates", "name": "Patates", "carbsPer100g": 15.4, "kcal": 77, "protein": 2.05, "fat": 0.09, "fiber": 2.1, "fdc": 170026},
+    {"id": "tatli-patates", "name": "Tatlı patates", "carbsPer100g": 17.1, "kcal": 86, "protein": 1.57, "fat": 0.05, "fiber": 3.0, "fdc": 168482},
+    {"id": "patlican", "name": "Patlıcan", "carbsPer100g": 2.9, "kcal": 25, "protein": 0.98, "fat": 0.18, "fiber": 3.0, "fdc": 169228},
+    {"id": "mantar", "name": "Mantar", "carbsPer100g": 2.3, "kcal": 22, "protein": 3.09, "fat": 0.34, "fiber": 1.0, "fdc": 169251},
+    {"id": "makarna", "name": "Tam buğday makarna, kuru", "carbsPer100g": 64.2, "kcal": 352, "protein": 13.9, "fat": 2.93, "fiber": 9.2, "fdc": 169738, "contains": ["gluten"]},
+    {"id": "yaban-mersini", "name": "Yaban mersini", "food": "yaban-mersini", "kcal": 57, "protein": 0.74, "fat": 0.33, "fiber": 2.4, "fdc": 171711},
+    {"id": "kakao", "name": "Şekersiz kakao", "carbsPer100g": 20.9, "kcal": 228, "protein": 19.6, "fat": 13.7, "fiber": 37.0, "fdc": 169593},
+    {"id": "muz", "name": "Muz", "food": "muz", "kcal": 89, "protein": 1.09, "fat": 0.33, "fiber": 2.6, "fdc": 173944},
+    {"id": "fistik-ezmesi", "name": "Şekersiz fıstık ezmesi", "carbsPer100g": 17.3, "kcal": 598, "protein": 22.2, "fat": 51.4, "fiber": 5.0, "fdc": 172470, "contains": ["peanut"]},
+    {"id": "bitter", "name": "Bitter çikolata, en az %70 kakao", "food": "bitter-cikolata", "kcal": 598, "protein": 7.79, "fat": 42.6, "fiber": 10.9, "fdc": 170273, "contains": ["milk"]},
+    {"id": "kabartma", "name": "Kabartma tozu", "carbsPer100g": 23.9, "kcal": 51, "protein": 0.1, "fat": 0.0, "fiber": 0.2, "fdc": 172804, "contains": ["gluten"]},
+    {"id": "pul-biber", "name": "Pul biber", "carbsPer100g": 29.4, "kcal": 318, "protein": 12.0, "fat": 17.3, "fiber": 27.2, "fdc": 170932},
+    {"id": "kekik", "name": "Kekik", "carbsPer100g": 26.9, "kcal": 276, "protein": 9.11, "fat": 7.43, "fiber": 37.0, "fdc": 170938},
+    {"id": "toz-biber", "name": "Tatlı toz biber", "carbsPer100g": 19.1, "kcal": 282, "protein": 14.1, "fat": 12.9, "fiber": 34.9, "fdc": 171329}
+  ],
+  "recipes": [
+    {
+      "id": "lorlu-menemen",
+      "meal": "breakfast",
+      "name": "Lorlu menemen",
+      "about": "Yanında bir dilim tam buğday ekmeğiyle, proteini yüksek bir kahvaltı.",
+      "servings": 2,
+      "prepMinutes": 10,
+      "cookMinutes": 12,
+      "level": 1,
+      "ingredients": [
+        {"id": "domates", "grams": 300, "amount": 3, "unit": "adet"},
+        {"id": "yesil-biber", "grams": 100, "amount": 3, "unit": "adet"},
+        {"id": "yumurta", "grams": 200, "amount": 4, "unit": "adet"},
+        {"id": "lor", "grams": 80, "amount": 4, "unit": "yemek kaşığı"},
+        {"id": "zeytinyagi", "grams": 10, "amount": 1, "unit": "yemek kaşığı"},
+        {"id": "maydanoz", "grams": 10, "amount": 1, "unit": "avuç"},
+        {"id": "ekmek", "grams": 50, "amount": 2, "unit": "dilim"}
+      ],
+      "steps": [
+        "Biberleri doğrayın, zeytinyağında orta ateşte 3 dakika çevirin.",
+        "Rendelenmiş domatesi ekleyin, suyu azalana kadar yaklaşık 6 dakika pişirin.",
+        "Lor peynirini karıştırın, yumurtaları kırıp hafifçe karıştırın.",
+        "Yumurtalar tamamen pişince ocaktan alın, maydanoz serpip ekmekle sunun."
+      ]
+    },
+    {
+      "id": "cilekli-gece-yulafi",
+      "meal": "breakfast",
+      "name": "Çilekli gece yulafı",
+      "about": "Akşamdan hazırlanır; tatlılığı yalnız meyveden gelir.",
+      "servings": 2,
+      "prepMinutes": 10,
+      "cookMinutes": 0,
+      "level": 1,
+      "ingredients": [
+        {"id": "yulaf", "grams": 80, "amount": 8, "unit": "yemek kaşığı"},
+        {"id": "yogurt", "grams": 200, "amount": 1, "unit": "su bardağı"},
+        {"id": "sut", "grams": 150, "amount": 0.75, "unit": "su bardağı"},
+        {"id": "chia", "grams": 15, "amount": 1.5, "unit": "yemek kaşığı"},
+        {"id": "cilek", "grams": 150, "amount": 10, "unit": "adet"},
+        {"id": "ceviz", "grams": 20, "amount": 4, "unit": "adet"}
+      ],
+      "steps": [
+        "Yulafı, yoğurdu, sütü ve chia tohumunu bir kapta karıştırın.",
+        "Kapağını kapatıp buzdolabında en az 6 saat bekletin.",
+        "Çilekleri dilimleyin, cevizi irice kırın.",
+        "Yulafı kaselere eşit bölün, üstüne çilek ve ceviz koyun."
+      ]
+    },
+    {
+      "id": "avokadolu-yumurtali-tost",
+      "meal": "breakfast",
+      "name": "Avokadolu yumurtalı ekmek",
+      "about": "Haşlanmış yumurta ve avokado ile tok tutan bir kahvaltı.",
+      "servings": 2,
+      "prepMinutes": 10,
+      "cookMinutes": 8,
+      "level": 1,
+      "ingredients": [
+        {"id": "ekmek", "grams": 100, "amount": 4, "unit": "dilim"},
+        {"id": "avokado", "grams": 150, "amount": 1, "unit": "adet"},
+        {"id": "yumurta", "grams": 100, "amount": 2, "unit": "adet"},
+        {"id": "domates", "grams": 120, "amount": 1, "unit": "adet"},
+        {"id": "limon-suyu", "grams": 10, "amount": 1, "unit": "yemek kaşığı"},
+        {"id": "pul-biber", "grams": 1, "amount": 0.5, "unit": "çay kaşığı"}
+      ],
+      "steps": [
+        "Yumurtaları 8 dakika haşlayın, soğuk suya alıp soyun ve dilimleyin.",
+        "Avokadoyu limon suyuyla çatalla ezin.",
+        "Ekmekleri kızartın, üstlerine avokadoyu yayın.",
+        "Domates ve yumurta dilimlerini dizin, pul biber serpin."
+      ]
+    },
+    {
+      "id": "ispanakli-omlet",
+      "meal": "breakfast",
+      "name": "Ispanaklı peynirli omlet",
+      "about": "Karbonhidratı çok az; yanında ekmek yerseniz öğüne ayrıca ekleyin.",
+      "servings": 2,
+      "prepMinutes": 8,
+      "cookMinutes": 8,
+      "level": 1,
+      "ingredients": [
+        {"id": "yumurta", "grams": 200, "amount": 4, "unit": "adet"},
+        {"id": "ispanak", "grams": 150, "amount": 3, "unit": "avuç"},
+        {"id": "beyaz-peynir", "grams": 60, "amount": 2, "unit": "dilim"},
+        {"id": "zeytinyagi", "grams": 10, "amount": 1, "unit": "yemek kaşığı"},
+        {"id": "pul-biber", "grams": 1, "amount": 0.5, "unit": "çay kaşığı"}
+      ],
+      "steps": [
+        "Yıkanmış ıspanağı irice doğrayın, zeytinyağında 2 dakika soldurun.",
+        "Yumurtaları çırpıp tavaya dökün.",
+        "Ufalanmış peyniri serpin, kapağı kapalı ve kısık ateşte 5 dakika pişirin.",
+        "Üstü tamamen pişince ikiye katlayın, pul biberle sunun."
+      ]
+    },
+    {
+      "id": "nohut-unlu-krep",
+      "meal": "breakfast",
+      "name": "Nohut unlu kabaklı krep",
+      "about": "Buğday unu yerine nohut unuyla; lifi ve proteini daha yüksek.",
+      "servings": 2,
+      "prepMinutes": 12,
+      "cookMinutes": 15,
+      "level": 2,
+      "ingredients": [
+        {"id": "nohut-unu", "grams": 100, "amount": 1, "unit": "su bardağı"},
+        {"id": "yumurta", "grams": 50, "amount": 1, "unit": "adet"},
+        {"id": "kabak", "grams": 150, "amount": 1, "unit": "adet"},
+        {"id": "dereotu", "grams": 10, "amount": 1, "unit": "avuç"},
+        {"id": "zeytinyagi", "grams": 15, "amount": 1.5, "unit": "yemek kaşığı"},
+        {"id": "yogurt", "grams": 100, "amount": 4, "unit": "yemek kaşığı"}
+      ],
+      "steps": [
+        "Kabağı rendeleyip suyunu sıkın.",
+        "Nohut unu, yumurta ve azar azar eklenen suyla akıcı bir hamur çırpın; 10 dakika dinlendirin.",
+        "Kabağı ve doğranmış dereotunu karıştırın.",
+        "Yağlanmış tavada ince krepler halinde, her yüzünü 2-3 dakika pişirin.",
+        "Yoğurtla sunun."
+      ]
+    },
+    {
+      "id": "elmali-karabugday",
+      "meal": "breakfast",
+      "name": "Elmalı tarçınlı karabuğday",
+      "about": "Sıcak kahvaltı kasesi; ilave şeker yok.",
+      "servings": 2,
+      "prepMinutes": 5,
+      "cookMinutes": 15,
+      "level": 1,
+      "ingredients": [
+        {"id": "karabugday", "grams": 80, "amount": 0.5, "unit": "su bardağı"},
+        {"id": "sut", "grams": 300, "amount": 1.5, "unit": "su bardağı"},
+        {"id": "elma", "grams": 120, "amount": 1, "unit": "adet"},
+        {"id": "tarcin", "grams": 2, "amount": 1, "unit": "çay kaşığı"},
+        {"id": "badem", "grams": 20, "amount": 16, "unit": "adet"}
+      ],
+      "steps": [
+        "Karabuğdayı yıkayın, sütle birlikte kısık ateşte 12 dakika pişirin.",
+        "Elmayı kabuğuyla küp küp doğrayın.",
+        "Elmanın yarısını ve tarçını ekleyip 3 dakika daha pişirin.",
+        "Kaselere bölün, üstüne kalan elmayı ve kırılmış bademi koyun."
+      ]
+    },
+    {
+      "id": "humuslu-kahvalti-tabagi",
+      "meal": "breakfast",
+      "name": "Humuslu kahvaltı tabağı",
+      "about": "Bol çiğ sebze, humus ve çavdar ekmeği.",
+      "servings": 2,
+      "prepMinutes": 15,
+      "cookMinutes": 8,
+      "level": 1,
+      "ingredients": [
+        {"id": "nohut", "grams": 120, "amount": 0.75, "unit": "su bardağı"},
+        {"id": "tahin", "grams": 15, "amount": 1, "unit": "yemek kaşığı"},
+        {"id": "limon-suyu", "grams": 10, "amount": 1, "unit": "yemek kaşığı"},
+        {"id": "yumurta", "grams": 100, "amount": 2, "unit": "adet"},
+        {"id": "beyaz-peynir", "grams": 60, "amount": 2, "unit": "dilim"},
+        {"id": "salatalik", "grams": 200, "amount": 2, "unit": "adet"},
+        {"id": "domates", "grams": 240, "amount": 2, "unit": "adet"},
+        {"id": "zeytin", "grams": 32, "amount": 8, "unit": "adet"},
+        {"id": "cavdar", "grams": 60, "amount": 2, "unit": "dilim"}
+      ],
+      "steps": [
+        "Yumurtaları 8 dakika haşlayın.",
+        "Nohudu tahin, limon suyu ve biraz suyla pürüzsüz olana kadar çekin.",
+        "Salatalık ve domatesi dilimleyin.",
+        "Bütün malzemeyi tabaklara eşit bölüp ekmekle sunun."
+      ]
+    },
+    {
+      "id": "sebzeli-mercimek-corbasi",
+      "meal": "lunch",
+      "name": "Sebzeli mercimek çorbası",
+      "about": "Mercimeğin lifiyle; un eklenmez.",
+      "servings": 4,
+      "prepMinutes": 10,
+      "cookMinutes": 25,
+      "level": 1,
+      "ingredients": [
+        {"id": "kirmizi-mercimek", "grams": 200, "amount": 1, "unit": "su bardağı"},
+        {"id": "havuc", "grams": 140, "amount": 2, "unit": "adet"},
+        {"id": "sogan", "grams": 110, "amount": 1, "unit": "adet"},
+        {"id": "salca", "grams": 20, "amount": 1, "unit": "yemek kaşığı"},
+        {"id": "zeytinyagi", "grams": 20, "amount": 2, "unit": "yemek kaşığı"},
+        {"id": "kimyon", "grams": 3, "amount": 1, "unit": "çay kaşığı"},
+        {"id": "limon-suyu", "grams": 30, "amount": 3, "unit": "yemek kaşığı"}
+      ],
+      "steps": [
+        "Soğanı ve havucu doğrayıp zeytinyağında 5 dakika çevirin.",
+        "Salçayı ekleyip 1 dakika daha kavurun.",
+        "Yıkanmış mercimeği ve üstünü rahatça örtecek kadar sıcak suyu koyun, 20 dakika pişirin.",
+        "Kimyonu ekleyip blenderdan geçirin, limon suyuyla sunun."
+      ]
+    },
+    {
+      "id": "kinoali-nohut-salatasi",
+      "meal": "lunch",
+      "name": "Kinoalı nohut salatası",
+      "about": "Ertesi güne de kalır; işe veya okula götürmesi kolay.",
+      "servings": 4,
+      "prepMinutes": 15,
+      "cookMinutes": 15,
+      "level": 1,
+      "ingredients": [
+        {"id": "kinoa", "grams": 150, "amount": 1, "unit": "su bardağı"},
+        {"id": "nohut", "grams": 240, "amount": 1.5, "unit": "su bardağı"},
+        {"id": "salatalik", "grams": 200, "amount": 2, "unit": "adet"},
+        {"id": "domates", "grams": 240, "amount": 2, "unit": "adet"},
+        {"id": "beyaz-peynir", "grams": 90, "amount": 3, "unit": "dilim"},
+        {"id": "maydanoz", "grams": 30, "amount": 1, "unit": "demet"},
+        {"id": "limon-suyu", "grams": 40, "amount": 4, "unit": "yemek kaşığı"},
+        {"id": "zeytinyagi", "grams": 30, "amount": 3, "unit": "yemek kaşığı"}
+      ],
+      "steps": [
+        "Kinoayı iyice yıkayın, iki katı suyla 15 dakika pişirip soğutun.",
+        "Salatalığı ve domatesi küçük küpler halinde, maydanozu ince doğrayın.",
+        "Kinoa, nohut ve sebzeleri karıştırın.",
+        "Limon suyu ve zeytinyağıyla harmanlayın, üstüne peyniri ufalayın."
+      ]
+    },
+    {
+      "id": "tavuklu-bulgur-kasesi",
+      "meal": "lunch",
+      "name": "Tavuklu bulgur kasesi",
+      "about": "Sebzesi bol, tam tahıllı tek tabak öğün.",
+      "servings": 4,
+      "prepMinutes": 15,
+      "cookMinutes": 25,
+      "level": 2,
+      "ingredients": [
+        {"id": "bulgur", "grams": 160, "amount": 1, "unit": "su bardağı"},
+        {"id": "tavuk", "grams": 400, "amount": 2, "unit": "adet"},
+        {"id": "kirmizi-biber", "grams": 200, "amount": 2, "unit": "adet"},
+        {"id": "kabak", "grams": 200, "amount": 1, "unit": "adet"},
+        {"id": "yogurt", "grams": 200, "amount": 1, "unit": "su bardağı"},
+        {"id": "zeytinyagi", "grams": 20, "amount": 2, "unit": "yemek kaşığı"},
+        {"id": "kekik", "grams": 2, "amount": 1, "unit": "tatlı kaşığı"}
+      ],
+      "steps": [
+        "Bulguru iki katı suyla 12 dakika pişirin, 10 dakika demlendirin.",
+        "Tavuğu şerit doğrayın, zeytinyağının yarısı ve kekikle 10 dakika, içi beyazlaşana kadar pişirin.",
+        "Kalan yağda biberi ve kabağı 6 dakika soteleyin.",
+        "Bulguru kaselere eşit bölün, üstüne tavuk, sebze ve yoğurt koyun."
+      ]
+    },
+    {
+      "id": "ton-balikli-fasulye-salatasi",
+      "meal": "lunch",
+      "name": "Ton balıklı fasulye salatası",
+      "about": "Ocak açmadan hazırlanan, proteini yüksek öğle yemeği.",
+      "servings": 2,
+      "prepMinutes": 15,
+      "cookMinutes": 0,
+      "level": 1,
+      "ingredients": [
+        {"id": "fasulye", "grams": 240, "amount": 1.5, "unit": "su bardağı"},
+        {"id": "ton", "grams": 160, "amount": 2, "unit": "konserve kutusu"},
+        {"id": "sogan", "grams": 55, "amount": 0.5, "unit": "adet"},
+        {"id": "domates", "grams": 120, "amount": 1, "unit": "adet"},
+        {"id": "roka", "grams": 40, "amount": 2, "unit": "avuç"},
+        {"id": "zeytinyagi", "grams": 15, "amount": 1.5, "unit": "yemek kaşığı"},
+        {"id": "limon-suyu", "grams": 20, "amount": 2, "unit": "yemek kaşığı"}
+      ],
+      "steps": [
+        "Soğanı ince doğrayın, soğuk suda 5 dakika bekletip süzün.",
+        "Ton balığını süzün, iri parçalara ayırın.",
+        "Fasulye, soğan, doğranmış domates ve rokayı karıştırın.",
+        "Limon suyu ve zeytinyağı gezdirin, ton balığını üstüne koyun."
+      ]
+    },
+    {
+      "id": "firinda-falafel",
+      "meal": "lunch",
+      "name": "Fırında falafel, tahinli yoğurt",
+      "about": "Kızartma yerine fırında; nohut bir gece önceden ıslatılır.",
+      "servings": 4,
+      "prepMinutes": 20,
+      "cookMinutes": 25,
+      "level": 2,
+      "ingredients": [
+        {"id": "kuru-nohut", "grams": 200, "amount": 1, "unit": "su bardağı"},
+        {"id": "sogan", "grams": 110, "amount": 1, "unit": "adet"},
+        {"id": "maydanoz", "grams": 30, "amount": 1, "unit": "demet"},
+        {"id": "sarimsak", "grams": 6, "amount": 2, "unit": "diş"},
+        {"id": "kimyon", "grams": 4, "amount": 1, "unit": "tatlı kaşığı"},
+        {"id": "nohut-unu", "grams": 30, "amount": 3, "unit": "yemek kaşığı"},
+        {"id": "zeytinyagi", "grams": 20, "amount": 2, "unit": "yemek kaşığı"},
+        {"id": "yogurt", "grams": 200, "amount": 1, "unit": "su bardağı"},
+        {"id": "tahin", "grams": 30, "amount": 2, "unit": "yemek kaşığı"}
+      ],
+      "steps": [
+        "Nohudu bir gece bol suda bekletin, süzüp kurulayın.",
+        "Nohut, soğan, maydanoz, sarımsak ve kimyonu robottan geçirin; nohut ununu karıştırın.",
+        "Ceviz büyüklüğünde toplar yapın, zeytinyağı sürüp tepsiye dizin.",
+        "200 derece fırında 25 dakika, yarısında çevirerek pişirin.",
+        "Yoğurdu tahinle karıştırıp falafellerle sunun."
+      ]
+    },
+    {
+      "id": "narli-mercimek-salatasi",
+      "meal": "lunch",
+      "name": "Narlı yeşil mercimek salatası",
+      "about": "Şekerli nar ekşisi yerine taze nar ve limonla.",
+      "servings": 4,
+      "prepMinutes": 15,
+      "cookMinutes": 25,
+      "level": 1,
+      "ingredients": [
+        {"id": "yesil-mercimek", "grams": 200, "amount": 1, "unit": "su bardağı"},
+        {"id": "havuc", "grams": 140, "amount": 2, "unit": "adet"},
+        {"id": "nar", "grams": 100, "amount": 0.5, "unit": "su bardağı"},
+        {"id": "ceviz", "grams": 40, "amount": 8, "unit": "adet"},
+        {"id": "maydanoz", "grams": 30, "amount": 1, "unit": "demet"},
+        {"id": "limon-suyu", "grams": 30, "amount": 3, "unit": "yemek kaşığı"},
+        {"id": "zeytinyagi", "grams": 30, "amount": 3, "unit": "yemek kaşığı"}
+      ],
+      "steps": [
+        "Mercimeği dağılmadan yumuşayana kadar, yaklaşık 25 dakika haşlayıp süzün.",
+        "Havucu rendeleyin, maydanozu doğrayın, cevizi kırın.",
+        "Soğuyan mercimekle hepsini karıştırın.",
+        "Limon suyu ve zeytinyağıyla harmanlayıp nar serpin."
+      ]
+    },
+    {
+      "id": "tavuklu-lavas-durum",
+      "meal": "lunch",
+      "name": "Tavuklu yeşil dürüm",
+      "about": "İnce lavaşla; ekmek yerine sebzeyle doldurulur.",
+      "servings": 2,
+      "prepMinutes": 10,
+      "cookMinutes": 10,
+      "level": 1,
+      "ingredients": [
+        {"id": "lavas", "grams": 120, "amount": 2, "unit": "adet"},
+        {"id": "tavuk", "grams": 250, "amount": 1, "unit": "adet"},
+        {"id": "marul", "grams": 100, "amount": 5, "unit": "avuç"},
+        {"id": "salatalik", "grams": 100, "amount": 1, "unit": "adet"},
+        {"id": "suzme", "grams": 100, "amount": 4, "unit": "yemek kaşığı"},
+        {"id": "zeytinyagi", "grams": 10, "amount": 1, "unit": "yemek kaşığı"},
+        {"id": "toz-biber", "grams": 2, "amount": 1, "unit": "çay kaşığı"}
+      ],
+      "steps": [
+        "Tavuğu ince şeritler halinde doğrayıp toz biberle karıştırın.",
+        "Zeytinyağında 8-10 dakika, içi beyazlaşana kadar pişirin.",
+        "Lavaşlara süzme yoğurdu yayın.",
+        "Marul, salatalık ve tavuğu koyup sıkıca sarın."
+      ]
+    },
+    {
+      "id": "firinda-somon",
+      "meal": "dinner",
+      "name": "Fırında somon, patates ve brokoli",
+      "about": "Tek tepside; patates tartılırsa karbonhidratı en iyi bilinen akşam yemeklerinden.",
+      "servings": 2,
+      "prepMinutes": 15,
+      "cookMinutes": 25,
+      "level": 1,
+      "ingredients": [
+        {"id": "somon", "grams": 300, "amount": 2, "unit": "dilim"},
+        {"id": "patates", "grams": 250, "amount": 2, "unit": "adet"},
+        {"id": "brokoli", "grams": 300, "amount": 1, "unit": "adet"},
+        {"id": "zeytinyagi", "grams": 15, "amount": 1.5, "unit": "yemek kaşığı"},
+        {"id": "limon-suyu", "grams": 20, "amount": 2, "unit": "yemek kaşığı"},
+        {"id": "dereotu", "grams": 10, "amount": 1, "unit": "avuç"}
+      ],
+      "steps": [
+        "Patatesleri kabuğuyla ince dilimleyin, yağın yarısıyla karıştırıp 220 derece fırına 10 dakika verin.",
+        "Somonu ve brokoli çiçeklerini tepsiye ekleyin, kalan yağı gezdirin.",
+        "15 dakika daha, somon çatalla kolayca ayrılana kadar pişirin.",
+        "Limon suyu ve dereotuyla sunun."
+      ]
+    },
+    {
+      "id": "kiymali-kabak-sandal",
+      "meal": "dinner",
+      "name": "Kıymalı kabak sandal",
+      "about": "Ekmeksiz ve pirinçsiz; karbonhidratı düşük bir ana yemek.",
+      "servings": 4,
+      "prepMinutes": 20,
+      "cookMinutes": 35,
+      "level": 2,
+      "ingredients": [
+        {"id": "kabak", "grams": 1000, "amount": 4, "unit": "adet"},
+        {"id": "kiyma", "grams": 400},
+        {"id": "mantar", "grams": 150, "amount": 6, "unit": "adet"},
+        {"id": "sogan", "grams": 110, "amount": 1, "unit": "adet"},
+        {"id": "domates", "grams": 200, "amount": 2, "unit": "adet"},
+        {"id": "salca", "grams": 20, "amount": 1, "unit": "yemek kaşığı"},
+        {"id": "kasar", "grams": 60, "amount": 3, "unit": "dilim"},
+        {"id": "zeytinyagi", "grams": 10, "amount": 1, "unit": "yemek kaşığı"}
+      ],
+      "steps": [
+        "Kabakları boyuna ikiye kesip içlerini kaşıkla oyun; içlerini doğrayın.",
+        "Soğanı ve kıymayı zeytinyağında, kıyma kahverengi olana kadar kavurun.",
+        "Mantar, kabak içi, domates ve salçayı ekleyip suyu azalana kadar 8 dakika pişirin.",
+        "Harcı kabaklara doldurun, üstüne rendelenmiş kaşar serpin.",
+        "200 derece fırında 25 dakika pişirin."
+      ]
+    },
+    {
+      "id": "ispanakli-nohut-yemegi",
+      "meal": "dinner",
+      "name": "Ispanaklı nohut yemeği",
+      "about": "Etsiz, lifi yüksek bir tencere yemeği.",
+      "servings": 4,
+      "prepMinutes": 15,
+      "cookMinutes": 25,
+      "level": 1,
+      "ingredients": [
+        {"id": "nohut", "grams": 480, "amount": 3, "unit": "su bardağı"},
+        {"id": "ispanak", "grams": 300, "amount": 6, "unit": "avuç"},
+        {"id": "sogan", "grams": 110, "amount": 1, "unit": "adet"},
+        {"id": "domates", "grams": 300, "amount": 3, "unit": "adet"},
+        {"id": "salca", "grams": 20, "amount": 1, "unit": "yemek kaşığı"},
+        {"id": "sarimsak", "grams": 6, "amount": 2, "unit": "diş"},
+        {"id": "zeytinyagi", "grams": 25, "amount": 2.5, "unit": "yemek kaşığı"}
+      ],
+      "steps": [
+        "Soğanı ve sarımsağı zeytinyağında 5 dakika çevirin.",
+        "Salçayı ve doğranmış domatesi ekleyip 5 dakika pişirin.",
+        "Haşlanmış nohudu ve biraz sıcak su koyup 12 dakika kaynatın.",
+        "Ispanağı ekleyin, 3 dakikada solunca ocaktan alın."
+      ]
+    },
+    {
+      "id": "hindi-koftesi-cacik",
+      "meal": "dinner",
+      "name": "Fırında hindi köftesi ve cacık",
+      "about": "Ekmek içi yerine yulafla bağlanır.",
+      "servings": 4,
+      "prepMinutes": 20,
+      "cookMinutes": 20,
+      "level": 2,
+      "ingredients": [
+        {"id": "hindi", "grams": 500},
+        {"id": "yulaf", "grams": 50, "amount": 5, "unit": "yemek kaşığı"},
+        {"id": "yumurta", "grams": 50, "amount": 1, "unit": "adet"},
+        {"id": "sogan", "grams": 110, "amount": 1, "unit": "adet"},
+        {"id": "kabak", "grams": 200, "amount": 1, "unit": "adet"},
+        {"id": "yogurt", "grams": 400, "amount": 2, "unit": "su bardağı"},
+        {"id": "salatalik", "grams": 200, "amount": 2, "unit": "adet"},
+        {"id": "zeytinyagi", "grams": 10, "amount": 1, "unit": "yemek kaşığı"},
+        {"id": "kimyon", "grams": 3, "amount": 1, "unit": "çay kaşığı"}
+      ],
+      "steps": [
+        "Kabağı rendeleyip suyunu sıkın, soğanı rendeleyin.",
+        "Kıyma, yulaf, yumurta, soğan, kabak ve kimyonu yoğurun.",
+        "Köfteler yapıp yağlanmış tepsiye dizin.",
+        "200 derece fırında 20 dakika, içi pembe kalmayana kadar pişirin.",
+        "Yoğurdu rendelenmiş salatalıkla karıştırıp cacık yapın, köfteyle sunun."
+      ]
+    },
+    {
+      "id": "firinda-karniyarik",
+      "meal": "dinner",
+      "name": "Fırında hafif karnıyarık",
+      "about": "Patlıcan kızartılmaz, fırında közlenir; yağı daha az.",
+      "servings": 4,
+      "prepMinutes": 20,
+      "cookMinutes": 45,
+      "level": 2,
+      "ingredients": [
+        {"id": "patlican", "grams": 800, "amount": 4, "unit": "adet"},
+        {"id": "kiyma", "grams": 300},
+        {"id": "sogan", "grams": 110, "amount": 1, "unit": "adet"},
+        {"id": "domates", "grams": 300, "amount": 3, "unit": "adet"},
+        {"id": "yesil-biber", "grams": 90, "amount": 3, "unit": "adet"},
+        {"id": "sarimsak", "grams": 6, "amount": 2, "unit": "diş"},
+        {"id": "salca", "grams": 20, "amount": 1, "unit": "yemek kaşığı"},
+        {"id": "zeytinyagi", "grams": 30, "amount": 3, "unit": "yemek kaşığı"}
+      ],
+      "steps": [
+        "Patlıcanları alacalı soyun, yağın yarısını sürüp 220 derece fırında 25 dakika pişirin.",
+        "Kalan yağda soğanı, sarımsağı ve kıymayı kavurun.",
+        "Domatesin çoğunu, salçayı ve doğranmış biberleri ekleyip 8 dakika pişirin.",
+        "Patlıcanları ortadan yarıp harcı doldurun, üstüne domates dilimi koyun.",
+        "Tepsiye biraz sıcak su ekleyip 20 dakika daha pişirin."
+      ]
+    },
+    {
+      "id": "tepside-tavuk-tatli-patates",
+      "meal": "dinner",
+      "name": "Tepside tavuk ve tatlı patates",
+      "about": "Renkli sebzelerle, tek tepside bir aile yemeği.",
+      "servings": 4,
+      "prepMinutes": 15,
+      "cookMinutes": 35,
+      "level": 1,
+      "ingredients": [
+        {"id": "tavuk", "grams": 500, "amount": 2.5, "unit": "adet"},
+        {"id": "tatli-patates", "grams": 400, "amount": 2, "unit": "adet"},
+        {"id": "havuc", "grams": 210, "amount": 3, "unit": "adet"},
+        {"id": "kirmizi-biber", "grams": 200, "amount": 2, "unit": "adet"},
+        {"id": "sogan", "grams": 110, "amount": 1, "unit": "adet"},
+        {"id": "zeytinyagi", "grams": 30, "amount": 3, "unit": "yemek kaşığı"},
+        {"id": "kekik", "grams": 3, "amount": 1.5, "unit": "tatlı kaşığı"}
+      ],
+      "steps": [
+        "Tatlı patatesi ve havucu küp küp doğrayın, yağın yarısıyla 200 derece fırına 10 dakika verin.",
+        "Tavuğu iri küpler halinde kesin; biber, soğan, kekik ve kalan yağla karıştırın.",
+        "Tepsiye ekleyip 25 dakika, tavuğun içi beyazlaşana kadar pişirin.",
+        "Tatlı patatesin tabaklara eşit dağıldığına dikkat edin; karbonhidratın çoğu ondadır."
+      ]
+    },
+    {
+      "id": "levrek-bulgur-semizotu",
+      "meal": "dinner",
+      "name": "Levrek, bulgur ve semizotu salatası",
+      "about": "Balık, tam tahıl ve yeşillik bir arada.",
+      "servings": 2,
+      "prepMinutes": 15,
+      "cookMinutes": 20,
+      "level": 2,
+      "ingredients": [
+        {"id": "levrek", "grams": 300, "amount": 2, "unit": "adet"},
+        {"id": "bulgur", "grams": 80, "amount": 0.5, "unit": "su bardağı"},
+        {"id": "semizotu", "grams": 150, "amount": 1, "unit": "demet"},
+        {"id": "domates", "grams": 120, "amount": 1, "unit": "adet"},
+        {"id": "zeytinyagi", "grams": 20, "amount": 2, "unit": "yemek kaşığı"},
+        {"id": "limon-suyu", "grams": 20, "amount": 2, "unit": "yemek kaşığı"}
+      ],
+      "steps": [
+        "Bulguru iki katı suyla 12 dakika pişirip demlendirin.",
+        "Levrek filetolarına yağın yarısını sürün, sıcak tavada derili yüzünü 5, diğer yüzünü 2 dakika pişirin.",
+        "Semizotunu ve doğranmış domatesi limon suyu ve kalan yağla karıştırın.",
+        "Balığı bulgur ve salatayla sunun."
+      ]
+    },
+    {
+      "id": "brokolili-tavuklu-makarna",
+      "meal": "dinner",
+      "name": "Brokolili tavuklu makarna",
+      "about": "Makarnanın payı küçük, sebze ve proteinin payı büyük.",
+      "servings": 4,
+      "prepMinutes": 15,
+      "cookMinutes": 20,
+      "level": 1,
+      "ingredients": [
+        {"id": "makarna", "grams": 200, "amount": 2.5, "unit": "su bardağı"},
+        {"id": "brokoli", "grams": 400, "amount": 1, "unit": "adet"},
+        {"id": "tavuk", "grams": 400, "amount": 2, "unit": "adet"},
+        {"id": "domates", "grams": 300, "amount": 3, "unit": "adet"},
+        {"id": "kasar", "grams": 40, "amount": 2, "unit": "dilim"},
+        {"id": "sarimsak", "grams": 6, "amount": 2, "unit": "diş"},
+        {"id": "zeytinyagi", "grams": 20, "amount": 2, "unit": "yemek kaşığı"}
+      ],
+      "steps": [
+        "Makarnayı paketindeki süreden 1 dakika az haşlayın; son 3 dakikada brokoliyi ekleyip süzün.",
+        "Küp doğranmış tavuğu zeytinyağında 8 dakika, içi beyazlaşana kadar pişirin.",
+        "Sarımsağı ve doğranmış domatesi ekleyip 6 dakika daha pişirin.",
+        "Makarna ve brokoliyi karıştırın, rendelenmiş kaşarla sunun."
+      ]
+    },
+    {
+      "id": "sebzeli-ev-humusu",
+      "meal": "snack",
+      "name": "Ev humusu ve sebze çubukları",
+      "about": "Ekmek yerine havuç ve salatalıkla.",
+      "servings": 6,
+      "prepMinutes": 15,
+      "cookMinutes": 0,
+      "level": 1,
+      "ingredients": [
+        {"id": "nohut", "grams": 400, "amount": 2.5, "unit": "su bardağı"},
+        {"id": "tahin", "grams": 60, "amount": 4, "unit": "yemek kaşığı"},
+        {"id": "limon-suyu", "grams": 45, "amount": 4.5, "unit": "yemek kaşığı"},
+        {"id": "zeytinyagi", "grams": 20, "amount": 2, "unit": "yemek kaşığı"},
+        {"id": "sarimsak", "grams": 6, "amount": 2, "unit": "diş"},
+        {"id": "kimyon", "grams": 3, "amount": 1, "unit": "çay kaşığı"},
+        {"id": "havuc", "grams": 280, "amount": 4, "unit": "adet"},
+        {"id": "salatalik", "grams": 300, "amount": 3, "unit": "adet"}
+      ],
+      "steps": [
+        "Nohut, tahin, limon suyu, sarımsak ve kimyonu biraz soğuk suyla pürüzsüz olana kadar çekin.",
+        "Havuç ve salatalıkları çubuk çubuk kesin.",
+        "Humusun üstüne zeytinyağı gezdirip sebzelerle sunun."
+      ]
+    },
+    {
+      "id": "yaban-mersinli-yogurt",
+      "meal": "snack",
+      "name": "Yaban mersinli cevizli yoğurt",
+      "about": "Hazır meyveli yoğurt yerine; ilave şeker yok.",
+      "servings": 1,
+      "prepMinutes": 5,
+      "cookMinutes": 0,
+      "level": 1,
+      "ingredients": [
+        {"id": "suzme", "grams": 150, "amount": 6, "unit": "yemek kaşığı"},
+        {"id": "yaban-mersini", "grams": 70, "amount": 1, "unit": "avuç"},
+        {"id": "ceviz", "grams": 10, "amount": 2, "unit": "adet"},
+        {"id": "tarcin", "grams": 1, "amount": 0.5, "unit": "çay kaşığı"}
+      ],
+      "steps": [
+        "Yoğurdu bir kaseye koyup tarçınla karıştırın.",
+        "Üstüne yaban mersinini ve kırılmış cevizi ekleyin."
+      ]
+    },
+    {
+      "id": "kakaolu-chia-puding",
+      "meal": "snack",
+      "name": "Kakaolu chia puding",
+      "about": "Tatlılığı muzdan gelir; buzdolabında koyulaşır.",
+      "servings": 2,
+      "prepMinutes": 10,
+      "cookMinutes": 0,
+      "level": 1,
+      "ingredients": [
+        {"id": "chia", "grams": 40, "amount": 4, "unit": "yemek kaşığı"},
+        {"id": "sut", "grams": 300, "amount": 1.5, "unit": "su bardağı"},
+        {"id": "kakao", "grams": 10, "amount": 1, "unit": "yemek kaşığı"},
+        {"id": "muz", "grams": 60, "amount": 0.5, "unit": "adet"}
+      ],
+      "steps": [
+        "Muzu çatalla ezin, süt ve kakaoyla çırpın.",
+        "Chia tohumunu ekleyip karıştırın, 10 dakika sonra yeniden karıştırın.",
+        "Buzdolabında en az 3 saat bekletip kaselere eşit bölün."
+      ]
+    },
+    {
+      "id": "fistik-ezmeli-elma",
+      "meal": "snack",
+      "name": "Fıstık ezmeli elma dilimleri",
+      "about": "Meyveyi yağ ve proteinle birleştiren hızlı ara öğün.",
+      "servings": 1,
+      "prepMinutes": 5,
+      "cookMinutes": 0,
+      "level": 1,
+      "ingredients": [
+        {"id": "elma", "grams": 120, "amount": 1, "unit": "adet"},
+        {"id": "fistik-ezmesi", "grams": 16, "amount": 1, "unit": "yemek kaşığı"},
+        {"id": "tarcin", "grams": 1, "amount": 0.5, "unit": "çay kaşığı"}
+      ],
+      "steps": [
+        "Elmayı yıkayın, kabuğuyla halka halka dilimleyip çekirdeklerini çıkarın.",
+        "Dilimlere fıstık ezmesini sürün, tarçın serpin."
+      ]
+    },
+    {
+      "id": "muzlu-yulaf-kurabiyesi",
+      "meal": "snack",
+      "name": "Muzlu yulaf kurabiyesi",
+      "about": "Unsuz; tatlılığı muzdan ve az miktarda bitter çikolatadan gelir.",
+      "servings": 6,
+      "serving": "2 kurabiye",
+      "prepMinutes": 15,
+      "cookMinutes": 18,
+      "level": 1,
+      "ingredients": [
+        {"id": "yulaf", "grams": 150, "amount": 15, "unit": "yemek kaşığı"},
+        {"id": "muz", "grams": 230, "amount": 2, "unit": "adet"},
+        {"id": "yumurta", "grams": 50, "amount": 1, "unit": "adet"},
+        {"id": "badem", "grams": 40, "amount": 33, "unit": "adet"},
+        {"id": "bitter", "grams": 30, "amount": 6, "unit": "kare"},
+        {"id": "tarcin", "grams": 2, "amount": 1, "unit": "çay kaşığı"},
+        {"id": "kabartma", "grams": 3, "amount": 1, "unit": "çay kaşığı"}
+      ],
+      "steps": [
+        "Muzları ezin, yumurtayla karıştırın.",
+        "Yulaf, kırılmış badem, doğranmış çikolata, tarçın ve kabartma tozunu ekleyin.",
+        "Her porsiyon için iki kurabiye olacak biçimde hamuru eşit parçalara bölüp tepsiye dizin.",
+        "180 derece fırında 15-18 dakika pişirin, soğuyunca tepsiden alın."
+      ]
+    },
+    {
+      "id": "citir-nohut",
+      "meal": "snack",
+      "name": "Fırında çıtır nohut",
+      "about": "Cips yerine lifli bir atıştırmalık.",
+      "servings": 4,
+      "prepMinutes": 5,
+      "cookMinutes": 35,
+      "level": 1,
+      "ingredients": [
+        {"id": "nohut", "grams": 240, "amount": 1.5, "unit": "su bardağı"},
+        {"id": "zeytinyagi", "grams": 10, "amount": 1, "unit": "yemek kaşığı"},
+        {"id": "toz-biber", "grams": 3, "amount": 1.5, "unit": "çay kaşığı"},
+        {"id": "kimyon", "grams": 2, "amount": 0.5, "unit": "çay kaşığı"}
+      ],
+      "steps": [
+        "Haşlanmış nohudu bir bezle iyice kurulayın.",
+        "Zeytinyağı ve baharatlarla karıştırıp tepsiye tek sıra yayın.",
+        "200 derece fırında 35 dakika, arada sallayarak pişirin."
+      ]
+    }
+  ]
+}

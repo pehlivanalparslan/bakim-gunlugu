@@ -84,11 +84,18 @@ data class CarbEstimate(val carbs: Double, val low: Double, val high: Double)
  * Tahmine katılan yiyecek.
  * @property seen fotoğraftan geldi
  * @property test uydurma sonuçtan geldi; miktarı düzeltilse de öyle kalır
+ * @property recipe tariften geldi; gramı bilinmez, yalnız porsiyonla sayılır
  */
 data class FoodPick(
     val name: String, val carbsPer100g: Double, val margin: Double, val portions: List<Portion>,
     val amount: String, val unit: AmountUnit, val seen: Boolean = false, val test: Boolean = false, val measure: FoodUnit = FoodUnit.G,
+    val recipe: Boolean = false,
 ) {
+    /** Kullanıcının seçebileceği birimler. */
+    val units get() = portions.map(AmountUnit::Of) + listOfNotNull(AmountUnit.Weighed.takeIf { !recipe })
+
+    fun label(unit: AmountUnit) = if (recipe && unit is AmountUnit.Of) unit.portion.label else unit.label(measure)
+
     /** Miktar okunamazsa null. */
     fun estimate(table: FoodTable): CarbEstimate? {
         val number = parseNumber(amount) ?: return null
@@ -108,6 +115,7 @@ data class FoodPick(
     val summary: String get() {
         val number = parseNumber(amount) ?: return tr("Miktar yazılmadı")
         if (unit !is AmountUnit.Of) return "${formatNumber(number)} ${measure.wireName}"
+        if (recipe) return "${formatNumber(number)} ${unit.portion.label}"
         return "${formatNumber(number)} ${unit.portion.label} (${formatNumber(number * unit.portion.grams)} ${measure.wireName})"
     }
 
@@ -124,6 +132,10 @@ data class FoodPick(
             val portion = food.portions.firstOrNull()
             return FoodPick(food.name, food.carbsPer100g, food.margin, food.portions, if (portion == null) "" else "1",
                 portion?.let(AmountUnit::Of) ?: AmountUnit.Weighed, measure = food.measure)
+        }
+        /** Pişen yemeğin ağırlığı bilinmez. Porsiyon 100 g sayılır ki 100 gramdaki karbonhidrat porsiyondakine eşit olsun; bu gram ekranda gösterilmez. */
+        fun of(recipe: Recipe) = Portion(tr("porsiyon"), 100.0).let {
+            FoodPick(recipe.name, recipe.perServing.carbs, recipe.margin, listOf(it), "1", AmountUnit.Of(it), recipe = true)
         }
         fun of(item: PhotoItem, table: FoodTable, test: Boolean) = FoodPick(item.name, item.carbsPer100g, item.margin,
             table.foods.firstOrNull { it.id == item.food }?.portions.orEmpty(), formatNumber(item.grams), AmountUnit.Photo, seen = true, test = test)
