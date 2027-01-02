@@ -15,6 +15,14 @@
     "weekly": [{ "day": "TUESDAY", "from": "10:00", "to": "12:30" }, { "day": "THURSDAY", "from": "13:30", "to": "17:00" }]
   },
   {
+    "id": "ornek-doktor-c", "kind": "doctor", "name": { "tr": "Örnek Doktor C", "en": "Sample Doctor C" },
+    "specialty": { "tr": "Çocuk endokrinolojisi", "en": "Paediatric endocrinology" },
+    "about": { "tr": "Uydurma profil. Çocuklarda tip 1 diyabetin yüz yüze muayenesi ve tahlillerin değerlendirilmesi.", "en": "Invented profile. In-person examination of children with type 1 diabetes and review of lab results." },
+    "languages": ["tr", "en"], "visits": ["inPerson"], "minutes": 20,
+    "institution": { "name": { "tr": "Örnek Özel Çocuk Hastanesi", "en": "Sample Private Children's Hospital" }, "address": { "tr": "Uydurma adres", "en": "Invented address" }, "phone": "0000 000 00 00" },
+    "weekly": [{ "day": "MONDAY", "from": "09:00", "to": "12:00" }, { "day": "WEDNESDAY", "from": "13:00", "to": "16:00" }, { "day": "FRIDAY", "from": "09:00", "to": "12:00" }]
+  },
+  {
     "id": "ornek-hemsire-a", "kind": "nurse", "name": { "tr": "Örnek Hemşire A", "en": "Sample Nurse A" },
     "specialty": { "tr": "Diyabet eğitimi", "en": "Diabetes education" },
     "about": { "tr": "Uydurma profil. Set ve sensör takma, enjeksiyon bölgeleri, düşük şekere hazırlık.", "en": "Invented profile. Inserting sets and sensors, injection sites, preparing for low glucose." },

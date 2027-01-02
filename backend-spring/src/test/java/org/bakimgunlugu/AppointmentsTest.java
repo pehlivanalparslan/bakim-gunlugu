@@ -152,7 +152,7 @@ class AppointmentsTest {
                 var kinds = new ArrayList<String>();
                 for (var type : List.of("online", "inPerson")) {
                     for (var p : owner.get("appointments/professionals?type=" + type)) {
-                        assertTrue(p.get("name").asString().matches(language.equals("tr") ? "Örnek (Doktor|Hemşire|Diyetisyen) [AB]" : "Sample (Doctor|Nurse|Dietitian) [AB]"), p.toString());
+                        assertTrue(p.get("name").asString().matches(language.equals("tr") ? "Örnek (Doktor|Hemşire|Diyetisyen) [ABC]" : "Sample (Doctor|Nurse|Dietitian) [ABC]"), p.toString());
                         assertTrue(p.get("about").asString().startsWith(language.equals("tr") ? "Uydurma profil." : "Invented profile."));
                         assertEquals(type.equals("inPerson"), p.has("institution") && type.equals("inPerson"));
                         assertTrue(p.get("slots").size() > 0);
@@ -313,6 +313,26 @@ class AppointmentsTest {
         var phone = server.phone();
         phone.ok("POST", "join", "{\"code\":\"" + code + "\",\"login\":\"" + login + "\",\"password\":\"" + PersonalServer.PASSWORD + "\"}");
         return phone;
+    }
+
+    /** Yüz yüze randevunun kurumu saklanır; saati görüntülü görüşmeyle ortaktır ve uygulamadan katılınmaz. */
+    @Test
+    void inPersonVisitKeepsTheInstitution() {
+        try (var server = single()) {
+            var owner = server.owner();
+            assertFalse(owner.get("appointments").get("notice").get("inPerson").toString().contains("Kamera"));
+            var at = "2026-12-29T10:00:00+03:00";
+            var id = UUID.randomUUID();
+            owner.ok("PUT", "appointments/" + id, booking("ornek-doktor-b", "inPerson", at, null));
+            var kept = owner.get("appointments").get("appointments").get(0);
+            assertEquals("inPerson", kept.get("visit").asString());
+            assertEquals("Örnek Özel Hastane", kept.get("professional").get("institution").get("name").asString());
+            assertFalse(kept.has("joinFrom"));
+            assertFalse(slots(owner, "ornek-doktor-b").contains(at), "Aynı saat görüntülü görüşmeye de kapanır");
+            clock.at("2026-12-29T09:55:00+03:00");
+            assertEquals("upcoming", state(owner));
+            assertEquals(409, owner.status("POST", "appointments/" + id + "/join"));
+        }
     }
 
     /** Paket yalnız yeni görüntülü randevuyu durdurur; alınmış olan görünür, açılır ve iptal edilir. */
