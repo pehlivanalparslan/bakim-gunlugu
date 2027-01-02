@@ -69,6 +69,7 @@ class AccessRules implements AuthorizationManager<RequestAuthorizationContext> {
             all(GET, "/api/v1/foods", null),
             all(PUT, "/api/v1/foods/*", DIARY, MEALS, WRITE),
             all(DELETE, "/api/v1/foods/*", DIARY, MEALS, WRITE),
+            all(GET, "/api/v1/recipes", null),
             all(GET, "/api/v1/news", null),
             // Acil durumda herkes arayabilir; günlükten bir şey göstermez.
             all(POST, "/api/v1/places", null),
