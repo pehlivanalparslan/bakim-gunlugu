@@ -2,11 +2,12 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { SignedOut } from './api';
 import {
   book, cancelAppointment, fetchAppointments, fetchProfessionals, fetchShared, joinCall, previewSharing, share, stopSharing,
-  type Appointment, type AppointmentsView, type Call, type OpenView, type Professional, type Shared, type SharingInput,
+  type Appointment, type AppointmentsView, type Call, type OpenView, type Professional, type Shared, type SharingInput, type Visit,
 } from './appointmentsApi';
 import { Row, Rows, Sheet, useRun } from './careParts';
 import { newId } from './EntryForm';
 import { formatDateTime, formatDay, formatShortDay, formatTime, turkeyDay } from './format';
+import { dial } from './help';
 import { tr } from './i18n';
 import { VideoCall } from './VideoCall';
 
@@ -52,18 +53,18 @@ export function AppointmentsPanel({ loads, onOpen, onSignedOut }: Props) {
   const past = appointments.filter((a) => !ahead.includes(a)).slice(0, MAX_PAST);
   const details = open?.kind === 'details' ? appointments.find((a) => a.id === open.id) : undefined;
   const row = (a: Appointment) => (
-    <Row key={a.id} onClick={() => { setNotice(undefined); show({ kind: 'details', id: a.id }); }} title={a.professional.name} about={`${a.professional.kindName} · ${visitName(a)}`} value={formatDateTime(a.startsAt)}
+    <Row key={a.id} onClick={() => { setNotice(undefined); show({ kind: 'details', id: a.id }); }} title={a.professional.name} about={`${a.professional.kindName} · ${visitName(a.visit)}`} value={formatDateTime(a.startsAt)}
       status={a.state === 'joinable' ? tr('Katılabilirsiniz') : a.state === 'cancelled' ? tr('İptal edildi') : a.state === 'past' ? tr('Geçti') : undefined} urgent={a.state === 'joinable'} />
   );
   return (
     <section className="panel care-panel" aria-label={tr('Uzman görüşmesi')}>
-      <div className="panel-top"><h2>{tr('Uzman görüşmesi')}</h2>{view.mayBook && !view.needsPlan && <button onClick={() => { setNotice(undefined); show({ kind: 'book' }); }}>{tr('Randevu al')}</button>}</div>
+      <div className="panel-top"><h2>{tr('Uzman görüşmesi')}</h2>{view.mayBook && <button onClick={() => { setNotice(undefined); show({ kind: 'book' }); }}>{tr('Randevu al')}</button>}</div>
       <Emergency view={view} />
       {view.sample && <SampleNote />}
       {failed && <p role="alert" className="banner">{tr('Randevular yenilenemedi.')}{' '}<button onClick={reload}>{tr('Yeniden dene')}</button></p>}
       {notice && <p role="status" className="banner">{notice}</p>}
-      {!ahead.length && <p className="meta">{tr('Diyabetle ilgilenen doktor, hemşire ve diyetisyenle görüntülü görüşme için saat seçin. Hangi kayıtları göreceğine siz karar verirsiniz.')}</p>}
-      {view.needsPlan && <p className="meta">{tr('Yeni görüntülü randevu bireysel ve aile paketindedir. Alınmış randevular paketten bağımsız sürer.')}</p>}
+      {!ahead.length && <p className="meta">{tr('Diyabetle ilgilenen doktor, hemşire ve diyetisyenle görüntülü veya yüz yüze görüşmek için saat seçin. Hangi kayıtları göreceğine siz karar verirsiniz.')}</p>}
+      {view.needsPlan && <NeedsPlan />}
       <Rows>{ahead.map(row)}</Rows>
       {past.length > 0 && <><h3>{tr('Önceki randevular')}</h3><Rows>{past.map(row)}</Rows></>}
 
@@ -76,7 +77,9 @@ export function AppointmentsPanel({ loads, onOpen, onSignedOut }: Props) {
   );
 }
 
-const visitName = (a: Appointment) => (a.visit === 'online' ? tr('Görüntülü görüşme') : tr('Yüz yüze'));
+const visitName = (visit: Visit) => (visit === 'online' ? tr('Görüntülü görüşme') : tr('Yüz yüze'));
+
+const NeedsPlan = () => <p className="meta">{tr('Yeni görüntülü randevu bireysel ve aile paketindedir. Yüz yüze randevu ve alınmış randevular paketten bağımsızdır.')}</p>;
 
 const SampleNote = () => <p className="banner">{tr('Örnek bölüm: uzmanlar ve saatler uydurmadır, randevu kimseye gitmez, karşınıza kimse çıkmaz.')}</p>;
 
@@ -94,6 +97,9 @@ function CallWindow({ children }: { children: React.ReactNode }) {
 }
 
 function BookingSteps({ view, onDone }: { view: OpenView; onDone: (notice: string) => void }) {
+  // Paket yalnız görüntülü görüşmeyi kapatır.
+  const [visit, setVisit] = useState<Visit>(view.needsPlan ? 'inPerson' : 'online');
+  const locked = visit === 'online' && view.needsPlan;
   const [list, setList] = useState<Professional[]>();
   const [failure, setFailure] = useState<string>();
   const [tries, setTries] = useState(0);
@@ -101,33 +107,40 @@ function BookingSteps({ view, onDone }: { view: OpenView; onDone: (notice: strin
   const [person, setPerson] = useState<Professional>();
   const [slot, setSlot] = useState<string>();
   useEffect(() => {
+    if (locked) return;
     let alive = true;
     setFailure(undefined);
-    fetchProfessionals('online').then((next) => {
+    fetchProfessionals(visit).then((next) => {
       if (!alive) return;
       setList(next);
       setPerson((old) => next.find((p) => p.id === old?.id));
     }, (e: Error) => { if (alive) setFailure(e.message); });
     return () => { alive = false; };
-  }, [tries]);
+  }, [tries, visit, locked]);
+  const choose = (next: Visit) => { if (next !== visit) { setVisit(next); setList(undefined); setFailure(undefined); setKind(undefined); } };
 
-  if (person && slot) return <Confirm view={view} person={person} slot={slot} onBack={() => { setSlot(undefined); setTries((n) => n + 1); }} onDone={onDone} />;
-  if (person) return <Profile view={view} person={person} onBack={() => setPerson(undefined)} onSlot={setSlot} />;
+  if (person && slot) return <Confirm view={view} visit={visit} person={person} slot={slot} onBack={() => { setSlot(undefined); setTries((n) => n + 1); }} onDone={onDone} />;
+  if (person) return <Profile view={view} visit={visit} person={person} onBack={() => setPerson(undefined)} onSlot={setSlot} />;
   return (
     <>
       <Emergency view={view} />
       {view.sample && <SampleNote />}
+      <div className="chips" role="group" aria-label={tr('Görüşme türü')}>
+        {(['online', 'inPerson'] as const).map((v) => <button key={v} aria-pressed={visit === v} onClick={() => choose(v)}>{visitName(v)}</button>)}
+      </div>
+      {locked && <NeedsPlan />}
+      {visit === 'inPerson' && <p className="meta">{tr("Özel hastane ve merkezler listelenir. Devlet hastanesi randevusu MHRS'den alınır.")} <a className="out" href="https://www.mhrs.gov.tr/" target="_blank" rel="noopener noreferrer">{tr("MHRS'yi aç")}</a></p>}
       {failure && <p role="alert" className="banner">{failure}{' '}<button onClick={() => setTries((n) => n + 1)}>{tr('Yeniden dene')}</button></p>}
-      {!list && !failure && <p role="status">{tr('Yükleniyor…')}</p>}
+      {!list && !failure && !locked && <p role="status">{tr('Yükleniyor…')}</p>}
       {list && (
         <>
           <div className="chips" role="group" aria-label={tr('Meslek')}>
             <button aria-pressed={!kind} onClick={() => setKind(undefined)}>{tr('Hepsi')}</button>
-            {view.kinds.map((k) => <button key={k.code} aria-pressed={kind === k.code} onClick={() => setKind(k.code)}>{k.name}</button>)}
+            {view.kinds.filter((k) => list.some((p) => p.kind === k.code)).map((k) => <button key={k.code} aria-pressed={kind === k.code} onClick={() => setKind(k.code)}>{k.name}</button>)}
           </div>
           <Rows>
             {list.filter((p) => !kind || p.kind === kind).map((p) => (
-              <Row key={p.id} onClick={() => setPerson(p)} title={p.name} about={`${p.kindName} · ${p.specialty}`} value={p.slots?.length ? formatDateTime(p.slots[0]) : undefined}
+              <Row key={p.id} onClick={() => setPerson(p)} title={p.name} about={[p.kindName, p.specialty, visit === 'inPerson' && p.institution?.name].filter(Boolean).join(' · ')} value={p.slots?.length ? formatDateTime(p.slots[0]) : undefined}
                 status={p.slots?.length ? tr('İlk boş saat') : tr('Boş saat yok')} />
             ))}
           </Rows>
@@ -137,7 +150,7 @@ function BookingSteps({ view, onDone }: { view: OpenView; onDone: (notice: strin
   );
 }
 
-function Profile({ view, person, onBack, onSlot }: { view: OpenView; person: Professional; onBack: () => void; onSlot: (slot: string) => void }) {
+function Profile({ view, visit, person, onBack, onSlot }: { view: OpenView; visit: Visit; person: Professional; onBack: () => void; onSlot: (slot: string) => void }) {
   const slots = person.slots ?? [];
   const days = [...new Set(slots.map(turkeyDay))];
   const [day, setDay] = useState(days[0]);
@@ -148,8 +161,8 @@ function Profile({ view, person, onBack, onSlot }: { view: OpenView; person: Pro
       {person.about && <p>{person.about}</p>}
       <dl className="fields">
         <div><dt className="meta">{tr('Diller')}</dt><dd>{person.languages.map((l) => LANGUAGES()[l] ?? l).join(', ')}</dd></div>
-        <div><dt className="meta">{tr('Görüşme')}</dt><dd>{tr('Görüntülü, {0} dakika', person.minutes)}</dd></div>
-        {person.institution && <div><dt className="meta">{tr('Kurum')}</dt><dd>{person.institution.name}</dd></div>}
+        <div><dt className="meta">{tr('Görüşme')}</dt><dd>{visit === 'online' ? tr('Görüntülü, {0} dakika', person.minutes) : tr('Yüz yüze, {0} dakika', person.minutes)}</dd></div>
+        <Institution person={person} sample={view.sample} full={visit === 'inPerson'} />
       </dl>
       {!days.length ? <p className="meta">{tr('Önümüzdeki 14 günde boş saat yok.')}</p> : (
         <>
@@ -167,9 +180,22 @@ function Profile({ view, person, onBack, onSlot }: { view: OpenView; person: Pro
   );
 }
 
-function Confirm({ view, person, slot, onBack, onDone }: { view: OpenView; person: Professional; slot: string; onBack: () => void; onDone: (notice: string) => void }) {
+/** Görüntülü görüşmede yalnız uzmanın çalıştığı yerin adı; adres orada muayene olacakmış gibi durmasın. */
+function Institution({ person: { institution: at }, sample, full }: { person: Professional; sample: boolean; full: boolean }) {
+  if (!at) return null;
+  return (
+    <>
+      <div><dt className="meta">{tr('Kurum')}</dt><dd>{at.name}</dd></div>
+      {full && <div><dt className="meta">{tr('Adres')}</dt><dd>{at.address}</dd></div>}
+      {full && <div><dt className="meta">{tr('Telefon')}</dt><dd>{sample ? at.phone : <a href={dial(at.phone)}>{at.phone}</a>}</dd></div>}
+    </>
+  );
+}
+
+function Confirm({ view, visit, person, slot, onBack, onDone }: { view: OpenView; visit: Visit; person: Professional; slot: string; onBack: () => void; onDone: (notice: string) => void }) {
   // Yanıtı kaybolan istek aynı kimlikle yinelenir.
   const [id] = useState(newId);
+  const online = visit === 'online';
   const [reason, setReason] = useState('');
   const [sharing, setSharing] = useState<SharingInput>(() => nothing(view));
   const [informed, setInformed] = useState(false);
@@ -178,18 +204,19 @@ function Confirm({ view, person, slot, onBack, onDone }: { view: OpenView; perso
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (sharing.parts.length && !sharing.consent) return setError(MISSING_CONSENT());
-    run(book(id, { professional: person.id, visit: 'online', startsAt: slot, reason: reason.trim() || undefined, informed, notEmergency, version: view.notice.version, sharing: sharing.parts.length ? sharing : undefined }),
+    run(book(id, { professional: person.id, visit, startsAt: slot, reason: reason.trim() || undefined, informed, notEmergency, version: view.notice.version, sharing: sharing.parts.length ? sharing : undefined }),
       () => onDone(tr('Randevu alındı: {0}, {1}.', person.name, formatDateTime(slot))));
   };
   return (
     <form onSubmit={submit}>
-      <div><h3>{person.name}</h3><p>{tr('{0}, {1} dakika, görüntülü görüşme', formatDateTime(slot), person.minutes)}</p></div>
+      <div><h3>{person.name}</h3><p>{online ? tr('{0}, {1} dakika, görüntülü görüşme', formatDateTime(slot), person.minutes) : tr('{0}, {1} dakika, yüz yüze', formatDateTime(slot), person.minutes)}</p>
+        {!online && person.institution && <p>{person.institution.name}, {person.institution.address}</p>}</div>
       <Emergency view={view} />
       <label>{tr('Ne konuşmak istiyorsunuz? (isteğe bağlı)')}<textarea rows={3} maxLength={MAX_REASON} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
       <SharingFields view={view} person={person.name} value={sharing} onChange={(next) => { setSharing(next); setError(undefined); }} />
-      <section aria-label={tr('Görüşmeden önce bilin')}><h3>{tr('Görüşmeden önce bilin')}</h3><ul className="notes">{view.notice.lines.map((l) => <li key={l}>{l}</li>)}</ul></section>
+      <section aria-label={tr('Görüşmeden önce bilin')}><h3>{tr('Görüşmeden önce bilin')}</h3><ul className="notes">{(online ? view.notice.lines : view.notice.inPerson).map((l) => <li key={l}>{l}</li>)}</ul></section>
       <label className="tick"><input type="checkbox" required checked={notEmergency} onChange={(e) => setNotEmergency(e.target.checked)} />{tr('Durum acil değil')}</label>
-      <label className="tick"><input type="checkbox" required checked={informed} onChange={(e) => setInformed(e.target.checked)} />{tr('Bilgilendirmeyi okudum, uzaktan görüşmeyi kabul ediyorum')}</label>
+      <label className="tick"><input type="checkbox" required checked={informed} onChange={(e) => setInformed(e.target.checked)} />{online ? tr('Bilgilendirmeyi okudum, uzaktan görüşmeyi kabul ediyorum') : tr('Bilgilendirmeyi okudum')}</label>
       {error && <p role="alert" className="banner">{error}</p>}
       <button type="submit" className="primary" disabled={busy}>{tr('Randevuyu al')}</button>
       <button type="button" disabled={busy} onClick={onBack}>{tr('Başka saat seç')}</button>
@@ -264,8 +291,8 @@ function Details({ view, appointment: a, reload, onDone, onCall }: { view: OpenV
       <dl className="fields">
         <div><dt className="meta">{tr('Zaman')}</dt><dd>{formatDateTime(a.startsAt)} – {formatTime(a.endsAt)}</dd></div>
         <div><dt className="meta">{tr('Uzman')}</dt><dd>{a.professional.kindName}, {a.professional.specialty}</dd></div>
-        <div><dt className="meta">{tr('Görüşme')}</dt><dd>{visitName(a)}</dd></div>
-        {a.professional.institution && <div><dt className="meta">{tr('Kurum')}</dt><dd>{a.professional.institution.name}, {a.professional.institution.address}</dd></div>}
+        <div><dt className="meta">{tr('Görüşme')}</dt><dd>{visitName(a.visit)}</dd></div>
+        <Institution person={a.professional} sample={view.sample} full={a.visit === 'inPerson'} />
         <div><dt className="meta">{tr('Randevuyu alan')}</dt><dd>{a.bookedBy}</dd></div>
         {a.reason && <div><dt className="meta">{tr('Konu')}</dt><dd>{a.reason}</dd></div>}
       </dl>

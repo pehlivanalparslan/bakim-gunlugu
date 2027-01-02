@@ -40,7 +40,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 class Appointments {
     /** Bilgilendirme ve onay metninin sürümü. Metin değişince artırılır. */
-    static final String TEXTS = "taslak-2026-12-28";
+    static final String TEXTS = "taslak-2027-01-02";
     /** Uzman hazırlanabilsin diye paylaşım randevudan bu kadar önce açılır. */
     static final Duration OPENS_BEFORE = Duration.ofDays(1);
     static final Duration JOIN_BEFORE = Duration.ofMinutes(10);
@@ -95,7 +95,8 @@ class Appointments {
 
     record PartView(String code, String name, String description, boolean allowed) {}
 
-    record Notice(String version, List<String> lines) {}
+    /** lines görüntülü görüşmenin, inPerson yüz yüze randevunun bilgilendirmesidir. */
+    record Notice(String version, List<String> lines, List<String> inPerson) {}
 
     /** open: uzman şu anda görebilir. ended: süresi doldu veya durduruldu. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -151,7 +152,7 @@ class Appointments {
         // Yaklaşanlar yakından uzağa, sonra geçmiş ve iptaller yeniden eskiye.
         var upcoming = all().stream().filter(a -> upcoming(a, now)).sorted(Comparator.comparing(Stored::starts));
         var others = all().stream().filter(a -> !upcoming(a, now)).sorted(Comparator.comparing(Stored::starts).reversed());
-        return new AppointmentsView(true, true, CareRules.iso(now), person.may(Permission.SHARING), plans.lacks(Feature.APPOINTMENTS), emergency(), new Notice(TEXTS, notice()),
+        return new AppointmentsView(true, true, CareRules.iso(now), person.may(Permission.SHARING), plans.lacks(Feature.APPOINTMENTS), emergency(), new Notice(TEXTS, notice(), inPersonNotice()),
                 Professionals.KINDS.entrySet().stream().map(k -> new Option(k.getKey(), trOf(k.getValue()))).toList(),
                 SharedRecords.PARTS.entrySet().stream().map(p -> new PartView(p.getKey(), trOf(p.getValue().name()), SharedRecords.description(p.getValue()), may(person, p.getKey()))).toList(),
                 SharedRecords.DAYS, KEEPS.entrySet().stream().map(k -> new Option(k.getKey(), trOf(k.getValue().name()))).toList(), Stream.concat(upcoming, others).map(a -> view(a, now)).toList());
@@ -170,6 +171,14 @@ class Appointments {
                 tr("Görüşme kaydedilmez. Siz de karşı tarafın onayı olmadan kaydetmeyin."),
                 tr("Yanınızda görüşmeyi gören veya duyan başka biri varsa uzmana söyleyin."),
                 tr("Uzman kimliğinizi sorabilir. İki taraf da görüşmeyi istediği an bitirebilir."));
+    }
+
+    /** Yüz yüze randevuda uygulama yalnız saati tutar; muayene, ücret ve kayıt kurumundur. */
+    private static List<String> inPersonNotice() {
+        return List.of(tr("Muayene, seçtiğiniz kurumda yüz yüze yapılır. Uygulamadan görüşmeye katılınmaz."),
+                tr("Ücreti, sigortanızın geçip geçmediğini ve hangi belgelerin gerektiğini gitmeden önce kuruma sorun."),
+                tr("Kimliğinizi, kullandığınız ilaçları ve cihazları yanınızda götürün."),
+                tr("Gidemeyecekseniz randevuyu iptal edin; saat başkasına açılır."));
     }
 
     List<Professionals.View> offered(String visit) {

@@ -39,9 +39,9 @@ android {
         compose = true
         buildConfig = true
     }
-    // Tasarım renkleri, yazı tipleri ve lisansları iPhone ile ortaktır.
-    sourceSets["main"].assets.directories.add("../../design")
-    androidResources.ignoreAssetsPattern = "tokens.json:README.md"
+    // Tasarım renkleri, yazı tipleri, lisansları ve tarif resimleri iPhone ile ortaktır.
+    sourceSets["main"].assets.directories.addAll(listOf("../../design", "../../contract/recipes"))
+    androidResources.ignoreAssetsPattern = "tokens.json:README.md:draw.js"
     testOptions {
         unitTests.isIncludeAndroidResources = true
         // Aynı testler her tasarımda çalışır: ./gradlew test -Pdesign=kadran

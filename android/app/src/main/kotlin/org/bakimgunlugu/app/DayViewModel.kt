@@ -85,10 +85,11 @@ data class LabelEntry(
     val id: String = UUID.randomUUID().toString(),
 )
 
-/** Karbonhidrat tahmininde seçilenler. [photo] son çekilen, küçültülmüş fotoğraftır; yalnız bellektedir. */
-class MealEstimate(val table: FoodTable, val picks: List<FoodPick> = emptyList(), val photo: ByteArray? = null, val label: LabelEntry? = null) {
-    fun copy(table: FoodTable = this.table, picks: List<FoodPick> = this.picks, photo: ByteArray? = this.photo, label: LabelEntry? = this.label) =
-        MealEstimate(table, picks, photo, label)
+/** Karbonhidrat tahmininde seçilenler. [photo] son çekilen, küçültülmüş fotoğraftır; yalnız bellektedir. [asked]: miktarı sorulacak, öğünde henüz olmayan tarif. */
+class MealEstimate(val table: FoodTable, val picks: List<FoodPick> = emptyList(), val photo: ByteArray? = null, val label: LabelEntry? = null, val asked: FoodPick? = null) {
+    fun copy(
+        table: FoodTable = this.table, picks: List<FoodPick> = this.picks, photo: ByteArray? = this.photo, label: LabelEntry? = this.label, asked: FoodPick? = this.asked,
+    ) = MealEstimate(table, picks, photo, label, asked)
 }
 
 /** Söylenen söz ve ondan anlaşılan. */
@@ -484,6 +485,15 @@ class DayViewModel(
     fun add(today: Boolean = false, type: EntryType = EntryType.MEAL) {
         openDraft { EntryDraft.new(if (today) turkeyDay(now()) else it.day, now()).copy(type = type) }
         loadFrequent()
+    }
+
+    val canAddMeal get() = EntryType.MEAL in entryTypes && state is DayState.Loaded
+
+    /** Bugüne yeni bir öğün açar ve yiyeceğin miktarını sordurur; kayıt oluşturmaz. */
+    fun add(pick: FoodPick) {
+        if (busy || !canAddMeal) return
+        add(today = true)
+        submit { meal = MealEstimate(ask { it.foods() }, emptyList(), asked = pick) }
     }
 
     /** Söylenen kaydın formunu açar. Açılamazsa nedenini döndürür. */
