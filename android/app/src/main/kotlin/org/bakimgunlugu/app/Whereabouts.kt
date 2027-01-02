@@ -9,6 +9,7 @@ import android.location.LocationManager
 import android.os.Build
 import android.os.CancellationSignal
 import android.telephony.TelephonyManager
+import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import java.util.Locale
 import kotlin.coroutines.resume
@@ -42,7 +43,7 @@ internal object Whereabouts {
         val cancel = CancellationSignal()
         waiting.invokeOnCancellation { cancel.cancel() }
         try {
-            LocationManagerCompat.getCurrentLocation(manager, provider, cancel, context.mainExecutor) { if (waiting.isActive) waiting.resume(it) }
+            LocationManagerCompat.getCurrentLocation(manager, provider, cancel, ContextCompat.getMainExecutor(context)) { if (waiting.isActive) waiting.resume(it) }
         } catch (_: SecurityException) {
             waiting.resume(null)
         }
