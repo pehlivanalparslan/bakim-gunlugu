@@ -208,7 +208,7 @@ private func cgm(_ sequence: Int, _ local: String, _ value: Int, status: Int = 0
     #"{"eventCode":\#(code),"sequenceGroup":0,"sequenceNumber":"\#(sequence)","pumpDateTime":"\#(local)","eventProperties":{"glucoseValueStatus":\#(status),"currentGlucoseDisplayValue":\#(value),"egvTimeStamp":\#(seconds),"rate":\#(rate)}}"#
 }
 private func logs(_ events: String..., changes: String = "") -> String { #"{"events":[\#(events.joined(separator: ","))],"clockChanges":[\#(changes)]}"# }
-private func parseLogs(_ text: String) throws -> [GlucoseReading] { try tandemReadings(TandemLogs([Fields(json: Data(text.utf8))], [256, 372, 399, 480]), zone: istanbul) }
+private func parseLogs(_ text: String) throws -> [GlucoseReading] { try tandemReadings(Fields(json: Data(text.utf8)), zone: istanbul) }
 private func tandem(_ pages: Pages, _ clock: Clock = Clock()) -> TandemClient {
     TandemClient(login: login(.tandem), zone: istanbul, clock: { clock.now }) { try await pages.reply($0) }
 }
@@ -264,69 +264,6 @@ private func tandem(_ pages: Pages, _ clock: Clock = Clock()) -> TandemClient {
     #expect(try one(100, seconds: local + 3600)?.time == Date(timeIntervalSince1970: 1_766_497_200))
 }
 
-private func event(_ code: Int, _ sequence: Int, _ local: String, _ fields: String) -> String {
-    #"{"eventCode":\#(code),"sequenceGroup":0,"sequenceNumber":\#(sequence),"pumpDateTime":"2025-12-\#(local)","eventProperties":{\#(fields)}}"#
-}
-private func bolus(_ sequence: Int, _ local: String, _ id: Int, _ now: Int, _ given: Int, done: Bool = true, later: Int = 0, source: Int = 8) -> String {
-    event(280, sequence, local, #""bolusId":\#(id),"bolusDeliveryStatus":\#(done ? 0 : 1),"bolusType":[0],"bolusSource":\#(source),"requestedNow":\#(now),"requestedLater":\#(later),"deliveredTotal":\#(given)"#)
-}
-private func rate(_ sequence: Int, _ local: String, _ rate: Int, source: Int = 3) -> String {
-    event(279, sequence, local, #""commandedRateSource":\#(source),"commandedRate":\#(rate)"#)
-}
-private func wall(_ text: String) -> Date { ISO8601DateFormatter().date(from: "2025-12-\(text)+03:00")! }
-
-@Test func tandemDozlariVerilenMiktarlaOkunur() async throws {
-    let body = logs(
-        bolus(1, "22T23:59:00", 1, 3140, 0, done: false), bolus(2, "23T00:01:00", 1, 3140, 3140),
-        bolus(5, "23T10:00:00", 2, 500, 0, done: false), bolus(6, "23T10:00:03", 2, 500, 47),
-        bolus(7, "23T12:00:00", 3, 2083, 0, done: false, later: 6247), bolus(8, "23T14:00:00", 3, 2083, 6768, later: 6247),
-        bolus(9, "23T15:00:00", 4, 300, 300, source: 7), bolus(10, "23T16:39:00", 5, 1000, 0, done: false),
-        // Verilişi yazmayan eski pompa.
-        event(20, 11, "23T09:00:00", #""bolusId":9,"insulinDelivered":2.0829997,"insulinRequested":2.083"#),
-        event(20, 12, "23T15:00:01", #""bolusId":4,"insulinDelivered":0.3,"insulinRequested":0.3"#),
-        rate(3, "22T23:00:00", 800), rate(4, "23T08:00:00", 0, source: 0), rate(13, "23T08:30:00", 1250), rate(14, "23T16:30:00", 65535))
-    let pages = Pages(tandemSignIn + [pumps(), (body, 200, nil)])
-    let log = try await tandem(pages).insulin(from: wall("23T00:00:00"), to: pumpNow)
-    #expect(!log.incomplete)
-    // Pompanın son kaydına kadar bilinir; sonrası "doz yok" değildir.
-    #expect(log.to == wall("23T16:40:00") && log.isLate(now: pumpNow))
-    // Gece yarısından önce başlayan doz bugüne yeniden yazılmaz.
-    #expect(log.boluses.map(\.id) == ["bolus-0-5", "bolus-0-4", "bolus-0-3", "bolus-0-2", "bolus-0-9"])
-    #expect(log.boluses.map(\.units) == [nil, 0.3, 6.768, 0.047, 2.083])
-    #expect(log.boluses.map(\.requested) == [1, 0.3, 8.33, 0.5, 2.083])
-    #expect(log.boluses.filter(\.automatic).map(\.id) == ["bolus-0-4"])
-    #expect(log.boluses.filter(\.extended).map(\.id) == ["bolus-0-3"])
-    #expect(log.boluses[2].time == wall("23T12:00:00"))
-    #expect(log.basals.map(\.rate) == [.unknown, .unitsPerHour(1.25), .suspended, .unitsPerHour(0.8)])
-    #expect(log.basals.first?.end == wall("23T16:40:00"))
-    let url = await pages.requests.last!.url!.absoluteString
-    #expect(url.contains("startDate=2025-12-22T00") && url.contains("eventCodes=280"))
-}
-
-@Test func tandemSaatiDegisenVeyaBaskaPompadanKalanDozEksikSayilir() async throws {
-    func read(_ body: String, _ list: (String, Int, String?) = pumps()) async throws -> InsulinLog {
-        try await tandem(Pages(tandemSignIn + [list, (body, 200, nil)])).insulin(from: wall("22T17:00:00"), to: pumpNow)
-    }
-    let dose = bolus(1, "23T10:00:00", 1, 500, 500)
-    let far = try await read(logs(dose, changes: event(13, 3, "23T11:00:00", #""timePrior":39600000,"timeAfter":43200000"#)))
-    #expect(far.incomplete && far.boluses.isEmpty)
-    #expect(try await read(logs(dose, changes: event(14, 3, "23T11:00:00", #""datePrior":1,"dateAfter":2"#))).incomplete)
-    // Birkaç saniyelik düzeltme dozların saatini bozmaz.
-    let near = try await read(logs(dose, changes: event(13, 3, "23T11:00:00", #""timePrior":39600000,"timeAfter":39620000"#)))
-    #expect(!near.incomplete && near.boluses.count == 1)
-    let swapped = #"{"pumps":[{"assignmentId":"\#(adaId.replacingOccurrences(of: "a", with: "b"))","maxDateOfEvents":"2025-12-23T09:00:00","lastUploadDate":"2025-12-23T07:00:00Z"},{"assignmentId":"\#(adaId)","maxDateOfEvents":"2025-12-23T16:40:00","lastUploadDate":"2025-12-23T13:41:00Z"}]}"#
-    #expect(try await read(logs(dose), (swapped, 200, nil)).incomplete)
-}
-
-@Test func tandemUzunGecmisiParcalarlaVeBirKezOkur() async throws {
-    let pages = Pages(tandemSignIn + [pumps(), (logs(), 200, nil), (logs(), 200, nil), (logs(bolus(1, "23T10:00:00", 1, 500, 500)), 200, nil)])
-    let client = tandem(pages), old = pumpNow.addingTimeInterval(-60 * 86_400)
-    #expect(try await client.insulin(from: old, to: old.addingTimeInterval(86_400)).boluses.isEmpty)
-    #expect(try await client.insulin(from: pumpNow.addingTimeInterval(-86_400), to: pumpNow).boluses.count == 1)
-    let days = await pages.requests.dropFirst(5).map { $0.url!.absoluteString.matches(of: /Date=([0-9-]{10})/).map { String($0.1) } }
-    #expect(days == [["2025-10-23", "2025-11-19"], ["2025-11-20", "2025-12-17"], ["2025-12-18", "2025-12-23"]])
-}
-
 @Test func tandemGirisHatalari() async {
     let page = tandemSignIn[0]
     let cases: [([(String, Int, String?)], SourceError)] = [
@@ -371,13 +308,9 @@ private func wall(_ text: String) -> Date { ISO8601DateFormatter().date(from: "2
 
 @Test func denenmemisKaynakBunuYazarVeGirisiSunucuyaGitmez() {
     for vendor in Vendor.allCases {
-        let untried = [.eversense, .medtrum, .twiist, .tandem, .glooko, .health].contains(vendor)
+        let untried = [.eversense, .medtrum, .twiist, .tandem, .glooko].contains(vendor)
         #expect((vendor.untriedNote != nil) == untried && vendor.via.contains("henüz denenmedi") == untried)
-        // Şekeri geç veren kaynakta düşük şeker uyarısının gecikeceği kutuda, ilk sırada yazar; pompa bağlantısında yalnız doz karşılaştırması.
-        let late = [Vendor.tandem, .glooko, .health].contains(vendor)
-        #expect((vendor.warnings(forPump: false).first?.contains("üşük şeker uyarısı") ?? false) == late)
-        #expect(vendor.warnings(forPump: true).count == (untried ? 1 : 0))
         #expect(vendor.updatesRemotely != untried)
-        if untried, vendor != .health { #expect(LivePushRequest(.account(login(vendor)), startToken: nil) == nil) }
+        if untried { #expect(LivePushRequest(.account(login(vendor)), startToken: nil) == nil) }
     }
 }

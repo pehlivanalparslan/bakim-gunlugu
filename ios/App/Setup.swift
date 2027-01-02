@@ -143,7 +143,7 @@ struct DeviceHelp: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(route.title).type(.bodyStrong).accessibilityAddTraits(.isHeader)
             Text(route.arrives).type(.body)
-            if route.untried { small(tr("Bu yol gerçek verilerle henüz denenmedi.")) }
+            if route.untried { small(tr("Bu yol gerçek bir hesapla henüz denenmedi.")) }
             ForEach(Array(route.steps.enumerated()), id: \.offset) { small("\($0.offset + 1). \($0.element)") }
             if let next = route.vendor {
                 if next == connected { small(tr("{0} zaten bağlı.", next.title)) }

@@ -23,7 +23,7 @@ public struct AccountLogin: Codable, Equatable, Sendable {
         case .twiist: TwiistClient(login: self)
         case .tandem: TandemClient(login: self)
         case .glooko: GlookoClient(login: self)
-        case .dexcom, .libre, .nightscout, .health: preconditionFailure("\(vendor) bu girişi kullanmaz")
+        case .dexcom, .libre, .nightscout: preconditionFailure("\(vendor) bu girişi kullanmaz")
         }
     }
 
@@ -40,7 +40,7 @@ public struct AccountLogin: Codable, Equatable, Sendable {
         case .eversense: people = try await EversenseClient(login: login, send: send).people()
         case .medtrum: people = try await MedtrumClient(login: login, send: send).people()
         case .twiist: people = try await TwiistClient(login: login, send: send).people()
-        case .dexcom, .libre, .nightscout, .tandem, .glooko, .health: preconditionFailure("\(vendor) kişi listesi vermez")
+        case .dexcom, .libre, .nightscout, .tandem, .glooko: preconditionFailure("\(vendor) kişi listesi vermez")
         }
         guard !people.isEmpty else { throw SourceError.noPerson }
         return people.map {

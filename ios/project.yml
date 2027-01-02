@@ -60,7 +60,7 @@ targets:
         # Sesli komut: konuşma yalnız telefonun içinde tanınır.
         NSMicrophoneUsageDescription: Sesli komut verdiğinizde sizi dinler. Ses kaydedilmez ve telefondan çıkmaz.
         NSSpeechRecognitionUsageDescription: Söylediğiniz komut telefonun içinde yazıya çevrilir; Apple'a veya başka bir yere gönderilmez.
-        NSHealthShareUsageDescription: Kilo, boy, tansiyon, dinlenme nabzı, adım, hareket ve uyku verilerini yalnız siz aktarmak istediğinizde kendi günlüğünüze ekler. Kaynak olarak Apple Sağlık'ı seçerseniz seçtiğiniz uygulamanın yazdığı şekeri ve insülini okur.
+        NSHealthShareUsageDescription: Kilo, boy, tansiyon, dinlenme nabzı, adım, hareket ve uyku verilerini yalnız siz aktarmak istediğinizde kendi günlüğünüze ekler.
         NSHealthUpdateUsageDescription: Sensör ölçümlerini yalnız siz açarsanız Sağlık uygulamasına yazar.
         # Paylaş menüsünden gelen belge; iOS dosyayı uygulamaya kopyalar.
         LSSupportsOpeningDocumentsInPlace: false

@@ -51,7 +51,6 @@ final class LiveModel: SourceConnection, InsulinFeed {
     var readsLoop: Bool { client is any LoopStatusSource }
 
     static func makeClient(_ login: SourceLogin) -> any GlucoseSource {
-        if case .health(let health) = login { return health.makeSource(AppleHealthRecords()) }
         #if DEBUG
         // Arayüz testleri sahte sunucuya bağlanır; yayın derlemesinde bu yol yoktur.
         let environment = ProcessInfo.processInfo.environment
@@ -156,8 +155,7 @@ final class LiveModel: SourceConnection, InsulinFeed {
         await present()
         WatchLink.shared.sync()
         await IconBadge.shared.show(latest.last)
-        // Sağlık'tan okunan ölçüm oraya ikinci kez yazılmaz.
-        if login?.vendor != .health { await HealthGlucose.shared.write(latest) }
+        await HealthGlucose.shared.write(latest)
     }
 
     /// Yalnız `login` hâlâ bağlıysa değiştirir. Saklanamazsa seçim değişmez.

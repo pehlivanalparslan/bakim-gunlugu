@@ -186,7 +186,7 @@ final class LiveScreenUITests: XCTestCase {
         app.buttons["Canlı"].tap()
         for (vendor, account) in [("Eversense", "Eversense NOW"), ("Medtrum", "EasyFollow"), ("twiist", "twiist insiight"), ("Tandem", "Tandem Source"), ("Glooko", "Glooko")] {
             openForm(vendor)
-            XCTAssertTrue(element(containing: "gerçek verilerle henüz denenmedi").waitForExistence(timeout: 15))
+            XCTAssertTrue(element(containing: "gerçek bir hesapla henüz denenmedi").waitForExistence(timeout: 15))
             XCTAssertTrue(app.textFields["\(account) e-postası"].exists)
             XCTAssertTrue(app.secureTextFields["\(account) şifresi"].exists)
             XCTAssertEqual(app.buttons["Bölge"].exists, ["Eversense", "Tandem"].contains(vendor))
@@ -194,14 +194,6 @@ final class LiveScreenUITests: XCTestCase {
             screenshot("denenmemis-\(vendor)")
             app.buttons["Vazgeç"].firstMatch.tap()
         }
-        // Hesap istemez; izin iOS'un ekranında sorulduğu için burada bağlanılmaz.
-        openForm("Apple Sağlık")
-        XCTAssertTrue(element(containing: "gerçek verilerle henüz denenmedi").waitForExistence(timeout: 15))
-        XCTAssertTrue(element(containing: "Telefon kilitliyken Sağlık okunamaz").exists)
-        XCTAssertEqual(app.secureTextFields.count, 0)
-        XCTAssertTrue(submit.isEnabled)
-        screenshot("apple-saglik")
-        app.buttons["Vazgeç"].firstMatch.tap()
     }
 
     func testNightscoutInsulinKayitlari() {

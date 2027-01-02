@@ -5,8 +5,6 @@ import Foundation
 public struct SourceDraft: Equatable, Sendable {
     public enum Request: Equatable, Sendable {
         case login(SourceLogin)
-        /// Sağlık'a kayıt yazan uygulamalar önce telefondan sorulur.
-        case apps
         /// Hesabın takip ettiği kişiler önce sunucudan sorulur.
         case people(Vendor, email: String, password: String, us: Bool)
         case invalidSite
@@ -51,7 +49,6 @@ public struct SourceDraft: Equatable, Sendable {
         case .libre(let login): account = login.email
         case .account(let login): (account, region) = (login.email, login.us ? .us : .outsideUS)
         case .nightscout(let login): account = login.site.absoluteString
-        case .health: break
         }
     }
 
@@ -66,7 +63,6 @@ public struct SourceDraft: Equatable, Sendable {
         case (.libre, .libre(let login)) where login.email == trimmed: return saved
         case (_, .account(let login)) where login.vendor == vendor && login.email == trimmed && login.us == us: return saved
         case (.nightscout, .nightscout(let login)) where NightscoutLogin(site: account, token: "")?.site == login.site: return saved
-        case (.health, .health): return saved
         default: return nil
         }
     }
@@ -75,7 +71,7 @@ public struct SourceDraft: Equatable, Sendable {
 
     public var usesSavedSecret: Bool { reused != nil }
 
-    public var complete: Bool { vendor == .health || (!trimmed.isEmpty && (vendor == .nightscout || !secret.isEmpty || usesSavedSecret)) }
+    public var complete: Bool { !trimmed.isEmpty && (vendor == .nightscout || !secret.isEmpty || usesSavedSecret) }
 
     public var request: Request {
         if let reused { return .login(reused) }
@@ -84,7 +80,6 @@ public struct SourceDraft: Equatable, Sendable {
         case .libre, .eversense, .medtrum, .twiist: return .people(vendor, email: trimmed, password: secret, us: us)
         // Pompa hesabı takip hesabı değildir; kişi seçilmez.
         case .tandem, .glooko: return .login(.account(AccountLogin(vendor: vendor, email: trimmed, password: secret, us: us)))
-        case .health: return .apps
         case .nightscout: return NightscoutLogin(site: account, token: secret).map { .login(.nightscout($0)) } ?? .invalidSite
         }
     }

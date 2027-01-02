@@ -12,7 +12,7 @@ public protocol InsulinSource: GlucoseSource {
 public struct InsulinLog: Equatable, Sendable {
     /// Yeniden eskiye.
     public let boluses: [Bolus]
-    /// Geçici bazallar ve pompa durdurmaları, yeniden eskiye. Programlı (temel) bazal yalnız Glooko ve Tandem'den gelir.
+    /// Geçici bazallar ve pompa durdurmaları, yeniden eskiye. Programlı (temel) bazal yalnız Glooko'dan gelir.
     public let basals: [Basal]
     /// Kaynak bütün kayıtları göndermedi veya bazıları okunamadı.
     public let incomplete: Bool

@@ -90,6 +90,7 @@ class SetupScreenTest {
     @Test fun `Sibionics seçilince köprü yolu ve alarm uyarısı yazar`() {
         start()
         click("Kuruluma başla")
+        click("Devam")
         click("Cihaz")
         click("Sibionics GS1, GS3")
         shows("doğrudan bağlanılamaz")

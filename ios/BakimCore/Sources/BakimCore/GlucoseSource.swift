@@ -8,7 +8,7 @@ import FoundationNetworking
 // istemci InsulinSource'u da uygular (Insulin.swift).
 
 public enum Vendor: String, CaseIterable, Codable, Sendable {
-    case dexcom, libre, eversense, medtrum, twiist, tandem, glooko, nightscout, health
+    case dexcom, libre, eversense, medtrum, twiist, tandem, glooko, nightscout
 
     public var title: String {
         switch self {
@@ -20,7 +20,6 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
         case .tandem: "Tandem"
         case .glooko: "Glooko"
         case .nightscout: "Nightscout"
-        case .health: tr("Apple Sağlık")
         }
     }
 
@@ -32,7 +31,7 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
         case .medtrum: "EasyFollow"
         case .twiist: "twiist insiight"
         case .tandem: "Tandem Source"
-        case .dexcom, .glooko, .nightscout, .health: title
+        case .dexcom, .glooko, .nightscout: title
         }
     }
 
@@ -49,7 +48,6 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
         case .tandem: tr("Tandem Source hesabıyla, canlı değil")
         case .glooko: tr("Glooko hesabıyla, canlı değil")
         case .nightscout: tr("Kendi sitenizden")
-        case .health: tr("Bu iPhone'daki başka bir uygulamadan")
         }
     }
 
@@ -64,7 +62,6 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
         case .tandem: tr("Pompayı kullanan kişinin Tandem Source hesabını girin.")
         case .glooko: tr("Pompayı veya sensörü kullanan kişinin Glooko hesabını girin.")
         case .nightscout: tr("Kendi Nightscout sitenizin adresini girin.")
-        case .health: tr("Loop, Trio, xDrip4iOS veya sensör uygulaması bu iPhone'da Sağlık'a kayıt yazıyorsa oradan okunur. Hesap veya şifre gerekmez.")
         }
     }
 
@@ -75,10 +72,9 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
         case .eversense: tr("Sensörü takan kişi bu hesaba davet göndermiş ve davet kabul edilmiş olmalı. Şifre üç kez yanlış girilirse Eversense hesabı 30 dakika kilitler. Bu, Eversense'in resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
         case .medtrum: tr("Sensörü takan kişi, Medtrum uygulamasından bu hesaba takip izni vermiş olmalı. Bu, Medtrum'un resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
         case .twiist: tr("Pompayı kullanan kişi verisini bu hesapla paylaşmış olmalı. Yalnız şeker değeri okunur, insülin okunmaz. Bu, twiist'in resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
-        case .tandem: tr("Tandem canlı değer vermez: pompanın verisi yaklaşık saatte bir yüklenir. Pompanın saati bu telefonun saatiyle aynı olmalı. Bu, Tandem'in resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
-        case .glooko: tr("Glooko canlı değildir: Omnipod 5 kayıtları en az 30 dakika geç gelir, diğer cihazlar yalnız Glooko'ya yüklenince. İki adımlı doğrulaması açık hesapla bağlanılamaz. Pompanın saati bu telefonun saatiyle aynı olmalı. Bu, Glooko'nun resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
+        case .tandem: tr("Tandem canlı değer vermez: pompanın verisi yaklaşık saatte bir yüklenir. Değer çoğu zaman \"Güncel değil\" görünür ve düşük şeker uyarısı zamanında gelmez; canlı takip için sensörün kendi kaynağını seçin. Pompanın saati bu telefonun saatiyle aynı olmalı. Yalnız şeker değeri okunur, insülin okunmaz. Bu, Tandem'in resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
+        case .glooko: tr("Glooko canlı değildir: Omnipod 5 kayıtları en az 30 dakika geç gelir, diğer cihazlar yalnız Glooko'ya yüklenince. Düşük şeker uyarısı buradan zamanında gelmez. İki adımlı doğrulaması açık hesapla bağlanılamaz. Pompanın saati bu telefonun saatiyle aynı olmalı. Bu, Glooko'nun resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir.")
         case .nightscout: tr("Site herkese açık değilse okuma yetkili (readable) bir erişim anahtarı gerekir.")
-        case .health: [tr("iOS izin sorunca şeker ve insülin okumayı açın, sonra kayıtları yazan uygulamayı seçin."), tr("Dexcom uygulaması şekeri Sağlık'a 3 saat geç yazar; canlı değer için Dexcom hesabını seçin."), tr("Son dozlar birkaç dakika geç yazıldığı için doz hesabı çoğu zaman yapılmaz. Kalemle yapılan uzun etkili doz okunmaz.")].joined(separator: "\n\n")
         }
     }
 
@@ -89,7 +85,6 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
         case .libre, .eversense, .medtrum, .twiist: tr("Sensörü takan kişinin telefonunun internete bağlı olduğunu ve {0} uygulamasında değerin göründüğünü kontrol edin.", app)
         case .glooko: tr("Cihazın Glooko'ya veri yüklediğini ve kayıtların my.glooko.com sitesinde göründüğünü kontrol edin.")
         case .nightscout: tr("Nightscout sitenize veri gelip gelmediğini kontrol edin.")
-        case .health: tr("Uygulamanın Sağlık'a yazmaya devam ettiğini ve Sağlık uygulamasında Bakım Günlüğü'ne okuma izni verildiğini kontrol edin.")
         }
     }
 
@@ -101,42 +96,27 @@ public enum Vendor: String, CaseIterable, Codable, Sendable {
         switch self {
         case .dexcom: DexcomRegion.allCases
         case .eversense, .tandem: [.outsideUS, .us]
-        case .libre, .medtrum, .twiist, .glooko, .nightscout, .health: []
+        case .libre, .medtrum, .twiist, .glooko, .nightscout: []
         }
     }
 
     /// Gerçek bir hesapla hiç denenmedi; bağlantı ekranında yazar. Denendikten sonra kaldırılır.
-    var untried: Bool { [.eversense, .medtrum, .twiist, .tandem, .glooko, .health].contains(self) }
+    var untried: Bool { [.eversense, .medtrum, .twiist, .tandem, .glooko].contains(self) }
 
-    /// Şeker bu kaynaktan alınınca düşük şeker uyarısını geciktiren kural; küçük yazıda kalmasın diye uyarı kutusunda yazar.
-    var lateAlertNote: String? {
-        switch self {
-        case .tandem: tr("Değer çoğu zaman \"Güncel değil\" görünür ve düşük şeker uyarısı zamanında gelmez; canlı takip için sensörün kendi kaynağını seçin.")
-        case .glooko: tr("Düşük şeker uyarısı buradan zamanında gelmez; canlı takip için sensörün kendi kaynağını seçin.")
-        case .health: tr("Telefon kilitliyken Sağlık okunamaz: kilit ekranındaki değer eskiyebilir, düşük şeker uyarısı geç gelir.")
-        case .dexcom, .libre, .eversense, .medtrum, .twiist, .nightscout: nil
-        }
-    }
-
-    /// Bağlantı ekranındaki uyarı kutusu.
-    public func warnings(forPump: Bool) -> [String] {
-        (forPump ? [untriedPumpNote] : [lateAlertNote, untriedNote]).compactMap { $0 }
-    }
-
-    var untriedNote: String? {
-        untried ? tr("Bu bağlantı gerçek verilerle henüz denenmedi. İlk kullanımda değeri, saati ve yönü sensörün kendi uygulamasıyla karşılaştırın; farklıysa bu bağlantıyı kullanmayın.") : nil
+    public var untriedNote: String? {
+        untried ? tr("Bu bağlantı gerçek bir hesapla henüz denenmedi. İlk kullanımda değeri, saati ve yönü sensörün kendi uygulamasıyla karşılaştırın; farklıysa bu bağlantıyı kullanmayın.") : nil
     }
 
     /// Pompa bağlantısında karşılaştırılacak olan dozdur, şeker değil.
-    var untriedPumpNote: String? {
-        untried ? tr("Bu bağlantı gerçek verilerle henüz denenmedi. İlk kullanımda dozları ve saatlerini pompanın ekranıyla karşılaştırın; farklıysa bu bağlantıyı kullanmayın.") : nil
+    public var untriedPumpNote: String? {
+        untried ? tr("Bu bağlantı gerçek bir hesapla henüz denenmedi. İlk kullanımda dozları ve saatlerini pompanın ekranıyla karşılaştırın; farklıysa bu bağlantıyı kullanmayın.") : nil
     }
 
     /// Pompa bağlantısı olarak da seçilebilir; istemcisi InsulinSource'tur.
-    public var givesInsulin: Bool { [.tandem, .glooko, .nightscout, .health].contains(self) }
+    public var givesInsulin: Bool { [.glooko, .nightscout].contains(self) }
 
     /// Programlı (temel) bazalı da verir; ötekilerde yalnız geçici bazal vardır.
-    public var givesAllBasal: Bool { [.tandem, .glooko, .health].contains(self) }
+    public var givesAllBasal: Bool { self == .glooko }
 
     /// Hesap başkalarını takip eder; ad yazılmazsa hizmetteki ad kullanılır.
     public var asksPerson: Bool { [.libre, .eversense, .medtrum, .twiist].contains(self) }
@@ -151,7 +131,6 @@ public enum SourceLogin: Codable, Equatable, Sendable {
     case libre(LibreLogin)
     case account(AccountLogin)
     case nightscout(NightscoutLogin)
-    case health(HealthLogin)
 
     public var vendor: Vendor {
         switch self {
@@ -159,7 +138,6 @@ public enum SourceLogin: Codable, Equatable, Sendable {
         case .libre: .libre
         case .account(let login): login.vendor
         case .nightscout: .nightscout
-        case .health: .health
         }
     }
 
@@ -170,7 +148,6 @@ public enum SourceLogin: Codable, Equatable, Sendable {
         case .libre(let login): login.email
         case .account(let login): login.email
         case .nightscout(let login): login.site.host() ?? ""
-        case .health(let login): login.app
         }
     }
 
@@ -179,7 +156,6 @@ public enum SourceLogin: Codable, Equatable, Sendable {
         switch self {
         case .libre(let login): login.person
         case .account(let login): login.person
-        case .health: nil
         case .dexcom, .nightscout: nil
         }
     }
@@ -189,7 +165,6 @@ public enum SourceLogin: Codable, Equatable, Sendable {
         switch self {
         case .libre(let login): login.patientId.uuidString
         case .account(let login): login.personId
-        case .health(let login): login.bundle
         case .dexcom, .nightscout: nil
         }
     }
@@ -201,8 +176,6 @@ public enum SourceLogin: Codable, Equatable, Sendable {
         case .libre(let login): LibreLinkUpClient(login: login)
         case .account(let login): login.makeSource()
         case .nightscout(let login): NightscoutClient(login: login, baseURL: nightscoutURL)
-        // Uygulama kendi okuyucusunu verir (LiveModel.makeClient).
-        case .health(let login): login.makeSource(NoHealthRecords())
         }
     }
 }
@@ -242,8 +215,6 @@ public enum SourceError: String, Error, Codable, Sendable {
         case .locked: tr("Çok fazla hatalı deneme yapıldı. {0} girişi bir süre kapattı; daha sonra yeniden deneyin.", vendor.title)
         case .sessionEnded: tr("{0} oturumu sona erdi. Yeniden giriş yapın.", vendor.title)
         case .actionNeeded: tr("Hesabınızda bekleyen bir onay var. {0} uygulamasını açıp onaylayın, sonra yeniden giriş yapın.", vendor.app)
-        case .noPerson where vendor == .health: tr("Apple Sağlık'ta okunabilen kayıt bulunamadı. {0}", vendor.emptyNote)
-        case .offline where vendor == .health: tr("Apple Sağlık şu an okunamıyor. Telefonun kilidini açıp yeniden deneyin.")
         case .noPerson: tr("Bu hesap henüz kimseyi takip etmiyor. Sensörü takan kişi {0} daveti göndermeli, siz de daveti kabul etmelisiniz.", vendor.app)
         case .offline: tr("{0} sunucusuna ulaşılamıyor. İnternet bağlantısını kontrol edin.", vendor.title)
         case .serviceChanged: tr("{0} beklenmeyen bir yanıt verdi. Güncel değer için sensörün kendi uygulamasına bakın.", vendor.title)

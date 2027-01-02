@@ -27,14 +27,7 @@ private let tandemSSO = "https://sso.tandemdiabetes.com/"
 private let browser = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 /// Dexcom G6, Libre 2, Dexcom G7 ve Libre 3 ölçümleri.
 private let cgmEvents = [256, 372, 399, 480]
-/// Bolusun verilişi (280) ve bazal hızı (279); yazmayan pompada bolus sonu (20, 21) ve hız değişikliği (3) kullanılır.
-private let insulinEvents = [280, 279, 20, 21, 3]
 private let clockTolerance = 5 * 60.0
-/// Ekran dakikada bir sorar; veri saatte bir değiştiği için site en çok 10 dakikada bir okunur.
-private let keepFor = 600.0
-/// Site bir istekte en çok dört haftayı verir.
-private let pageDays = 28
-private let day = 86_400.0
 
 /// Yönlendirmeler izlendikten sonra varılan adresi de döndürür.
 typealias PageTransport = @Sendable (URLRequest) async throws -> (Data, Int, URL?)
@@ -48,7 +41,7 @@ private func pageTransport() -> PageTransport {
     }
 }
 
-actor TandemClient: InsulinSource {
+actor TandemClient: GlucoseSource {
     struct Session: Sendable {
         let token, pumperId: String
     }
@@ -59,7 +52,6 @@ actor TandemClient: InsulinSource {
     private let clock: @Sendable () -> Date
     private let session = AccountSession<Session>()
     private var last: (readings: [GlucoseReading], minutes: Int, at: Date)?
-    private var kept: (records: TandemInsulin, since: Date, at: Date)?
 
     init(login: AccountLogin, zone: TimeZone = .current, clock: @escaping @Sendable () -> Date = { .now }, send: PageTransport? = nil) {
         self.login = login
@@ -116,10 +108,11 @@ actor TandemClient: InsulinSource {
         return try Fields(json: data)
     }
 
+    /// Ekran dakikada bir sorar; veri saatte bir değiştiği için site en çok 10 dakikada bir okunur.
     func readings(minutes: Int) async throws -> [GlucoseReading] {
         let now = clock()
         let readings: [GlucoseReading]
-        if let last, minutes <= last.minutes, (0...keepFor).contains(now.timeIntervalSince(last.at)) {
+        if let last, minutes <= last.minutes, (0...600).contains(now.timeIntervalSince(last.at)) {
             readings = last.readings
         } else {
             readings = try await read(minutes, now)
@@ -128,69 +121,29 @@ actor TandemClient: InsulinSource {
         return readings.filter { $0.time >= now.addingTimeInterval(-Double(minutes) * 60) }
     }
 
-    func insulin(from: Date, to: Date) async throws -> InsulinLog {
-        let now = clock()
-        if let kept, kept.since <= from, (0...keepFor).contains(now.timeIntervalSince(kept.at)) { return kept.records.log(from: from, to: to) }
-        let records = try await session.run(signIn: signIn) { try await self.readInsulin($0, from) }
-        kept = (records, from, now)
-        return records.log(from: from, to: to)
-    }
-
     private func read(_ minutes: Int, _ now: Date) async throws -> [GlucoseReading] {
         try await session.run(signIn: signIn) { session in
-            guard let (pump, newest) = try await self.pumps(session).first else { return [] }
-            _ = try self.checkClock(newest: newest, uploaded: pump.text("lastUploadDate"))
-            return try tandemReadings(await self.logs(session, pump, since: now.addingTimeInterval(-Double(minutes) * 60), cgmEvents), zone: self.zone)
-        }
-    }
-
-    private nonisolated func readInsulin(_ session: Session, _ from: Date) async throws -> TandemInsulin {
-        let pumps = try await pumps(session)
-        guard let (pump, newest) = pumps.first else { return TandemInsulin(boluses: [], basals: [], until: nil) }
-        let uploaded = try checkClock(newest: newest, uploaded: pump.text("lastUploadDate"))
-        // Gece yarısını aşan bolusun ve süren bazalın başı da okunur; yoksa aynı doz iki güne iki ayrı saatle yazılırdı.
-        var records = try tandemInsulin(await logs(session, pump, since: from.addingTimeInterval(-day), insulinEvents), zone: zone,
-                                        until: min(onWall(newest, zone), uploaded, clock()))
-        // Değiştirilen pompanın dozları burada yoktur; o günler eksik sayılır.
-        records.otherPumpUntil = pumps.dropFirst().first.map { onWall($0.newest, zone) }
-        return records
-    }
-
-    /// En son veri yükleyen başta; eski pompa da hesapta kalır.
-    private nonisolated func pumps(_ session: Session) async throws -> [(pump: Fields, newest: Date)] {
-        try Fields.list(await get(session, "pumper/\(session.pumperId)")["pumps"])
-            .compactMap { pump in try pump.text("maxDateOfEvents").map { (pump: pump, newest: try plainTime($0)) } }
-            .sorted { $0.newest > $1.newest }
-    }
-
-    private nonisolated func logs(_ session: Session, _ pump: Fields, since: Date, _ codes: [Int]) async throws -> TandemLogs {
-        guard let id = pump.text("assignmentId"), UUID(uuidString: id) != nil else { throw SourceError.serviceChanged }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = zone
-        let format = utcFormat("yyyy-MM-dd")
-        format.timeZone = zone
-        let today = calendar.startOfDay(for: clock())
-        var first = calendar.startOfDay(for: since)
-        var answers: [Fields] = []
-        while first <= today {
-            guard let last = calendar.date(byAdding: .day, value: pageDays - 1, to: first), let next = calendar.date(byAdding: .day, value: pageDays, to: first)
-            else { throw SourceError.serviceChanged }
+            // Eski pompa hesapta kalır; en son veri yükleyen seçilir.
+            let pumps = try Fields.list(await self.get(session, "pumper/\(session.pumperId)")["pumps"])
+                .compactMap { pump in try pump.text("maxDateOfEvents").map { (pump: pump, newest: try plainTime($0)) } }
+            guard let (pump, newest) = pumps.max(by: { $0.newest < $1.newest }) else { return [] }
+            try self.checkClock(newest: newest, uploaded: pump.text("lastUploadDate"))
+            guard let id = pump.text("assignmentId"), UUID(uuidString: id) != nil else { throw SourceError.serviceChanged }
+            let day = utcFormat("yyyy-MM-dd")
+            day.timeZone = self.zone
             let query = formText([
-                "pumperId": session.pumperId, "startDate": "\(format.string(from: first))T00:00:00Z",
-                "endDate": "\(format.string(from: min(last, today)))T23:59:59Z", "eventCodes": codes.map(String.init).joined(separator: ","),
+                "pumperId": session.pumperId, "startDate": "\(day.string(from: now.addingTimeInterval(-Double(minutes) * 60)))T00:00:00Z",
+                "endDate": "\(day.string(from: now))T23:59:59Z", "eventCodes": cgmEvents.map(String.init).joined(separator: ","),
             ])
-            answers.append(try await get(session, "pump-logs/\(id)?\(query)"))
-            first = next
+            return try tandemReadings(await self.get(session, "pump-logs/\(id)?\(query)"), zone: self.zone)
         }
-        return try TandemLogs(answers, codes)
     }
 
     /// Pompa saati dilimsiz yazar. İleri olan bir pompa saati, bir saatlik ölçümü yeni gösterir; bu yüzden pompanın son
     /// kaydı yükleme anından sonraysa hiçbir değer gösterilmez. Geri olan saat ölçümü eski gösterir, bu güvenli yöndür.
-    private nonisolated func checkClock(newest: Date, uploaded: String?) throws -> Date {
+    private nonisolated func checkClock(newest: Date, uploaded: String?) throws {
         guard let uploaded = zonedTime(uploaded) else { throw SourceError.serviceChanged }
         if onWall(newest, zone).timeIntervalSince(uploaded) > clockTolerance { throw SourceError.pumpClock }
-        return uploaded
     }
 }
 
@@ -211,114 +164,16 @@ func onWall(_ time: Date, _ zone: TimeZone) -> Date {
     return local.date(from: utc.dateComponents([.year, .month, .day, .hour, .minute, .second], from: time)) ?? time
 }
 
-/// Pompa sıfırlanınca kayıt numarası baştan başlar, grup artar.
-private func order(_ event: Fields) throws -> Double {
-    guard let number = event.number("sequenceNumber") else { throw SourceError.serviceChanged }
-    return (event.number("sequenceGroup") ?? 0) * 4_294_967_296 + number
-}
-
-/// Pompanın kayıtları, pompanın yazdığı sırayla.
-struct TandemLogs {
-    /// Saati bilinen kayıtlar.
-    let events: [Fields]
-    /// Pompanın saati sonradan değiştirildiği için ne zaman olduğu bilinemeyen kayıtlar.
-    let undated: [Fields]
-
-    init(_ answers: [Fields], _ codes: [Int]) throws {
-        // Saatin birkaç dakikalık düzeltilmesi sayılmaz. Tarih değişikliğinde bu iki alan yoktur.
-        let changes = try answers.flatMap { try $0["clockChanges"].map(Fields.list) ?? [] }.filter { change in
-            let fields = (try? Fields(change["eventProperties"])) ?? change
-            guard let before = fields.number("timePrior"), let after = fields.number("timeAfter") else { return true }
-            return abs(after - before) > clockTolerance * 1000
-        }
-        let changed = try changes.map(order).max() ?? -1
-        var seen = Set<Double>()
-        let all = try answers.flatMap { try Fields.list($0["events"]) }
-            .filter { $0.whole("eventCode").map(codes.contains) ?? false }.map { (order: try order($0), event: $0) }
-            .filter { seen.insert($0.order).inserted }.sorted { $0.order < $1.order }
-        undated = all.filter { $0.order <= changed }.map(\.event)
-        events = all.filter { $0.order > changed }.map(\.event)
+func tandemReadings(_ answer: Fields, zone: TimeZone) throws -> [GlucoseReading] {
+    /// Pompa sıfırlanınca kayıt numarası baştan başlar, grup artar.
+    func order(_ event: Fields) throws -> Double {
+        guard let number = event.number("sequenceNumber") else { throw SourceError.serviceChanged }
+        return (event.number("sequenceGroup") ?? 0) * 4_294_967_296 + number
     }
-}
-
-struct TandemInsulin: Sendable {
-    let boluses: [Bolus]
-    let basals: [Basal]
-    /// Kayıtların geldiği son an; pompa hiç veri yüklemediyse nil.
-    let until: Date?
-    /// Saati bilinemeyen dozların yazdığı saatler.
-    var undated: [Date] = []
-    /// Hesaptaki önceki pompanın son kaydı.
-    var otherPumpUntil: Date?
-
-    func log(from: Date, to: Date) -> InsulinLog {
-        InsulinLog(boluses: boluses.filter { $0.time >= from && $0.time < to },
-                   basals: basals.filter { $0.start < to && ($0.end ?? $0.start) >= from },
-                   incomplete: otherPumpUntil.map { $0 > from } ?? false
-                       || undated.contains { $0 > from.addingTimeInterval(-day) && $0 < to.addingTimeInterval(day) },
-                   from: from, to: min(to, until ?? from))
-    }
-}
-
-func tandemInsulin(_ logs: TandemLogs, zone: TimeZone, until: Date) throws -> TandemInsulin {
-    struct Record {
-        let code: Int?
-        let at: Date
-        let order: Double
-        let fields: Fields
-        let bolusId: String?
-
-        // 65535 "yazılmadı" demektir.
-        func thousandths(_ name: String) -> Double? { fields.number(name).flatMap { (0..<65_535).contains($0) ? $0 / 1000 : nil } }
-        func units(_ name: String) -> Double? { fields.number(name).flatMap { $0 >= 0 ? ($0 * 1000).rounded() / 1000 : nil } }
-    }
-    func wall(_ event: Fields) throws -> Date { onWall(try plainTime(event.text("pumpDateTime")), zone) }
-    let records = try logs.events.map { event in
-        let fields = try Fields(event["eventProperties"])
-        let code = event.whole("eventCode")
-        var bolusId: String?
-        if let code, [280, 20, 21].contains(code) {
-            guard let number = fields.whole("bolusId") else { throw SourceError.serviceChanged }
-            // Bolus numarası pompa sıfırlanınca baştan başlar.
-            bolusId = "bolus-\(event.whole("sequenceGroup") ?? 0)-\(number)"
-        }
-        return Record(code: code, at: try wall(event), order: try order(event), fields: fields, bolusId: bolusId)
-    }
-
-    let delivered = Dictionary(grouping: records.filter { $0.code == 280 }) { $0.bolusId ?? "" }
-    var boluses = delivered.compactMap { id, events -> Bolus? in
-        guard let first = events.first, let last = events.last else { return nil }
-        let now = last.thousandths("requestedNow"), later = last.thousandths("requestedLater")
-        return Bolus(id: id, time: first.at,
-                     // Bitmemiş bolusun ne kadarının verileceği bilinmez.
-                     units: last.fields.whole("bolusDeliveryStatus") == 0 ? last.thousandths("deliveredTotal") : nil,
-                     requested: now == nil && later == nil ? nil : (now ?? 0) + (later ?? 0),
-                     automatic: last.fields.whole("bolusSource") == 7, extended: (later ?? 0) > 0, enteredBy: nil)
-    }
-    for record in records where record.code == 20 || record.code == 21 {
-        guard let id = record.bolusId, delivered[id] == nil else { continue }
-        let extended = record.code == 21
-        boluses.append(Bolus(id: extended ? "\(id)-yayma" : id, time: record.at, units: record.units("insulinDelivered"),
-                             requested: record.units("insulinRequested"), automatic: false, extended: extended, enteredBy: nil))
-    }
-
-    var rates = records.filter { $0.code == 279 }
-    if rates.isEmpty { rates = records.filter { $0.code == 3 } }
-    let basals = rates.indices.compactMap { i -> Basal? in
-        let record = rates[i]
-        // Hız bir sonraki kayda kadar sürer; sonuncusunun bittiği yer bilinmez, yalnız kayıtların geldiği ana kadar yazılır.
-        let end = i + 1 < rates.count ? rates[i + 1].at : until
-        guard end > record.at else { return nil }
-        let hourly = record.code == 3 ? record.units("commandedBasalRate") : record.thousandths("commandedRate")
-        let rate: Basal.Rate = record.fields.whole("commandedRateSource") == 0 ? .suspended : hourly.map(Basal.Rate.unitsPerHour) ?? .unknown
-        return Basal(id: "bazal-\(Int(record.order))", start: record.at, end: end, rate: rate)
-    }
-    return TandemInsulin(boluses: boluses.sorted { $0.time > $1.time }, basals: basals.sorted { $0.start > $1.start }, until: until,
-                         undated: try logs.undated.map(wall))
-}
-
-func tandemReadings(_ logs: TandemLogs, zone: TimeZone) throws -> [GlucoseReading] {
-    inOrder(try logs.events.compactMap { event in
+    // Pompanın saati değiştirildiyse öncesindeki kayıtların saati bilinemez; yalnız sonrası okunur.
+    let changed = try (answer["clockChanges"].map(Fields.list) ?? []).map(order).max() ?? -1
+    return inOrder(try Fields.list(answer["events"]).compactMap { event in
+        guard let code = event.whole("eventCode"), cgmEvents.contains(code), try order(event) > changed else { return nil }
         let fields = try Fields(event["eventProperties"])
         let value: Int
         switch fields.whole("glucoseValueStatus") {

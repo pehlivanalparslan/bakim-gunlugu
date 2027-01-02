@@ -172,8 +172,7 @@ private func row(_ id: String, _ local: String, _ rest: String, synced: String =
     // Doz getiren yol, istemcisi gerçekten doz okuyan kaynaktır.
     for vendor in Vendor.allCases {
         #expect(DataRoute(rawValue: vendor.rawValue) != nil)
-        // Sağlık'ta önce uygulama seçilir; HealthSourceTests'te sınanır.
-        guard vendor.givesInsulin, vendor != .health else { continue }
+        guard vendor.givesInsulin else { continue }
         var draft = SourceDraft()
         draft.choose(vendor)
         (draft.account, draft.secret) = ("a.example", "x")
