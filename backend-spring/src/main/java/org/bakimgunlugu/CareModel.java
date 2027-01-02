@@ -76,11 +76,18 @@ final class CareModel {
             List<Checkup> checkups, Ketone ketone, String lowWatchUntil, CardView card, List<CareRecord> records, List<Reminder> reminders,
             List<Stock> stocks, List<Trip> trips, List<String> hidden) {
 
-        /** Başka bir bölümden gelen işler, önem ve zaman sırasına girer. */
-        CareView adding(List<Todo> moreTodos, List<Reminder> moreReminders) {
-            return new CareView(now, Stream.concat(todos.stream(), moreTodos.stream()).sorted(Comparator.comparing(t -> Care.LEVELS.indexOf(t.level()))).toList(),
-                    devices, sites, nextSite, supplies, checkups, ketone, lowWatchUntil, card, records,
-                    Stream.concat(reminders.stream(), moreReminders.stream()).sorted(Comparator.comparing(r -> CareRules.instant(r.at()))).toList(), stocks, trips, hidden);
+        /** Başka bir bölümden gelen işlerle birlikte, önem sırasında. */
+        CareView withTodos(List<Todo> more) {
+            if (more.isEmpty()) return this;
+            var all = Stream.concat(todos.stream(), more.stream()).sorted(Comparator.comparing(t -> Care.LEVELS.indexOf(t.level()))).toList();
+            return new CareView(now, all, devices, sites, nextSite, supplies, checkups, ketone, lowWatchUntil, card, records, reminders, stocks, trips, hidden);
+        }
+
+        /** Bakım kaydı olmayan hatırlatmalarla birlikte, zaman sırasında. */
+        CareView with(List<Reminder> more) {
+            if (more.isEmpty()) return this;
+            var all = Stream.concat(reminders.stream(), more.stream()).sorted(Comparator.comparing((Reminder r) -> CareRules.instant(r.at())).thenComparing(Reminder::id)).toList();
+            return new CareView(now, todos, devices, sites, nextSite, supplies, checkups, ketone, lowWatchUntil, card, records, all, stocks, trips, hidden);
         }
 
         /** Yalnız paylaşılan bölümler. hidden: care, card; hepsi paylaşılıyorsa yoktur. */

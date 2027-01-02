@@ -167,7 +167,7 @@ class LoopSetup {
         var saved = settings.loop().orElse(null);
         var build = build(saved, now);
         if (build == null || saved.app() == null) return view;
-        return view.adding(todo(saved.app().title, build), reminders(saved.app().title, build.expiresOn(), now));
+        return view.withTodos(todo(saved.app().title, build)).with(reminders(saved.app().title, build.expiresOn(), now));
     }
 
     private static List<Todo> todo(String name, Build build) {

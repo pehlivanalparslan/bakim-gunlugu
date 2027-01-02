@@ -25,11 +25,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/care")
 class CareController {
     private final Care care;
+    private final Appointments appointments;
     private final LoopSetup loop;
     private final Clock clock;
 
-    CareController(Care care, LoopSetup loop, Clock clock) {
+    CareController(Care care, Appointments appointments, LoopSetup loop, Clock clock) {
         this.care = care;
+        this.appointments = appointments;
         this.loop = loop;
         this.clock = clock;
     }
@@ -37,7 +39,7 @@ class CareController {
     @GetMapping
     CareView view(Person person) {
         var now = now();
-        var view = care.view(now, person);
+        var view = care.view(now, person).with(appointments.reminders(person, now));
         return person.isOwner() ? loop.addTo(view, now) : view;
     }
 

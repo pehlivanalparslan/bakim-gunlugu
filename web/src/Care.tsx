@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { signOut, SignedOut } from './api';
+import { AppointmentsPanel } from './Appointments';
 import { AdviceBox, CareForm, type FormRequest } from './CareForms';
 import { fetchCare, ITEMS, PLACES, ROLES, SITES, TESTS, type CareRecord, type CareView, type Status, type Supply } from './careApi';
 import { Panel, Row, Rows } from './careParts';
@@ -27,6 +28,7 @@ export function Care({ personal = false, onSignedOut = () => {} }: { personal?: 
   const [form, setForm] = useState<FormRequest>();
   const [notice, setNotice] = useState<string>();
   const [healthOpen, setHealthOpen] = useState(false);
+  const [appointmentOpen, setAppointmentOpen] = useState(false);
   const [loads, setLoads] = useState(0);
   const signedOut = useRef(onSignedOut);
   signedOut.current = onSignedOut;
@@ -49,7 +51,7 @@ export function Care({ personal = false, onSignedOut = () => {} }: { personal?: 
     load.current();
     return () => abort.abort();
   }, []);
-  useAutoRefresh(personal, !!form || healthOpen, () => load.current(), onSignedOut);
+  useAutoRefresh(personal, !!form || healthOpen || appointmentOpen, () => load.current(), onSignedOut);
 
   const ask = (request: FormRequest) => { setNotice(undefined); setForm(request); };
 
@@ -68,7 +70,9 @@ export function Care({ personal = false, onSignedOut = () => {} }: { personal?: 
       {!view && !failed && <p role="status">{tr('Yükleniyor…')}</p>}
       {notice && <p role="status" className="banner">{notice}</p>}
       {view && (
-        <Sections view={view} personal={personal} ask={ask} reload={() => load.current()} loads={loads} onSignedOut={onSignedOut}>
+        <Sections view={view} personal={personal} ask={ask} reload={() => load.current()}
+          loop={<LoopPanel loads={loads} onChanged={() => load.current()} onSignedOut={onSignedOut} />}
+          appointments={<AppointmentsPanel loads={loads} onOpen={setAppointmentOpen} onSignedOut={onSignedOut} />}>
           <HealthPanels personal={personal} loads={loads} onOpen={(open) => { setHealthOpen(open); if (open) setNotice(undefined); }} onSignedOut={onSignedOut}
             onDone={(text) => { setNotice(text); load.current(); }} />
         </Sections>
@@ -81,7 +85,7 @@ export function Care({ personal = false, onSignedOut = () => {} }: { personal?: 
   );
 }
 
-function Sections({ view, personal, ask, reload, loads, onSignedOut, children }: { view: CareView; personal: boolean; ask: (request: FormRequest) => void; reload: () => void; loads: number; onSignedOut: () => void; children: ReactNode }) {
+function Sections({ view, personal, ask, reload, loop, appointments, children }: { view: CareView; personal: boolean; ask: (request: FormRequest) => void; reload: () => void; loop: ReactNode; appointments: ReactNode; children: ReactNode }) {
   const may = useMay();
   const write = may('write');
   const owner = useOwner();
@@ -183,9 +187,11 @@ function Sections({ view, personal, ask, reload, loads, onSignedOut, children }:
         </Panel>
 
         {owner && <TripsPanel view={view} ask={ask} reload={reload} />}
-        {owner && <LoopPanel loads={loads} onChanged={reload} onSignedOut={onSignedOut} />}
+        {owner && loop}
         {owner && <NotesPanel view={view} ask={ask} />}
         </>}
+
+        {(may('health') || may('sharing')) && appointments}
 
         {may('health') && children}
 
