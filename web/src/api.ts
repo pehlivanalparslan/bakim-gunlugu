@@ -235,6 +235,25 @@ export interface DoseEstimate {
 export const fetchEstimate = async (): Promise<DoseEstimate> =>
   (await send('dose-estimate', 'GET', undefined, tr('Hesap alınamadı. Yeniden deneyin.'))).json();
 
+/** lowMgDl ve highMgDl yoksa güvenilir aralık çıkmamıştır, nedeni text içindedir. */
+export interface SensitivityGroup { title: string; records: number; lows: number; lowMgDl?: number; highMgDl?: number; currentMgDl?: number; text: string }
+export interface Sensitivity {
+  days: number;
+  from: string;
+  to: string;
+  now: string;
+  /** Doluysa hiçbir şey hesaplanmamıştır. */
+  blocked?: string;
+  records: number;
+  hours: SensitivityGroup[];
+  /** Yeniden eskiye; haftalar yetmiyorsa dörder haftadır. */
+  periods: SensitivityGroup[];
+  links: { title: string; text: string; groups: SensitivityGroup[] }[];
+  skipped: { text: string; count: number }[];
+  notes: string[];
+}
+export const fetchSensitivity = (signal?: AbortSignal) => read<Sensitivity>('insulin-sensitivity', signal);
+
 /** ai: uygulamanın değil yapay zekanın önerdiği değer; sunucu sınırları yeniden denetler. */
 export interface EstimateChange { id: string; from: number; to: number; ai?: true }
 

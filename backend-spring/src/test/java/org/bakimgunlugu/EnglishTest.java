@@ -61,7 +61,7 @@ class EnglishTest {
 
     /** Çevirisi olan bir metin İngilizce yanıtta Türkçe duruyorsa çeviri unutulmuştur. Kişinin yazdığı adlar çevrilmez. */
     @ParameterizedTest
-    @ValueSource(strings = {"days/today", "reports/14", "meals/30", "sleep-report/14", "visit-summary/30", "care", "health", "foods", "dose-estimate", "tasks", "members", "frequent-meals", "ai"})
+    @ValueSource(strings = {"days/today", "reports/14", "meals/30", "sleep-report/14", "visit-summary/30", "care", "health", "foods", "dose-estimate", "insulin-sensitivity", "tasks", "members", "frequent-meals", "ai"})
     void nothingTranslatableStaysTurkish(String path) throws Exception {
         var texts = json.readTree(Files.readString(Path.of("../contract/i18n/en.json")));
         var left = new ArrayList<String>();

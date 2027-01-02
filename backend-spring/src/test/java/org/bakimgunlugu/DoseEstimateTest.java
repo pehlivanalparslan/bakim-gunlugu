@@ -28,17 +28,18 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** Gerçek oranları bilinen sentetik bir kişinin kayıtlarından oranların bulunması ve değer verilmeyen durumlar. */
 class DoseEstimateTest {
-    private static final Instant NOW = CareRules.instant("2026-12-23T20:00:00+03:00");
+    static final Instant NOW = CareRules.instant("2026-12-23T20:00:00+03:00");
     private static final LocalDate TODAY = LocalDate.parse("2026-12-23");
     private static final Duration ACTION = Duration.ofHours(6);
     private static final double RATIO = 8, FACTOR = 40;
 
     /** Şekeri kayıtlardaki yemek ve insülinden üretir: karbonhidrat 3 saatte emilir, insülin uygulamadaki eğriyle etki eder. */
-    private static final class Child {
+    static final class Child {
         final List<Event> events = new ArrayList<>();
         final List<Reading> readings = new ArrayList<>();
         final List<CareRecord> care = new ArrayList<>();
         final List<Instant> unrecorded = new ArrayList<>();
+        final List<PumpGaps.Gap> pumpGaps = new ArrayList<>();
         Previous previous;
 
         void meal(int daysAgo, String time, double carbs, double units, int start, double ratio) {
@@ -61,41 +62,41 @@ class DoseEstimateTest {
         }
 
         DoseEstimate estimate(DoseSettings settings) {
-            return DoseEstimate.of(NOW, readings, events, settings, previous, care, true, unrecorded);
+            return DoseEstimate.of(NOW, readings, events, settings, previous, care, true, unrecorded, pumpGaps);
         }
     }
 
-    private static double acted(int minutes) {
+    static double acted(int minutes) {
         return 1 - NowAdvice.remaining(Duration.ofMinutes(minutes), ACTION);
     }
 
-    private static Instant at(int daysAgo, String time) {
+    static Instant at(int daysAgo, String time) {
         return CareRules.instant(TODAY.minusDays(daysAgo) + "T" + time + ":00+03:00");
     }
 
-    private static Event eaten(Instant at, Double carbs) {
+    static Event eaten(Instant at, Double carbs) {
         var id = "ogun-" + at;
         return new Event("meal", id, id, new Source("manual", "Elle"), CareRules.iso(at), CareRules.iso(at), "verified", "g", null, "Deneme öğünü", carbs,
                 null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
-    private static Event bolus(Instant at, Double units, String source) {
+    static Event bolus(Instant at, Double units, String source) {
         var id = "doz-" + at;
         return new Event("insulin", id, id, new Source(source.equals("Loop") ? "loop" : "pump", source), CareRules.iso(at), CareRules.iso(at), "verified", "U", null, null, null,
                 "bolus", "completed", null, units, null, null, null, null, null, null, null, null, null, null, null);
     }
 
-    private static Event longActing(Instant at) {
+    static Event longActing(Instant at) {
         var id = "uzun-" + at;
         return new Event("insulin", id, id, new Source("manual", "Elle giriş"), CareRules.iso(at), CareRules.iso(at), "verified", "U", null, null, null,
                 "longActing", "completed", null, 14.0, null, null, null, null, null, null, null, null, null, null, true);
     }
 
-    private static CareRecord care(String record) {
+    static CareRecord care(String record) {
         return JsonMapper.builder().build().readValue(record, CareRecord.class);
     }
 
-    private static DoseSettings settings(double grams, double factor) {
+    static DoseSettings settings(double grams, double factor) {
         return new DoseSettings(List.of(new Period("00:00", BigDecimal.valueOf(grams), BigDecimal.valueOf(factor))), 110, new BigDecimal(6), new BigDecimal("0.1"), BigDecimal.TEN, false);
     }
 
@@ -276,7 +277,7 @@ class DoseEstimateTest {
     void hiddenCareRecordsStillCountButAreNotNamed() {
         var child = child();
         child.care.add(care("{\"id\":\"e\",\"kind\":\"exercise\",\"at\":\"" + CareRules.iso(at(1, "09:00")) + "\",\"name\":\"Koşu\",\"minutes\":30}"));
-        var estimate = DoseEstimate.of(NOW, child.readings, child.events, null, null, child.care, false, List.of());
+        var estimate = DoseEstimate.of(NOW, child.readings, child.events, null, null, child.care, false, List.of(), List.of());
         assertEquals(5, row(estimate, "carbs-06:00").records().size());
         assertTrue(estimate.skipped().stream().noneMatch(s -> s.text().contains("Egzersiz")));
     }
@@ -314,5 +315,15 @@ class DoseEstimateTest {
             assertThrows(ResponseStatusException.class, () -> estimate.apply(new Changes(List.of(stale)), settings));
         }
         assertThrows(ResponseStatusException.class, () -> estimate.apply(new Changes(List.of()), settings));
+    }
+
+    /** Pompanın o gün ne verdiği bilinmiyorsa o günün kayıtlarından insülin etkisi hesaplanmaz. */
+    @Test
+    void missingPumpRecordsAreNotReadAsNoInsulin() {
+        var child = child();
+        child.pumpGaps.add(new PumpGaps.Gap(at(3, "10:00"), at(1, "22:00")));
+        var estimate = child.estimate(null);
+        assertEquals(3, row(estimate, "correction-all").records().size(), "Boşluğa denk gelen gün ve hemen öncesi sayılmaz");
+        assertTrue(estimate.skipped().stream().anyMatch(s -> s.text().startsWith("Pompa kayıtları eksik")), estimate.skipped().toString());
     }
 }

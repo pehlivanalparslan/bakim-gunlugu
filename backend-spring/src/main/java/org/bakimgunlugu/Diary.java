@@ -83,6 +83,10 @@ class Diary {
         return pumpEvents.late(now);
     }
 
+    synchronized List<PumpGaps.Gap> pumpGaps(Instant now) {
+        return PumpGaps.of(events(), pumpEvents.readAt(), now);
+    }
+
     /** Tek kopyada da sırayla yapılması gereken, günlüğün kendisini de değiştirebilen iş. */
     synchronized <T> T locked(Supplier<T> work) {
         return work.get();

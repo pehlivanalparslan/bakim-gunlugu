@@ -82,6 +82,7 @@ open class FakeDiary : Diary {
     override fun saveCard(card: CareCard): Unit = error("beklenmeyen çağrı")
     override fun checkExercise(check: ExerciseCheck): CareAdvice = error("beklenmeyen çağrı")
     override fun moveSupply(id: String, move: org.bakimgunlugu.core.SupplyMove): Unit = error("beklenmeyen çağrı")
+    override fun sensitivity(): org.bakimgunlugu.core.Sensitivity = error("beklenmeyen çağrı")
     override fun sleep(days: Int): org.bakimgunlugu.core.SleepReport = error("beklenmeyen çağrı")
     override fun saveSleepHours(hours: org.bakimgunlugu.core.SleepHours): Unit = error("beklenmeyen çağrı")
     override fun visit(days: Int): org.bakimgunlugu.core.VisitSummary = error("beklenmeyen çağrı")

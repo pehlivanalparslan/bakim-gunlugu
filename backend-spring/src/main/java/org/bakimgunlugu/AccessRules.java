@@ -58,6 +58,7 @@ class AccessRules implements AuthorizationManager<RequestAuthorizationContext> {
             all(GET, "/api/v1/dose-settings", trKey("Doz ayarları"), DOSE),
             all(PUT, "/api/v1/dose-settings", trKey("Doz ayarları"), SETTINGS),
             all(GET, "/api/v1/dose-estimate", trKey("Doz ayarları"), DOSE, HISTORY),
+            all(GET, "/api/v1/insulin-sensitivity", trKey("Rapor"), DOSE, HISTORY),
             all(PUT, "/api/v1/dose-estimate/applied", trKey("Doz ayarları"), SETTINGS, HISTORY),
             all(DELETE, "/api/v1/dose-estimate/applied", trKey("Doz ayarları"), SETTINGS),
             // Açıp kapatmak (PUT) burada yoktur: yalnız günlük sahibi yapabilir.

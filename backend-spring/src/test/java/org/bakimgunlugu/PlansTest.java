@@ -131,7 +131,7 @@ class PlansTest {
             var ece = ece(server, operator);
             assertEquals("{\"enabled\":false}", ece.ok("GET", "plan", null).text());
             assertEquals("{\"enabled\":false}", ece.ok("GET", "account/plan", null).text());
-            for (var path : List.of("reports/90", "visit-summary/30", "dose-estimate")) assertEquals(200, ece.status("GET", path), path);
+            for (var path : List.of("reports/90", "visit-summary/30", "dose-estimate", "insulin-sensitivity")) assertEquals(200, ece.status("GET", path), path);
             assertEquals(200, ece.jpeg("POST", "meal-photo", JPEG).status());
             assertEquals(204, addTask(ece).status());
             for (var i = 0; i < 4; i++) assertEquals(204, addMember(ece, UUID.randomUUID().toString(), "Kişi " + i, 30).status());
@@ -165,7 +165,7 @@ class PlansTest {
         try (var server = start()) {
             var operator = operator(server);
             var ece = ece(server, operator);
-            for (var path : List.of("reports/30", "reports/90", "meals/30", "sleep-report/90", "visit-summary/7", "dose-estimate")) needs("individual", ece.send("GET", path, null));
+            for (var path : List.of("reports/30", "reports/90", "meals/30", "sleep-report/90", "visit-summary/7", "dose-estimate", "insulin-sensitivity")) needs("individual", ece.send("GET", path, null));
             needs("individual", ece.jpeg("POST", "meal-photo", JPEG));
             needs("family", addTask(ece));
             needs("family", ece.send("POST", "account/diaries", "{\"name\":\"Can\"}"));
@@ -173,7 +173,7 @@ class PlansTest {
             assertTrue(ece.send("GET", "reports/30", null).detail().contains("30 and 90 day reports"));
 
             grant(operator, "individual", FUTURE);
-            for (var path : List.of("reports/90", "sleep-report/90", "visit-summary/7", "dose-estimate")) assertEquals(200, ece.status("GET", path), path);
+            for (var path : List.of("reports/90", "sleep-report/90", "visit-summary/7", "dose-estimate", "insulin-sensitivity")) assertEquals(200, ece.status("GET", path), path);
             needs("family", addTask(ece));
             grant(operator, "family", null);
             assertEquals(204, addTask(ece).status());

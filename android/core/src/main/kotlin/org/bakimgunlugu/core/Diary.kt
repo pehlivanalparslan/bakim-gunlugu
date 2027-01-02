@@ -74,6 +74,8 @@ interface Diary : HealthDiary, PeopleDiary {
     /** Aynı [SupplyMove.newId] ile yinelenen istek ikinci kez taşımaz. */
     fun moveSupply(id: String, move: SupplyMove)
     fun sleep(days: Int): SleepReport
+    /** Son 12 haftanın düzeltmelerinden insülin duyarlılığı; ayarı değiştirmez. */
+    fun sensitivity(): Sensitivity
     fun saveSleepHours(hours: SleepHours)
     fun visit(days: Int): VisitSummary
     /** Davet edilen kişi şifresini kendisi belirler. Kişinin girişte kullanacağı adını döndürür. */
@@ -309,6 +311,7 @@ class DiaryClient(
 
     override fun news(): NewsView = newer("news")
     override fun sleep(days: Int): SleepReport = newer("sleep-report/$days")
+    override fun sensitivity(): Sensitivity = newer("insulin-sensitivity")
     override fun visit(days: Int): VisitSummary = newer("visit-summary/$days")
     override fun saveSleepHours(hours: SleepHours) = put("sleep-hours", json.encodeToString(SleepHours.serializer(), hours))
 

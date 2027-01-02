@@ -238,6 +238,23 @@ oranını (K/İ) ve düzeltme faktörünü (İDF) günün saatlerine göre tahmi
   [Tyler ve ark. 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7384292) çalışmasındandır. Öteki eşikler uygulamanın kendi seçimidir.
 - Bazalın doğru olduğu varsayılır. Uzun etkili insülin kaydı hesaba katılmaz, bazal denetlenmez. Tahmin klinik olarak doğrulanmamıştır; yalnız sentetik veriyle denenmiştir.
 
+### İnsülin duyarlılığı
+
+"Rapor" sekmesindeki "İnsülin" bölümü, 1 ünitenin şekeri ne kadar düşürdüğünü son 12 haftanın düzeltmelerinden gösterir: günün saatlerine göre, haftadan haftaya ve
+egzersiz, hastalık, set yaşı ile birlikte. **Hiçbir ayarı değiştirmez, değer önermez**; girilen İDF'nin aralığın neresinde kaldığını yazar. Doz hesabını ve geçmişi görebilen kişiye açıktır.
+
+- Hesap (`Sensitivity.java`) düzeltmeleri yukarıdaki tahminle aynı kurallarla seçer ve ölçer. Tek rakam yerine kayıtların ortadaki yarısı ve kayıt sayısı gösterilir.
+- **Aralık verilmez, nedeni yazılır:** bir grupta en az 3 günden 5 uygun düzeltme yoksa, sonuçlar birbirini tutmuyorsa, düzeltmelerin çoğu düşükle bitmişse veya
+  insülini kendisi ayarlayan bir sistem kullanılıyorsa. En az iki haftada yeterli kayıt yoksa haftalar yerine dörder hafta gösterilir.
+- İki grubun ortancası arasındaki fark, standart hatasının iki katından küçükse "belirgin fark görülmedi" yazar. Fark bir birlikteliktir, neden sayılmaz.
+- **Egzersiz:** düzeltmeden 2–24 saat önce biten egzersiz; düşük şeker genellikle egzersizden 6–15 saat sonra görülür, daha uzun da sürebilir
+  ([EASD/ISPAD 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7702152)). **Hastalık:** 12 saat içinde yüksek keton veya kusma kaydı; ateşli hastalık direnci artırır, kusma ve ishal ise
+  şekeri düşürebilir ([ISPAD 2022](https://pubmed.ncbi.nlm.nih.gov/36093857/)). **Set:** ilk 2 gün ile sonrası; araştırmalar ayrışıyor: birinde 7 güne kadar bozulma yok
+  ([Patel 2014](https://pmc.ncbi.nlm.nih.gov/articles/PMC3887416)), ötekinde bir insülin türünde şeker yükseliyor ([2022](https://pmc.ncbi.nlm.nih.gov/articles/PMC8783624)).
+- **Gelmemiş pompa kaydı "insülin yok" sayılmaz** (`PumpGaps.java`, K/İ ve İDF tahmininde de): pompanın son okunduğu andan sonrası ve 24 saatten uzun sessizlikler ölçüm dışıdır.
+  Kaleme geçen kişi uzun etkili dozunu yazınca boşluk orada biter.
+- Eşikler uygulamanın kendi seçimidir. Klinik olarak doğrulanmamıştır; yalnız sentetik veriyle denenmiştir.
+
 ### Yapay zeka yorumu (isteğe bağlı)
 
 "Şimdi ne yapmalı?" ve "Kayıtlardan K/İ ve İDF" ekranlarına Claude'un yorumunu ekler: şekerin gidişini, öğünleri, etkisi süren insülini ve o saatlerin
@@ -291,7 +308,7 @@ Yalnız birden çok günlüklü sunucuda açılır; bulutta `PLANS_ENABLED=true`
 | Kendi günlüğü | 1 | 1 | 10 |
 | Aynı anda bakım veren | 2 | 2 | sınırsız |
 | Fotoğraftan tahmin ve yapay zeka yorumu, her biri ayda | yok | 30 | 60 |
-| 30 ve 90 günlük rapor, randevu özeti, kayıtlardan K/İ ve İDF | yok | var | var |
+| 30 ve 90 günlük rapor, randevu özeti, kayıtlardan K/İ ve İDF, insülin duyarlılığı | yok | var | var |
 | Bakım görevi açmak | yok | yok | var |
 | Belge alanı, günlük başına | 50 MB | 500 MB | 500 MB |
 | Tasarımlar (istemci denetler) | Ufuk | hepsi | hepsi |

@@ -124,6 +124,11 @@ class PumpEvents {
         return result;
     }
 
+    /** Kaynakların okunduğu bilinen anlar; "doz yok" ile "bilinmiyor"u ayırır. */
+    List<Instant> readAt() {
+        return days.values().stream().filter(r -> r.until != null).map(r -> CareRules.instant(r.until)).toList();
+    }
+
     /**
      * Son günlerde kayıt gönderen, ama verisi geride kalan kaynaklar. O andan sonra verilen doz bilinmediği için doz hesabını durdurur.
      * Bırakılan pompa birkaç gün sonra kendiliğinden listeden düşer.

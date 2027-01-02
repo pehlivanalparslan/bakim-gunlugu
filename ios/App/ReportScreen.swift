@@ -16,14 +16,14 @@ struct ReportScreen: View {
 
     private struct Loaded {
         enum Content {
-            case glucose(Report), meals(MealOutcomes), sleep(SleepReport), visit(VisitSummary), failed(String)
+            case glucose(Report), meals(MealOutcomes), insulin(Sensitivity), sleep(SleepReport), visit(VisitSummary), failed(String)
         }
         let part: Part
         let days: Int
         let content: Content
     }
 
-    private enum Part { case glucose, meals, sleep, visit }
+    private enum Part { case glucose, meals, insulin, sleep, visit }
 
     /// Dönem, bağlantı veya görünürlük değişince rapor yeniden alınır.
     private struct LoadKey: Equatable {
@@ -52,6 +52,7 @@ struct ReportScreen: View {
                 content = switch part {
                 case .glucose: .glucose(try await model.request { try await $0.report(days: period) })
                 case .meals: .meals(try await model.request { try await $0.meals(days: period) })
+                case .insulin: .insulin(try await model.request { try await $0.sensitivity() })
                 case .sleep: .sleep(try await model.request { try await $0.sleep(days: period) })
                 case .visit: .visit(try await model.request { try await $0.visit(days: period) })
                 }
@@ -66,7 +67,7 @@ struct ReportScreen: View {
 
     /// Uyku ve randevu özeti yalnız günlük sahibine açıktır.
     private var parts: [(Part, String)] {
-        [(.glucose, tr("Şeker")), (.meals, tr("Öğünler"))] + (model.owner ? [(.sleep, tr("Uyku")), (.visit, tr("Randevu"))] : [])
+        [(.glucose, tr("Şeker")), (.meals, tr("Öğünler"))] + (model.may("dose", "history") ? [(.insulin, tr("İnsülin"))] : []) + (model.owner ? [(.sleep, tr("Uyku")), (.visit, tr("Randevu"))] : [])
     }
 
     private var shownPart: Part { parts.contains { $0.0 == part } ? part : .glucose }
@@ -81,7 +82,8 @@ struct ReportScreen: View {
         Page(top: ReportHero<EmptyView>.top) {
             ReportHero(report: glucose) {
                 Segments(label: tr("Rapor türü"), options: parts, selection: Binding { shownPart } set: { part = $0 })
-                Segments(label: tr("Dönem"), options: reportPeriods, selection: $days)
+                // Duyarlılık hep son 12 haftadan hesaplanır.
+                if shownPart != .insulin { Segments(label: tr("Dönem"), options: reportPeriods, selection: $days) }
             }
         } content: {
             VStack(alignment: .leading, spacing: 12) {
@@ -90,6 +92,7 @@ struct ReportScreen: View {
                     switch loaded.content {
                     case .glucose(let report): ReportContent(report: report, model: model) { attempt += 1 }
                     case .meals(let outcomes): MealsReport(outcomes: outcomes, personal: model.personal)
+                    case .insulin(let sensitivity): SensitivityReport(sensitivity: sensitivity, personal: model.personal)
                     case .sleep(let report): SleepContent(report: report, model: model) { attempt += 1 }
                     case .visit(let summary): VisitContent(summary: summary, personal: model.personal)
                     case .failed(let error):

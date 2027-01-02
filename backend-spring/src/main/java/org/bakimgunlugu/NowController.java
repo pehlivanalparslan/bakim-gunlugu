@@ -78,7 +78,18 @@ class NowController {
         var today = now.atOffset(CareRules.TURKEY).toLocalDate();
         var events = diary.events();
         return DoseEstimate.of(now, readings(DoseEstimate.DAYS, today, events), events, settings.dose().orElse(null), settings.previousDose().orElse(null),
-                care.records(), person.may(Permission.CARE), tasks.unrecordedInsulin());
+                care.records(), person.may(Permission.CARE), tasks.unrecordedInsulin(), diary.pumpGaps(now));
+    }
+
+    /** İnsülin duyarlılığının saatlere, haftalara ve bakım kayıtlarına göre değişimi. Yalnız gösterir. */
+    @GetMapping("/api/v1/insulin-sensitivity")
+    Sensitivity sensitivity(Person person) {
+        plans.require(Plan.Feature.RATIO_ESTIMATE);
+        var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+        var today = now.atOffset(CareRules.TURKEY).toLocalDate();
+        var events = diary.events();
+        return Sensitivity.of(now, readings(Sensitivity.DAYS, today, events), events, settings.dose().orElse(null), care.records(), person.may(Permission.CARE),
+                tasks.unrecordedInsulin(), diary.pumpGaps(now));
     }
 
     /** Kişinin seçtiği değerleri doz ayarlarına yazar. */

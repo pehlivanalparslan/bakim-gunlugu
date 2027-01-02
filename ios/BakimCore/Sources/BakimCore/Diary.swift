@@ -77,6 +77,8 @@ public protocol Diary: HealthDiary, PeopleDiary {
     func accessHistory() async throws -> AccessHistory
     func moveSupply(id: String, _ move: SupplyMove) async throws
     func sleep(days: Int) async throws -> SleepReport
+    /// Son 12 haftanın düzeltmelerinden insülin duyarlılığı; ayarı değiştirmez.
+    func sensitivity() async throws -> Sensitivity
     func saveSleepHours(_ hours: SleepHours) async throws
     func visit(days: Int) async throws -> VisitSummary
     /// Şekeri izleyen kişilerin son haberi.
@@ -288,6 +290,7 @@ public final class DiaryClient: Diary {
         guard reply.status == 204 else { throw failure(reply, unsure, detailed: { tr("Taşınmadı: {0}.", $0) }) }
     }
 
+    public func sensitivity() async throws -> Sensitivity { try await get(["insulin-sensitivity"]) }
     public func sleep(days: Int) async throws -> SleepReport { try await get(["sleep-report", String(days)]) }
     public func news() async throws -> NewsView { try await get(["news"]) }
     public func visit(days: Int) async throws -> VisitSummary { try await get(["visit-summary", String(days)]) }

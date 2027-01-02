@@ -113,7 +113,7 @@ record VisitSummary(int days, String from, String to, String now, String name, L
         return lines;
     }
 
-    private static String day(LocalDate day) {
+    static String day(LocalDate day) {
         return DateTimeFormatter.ofPattern("d MMMM", Texts.locale()).format(day);
     }
 

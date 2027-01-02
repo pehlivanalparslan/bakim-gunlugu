@@ -1,9 +1,10 @@
 import { useMay, useOwner } from './me';
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
-import { deleteGlucoseSource, fetchMeals, fetchReport, fetchSleep, fetchVisit, saveTarget, SignedOut, type Advice, type Band, type HourBand, type MealOutcomes, type Report, type ReportDay, type SleepReport, type Target, type VisitSummary } from './api';
+import { deleteGlucoseSource, fetchMeals, fetchReport, fetchSensitivity, fetchSleep, fetchVisit, saveTarget, SignedOut, type Advice, type Band, type HourBand, type MealOutcomes, type Report, type ReportDay, type Sensitivity, type SleepReport, type Target, type VisitSummary } from './api';
 import { FileImport } from './FileImport';
 import { formatDuration, formatNumber, formatPercent, formatShortDay } from './format';
 import { MealList } from './Meals';
+import { SensitivityView } from './SensitivityView';
 import { SleepView, VisitView } from './SleepAndVisit';
 import { useWidth } from './useWidth';
 import { language, tr } from './i18n';
@@ -20,10 +21,11 @@ const limits = ({ fromMgDl: from, toMgDl: to }: Band) =>
   from === undefined ? tr('{0} mg/dL altı', to! + 1) : to === undefined ? tr('{0} mg/dL üstü', from - 1) : `${from}–${to} mg/dL`;
 const perDay = (percent: number) => formatDuration((percent / 100) * 1440);
 
-interface Loaded { report?: Report; meals?: MealOutcomes; sleep?: SleepReport; visit?: VisitSummary }
+interface Loaded { report?: Report; meals?: MealOutcomes; insulin?: Sensitivity; sleep?: SleepReport; visit?: VisitSummary }
 const SECTIONS = () => ({
   glucose: [tr('Şeker'), (days, signal) => fetchReport(days, signal).then((report) => ({ report }))],
   meals: [tr('Öğünler'), (days, signal) => fetchMeals(days, signal).then((meals) => ({ meals }))],
+  insulin: [tr('İnsülin'), (_, signal) => fetchSensitivity(signal).then((insulin) => ({ insulin }))],
   sleep: [tr('Uyku'), (days, signal) => fetchSleep(days, signal).then((sleep) => ({ sleep }))],
   visit: [tr('Randevu'), (days, signal) => fetchVisit(days, signal).then((visit) => ({ visit }))],
 } satisfies Record<string, [string, (days: number, signal: AbortSignal) => Promise<Loaded>]>);
@@ -39,6 +41,8 @@ export function ReportView({ personal, onSignedOut }: { personal: boolean; onSig
   signedOut.current = onSignedOut;
 
   const owner = useOwner();
+  const may = useMay();
+  const visible = (key: Section) => key === 'insulin' ? may('dose', 'history') : owner || key === 'glucose' || key === 'meals';
   useEffect(() => {
     const abort = new AbortController();
     SECTIONS()[section][1](days, abort.signal).then(
@@ -58,17 +62,21 @@ export function ReportView({ personal, onSignedOut }: { personal: boolean; onSig
   return (
     <div className="report">
       <div className="segments full" role="group" aria-label={tr('Rapor türü')}>
-        {(Object.keys(SECTIONS()) as Section[]).filter((key) => owner || key === 'glucose' || key === 'meals').map((key) => <button key={key} aria-pressed={section === key} onClick={() => setSection(key)}>{SECTIONS()[key][0]}</button>)}
+        {(Object.keys(SECTIONS()) as Section[]).filter(visible).map((key) => <button key={key} aria-pressed={section === key} onClick={() => setSection(key)}>{SECTIONS()[key][0]}</button>)}
       </div>
-      <div className="segments full" role="group" aria-label={tr('Dönem')}>
-        {PERIODS().map(([n, label]) => <button key={n} aria-pressed={days === n} onClick={() => setDays(n)}>{label}</button>)}
-      </div>
+      {/* Duyarlılık hep son 12 haftadan hesaplanır; kısa dönemde yeterli düzeltme birikmez. */}
+      {section !== 'insulin' && (
+        <div className="segments full" role="group" aria-label={tr('Dönem')}>
+          {PERIODS().map(([n, label]) => <button key={n} aria-pressed={days === n} onClick={() => setDays(n)}>{label}</button>)}
+        </div>
+      )}
       {!current && <p role="status">{tr('Yükleniyor…')}</p>}
       {current?.failed && (
         <div role="alert" className="banner full">{tr('Rapor alınamadı. Arka ucun çalıştığını kontrol edin.')}{' '}<button onClick={() => { setResult(undefined); reload(); }}>{tr('Yeniden dene')}</button></div>
       )}
       {current?.report && <Content report={current.report} personal={personal} reload={reload} />}
       {current?.meals && <MealList key={days} outcomes={current.meals} personal={personal} />}
+      {current?.insulin && <SensitivityView sensitivity={current.insulin} personal={personal} />}
       {current?.sleep && <SleepView key={`${days} ${result?.sleep?.usual?.sleepAt}`} report={current.sleep} personal={personal} reload={reload} />}
       {current?.visit && <VisitView summary={current.visit} personal={personal} />}
     </div>

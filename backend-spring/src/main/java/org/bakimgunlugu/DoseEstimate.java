@@ -93,13 +93,14 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
     record Changes(List<Change> changes) {}
 
     /** Kaydın neden kullanılmadığı; ekranda bu sırayla yazılır. */
-    private enum Reason {
+    enum Reason {
         NO_CARBS(trKey("Karbonhidratı yazılmamış öğün")),
         SMALL(trKey("15 g'dan az karbonhidratlı öğün")),
         NO_BOLUS(trKey("Yakınında bolus kaydı olmayan öğün")),
         LOW(trKey("Sonrasında şeker 70'in altına inen kayıt")),
         AUTOMATIC(trKey("Otomatik sistemin insülin verdiği saatler")),
         UNKNOWN_INSULIN(trKey("Miktarı belirsiz veya günlükte kaydı olmayan insülin")),
+        PUMP_GAP(trKey("Pompa kayıtları eksik veya henüz gelmemiş saatler")),
         OTHER_MEAL(trKey("Yakınında başka öğün olan kayıt")),
         OTHER_DOSE(trKey("Yakınında başka doz olan kayıt")),
         ILLNESS(trKey("Yüksek keton veya kusma olan günler")),
@@ -122,16 +123,16 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
     private record Food(Instant at, String id, String name, Double carbs) {}
 
     /** acted: aralıkta etki eden insülin. */
-    private record Sample(Instant at, String id, String name, Double carbs, double units, double acted, int start, int end) {
+    record Sample(Instant at, String id, String name, Double carbs, double units, double acted, int start, int end) {
         double drop() {
             return start - end;
         }
     }
 
     /** raw değerin birimi: İDF'de mg/dL/ünite, K/İ'de ünite/g. Küçük ve büyük uçlar sıralansın diye K/İ ters tutulur. */
-    private record Measured(double median, double low, double high, double error) {}
+    record Measured(double median, double low, double high, double error) {}
 
-    private record Slot(LocalTime from, LocalTime until) {
+    record Slot(LocalTime from, LocalTime until) {
         boolean has(Instant at) {
             var time = at.atOffset(CareRules.TURKEY).toLocalTime();
             return !time.isBefore(from) && (until == null || time.isBefore(until));
@@ -147,11 +148,12 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
     static final Duration WAIT = Duration.ofDays(3);
     private static final BigDecimal TENTH = new BigDecimal("0.1"), HALF = new BigDecimal("0.5");
     /** En az 5 kayıt, Tyler ve ark. 2020 (PMC7384292) düzeltme faktörü kuralıdır; en az 3 gün, tek bir günün sonucu belirlemesin diyedir. */
-    private static final int ENOUGH = 5, ENOUGH_DAYS = 3;
+    static final int ENOUGH = 5, ENOUGH_DAYS = 3;
     /** Ortancanın standart hatası bundan büyükse kayıtlar birbirini tutmuyor demektir. */
     private static final double MAX_ERROR = 0.15;
     private static final int WINDOW = 240, MEAL_BEFORE = 180, TOGETHER = 20, MEAL_BOLUS = 30, NEAR_MEAL = 60;
-    private static final int LONGEST_GAP = 30, END_MARGIN = 10, EXERCISE_BEFORE = 120, ILLNESS = 720;
+    private static final int LONGEST_GAP = 30, END_MARGIN = 10, ILLNESS = 720;
+    static final int EXERCISE_BEFORE = 120;
     private static final int LOW = 70, HIGH = 180, SENSOR_LOWEST = 40, SENSOR_HIGHEST = 400, UNEXPLAINED_RISE = 30;
     /** Önceki dozların payı bundan büyükse sonuç bu doza yazılamaz. */
     private static final double EARLIER_SHARE = 0.25;
@@ -164,9 +166,9 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
             trKey("Yazılmamış yemek ve doz, yanlış karbonhidrat miktarı, tıkalı set, steroid gibi ilaçlar sonucu bozabilir."),
             trKey("Diyabet ekibinizin verdiği değerden farklı bir değer uygulayacaksanız ekibinize de gösterin."));
 
-    /** care: bakım kayıtları her zaman hesaba katılır; showCare false ise neden olarak yazılmaz. unrecorded: görevlerde bildirilip günlüğe yazılmamış insülin. */
+    /** care: bakım kayıtları her zaman hesaba katılır; showCare false ise neden olarak yazılmaz. unrecorded: görevlerde bildirilip günlüğe yazılmamış insülin. pumpGaps: pompada ne verildiği bilinmeyen aralıklar. */
     static DoseEstimate of(Instant now, List<Reading> readings, List<Event> events, DoseSettings settings, Previous previous, List<CareRecord> care,
-            boolean showCare, List<Instant> unrecorded) {
+            boolean showCare, List<Instant> unrecorded, List<PumpGaps.Gap> pumpGaps) {
         var last = now.atOffset(CareRules.TURKEY).toLocalDate();
         var first = last.minusDays(DAYS - 1L);
         if (settings != null && settings.automatic()) {
@@ -174,7 +176,7 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
                     tr("İnsülini kendisi ayarlayan bir sistem kullanıyorsunuz. Onun verdiği ve kıstığı insülin burada tam bilinmediği için bu değerler kayıtlardan güvenle hesaplanamaz."),
                     List.of(), List.of(), List.of(), null, previous);
         }
-        var found = new Finder(now, first.atStartOfDay().toInstant(CareRules.TURKEY), readings, events, NowAdvice.action(settings), care, showCare, unrecorded).find();
+        var found = new Finder(now, first.atStartOfDay().toInstant(CareRules.TURKEY), readings, events, NowAdvice.action(settings), care, showCare, unrecorded, pumpGaps).find();
         var slots = slots(settings);
         var waiting = previous != null && settings != null && CareRules.instant(previous.at()).plus(WAIT).isAfter(now);
 
@@ -232,7 +234,7 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
         return settings.with(periods);
     }
 
-    private static List<Slot> slots(DoseSettings settings) {
+    static List<Slot> slots(DoseSettings settings) {
         var starts = settings == null || settings.periods().size() == 1 ? DAY_PARTS : settings.periods().stream().map(Period::start).toList();
         return IntStream.range(0, starts.size()).mapToObj(i -> new Slot(starts.get(i), i + 1 < starts.size() ? starts.get(i + 1) : null)).toList();
     }
@@ -249,7 +251,7 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
         return (int) times.stream().filter(slot::has).count();
     }
 
-    private static boolean enough(List<Sample> samples) {
+    static boolean enough(List<Sample> samples) {
         return samples.size() >= ENOUGH && samples.stream().map(s -> s.at().atOffset(CareRules.TURKEY).toLocalDate()).distinct().count() >= ENOUGH_DAYS;
     }
 
@@ -257,12 +259,12 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
      * Düşükle biten kayıtlar ölçülemez, ama atılınca geriye insülinin az geldiği kayıtlar kalır ve sonuç insülini artırma yönüne kayar.
      * Bu yüzden düşük görülen saatte o yönde değer verilmez.
      */
-    private static boolean lowsMatter(int lows, int used) {
+    static boolean lowsMatter(int lows, int used) {
         return lows >= 2 || lows > 0 && lows * 5 >= used + lows;
     }
 
     /** K/İ hesabında kullanılabilecek İDF; güvenilir değilse null. */
-    private static Measured factor(List<Sample> samples, int lows) {
+    static Measured factor(List<Sample> samples, int lows) {
         if (!enough(samples) || lowsMatter(lows, samples.size())) return null;
         return consistent(measure(samples, Kind.CORRECTION, 0));
     }
@@ -395,8 +397,10 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
     }
 
     /** Dönemdeki öğün ve düzeltmelerden, sonucu tek bir doza yazılabilenleri ayırır. */
-    private static final class Finder {
+    static final class Finder {
         final List<Sample> meals = new ArrayList<>(), corrections = new ArrayList<>();
+        /** Yüksek keton veya kusma günlerindeki, başka engeli olmayan düzeltmeler. Tahmine girmez, atlananlarda da sayılır. */
+        final List<Sample> illCorrections = new ArrayList<>();
         final List<Instant> mealLows = new ArrayList<>(), correctionLows = new ArrayList<>();
         final Map<Reason, Integer> skipped = new EnumMap<>(Reason.class);
 
@@ -409,14 +413,17 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
         private final List<CareRecord> care;
         private final boolean showCare;
         private final List<Instant> unrecorded;
+        private final List<PumpGaps.Gap> pumpGaps;
 
-        Finder(Instant now, Instant first, List<Reading> readings, List<Event> events, Duration action, List<CareRecord> care, boolean showCare, List<Instant> unrecorded) {
+        Finder(Instant now, Instant first, List<Reading> readings, List<Event> events, Duration action, List<CareRecord> care, boolean showCare, List<Instant> unrecorded,
+                List<PumpGaps.Gap> pumpGaps) {
             this.now = now;
             this.first = first;
             this.action = action;
             this.care = care;
             this.showCare = showCare;
             this.unrecorded = unrecorded;
+            this.pumpGaps = pumpGaps;
             this.readings = readings.stream().filter(r -> !r.at().isAfter(now)).sorted(comparing(Reading::at)).toList();
             var from = first.minus(Duration.ofDays(1));
             var recent = events.stream().filter(e -> !CareRules.instant(e.effectiveAt()).isBefore(from) && !CareRules.instant(e.effectiveAt()).isAfter(now))
@@ -459,6 +466,10 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
 
         Finder find() {
             for (var food : foods) if (!food.at().isBefore(first)) meal(food);
+            return findCorrections();
+        }
+
+        Finder findCorrections() {
             for (var dose : doses) if (dose.bolus() && !dose.at().isBefore(first)) correction(dose);
             return this;
         }
@@ -502,15 +513,17 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
             var reason = problem(at, carbs, own, start, end);
             if (reason != null) {
                 skip(reason);
-                return;
+                if (carbs != null || !ill(at) || exercised(at) || reason != Reason.ILLNESS && reason != Reason.OTHER) return;
+                into = illCorrections;
             }
+            var counted = reason == null;
             Integer from = startValue(near, start), to = endValue(near, end);
             if (from == null || to == null || hasGap(near, start, end)) {
-                skip(Reason.GAP);
+                if (counted) skip(Reason.GAP);
                 return;
             }
             if (carbs == null && rises(near, start, end)) {
-                skip(Reason.RISE);
+                if (counted) skip(Reason.RISE);
                 return;
             }
             double acted = 0, earlier = 0;
@@ -521,7 +534,7 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
                 if (!own.contains(d)) earlier += part;
             }
             if (earlier > EARLIER_SHARE * acted) {
-                skip(Reason.OTHER_DOSE);
+                if (counted) skip(Reason.OTHER_DOSE);
                 return;
             }
             into.add(new Sample(at, id, name, carbs, own.stream().mapToDouble(Dose::units).sum(), acted, from, to));
@@ -531,18 +544,27 @@ record DoseEstimate(int days, String from, String to, String now, String blocked
             var acting = doses.stream().filter(d -> d.at().isAfter(start.minus(action)) && !d.at().isAfter(end)).toList();
             if (acting.stream().anyMatch(Dose::automatic)) return Reason.AUTOMATIC;
             if (acting.stream().anyMatch(d -> d.units() == null) || between(unrecorded, start.minus(action), end)) return Reason.UNKNOWN_INSULIN;
+            if (pumpGaps.stream().anyMatch(g -> g.touches(start.minus(action), end))) return Reason.PUMP_GAP;
             if (foods.stream().anyMatch(f -> !(carbs != null && f.at().equals(at)) && f.at().isAfter(start.minus(Duration.ofMinutes(MEAL_BEFORE))) && f.at().isBefore(end))) {
                 return Reason.OTHER_MEAL;
             }
             if (acting.stream().anyMatch(d -> !d.at().isBefore(start) && !own.contains(d))) return Reason.OTHER_DOSE;
-            for (var r : care) {
-                var minutes = Duration.between(at, CareRules.instant(r.at())).toMinutes();
-                if (r.kind().equals("ketone") && Math.abs(minutes) <= ILLNESS && (CareAdvice.raised(r.ketoneMmolL()) || Boolean.TRUE.equals(r.vomiting()))) {
-                    return showCare ? Reason.ILLNESS : Reason.OTHER;
-                }
-                if (r.kind().equals("exercise") && minutes + r.minutes() >= -EXERCISE_BEFORE && minutes <= WINDOW) return showCare ? Reason.EXERCISE : Reason.OTHER;
-            }
+            if (ill(at)) return showCare ? Reason.ILLNESS : Reason.OTHER;
+            if (exercised(at)) return showCare ? Reason.EXERCISE : Reason.OTHER;
             return null;
+        }
+
+        boolean ill(Instant at) {
+            return care.stream().anyMatch(r -> r.kind().equals("ketone") && within(at, CareRules.instant(r.at()), ILLNESS)
+                    && (CareAdvice.raised(r.ketoneMmolL()) || Boolean.TRUE.equals(r.vomiting())));
+        }
+
+        /** Egzersiz düzeltmenin veya öğünün ölçüldüğü saatlere ya da hemen öncesine denk geliyor. */
+        private boolean exercised(Instant at) {
+            return care.stream().filter(r -> r.kind().equals("exercise")).anyMatch(r -> {
+                var minutes = Duration.between(at, CareRules.instant(r.at())).toMinutes();
+                return minutes + r.minutes() >= -EXERCISE_BEFORE && minutes <= WINDOW;
+            });
         }
 
         private void skip(Reason reason) {

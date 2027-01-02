@@ -83,6 +83,10 @@ class ReportScreenTest {
             return outcomes.copy(days = days)
         }
         override fun sleep(days: Int) = Json.decodeFromString(org.bakimgunlugu.core.SleepReport.serializer(), File("../../contract/expected/sleep-report-7.json").readText())
+        override fun sensitivity() = Json.decodeFromString(org.bakimgunlugu.core.Sensitivity.serializer(), """{"from":"2026-10-01","to":"2026-12-23","records":8,
+            "hours":[{"title":"06:00–11:00","records":1,"lows":0,"text":"1 uygun düzeltme var"},
+                {"title":"17:00–24:00","records":8,"lows":0,"lowMgDl":39,"highMgDl":41,"currentMgDl":60,"text":"8 düzeltmeden."}],
+            "periods":[],"links":[{"title":"Egzersiz","text":"Karşılaştırılmadı.","groups":[]}],"skipped":[{"text":"Neden","count":2}],"notes":["Not"]}""")
         override fun visit(days: Int) = Json.decodeFromString(org.bakimgunlugu.core.VisitSummary.serializer(), File("../../contract/expected/visit-summary-14.json").readText())
         override fun saveTarget(target: Target) { targets += target }
         override fun saveGlucose(upload: GlucoseUpload) {
@@ -169,6 +173,26 @@ class ReportScreenTest {
         shows("1. Yüzme günlerinde bazalı azaltalım mı?")
         shows("Veri boşlukları")
         capture("rapor-randevu.png")
+    }
+
+    @Test fun `insülin duyarlılığı aralığı, dayandığı kaydı ve eksik olanı gösterir`() {
+        start()
+        click("Rapor")
+        click("İnsülin")
+        shows("39–41 mg/dL")
+        shows("1 uygun düzeltme var")
+        shows("Dikey çizgi, girdiğiniz İDF.")
+        shows("Karşılaştırılmadı.")
+        hides("30 gün")
+        capture("rapor-insulin.png")
+    }
+
+    @Test fun `doz izni olmayana duyarlılık görünmez`() {
+        member = Me("x", "Teyze", "Refakatçi", false, listOf("glucose", "insulin", "meals", "history"))
+        start()
+        click("Rapor")
+        shows("Öğünler")
+        compose.onAllNodes(hasText("İnsülin") and hasClickAction()).assertCountEquals(0)
     }
 
     private fun meals(name: String) {

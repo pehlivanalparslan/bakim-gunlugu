@@ -263,6 +263,9 @@ summary > .icon { color: var(--text-muted); transition: transform .15s; } detail
 .report .segments button { padding-inline: .125rem; }
 .report-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: 0 .5rem; }
 .ranges { display: flex; gap: 2px; height: 1.75rem; margin: 1rem 0 .5rem; }
+.sensitivity { list-style: none; padding: 0; display: grid; gap: 1rem; } .sensitivity p { margin: 0; } .sensitivity li > p:first-child { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
+.sensitivity .span { position: relative; height: .75rem; margin: .375rem 0; border-radius: .375rem; background: var(--segment-track); }
+.sensitivity .span span { position: absolute; inset-block: 0; min-width: 4px; border-radius: .25rem; background: var(--insulin); } .sensitivity .span i { position: absolute; inset-block: -.25rem; width: 2px; margin-left: -1px; background: var(--text); }
 .ranges span { border-radius: .25rem; background: var(--part); min-width: 3px; }
 .very-low { --part: var(--range-very-low); } .low { --part: var(--range-low); } .in-range { --part: var(--glucose); }
 .high { --part: var(--range-high); } .very-high { --part: var(--range-very-high); }

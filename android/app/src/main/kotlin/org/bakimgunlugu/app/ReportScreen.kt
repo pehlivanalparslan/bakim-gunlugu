@@ -80,7 +80,7 @@ import org.bakimgunlugu.core.trKey
 import org.bakimgunlugu.core.trOf
 
 private enum class Section(private val labelKey: String) {
-    GLUCOSE(trKey("Şeker")), MEALS(trKey("Öğünler")), SLEEP(trKey("Uyku")), VISIT(trKey("Randevu"));
+    GLUCOSE(trKey("Şeker")), MEALS(trKey("Öğünler")), INSULIN(trKey("İnsülin")), SLEEP(trKey("Uyku")), VISIT(trKey("Randevu"));
 
     val label get() = trOf(labelKey)
 }
@@ -91,6 +91,7 @@ private suspend fun DayViewModel.read(section: Section, days: Int): Loaded {
     return when (section) {
         Section.GLUCOSE -> request { it.report(days) }.let { Loaded(section, days) { reload -> Content(it, this, reload) } }
         Section.MEALS -> request { it.meals(days) }.let { Loaded(section, days) { _ -> MealsContent(it, personal) } }
+        Section.INSULIN -> request { it.sensitivity() }.let { Loaded(section, days) { _ -> SensitivityContent(it, personal) } }
         Section.SLEEP -> request { it.sleep(days) }.let { Loaded(section, days) { reload -> SleepContent(it, this, reload) } }
         Section.VISIT -> request { it.visit(days) }.let { Loaded(section, days) { _ -> VisitContent(it, personal) } }
     }
@@ -104,7 +105,12 @@ fun ReportScreen(model: DayViewModel) {
     var loaded by remember { mutableStateOf<Loaded?>(null) }
     val signedOut = model.state is DayState.SignedOut
     // Uyku ve randevu özeti yalnız günlük sahibine açıktır.
-    if (!model.owner && (section == Section.SLEEP || section == Section.VISIT)) section = Section.GLUCOSE
+    fun visible(s: Section) = when (s) {
+        Section.GLUCOSE, Section.MEALS -> true
+        Section.INSULIN -> model.may("dose", "history")
+        Section.SLEEP, Section.VISIT -> model.owner
+    }
+    if (!visible(section)) section = Section.GLUCOSE
     LaunchedEffect(section, days, attempt, model.who, signedOut) {
         if (signedOut) return@LaunchedEffect
         loaded = try {
@@ -122,8 +128,9 @@ fun ReportScreen(model: DayViewModel) {
         Column(body.verticalScroll(rememberScrollState())) {
             TopBar(tr("Rapor"))
             Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 24.dp), gap) {
-                Choice(Section.entries.filter { model.owner || it == Section.GLUCOSE || it == Section.MEALS }, section, { it.label }) { section = it }
-                Choice(reportPeriods, reportPeriods.first { it.first == days }, { it.second }) { days = it.first }
+                Choice(Section.entries.filter(::visible), section, { it.label }) { section = it }
+                // Duyarlılık hep son 12 haftadan hesaplanır.
+                if (section != Section.INSULIN) Choice(reportPeriods, reportPeriods.first { it.first == days }, { it.second }) { days = it.first }
                 // Başka dönemin sonucu yeni başlık altında görünmez.
                 val current = loaded?.takeIf { it.days == days && it.section == section }
                 val show = current?.show

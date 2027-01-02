@@ -394,6 +394,12 @@ paths:
       description: Hiçbir ayarı değiştirmez. Güvenle hesaplanamayan satırda value yoktur, nedeni text içindedir. Klinik olarak doğrulanmamıştır.
       responses:
         "200": { description: Tahmin, content: { application/json: { schema: { $ref: "#/components/schemas/DoseEstimate" } } } }
+  /api/v1/insulin-sensitivity:
+    get:
+      summary: Son 12 haftadaki düzeltmelerden insülin duyarlılığının saatlere, haftalara ve bakım kayıtlarına göre değişimi
+      description: Hiçbir ayarı değiştirmez, değer önermez. Bakım kayıtlarını görme izni olmayana egzersiz, hastalık ve set karşılaştırması gönderilmez. Klinik olarak doğrulanmamıştır.
+      responses:
+        "200": { description: Duyarlılık, content: { application/json: { schema: { $ref: "#/components/schemas/Sensitivity" } } } }
   /api/v1/ai:
     get:
       summary: İsteğe bağlı yapay zeka desteğinin durumu ve açmadan önce gösterilen bilgi
@@ -1535,6 +1541,41 @@ components:
           properties:
             at: { type: string, format: date-time }
             periods: { $ref: "#/components/schemas/DoseSettings/properties/periods" }
+    Sensitivity:
+      type: object
+      required: [days, from, to, now, records, hours, periods, links, skipped, notes]
+      properties:
+        days: { type: integer }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        now: { type: string, format: date-time }
+        blocked: { type: string, description: Doluysa hiçbir şey hesaplanmamıştır; nedeni }
+        records: { type: integer, description: Ölçülebilen düzeltme sayısı }
+        hours: { type: array, items: { $ref: "#/components/schemas/SensitivityGroup" } }
+        periods: { type: array, description: "Yeniden eskiye haftalar; haftalarda yeterli kayıt yoksa dörder hafta", items: { $ref: "#/components/schemas/SensitivityGroup" } }
+        links:
+          type: array
+          description: Birlikte görülen değişimler; neden bildirmez
+          items:
+            type: object
+            required: [title, text, groups]
+            properties:
+              title: { type: string }
+              text: { type: string }
+              groups: { type: array, items: { $ref: "#/components/schemas/SensitivityGroup" } }
+        skipped: { $ref: "#/components/schemas/DoseEstimate/properties/skipped" }
+        notes: { type: array, items: { type: string } }
+    SensitivityGroup:
+      type: object
+      required: [title, records, lows, text]
+      properties:
+        title: { type: string }
+        records: { type: integer }
+        lows: { type: integer, description: Sonrasında 70 mg/dL altına inildiği için ölçülemeyen düzeltmeler }
+        lowMgDl: { type: integer, description: "1 ünitenin düşürdüğü şeker, kayıtların ortadaki yarısının alt ucu; güvenilir değilse yoktur" }
+        highMgDl: { type: integer }
+        currentMgDl: { type: number, description: Kişinin girdiği İDF; yalnız saat dilimlerinde }
+        text: { type: string }
     NowQuestion:
       type: object
       properties:
