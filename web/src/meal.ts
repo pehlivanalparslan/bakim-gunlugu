@@ -4,8 +4,8 @@ import { tr } from './i18n';
 
 /** Miktarın nasıl belirlendiği; belirsizlik payı buna bağlıdır. Sayı, porsiyon listesindeki sıradır. */
 export type Unit = 'photo' | 'weighed' | number;
-/** `seen`: yiyecek fotoğraftan geldi; `test` ise uydurmadır ve miktarı düzeltilse de öyle kalır. */
-export interface Pick { name: string; carbsPer100g: number; margin: number; portions: Food['portions']; amount: string; unit: Unit; measure?: Measure; seen?: 'photo' | 'test' }
+/** `seen`: yiyecek fotoğraftan geldi; `test` ise uydurmadır ve miktarı düzeltilse de öyle kalır. `recipe`: gramı bilinmez, yalnız porsiyonla sayılır. */
+export interface Pick { name: string; carbsPer100g: number; margin: number; portions: Food['portions']; amount: string; unit: Unit; measure?: Measure; seen?: 'photo' | 'test'; recipe?: boolean }
 export interface Total { carbs: number; low: number; high: number }
 
 export const fromList = (f: Food): Pick => (f.portions.length ? { ...f, amount: '1', unit: 0 } : { ...f, amount: '', unit: 'weighed' });

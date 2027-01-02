@@ -64,6 +64,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.io.File
 import java.time.Instant
+import org.bakimgunlugu.core.FoodPick
 import org.bakimgunlugu.core.Asked
 import org.bakimgunlugu.core.Command
 import org.bakimgunlugu.core.Design
@@ -212,6 +213,7 @@ fun MainScreen(
     val tasks = viewModel(key = "tasks") { TaskViewModel(diary) }
     val news = viewModel(key = "news") { NewsViewModel(diary) }
     val appointments = viewModel(key = "appointments") { AppointmentsViewModel(diary) }
+    val recipes = viewModel(key = "recipes") { RecipeViewModel(diary) }
     val sharing = viewModel(key = "sharing") { SharingViewModel(diary) }
     // Davetli kişinin izinleri sunucuya ulaşılınca öğrenilir; telefondaki kart o zamana kadar da açılabilsin.
     val seesCare = diary.seesCare || diary.me == null && OfflineCards.isOn(context)
@@ -268,6 +270,7 @@ fun MainScreen(
         } else {
             tasks.leave()
             news.leave()
+            recipes.leave()
             if (choice.measure != null) health.startMeasure(choice.measure) else choice.care?.let(care::start)
             tab = Tab.CARE
         }
@@ -300,9 +303,9 @@ fun MainScreen(
                 Spot.PREVIOUS -> open(Tab.DAILY, diary.may("history")) { sharing.leave(); diary.step(-1) }
                 Spot.NEXT -> open(Tab.DAILY, diary.may("history")) { sharing.leave(); diary.step(1) }
                 Spot.REPORT -> open(Tab.REPORT)
-                Spot.CARE -> open(Tab.CARE) { tasks.leave(); news.leave() }
+                Spot.CARE -> open(Tab.CARE) { tasks.leave(); news.leave(); recipes.leave() }
                 Spot.TASKS -> open(Tab.CARE, diary.may("tasks")) { tasks.open() }
-                Spot.NEWS -> open(Tab.CARE) { tasks.leave(); news.open() }
+                Spot.NEWS -> open(Tab.CARE) { tasks.leave(); recipes.leave(); news.open() }
                 Spot.SHARING -> open(Tab.DAILY, diary.may("sharing") && diary.me != null) { sharing.open() }
                 Spot.SETTINGS -> { settings = true; null }
             }
@@ -391,7 +394,12 @@ fun MainScreen(
                         if (export.possible) LinkCard(live.login?.let { listOfNotNull(it.vendor.title, live.person).joinToString(" · ") } ?: pump.title ?: tr("Otomatik kayıt"), export.summary) { tab = Tab.LIVE }
                     }
                     Tab.REPORT -> ReportScreen(diary)
-                    Tab.CARE -> CareScreen(care, tasks, health, news, appointments)
+                    Tab.CARE -> CareScreen(care, tasks, health, news, appointments, recipes) {
+                        recipes.leave()
+                        sharing.leave()
+                        diary.add(FoodPick.of(it))
+                        tab = Tab.DAILY
+                    }
                 }
             }
         }
