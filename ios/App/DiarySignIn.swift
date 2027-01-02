@@ -20,6 +20,7 @@ struct DiarySignIn: View {
     @State private var visible = false
     @State private var keep = false
     @State private var settings = false
+    @State private var emergency = false
     @State private var starting = false
     /// Adresi ve kodları davet bağlantısı doldurdu.
     @State private var filled = false
@@ -63,11 +64,13 @@ struct DiarySignIn: View {
                 } else {
                     // Yazıyı büyütmek için önce giriş gerekmesin.
                     ViewThatFits(in: .horizontal) {
-                        HStack { title; Spacer(minLength: 8); settingsButton }
-                        VStack(alignment: .leading) { title; settingsButton }
+                        HStack { title; Spacer(minLength: 8); emergencyButton; settingsButton }
+                        VStack(alignment: .leading) { title; HStack { emergencyButton; settingsButton } }
+                        VStack(alignment: .leading) { title; emergencyButton; settingsButton }
                     }
                     .padding(.horizontal, 20).padding(.top, 20)
                     .sheet(isPresented: $settings) { SettingsSheet(day: model, openDiary: { settings = false }) { settings = false } }
+                    .background { Color.clear.sheet(isPresented: $emergency) { HelpSheet(day: nil) { emergency = false } } }
                 }
                 VStack(alignment: .leading, spacing: 18) {
                     if filled {
@@ -102,6 +105,7 @@ struct DiarySignIn: View {
     }
 
     private var title: some View { Text(tr("Giriş")).type(.title).accessibilityAddTraits(.isHeader) }
+    private var emergencyButton: some View { ToolButton(symbol: "phone", title: tr("Acil yardım")) { emergency = true } }
     private var settingsButton: some View { ToolButton(symbol: "slider.horizontal.3", title: tr("Ayarlar")) { settings = true } }
 
     @ViewBuilder

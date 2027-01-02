@@ -1,3 +1,4 @@
+import CoreLocation
 import XCTest
 
 /// Örnek arka uç çalışıyor olmalı. Kayıt değiştirmez; diğer testlerin örnek verisi aynı kalır.
@@ -165,5 +166,37 @@ final class CareUITests: XCTestCase {
         app.buttons["Kontrol et"].tap()
         waitFor("Önce düşük şekeri düzeltin")
         screenshot("bakim-egzersiz")
+    }
+
+    func testAcilYardim() {
+        app.resetAuthorizationStatus(for: .location)
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 39, longitude: 33))
+        tap(app.buttons["Acil yardım"].firstMatch)
+        waitFor("Acil çağrı: 112")
+        screenshot("acil-yardim")
+        tap(app.buttons["En yakın hastane"])
+        // İzin penceresi simülatörün dilinde açılır.
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons
+            .matching(NSPredicate(format: "label CONTAINS 'Kullanırken' OR label CONTAINS 'While Using'")).firstMatch
+        if allow.waitForExistence(timeout: 20) { allow.tap() }
+        waitFor("Örnek Hastane A")
+        waitFor("yerler uydurmadır")
+        waitFor("diyabet aciline baktığı bilinmiyor")
+        app.swipeUp()
+        screenshot("acil-yardim-hastane")
+        // Ülke değişince numara da değişir; sonraki testler için Türkiye geri seçilir.
+        for (from, name, number) in [("Türkiye", "Amerika Birleşik Devletleri", "911"), ("Amerika Birleşik Devletleri", "Türkiye", "112")] {
+            let country = app.buttons["Bulunduğunuz ülke: \(from)"]
+            for _ in 0..<10 where !country.isHittable { app.swipeDown() }
+            country.tap()
+            let search = app.searchFields["Ülke ara"]
+            XCTAssertTrue(search.waitForExistence(timeout: 15))
+            search.tap()
+            search.typeText(String(name.prefix(6)))
+            tap(app.buttons[name])
+            waitFor("Acil çağrı: \(number)")
+        }
+        app.buttons["Kapat"].tap()
+        waitFor("Yapılacaklar")
     }
 }
