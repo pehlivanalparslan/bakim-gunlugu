@@ -179,7 +179,7 @@ private fun Failed(view: NewsView, tab: NewsTab) {
 
 /** Sayfayı telefonun tarayıcısında veya servisin uygulamasında açar. */
 @Composable
-private fun opener(url: String): () -> Unit {
+internal fun opener(url: String): () -> Unit {
     val browser = LocalUriHandler.current
     val context = LocalContext.current
     return { runCatching { browser.openUri(url) }.onFailure { Toast.makeText(context, tr("Bağlantı açılamadı. Telefonda bir tarayıcı olmalı."), Toast.LENGTH_LONG).show() } }

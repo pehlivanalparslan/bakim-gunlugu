@@ -76,7 +76,7 @@ import org.bakimgunlugu.core.supplyStatus
 
 /** Cihaz değişimi, malzeme, hastalık günü, egzersiz, kontroller ve acil durum kartı. */
 @Composable
-fun CareScreen(model: CareViewModel, tasks: TaskViewModel, health: HealthViewModel, news: NewsViewModel) {
+fun CareScreen(model: CareViewModel, tasks: TaskViewModel, health: HealthViewModel, news: NewsViewModel, loopSetup: LoopSetupViewModel) {
     val signedOut = model.day.state is DayState.SignedOut
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Süreler zamanla değişir; ekran görünürken dakikada bir yenilenir. Oturum kapalıyken istek gönderilmez.
@@ -113,6 +113,7 @@ fun CareScreen(model: CareViewModel, tasks: TaskViewModel, health: HealthViewMod
             health.formOpen -> HealthPage(health, body)
             tasks.opened && model.day.may("tasks") -> TaskScreen(tasks, body)
             news.opened -> NewsScreen(news, body)
+            loopSetup.opened && model.day.owner -> LoopSetupScreen(loopSetup, body)
             view != null && draft != null -> RecordForm(model, view, draft, body)
             card != null -> CardForm(model, card, body)
             check != null -> CheckForm(model, check, body)
@@ -134,6 +135,7 @@ fun CareScreen(model: CareViewModel, tasks: TaskViewModel, health: HealthViewMod
                         Small(if (unknown) tr("İzinleriniz sunucuya ulaşılınca görünecek.") else tr("Bakım kayıtları sizinle paylaşılmıyor."), Modifier.padding(horizontal = 8.dp))
                         if (model.day.may("health")) HealthSections(health)
                     } else if (view != null) Sections(model, health, view) else if (model.failure == null) Text(tr("Yükleniyor…"), Modifier.padding(8.dp), color = Tint.muted)
+                    if (model.day.owner) LoopSetupCard(loopSetup)
                     NewsCard(news)
                 }
             }

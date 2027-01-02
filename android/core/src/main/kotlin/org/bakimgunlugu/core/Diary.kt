@@ -21,7 +21,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /** Günlük sunucusu. Çağrılar engelleyicidir; arka plan iş parçacığında çalıştırın. Hatalar [DiaryException] olur. */
-interface Diary : HealthDiary, PeopleDiary {
+interface Diary : HealthDiary, PeopleDiary, LoopSetupDiary {
     fun signIn(password: String)
     fun signOut()
     fun day(day: String): DayView
@@ -308,6 +308,12 @@ class DiaryClient(
     }
 
     override fun news(): NewsView = newer("news")
+
+    override fun loopSetup(): LoopSetup = newer("loop-setup")
+    override fun saveLoopSetup(input: LoopSetupInput): LoopSetup =
+        decode(ask("PUT", "loop-setup", json.encodeToString(LoopSetupInput.serializer(), input), tr("Kaydedildiği doğrulanamadı. Yeniden deneyin.")))
+    override fun checkLoopSetup(): LoopSetup = decode(ask("POST", "loop-setup/check", null, tr("GitHub'a ulaşılamadı veya şu an yanıt vermiyor. Biraz sonra yeniden deneyin.")))
+    override fun deleteLoopSetup() = act("DELETE", "loop-setup", null, tr("Silindiği doğrulanamadı. Yeniden deneyin."))
     override fun sleep(days: Int): SleepReport = newer("sleep-report/$days")
     override fun visit(days: Int): VisitSummary = newer("visit-summary/$days")
     override fun saveSleepHours(hours: SleepHours) = put("sleep-hours", json.encodeToString(SleepHours.serializer(), hours))
