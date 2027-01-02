@@ -21,13 +21,13 @@ struct FoodEditor: View {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack(alignment: .bottom, spacing: 12) {
                         step("minus", tr("Azalt"), up: false)
-                        InputField(label: tr("Miktar: {0}", pick.unit.label(pick.measure)), focused: focused) {
+                        InputField(label: tr("Miktar: {0}", pick.label(pick.unit)), focused: focused) {
                             TextField(tr("Miktar"), text: $pick.amount, prompt: Text(verbatim: ""))
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.center)
                                 .focused($focused)
                                 .accessibilityLabel(tr("{0}: miktar", pick.name))
-                                .accessibilityHint(pick.unit.label(pick.measure))
+                                .accessibilityHint(pick.label(pick.unit))
                         }
                         step("plus", tr("Artır"), up: true)
                     }
@@ -38,7 +38,7 @@ struct FoodEditor: View {
                                 if !on { pick.change(to: unit) }
                             } label: {
                                 HStack(spacing: 12) {
-                                    Text(unit.label(pick.measure)).type(.bodyStrong).multilineTextAlignment(.leading)
+                                    Text(pick.label(unit)).type(.bodyStrong).multilineTextAlignment(.leading)
                                     Spacer(minLength: 0)
                                     if on { Image(systemName: "checkmark").foregroundStyle(Palette.accent).accessibilityHidden(true) }
                                 }
@@ -53,7 +53,8 @@ struct FoodEditor: View {
                     }
                     .rowCard()
                     if let estimate = pick.estimate(table) {
-                        Text(tr("{0} g arası olabilir. Porsiyon gramları yaklaşıktır; tartmak aralığı daraltır.", estimate.range))
+                        Text(pick.recipe ? tr("{0} g arası olabilir. Malzemeleri tartmak ve yemeği eşit porsiyonlara bölmek aralığı daraltır.", estimate.range)
+                            : tr("{0} g arası olabilir. Porsiyon gramları yaklaşıktır; tartmak aralığı daraltır.", estimate.range))
                             .type(.secondary).foregroundStyle(Palette.textMuted)
                     }
                 }

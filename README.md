@@ -371,7 +371,7 @@ aralığı hesaplar, sonucu forma yazar. Kaydı kullanıcı kontrol edip kendisi
 
 ### Tarifler
 
-28 tarif: kahvaltı, öğle, akşam ve ara öğün. Web'de "Tarifler" sekmesi, Android'de Bakım sekmesindeki "Tarifler" kartı; öğün tahmininde de "Tariflerden seç" vardır. iPhone ekranları ayrıca ekleniyor.
+28 tarif: kahvaltı, öğle, akşam ve ara öğün. Web'de "Tarifler" sekmesi, telefonlarda Bakım sekmesindeki "Tarifler" kartı; öğün tahmininde de "Tariflerden seç" vardır.
 Kartta ve sayfada en büyük sayı bir porsiyonun karbonhidratıdır. "Öğüne ekle" yiyecek listesiyle aynı yoldan gider: porsiyon sorulur, kişi onaylar, sonucu forma kendisi yazar.
 
 - **Veri:** `contract/recipes.json`. Malzemeler gram olarak durur, porsiyonun değerlerini sunucu hesaplar (`GET /api/v1/recipes`). Karbonhidrat lif hariçtir; `foods.json`'da olan
