@@ -82,6 +82,18 @@ class ContractTest {
         assertEquals(true, same(expected, actual), () -> "Fark: " + actual);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"hospital", "pharmacy"})
+    void samplePlaces(String kind) throws Exception {
+        try (var client = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).build()) {
+            var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/places")).header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("{\"kind\":\"" + kind + "\",\"latitude\":39,\"longitude\":33}")).build();
+            var actual = json.readTree(client.send(request, HttpResponse.BodyHandlers.ofString()).body());
+            var expected = json.readTree(Files.readString(Path.of("../contract/expected/places-" + kind + ".json")));
+            assertEquals(true, same(expected, actual), () -> "Fark: " + actual);
+        }
+    }
+
     @Test
     void sampleFrequentMeals() throws Exception {
         var expected = json.readTree(Files.readString(Path.of("../contract/expected/frequent-meals.json")));

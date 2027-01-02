@@ -58,6 +58,7 @@ open class FakeDiary : Diary {
     override fun saveFood(id: String, food: org.bakimgunlugu.core.OwnFood): Unit = error("beklenmeyen çağrı")
     override fun deleteFood(id: String): Unit = error("beklenmeyen çağrı")
     override fun news(): org.bakimgunlugu.core.NewsView = error("beklenmeyen çağrı")
+    override fun places(kind: org.bakimgunlugu.core.PlaceKind, position: org.bakimgunlugu.core.Position): org.bakimgunlugu.core.PlacesView = error("beklenmeyen çağrı")
     override fun readPhoto(jpeg: ByteArray): PhotoResult = error("beklenmeyen çağrı")
     override fun report(days: Int): Report = error("beklenmeyen çağrı")
     override fun meals(days: Int): MealOutcomes = error("beklenmeyen çağrı")
