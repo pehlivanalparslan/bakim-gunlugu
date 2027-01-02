@@ -115,29 +115,6 @@ final class CareUITests: XCTestCase {
         waitFor("Haberler ve hesaplar")
     }
 
-    /// Örnek sunucuya kayıt yazar ve sonunda siler.
-    func testLoopKurulumu() {
-        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Loop veya Trio kurulumu'")).firstMatch)
-        waitFor("onaylı tıbbi cihaz değildir")
-        XCTAssertFalse(app.buttons["Devam et"].isEnabled)
-        screenshot("loop-uyari")
-        // Anahtarın yazısına dokunmak onu çevirmez.
-        app.switches.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        app.buttons["Devam et"].tap()
-        waitFor("Omnipod DASH")
-        screenshot("loop-cihazlar")
-        app.buttons["Trio"].tap()
-        waitFor("Trio kurulum adımları")
-        waitFor("0/14 adım tamam")
-        tap(app.staticTexts["Trio kurulum adımları"])
-        screenshot("loop-adimlar")
-        tap(app.buttons["Kurulum kaydını sil"])
-        app.buttons["Evet, sil"].firstMatch.tap()
-        waitFor("Başlamadan önce")
-        app.buttons["Kapat"].tap()
-        waitFor("Haberler ve hesaplar")
-    }
-
     func testSeyahatNotVeKart() {
         let bag = app.buttons.matching(NSPredicate(format: "label CONTAINS 'İnfüzyon seti: 4 adet (çantada 1)'")).firstMatch
         XCTAssertTrue(bag.waitForExistence(timeout: 20))

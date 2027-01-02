@@ -64,7 +64,6 @@ private struct RootView: View {
     @State private var sharing: SharingModel
     @State private var health: HealthModel
     @State private var news: NewsModel
-    @State private var loopSetup: LoopSetupModel
     @State private var export: DiaryExport
     @State private var pump: PumpModel
     @State private var attention: AttentionModel
@@ -99,7 +98,6 @@ private struct RootView: View {
         _sharing = State(initialValue: SharingModel(day: diary))
         _health = State(initialValue: HealthModel(day: diary) { smallJpeg($0, pixels: documentPixels) })
         _news = State(initialValue: NewsModel(day: diary))
-        _loopSetup = State(initialValue: LoopSetupModel(day: diary))
         _tab = State(initialValue: model.signedIn || diary.notConnected ? .live : .daily)
     }
 
@@ -253,7 +251,7 @@ private struct RootView: View {
                            settings: { settings = true }, add: quickAdd, ask: askNow).toolbar(.hidden, for: .tabBar).tag(Tab.live)
                 DailyScreen(model: day, sharing: sharing, live: live, pump: pump, export: export) { tab = .live }.id(day.login?.diary).toolbar(.hidden, for: .tabBar).tag(Tab.daily)
                 ReportScreen(model: day, visible: tab == .report) { tab = .live }.id(day.login?.diary).toolbar(.hidden, for: .tabBar).tag(Tab.report)
-                CareScreen(model: care, tasks: tasks, health: health, news: news, loopSetup: loopSetup) { tab = .live }.id(day.login?.diary).toolbar(.hidden, for: .tabBar).tag(Tab.care)
+                CareScreen(model: care, tasks: tasks, health: health, news: news) { tab = .live }.id(day.login?.diary).toolbar(.hidden, for: .tabBar).tag(Tab.care)
             }
             TabBar(tab: $tab, shown: shown, add: addButton)
         }
@@ -380,7 +378,7 @@ private struct RootView: View {
         return [.live, .daily] + (day.seesReport ? [.report] : []) + (care ? [.care] : [])
     }
 
-    private var sheetOpen: Bool { guide || adding || listening || settings || day.advising || day.connecting || day.draft != nil || care.form != nil || tasks.opened || sharing.opened || news.opened || loopSetup.opened }
+    private var sheetOpen: Bool { guide || adding || listening || settings || day.advising || day.connecting || day.draft != nil || care.form != nil || tasks.opened || sharing.opened || news.opened }
 
     /// Kaynak değişince, yeniden giriş kabul edilince veya uygulama öne gelince sorgulama yeniden başlar.
     private struct PollKey: Equatable { let connection: Int; let rejected: Bool; let active: Bool }

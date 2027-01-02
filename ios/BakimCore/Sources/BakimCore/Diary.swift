@@ -12,7 +12,7 @@ import Security
 #endif
 
 /// Günlük sunucusu. Hatalar DiaryError'a çevrilir.
-public protocol Diary: HealthDiary, PeopleDiary, LoopSetupDiary {
+public protocol Diary: HealthDiary, PeopleDiary {
     /// `name` yoksa günlük sahibi girer.
     func signIn(name: String?, password: String) async throws
     /// Davet edilen kişi şifresini kendisi belirler. Kişinin girişte kullanacağı adını döndürür.
@@ -290,15 +290,6 @@ public final class DiaryClient: Diary {
 
     public func sleep(days: Int) async throws -> SleepReport { try await get(["sleep-report", String(days)]) }
     public func news() async throws -> NewsView { try await get(["news"]) }
-
-    public func loopSetup() async throws -> LoopSetup { try await get(["loop-setup"]) }
-    public func saveLoopSetup(_ input: LoopSetupInput) async throws -> LoopSetup {
-        try decode(await ask("PUT", ["loop-setup"], body: JSONEncoder().encode(input), failed: tr("Kaydedildiği doğrulanamadı. Yeniden deneyin.")))
-    }
-    public func checkLoopSetup() async throws -> LoopSetup {
-        try decode(await ask("POST", ["loop-setup", "check"], failed: tr("GitHub'a ulaşılamadı veya şu an yanıt vermiyor. Biraz sonra yeniden deneyin.")))
-    }
-    public func deleteLoopSetup() async throws { try await delete(["loop-setup"]) }
     public func visit(days: Int) async throws -> VisitSummary { try await get(["visit-summary", String(days)]) }
     public func saveSleepHours(_ hours: SleepHours) async throws { try await put(["sleep-hours"], hours) }
 
