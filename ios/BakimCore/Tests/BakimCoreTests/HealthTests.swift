@@ -26,6 +26,12 @@ private func pdf(_ name: String = "rapor.pdf", bytes: Int = 1) -> NewFile { NewF
     var draft = DocumentDraft(try #require(view.documents.first { $0.type == "cozger" }), view)
     // Ad, türün adıyla aynıysa ayrıca gönderilmez.
     #expect(try draft.input() == DocumentInput(type: "cozger", issued: "2025-02-12", validUntil: "2027-02-11", institution: "Örnek Devlet Hastanesi"))
+    let kind = view.documentType("cozger")
+    #expect(noticeOptions(kind, chosen: 45).map(\.code) == ["", "7", "14", "30", "45", "60", "120", "180"])
+    #expect(noticeOptions(kind, chosen: nil).first?.name == "90 gün önce (önerilen)")
+    #expect(noticeOptions(view.documentType("labResult"), chosen: nil).first?.name == "Hatırlatma yok")
+    draft.noticeDays = 180
+    #expect(try draft.input().noticeDays == 180)
     try draft.add((0..<10).map { _ in pdf() })
     #expect(throws: InvalidEntry.self) { try draft.add([pdf()]) }
     var other = DocumentDraft(view)

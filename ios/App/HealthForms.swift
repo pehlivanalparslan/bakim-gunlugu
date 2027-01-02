@@ -161,6 +161,9 @@ struct HealthFormSheet: View {
         OptionalDay(label: tr("Belge tarihi"), day: bind(draft, \.issued), today: model.view?.today ?? "")
         OptionalDay(label: tr("Geçerlilik bitişi"), day: bind(draft, \.validUntil), today: model.view?.today ?? "")
         muted(tr("Süresiz belgede bitişi kapalı bırakın."))
+        PickRow(label: tr("Ne zaman hatırlatılsın?"), names: noticeOptions(kind, chosen: draft.noticeDays),
+                selection: Binding { draft.noticeDays == kind?.noticeDays ? "" : draft.noticeDays.map(String.init) ?? "" } set: { value in edit { $0.noticeDays = Int(value) } })
+        muted(tr("Bildirim, telefon hatırlatmaları açıksa gelir; 30 ve 7 gün kala ve son gün yinelenir."))
         TextRow(label: tr("Kurum"), text: bind(draft, \.institution))
         TextRow(label: tr("Not"), text: bind(draft, \.notes), limit: 500)
         if draft.editing { deleteButton(tr("Belgeyi sil"), tr("Belge silinsin mi?"), tr("Belge ve bütün dosyaları kalıcı olarak silinir ve geri alınamaz.")) }
