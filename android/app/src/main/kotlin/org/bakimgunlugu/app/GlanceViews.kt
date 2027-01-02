@@ -27,6 +27,7 @@ import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.IconCompat
 import java.time.Duration
 import java.time.Instant
+import org.bakimgunlugu.core.Design
 import org.bakimgunlugu.core.Glance
 import org.bakimgunlugu.core.GlucoseReading
 import org.bakimgunlugu.core.SavedSource
@@ -116,9 +117,23 @@ internal fun updateWidgets(context: Context, saved: SavedSource?, now: Instant =
     if (ids.isNotEmpty()) manager.updateAppWidget(ids, widgetViews(context, saved, LiveUpdates.isOn(context), now))
 }
 
+/** Seçili tasarımın zemini ve yazı renkleri; Android 12 ve sonrasında açık ve koyu temayı kendisi izler. */
+private fun dress(context: Context, views: RemoteViews) {
+    val (back, front, muted) = when (AppDesign.current) {
+        Design.UFUK -> Triple(R.drawable.widget_ufuk, R.color.ufuk_on_sky, R.color.ufuk_on_sky_muted)
+        Design.KADRAN -> Triple(R.drawable.widget_kadran, R.color.kadran_on_sky, R.color.kadran_on_sky_muted)
+        Design.DAMLA -> Triple(R.drawable.widget_damla, R.color.damla_on_sky, R.color.damla_on_sky_muted)
+    }
+    views.setInt(R.id.root, "setBackgroundResource", back)
+    for ((id, color) in listOf(R.id.value to front, R.id.trend to front, R.id.person to muted, R.id.detail to muted, R.id.age to muted)) {
+        if (Build.VERSION.SDK_INT >= 31) views.setColor(id, "setTextColor", color) else views.setTextColor(id, context.getColor(color))
+    }
+}
+
 internal fun widgetViews(context: Context, saved: SavedSource?, on: Boolean, now: Instant): RemoteViews {
     val glance = Glance.of(saved, now)
     val views = RemoteViews(context.packageName, R.layout.widget_glucose)
+    dress(context, views)
     // Yenileme kapalıyken değer gösterilmez; donmuş bir sayı güncel sanılabilir.
     val off = !on && glance != Glance.NeedsApp
     val current = (glance as? Glance.Current)?.reading.takeIf { !off }
