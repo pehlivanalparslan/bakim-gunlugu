@@ -107,7 +107,6 @@ class DailyScreenTest {
         assert(mealMarks(events).map { it.label to it.known } == listOf("45 g" to true, "? g" to false, "60 g" to true))
         val (small, doses) = doseMarks(events).partition { it.small }
         assert(small.size == 2 && doses.map { it.label to it.known } == listOf("4,5" to true, "0,8" to true, "3?" to false))
-        assert(chartRange(listOf(90, 176)) == 50..250 && chartRange(listOf(39, 262)) == 30..300 && chartRange(emptyList()) == 50..250)
     }
 
     @Test fun `kayıt açılır ve kapanır`() {

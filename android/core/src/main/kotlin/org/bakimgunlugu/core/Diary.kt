@@ -21,7 +21,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /** Günlük sunucusu. Çağrılar engelleyicidir; arka plan iş parçacığında çalıştırın. Hatalar [DiaryException] olur. */
-interface Diary : HealthDiary, PeopleDiary {
+interface Diary : HealthDiary, PeopleDiary, AppointmentDiary {
     fun signIn(password: String)
     fun signOut()
     fun day(day: String): DayView
@@ -34,6 +34,8 @@ interface Diary : HealthDiary, PeopleDiary {
     fun deleteFood(id: String)
     /** Günlükteki kayıtlardan bağımsızdır; sunucu dışarıya kullanıcıyla ilgili bilgi göndermez. */
     fun news(): NewsView
+    /** Yakındaki hastane veya eczaneler. Sunucu konumu saklamaz; arama servisine kişiyle ilgili bilgi göndermez. */
+    fun places(kind: PlaceKind, position: Position): PlacesView
     /** Fotoğraf sunucuda saklanmaz; gerçek servis bağlıysa oradan servise gider. */
     fun readPhoto(jpeg: ByteArray): PhotoResult
     fun report(days: Int): Report
@@ -312,6 +314,15 @@ class DiaryClient(
     override fun visit(days: Int): VisitSummary = newer("visit-summary/$days")
     override fun saveSleepHours(hours: SleepHours) = put("sleep-hours", json.encodeToString(SleepHours.serializer(), hours))
 
+    /** Harita servisi yavaş olabilir; diğer istekleri bekletmez. */
+    override fun places(kind: PlaceKind, position: Position): PlacesView {
+        val question = json.encodeToString(PlacesQuestion.serializer(), PlacesQuestion(kind.code, position.latitude, position.longitude))
+        val reply = exchange("POST", "places", question.toByteArray(), "application/json", OFFLINE, 40_000)
+        if (reply.status == 404) throw DiaryException(DiaryProblem.OTHER, tr("Bilgisayardaki sunucu eski sürüm; bu bölüm için güncelleyin."))
+        if (reply.status != 200) fail(reply, tr("Arama servisi yanıt vermedi."))
+        return decode(reply.body)
+    }
+
     private inline fun <reified T> newer(path: String): T {
         val reply = send("GET", path, null, OFFLINE)
         if (reply.status == 404) throw DiaryException(DiaryProblem.OTHER, tr("Bilgisayardaki sunucu eski sürüm; bu bölüm için güncelleyin."))
@@ -324,6 +335,36 @@ class DiaryClient(
         if (reply.status == 404) throw DiaryException(DiaryProblem.OTHER, tr("Bilgisayardaki sunucu eski sürüm; belgeler ve sağlık verileri için güncelleyin."))
         if (reply.status != 200) fail(reply, UNEXPECTED)
         return decode(reply.body)
+    }
+
+    override fun appointments(): AppointmentsView {
+        val reply = send("GET", "appointments", null, OFFLINE)
+        // Bu bölümü bilmeyen eski sunucuda bölüm kapalıdır.
+        if (reply.status == 404) return AppointmentsView(enabled = false)
+        if (reply.status != 200) fail(reply, UNEXPECTED)
+        return decode(reply.body)
+    }
+
+    override fun professionals(visit: String): List<Professional> = get("appointments/professionals?type=${pathPart(visit)}")
+    override fun previewSharing(sharing: SharingInput): SharedRecords =
+        decode(ask("POST", "appointments/preview", json.encodeToString(SharingInput.serializer(), sharing), OFFLINE))
+    override fun book(id: String, booking: Booking) = change("PUT", appointment(id), json.encodeToString(Booking.serializer(), booking),
+        tr("Randevunun alındığı doğrulanamadı. Yeniden basın; ikinci randevu oluşmaz.")) { tr("Randevu alınmadı: {0}.", it) }
+    override fun cancelAppointment(id: String) = change("DELETE", appointment(id), null, tr("İptal edildiği doğrulanamadı. Yeniden deneyin.")) { tr("İptal edilmedi: {0}.", it) }
+    override fun share(id: String, sharing: SharingInput) = change("PUT", appointment(id) + "/sharing", json.encodeToString(SharingInput.serializer(), sharing),
+        tr("Paylaşımın değiştiği doğrulanamadı. Yeniden deneyin.")) { tr("Paylaşım değişmedi: {0}.", it) }
+    override fun stopSharing(id: String) = change("DELETE", appointment(id) + "/sharing", null,
+        tr("Paylaşımın durduğu doğrulanamadı, uzman kayıtları görüyor olabilir. Yeniden deneyin."))
+    override fun sharedRecords(id: String): SharedRecords = get(appointment(id) + "/shared")
+    override fun joinCall(id: String): CallPage {
+        val call: VideoCall = decode(ask("POST", appointment(id) + "/join", null, tr("Görüşmeye katılınamadı. Yeniden deneyin.")))
+        return CallPage("$baseUrl/gorusme.html", call) { trust != null && serverCode(it) == code }
+    }
+
+    private fun appointment(id: String) = "appointments/${pathPart(id)}"
+    private fun change(method: String, path: String, body: String?, unsure: String, detailed: (String) -> String = { "$it." }) {
+        val reply = send(method, path, body, unsure)
+        if (reply.status !in 200..299) fail(reply, unsure, detailed)
     }
 
     private fun filePath(document: String, file: String) = "health/documents/${pathPart(document)}/files/${pathPart(file)}"

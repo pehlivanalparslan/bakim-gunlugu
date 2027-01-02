@@ -53,10 +53,14 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import org.bakimgunlugu.core.CHART_SCALE
+import org.bakimgunlugu.core.CHART_TICKS
+import org.bakimgunlugu.core.GlucoseLimits
 import org.bakimgunlugu.core.GlucoseReading
 import org.bakimgunlugu.core.Trend
 import org.bakimgunlugu.core.formatAge
 import org.bakimgunlugu.core.formatClock
+import org.bakimgunlugu.core.lastReadingText
 import org.bakimgunlugu.core.tr
 
 /** Telefon açık temada olsa da ekran siyahtır; design/tokens.json'daki koyu renkler. */
@@ -67,6 +71,9 @@ private object Night {
     val glucose = Color(0xFF35A9BA)
     val band = Color(0xFF10303A)
     val notice = Color(0xFFF6D78D)
+    val high = Color(0xFFFFD54A)
+    val low = Color(0xFFFF8A85)
+    val urgent = Color(0xFFFF2E43)
 }
 
 private val NightHistory = Duration.ofHours(3)
@@ -102,12 +109,16 @@ internal fun NightScreen(model: LiveViewModel, now: Instant, modifier: Modifier)
         Text(listOfNotNull(formatClock(now), model.person).joinToString(" · "), color = Night.muted, style = Type.title)
         if (last == null) Text(if (model.loaded || model.error != null) tr("Veri yok") else tr("Yükleniyor…"), color = Night.text, style = Type.question)
         else {
-            NightValue(last, stale)
-            Text(
-                if (stale) "${tr("Güncel değil")} · ${formatClock(last.time)} · ${formatAge(last.ageMinutes(now))}" else "${formatAge(last.ageMinutes(now))} · ${tr("Ölçüm {0}", formatClock(last.time))}",
-                color = Night.text, style = Type.title,
-            )
-            if (stale) Text(staleText(last, now), color = Night.notice, style = Type.section)
+            val age = formatAge(last.ageMinutes(now))
+            if (stale) {
+                // Uzaktan bakan kişi eski değeri şimdiki sanmasın.
+                Text(tr("Güncel değil"), color = Night.text, style = Type.style(72, 600, 1.0), maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(24.sp, 72.sp, 2.sp))
+                Text("${lastReadingText(last)} · $age", color = Night.text, style = Type.title)
+                Text(staleText(last, now), color = Night.notice, style = Type.section)
+            } else {
+                NightValue(last)
+                Text("$age · ${tr("Ölçüm {0}", formatClock(last.time))}", color = Night.text, style = Type.title)
+            }
         }
         model.error?.let { Text(it.text(model.login!!.vendor), color = Night.notice, style = Type.section) }
         NightChart(model.readings, now)
@@ -126,16 +137,16 @@ private fun NightButton(label: String, modifier: Modifier = Modifier, on: Boolea
 ) { Text(label, style = Type.bodyStrong) }
 
 @Composable
-private fun NightValue(last: GlucoseReading, stale: Boolean) = Column(Modifier.semantics(mergeDescendants = true) {}) {
-    val trend = last.trend.takeIf { !stale }
+private fun NightValue(last: GlucoseReading) = Column(Modifier.semantics(mergeDescendants = true) {}) {
+    val trend = last.trend
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val arrow = 72.dp
         // Rakam ekranı doldurur; ok yanına sığacak yer bırakılır.
         val most = (maxWidth - if (trend != null) arrow + 16.dp else 0.dp).coerceAtLeast(120.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                last.shortText, Modifier.weight(1f, fill = false).heightIn(max = if (stale) 120.dp else 220.dp), if (stale) Night.muted else Night.text, style = Type.live.copy(lineHeight = 1.em),
-                maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(32.sp, (most.value / 1.6f).coerceAtMost(if (stale) 100f else 200f).coerceAtLeast(34f).sp, 2.sp),
+                last.shortText, Modifier.weight(1f, fill = false).heightIn(max = 220.dp), Night.text, style = Type.live.copy(lineHeight = 1.em),
+                maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(32.sp, (most.value / 1.6f).coerceAtMost(200f).coerceAtLeast(34f).sp, 2.sp),
             )
             trend?.let {
                 val fast = it == Trend.DOUBLE_UP || it == Trend.DOUBLE_DOWN
@@ -152,18 +163,23 @@ private fun NightChart(readings: List<GlucoseReading>, now: Instant) {
     val shown = readings.filter { it.time > start && it.time <= now }
     if (shown.isEmpty()) return
     val points = shown.map { PlotPoint(Duration.between(start, it.time).toMillis() / 3_600_000f, it.mgdl) }
-    val range = chartRange(points.map { it.value })
+    val limits = AppLimits.current
+    // Gece ekranı her temada siyahtır; renkler de sabittir.
+    val colors = LevelColors(Night.glucose, Night.high, Night.high, Night.low, Night.urgent)
     val measurer = rememberTextMeasurer()
     val label = Type.chart.copy(color = Night.muted)
     val summary = tr("Son 3 saat: en düşük {0}, en yüksek {1} mg/dL.", shown.minOf { it.mgdl }, shown.maxOf { it.mgdl })
-    Canvas(Modifier.fillMaxWidth().height(180.dp).semantics { contentDescription = summary }) {
-        val right = size.width - measurer.measure("180", label).size.width - 8.dp.toPx()
+    Canvas(Modifier.fillMaxWidth().height(220.dp).semantics { contentDescription = summary }) {
+        val right = size.width - measurer.measure("400", label).size.width - 8.dp.toPx()
+        val top = 8.dp.toPx()
         val bottom = size.height - measurer.measure("0", label).size.height - 4.dp.toPx()
         fun x(hour: Float) = hour / (NightHistory.toMinutes() / 60f) * right
-        fun y(value: Int) = bottom * (1 - (value - range.first).toFloat() / (range.last - range.first))
-        drawRect(Night.band, Offset(0f, y(180)), Size(right, y(70) - y(180)))
-        listOf(70, 180).forEach { v ->
-            val text = measurer.measure("$v", label)
+        fun y(value: Double) = top + level(value, CHART_SCALE) * (bottom - top)
+        drawRect(Night.band, Offset(0f, y(limits.high.toDouble())), Size(right, y(limits.low.toDouble()) - y(limits.high.toDouble())))
+        CHART_TICKS.forEach { tick ->
+            val v = tick.toDouble()
+            drawLine(Night.line, Offset(0f, y(v)), Offset(right, y(v)), 1.dp.toPx())
+            val text = measurer.measure("$tick", label)
             drawText(text, topLeft = Offset(right + 8.dp.toPx(), y(v) - text.size.height / 2f))
         }
         val hour = now.atZone(ZoneId.systemDefault()).truncatedTo(ChronoUnit.HOURS)
@@ -171,14 +187,12 @@ private fun NightChart(readings: List<GlucoseReading>, now: Instant) {
             val time = hour.minusHours(i).toInstant()
             val at = x(Duration.between(start, time).toMillis() / 3_600_000f)
             if (at < 0) continue
-            drawLine(Night.line, Offset(at, 0f), Offset(at, bottom), 1.dp.toPx())
+            drawLine(Night.line, Offset(at, top), Offset(at, bottom), 1.dp.toPx())
             val text = measurer.measure(formatClock(time), label)
             drawText(text, topLeft = Offset((at - text.size.width / 2).coerceIn(0f, size.width - text.size.width), bottom + 4.dp.toPx()))
         }
-        segments(points).forEach { part ->
-            part.zipWithNext { a, b -> drawLine(Night.glucose, Offset(x(a.hour), y(a.value)), Offset(x(b.hour), y(b.value)), 2.dp.toPx()) }
-            part.forEach { drawCircle(Night.glucose, 3.dp.toPx(), Offset(x(it.hour), y(it.value))) }
-        }
+        urgentLine(Night.urgent, y(GlucoseLimits.URGENT.toDouble()), right)
+        levelCurve(points, pieces(segments(points), limits), limits, colors, ::x, ::y)
     }
-    Text(tr("70–180 mg/dL genel aralıktır, kişisel hedef değildir."), color = Night.muted, style = Type.secondary)
+    Text(limits.note, color = Night.muted, style = Type.secondary)
 }

@@ -17,12 +17,14 @@ import org.bakimgunlugu.core.AccountLogin
 import org.bakimgunlugu.core.Bolus
 import org.bakimgunlugu.core.ConsentInfo
 import org.bakimgunlugu.core.DayView
+import org.bakimgunlugu.core.Design
 import org.bakimgunlugu.core.Diary
 import org.bakimgunlugu.core.DiaryChoice
 import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DiaryLogin
 import org.bakimgunlugu.core.DiaryProblem
 import org.bakimgunlugu.core.Entry
+import org.bakimgunlugu.core.GlucoseLimits
 import org.bakimgunlugu.core.GlucoseReading
 import org.bakimgunlugu.core.GlucoseSource
 import org.bakimgunlugu.core.GlucoseUpload
@@ -36,6 +38,7 @@ import org.bakimgunlugu.core.NightscoutLogin
 import org.bakimgunlugu.core.PumpEvents
 import org.bakimgunlugu.core.SavedSource
 import org.bakimgunlugu.core.ServerInfo
+import org.bakimgunlugu.core.Target
 import org.bakimgunlugu.core.Vendor
 import org.bakimgunlugu.core.parseCare
 import org.junit.Assert.assertEquals
@@ -46,6 +49,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -68,6 +72,7 @@ class PeopleTest {
     private var consent: ConsentInfo? = null
     private var info = InviteInfo(newFamily = false, person = "Can", name = "Teyze", validUntil = UNTIL)
     private var signedIn = true
+    private var target: Target? = null
     private val sent = mutableListOf<String>()
 
     private inner class Server(val diary: String?) : FakeDiary() {
@@ -87,7 +92,7 @@ class PeopleTest {
             check()
             return Me("x", "Teyze", "", diaries.first { it.id == diary }.owner, listOf("glucose", "insulin", "meals", "write", "history", "care", "sharing"))
         }
-        override fun day(day: String): DayView { check(); return expected("2026-12-23") }
+        override fun day(day: String): DayView { check(); return expected("2026-12-23").copy(target = target) }
         override fun care() = parseCare(File("../../contract/expected/care.json").readText())
         override fun saveEntry(id: String, entry: Entry) { sent += "kayıt ${entry.type} $diary" }
         override fun savePumpEvents(events: PumpEvents) { sent += "doz $diary" }
@@ -322,7 +327,7 @@ class PeopleTest {
         signedIn = false
         start(login = null, firstRun = true)
         click("Kuruluma başla")
-        shows("Adım 1 / 4")
+        shows("Adım 1 / 5")
         compose.runOnIdle { model.openInvite(LINK) }
         compose.waitForIdle()
         shows("Can için tutulan günlüğe")
@@ -331,8 +336,27 @@ class PeopleTest {
         type("Yeni şifre, tekrar", "uzun bir şifre 1")
         click("Hesap aç")
         click("Kaydettim, devam et")
-        shows("Adım 1 / 4")
+        shows("Adım 1 / 5")
         assertEquals("Can", model.person)
+    }
+
+    @Test fun `açık günlüğe yazılmayan sensör o kişinin aralığıyla çizilmez`() {
+        target = Target(90, 150, 70)
+        sources.save(SavedSource(NightscoutLogin.parse("https://ornek.example", "")!!, historySent = true))
+        AppLimits.save(RuntimeEnvironment.getApplication(), GlucoseLimits.GENERAL)
+        start()
+        shows("Kimin sensörü olduğunu kontrol edin.")
+        assertEquals(GlucoseLimits.GENERAL, AppLimits.current)
+        for (design in Design.entries) {
+            AppDesign.choose(RuntimeEnvironment.getApplication(), design)
+            compose.waitForIdle()
+            capture("cok-gunluk-canli-${design.key}.png")
+        }
+        AppDesign.choose(RuntimeEnvironment.getApplication(), Design.UFUK)
+        compose.runOnIdle { live.saveToDiary(true, model.who) }
+        compose.waitForIdle()
+        assertEquals(GlucoseLimits.of(target), AppLimits.current)
+        AppLimits.save(RuntimeEnvironment.getApplication(), GlucoseLimits.GENERAL)
     }
 
     @Test fun `davet sayfasındaki kare kod bağlantının kendisidir`() {

@@ -490,7 +490,7 @@ class LiveUpdatesTest {
         val width = 460
         val height = 190
         val bitmap = Bitmap.createBitmap(width + 40, (height + 20) * views.size + 20, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap).apply { drawColor(app.getColor(R.color.segment_track)) }
+        val canvas = Canvas(bitmap).apply { drawColor(app.getColor(R.color.ufuk_accent)) }
         views.forEachIndexed { i, view ->
             view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
             view.layout(0, 0, width, height)

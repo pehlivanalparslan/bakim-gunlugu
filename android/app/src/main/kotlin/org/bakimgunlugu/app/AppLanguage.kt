@@ -19,11 +19,12 @@ import org.bakimgunlugu.core.Language
 import org.bakimgunlugu.core.tr
 
 /** Dil, süreç nasıl açılırsa açılsın ilk iş yüklenir: bildirim, bileşen ve hatırlatmalar ekran açılmadan da yazılır. */
-class BakimApp : Application() {
+open class BakimApp : Application() {
     override fun onCreate() {
         super.onCreate()
         AppLanguage.restore(this)
         HealthRecords.phone = PhoneHealthRecords(this)
+        AppDesign.restore(this)
     }
 }
 
