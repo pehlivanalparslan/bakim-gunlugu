@@ -47,6 +47,22 @@ public func formatDayClock(_ time: Date) -> String {
     return "\(formatDayMonth(day)) \(formatClock(time))"
 }
 
+/// Grafikte görünen aralık: "Bugün 10:20–14:20", "Dün 22:10 – bugün 02:10". İki günden eskisi tarihle yazılır.
+public func formatSpan(from: Date, to: Date, now: Date, timeZone: TimeZone = .current) -> String {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = timeZone
+    func named(_ time: Date, _ text: String, first: Bool) -> String {
+        if calendar.isDate(time, inSameDayAs: now) { return first ? tr("Bugün {0}", text) : tr("bugün {0}", text) }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(time, inSameDayAs: yesterday) {
+            return first ? tr("Dün {0}", text) : tr("dün {0}", text)
+        }
+        return "\(formatDayMonth(time.formatted(Date.ISO8601FormatStyle(timeZone: timeZone).year().month().day()))) \(text)"
+    }
+    let start = formatClock(from, timeZone: timeZone), end = formatClock(to, timeZone: timeZone)
+    if calendar.isDate(from, inSameDayAs: to) { return named(from, "\(start)–\(end)", first: true) }
+    return "\(named(from, start, first: true)) – \(named(to, end, first: false))"
+}
+
 /// Bugünkü an yalnız saatiyle yazılır; dünkü bolus bugünkü sanılmasın diye başka günün adı da yazılır.
 public func formatRecent(_ time: Date, now: Date = .now) -> String {
     Calendar.current.isDate(time, inSameDayAs: now) ? formatClock(time) : formatDayClock(time)

@@ -15,6 +15,12 @@ public struct LoopStatus: Equatable, Sendable {
         public func isStale(now: Date) -> Bool { now.timeIntervalSince(time) > LoopStatus.limit }
     }
 
+    /// `values`: `start` anından başlayarak 5 dakikada bir, mg/dL.
+    public struct Predicted: Equatable, Sendable {
+        public let start: Date
+        public let values: [Double]
+    }
+
     static let limit: TimeInterval = 15 * 60
     static let lookback: TimeInterval = 24 * 3600
     static let changeLookback: TimeInterval = 30 * 24 * 3600
@@ -29,6 +35,8 @@ public struct LoopStatus: Equatable, Sendable {
     /// Son 30 gündeki son değişim kaydı.
     public let sensorAt: Date?
     public let setAt: Date?
+    /// Loop'un son çalışmasındaki kendi tahmini. OpenAPS türevleri birkaç ayrı eğri yazar; onlar okunmaz.
+    public var predicted: Predicted?
 
     /// Loop 5 dakikada bir çalışır; LoopDocs'ta da 15 dakika tamamlanmayan döngü "kırmızı"dır. Hepsi hatalıysa da durmuştur.
     public func stopped(now: Date) -> Bool {
@@ -67,6 +75,7 @@ func parseLoopStatus(_ statuses: [Data], changes: Data, now: Date) throws -> Loo
     let latest = now.addingTimeInterval(5 * 60)
     var runs: [Date] = [], failures: [Date] = []
     var insulin: [LoopStatus.Reported] = [], carbs: [LoopStatus.Reported] = []
+    var predicted: LoopStatus.Predicted?
     func ran(_ time: Date, failed: Bool) {
         guard time <= latest else { return }
         if failed { failures.append(time) } else { runs.append(time) }
@@ -77,8 +86,12 @@ func parseLoopStatus(_ statuses: [Data], changes: Data, now: Date) throws -> Loo
     for record in try statuses.flatMap(records) {
         let written = record.time("created_at")
         if let loop = record.part("loop"), let time = loop.time("timestamp") {
-            ran(time, failed: loop.text("failureReason") != nil || loop.part("failureReason") != nil
-                || loop.part("enacted")?.isFalse("received") == true)
+            let failed = loop.text("failureReason") != nil || loop.part("failureReason") != nil || loop.part("enacted")?.isFalse("received") == true
+            ran(time, failed: failed)
+            if !failed, let own = loop.part("predicted"), let start = own.time("startDate"), start <= latest, start > predicted?.start ?? .distantPast,
+               let values = own["values"] as? [NSNumber] {
+                predicted = .init(start: start, values: values.map(\.doubleValue))
+            }
             if let iob = loop.part("iob") { note(&insulin, iob.number("iob"), iob.time("timestamp") ?? time) }
             if let cob = loop.part("cob") { note(&carbs, cob.number("cob"), cob.time("timestamp") ?? time) }
         }
@@ -101,5 +114,5 @@ func parseLoopStatus(_ statuses: [Data], changes: Data, now: Date) throws -> Loo
     let lastRun = runs.max()
     return LoopStatus(lastRun: lastRun, failedSince: failures.contains { $0 > lastRun ?? .distantPast },
                       insulin: insulin.max { $0.time < $1.time }, carbs: carbs.max { $0.time < $1.time },
-                      sensorAt: last("Sensor Start", "Sensor Change"), setAt: last("Site Change"))
+                      sensorAt: last("Sensor Start", "Sensor Change"), setAt: last("Site Change"), predicted: predicted)
 }

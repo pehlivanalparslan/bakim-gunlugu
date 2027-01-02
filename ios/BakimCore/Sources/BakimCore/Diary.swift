@@ -49,6 +49,8 @@ public protocol Diary: HealthDiary, PeopleDiary {
     func saveDoseSettings(_ settings: DoseSettings) async throws
     /// Sunucuda kayıt oluşturmaz.
     func now(_ question: NowQuestion) async throws -> NowAdvice
+    /// Yalnız gösterilir; doz hesabına ve uyarılara girmez.
+    func forecast() async throws -> Forecast
     func foods() async throws -> FoodTable
     /// Aynı adla kaydedilen besin eskisinin yerine geçer.
     func saveFood(id: String, _ food: OwnFood) async throws
@@ -477,6 +479,12 @@ public final class DiaryClient: Diary {
     public func restoreRatios() async throws -> DoseSettings {
         let reply = try await send("DELETE", ["dose-estimate", "applied"])
         guard reply.status == 200 else { throw failure(reply, detailed: { tr("Geri alınmadı: {0}.", $0) }) }
+        return try decode(reply.body)
+    }
+
+    public func forecast() async throws -> Forecast {
+        let reply = try await send("GET", ["forecast"])
+        guard reply.status == 200 else { throw failure(reply) }
         return try decode(reply.body)
     }
 
