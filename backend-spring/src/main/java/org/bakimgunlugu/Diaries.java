@@ -93,6 +93,7 @@ class Diaries {
         db.sql("DELETE FROM server_membership WHERE diary = :id").param("id", id).update();
         db.sql("DELETE FROM server_invite WHERE diary = :id").param("id", id).update();
         db.sql("DELETE FROM server_screen_code WHERE diary = :id").param("id", id).update();
+        db.sql("DELETE FROM server_slot WHERE diary = :id").param("id", id).update();
         forget(id);
         source.drop(id);
     }
