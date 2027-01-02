@@ -16,7 +16,6 @@ import org.bakimgunlugu.core.Diary
 import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DiaryProblem
 import org.bakimgunlugu.core.InvalidEntry
-import org.bakimgunlugu.core.ONLINE
 import org.bakimgunlugu.core.Professional
 import org.bakimgunlugu.core.SharedRecords
 import org.bakimgunlugu.core.SharingInput
@@ -26,7 +25,7 @@ import org.bakimgunlugu.core.tr
 /** Uzman görüşmesinin tam ekran sayfaları. */
 sealed interface AppointmentPage {
     /** Uzman listesi; [person] seçiliyse profili ve boş saatleri. */
-    data class Choosing(val people: List<Professional>? = null, val kind: String? = null, val person: Professional? = null) : AppointmentPage
+    data class Choosing(val visit: String, val people: List<Professional>? = null, val kind: String? = null, val person: Professional? = null) : AppointmentPage
     /** [records]: uzmanın bu seçimle göreceği kayıtlar. */
     data class Booking(val draft: BookingDraft, val records: SharedRecords? = null) : AppointmentPage
     /** [changing]: düzenlenmekte olan paylaşım; [records]: uzmanın gördüğü veya göreceği kayıtlar. */
@@ -74,28 +73,36 @@ class AppointmentsViewModel(val day: DayViewModel) : ViewModel() {
 
     fun startBooking() {
         if (busy) return
-        open(AppointmentPage.Choosing())
+        val view = view ?: return
+        open(AppointmentPage.Choosing(view.visits.first { !view.locked(it) }))
         loadPeople()
     }
 
     /** Boş saatler başkası randevu aldıkça değişir; listeye her dönüşte yenilenir. */
     fun loadPeople() = submit {
-        val people = ask { it.professionals(ONLINE) }
+        val visit = (page as? AppointmentPage.Choosing)?.visit ?: return@submit
+        val people = ask { it.professionals(visit) }
         (openPage as? AppointmentPage.Choosing)?.let { now -> openPage = now.copy(people = people, person = people.find { it.id == now.person?.id }) }
     }
 
+    fun chooseVisit(visit: String) {
+        val now = page as? AppointmentPage.Choosing ?: return
+        if (busy || now.visit == visit) return
+        replace<AppointmentPage.Choosing> { AppointmentPage.Choosing(visit) }
+        if (view?.locked(visit) == false) loadPeople()
+    }
     fun filter(kind: String?) = replace<AppointmentPage.Choosing> { it.copy(kind = kind) }
     fun choose(person: Professional?) = replace<AppointmentPage.Choosing> { it.copy(person = person) }
     fun choose(slot: String) = replace<AppointmentPage.Choosing> { page ->
         val view = view
-        if (view == null || page.person == null) page else AppointmentPage.Booking(BookingDraft(UUID.randomUUID().toString(), page.person, slot, sharing = view.nothingShared))
+        if (view == null || page.person == null) page else AppointmentPage.Booking(BookingDraft(UUID.randomUUID().toString(), page.person, slot, sharing = view.nothingShared, visit = page.visit))
     }
 
     fun otherSlot() {
         val draft = (page as? AppointmentPage.Booking)?.draft ?: return
         if (busy) return
         message = null
-        openPage = AppointmentPage.Choosing(person = draft.person)
+        openPage = AppointmentPage.Choosing(draft.visit, person = draft.person)
         loadPeople()
     }
 

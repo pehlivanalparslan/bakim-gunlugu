@@ -63,7 +63,7 @@ internal fun SourceSignIn(model: ConnectionViewModel, modifier: Modifier) =
 private fun VendorPage(model: ConnectionViewModel, modifier: Modifier) {
     BackHandler(onBack = model::closeVendors)
     Column(modifier.verticalScroll(rememberScrollState())) {
-        TopBar(tr("Kaynak seçin"), Icons.close, tr("Vazgeç"), onClose = model::closeVendors)
+        TopBar(if (model.forPump) tr("Pompayı bağlayın") else tr("Kaynak seçin"), Icons.close, tr("Vazgeç"), onClose = model::closeVendors)
         Column(Modifier.padding(horizontal = 20.dp, vertical = 10.dp), Arrangement.spacedBy(18.dp)) {
             Text(if (model.forPump) tr("Pompa kayıtları hangi sistemden gelsin?") else tr("Şeker değeri hangi sistemden gelsin?"), style = Type.section.copy(fontWeight = null))
             Rows {
@@ -93,6 +93,9 @@ private fun SourceForm(model: ConnectionViewModel, modifier: Modifier) {
     val vendor = draft.vendor
     val enabled = !model.busy
     val connected = model.login
+    val health = vendor == Vendor.HEALTH
+    val save = if (health) askGlucosePermission(model::save) else model::save
+    val check = if (health) askGlucosePermission(model::check) else model::check
 
     @Composable
     fun Input(label: String, spoken: String, value: String, keyboard: KeyboardType, hint: String, change: (String) -> SourceDraft) =
@@ -107,12 +110,12 @@ private fun SourceForm(model: ConnectionViewModel, modifier: Modifier) {
     FormPage(modifier, vendor.title, enabled, model::closeSignIn, actions = {
         Problem(model.message)
         val saving = model.busy && !model.checking
-        MainButton(if (saving) tr("Bağlanılıyor…") else if (connected == null) tr("Bağlan") else tr("Kaydet"), enabled && draft.complete, model::save)
+        MainButton(if (saving) tr("Bağlanılıyor…") else if (connected == null) tr("Bağlan") else tr("Kaydet"), enabled && draft.complete, save)
     }) {
         // Seçim, uzun formun altında kalıp gözden kaçmasın diye en üsttedir.
         if (model.people.isNotEmpty()) {
-            Heading(tr("Kimin değeri gösterilsin?"), style = Type.section)
-            model.people.forEach { person -> SecondButton(person.person.orEmpty(), enabled) { model.choosePerson(person) } }
+            Heading(if (health) tr("Hangi uygulamanın kayıtları okunsun?") else tr("Kimin değeri gösterilsin?"), style = Type.section)
+            model.people.forEach { person -> SecondButton(person.person ?: person.account, enabled) { model.choosePerson(person) } }
         }
         Text(vendor.intro, color = Tint.muted, style = Type.section.copy(fontWeight = null))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -128,8 +131,9 @@ private fun SourceForm(model: ConnectionViewModel, modifier: Modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Rows {
                 Input(tr("İsim"), tr("İsim"), draft.name, KeyboardType.Text, if (draft.asksPerson) tr("servisten gelsin") else tr("isteğe bağlı")) { draft.copy(name = it) }
-                HorizontalDivider(color = Tint.line)
+                if (!health) HorizontalDivider(color = Tint.line)
                 when (vendor) {
+                    Vendor.HEALTH -> {}
                     Vendor.DEXCOM -> {
                         Input(tr("Kullanıcı adı"), tr("E-posta veya kullanıcı adı"), draft.account, KeyboardType.Email, "ornek@eposta.com") { draft.copy(account = it) }
                         HorizontalDivider(color = Tint.line)
@@ -153,16 +157,16 @@ private fun SourceForm(model: ConnectionViewModel, modifier: Modifier) {
                     }
                 }
             }
-            Problem(if (model.forPump) vendor.untriedPumpNote else vendor.untriedNote)
+            Problem(vendor.warnings(model.forPump).joinToString("\n\n").ifEmpty { null })
             Small(vendor.loginNote, Modifier.padding(horizontal = 4.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(Icons.lock, null, Modifier.size(18.dp), Tint.muted)
-            Small(tr("Giriş bilgisi yalnız bu telefonda, şifrelenmiş olarak saklanır ve yalnız seçtiğiniz kaynağa gönderilir."))
+            Small(if (health) tr("Yalnız seçtiğiniz uygulamanın kayıtları okunur. İzni Health Connect'ten istediğiniz an kapatabilirsiniz.") else tr("Giriş bilgisi yalnız bu telefonda, şifrelenmiş olarak saklanır ve yalnız seçtiğiniz kaynağa gönderilir."))
         }
         SecondButton(
             if (model.checking) tr("Deneniyor…") else if (model.checked == null) tr("Bağlantıyı dene") else tr("Tekrar dene"),
-            enabled && draft.complete, model::check,
+            enabled && draft.complete, check,
         )
         model.checked?.let {
             Row(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(10.dp)) {

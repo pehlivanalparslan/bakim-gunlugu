@@ -8,7 +8,6 @@ import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
-import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -105,7 +104,7 @@ internal class GlookoClient(
                 // Değer her zaman mg/dL'nin yüz katıdır.
                 val value = row.numberOf("glucoseValue")?.div(100)?.takeIf { it in 1.0..1000.0 } ?: serviceChanged()
                 val arrow = row.textOf("trendArrow")?.replace(Regex("[ _-]"), "")
-                GlucoseReading(time(row, "displayTime"), value.roundToInt().let { if (it < 40) 39 else if (it > 400) 401 else it },
+                GlucoseReading(time(row, "displayTime"), clamped(value),
                     Trend.entries.firstOrNull { it.wireName.equals(arrow, ignoreCase = true) })
             })
         }.also { glucose = it }.value.filter { it.time >= since }

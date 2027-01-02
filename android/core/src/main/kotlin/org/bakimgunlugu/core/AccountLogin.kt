@@ -33,13 +33,14 @@ private fun client(login: AccountLogin, send: Transport): GlucoseSource = when (
     Vendor.TWIIST -> TwiistClient(login, send)
     Vendor.TANDEM -> TandemClient(login, send)
     Vendor.GLOOKO -> GlookoClient(login, send)
-    Vendor.DEXCOM, Vendor.LIBRE, Vendor.NIGHTSCOUT -> error("${login.vendor} bu girişi kullanmaz")
+    Vendor.DEXCOM, Vendor.LIBRE, Vendor.NIGHTSCOUT, Vendor.HEALTH -> error("${login.vendor} bu girişi kullanmaz")
 }
 
 /** Hesabın takip ettiği herkes için birer giriş döndürür; liste boş olmaz. Engelleyen çağrıdır. */
 fun findPeople(request: SourceDraft.Request.People): List<SourceLogin> = findPeople(request, ::sendHttp)
 
 internal fun findPeople(request: SourceDraft.Request.People, send: Transport): List<SourceLogin> {
+    if (request.vendor == Vendor.HEALTH) return HealthLogin.choices(HealthRecords.phone)
     if (request.vendor == Vendor.LIBRE) return LibreLogin.signIn(request.email, request.password, send)
     val login = AccountLogin(request.vendor, request.email, request.password, request.us)
     val people = (client(login, send) as FollowerSource).people()

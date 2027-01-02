@@ -1124,7 +1124,7 @@ components:
         mayBook: { type: boolean }
         needsPlan: { type: boolean, description: Yeni görüntülü randevu bu pakette yok }
         emergency: { type: string, description: 112 uyarısı; listede, randevu alırken ve katılırken gösterilir }
-        notice: { type: object, properties: { version: { type: string }, lines: { type: array, items: { type: string } } } }
+        notice: { type: object, properties: { version: { type: string }, lines: { type: array, items: { type: string }, description: Görüntülü görüşmenin bilgilendirmesi }, inPerson: { type: array, items: { type: string }, description: Yüz yüze randevunun bilgilendirmesi } } }
         kinds: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string } } } }
         parts: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string }, description: { type: string }, allowed: { type: boolean } } } }
         days: { type: array, items: { type: integer } }

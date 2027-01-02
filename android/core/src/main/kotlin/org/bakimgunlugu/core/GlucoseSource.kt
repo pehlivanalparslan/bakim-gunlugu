@@ -7,6 +7,7 @@ import java.time.Duration
 import java.time.Instant
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -36,6 +37,8 @@ enum class Vendor(
     val regions: List<DexcomRegion> = emptyList(),
     /** Gerçek bir hesapla hiç denenmedi; bağlantı ekranında yazar. Denendikten sonra kaldırılır. */
     val untried: Boolean = false,
+    /** Şeker bu kaynaktan alınınca düşük şeker uyarısını geciktiren kural. */
+    private val lateAlertKey: String? = null,
     /** Pompa bağlantısı olarak da seçilebilir; istemcisi InsulinSource'tur. */
     val givesInsulin: Boolean = false,
 ) {
@@ -79,17 +82,19 @@ enum class Vendor(
         "Tandem", "Tandem Source",
         trKey("Tandem Source hesabıyla, canlı değil"),
         trKey("Pompayı kullanan kişinin Tandem Source hesabını girin."),
-        trKey("Tandem canlı değer vermez: pompanın verisi yaklaşık saatte bir yüklenir. Değer çoğu zaman \"Güncel değil\" görünür ve düşük şeker uyarısı zamanında gelmez; canlı takip için sensörün kendi kaynağını seçin. Pompanın saati bu telefonun saatiyle aynı olmalı. Yalnız şeker değeri okunur, insülin okunmaz. Bu, Tandem'in resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir."),
+        trKey("Tandem canlı değer vermez: pompanın verisi yaklaşık saatte bir yüklenir. Pompanın saati bu telefonun saatiyle aynı olmalı. Bu, Tandem'in resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir."),
         trKey("Pompanın telefon uygulamasının veri yüklediğini ve ölçümlerin Tandem Source sitesinde göründüğünü kontrol edin."),
-        regions = listOf(DexcomRegion.OUTSIDE_US, DexcomRegion.US), untried = true,
+        regions = listOf(DexcomRegion.OUTSIDE_US, DexcomRegion.US), untried = true, givesInsulin = true,
+        lateAlertKey = trKey("Değer çoğu zaman \"Güncel değil\" görünür ve düşük şeker uyarısı zamanında gelmez; canlı takip için sensörün kendi kaynağını seçin."),
     ),
     GLOOKO(
         "Glooko", "Glooko",
         trKey("Glooko hesabıyla, canlı değil"),
         trKey("Pompayı veya sensörü kullanan kişinin Glooko hesabını girin."),
-        trKey("Glooko canlı değildir: Omnipod 5 kayıtları en az 30 dakika geç gelir, diğer cihazlar yalnız Glooko'ya yüklenince. Düşük şeker uyarısı buradan zamanında gelmez. İki adımlı doğrulaması açık hesapla bağlanılamaz. Pompanın saati bu telefonun saatiyle aynı olmalı. Bu, Glooko'nun resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir."),
+        trKey("Glooko canlı değildir: Omnipod 5 kayıtları en az 30 dakika geç gelir, diğer cihazlar yalnız Glooko'ya yüklenince. İki adımlı doğrulaması açık hesapla bağlanılamaz. Pompanın saati bu telefonun saatiyle aynı olmalı. Bu, Glooko'nun resmi bağlantısı değildir; haber verilmeden çalışmaz hale gelebilir."),
         trKey("Cihazın Glooko'ya veri yüklediğini ve kayıtların my.glooko.com sitesinde göründüğünü kontrol edin."),
         untried = true, givesInsulin = true,
+        lateAlertKey = trKey("Düşük şeker uyarısı buradan zamanında gelmez; canlı takip için sensörün kendi kaynağını seçin."),
     ),
     NIGHTSCOUT(
         "Nightscout", "Nightscout",
@@ -98,6 +103,15 @@ enum class Vendor(
         trKey("Site herkese açık değilse okuma yetkili (readable) bir erişim anahtarı gerekir."),
         trKey("Nightscout sitenize veri gelip gelmediğini kontrol edin."),
         givesInsulin = true,
+    ),
+    HEALTH(
+        "Health Connect", "Health Connect",
+        trKey("Bu telefondaki başka bir uygulamadan"),
+        trKey("xDrip+ veya sensör uygulaması bu telefonda Health Connect'e şeker yazıyorsa oradan okunur. Hesap veya şifre gerekmez."),
+        trKey("Android izin sorunca kan şekerini ve arka planda okumayı açın, sonra kayıtları yazan uygulamayı seçin. Dexcom uygulaması şekeri Health Connect'e 3 saat geç yazar; canlı değer için Dexcom hesabını seçin. İnsülin okunmaz."),
+        trKey("Uygulamanın Health Connect'e şeker yazmaya devam ettiğini kontrol edin."),
+        untried = true,
+        lateAlertKey = trKey("Arka planda okuma izni vermezseniz kilit ekranı ve düşük şeker uyarısı yalnız uygulama açıkken yenilenir."),
     );
 
     val via get() = if (untried) tr("{0} · henüz denenmedi", trOf(viaKey)) else trOf(viaKey)
@@ -105,12 +119,14 @@ enum class Vendor(
     val intro get() = trOf(introKey)
     val loginNote get() = trOf(loginNoteKey)
     val untriedNote get() = if (untried)
-        tr("Bu bağlantı gerçek bir hesapla henüz denenmedi. İlk kullanımda değeri, saati ve yönü sensörün kendi uygulamasıyla karşılaştırın; farklıysa bu bağlantıyı kullanmayın.") else null
+        tr("Bu bağlantı gerçek verilerle henüz denenmedi. İlk kullanımda değeri, saati ve yönü sensörün kendi uygulamasıyla karşılaştırın; farklıysa bu bağlantıyı kullanmayın.") else null
     /** Pompa bağlantısında karşılaştırılacak olan dozdur, şeker değil. */
     val untriedPumpNote get() = if (untried)
-        tr("Bu bağlantı gerçek bir hesapla henüz denenmedi. İlk kullanımda dozları ve saatlerini pompanın ekranıyla karşılaştırın; farklıysa bu bağlantıyı kullanmayın.") else null
+        tr("Bu bağlantı gerçek verilerle henüz denenmedi. İlk kullanımda dozları ve saatlerini pompanın ekranıyla karşılaştırın; farklıysa bu bağlantıyı kullanmayın.") else null
+    /** Bağlantı ekranındaki uyarı kutusu. Şekerin geç gelmesi düşük şeker uyarısını geciktirir; küçük yazıda kalmaz. */
+    fun warnings(forPump: Boolean) = if (forPump) listOfNotNull(untriedPumpNote) else listOfNotNull(lateAlertKey?.let(::trOf), untriedNote)
     /** Programlı (temel) bazalı da verir; ötekilerde yalnız geçici bazal vardır. */
-    val givesAllBasal get() = this == GLOOKO
+    val givesAllBasal get() = this == GLOOKO || this == TANDEM
     val emptyNote get() = emptyNoteKey?.let(::trOf)
         ?: tr("Sensörü takan kişinin telefonunun internete bağlı olduğunu ve {0} uygulamasında değerin göründüğünü kontrol edin.", app)
 }
@@ -168,6 +184,9 @@ interface GlucoseSource {
     fun readings(minutes: Int): List<GlucoseReading>
 }
 
+/** Sensör 40–400 dışında sayı vermez; sınır dışı 39 ve 401 yazılır. */
+internal fun clamped(value: Double) = value.roundToInt().let { if (it < 40) 39 else if (it > 400) 401 else it }
+
 /** Eskiden yeniye; geç gelen araya girer, yinelenen bir kez sayılır. */
 fun inOrder(readings: List<GlucoseReading>) = readings.associateBy { it.time.toEpochMilli() }.values.sortedBy { it.time }
 
@@ -195,7 +214,9 @@ enum class SourceError(val needsSignIn: Boolean) {
         LOCKED -> tr("Çok fazla hatalı deneme yapıldı. {0} girişi bir süre kapattı; daha sonra yeniden deneyin.", vendor.title)
         SESSION_ENDED -> tr("{0} oturumu sona erdi. Yeniden giriş yapın.", vendor.title)
         ACTION_NEEDED -> tr("Hesabınızda bekleyen bir onay var. {0} uygulamasını açıp onaylayın, sonra yeniden giriş yapın.", vendor.app)
+        NO_PERSON if vendor == Vendor.HEALTH -> tr("Health Connect'te son 3 günde yazılmış şeker kaydı bulunamadı. {0}", vendor.emptyNote)
         NO_PERSON -> tr("Bu hesap henüz kimseyi takip etmiyor. Sensörü takan kişi {0} daveti göndermeli, siz de daveti kabul etmelisiniz.", vendor.app)
+        OFFLINE if vendor == Vendor.HEALTH -> tr("Health Connect okunamıyor. Telefonda kurulu ve şeker okuma izninin açık olduğunu kontrol edin.")
         OFFLINE -> tr("{0} sunucusuna ulaşılamıyor. İnternet bağlantısını kontrol edin.", vendor.title)
         SERVICE_CHANGED -> tr("{0} beklenmeyen bir yanıt verdi. Güncel değer için sensörün kendi uygulamasına bakın.", vendor.title)
         PUMP_CLOCK -> tr("Pompanın saati bu telefonun saatiyle uyuşmuyor; ölçümlerin ne zaman yapıldığı bilinemiyor. Pompanın saatini düzeltin veya başka bir kaynak seçin.")
