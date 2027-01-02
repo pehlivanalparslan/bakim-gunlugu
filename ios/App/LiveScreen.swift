@@ -10,7 +10,6 @@ struct LiveScreen: View {
     let openDiary: () -> Void
     let voice: () -> Void
     let settings: () -> Void
-    let help: () -> Void
     let add: ((AddKind?) -> Void)?
     let ask: (() -> Void)?
     @State private var showDevices = false
@@ -141,10 +140,9 @@ struct LiveScreen: View {
         return model.error == nil ? nil : tr("Veri yok")
     }
 
-    /// Acil yardım, sesli komut ve ayarlar.
+    /// Sesli komut ve ayarlar.
     @ViewBuilder
     private var tools: some View {
-        SquareButton(symbol: "phone", label: tr("Acil yardım"), action: help)
         SquareButton(symbol: "mic", label: tr("Sesli komut"), action: voice)
         SquareButton(symbol: "slider.horizontal.3", label: tr("Ayarlar"), action: settings)
     }

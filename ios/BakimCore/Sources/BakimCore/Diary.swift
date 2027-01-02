@@ -55,8 +55,6 @@ public protocol Diary: HealthDiary, PeopleDiary {
     func deleteFood(id: String) async throws
     /// Günlükteki kayıtlardan bağımsızdır; sunucu dışarıya kullanıcıyla ilgili bilgi göndermez.
     func news() async throws -> NewsView
-    /// Yakındaki hastane veya eczaneler. Sunucu konumu saklamaz; arama servisine kişiyle ilgili bilgi göndermez.
-    func places(_ kind: PlaceKind, near position: Position) async throws -> PlacesView
     /// Sunucu fotoğrafı ve sonucu saklamaz.
     func readPhoto(_ jpeg: Data) async throws -> PhotoResult
     func care() async throws -> CareView
@@ -292,13 +290,6 @@ public final class DiaryClient: Diary {
 
     public func sleep(days: Int) async throws -> SleepReport { try await get(["sleep-report", String(days)]) }
     public func news() async throws -> NewsView { try await get(["news"]) }
-    public func places(_ kind: PlaceKind, near position: Position) async throws -> PlacesView {
-        let question = PlacesQuestion(kind: kind, latitude: position.latitude, longitude: position.longitude)
-        let reply = try await send("POST", ["places"], body: JSONEncoder().encode(question), timeout: 40)
-        if reply.status == 404 { throw DiaryError(tr("Bilgisayardaki sunucu eski sürüm; bu bölüm için güncelleyin.")) }
-        guard reply.status == 200 else { throw failure(reply, tr("Arama servisi yanıt vermedi.")) }
-        return try decode(reply.body)
-    }
     public func visit(days: Int) async throws -> VisitSummary { try await get(["visit-summary", String(days)]) }
     public func saveSleepHours(_ hours: SleepHours) async throws { try await put(["sleep-hours"], hours) }
 
