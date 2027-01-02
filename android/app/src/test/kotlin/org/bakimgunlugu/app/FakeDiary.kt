@@ -97,6 +97,16 @@ open class FakeDiary : Diary {
     override fun deleteMeasure(id: String): Unit = error("beklenmeyen çağrı")
     override fun importHealth(data: HealthImport): Unit = error("beklenmeyen çağrı")
     override fun deleteImported(source: String): Unit = error("beklenmeyen çağrı")
+    /** Uzman görüşmesi kapalı sunucu gibi. */
+    override fun appointments() = org.bakimgunlugu.core.AppointmentsView(enabled = false)
+    override fun professionals(visit: String): List<org.bakimgunlugu.core.Professional> = error("beklenmeyen çağrı")
+    override fun previewSharing(sharing: org.bakimgunlugu.core.SharingInput): org.bakimgunlugu.core.SharedRecords = error("beklenmeyen çağrı")
+    override fun book(id: String, booking: org.bakimgunlugu.core.Booking): Unit = error("beklenmeyen çağrı")
+    override fun cancelAppointment(id: String): Unit = error("beklenmeyen çağrı")
+    override fun share(id: String, sharing: org.bakimgunlugu.core.SharingInput): Unit = error("beklenmeyen çağrı")
+    override fun stopSharing(id: String): Unit = error("beklenmeyen çağrı")
+    override fun sharedRecords(id: String): org.bakimgunlugu.core.SharedRecords = error("beklenmeyen çağrı")
+    override fun joinCall(id: String): org.bakimgunlugu.core.CallPage = error("beklenmeyen çağrı")
     override fun savePumpEvents(events: PumpEvents): Unit = error("beklenmeyen çağrı")
     override fun join(invite: String, password: String): String = error("beklenmeyen çağrı")
     /** Örnek kip ve eski sunucu gibi: kısıtlama yok. */

@@ -1,7 +1,9 @@
 package org.bakimgunlugu.app
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
@@ -23,8 +25,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.RadioButton
@@ -35,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -174,11 +177,28 @@ private fun PhotoButtons(model: DayViewModel, meal: MealEstimate, enabled: Boole
     if (picture != null) Image(picture, tr("Seçilen öğün fotoğrafı"), Modifier.fillMaxWidth().heightIn(max = 220.dp).clip(CardShape), contentScale = ContentScale.Crop)
 }
 
+/**
+ * Kamera uygulamasını açmadan önce kamera iznini ister. Uygulama görüntülü görüşme için bu izni bildirdiğinden, izin yokken
+ * Android başka kamera uygulamasını da açtırmaz. [onResult] izin verilmediyse false alır.
+ */
+@Composable
+internal fun rememberCameraPermission(onResult: (Boolean) -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val latest by rememberUpdatedState(onResult)
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { latest(it) }
+    return {
+        if (context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) latest(true)
+        else permission.launch(Manifest.permission.CAMERA)
+    }
+}
+
+internal val CAMERA_REFUSED get() = tr("Kamera izni verilmedi. İzni telefonun ayarlarından açabilir veya galeriden seçebilirsiniz.")
+
 /** Kamera veya galeri. [open] arka planda çalışır; kameranın geçici dosyası okununca silinir. */
 @Composable
 internal fun <T> PhotoSource(label: String, enabled: Boolean, open: (Context, Uri) -> T?, onPhoto: (() -> T?) -> Unit) {
     val context = LocalContext.current
-    var noCamera by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
         val file = photoFile(context)
         if (taken) onPhoto { try { open(context, Uri.fromFile(file)) } finally { file.delete() } } else file.delete()
@@ -186,15 +206,17 @@ internal fun <T> PhotoSource(label: String, enabled: Boolean, open: (Context, Ur
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) onPhoto { open(context, uri) }
     }
-    MainButton(label, enabled) {
+    val shoot = rememberCameraPermission { given ->
         val file = photoFile(context).apply { parentFile!!.mkdirs() }
-        try {
+        problem = if (!given) CAMERA_REFUSED else try {
             camera.launch(FileProvider.getUriForFile(context, "${context.packageName}.photo", file))
+            null
         } catch (_: ActivityNotFoundException) {
-            noCamera = true
+            tr("Bu telefonda kamera uygulaması bulunamadı. Galeriden seçebilirsiniz.")
         }
     }
-    if (noCamera) Problem(tr("Bu telefonda kamera uygulaması bulunamadı. Galeriden seçebilirsiniz."))
+    MainButton(label, enabled, shoot)
+    Problem(problem)
     SecondButton(tr("Galeriden seç"), enabled) { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 }
 

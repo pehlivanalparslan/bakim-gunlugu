@@ -77,17 +77,18 @@ import org.bakimgunlugu.core.supplyStatus
 
 /** Cihaz değişimi, malzeme, hastalık günü, egzersiz, kontroller ve acil durum kartı. */
 @Composable
-fun CareScreen(model: CareViewModel, tasks: TaskViewModel, health: HealthViewModel, news: NewsViewModel, recipes: RecipeViewModel, onRecipe: (Recipe) -> Unit) {
+fun CareScreen(model: CareViewModel, tasks: TaskViewModel, health: HealthViewModel, news: NewsViewModel, appointments: AppointmentsViewModel, recipes: RecipeViewModel, onRecipe: (Recipe) -> Unit) {
     val signedOut = model.day.state is DayState.SignedOut
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Süreler zamanla değişir; ekran görünürken dakikada bir yenilenir. Oturum kapalıyken istek gönderilmez.
-    val formOpen = model.formOpen || tasks.formOpen || health.formOpen
+    val formOpen = model.formOpen || tasks.formOpen || health.formOpen || appointments.formOpen
     LaunchedEffect(lifecycle, model.address, signedOut, formOpen) {
         if (!signedOut && !formOpen) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 model.load()
                 tasks.load()
                 health.load()
+                appointments.load()
                 delay(60_000)
             }
         }
@@ -110,6 +111,8 @@ fun CareScreen(model: CareViewModel, tasks: TaskViewModel, health: HealthViewMod
                 if (hasCard) Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) { MainButton(tr("Acil durum kartını aç")) { model.openOffline(context) } }
                 DiarySignIn(model.day, Modifier.weight(1f))
             }
+            // Süren görüşme, başka uygulamadan belge paylaşılınca kesilmez.
+            appointments.formOpen -> AppointmentScreen(appointments, body)
             // Paylaşılan belge, görev ekranı açıkken de gelebilir.
             health.formOpen -> HealthPage(health, body)
             tasks.opened && model.day.may("tasks") -> TaskScreen(tasks, body)
@@ -136,6 +139,7 @@ fun CareScreen(model: CareViewModel, tasks: TaskViewModel, health: HealthViewMod
                         Small(if (unknown) tr("İzinleriniz sunucuya ulaşılınca görünecek.") else tr("Bakım kayıtları sizinle paylaşılmıyor."), Modifier.padding(horizontal = 8.dp))
                         if (model.day.may("health")) HealthSections(health)
                     } else if (view != null) Sections(model, health, view) else if (model.failure == null) Text(tr("Yükleniyor…"), Modifier.padding(8.dp), color = Tint.muted)
+                    AppointmentsCard(appointments)
                     RecipesCard(recipes)
                     NewsCard(news)
                 }
