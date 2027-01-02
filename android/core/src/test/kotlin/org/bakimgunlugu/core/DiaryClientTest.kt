@@ -93,6 +93,28 @@ class DiaryClientTest {
         assertEquals(DiaryProblem.SIGNED_OUT, assertFailsWith<DiaryException> { diary.day("today") }.problem)
     }
 
+    @Test fun `randevu istekleri doğru adrese gider, eski sunucuda bölüm kapalıdır`() {
+        val diary = DiaryLogin.parse(address, code, null).makeDiary()
+        reply = { _, _ -> 404 to "" }
+        assertEquals(false, diary.appointments().enabled)
+        reply = { _, _ -> 200 to "[]" }
+        assertEquals(emptyList(), diary.professionals(ONLINE))
+        assertTrue(requests.last().startsWith("GET appointments/professionals?type=online"))
+        reply = { _, _ -> 204 to "" }
+        diary.book("k", Booking("d", ONLINE, "2026-12-30T09:00:00+03:00", informed = true, notEmergency = true, version = "v1"))
+        assertEquals("""PUT appointments/k {"professional":"d","visit":"online","startsAt":"2026-12-30T09:00:00+03:00","informed":true,"notEmergency":true,"version":"v1"}""", requests.last())
+        diary.share("a/b", SharingInput(listOf("glucose"), 7, "end", true))
+        assertEquals("""PUT appointments/a%2Fb/sharing {"parts":["glucose"],"days":7,"keep":"end","consent":true}""", requests.last())
+        reply = { _, _ -> 409 to """{"detail":"Bu saat doldu"}""" }
+        assertEquals("Randevu alınmadı: Bu saat doldu.", assertFailsWith<DiaryException> { diary.book("k", Booking("d", ONLINE, "x", informed = true, notEmergency = true, version = "v1")) }.message)
+        reply = { _, _ -> 500 to "" }
+        assertTrue("görüyor olabilir" in assertFailsWith<DiaryException> { diary.stopSharing("k") }.message)
+        reply = { _, _ -> 200 to """{"sample":false,"url":"wss://g.example","ticket":"b","endsAt":"2026-12-30T09:30:00+03:00"}""" }
+        val page = diary.joinCall("k")
+        assertEquals("https://$address/gorusme.html", page.address)
+        assertEquals(false, page.knows(ByteArray(3)))
+    }
+
     @Test fun `belge dosyasını kendi türüyle gönderir ve baytlarını bozmadan okur`() {
         val diary = DiaryLogin.parse(address, code, null).makeDiary()
         var type: String? = null
