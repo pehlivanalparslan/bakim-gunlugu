@@ -172,6 +172,20 @@ internal fun trayImage(shown: Shown, look: Look, size: Int): BufferedImage {
     }
 }
 
+/** Pencerelerin simgesi: aralık bandı ve üstünde bir ölçüm. */
+internal fun appIcon(look: Look): BufferedImage = BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB).also { image ->
+    image.createGraphics().run {
+        setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        color = look.back
+        fillRoundRect(0, 0, 64, 64, 16, 16)
+        color = look.color("ridge")
+        fillRect(0, 26, 64, 18)
+        color = look.color("curve")
+        fillOval(22, 22, 20, 20)
+        dispose()
+    }
+}
+
 internal fun trayText(shown: Shown): String =
     if (shown.hidden) "•••" else shown.current?.run { listOfNotNull(compactText, trend?.arrow).joinToString(" ") } ?: "—"
 

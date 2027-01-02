@@ -11,6 +11,7 @@ struct LiveDisplay: View {
     @State private var awake = StayAwake.shared
     @State private var isOn = LiveActivity.isOn
     @State private var large = LiveActivity.isLarge
+    @State private var inCar = LiveActivity.isInCar
     @State private var badge = IconBadge.shared
     @State private var health = HealthGlucose.shared
     @State private var deleting = false
@@ -39,7 +40,7 @@ struct LiveDisplay: View {
             Toggle(isOn: $isOn) {
                 VStack(alignment: .leading) {
                     Text(tr("Kilit ekranında canlı göster")).type(.bodyStrong)
-                    Text(tr("Dynamic Island, StandBy ve Apple Watch'ta da görünür")).type(.secondary).foregroundStyle(Palette.textMuted)
+                    Text(tr("Dynamic Island ve StandBy'da da görünür")).type(.secondary).foregroundStyle(Palette.textMuted)
                 }
             }
             .tint(Palette.accent)
@@ -58,6 +59,19 @@ struct LiveDisplay: View {
                     LiveActivity.isLarge = next
                     Task { await model.present(canStart: true, restart: true) }
                 })
+                Toggle(isOn: $inCar) {
+                    VStack(alignment: .leading) {
+                        Text(tr("CarPlay ve Apple Watch'ta göster")).type(.bodyStrong)
+                        Text(tr("iOS 26 ile araç ekranında, ayrıca saatin akıllı yığınında değer, yönü ve yaşı görünür. Araçtaki herkes görebilir. Kapalıyken orada \"Değer gizli\" yazar."))
+                            .type(.secondary).foregroundStyle(Palette.textMuted)
+                    }
+                }
+                .tint(Palette.accent)
+                .card()
+                .onChange(of: inCar) {
+                    LiveActivity.isInCar = inCar
+                    Task { await model.present(canStart: true, restart: true) }
+                }
             }
             Toggle(isOn: Binding { badge.on } set: { on in Task { await badge.turn(on, model.readings.last) } }) {
                 VStack(alignment: .leading) {

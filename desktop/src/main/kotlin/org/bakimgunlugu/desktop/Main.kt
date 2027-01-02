@@ -87,6 +87,8 @@ class Desk(private val feed: Feed) {
         val look = Look(feed.saved.design)
         listOf(large, small).forEach { it.look = look; it.shown = shown }
         window.title = tr("Canlı şeker")
+        // Görev çubuğundaki simge değeri göstermez.
+        window.iconImage = appIcon(look)
         mini.isVisible = feed.saved.mini && feed.connected
         val tip = tip(shown)
         status.label = tip

@@ -144,7 +144,8 @@ final class GlanceRenderTests: XCTestCase {
                                 .background(Palette.sky).clipShape(RoundedRectangle(cornerRadius: 22))
                             HStack {
                                 WideGlance(glance: glance, recent: state.recent, loop: state.loopLine).frame(height: 84).padding(8).frame(width: 220)
-                                SmallActivity(glance: glance, loop: state.loopLine).frame(width: 150, height: 72)
+                                SmallActivity(glance: glance).frame(width: 150, height: 72)
+                                SmallActivity(glance: glance, hidden: true).frame(width: 110, height: 72)
                             }
                             .background(Palette.sky).clipShape(RoundedRectangle(cornerRadius: 22))
                             HStack {
@@ -156,6 +157,13 @@ final class GlanceRenderTests: XCTestCase {
                         }
                     }
                 }
+                // CarPlay ve StandBy: zemin yok, yazı sistemin renginde.
+                HStack {
+                    ForEach(Array(glances.enumerated()), id: \.offset) { _, glance in
+                        SmallGlance(glance: glance, recent: state.recent, bare: true).padding(16).frame(width: 158, height: 158)
+                    }
+                }
+                .foregroundStyle(.white).background(.black)
             }
             .padding().foregroundStyle(Palette.onSky).background(.gray.opacity(0.3)).environment(\.colorScheme, scheme)
         }

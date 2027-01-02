@@ -23,6 +23,12 @@ actor LiveActivity {
         set { UserDefaults.standard.set(newValue, forKey: "canliEtkinlikBuyuk") }
     }
 
+    /// CarPlay'de ve Apple Watch'ın akıllı yığınında değer. Araçtaki herkes görebildiği için kişi açar.
+    static var isInCar: Bool {
+        get { UserDefaults.standard.bool(forKey: "canliEtkinlikAracta") }
+        set { UserDefaults.standard.set(newValue, forKey: "canliEtkinlikAracta") }
+    }
+
     /// iOS ayarlarında bu uygulama için canlı etkinlikler kapatılmış olabilir.
     static var isAllowed: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
 
@@ -62,7 +68,7 @@ actor LiveActivity {
     }
 
     private static func request(_ state: LiveState, _ person: String?, _ channel: String?) -> String? {
-        let attributes = GlucoseActivityAttributes(person: person, startedAt: .now, large: isLarge)
+        let attributes = GlucoseActivityAttributes(person: person, startedAt: .now, large: isLarge, small: isInCar)
         if #available(iOS 18, *), let channel,
            let activity = try? Activity.request(attributes: attributes, content: content(state), pushType: .channel(channel)) {
             return activity.id

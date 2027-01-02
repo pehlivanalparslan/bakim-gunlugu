@@ -94,10 +94,14 @@ private struct ValueBlock: View {
     var size: CGFloat = 44
     /// Loop'un IOB ve COB sayıları; eski ölçümün yanında yazılmaz.
     var loop: String?
+    /// Zemin yokken soluk renk okunmaz.
+    var muted = true
+
+    private var quiet: AnyShapeStyle { muted ? AnyShapeStyle(Palette.onSkyMuted) : AnyShapeStyle(.primary) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            if let person { Text(person).font(.text(12, .semibold)).foregroundStyle(Palette.onSkyMuted) }
+            if let person { Text(person).font(.text(12, .semibold)).foregroundStyle(quiet) }
             switch glance {
             case .needsApp:
                 Text(tr("Bağlantı gerekli")).font(.text(17, .semibold))
@@ -109,19 +113,19 @@ private struct ValueBlock: View {
                     Text(short(r)).font(.number(size)).layoutPriority(1)
                     if let trend = r.trend { TrendArrow(trend: trend).font(.system(size: size * 0.45, weight: .bold)) }
                     // Sınır dışı değer geniştir; birim onu kısaltmasın.
-                    if (40...400).contains(r.mgdl) { Text("mg/dL").font(.text(11)).foregroundStyle(Palette.onSkyMuted).fixedSize() }
+                    if (40...400).contains(r.mgdl) { Text("mg/dL").font(.text(11)).foregroundStyle(quiet).fixedSize() }
                 }
                 if let loop {
                     AgeText(time: r.time).font(.text(12))
-                    Text(loop).font(.text(12)).foregroundStyle(Palette.onSkyMuted)
+                    Text(loop).font(.text(12)).foregroundStyle(quiet)
                 } else {
                     Text(tr("Ölçüm {0}", clock(r))).font(.text(12))
-                    AgeText(time: r.time).font(.text(12)).foregroundStyle(Palette.onSkyMuted)
+                    AgeText(time: r.time).font(.text(12)).foregroundStyle(quiet)
                 }
             case .stale(let r):
                 Text(tr("Güncel değil")).font(.text(17, .semibold))
                 Text(tr("Son: {0} mg/dL, {1}", short(r), clock(r))).font(.text(12))
-                AgeText(time: r.time).font(.text(12)).foregroundStyle(Palette.onSkyMuted)
+                AgeText(time: r.time).font(.text(12)).foregroundStyle(quiet)
             }
         }
         .lineLimit(1)
@@ -147,11 +151,13 @@ extension Glance {
 struct SmallGlance: View {
     let glance: Glance
     let recent: [GlucoseReading]
+    /// CarPlay ve StandBy zemini kaldırır: uzaktan okunan değer kalır, grafik çizilmez.
+    var bare = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            ValueBlock(glance: glance, size: 38)
-            if glance.hasReading, recent.count > 1 { GlancePicture(readings: recent, stale: glance.isStale, small: true) }
+            ValueBlock(glance: glance, size: bare ? 52 : 38, muted: !bare)
+            if !bare, glance.hasReading, recent.count > 1 { GlancePicture(readings: recent, stale: glance.isStale, small: true) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: glance.hasReading ? .topLeading : .leading)
     }
@@ -201,16 +207,27 @@ struct LargeGlance: View {
     }
 }
 
-/// Apple Watch'ın akıllı yığını ve CarPlay: küçük alanda önce değer.
+/// Apple Watch'ın akıllı yığını ve CarPlay: sürerken bir bakışta okunsun diye yalnız değer, yönü, saati ve yaşı.
 struct SmallActivity: View {
     let glance: Glance
     var person: String?
-    var loop: String?
+    /// Kişi bu ekranlarda göstermeyi açmadı.
+    var hidden = false
 
     var body: some View {
-        ValueBlock(glance: glance, person: person, size: 34, loop: loop)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
+        Group {
+            if hidden {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(tr("Canlı şeker")).font(.text(17, .semibold))
+                    Text(tr("Değer gizli")).font(.text(12)).foregroundStyle(Palette.onSkyMuted)
+                }
+                .accessibilityElement(children: .combine)
+            } else {
+                ValueBlock(glance: glance, person: person, size: 34)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
     }
 }
 

@@ -11,4 +11,6 @@ struct GlucoseActivityAttributes: ActivityAttributes {
     let startedAt: Date
     /// Grafik yerine büyük değer; sunucunun başlattığı etkinlikte yoktur.
     var large: Bool?
+    /// Küçük görünümde değer yazılsın mı? CarPlay ile Apple Watch aynı küçük görünümü kullanır; kişi açmadıysa değer gizlidir.
+    var small: Bool?
 }

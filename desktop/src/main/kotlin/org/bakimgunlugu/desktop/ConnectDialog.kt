@@ -52,6 +52,7 @@ class ConnectDialog(owner: Frame?, private val feed: Feed, private val done: () 
 
     init {
         val saved = feed.saved
+        setIconImage(appIcon(Look(saved.design)))
         way.selectedItem = ways.first { it.vendor == (if (saved.screen != null) null else saved.source?.login?.vendor ?: Vendor.DEXCOM) }
         way.addActionListener { fill() }
         connect.addActionListener { start() }

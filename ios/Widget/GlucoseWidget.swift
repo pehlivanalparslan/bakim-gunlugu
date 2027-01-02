@@ -40,6 +40,8 @@ private struct GlanceView: View {
     let entry: GlanceEntry
     @Environment(\.widgetFamily) private var family
 
+    @Environment(\.showsWidgetContainerBackground) private var hasBackground
+
     private var glance: Glance { entry.glance }
     private var onHomeScreen: Bool { family == .systemSmall || family == .systemMedium }
 
@@ -52,7 +54,7 @@ private struct GlanceView: View {
                     CircularGlance(glance: glance)
                 }
             case .accessoryInline: InlineGlance(glance: glance)
-            case .systemSmall: SmallGlance(glance: glance, recent: entry.recent)
+            case .systemSmall: SmallGlance(glance: glance, recent: entry.recent, bare: !hasBackground)
             case .systemMedium: WideGlance(glance: glance, recent: entry.recent)
             default:
                 ZStack {
@@ -61,7 +63,7 @@ private struct GlanceView: View {
                 }
             }
         }
-        .foregroundStyle(onHomeScreen ? AnyShapeStyle(Palette.onSky) : AnyShapeStyle(.primary))
+        .foregroundStyle(onHomeScreen && (hasBackground || family == .systemMedium) ? AnyShapeStyle(Palette.onSky) : AnyShapeStyle(.primary))
         // iPhone ayarlarında kilitliyken bileşen verisi kapatıldıysa değer gizlenir.
         .privacySensitive()
         .containerBackground(for: .widget) { onHomeScreen ? Palette.sky : .clear }

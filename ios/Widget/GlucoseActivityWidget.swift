@@ -10,7 +10,7 @@ struct GlucoseActivityWidget: Widget {
             let _ = AppLanguage.restore()
             let _ = AppDesign.restore()
             let _ = AppLimits.restore()
-            ActivityGlance(state: context.state, stale: context.isStale, person: context.attributes.person, large: context.attributes.large == true)
+            ActivityGlance(state: context.state, stale: context.isStale, person: context.attributes.person, large: context.attributes.large == true, showsSmall: context.attributes.small == true)
                 .activityBackgroundTint(Palette.sky)
                 .activitySystemActionForegroundColor(Palette.onSky)
                 .foregroundStyle(Palette.onSky)
@@ -49,13 +49,14 @@ private struct ActivityGlance: View {
     let stale: Bool
     let person: String?
     let large: Bool
+    let showsSmall: Bool
 
     var body: some View {
         if #available(iOS 18, *) { Sized(lock: lock, small: small) } else { lock }
     }
 
     private var glance: Glance { state.glance(stale: stale) }
-    private var small: some View { SmallActivity(glance: glance, person: person, loop: state.loopLine) }
+    private var small: some View { SmallActivity(glance: glance, person: person, hidden: !showsSmall) }
 
     @ViewBuilder
     private var lock: some View {
