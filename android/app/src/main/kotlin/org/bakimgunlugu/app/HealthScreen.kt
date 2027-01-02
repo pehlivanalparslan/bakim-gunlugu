@@ -224,13 +224,15 @@ private fun FileButtons(model: HealthViewModel, enabled: Boolean) {
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_FILES), ::add)
     val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), ::add)
     fun open(what: String, start: () -> Unit) { missing = try { start(); null } catch (_: ActivityNotFoundException) { tr("Bu telefonda {0} uygulaması bulunamadı.", what) } }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SecondButton(tr("Fotoğraf çek"), enabled) {
-            open("kamera") {
-                picture.parentFile!!.mkdirs()
-                camera.launch(FileProvider.getUriForFile(context, "${context.packageName}.photo", picture))
-            }
+    val shoot = rememberCameraPermission { given ->
+        if (!given) missing = CAMERA_REFUSED
+        else open("kamera") {
+            picture.parentFile!!.mkdirs()
+            camera.launch(FileProvider.getUriForFile(context, "${context.packageName}.photo", picture))
         }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SecondButton(tr("Fotoğraf çek"), enabled, shoot)
         SecondButton(tr("Galeriden seç"), enabled) { open("galeri") { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } }
         SecondButton(tr("PDF veya dosya seç"), enabled) { open("dosya") { files.launch(arrayOf(PDF, "image/*")) } }
         Problem(missing)

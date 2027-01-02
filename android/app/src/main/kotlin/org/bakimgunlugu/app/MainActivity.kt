@@ -211,6 +211,7 @@ fun MainScreen(
     }
     val tasks = viewModel(key = "tasks") { TaskViewModel(diary) }
     val news = viewModel(key = "news") { NewsViewModel(diary) }
+    val appointments = viewModel(key = "appointments") { AppointmentsViewModel(diary) }
     val sharing = viewModel(key = "sharing") { SharingViewModel(diary) }
     // Davetli kişinin izinleri sunucuya ulaşılınca öğrenilir; telefondaki kart o zamana kadar da açılabilsin.
     val seesCare = diary.seesCare || diary.me == null && OfflineCards.isOn(context)
@@ -252,7 +253,7 @@ fun MainScreen(
         Tab.LIVE -> !live.signingIn && !live.showInsulin && !pump.signingIn && !pump.showInsulin && !(live.showNight && live.login != null)
         Tab.DAILY -> !diary.formOpen && !sharing.formOpen
         Tab.REPORT -> true
-        Tab.CARE -> !care.formOpen && !health.formOpen && !(tasks.opened && tasks.formOpen) && diary.state !is DayState.SignedOut
+        Tab.CARE -> !care.formOpen && !health.formOpen && !appointments.formOpen && !(tasks.opened && tasks.formOpen) && diary.state !is DayState.SignedOut
     }
     fun connectDiary() {
         sharing.leave()
@@ -390,7 +391,7 @@ fun MainScreen(
                         if (export.possible) LinkCard(live.login?.let { listOfNotNull(it.vendor.title, live.person).joinToString(" · ") } ?: pump.title ?: tr("Otomatik kayıt"), export.summary) { tab = Tab.LIVE }
                     }
                     Tab.REPORT -> ReportScreen(diary)
-                    Tab.CARE -> CareScreen(care, tasks, health, news)
+                    Tab.CARE -> CareScreen(care, tasks, health, news, appointments)
                 }
             }
         }
