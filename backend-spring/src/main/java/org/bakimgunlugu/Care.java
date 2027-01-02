@@ -54,7 +54,7 @@ class Care {
     private static final Map<String, Integer> DEFAULT_MONTHS =
             Map.of("hba1c", 3, "kidney", 12, "nerve", 12, "thyroid", 24, "celiac", 24, "eye", 24, "lipid", 36);
 
-    private static final List<String> LEVELS = List.of("emergency", "stop", "caution");
+    static final List<String> LEVELS = List.of("emergency", "stop", "caution");
     private static final String CARD_ID = "card";
     private static final Duration SOON = Duration.ofHours(24);
     private static final Duration WATCH = Duration.ofHours(24);

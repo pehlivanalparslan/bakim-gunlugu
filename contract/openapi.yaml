@@ -158,6 +158,32 @@ paths:
         "204": { description: Taşındı }
         "404": { description: Malzeme kaydı yok }
         "409": { description: O kadar adet yok ya da stok bu sırada değişti }
+  /api/v1/loop-setup:
+    get:
+      summary: Loop veya Trio'yu kişinin kendi Apple ve GitHub hesaplarıyla kurması için adımlar, uyumlu cihazlar ve derlemenin bitiş günü
+      description: >
+        Yalnız günlük sahibi açabilir. Sunucu derleme yapmaz, imzalamaz ve uygulama barındırmaz; Apple, GitHub veya imza anahtarı istemez ve saklamaz.
+        Derleme günü biliniyorsa bitişi /api/v1/care yanıtındaki todos ve reminders listelerine de girer. Örneği contract/expected/loop-setup.json dosyasındadır.
+      responses:
+        "200": { description: Kurulumun durumu, content: { application/json: { schema: { $ref: "#/components/schemas/LoopView" } } } }
+    put:
+      summary: Seçimleri ve işaretleri kaydeder; durumun tamamını değiştirir
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/LoopInput" } } } }
+      responses:
+        "200": { description: Yeni durum, content: { application/json: { schema: { $ref: "#/components/schemas/LoopView" } } } }
+        "400": { description: Uyarı onaylanmamış ya da değer geçersiz; anahtara benzeyen hesap adı da reddedilir }
+    delete:
+      summary: Kurulum kaydını siler; yinelenebilir
+      responses:
+        "204": { description: Kayıt yok }
+  /api/v1/loop-setup/check:
+    post:
+      summary: Kişinin herkese açık kopyasındaki çalışmaların sonucunu GitHub'dan giriş yapmadan okur
+      responses:
+        "200": { description: Yeni durum, content: { application/json: { schema: { $ref: "#/components/schemas/LoopView" } } } }
+        "400": { description: Uygulama veya GitHub adı seçilmemiş }
+        "429": { description: Bir dakika dolmadı }
+        "503": { description: GitHub'a ulaşılamadı ya da saatlik sınır doldu; eski sonuç korunur }
   /api/v1/sleep-report/{days}:
     parameters:
       - { name: days, in: path, required: true, schema: { type: integer, enum: [7, 14, 30, 90] } }
@@ -1288,6 +1314,42 @@ components:
         stocks: { type: array, description: "Parçanın bütün yerlerdeki toplamı. Yeterli değişim kaydı yoksa bitiş tarihi yazılmaz, nedeni note içindedir.", items: { type: object, required: [item, name, remaining], properties: { item: { type: string }, name: { type: string }, remaining: { type: integer }, finishFrom: { type: string, format: date }, finishTo: { type: string, format: date }, note: { type: string } } } }
         trips: { type: array, description: Dönüş günü geçmemiş seyahatler, items: { type: object, required: [recordId, name, startsOn, endsOn, days, items], properties: { recordId: { type: string }, name: { type: string }, startsOn: { type: string, format: date }, endsOn: { type: string, format: date }, days: { type: integer }, items: { type: array, items: { type: object, required: [code, text, done], properties: { code: { type: string }, text: { type: string }, need: { type: integer }, inBag: { type: integer }, done: { type: boolean } } } } } } }
         hidden: { type: array, description: Kişiyle paylaşılmayan bölüm; boş gönderilir. Hepsi paylaşılıyorsa alan bulunmaz, items: { enum: [card, care] } }
+    LoopApp: { enum: [loop, trio] }
+    LoopInput:
+      type: object
+      properties:
+        accepted: { type: boolean, description: Uyarı okundu; false ise diğer alanlar boş olmalıdır }
+        app: { $ref: "#/components/schemas/LoopApp" }
+        github: { type: string, maxLength: 39, description: Herkese açık hesap veya kuruluş adı }
+        done: { type: array, description: Kişinin işaretlediği adımların kodları, items: { type: string } }
+        builtOn: { type: string, format: date, description: Kişinin yazdığı derleme günü; gelecekte olamaz }
+    LoopView:
+      type: object
+      required: [warnings, accepted, apps, devices, done, steps, note]
+      properties:
+        warnings: { type: array, items: { type: string } }
+        accepted: { type: boolean }
+        apps: { type: array, items: { type: object, required: [code, name, about], properties: { code: { $ref: "#/components/schemas/LoopApp" }, name: { type: string }, about: { type: string } } } }
+        devices: { type: array, items: { type: object, required: [title, items], properties: { title: { type: string }, items: { type: array, items: { type: object, required: [name, loop, trio, note], properties: { name: { type: string }, loop: { type: string }, trio: { type: string }, note: { type: string } } } } } } }
+        app: { $ref: "#/components/schemas/LoopApp" }
+        github: { type: string }
+        done: { type: array, description: Kişinin işaretledikleri; kaydederken geri gönderilir, items: { type: string } }
+        steps: { type: array, description: Uyarı onaylanıp uygulama seçilene kadar boştur, items: { $ref: "#/components/schemas/LoopStep" } }
+        checkedAt: { type: string, format: date-time }
+        build: { type: object, description: "90 günlük süre. by: github okundu, self kişi yazdı", required: [builtOn, expiresOn, daysLeft, status, by], properties: { builtOn: { type: string, format: date }, expiresOn: { type: string, format: date }, daysLeft: { type: integer }, status: { enum: [ok, soon, urgent, expired] }, by: { enum: [github, self] } } }
+        builtOn: { type: string, format: date, description: Kişinin yazdığı gün }
+        note: { type: string }
+    LoopStep:
+      type: object
+      required: [code, title, lines, links, status]
+      properties:
+        code: { type: string }
+        title: { type: string }
+        lines: { type: array, items: { type: string } }
+        links: { type: array, description: Projelerin kendi belgeleri, items: { type: object, required: [name, url], properties: { name: { type: string }, url: { type: string } } } }
+        status: { enum: [done, next, open, running, failed] }
+        by: { enum: [github, self], description: Yalnız done ise }
+        message: { type: string, description: GitHub'daki sonucun açıklaması }
     MealOutcomes:
       type: object
       required: [days, from, to, now, target, timing, meals, similar]

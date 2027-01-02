@@ -76,6 +76,16 @@ Göremediği ayara "kontrol edilmedi" yazar. Sensörün kendi alarmının yerine
 30 ve 7 gün, kontrole 7 gün kala bildirim gelir. Zamanları sunucu hesaplar (`Care.java`), telefon kurar. Başka cihazda yapılan değişiklik telefona
 uygulama açılınca ulaşır. İstenirse bildirimde ayrıntı yerine yalnız "Bakım zamanı" yazar. Android'de pil kısıtlaması açıksa bildirim gecikebilir. Web bildirim göndermez.
 
+### Loop veya Trio kurulumu
+
+Bakım bölümündeki yardımcı, kişinin Loop veya Trio'yu **kendi** Apple geliştirici üyeliği ve GitHub hesabıyla, projelerin resmî tarayıcı yolunu kullanarak (Mac olmadan) kurmasına eşlik eder. Yalnız günlük sahibi görür. Loop ve Trio onaylı tıbbi cihaz değildir; kuran ve kullanan kişi sorumludur.
+
+- Sunucu hiçbir şey derlemez, imzalamaz, barındırmaz. Apple, GitHub veya imza anahtarı için alan yoktur; hesap adı alanı jetona benzeyen değeri reddeder.
+- Tedavi ayarı önerilmez. Adımlar kısa özettir, ayrıntı için [LoopDocs](https://loopkit.github.io/loopdocs/) ve [Trio belgeleri](https://triodocs.org/) açılır. Metinler ve cihaz listesi `LoopGuide.java` içindedir ve 28 Aralık 2026'da okunan kaynaklara dayanır; yayımdan önce yeniden bakılmalıdır.
+- Kişi GitHub adını yazarsa sonuçlar herkese açık Actions sayfasından, giriş yapmadan okunur (`loop.github-url`; GitHub bir sunucuya saatte 60 istek verir). En az 5 dakika süren başarılı iş derleme sayılır, çünkü zamanlanmış çalışma yeni bir şey derlemeden de yeşil olabilir. Adımı hiç başlamamış başarısız iş "GitHub'da boş Mac yok" diye gösterilir. Bu iki kural gerçek bir kopyayla denenmedi; sonuç yanlışsa kişi günü elle yazar.
+- TestFlight derlemesi 90 gün açılır. 30, 7 ve 1 gün kala hatırlatma kurulur, son 30 günde yapılacaklarda görünür.
+- Durum şifreli ayarlarda saklanır, silinebilir. Sözleşme: `/api/v1/loop-setup`.
+
 ### Tıbbi belgeler ve sağlık verileri
 
 - **Belgeler:** fotoğraf veya PDF (dosya başına en çok 15 MB, belge başına 10 dosya). Web'den seçilir; telefonda çekilir, taranır,

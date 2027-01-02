@@ -12,7 +12,7 @@ const sent: { url: string; method: string; body: any }[] = [];
 function serve(view = sample(), save: () => Response = () => new Response(null, { status: 204 })) {
   sent.length = 0;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-    if (!init?.method) return new Response(JSON.stringify(url.endsWith('/health') ? expected('health') : view));
+    if (!init?.method) return new Response(JSON.stringify(url.endsWith('/health') ? expected('health') : url.endsWith('/loop-setup') ? expected('loop-setup') : view));
     sent.push({ url, method: init.method, body: init.body && JSON.parse(String(init.body)) });
     return url.endsWith('exercise-check') ? new Response(JSON.stringify({ level: 'stop', title: 'Henüz başlamayın', steps: ['Karbonhidrat verin.'] })) : save();
   });

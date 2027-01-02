@@ -3,6 +3,7 @@ package org.bakimgunlugu;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
@@ -74,6 +75,13 @@ final class CareModel {
             String now, List<Todo> todos, List<Device> devices, List<Site> sites, String nextSite, List<Supply> supplies,
             List<Checkup> checkups, Ketone ketone, String lowWatchUntil, CardView card, List<CareRecord> records, List<Reminder> reminders,
             List<Stock> stocks, List<Trip> trips, List<String> hidden) {
+
+        /** Başka bir bölümden gelen işler, önem ve zaman sırasına girer. */
+        CareView adding(List<Todo> moreTodos, List<Reminder> moreReminders) {
+            return new CareView(now, Stream.concat(todos.stream(), moreTodos.stream()).sorted(Comparator.comparing(t -> Care.LEVELS.indexOf(t.level()))).toList(),
+                    devices, sites, nextSite, supplies, checkups, ketone, lowWatchUntil, card, records,
+                    Stream.concat(reminders.stream(), moreReminders.stream()).sorted(Comparator.comparing(r -> CareRules.instant(r.at()))).toList(), stocks, trips, hidden);
+        }
 
         /** Yalnız paylaşılan bölümler. hidden: care, card; hepsi paylaşılıyorsa yoktur. */
         CareView forPerson(Person person) {

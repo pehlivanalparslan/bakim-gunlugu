@@ -17,6 +17,7 @@ class Settings {
     private static final String OWNER_NAME = "owner-name";
     private static final String AI = "ai";
     private static final String CONSENT = "consent";
+    private static final String LOOP = "loop-setup";
     private static final String SEPARATE_DOSES = "separate-doses";
 
     private final JdbcClient db;
@@ -102,7 +103,24 @@ class Settings {
     }
 
     void deleteConsent() {
-        db.sql("DELETE FROM sealed_setting WHERE id = :id").param("id", CONSENT).update();
+        delete(CONSENT);
+    }
+
+    /** Hiç açılmadıysa boştur. */
+    Optional<LoopModel.Saved> loop() {
+        return read(LOOP, LoopModel.Saved.class);
+    }
+
+    void saveLoop(LoopModel.Saved saved) {
+        save(LOOP, saved);
+    }
+
+    void deleteLoop() {
+        delete(LOOP);
+    }
+
+    private void delete(String id) {
+        db.sql("DELETE FROM sealed_setting WHERE id = :id").param("id", id).update();
     }
 
     private <T> Optional<T> read(String id, Class<T> type) {

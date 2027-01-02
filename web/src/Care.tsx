@@ -7,6 +7,7 @@ import { NotesPanel, TripsPanel } from './DailyPanels';
 import { formatDateTime, formatDay, formatNumber, formatPercent } from './format';
 import { HealthPanels } from './Health';
 import { Icon } from './Icon';
+import { LoopPanel } from './LoopSetup';
 import { useMay, useOwner } from './me';
 import { newest } from './newest';
 import { useAutoRefresh } from './useAutoRefresh';
@@ -67,7 +68,7 @@ export function Care({ personal = false, onSignedOut = () => {} }: { personal?: 
       {!view && !failed && <p role="status">{tr('Yükleniyor…')}</p>}
       {notice && <p role="status" className="banner">{notice}</p>}
       {view && (
-        <Sections view={view} personal={personal} ask={ask} reload={() => load.current()}>
+        <Sections view={view} personal={personal} ask={ask} reload={() => load.current()} loads={loads} onSignedOut={onSignedOut}>
           <HealthPanels personal={personal} loads={loads} onOpen={(open) => { setHealthOpen(open); if (open) setNotice(undefined); }} onSignedOut={onSignedOut}
             onDone={(text) => { setNotice(text); load.current(); }} />
         </Sections>
@@ -80,7 +81,7 @@ export function Care({ personal = false, onSignedOut = () => {} }: { personal?: 
   );
 }
 
-function Sections({ view, personal, ask, reload, children }: { view: CareView; personal: boolean; ask: (request: FormRequest) => void; reload: () => void; children: ReactNode }) {
+function Sections({ view, personal, ask, reload, loads, onSignedOut, children }: { view: CareView; personal: boolean; ask: (request: FormRequest) => void; reload: () => void; loads: number; onSignedOut: () => void; children: ReactNode }) {
   const may = useMay();
   const write = may('write');
   const owner = useOwner();
@@ -182,6 +183,7 @@ function Sections({ view, personal, ask, reload, children }: { view: CareView; p
         </Panel>
 
         {owner && <TripsPanel view={view} ask={ask} reload={reload} />}
+        {owner && <LoopPanel loads={loads} onChanged={reload} onSignedOut={onSignedOut} />}
         {owner && <NotesPanel view={view} ask={ask} />}
         </>}
 

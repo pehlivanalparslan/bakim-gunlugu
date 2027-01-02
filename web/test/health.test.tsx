@@ -13,7 +13,7 @@ const sent: { url: string; method: string; type?: string; body: any }[] = [];
 function serve(health = expected('health'), save: (url: string) => Response = ok) {
   sent.length = 0;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-    if (!init?.method) return new Response(JSON.stringify(url.endsWith('/health') ? health : expected('care')));
+    if (!init?.method) return new Response(JSON.stringify(url.endsWith('/health') ? health : expected(url.endsWith('/loop-setup') ? 'loop-setup' : 'care')));
     const blob = init.body instanceof Blob;
     sent.push({ url, method: init.method, type: (init.headers as Record<string, string>)['Content-Type'], body: blob ? init.body : init.body && JSON.parse(String(init.body)) });
     return save(url);

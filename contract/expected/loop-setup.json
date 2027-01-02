@@ -1,0 +1,251 @@
+{
+  "warnings" : [ "Loop ve Trio onaylı tıbbi cihaz değildir. Gönüllülerin geliştirdiği açık kaynaklı projelerdir ve insülin verişini kendiliğinden değiştirir.", "Uygulamayı siz derler, siz kurar ve kendi sorumluluğunuzda kullanırsınız. Pompa ve sensör üreticileri bu kullanımı desteklemez.", "Başlamadan önce diyabet ekibinizle konuşun. Sistem durursa kullanacağınız yazılı bir yedek planınız, kaleminiz ve parmak ucu ölçüm cihazınız olsun.", "Bu uygulamanın iki projeyle de bağı yoktur. Kurulumu sizin adınıza yapmaz, tedavi ayarı önermez ve pompaya komut göndermez.", "Apple ve GitHub şifrenizi, anahtarlarınızı ve jetonlarınızı buraya yazmayın. Uygulama bunları istemez." ],
+  "accepted" : true,
+  "apps" : [ {
+    "code" : "loop",
+    "name" : "Loop",
+    "about" : "iPhone 11 veya yenisi ya da iPhone SE (2. nesil ve sonrası), iOS 18 veya üstü."
+  }, {
+    "code" : "trio",
+    "name" : "Trio",
+    "about" : "iPhone XS, XR veya yenisi ya da iPhone SE (2. nesil ve sonrası), iOS 17.6 veya üstü."
+  } ],
+  "devices" : [ {
+    "title" : "Pompalar",
+    "items" : [ {
+      "name" : "Omnipod DASH",
+      "loop" : "Evet",
+      "trio" : "Evet",
+      "note" : "Türkiye'de Medsalus satıyor. iPhone 16 ve 17e'de bazı podlarla bağlantı sorunu bildiriliyor."
+    }, {
+      "name" : "Medtrum Nano",
+      "loop" : "Evet",
+      "trio" : "Evet",
+      "note" : "Üreticinin Türkiye sitesi var; satışını ve fiyatını üreticiye sorun."
+    }, {
+      "name" : "Eski Medtronic (515–754)",
+      "loop" : "Bazı modeller",
+      "trio" : "Bazı modeller",
+      "note" : "Ara cihaz (RileyLink) gerekir. 523/723'te yazılım 2.4, 554/754'te 2.6A veya daha eski olmalı; yazılım geri alınamaz."
+    }, {
+      "name" : "Dana-i, DanaRS-v3",
+      "loop" : "Evet",
+      "trio" : "Evet",
+      "note" : "Türkiye'de satıldığını gösteren bir kaynak bulunamadı."
+    }, {
+      "name" : "Omnipod 5",
+      "loop" : "Evet",
+      "trio" : "Evet",
+      "note" : "Türkiye'de satıldığını gösteren bir kaynak bulunamadı."
+    }, {
+      "name" : "Tandem Mobi",
+      "loop" : "Deneme sürümünde",
+      "trio" : "Deneme sürümünde",
+      "note" : "Türkiye'de satıldığını gösteren bir kaynak bulunamadı."
+    }, {
+      "name" : "Medtronic 770G, 780G",
+      "loop" : "Hayır",
+      "trio" : "Hayır",
+      "note" : "Bu iki sistemle kullanılamaz."
+    } ]
+  }, {
+    "title" : "Sensörler",
+    "items" : [ {
+      "name" : "Dexcom G7, ONE+",
+      "loop" : "Evet",
+      "trio" : "Evet",
+      "note" : "Türkiye'de Medsalus satıyor."
+    }, {
+      "name" : "Dexcom G6, ONE",
+      "loop" : "Evet",
+      "trio" : "Evet",
+      "note" : "Medsalus, G6 vericisinin satışını bitirdiğini yazıyor."
+    }, {
+      "name" : "FreeStyle Libre 2, 2 Plus",
+      "loop" : "Bazı modeller",
+      "trio" : "Bazı modeller",
+      "note" : "Sensörün modeline ve satıldığı ülkeye bağlıdır; almadan önce resmî listeye bakın."
+    }, {
+      "name" : "FreeStyle Libre 3, 3 Plus",
+      "loop" : "Deneme sürümünde",
+      "trio" : "Evet",
+      "note" : "Trio'ya bağlıyken Libre uygulaması çalışmaz."
+    }, {
+      "name" : "Accu-Chek SmartGuide",
+      "loop" : "Hayır",
+      "trio" : "Evet",
+      "note" : "Trio'da iki kez parmak ucuyla ayarlanır."
+    }, {
+      "name" : "Eversense E3, 365",
+      "loop" : "Evet",
+      "trio" : "Evet",
+      "note" : "Türkiye'de satıldığını gösteren bir kaynak bulunamadı."
+    }, {
+      "name" : "Medtronic Guardian",
+      "loop" : "Hayır",
+      "trio" : "Hayır",
+      "note" : "İki uygulama da bu sensörü doğrudan okumaz."
+    } ]
+  } ],
+  "app" : "loop",
+  "github" : "ayse-t1d",
+  "done" : [ "team", "devices", "apple", "secrets" ],
+  "steps" : [ {
+    "code" : "team",
+    "title" : "Diyabet ekibinizle konuşun",
+    "lines" : [ "Loop kullanmak istediğinizi söyleyin ve hangi ayarları birlikte belirleyeceğinizi konuşun.", "Sistem durursa, pompa bozulursa veya telefon kaybolursa ne yapacağınızı yazılı alın." ],
+    "links" : [ {
+      "name" : "Proje hakkında",
+      "url" : "https://loopkit.github.io/loopdocs/"
+    } ],
+    "status" : "done",
+    "by" : "self"
+  }, {
+    "code" : "devices",
+    "title" : "Pompa, sensör ve telefonu kontrol edin",
+    "lines" : [ "Pompanız ve sensörünüz listede olmalı. Listede olmayan pompa çalışmaz; satın almadan önce resmî listeye bakın.", "Telefonun kendiliğinden iOS güncellemesini kapatın. Yeni iOS sürümü, Loop yeniden derlenene kadar sorun çıkarabilir." ],
+    "links" : [ {
+      "name" : "Pompalar",
+      "url" : "https://loopkit.github.io/loopdocs/intro/pump/"
+    }, {
+      "name" : "Sensörler",
+      "url" : "https://loopkit.github.io/loopdocs/intro/cgm/"
+    }, {
+      "name" : "Telefonlar",
+      "url" : "https://loopkit.github.io/loopdocs/intro/phone/"
+    } ],
+    "status" : "done",
+    "by" : "self"
+  }, {
+    "code" : "apple",
+    "title" : "Apple geliştirici üyeliği alın",
+    "lines" : [ "Üyelik yılda 99 dolardır ve onaylanması birkaç gün sürebilir. Üyelik biterse uygulama yenilenemez.", "Apple yılda birkaç kez sözleşmesini yeniler; onaylamazsanız derleme başarısız olur." ],
+    "links" : [ {
+      "name" : "Değerleri toplama",
+      "url" : "https://loopkit.github.io/loopdocs/browser/secrets/"
+    } ],
+    "status" : "done",
+    "by" : "github"
+  }, {
+    "code" : "github",
+    "title" : "GitHub hesabı açın",
+    "lines" : [ "Ücretsiz hesap yeterlidir. Hesabın adını aşağıya yazarsanız sonraki adımların sonucu buradan denetlenir." ],
+    "links" : [ {
+      "name" : "GitHub",
+      "url" : "https://github.com/signup"
+    } ],
+    "status" : "done",
+    "by" : "github"
+  }, {
+    "code" : "secrets",
+    "title" : "Altı değeri toplayın",
+    "lines" : [ "TEAMID, FASTLANE_ISSUER_ID, FASTLANE_KEY_ID ve FASTLANE_KEY Apple'dan, GH_PAT GitHub'dan alınır. MATCH_PASSWORD'ü kendiniz belirlersiniz.", "Hepsini kendi parola yöneticinizde saklayın. Bu uygulamaya, mesajlara veya ekran görüntüsüne koymayın.", "GH_PAT için \"workflow\" yetkisini ve \"No expiration\" seçeneğini işaretleyin." ],
+    "links" : [ {
+      "name" : "Değerleri toplama",
+      "url" : "https://loopkit.github.io/loopdocs/browser/secrets/"
+    } ],
+    "status" : "done",
+    "by" : "github"
+  }, {
+    "code" : "fork",
+    "title" : "Projeyi kendi hesabınıza kopyalayın",
+    "lines" : [ "LoopKit/LoopWorkspace projesini \"Fork\" ile kopyalayın. Kopyanın adını değiştirmeyin.", "Altı değeri GitHub'da Settings, Secrets and variables, Actions bölümüne birebir aynı adlarla girin.", "Aynı yerde Variables sekmesine ENABLE_NUKE_CERTS adıyla true yazın; sertifika bununla kendiliğinden yenilenir." ],
+    "links" : [ {
+      "name" : "Kopyayı hazırlama",
+      "url" : "https://loopkit.github.io/loopdocs/browser/prepare-fork/"
+    }, {
+      "name" : "LoopKit/LoopWorkspace",
+      "url" : "https://github.com/LoopKit/LoopWorkspace"
+    } ],
+    "status" : "done",
+    "by" : "github"
+  }, {
+    "code" : "validate",
+    "title" : "Değerleri doğrulayın",
+    "lines" : [ "Kopyanızda Actions sekmesini açın, \"1. Validate Secrets\" iş akışını çalıştırın. Bir iki dakikada yeşil olur." ],
+    "links" : [ {
+      "name" : "Kimlikleri hazırlama",
+      "url" : "https://loopkit.github.io/loopdocs/browser/identifiers/"
+    } ],
+    "status" : "done",
+    "by" : "github"
+  }, {
+    "code" : "identifiers",
+    "title" : "Kimlikleri oluşturun",
+    "lines" : [ "Yine Actions sekmesinde \"2. Add Identifiers\" iş akışını çalıştırın ve yeşil olmasını bekleyin." ],
+    "links" : [ {
+      "name" : "Kimlikleri hazırlama",
+      "url" : "https://loopkit.github.io/loopdocs/browser/identifiers/"
+    } ],
+    "status" : "done",
+    "by" : "github"
+  }, {
+    "code" : "appstore",
+    "title" : "Apple tarafını hazırlayın",
+    "lines" : [ "App Group oluşturup belgede yazan kimliklerin hepsine ekleyin.", "Loop kimliğinde Time Sensitive Notifications özelliğini açın; kapalıysa derleme başarısız olur.", "App Store Connect'te uygulama kaydını oluşturun. Uygulama mağazada yayımlanmaz." ],
+    "links" : [ {
+      "name" : "Uygulamayı hazırlama",
+      "url" : "https://loopkit.github.io/loopdocs/browser/prepare-app/"
+    } ],
+    "status" : "done",
+    "by" : "github"
+  }, {
+    "code" : "testflight",
+    "title" : "TestFlight grubuna kendinizi ekleyin",
+    "lines" : [ "İç test grubu açın ve kullanacak yetişkinin Apple hesabını ekleyin.", "Küçük çocuk TestFlight'ı kendi hesabıyla kullanamaz. Çocuğun telefonuna nasıl kurulacağı bir sonraki kurma adımının belgesinde yazar." ],
+    "links" : [ {
+      "name" : "TestFlight grubu",
+      "url" : "https://loopkit.github.io/loopdocs/browser/tf-users/"
+    } ],
+    "status" : "next"
+  }, {
+    "code" : "build",
+    "title" : "Loop uygulamasını derleyin",
+    "lines" : [ "Actions sekmesinde \"4. Build Loop\" iş akışını çalıştırın. Yaklaşık yarım saat sürer; bitmeden yenisini başlatmayın.", "GitHub'da boş Mac yoksa derleme yaklaşık 15 dakika sonra düşer. Hafta sonu veya hafta içi 04.00–12.00 arasında yeniden deneyin." ],
+    "links" : [ {
+      "name" : "Derleme",
+      "url" : "https://loopkit.github.io/loopdocs/browser/build-yml/"
+    }, {
+      "name" : "Hatalar",
+      "url" : "https://loopkit.github.io/loopdocs/browser/bb-errors/"
+    } ],
+    "status" : "failed",
+    "message" : "GitHub işi başlatacak bilgisayar ayıramadı. Büyük olasılıkla sizin ayarlarınızda hata yok; değerleri ve sertifikaları değiştirmeden sonra yeniden çalıştırın."
+  }, {
+    "code" : "install",
+    "title" : "Telefona kurun",
+    "lines" : [ "Yeşil işaretten yarım saat bir saat sonra Apple'dan e-posta gelir. TestFlight uygulamasından kurun.", "TestFlight'ta otomatik güncellemeyi kapatın; yeni sürüme ne zaman geçeceğinizi siz seçin." ],
+    "links" : [ {
+      "name" : "Telefona kurma",
+      "url" : "https://loopkit.github.io/loopdocs/browser/phone-install/"
+    } ],
+    "status" : "open"
+  }, {
+    "code" : "settings",
+    "title" : "Ayarları ekibinizle girin",
+    "lines" : [ "Bazal, oran, duyarlılık, hedef ve güvenlik sınırlarını diyabet ekibinizle belirleyin. Bu uygulama değer önermez.", "Pompayı bağlamadan önce projenin güvenlik ve ayar sayfalarını baştan sona okuyun." ],
+    "links" : [ {
+      "name" : "Güvenlik soruları",
+      "url" : "https://loopkit.github.io/loopdocs/faqs/safety-faqs/"
+    } ],
+    "status" : "open"
+  }, {
+    "code" : "nightscout",
+    "title" : "Nightscout ve bu günlüğe bağlayın",
+    "lines" : [ "Loop'ta Settings, Services, Nightscout yolunu izleyip sitenizin adresini ve API_SECRET değerini girin.", "Adres https:// ile başlasın, sonunda eğik çizgi olmasın.", "Sonra bu uygulamanın telefondaki Cihazlarım ekranında Nightscout'u seçin. Uygulama yalnız okur; mümkünse okuma yetkili bir jeton kullanın." ],
+    "links" : [ {
+      "name" : "Nightscout",
+      "url" : "https://loopkit.github.io/loopdocs/setup/services/"
+    } ],
+    "status" : "open"
+  } ],
+  "checkedAt" : "2026-12-28T12:00:00+03:00",
+  "build" : {
+    "builtOn" : "2026-10-10",
+    "expiresOn" : "2027-01-08",
+    "daysLeft" : 11,
+    "status" : "soon",
+    "by" : "github"
+  },
+  "note" : "Adımlar ve cihaz listesi projelerin belgelerinden 28 Aralık 2026'da alındı. Bağlantıdaki belge farklı yazıyorsa belgeye uyun."
+}

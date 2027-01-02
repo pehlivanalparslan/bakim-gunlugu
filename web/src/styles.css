@@ -332,6 +332,14 @@ main.care { padding-bottom: 2rem; }
 .care-row strong { font-weight: 600; }
 .care-row > span { display: grid; min-width: 0; } .care-row .end { flex: none; margin-left: auto; max-width: 50%; justify-items: end; text-align: right; }
 .tag { padding: .0625rem .5rem; border-radius: .5rem; background: var(--notice-background); color: var(--notice-text); font-size: .875rem; }
+.loop-guide { display: grid; gap: 1rem; } .loop-guide summary { min-height: 2.75rem; display: flex; align-items: center; justify-content: space-between; gap: .25rem .75rem; flex-wrap: wrap; font-weight: 600; cursor: pointer; } .loop-guide summary .meta { font-weight: 400; }
+.loop-guide :is(form, details[open]) { display: grid; gap: .625rem; }
+.loop-steps { list-style: none; padding: 0; display: grid; } .loop-steps .notes { padding-left: 1.125rem; }
+.loop-guide summary { padding: 0; } .loop-guide summary::after { content: '⌄'; content: '⌄' / ''; margin-left: auto; font-weight: 400; } .loop-guide details[open] > summary::after { rotate: 180deg; }
+.loop-steps li { border-top: 1px solid var(--line); padding: .25rem 0; } .loop-steps .notes li { border: 0; padding: 0; }
+.loop-links { display: flex; flex-wrap: wrap; gap: .25rem 1rem; } .loop-links a { min-height: 2.75rem; display: inline-flex; align-items: center; }
+.loop-devices { width: 100%; border-collapse: collapse; } .loop-devices caption { text-align: left; font-weight: 600; padding: .5rem 0; }
+.loop-devices :is(th, td) { text-align: left; vertical-align: top; padding: .5rem .5rem .5rem 0; border-top: 1px solid var(--line); font-size: .9375rem; } .loop-devices th[scope=row] { font-weight: 600; } .loop-devices th .meta { display: block; font-weight: 400; }
 .todos { display: grid; gap: .5rem; margin-top: .625rem; }
 .todos li, .advice { padding: .75rem .875rem; border-radius: .875rem; background: var(--notice-background); color: var(--notice-text); }
 .todos .stop, .todos .emergency { border-left: 5px solid currentColor; font-weight: 600; }
