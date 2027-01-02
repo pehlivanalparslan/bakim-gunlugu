@@ -13,7 +13,8 @@ kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarg
 // Çeviriler dört parçada ortaktır.
 sourceSets.main {
     resources.srcDir(rootProject.file("../contract"))
-    resources.include("i18n/*.json", "voice-en.json")
+    resources.srcDir(rootProject.file("../design"))
+    resources.include("i18n/*.json", "voice-en.json", "designs.json")
 }
 
 dependencies {

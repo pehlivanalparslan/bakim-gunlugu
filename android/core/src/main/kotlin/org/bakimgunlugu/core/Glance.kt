@@ -36,7 +36,11 @@ sealed interface Glance {
     companion object {
         fun of(saved: SavedSource?, now: Instant): Glance {
             if (saved == null || saved.rejected != null) return NeedsApp
-            val last = saved.last ?: return NoData
+            return ofReading(saved.last, now)
+        }
+
+        fun ofReading(last: GlucoseReading?, now: Instant): Glance {
+            if (last == null) return NoData
             return if (last.isStale(now)) Stale(last) else Current(last)
         }
     }

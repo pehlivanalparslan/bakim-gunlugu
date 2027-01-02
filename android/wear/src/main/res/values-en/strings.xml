@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Care Diary</string>
+    <string name="sugar">Live glucose</string>
+    <string name="sugar_description">The last reading, its direction and how many minutes ago it was taken. Does not sound alarms.</string>
+</resources>

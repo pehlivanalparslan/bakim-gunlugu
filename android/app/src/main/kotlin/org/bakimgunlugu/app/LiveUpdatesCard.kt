@@ -105,4 +105,49 @@ internal fun LiveUpdatesCards(brief: Boolean = false) {
     }
     AlertsCard(access.alerts, access.notifications, { openNotificationSettings(context) }, brief) { on -> if (on) askThen(::turnAlerts) else turnAlerts(false) }
     if (access.alerts && !brief) AlertCheckCard()
+    if (!brief) OtherScreensCard(access.on) { on, set ->
+        // İkisi de arka plan yenilemesinin aldığı ölçümle çalışır.
+        if (on && !access.on) askThen { turn(true); set(true) } else set(on)
+    }
+}
+
+/** Saat ve araç: telefonun aldığı son ölçüm başka ekranlara gider. İkisi de kapalı başlar. */
+@Composable
+private fun OtherScreensCard(updates: Boolean, turn: (Boolean, (Boolean) -> Unit) -> Unit) {
+    val context = LocalContext.current
+    var watch by remember { mutableStateOf(WatchLink.isOn(context)) }
+    var car by remember { mutableStateOf(CarDisplay.isOn(context)) }
+    var ready by remember { mutableStateOf<Boolean?>(null) }
+    LifecycleResumeEffect(watch) {
+        if (watch) WatchLink.open(context).watchReady { ready = it }
+        onPauseOrDispose {}
+    }
+    Panel {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Heading(tr("Saatte göster"), style = Type.section)
+            if (!watch) Small(tr("Wear OS saatinde kutucuk ve saat kadranı bileşeni. Yalnız son ölçüm ve varsa ad gönderilir; hesabınız ve şifreniz telefonda kalır."))
+            else {
+                Small(tr("Açık. Telefon her yeni ölçümü saate gönderir; 15 dakika yeni ölçüm gelmezse saat \"Güncel değil\" yazar."))
+                if (!updates) Notice { NoticeText(tr("Kilit ekranında göster kapalı; saat yenilenmez.")) }
+                if (ready == false) Notice { NoticeText(tr("Bağlı saatte Bakım Günlüğü kurulu değil veya saat uzakta.")) }
+            }
+            SecondButton(if (watch) tr("Saatte göstermeyi kapat") else tr("Saatte göstermeyi aç")) {
+                turn(!watch) { on -> WatchLink.setOn(context, on); watch = on }
+            }
+        }
+    }
+    if (CarDisplay.available) Panel {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Heading(tr("Araçta göster (Android Auto)"), style = Type.section)
+            if (!car) Small(tr("Telefon araca bağlıyken değer, yönü ve saati araç ekranında sessiz bir ileti olarak görünür. Araçtaki herkes görebilir."))
+            else {
+                Small(tr("Açık. Bildirim yalnız araca bağlanınca, şeker düşünce ve değer güncelliğini yitirince öne çıkar; bunun dışında sessizce yenilenir."))
+                if (!updates) Notice { NoticeText(tr("Kilit ekranında göster kapalı; araçta değer görünmez.")) }
+                Small(tr("Bir kez yapılacak: telefonda Android Auto ayarlarında \"Sürüm\" satırına 10 kez dokunun, sağ üstteki menüden Geliştirici ayarları'nı açıp \"Bilinmeyen kaynaklar\"ı işaretleyin. İleti bildirimleri de açık olmalı."))
+            }
+            SecondButton(if (car) tr("Araçta göstermeyi kapat") else tr("Araçta göstermeyi aç")) {
+                turn(!car) { on -> CarDisplay.setOn(context, on); car = on }
+            }
+        }
+    }
 }

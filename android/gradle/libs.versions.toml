@@ -11,8 +11,26 @@ core = "1.19.0"
 healthConnect = "1.1.0"
 textRecognition = "16.0.1"
 zxing = "3.5.4"
+playServicesWearable = "20.0.1"
+carApp = "1.8.0"
+wearCompose = "1.7.2"
+tiles = "1.6.2"
+protolayout = "1.4.2"
+complications = "1.3.0"
+concurrent = "1.3.0"
+jna = "5.19.1"
 
 [libraries]
+play-services-wearable = { module = "com.google.android.gms:play-services-wearable", version.ref = "playServicesWearable" }
+car-app = { module = "androidx.car.app:app", version.ref = "carApp" }
+wear-compose-material3 = { module = "androidx.wear.compose:compose-material3", version.ref = "wearCompose" }
+wear-compose-foundation = { module = "androidx.wear.compose:compose-foundation", version.ref = "wearCompose" }
+wear-tiles = { module = "androidx.wear.tiles:tiles", version.ref = "tiles" }
+wear-tiles-renderer = { module = "androidx.wear.tiles:tiles-renderer", version.ref = "tiles" }
+wear-protolayout = { module = "androidx.wear.protolayout:protolayout", version.ref = "protolayout" }
+wear-complications = { module = "androidx.wear.watchface:watchface-complications-data-source-ktx", version.ref = "complications" }
+concurrent-futures = { module = "androidx.concurrent:concurrent-futures", version.ref = "concurrent" }
+jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
 zxing = { module = "com.google.zxing:core", version.ref = "zxing" }
 health-connect = { module = "androidx.health.connect:connect-client", version.ref = "healthConnect" }
 text-recognition = { module = "com.google.mlkit:text-recognition", version.ref = "textRecognition" }

@@ -12,4 +12,6 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "BakimGunlugu"
-include(":core", ":app")
+include(":core", ":app", ":wear", ":desktop")
+// Mac ve Windows göstergesi aynı çekirdeği kullanır ama Android uygulaması değildir.
+project(":desktop").projectDir = file("../desktop")

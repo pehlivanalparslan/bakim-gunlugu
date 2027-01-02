@@ -1,0 +1,5 @@
+<!-- Kutucuk seçim ekranındaki örnek; gerçek değer içermez. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape android:shape="oval"><solid android:color="#000000" /><size android:width="400dp" android:height="400dp" /></shape></item>
+    <item android:width="160dp" android:height="160dp" android:gravity="center" android:drawable="@drawable/ic_drop" />
+</layer-list>

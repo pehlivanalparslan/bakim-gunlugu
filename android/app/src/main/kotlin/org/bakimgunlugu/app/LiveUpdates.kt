@@ -14,10 +14,12 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
+import androidx.car.app.connection.CarConnection
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.lifecycle.Observer
 import java.io.File
 import java.time.Duration
 import java.time.Instant
@@ -67,6 +69,9 @@ object LiveUpdates {
     fun sync(context: Context) {
         val saved = openStore(context).load()
         updateWidgets(context, saved)
+        WatchLink.send(context, saved)
+        // Hizmet durduysa araçtaki değer de kalkar.
+        if (!isOn(context) || saved == null) CarDisplay.clear(context)
         val notifications = NotificationManagerCompat.from(context)
         notifications.cancel(SIGN_IN_ID)
         if (!Alerts.isOn(context) || saved == null) Alerts.clear(context)
@@ -151,6 +156,13 @@ class LiveService : Service() {
     private var failures = 0
     private var checking = false
     private var askedAt = 0L
+    /** Android Auto bağlı mı. Bağlantı kurulunca yeni ölçüm beklenmeden gösterilir. */
+    private var inCar = false
+    private val car by lazy { CarDisplay.connection(this) }
+    private val carChanged = Observer<Int> {
+        inCar = it == CarConnection.CONNECTION_TYPE_PROJECTION
+        CarDisplay.show(this, store.load(), inCar)
+    }
 
     /** Ekran açılınca veya internet gelince, beklenen ölçüm gecikmişse çalar saat beklenmez. */
     private val screen = object : BroadcastReceiver() {
@@ -167,10 +179,13 @@ class LiveService : Service() {
         running = this
         ContextCompat.registerReceiver(this, screen, IntentFilter(Intent.ACTION_SCREEN_ON), ContextCompat.RECEIVER_NOT_EXPORTED)
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
+        if (CarDisplay.available) car.observeForever(carChanged)
     }
 
     override fun onDestroy() {
         running = null
+        if (CarDisplay.available) car.removeObserver(carChanged)
+        CarDisplay.clear(this)
         unregisterReceiver(screen)
         getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network)
         scope.cancel()
@@ -255,6 +270,8 @@ class LiveService : Service() {
         val now = Instant.now()
         val saved = store.load()
         updateWidgets(this, saved, now)
+        WatchLink.send(this, saved)
+        CarDisplay.show(this, saved, inCar, now)
         if (saved == null || saved.rejected != null) {
             // Reddedilen giriş yeniden denenmez; hesap kilitlenmesin.
             LiveUpdates.sync(this)

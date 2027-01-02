@@ -25,6 +25,10 @@ android {
         versionName = "0.2.0"
         // Boşsa örnek sunucu yalnız emülatörde aranır (DayViewModel.kt). Cihazda denemek için: -PapiUrl=http://<adres>:8080
         buildConfigField("String", "API_URL", "\"${providers.gradleProperty("apiUrl").getOrElse("")}\"")
+        // Google Play, araç ekranında ileti biçimli şeker bildirimini kabul etmez. Mağaza için: -Pmagaza
+        val forStore = providers.gradleProperty("magaza").isPresent
+        buildConfigField("boolean", "CAR", "${!forStore}")
+        manifestPlaceholders["carApp"] = if (forStore) "@xml/car_app_none" else "@xml/car_app"
     }
     if (signingFile.exists()) {
         signingConfigs.create("release") {
@@ -58,6 +62,10 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     // Davetin kare kodu telefonda çizilir.
     implementation(libs.zxing)
+    // Saate yalnız son ölçüm gider.
+    implementation(libs.play.services.wearable)
+    // Yalnız Android Auto'nun bağlı olup olmadığını öğrenmek için.
+    implementation(libs.car.app)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.robolectric)

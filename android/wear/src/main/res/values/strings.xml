@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Bakım Günlüğü</string>
+    <string name="sugar">Canlı şeker</string>
+    <string name="sugar_description">Son ölçüm, yönü ve kaç dakika önce alındığı. Alarm vermez.</string>
+    <!-- Telefondaki uygulama saatte bu uygulamanın kurulu olduğunu buradan anlar (WatchLink.kt). -->
+    <string-array name="android_wear_capabilities" translatable="false">
+        <item>bakim_gunlugu_saat</item>
+    </string-array>
+</resources>

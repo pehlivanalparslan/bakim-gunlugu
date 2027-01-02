@@ -471,6 +471,23 @@ class DiaryClient(
         return decode(reply.body)
     }
 
+    /** Ekran kodunu bir kez kullanır; yalnız şekeri okuyabilen anahtarı döndürür. Günlük oturumu açılmaz. */
+    internal fun pairScreen(code: String): String {
+        checkServer()
+        val reply = send("POST", "screen", json.encodeToString(Code.serializer(), Code(code)), OFFLINE)
+        if (reply.status != 204) fail(reply, UNEXPECTED)
+        return cookies[ScreenLogin.COOKIE] ?: throw DiaryException(DiaryProblem.OTHER, UNEXPECTED)
+    }
+
+    internal fun screen(): ScreenView = get("screen")
+
+    /** Sunucudaki ekran kaydını da siler. */
+    internal fun leaveScreen() {
+        session()
+        val reply = send("DELETE", "screen", null, OFFLINE)
+        if (reply.status != 204) fail(reply, UNEXPECTED)
+    }
+
     private fun fail(reply: Reply, message: String, detailed: (String) -> String = { "$it." }): Nothing {
         if (reply.status == 401) throw DiaryException(DiaryProblem.SIGNED_OUT, tr("Oturum kapandı. Yeniden giriş yapın."))
         throw DiaryException(DiaryProblem.OTHER, detail(reply)?.let(detailed) ?: message)

@@ -236,11 +236,16 @@ data class GlucoseReading(@Serializable(InstantMillis::class) val time: Instant,
     /** 15 dakikadan eski ölçüm güncel sayılmaz. Gelecekteki saat, saat ayarının yanlış olduğunu gösterir. */
     fun isStale(now: Instant): Boolean {
         val age = Duration.between(time, now)
-        return age > Duration.ofMinutes(15) || isAhead(now)
+        return age > STALE_AFTER || isAhead(now)
     }
+
+    /** Ölçümün güncel sayılmaktan çıktığı an; kendini yenileyemeyen yüzeyler (saat, araç) değeri bu anda kaldırır. */
+    val staleAt: Instant get() = time + STALE_AFTER
 
     fun isAhead(now: Instant) = Duration.between(time, now) < Duration.ofMinutes(-5)
 }
+
+private val STALE_AFTER = Duration.ofMinutes(15)
 
 private object InstantMillis : KSerializer<Instant> {
     override val descriptor = PrimitiveSerialDescriptor("InstantMillis", PrimitiveKind.LONG)
