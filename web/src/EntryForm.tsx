@@ -18,9 +18,9 @@ const MEAL_TIMES = () => [tr('Kahvaltı'), tr('Öğle yemeği'), tr('Akşam yeme
 const TYPES = (): [EntryType, string][] => [['meal', tr('Öğün')], ['fingerstick', tr('Şeker')], ['insulin', tr('İnsülin')]];
 const INSULIN_KINDS = (): [InsulinKind, string][] => [['bolus', tr('Hızlı etkili')], ['longActing', tr('Uzun etkili')]];
 
-/** Yeni kayıt ekleme veya kullanıcının kendi girdiği kaydı düzeltme ve silme. */
-export function EntryForm({ personal, event, type: chosen, spoken, day, today: viewToday, now: viewNow, onClose, onSaved, onDeleted }: {
-  personal: boolean; event?: CareEvent; type?: EntryType; spoken?: { entry: SpokenEntry; text: string }; day: string; today: string; now: string;
+/** Yeni kayıt ekleme veya kullanıcının kendi girdiği kaydı düzeltme ve silme. `pick`: tariflerden gelen, miktarı onaylanacak yiyecek. */
+export function EntryForm({ personal, event, type: chosen, spoken, pick, day, today: viewToday, now: viewNow, onClose, onSaved, onDeleted }: {
+  personal: boolean; event?: CareEvent; type?: EntryType; spoken?: { entry: SpokenEntry; text: string }; pick?: Pick; day: string; today: string; now: string;
   onClose: () => void; onSaved: (id: string, day: string) => void; onDeleted: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -39,10 +39,10 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
   // Geçmiş gün için saat tahmin edilmez, kullanıcı yazar.
   const [time, setTime] = useState(event ? formatTime(event.effectiveAt) : day === today ? formatTime(now) : '');
   const [mealName, setMealName] = useState(event?.name ?? '');
-  const [estimating, setEstimating] = useState(false);
+  const [estimating, setEstimating] = useState(!!pick);
   const [estimated, setEstimated] = useState<Total & { test: boolean }>();
   /** Tahminde seçilenler; tahmin yeniden açılınca düzeltilebilsin. */
-  const [picks, setPicks] = useState<Pick[]>([]);
+  const [picks, setPicks] = useState<Pick[]>(pick ? [pick] : []);
   const [carbs, setCarbs] = useState(event?.consumedCarbsG === undefined ? '' : formatNumber(event.consumedCarbsG));
   const [glucose, setGlucose] = useState(event?.value === undefined ? '' : String(event.value));
   const [units, setUnits] = useState(event?.deliveredUnits === undefined ? '' : formatNumber(event.deliveredUnits));
