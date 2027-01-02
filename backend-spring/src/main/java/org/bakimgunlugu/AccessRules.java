@@ -28,7 +28,8 @@ class AccessRules implements AuthorizationManager<RequestAuthorizationContext> {
     /** area: erişim geçmişindeki adı; null ise geçmişe yazılmaz. */
     private record Rule(PathPatternRequestMatcher path, HttpMethod method, Predicate<Person> allowed, String area) {}
 
-    private static final String DIARY = trKey("Günlük"), CARE_AREA = trKey("Bakım"), HEALTH_AREA = trKey("Belgeler ve sağlık verileri"), SHARING_AREA = trKey("Paylaşım");
+    private static final String DIARY = trKey("Günlük"), CARE_AREA = trKey("Bakım"), HEALTH_AREA = trKey("Belgeler ve sağlık verileri"), SHARING_AREA = trKey("Paylaşım"),
+            APPOINTMENT_AREA = trKey("Uzman görüşmesi");
 
     private static final List<Rule> RULES = List.of(
             any(GET, "/api/v1/days/*", DIARY, GLUCOSE, INSULIN, MEALS),
@@ -80,6 +81,14 @@ class AccessRules implements AuthorizationManager<RequestAuthorizationContext> {
             all(GET, "/api/v1/health/**", HEALTH_AREA, HEALTH),
             all(PUT, "/api/v1/health/**", HEALTH_AREA, HEALTH, WRITE),
             all(DELETE, "/api/v1/health/**", HEALTH_AREA, HEALTH, WRITE),
+            any(GET, "/api/v1/appointments", APPOINTMENT_AREA, HEALTH, SHARING),
+            any(GET, "/api/v1/appointments/professionals", null, HEALTH, SHARING),
+            any(POST, "/api/v1/appointments/*/join", APPOINTMENT_AREA, HEALTH, SHARING),
+            // Randevu almak, kayıtları başkasına göstermeye karar vermektir.
+            all(POST, "/api/v1/appointments/preview", null, SHARING),
+            all(GET, "/api/v1/appointments/*/shared", null, SHARING),
+            all(PUT, "/api/v1/appointments/**", APPOINTMENT_AREA, SHARING),
+            all(DELETE, "/api/v1/appointments/**", APPOINTMENT_AREA, SHARING),
             all(GET, "/api/v1/tasks", trKey("Bakım görevleri"), TASKS),
             all(PUT, "/api/v1/tasks/**", trKey("Bakım görevleri"), TASKS),
             // Yapılan her değişikliği Members kendi satırıyla yazar.

@@ -48,6 +48,8 @@ sayısı veritabanını zorlarsa Spring Session'ın Redis bağlantısıyla eklen
 | `PUSH_APPLE_KEY_FILE`, `PUSH_APPLE_KEY_ID`, `PUSH_APPLE_TEAM_ID` | Apple anahtarı; API ve görev ikisi de ister |
 | `AI_SERVICE`, `ANTHROPIC_API_KEY` | `claude` ve Anthropic anahtarı ise isteğe bağlı yapay zeka yorumu; ücretlidir |
 | `PLANS_ENABLED` | `true` ise ücretsiz, bireysel ve aile paketleri geçerli olur; yalnız `DIARY_MANY=true` ile. Varsayılan kapalıdır, her özellik açıktır |
+| `APPOINTMENTS_MODE` | `sample` ise uydurma uzmanlarla randevu ve görüşme bölümü görünür. Varsayılan `off`; gerçek uzman kipi yoktur |
+| `APPOINTMENTS_VIDEO_URL`, `APPOINTMENTS_VIDEO_KEY`, `APPOINTMENTS_VIDEO_SECRET` | LiveKit adresi (`wss://`) ve anahtarı; üçü birlikte verilir. Verilmezse görüşme ekranı bağlantısız açılır |
 
 Gizli değerleri depoya koymayın; bulutun gizli bilgi kasasında tutun. Sunucu yalnız yük dengeleyicinin arkasında olmalıdır: HTTPS bilgisini ondan
 alır, HTTPS'siz gelen isteği reddeder.
