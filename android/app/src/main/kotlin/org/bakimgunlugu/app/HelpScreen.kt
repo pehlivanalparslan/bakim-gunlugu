@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -236,12 +237,13 @@ private fun Links(content: @Composable () -> Unit) = FlowRow(Modifier.fillMaxWid
 
 @Composable
 private fun LinkButton(label: String, spoken: String, onClick: () -> Unit) = OutlinedButton(
-    onClick, Modifier.heightIn(min = tall(48)).semantics { contentDescription = spoken }, shape = ControlShape, border = BorderStroke(1.dp, Tint.line),
+    onClick, Modifier.heightIn(min = tall(48)).semantics { contentDescription = spoken }, shape = ControlShape,
+    colors = ButtonDefaults.outlinedButtonColors(contentColor = Tint.text), border = BorderStroke(1.dp, Tint.muted),
 ) { Text(label, style = Type.label) }
 
 /** Harita uygulaması varsa orada, yoksa tarayıcıda açılır. */
 @Composable
-private fun Out(label: String, url: String, spoken: String = label) {
+internal fun Out(label: String, url: String, spoken: String = label) {
     val browser = LocalUriHandler.current
     val context = LocalContext.current
     LinkButton(label, spoken) {

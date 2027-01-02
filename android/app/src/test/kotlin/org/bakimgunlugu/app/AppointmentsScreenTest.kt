@@ -23,6 +23,7 @@ import org.bakimgunlugu.core.CallPage
 import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DiaryLogin
 import org.bakimgunlugu.core.DiaryProblem
+import org.bakimgunlugu.core.Institution
 import org.bakimgunlugu.core.NamedCode
 import org.bakimgunlugu.core.Professional
 import org.bakimgunlugu.core.SavedSource
@@ -50,9 +51,10 @@ import org.robolectric.annotation.GraphicsMode
 private val doctor = Professional("ornek-doktor-a", "doctor", "Doktor", "Örnek Doktor A", "Çocuk endokrinolojisi", "Uydurma profil.", listOf("tr"), 30, null,
     listOf("2026-12-30T14:00:00+03:00", "2026-12-31T09:00:00+03:00"))
 private val nurse = Professional("ornek-hemsire-a", "nurse", "Hemşire", "Örnek Hemşire A", "Diyabet eğitimi", languages = listOf("tr"), minutes = 30)
+private val hospital = doctor.copy(id = "ornek-doktor-c", name = "Örnek Doktor C", institution = Institution("Örnek Özel Hastane", "Uydurma adres", "0000 000 00 00"), slots = listOf("2026-12-31T10:00:00+03:00"))
 private val upcoming = Appointment("r1", doctor, "online", "2026-12-30T14:00:00+03:00", "2026-12-30T14:30:00+03:00", "upcoming", "2026-12-30T13:50:00+03:00", bookedBy = "Deniz")
 private val open = AppointmentsView(
-    enabled = true, sample = true, now = "2026-12-28T10:00:00+03:00", mayBook = true, emergency = "Bu bölüm acil durumlar için değildir.", notice = BookingNotice("v1", listOf("Yüz yüze muayenenin yerini tutmaz.")),
+    enabled = true, sample = true, now = "2026-12-28T10:00:00+03:00", mayBook = true, emergency = "Bu bölüm acil durumlar için değildir.", notice = BookingNotice("v1", listOf("Yüz yüze muayenenin yerini tutmaz."), listOf("Muayene kurumda yapılır.")),
     kinds = listOf(NamedCode("doctor", "Doktor"), NamedCode("nurse", "Hemşire")), days = listOf(7, 14), keeps = listOf(NamedCode("visit", "Görüşme bitince kapansın"), NamedCode("week", "7 gün")),
     parts = listOf(SharePart("summary", "Randevu özeti", "Aralıkta geçen süre ve notlar", true), SharePart("health", "Tahliller", "Tahlil sonuçları", false)),
 )
@@ -76,7 +78,7 @@ class AppointmentsScreenTest {
         override fun care() = parseCare(File("../../contract/expected/care.json").readText())
         override fun health() = parseHealth(File("../../contract/expected/health.json").readText())
         override fun appointments() = view
-        override fun professionals(visit: String) = listOf(doctor, nurse).also { requests += "uzmanlar $visit" }
+        override fun professionals(visit: String) = (if (visit == "online") listOf(doctor, nurse) else listOf(hospital)).also { requests += "uzmanlar $visit" }
         override fun previewSharing(sharing: SharingInput) = SharedRecords(listOf(SharedSection("Özet", listOf("Aralıkta %70"))))
         override fun book(id: String, booking: Booking) { bookings += id to booking; problem?.let { throw it } }
         override fun cancelAppointment(id: String) { requests += "iptal $id" }
@@ -198,7 +200,49 @@ class AppointmentsScreenTest {
         click("Örnek Doktor A")
         click("Vazgeç")
         shows("bireysel ve aile paketindedir")
+        // Paket yalnız görüntülü randevuyu kapatır.
+        requests.clear()
+        click("Randevu al")
+        shows("Örnek Doktor C")
+        click("Görüntülü görüşme")
+        shows("bireysel ve aile paketindedir")
+        hides("Örnek Doktor C")
+        assertEquals(listOf("uzmanlar inPerson"), requests)
+        click("Vazgeç")
+        // Yüz yüze randevuyu bilmeyen eski sunucu.
+        view = open.copy(needsPlan = true, notice = BookingNotice("v1", listOf("Bilgi")), appointments = listOf(upcoming))
+        click("Örnek Doktor A")
+        click("Vazgeç")
         compose.onAllNodes(hasText("Randevu al") and hasClickAction()).assertCountEquals(0)
+    }
+
+    @Test fun `yüz yüze randevuda kurum, adres ve kendi bilgilendirmesi görünür`() {
+        start()
+        click("Randevu al")
+        click("Yüz yüze")
+        hides("Örnek Doktor A")
+        shows("Devlet hastanesi randevusu MHRS'den alınır")
+        shows("Örnek Özel Hastane")
+        capture("yuz-yuze-liste.png")
+        click("Örnek Doktor C")
+        shows("Yüz yüze, 30 dakika")
+        shows("Uydurma adres")
+        // Örnek numara aranabilir görünmez.
+        compose.onAllNodes(hasText("0000 000 00 00", substring = true) and hasClickAction()).assertCountEquals(0)
+        capture("yuz-yuze-profil.png")
+        click("10:00")
+        shows("Örnek Özel Hastane, Uydurma adres")
+        shows("Muayene kurumda yapılır.")
+        hides("Yüz yüze muayenenin yerini tutmaz.")
+        capture("yuz-yuze-onay.png")
+        click("Başka saat seç")
+        shows("Yüz yüze, 30 dakika")
+        click("10:00")
+        click("Durum acil değil")
+        click("Bilgilendirmeyi okudum")
+        click("Randevuyu al")
+        shows("Randevu alındı: Örnek Doktor C")
+        assertEquals(Booking("ornek-doktor-c", "inPerson", "2026-12-31T10:00:00+03:00", null, true, true, "v1"), bookings.single().second)
     }
 
     @Test @Config(qualifiers = "w400dp-h900dp-night-xhdpi") fun `görüşmeye onayla katılır, geri tuşu sormadan kesmez`() {

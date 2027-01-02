@@ -28,6 +28,11 @@ data class AppointmentsView(
 ) {
     val ahead get() = appointments.filter { it.ahead }
     val past get() = appointments.filter { !it.ahead }.take(3)
+    /** Yüz yüze randevunun bilgilendirmesini vermeyen eski sunucuda yalnız görüntülü görüşme vardır. */
+    val visits get() = if (notice.inPerson.isEmpty()) listOf(ONLINE) else listOf(ONLINE, IN_PERSON)
+    /** Paket yalnız görüntülü görüşmeyi kapatır. */
+    fun locked(visit: String) = needsPlan && visit == ONLINE
+    val bookable get() = mayBook && visits.any { !locked(it) }
     /** Hiçbir kayıt kendiliğinden seçili gelmez; en kısa dönem ve süre önerilir. */
     val nothingShared get() = SharingInput(emptyList(), days.first(), keeps.first().code, consent = false)
 }
@@ -36,7 +41,9 @@ data class AppointmentsView(
 data class NamedCode(val code: String, val name: String)
 
 @Serializable
-data class BookingNotice(val version: String, val lines: List<String>)
+data class BookingNotice(val version: String, val lines: List<String>, val inPerson: List<String> = emptyList()) {
+    fun of(visit: String) = if (visit == ONLINE) lines else inPerson
+}
 
 @Serializable
 data class SharePart(val code: String, val name: String, val description: String, val allowed: Boolean)
@@ -61,13 +68,15 @@ data class Appointment(
 ) {
     val joinable get() = state == "joinable"
     val ahead get() = joinable || state == "upcoming"
-    val visitName get() = if (visit == ONLINE) tr("Görüntülü görüşme") else tr("Yüz yüze")
+    val visitName get() = visitName(visit)
     val status get() = when (state) { "joinable" -> tr("Katılabilirsiniz"); "cancelled" -> tr("İptal edildi"); "past" -> tr("Geçti"); else -> null }
     /** Başlamış görüşme iptal edilemez. */
     fun cancellable(now: String) = ahead && instantOf(now) < instantOf(startsAt)
 }
 
 const val ONLINE = "online"
+const val IN_PERSON = "inPerson"
+fun visitName(visit: String) = if (visit == ONLINE) tr("Görüntülü görüşme") else tr("Yüz yüze")
 
 @Serializable
 data class Sharing(
@@ -101,13 +110,13 @@ data class Booking(
 
 /** Alınmakta olan randevu. Yanıtı kaybolan istek aynı [id] ile yinelenir. */
 data class BookingDraft(
-    val id: String, val person: Professional, val slot: String, val reason: String = "", val sharing: SharingInput, val informed: Boolean = false, val notEmergency: Boolean = false,
+    val id: String, val person: Professional, val slot: String, val reason: String = "", val sharing: SharingInput, val informed: Boolean = false, val notEmergency: Boolean = false, val visit: String = ONLINE,
 ) {
     fun toBooking(view: AppointmentsView): Booking {
         sharing.checked()
         if (!notEmergency) throw InvalidEntry(tr("Randevu acil durum için değildir. Durum acil değilse işaretleyin, acilse 112'yi arayın."))
         if (!informed) throw InvalidEntry(tr("Randevu almak için bilgilendirmeyi okuyup kabul edin."))
-        return Booking(person.id, ONLINE, slot, reason.trim().ifEmpty { null }, informed, notEmergency, view.notice.version, sharing.takeIf { it.parts.isNotEmpty() })
+        return Booking(person.id, visit, slot, reason.trim().ifEmpty { null }, informed, notEmergency, view.notice.version, sharing.takeIf { it.parts.isNotEmpty() })
     }
 
     companion object { const val MAX_REASON = 500 }

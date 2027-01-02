@@ -25,6 +25,8 @@ import kotlinx.coroutines.delay
 import org.bakimgunlugu.core.Appointment
 import org.bakimgunlugu.core.AppointmentsView
 import org.bakimgunlugu.core.BookingDraft
+import org.bakimgunlugu.core.IN_PERSON
+import org.bakimgunlugu.core.ONLINE
 import org.bakimgunlugu.core.Professional
 import org.bakimgunlugu.core.SharedRecords
 import org.bakimgunlugu.core.SharingInput
@@ -32,12 +34,13 @@ import org.bakimgunlugu.core.formatDateTime
 import org.bakimgunlugu.core.formatShortDay
 import org.bakimgunlugu.core.formatTime
 import org.bakimgunlugu.core.tr
+import org.bakimgunlugu.core.visitName
 
 /** Bakım'daki "Uzman görüşmesi" kartı. Sunucuda kapalıysa hiç görünmez. */
 @Composable
 internal fun AppointmentsCard(model: AppointmentsViewModel) {
     val view = model.view ?: return
-    Section(tr("Uzman görüşmesi"), tr("Randevu al").takeIf { view.mayBook && !view.needsPlan }, model::startBooking) {
+    Section(tr("Uzman görüşmesi"), tr("Randevu al").takeIf { view.bookable }, model::startBooking) {
         Emergency(view)
         if (view.sample) SampleNote()
         if (model.stale) {
@@ -45,8 +48,8 @@ internal fun AppointmentsCard(model: AppointmentsViewModel) {
             SecondButton(tr("Yeniden dene"), onClick = model::load)
         }
         model.notice?.let { Said(it) }
-        if (view.ahead.isEmpty()) Small(tr("Diyabetle ilgilenen doktor, hemşire ve diyetisyenle görüntülü görüşme için saat seçin. Hangi kayıtları göreceğine siz karar verirsiniz."))
-        if (view.needsPlan) Small(tr("Yeni görüntülü randevu bireysel ve aile paketindedir. Alınmış randevular paketten bağımsız sürer."))
+        if (view.ahead.isEmpty()) Small(tr("Diyabetle ilgilenen doktor, hemşire ve diyetisyenle görüntülü veya yüz yüze görüşmek için saat seçin. Hangi kayıtları göreceğine siz karar verirsiniz."))
+        if (view.needsPlan) NeedsPlan()
         fun line(a: Appointment) = Line(a.professional.name, "${a.professional.kindName} · ${a.visitName}", formatDateTime(a.startsAt), a.status, a.joinable) { model.open(a) }
         Lines(view.ahead.map(::line))
         if (view.past.isNotEmpty()) {
@@ -60,7 +63,7 @@ internal fun AppointmentsCard(model: AppointmentsViewModel) {
 internal fun AppointmentScreen(model: AppointmentsViewModel, modifier: Modifier) {
     val view = model.view ?: return
     when (val page = model.page) {
-        is AppointmentPage.Choosing -> if (page.person == null) People(model, view, page, modifier) else Profile(model, view, page.person, modifier)
+        is AppointmentPage.Choosing -> if (page.person == null) People(model, view, page, modifier) else Profile(model, view, page.person, page.visit, modifier)
         is AppointmentPage.Booking -> BookingForm(model, view, page, modifier)
         is AppointmentPage.Details -> model.appointment?.let { Details(model, view, page, it, modifier) }
         is AppointmentPage.InCall -> CallScreen(page.page, page.who, modifier, model::left)
@@ -96,6 +99,19 @@ private fun Fact(label: String, value: String) = Column {
     Text(value)
 }
 
+/** Görüntülü görüşmede yalnız uzmanın çalıştığı yerin adı; adres orada muayene olacakmış gibi durmasın. Örnek numara aranmaz. */
+@Composable
+private fun Place(person: Professional, visit: String, sample: Boolean) {
+    val at = person.institution ?: return
+    Fact(tr("Kurum"), at.name)
+    if (visit == ONLINE) return
+    Fact(tr("Adres"), at.address)
+    if (sample) Fact(tr("Telefon"), at.phone) else Call(tr("Telefon"), at.phone)
+}
+
+@Composable
+private fun NeedsPlan() = Small(tr("Yeni görüntülü randevu bireysel ve aile paketindedir. Yüz yüze randevu ve alınmış randevular paketten bağımsızdır."))
+
 @Composable
 private fun People(model: AppointmentsViewModel, view: AppointmentsView, page: AppointmentPage.Choosing, modifier: Modifier) {
     BackHandler(onBack = model::close)
@@ -105,20 +121,29 @@ private fun People(model: AppointmentsViewModel, view: AppointmentsView, page: A
     }) {
         Emergency(view)
         if (view.sample) SampleNote()
+        if (view.visits.size > 1) Part(tr("Görüşme türü")) { Chips(view.visits, { it == page.visit }, ::visitName, !model.busy, model::chooseVisit) }
+        if (view.locked(page.visit)) {
+            NeedsPlan()
+            return@FormPage
+        }
+        if (page.visit == IN_PERSON) {
+            Small(tr("Özel hastane ve merkezler listelenir. Devlet hastanesi randevusu MHRS'den alınır."))
+            Out(tr("MHRS'yi aç"), "https://www.mhrs.gov.tr/")
+        }
         val people = page.people
         if (people == null) {
             if (model.message == null) Small(tr("Yükleniyor…"))
             return@FormPage
         }
-        Chips(listOf(null) + view.kinds, { it?.code == page.kind }, { it?.name ?: tr("Hepsi") }, !model.busy) { model.filter(it?.code) }
+        Chips(listOf(null) + view.kinds.filter { kind -> people.any { it.kind == kind.code } }, { it?.code == page.kind }, { it?.name ?: tr("Hepsi") }, !model.busy) { model.filter(it?.code) }
         Lines(people.filter { page.kind == null || it.kind == page.kind }.map { p ->
-            Line(p.name, "${p.kindName} · ${p.specialty}", p.slots.firstOrNull()?.let(::formatDateTime), if (p.slots.isEmpty()) tr("Boş saat yok") else tr("İlk boş saat")) { model.choose(p) }
+            Line(p.name, listOfNotNull(p.kindName, p.specialty, p.institution?.name.takeIf { page.visit == IN_PERSON }).joinToString(" · "), p.slots.firstOrNull()?.let(::formatDateTime), if (p.slots.isEmpty()) tr("Boş saat yok") else tr("İlk boş saat")) { model.choose(p) }
         })
     }
 }
 
 @Composable
-private fun Profile(model: AppointmentsViewModel, view: AppointmentsView, person: Professional, modifier: Modifier) {
+private fun Profile(model: AppointmentsViewModel, view: AppointmentsView, person: Professional, visit: String, modifier: Modifier) {
     BackHandler { model.choose(null as Professional?) }
     val days = person.slotDays
     var chosen by rememberSaveable(person.id) { mutableStateOf<String?>(null) }
@@ -131,8 +156,8 @@ private fun Profile(model: AppointmentsViewModel, view: AppointmentsView, person
         if (view.sample) SampleNote()
         person.about?.let { Text(it) }
         Fact(tr("Diller"), person.languageNames)
-        Fact(tr("Görüşme"), tr("Görüntülü, {0} dakika", person.minutes))
-        person.institution?.let { Fact(tr("Kurum"), it.name) }
+        Fact(tr("Görüşme"), if (visit == ONLINE) tr("Görüntülü, {0} dakika", person.minutes) else tr("Yüz yüze, {0} dakika", person.minutes))
+        Place(person, visit, view.sample)
         if (day == null) Small(tr("Önümüzdeki 14 günde boş saat yok."))
         else {
             Part(tr("Gün")) { Chips(days.keys.toList(), { it == day }, ::formatShortDay, !model.busy) { chosen = it } }
@@ -151,15 +176,17 @@ private fun BookingForm(model: AppointmentsViewModel, view: AppointmentsView, pa
         MainButton(tr("Randevuyu al"), !model.busy, model::book)
         SecondButton(tr("Başka saat seç"), !model.busy, model::otherSlot)
     }) {
-        Text(tr("{0}, {1} dakika, görüntülü görüşme", formatDateTime(draft.slot), draft.person.minutes), style = Type.bodyStrong)
+        val online = draft.visit == ONLINE
+        Text(if (online) tr("{0}, {1} dakika, görüntülü görüşme", formatDateTime(draft.slot), draft.person.minutes) else tr("{0}, {1} dakika, yüz yüze", formatDateTime(draft.slot), draft.person.minutes), style = Type.bodyStrong)
+        if (!online) draft.person.institution?.let { Text("${it.name}, ${it.address}") }
         Emergency(view)
         if (view.sample) SampleNote()
         NoteField(tr("Ne konuşmak istiyorsunuz? (isteğe bağlı)"), draft.reason, !model.busy, BookingDraft.MAX_REASON) { model.change(draft.copy(reason = it)) }
         SharingFields(model, view, draft.person.name, draft.sharing, page.records) { model.change(draft.copy(sharing = it)) }
-        Part(tr("Görüşmeden önce bilin")) { view.notice.lines.forEach { Text("• $it") } }
+        Part(tr("Görüşmeden önce bilin")) { view.notice.of(draft.visit).forEach { Text("• $it") } }
         Column {
             Tick(tr("Durum acil değil"), draft.notEmergency, !model.busy) { model.change(draft.copy(notEmergency = it)) }
-            Tick(tr("Bilgilendirmeyi okudum, uzaktan görüşmeyi kabul ediyorum"), draft.informed, !model.busy) { model.change(draft.copy(informed = it)) }
+            Tick(if (online) tr("Bilgilendirmeyi okudum, uzaktan görüşmeyi kabul ediyorum") else tr("Bilgilendirmeyi okudum"), draft.informed, !model.busy) { model.change(draft.copy(informed = it)) }
         }
     }
 }
@@ -223,7 +250,7 @@ private fun Details(model: AppointmentsViewModel, view: AppointmentsView, page: 
         Fact(tr("Zaman"), "${formatDateTime(a.startsAt)} – ${formatTime(a.endsAt)}")
         Fact(tr("Uzman"), "${a.professional.kindName}, ${a.professional.specialty}")
         Fact(tr("Görüşme"), a.visitName)
-        a.professional.institution?.let { Fact(tr("Kurum"), "${it.name}, ${it.address}") }
+        Place(a.professional, a.visit, view.sample)
         Fact(tr("Randevuyu alan"), a.bookedBy)
         a.reason?.let { Fact(tr("Konu"), it) }
         if (a.state == "upcoming") a.joinFrom?.let { Text(tr("Katılma düğmesi {0} saatinde açılır.", formatDateTime(it))) }
