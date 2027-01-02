@@ -167,6 +167,7 @@ fun MainScreen(
     var needsConnection by rememberSaveable { mutableStateOf(false) }
     var listening by rememberSaveable { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
+    var help by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current.applicationContext
     val signedOut = diary.state is DayState.SignedOut
     // Başka cihazda yapılan değişiklik de hatırlatmalara yansısın diye uygulama her açıldığında Bakım bölümü okunur.
@@ -366,6 +367,7 @@ fun MainScreen(
             Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 6.dp),
             Arrangement.spacedBy(8.dp, Alignment.End), Arrangement.spacedBy(8.dp),
         ) {
+            ToolButton(Icons.phone, tr("Acil yardım")) { help = true }
             if (showTabs) ToolButton(Icons.mic, tr("Sesli komut")) { listening = true }
             ToolButton(Icons.settings, tr("Ayarlar")) { settings = true }
         }
@@ -417,6 +419,8 @@ fun MainScreen(
         dismissButton = { TextButton(onClick = { needsConnection = false }) { Text(tr("Vazgeç")) } },
     )
     if (listening) BottomSheet(tr("Sesli komut"), { listening = false }) { VoicePanel(::ask, ::obey) }
+    // Günlüğe girilmemişse arama yapılamaz; numara ve harita yine görünür.
+    if (help) HelpSheet(find = if (diary.needsConnection || signedOut) null else { kind, here -> diary.request { it.places(kind, here) } }) { help = false }
     if (settings) BottomSheet(tr("Ayarlar"), { settings = false }) {
         SettingsPanel({ settings = false; setup = SetupPage.DEVICES }) { settings = false; setup = SetupPage.GUIDE }
     }

@@ -292,6 +292,7 @@ Yalnız birden çok günlüklü sunucuda açılır; bulutta `PLANS_ENABLED=true`
 | Aynı anda bakım veren | 2 | 2 | sınırsız |
 | Fotoğraftan tahmin ve yapay zeka yorumu, her biri ayda | yok | 30 | 60 |
 | 30 ve 90 günlük rapor, randevu özeti, kayıtlardan K/İ ve İDF | yok | var | var |
+| Uzmanla görüntülü randevu almak | yok | var | var |
 | Bakım görevi açmak | yok | yok | var |
 | Belge alanı, günlük başına | 50 MB | 500 MB | 500 MB |
 | Tasarımlar (istemci denetler) | Ufuk | hepsi | hepsi |
@@ -304,6 +305,36 @@ Yalnız birden çok günlüklü sunucuda açılır; bulutta `PLANS_ENABLED=true`
 - Sınırlar `plans.monthly-photos`, `plans.monthly-comments` ve `plans.document-mb` ile değişir. Haklar tahmini servis ücretine göre seçildi, ölçülmedi.
 - **Ödeme bağlı değildir ve fiyat yazılmaz.** Paketi sunucuyu yöneten kişi verir (`PUT /api/v1/account/plans`). Apple ve Google ödemesi bağlanınca
   sunucunun doğruladığı satın alma `Plans.grant` ile yazılacaktır. Telefon ve web ekranları henüz yoktur.
+
+### Uzman görüşmesi (kapalı)
+
+Tip 1 diyabetle ilgilenen doktor, hemşire ve diyetisyenden randevu alma ve görüntülü görüşme. **Kapalıdır (`appointments.mode=off`); açılınca yalnız
+uydurma uzmanlarla çalışır (`sample`, `contract/sample-professionals.json`) ve ekranda bu yazar.** Gerçek uzman eklemenin bir yolu bilerek yoktur.
+Bakım bölümünde, web'dedir; telefon ekranları henüz yoktur.
+
+```bash
+cd web && npm run build
+cd ../backend-spring && mvn spring-boot:run -Dspring-boot.run.profiles=kisisel -Dspring-boot.run.arguments="--appointments.mode=sample --spring.web.resources.static-locations=file:../web/dist/"
+```
+
+- **Randevu:** 14 günün boş saatleri, en erken 1 saat sonrası, en çok 3 yaklaşan randevu. Bir saat iki aileye verilmez (`server_slot`).
+  24 saat ve 15 dakika önce hatırlatma gelir. Görüşmeye 10 dakika kala katılınır.
+- **Acil durum için değildir:** kartta, randevu alırken ve katılırken önce 112 yazar; "acil değil" denmeden ilerlenmez.
+- **Kayıt paylaşımı:** hiçbir kayıt kendiliğinden seçili gelmez. Kişi bölümü, dönemi ve ne zaman kapanacağını seçer, uzmanın göreceğinin aynısına bakar ve
+  ayrıca açık rıza verir. Paylaşım 1 gün önce açılır, kopya çıkarılmaz, istenen an durur. Belge dosyaları ve telefon numaraları paylaşılmaz.
+- **İzin:** görmek ve katılmak "sağlık" veya "paylaşım" izniyle, geri kalanı "paylaşım" izniyledir. Kişi kendisinin göremediği kaydı paylaşamaz.
+- **Paket:** görüntülü randevu bireysel ve aile paketindedir. Paket bitince alınmış randevu, katılma, iptal ve paylaşımı durdurma sürer.
+- **Görüntü servisi:** ayarlanmadıysa görüşme ekranı bağlantısız, örnek olarak açılır. Önerilen, Türkiye'deki kendi sunucumuzda LiveKit'tir (Apache 2.0);
+  LiveKit Cloud da aynı ayarlarla çalışır. Kayıt alınmaz. Bu bilgisayarda denemek için `livekit-server --config deploy/gorusme/livekit.yaml` ve
+  `--appointments.video-url=ws://127.0.0.1:7880 --appointments.video-key=deneme --appointments.video-secret=yalniz-bu-bilgisayarda-deneme-icin-anahtar`.
+- **`gorusme.html`:** telefon uygulamalarının içinde açılacak görüşme ekranı. Oturumu yoktur; belgeyi adresten değil, yalnız içinde açıldığı uygulamadan alır.
+
+Gerçek uzmanla açmadan önce ([yönetmelik](https://www.lexpera.com.tr/mevzuat/yonetmelikler/uzaktan-saglik-hizmetlerinin-sunumu-hakkinda-yonetmelik), RG 10.02.2022/31746; metinleri hukukçu görmedi):
+
+1. Hizmeti yalnız Bakanlıktan uzaktan sağlık hizmeti izni olan sağlık tesisi verebilir; uzman o tesiste çalışıyor olmalıdır.
+2. **Görüşme yazılımının kendisi de Bakanlığa tescilli olmalıdır** (madde 5). Ya bu yazılım tescil edilir ya da tesisin tescilli sistemi kullanılır.
+3. Kimlik doğrulama, kayıtların Bakanlık sistemine gönderilmesi ve bilgilendirme metinleri tesisle birlikte tamamlanır. Bugünkü metin taslaktır (`Appointments.TEXTS`).
+4. Diyetisyen ve hemşirenin tek başına görüşmesi, aracı uygulamanın yeri ve 18 yaşından küçükler hukukçuya sorulmalıdır.
 
 ### Karbonhidrat tahmini
 
@@ -670,6 +701,26 @@ yalnız iki dakika içindeki kayıt "olası kopya" sayılır; daha uzak saatle y
 Yeni kaynak eklemek için iOS'ta `ios/BakimCore/Sources/BakimCore/GlucoseSource.swift`, Android'de
 `android/core/src/main/kotlin/org/bakimgunlugu/core/GlucoseSource.kt` dosyasına bakın.
 
+## Acil yardım, yakındaki hastane ve eczane
+
+Web'de ve Android'de her ekrandaki "Acil yardım" düğmesi; giriş yapmadan da açılır. iPhone ekranı ayrı bir PR'dadır. Sırası: önce acil numara, sonra yakındakiler, sonra randevu.
+
+- **Acil numara:** `contract/emergency-numbers.json`, 185 ülke. Uygulamanın içindedir; internet, giriş ve konum izni istemez. Bir numara yalnız en az iki
+  kaynak aynı şeyi söylüyorsa listeye girdi: Wikipedia'nın ülke listesi ile Google libphonenumber veya Microsoft Teams'in acil numara tablosu (Aralık 2026).
+  Doğrulanamayan ülkede bu açıkça yazılır ve 112 önerilir. Android ülkeyi telefonun şebekesinden bilir; web son seçilen ülkeyle açılır. İkisinde de
+  elle değişir, konumla arama yapılınca bulunulan ülkeye geçer.
+- **Yakındakiler** (`POST /api/v1/places`): konum yalnız düğmeye basınca sorulur, cihazda yaklaşık 100 metreye yuvarlanır, kaydedilmez ve günlüğe yazılmaz.
+  Arama servisi isteği sunucudan alır; kişiyle ilgili başka bilgi görmez. "Açık", "nöbetçi" veya "acil servisi var" yalnız kaynak öyle yazıyorsa görünür.
+- **Randevu:** MHRS'nin başka uygulamalara açık bir randevu servisini bulamadık. Uygulama MHRS'yi ve Alo 182'yi açar; MHRS girişini otomatik doldurmaz ve
+  sayfayı okumaz. Özel hastanede doktor ve saat seçmek, hastaneyle anlaşma ister.
+
+| Kaynak | Ne verir | Koşul |
+|---|---|---|
+| [OpenStreetMap](https://www.openstreetmap.org/copyright), Overpass ile | Dünyadaki hastane ve eczaneler; varsa telefon, saat ve acil servis bilgisi | Ücretsiz, ODbL; kaynak adı gösterilir. Gönüllü sunucu [private.coffee](https://overpass.private.coffee/) kullanılır; büyük kullanımdan önce haber verilmesini ister. Herkese açılmadan önce kendi veya ücretli sunucuya geçin (`places.overpass-url`). |
+| [NosyAPI](https://www.nosyapi.com/) | Türkiye'de şu an nöbetçi eczaneler | Ücretli, **kapalı gelir**. Açmak için `PLACES_DUTY_SERVICE=nosyapi` ve `PLACES_DUTY_KEY`. Günde en çok 150 istek (`places.duty-daily-limit`). Resmî kaynak değildir. |
+
+- **Ayar:** `places.service` örnek kipte `test` (uydurma yerler), kişisel günlükte ve bulutta `live`, kapatmak için `none`.
+
 ## Haberler ve hesaplar
 
 Web'de "Haberler" sekmesi, telefonlarda Bakım sekmesinin sonundaki "Haberler ve hesaplar" kartı. Doz ekranlarından ayrıdır, tıbbi öneri değildir.
@@ -736,8 +787,8 @@ GitHub Actions'ta (şu an kapalı) `iOS` işinde çalışır.
 
 | Parça | Denenen | Denenmeyen |
 |---|---|---|
-| Spring | Sözleşme testleri; PostgreSQL'i paylaşan iki sunucu kopyası (`CloudTest`, Docker ister); fotoğraf servisi isteği sahte sunucuyla; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; kişiye göre izinler ve erişimin kesilmesi; görevi aynı anda üstlenme, yinelenen istek, iptal ve kısmi doz; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; öğün sonuçları ve hatırlatma zamanları; uyku raporu, randevu özeti, seyahat listesi ve yere göre stok; kişinin kendi besinleri; özel notların başkasına açılmaması; televizyon ekranının eşlenmesi, yetkisi ve kaldırılması; doz hesabı ve rakam verilmeyen durumlar; yapay zeka yorumunun izni, giden veri, sınırları ve hata durumları sahte servisle; belge yükleme, süre uyarıları ve sağlık verisi aktarma; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme; haber kaynakları sahte yanıtlarla | Gerçek haber kaynakları (haber siteleri, GDELT, YouTube), gerçek fotoğraf servisi ve tahminin isabeti, gerçek yapay zeka yorumu, içeriğinin doğruluğu ve ücreti, gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
+| Spring | Sözleşme testleri; PostgreSQL'i paylaşan iki sunucu kopyası (`CloudTest`, Docker ister); fotoğraf servisi isteği sahte sunucuyla; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; kişiye göre izinler ve erişimin kesilmesi; görevi aynı anda üstlenme, yinelenen istek, iptal ve kısmi doz; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; öğün sonuçları ve hatırlatma zamanları; uyku raporu, randevu özeti, seyahat listesi ve yere göre stok; kişinin kendi besinleri; özel notların başkasına açılmaması; televizyon ekranının eşlenmesi, yetkisi ve kaldırılması; doz hesabı ve rakam verilmeyen durumlar; yapay zeka yorumunun izni, giden veri, sınırları ve hata durumları sahte servisle; belge yükleme, süre uyarıları ve sağlık verisi aktarma; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme; haber kaynakları sahte yanıtlarla; yakındaki yer araması ve nöbetçi listesi sahte servisle | Gerçek haber kaynakları (haber siteleri, GDELT, YouTube), gerçek fotoğraf servisi ve tahminin isabeti, gerçek yapay zeka yorumu, içeriğinin doğruluğu ve ücreti, gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi, gerçek Overpass ve NosyAPI yanıtı |
 | Topluluk | HTTP üzerinden sunucu testleri (yaş ayrımı, süzgeç, engelleme, bildirme ve itiraz, sohbet nöbeti, hesap silme, rıza, kurtarma kodu, toplantı izinleri), SQLite ve PostgreSQL ile; Chromium'da dört kişiyle uçtan uca, gerçek LiveKit sunucusuyla sesin karşıya ulaşması; kalıcı kipte yeniden başlatma ve iki kopyada ortak oturum | Gerçek kişiler, yük, internet üzerinden toplantı, telefon tarayıcısı, Safari, Firefox, ekran okuyucu, e-Devlet yaş doğrulaması |
-| Web | Birim testleri; açık, koyu ve yüksek karşıtlık renklerinde otomatik erişilebilirlik denetimi (axe); Chromium'da arka uçla uçtan uca, üç ayrı kişiyle paylaşım ve bakım devri; haberler; televizyon ekranının HTTPS kapısından eşlenmesi ve kaldırılması | Gerçek televizyon ve ekranın uyumaması, gerçek besin etiketi fotoğrafı, Safari, Firefox, ekran okuyucu, gerçek mikrofonla sesli komut |
-| Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker, kişisel günlük, izinler, paylaşım ve bakım devri sahte kaynakla; belge formu ve paylaşılan belge); arka planda yenileme, bildirim, düşük şeker uyarıları ve bileşen sahte kaynakla; bakım hatırlatmaları; haberler ve hesaplar; internetsiz kart ve uyarı denemesi; gece ekranı; Loop durum kartı (sahte kayıtlarla); günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, kamera ve galeri, gerçek besin etiketi, gerçek Health Connect verisi, PDF görüntüleme, uyuyan telefonda yenileme, uyarı, profilin saatinde değişmesi ve hatırlatma, uyarı sesinin sessizde duyulması, gece ekranında parlaklık ve uyumama, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre, Eversense, Medtrum, twiist, Tandem ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek durum kayıtları, TalkBack, gerçek mikrofonla sesli komut |
+| Web | Birim testleri; açık, koyu ve yüksek karşıtlık renklerinde otomatik erişilebilirlik denetimi (axe); Chromium'da arka uçla uçtan uca, üç ayrı kişiyle paylaşım ve bakım devri; haberler; televizyon ekranının HTTPS kapısından eşlenmesi ve kaldırılması; uzman görüşmesi: randevu, paylaşım ve gerçek LiveKit sunucusuyla iki tarayıcı arasında görüntü ve ses; acil yardım ekranı sahte konumla | Gerçek televizyon ve ekranın uyumaması, gerçek besin etiketi fotoğrafı, Safari, Firefox, ekran okuyucu, gerçek mikrofonla sesli komut; uzman görüşmesi gerçek kamerayla, internet üzerinden ve telefonda, gerçek konumla arama |
+| Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker, kişisel günlük, izinler, paylaşım ve bakım devri sahte kaynakla; belge formu ve paylaşılan belge); arka planda yenileme, bildirim, düşük şeker uyarıları ve bileşen sahte kaynakla; bakım hatırlatmaları; haberler ve hesaplar; internetsiz kart ve uyarı denemesi; gece ekranı; Loop durum kartı (sahte kayıtlarla); günlük istemcisi gerçek sunucuyla (telefonsuz); acil yardım ekranı sahte konumla | Emülatör ve gerçek cihaz, kamera ve galeri, gerçek besin etiketi, gerçek Health Connect verisi, PDF görüntüleme, uyuyan telefonda yenileme, uyarı, profilin saatinde değişmesi ve hatırlatma, uyarı sesinin sessizde duyulması, gece ekranında parlaklık ve uyumama, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre, Eversense, Medtrum, twiist, Tandem ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek durum kayıtları, TalkBack, gerçek mikrofonla sesli komut, gerçek konum, izin penceresi ve arama |
 | iOS | `BakimCore` testleri (karbonhidrat tahmini hesabı ve besin etiketi kuralları dahil); GitHub Actions üzerinde iPhone simülatöründe 36 arayüz testi (dil seçimi; düşük şeker bildirimi; sesli komut ve erişilebilirlik ayarları; haberler ve hesaplar; bakım devri, kişi davet etme ve kısıtlı kişinin ekranı; gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme, verileri günlüğe aktarma, doz hesabı ve yanlış güvenlik kodu; rapor ve öğün sonuçları; hatırlatmaların kurulması ve kalkması; internetsiz kartın girişsiz açılması, uyarı denemesinin başlatılması, seyahat, not, uyku ve randevu özeti; bakım bölümü, belge ve ölçü formları, egzersiz öncesi kontrol; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm; listeden ve örnek fotoğraftan karbonhidrat tahmini, etiketten besin ekleme); arka planda okurken kilit ekranındaki canlı etkinliğin uygulama açılmadan güncellenmesi; bütün göstergelerin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre, Eversense, Medtrum, twiist, Tandem ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, arka planda güncellemenin gerçek telefonda sürmesi, bileşenlerin yenilenme sıklığı, 8 saat sonrası, kamera, belge tarayıcı ve gerçek etiketin okunması, gerçek Apple Sağlık verisi, paylaşılan belge, ücretsiz hesapla HealthKit imzası, sunucudan gelen gerçek bildirim, hatırlatmanın zamanında görünmesi, Apple Watch uygulaması ve bileşeni, gerçek cihaz, yerel ağ izni, VoiceOver, gerçek mikrofonla sesli komut, grafiğe dokunma |
