@@ -12,8 +12,15 @@ import kotlinx.serialization.Serializable
 data class ScreenLogin(val address: String, val code: String, val key: String) {
     private fun client() = DiaryClient("https://$address", code.ifEmpty { null }, cookies = ConcurrentHashMap(mapOf(COOKIE to key)))
 
-    /** Son 3 saat, bu bilgisayarın saatine göre. Engelleyicidir; hatalar [DiaryException] olur. */
-    fun readings(now: () -> Instant = Instant::now): List<GlucoseReading> = client().screen().readings(now())
+    /** Son 3 saat, bu bilgisayarın saatine göre. [target]: kişinin belirlediği aralık. */
+    class Seen(val readings: List<GlucoseReading>, val target: Target?)
+
+    /** Engelleyicidir; hatalar [DiaryException] olur. */
+    fun read(): Seen {
+        // Yanıt yolda beklediyse ölçüm o kadar daha eskidir; süre istekten sayılır.
+        val asked = Instant.now()
+        return client().screen().run { Seen(readings(asked), target) }
+    }
 
     fun leave() = client().leaveScreen()
 
@@ -31,7 +38,7 @@ data class ScreenLogin(val address: String, val code: String, val key: String) {
 }
 
 @Serializable
-internal class ScreenView(private val now: String, private val readings: List<Dot>, private val trend: ScreenTrend? = null) {
+internal class ScreenView(private val now: String, private val readings: List<Dot>, private val trend: ScreenTrend? = null, val target: Target? = null) {
     @Serializable
     class Dot(val at: String, val mgDl: Int)
 

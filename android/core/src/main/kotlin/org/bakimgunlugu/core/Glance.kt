@@ -12,13 +12,13 @@ sealed interface Glance {
 
     /** Bağlantı yok veya yeniden giriş gerekiyor. */
     data object NeedsApp : Glance {
-        override val title = tr("Bağlantı gerekli")
-        override val detail = tr("Bakım Günlüğü'nü açın")
+        override val title get() = tr("Bağlantı gerekli")
+        override val detail get() = tr("Bakım Günlüğü'nü açın")
     }
 
     data object NoData : Glance {
-        override val title = tr("Veri yok")
-        override val detail = tr("Kaynaktan yeni ölçüm bekleniyor")
+        override val title get() = tr("Veri yok")
+        override val detail get() = tr("Kaynaktan yeni ölçüm bekleniyor")
     }
 
     data class Current(val reading: GlucoseReading) : Glance {

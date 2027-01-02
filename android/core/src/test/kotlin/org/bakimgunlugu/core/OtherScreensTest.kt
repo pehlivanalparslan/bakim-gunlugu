@@ -60,7 +60,7 @@ class OtherScreensTest {
 
     @Test fun `ekran kodu yalnız şeker anahtarı verir ve yaş sunucunun saatinden hesaplanır`() {
         val seen = mutableListOf<String>()
-        var body = """{"now":"2027-01-02T12:00:00+03:00","trend":"down","target":{"low":80,"high":160},"readings":[{"at":"2027-01-02T11:50:00+03:00","mgDl":120},{"at":"2027-01-02T11:55:00+03:00","mgDl":105}]}"""
+        var body = """{"now":"2027-01-02T12:00:00+03:00","trend":"down","target":{"lowMgDl":80,"highMgDl":160,"goalPercent":70},"readings":[{"at":"2027-01-02T11:50:00+03:00","mgDl":120},{"at":"2027-01-02T11:55:00+03:00","mgDl":105}]}"""
         val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
         server.createContext("/api/v1/") { exchange ->
             val path = exchange.requestURI.path.removePrefix("/api/v1/")
@@ -84,6 +84,7 @@ class OtherScreensTest {
             val paired = DiaryClient(address, cookies = ConcurrentHashMap(mapOf("EKRAN" to "anahtar")))
             // Bilgisayarın saati bir saat ileri: ölçüm yine 5 dakikalıktır.
             val wrong = now.plusSeconds(3600)
+            assertEquals(Target(80, 160, 70), paired.screen().target)
             val readings = paired.screen().readings(wrong)
             assertEquals(listOf(10L, 5L), readings.map { it.ageMinutes(wrong) })
             assertEquals(listOf(null, Trend.DOWN), readings.map { it.trend })
