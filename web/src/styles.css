@@ -401,6 +401,21 @@ dialog > .primary { width: 100%; }
 :root[data-big] :is(.square, .clock button) { width: max(2.75rem, 60px); } :root[data-big] :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, .clock button) { min-height: max(3.25rem, 64px); }
 :root[data-big] :is(.tick, .check) input { width: max(1.5rem, 32px); height: max(1.5rem, 32px); }
 
+/* Uzman görüşmesi */
+.emergency-note { padding-left: .75rem; border-left: 5px solid currentColor; font-size: .9375rem; } .emergency-note a { display: inline-block; padding: .25rem 0; color: inherit; font-weight: 600; }
+.share-fields, .share-state, .shared-records { display: grid; gap: .625rem; } dialog h3 { font-size: 1.0625rem; font-weight: 600; } dialog form > section > .notes { margin-top: .5rem; }
+.share-fields .tick > span { display: grid; padding: .25rem 0; }
+.shared-records { max-height: 22rem; overflow: auto; padding: .875rem 1rem; border: 1px solid var(--line); border-radius: .875rem; font-size: .9375rem; } .shared-records h4 { font-size: 1rem; font-weight: 600; } .shared-records ul { list-style: disc; padding-left: 1.125rem; }
+.call-window { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border-radius: 0; background: #0A1419; }
+.call { display: flex; flex-direction: column; gap: .75rem; height: 100dvh; padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom)); background: #0A1419; color: #EAF1F4; }
+.call-status { font-weight: 600; } .call-note { font-size: .875rem; } .call-note a { color: inherit; font-weight: 600; }
+.call-view { position: relative; flex: 1; min-height: 8rem; overflow: hidden; border-radius: 1.125rem; background: #14222A; }
+.call-other, .call-other video { width: 100%; height: 100%; object-fit: contain; } .call-other audio { display: none; }
+.call-empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; text-align: center; font-size: 1.5rem; font-weight: 600; }
+.call-self { position: absolute; right: .75rem; bottom: .75rem; width: min(30%, 12rem); max-height: 40%; border: 2px solid #EAF1F4; border-radius: .75rem; background: #000; object-fit: cover; transform: scaleX(-1); }
+.call-buttons { display: flex; flex-wrap: wrap; gap: .5rem; } .call-buttons button { flex: 1 1 9rem; min-height: 3.25rem; border: 1px solid #5B707B; background: #14222A; color: #EAF1F4; }
+.call-buttons button[aria-pressed="true"] { border-color: #EAF1F4; } .call-buttons .leave { border: 0; background: #C6283A; color: #FFFFFF; }
+
 @media (min-width: 60rem) {
   main { padding: 1.5rem 2rem 3rem; gap: 1rem; }
   main.diary { grid-template-columns: 1fr auto 1fr; align-items: center; }

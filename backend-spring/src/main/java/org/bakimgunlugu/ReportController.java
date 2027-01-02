@@ -49,7 +49,10 @@ class ReportController {
     @GetMapping("/api/v1/reports/{days}")
     Report report(@PathVariable("days") int days) {
         checkPeriod(days);
-        var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+        return reportOf(days, clock.instant().truncatedTo(ChronoUnit.SECONDS));
+    }
+
+    private Report reportOf(int days, Instant now) {
         var events = diary.events();
         // Karşılaştırma için bir önceki dönem de okunur.
         return Report.of(days, now, settings.target(), readings(2 * days, now, events), events);
@@ -58,7 +61,10 @@ class ReportController {
     @GetMapping("/api/v1/meals/{days}")
     MealOutcomes meals(@PathVariable("days") int days, Person person) {
         checkPeriod(days);
-        var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+        return mealsOf(days, clock.instant().truncatedTo(ChronoUnit.SECONDS), person);
+    }
+
+    private MealOutcomes mealsOf(int days, Instant now, Person person) {
         var events = diary.events();
         // Egzersiz ve hastalık notu bakım kaydıdır; izni olmayana öğün raporundan da sızmaz.
         return MealOutcomes.of(days, now, settings.target(), readings(days, now, events), events, person.may(Permission.CARE) ? care.records() : List.of());
@@ -83,8 +89,14 @@ class ReportController {
     @GetMapping("/api/v1/visit-summary/{days}")
     VisitSummary visit(@PathVariable("days") int days, Person person) {
         plans.require(Plan.Feature.VISIT_SUMMARY);
-        var report = report(days);
-        return VisitSummary.of(report, meals(days, person), care.view(CareRules.instant(report.now())));
+        checkPeriod(days);
+        return summary(days, person);
+    }
+
+    /** Paket denetlenmez: alınmış randevuda paylaşılan özet, paket bitince de açılır. */
+    VisitSummary summary(int days, Person person) {
+        var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+        return VisitSummary.of(reportOf(days, now), mealsOf(days, now, person), care.view(now));
     }
 
     private void checkPeriod(int days) {
@@ -92,7 +104,7 @@ class ReportController {
         if (days > FREE_DAYS) plans.require(Plan.Feature.LONG_REPORTS);
     }
 
-    private List<Reading> readings(int days, Instant now, List<Event> events) {
+    List<Reading> readings(int days, Instant now, List<Event> events) {
         var today = now.atOffset(CareRules.TURKEY).toLocalDate();
         var readings = new ArrayList<>(glucose.between(today.minusDays(days), today));
         for (var e : events) {
