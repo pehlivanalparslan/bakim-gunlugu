@@ -34,6 +34,8 @@ interface Diary : HealthDiary, PeopleDiary, LoopSetupDiary {
     fun deleteFood(id: String)
     /** Günlükteki kayıtlardan bağımsızdır; sunucu dışarıya kullanıcıyla ilgili bilgi göndermez. */
     fun news(): NewsView
+    /** Yakındaki hastane veya eczaneler. Sunucu konumu saklamaz; arama servisine kişiyle ilgili bilgi göndermez. */
+    fun places(kind: PlaceKind, position: Position): PlacesView
     /** Fotoğraf sunucuda saklanmaz; gerçek servis bağlıysa oradan servise gider. */
     fun readPhoto(jpeg: ByteArray): PhotoResult
     fun report(days: Int): Report
@@ -317,6 +319,15 @@ class DiaryClient(
     override fun sleep(days: Int): SleepReport = newer("sleep-report/$days")
     override fun visit(days: Int): VisitSummary = newer("visit-summary/$days")
     override fun saveSleepHours(hours: SleepHours) = put("sleep-hours", json.encodeToString(SleepHours.serializer(), hours))
+
+    /** Harita servisi yavaş olabilir; diğer istekleri bekletmez. */
+    override fun places(kind: PlaceKind, position: Position): PlacesView {
+        val question = json.encodeToString(PlacesQuestion.serializer(), PlacesQuestion(kind.code, position.latitude, position.longitude))
+        val reply = exchange("POST", "places", question.toByteArray(), "application/json", OFFLINE, 40_000)
+        if (reply.status == 404) throw DiaryException(DiaryProblem.OTHER, tr("Bilgisayardaki sunucu eski sürüm; bu bölüm için güncelleyin."))
+        if (reply.status != 200) fail(reply, tr("Arama servisi yanıt vermedi."))
+        return decode(reply.body)
+    }
 
     private inline fun <reified T> newer(path: String): T {
         val reply = send("GET", path, null, OFFLINE)

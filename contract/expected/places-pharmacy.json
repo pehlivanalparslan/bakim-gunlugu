@@ -1,0 +1,23 @@
+{
+  "test": true,
+  "country": "TR",
+  "duty": "off",
+  "places": [
+    {
+      "name": "Örnek Eczane A",
+      "phone": "+90 000 000 00 03",
+      "address": "Örnek Sokak",
+      "hours": "Mo-Sa 09:00-19:00",
+      "latitude": 39.003,
+      "longitude": 33.0,
+      "distanceM": 334
+    },
+    {
+      "name": "Örnek Eczane B",
+      "address": "Örnek Sokak",
+      "latitude": 39.006,
+      "longitude": 33.0,
+      "distanceM": 667
+    }
+  ]
+}

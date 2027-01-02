@@ -62,6 +62,7 @@ open class FakeDiary : Diary {
     override fun saveLoopSetup(input: org.bakimgunlugu.core.LoopSetupInput): org.bakimgunlugu.core.LoopSetup = error("beklenmeyen çağrı")
     override fun checkLoopSetup(): org.bakimgunlugu.core.LoopSetup = error("beklenmeyen çağrı")
     override fun deleteLoopSetup(): Unit = error("beklenmeyen çağrı")
+    override fun places(kind: org.bakimgunlugu.core.PlaceKind, position: org.bakimgunlugu.core.Position): org.bakimgunlugu.core.PlacesView = error("beklenmeyen çağrı")
     override fun readPhoto(jpeg: ByteArray): PhotoResult = error("beklenmeyen çağrı")
     override fun report(days: Int): Report = error("beklenmeyen çağrı")
     override fun meals(days: Int): MealOutcomes = error("beklenmeyen çağrı")
