@@ -45,6 +45,8 @@ data class DayView(
     /** Kişiyle paylaşılmayan türler: glucose, insulin, meals. */
     val hidden: List<String> = emptyList(),
     val overview: DayOverview? = null,
+    /** Kişinin belirlediği aralık; belirlenmediyse, şeker paylaşılmıyorsa veya sunucu eskiyse null. */
+    val target: Target? = null,
 )
 
 /** Günün özeti; sunucu hesaplar. Paylaşılmayan veya bilinmeyen alan null kalır, sıfır olmaz. */

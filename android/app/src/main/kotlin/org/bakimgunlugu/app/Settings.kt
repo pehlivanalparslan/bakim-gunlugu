@@ -37,6 +37,7 @@ internal fun SettingsPanel(openDevices: () -> Unit, openGuide: () -> Unit) {
     LaunchedEffect(Unit) { Talk.prepare(context) }
     LinkCard(tr("Cihazlarım"), tr("Sensör, pompa ve günlük: durumu ve bağlantısı"), openDevices)
     LinkCard(tr("Kurulum rehberi"), tr("İlk açılıştaki adımları yeniden gösterir"), openGuide)
+    DesignSetting()
     LanguageSetting()
     Panel {
         Heading(tr("Erişilebilirlik"), style = Type.section)

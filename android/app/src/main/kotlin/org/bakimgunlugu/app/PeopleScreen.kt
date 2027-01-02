@@ -62,10 +62,10 @@ import org.bakimgunlugu.core.tr
  * kapalıyken ([free]) değiştirilir. [note]: ekrandaki değer bu günlükten gelmiyorsa uyarı.
  */
 @Composable
-internal fun Whose(people: PeopleViewModel, free: Boolean, note: String?, content: @Composable ColumnScope.() -> Unit) {
+internal fun Whose(people: PeopleViewModel, free: Boolean, back: Color, note: String?, content: @Composable ColumnScope.() -> Unit) {
     val person = people.day.person?.takeIf { people.day.state !is DayState.SignedOut }
-    if (person == null) return Column(Modifier.background(Tint.background), content = content)
-    Column(Modifier.background(Tint.background)) {
+    if (person == null) return Column(Modifier.background(back), content = content)
+    Column(Modifier.background(back)) {
         Column(Modifier.fillMaxWidth().background(Tint.accentSoft).statusBarsPadding().padding(start = 20.dp, end = 8.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), gap, Alignment.CenterVertically) {
                 Text(tr("Günlük:") + " " + person, Modifier.weight(1f), style = Type.section)

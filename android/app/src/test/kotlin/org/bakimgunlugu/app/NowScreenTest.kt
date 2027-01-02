@@ -137,6 +137,15 @@ class NowScreenTest {
         hides("Şimdi yiyeceğim karbonhidrat")
     }
 
+    @Test fun `eski ölçüm büyük yazmaz ve yönü söylenmez`() {
+        answer = { state.copy(level = "UNKNOWN", title = "Son ölçüm eski", glucose = state.glucose!!.copy(at = "2026-12-23T13:45:00+03:00")) }
+        start()
+        shows("Güncel değil")
+        shows("Son: 200 mg/dL, 13:45")
+        shows("15 dakika önce, Sensör")
+        capture("simdi-eski.png")
+    }
+
     @Test fun `çok yüksekte keton sorulur`() {
         answer = { state.copy(level = "VERY_HIGH", glucose = state.glucose!!.copy(mgDl = 300)) }
         start()

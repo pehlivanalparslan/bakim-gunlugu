@@ -57,7 +57,7 @@ internal fun SetupGuide(live: LiveViewModel, pump: PumpViewModel, diary: DayView
             val context = LocalContext.current
             when {
                 step == GuideStep.WELCOME -> {
-                    MainButton(tr("Kuruluma başla")) { step = GuideStep.SENSOR }
+                    MainButton(tr("Kuruluma başla")) { step = step.next }
                     SecondButton(tr("Kurulumu geç"), onClick = close)
                 }
                 step == GuideStep.SENSOR && live.login == null -> {
@@ -94,6 +94,11 @@ private fun Step(step: GuideStep, live: LiveViewModel, pump: PumpViewModel, diar
                 }
             }
             Small(tr("Uygulama sensörünüzün alarmının yerine geçmez ve pompaya komut göndermez."))
+        }
+        GuideStep.DESIGN -> {
+            Heading(tr("Görünümü seçin"))
+            Text(tr("Seçtiğiniz görünüm hemen uygulanır; Ayarlar'dan her zaman değiştirebilirsiniz."))
+            DesignSetting()
         }
         GuideStep.SENSOR -> {
             Heading(tr("Sensörünüzü bağlayın"))

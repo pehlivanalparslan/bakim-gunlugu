@@ -305,8 +305,15 @@ private fun State(advice: NowAdvice) = Row(Modifier.fillMaxWidth().height(Intrin
         advice.glucose?.let {
             val age = Duration.between(instantOf(it.at), instantOf(advice.now)).toMinutes()
             Column(Modifier.semantics(mergeDescendants = true) {}) {
-                Text("${it.mgDl} mg/dL", color = if (advice.level == "UNKNOWN") Tint.muted else Tint.text, style = Type.compare)
-                Small("${formatTime(it.at)}, ${formatAge(age)}, ${trendText(it.changePerMinute)}, ${it.source}")
+                // Güncel ölçüm yoksa son değer büyük yazılmaz ve yönü söylenmez.
+                if (advice.level == "UNKNOWN") {
+                    Text(tr("Güncel değil"), style = Type.compare)
+                    Text(tr("Son: {0}, {1}", "${it.mgDl} mg/dL", formatTime(it.at)), style = Type.bodyStrong)
+                    Small("${formatAge(age)}, ${it.source}")
+                } else {
+                    Text("${it.mgDl} mg/dL", style = Type.compare)
+                    Small("${formatTime(it.at)}, ${formatAge(age)}, ${trendText(it.changePerMinute)}, ${it.source}")
+                }
             }
         }
         Heading(advice.title, style = Type.section)
