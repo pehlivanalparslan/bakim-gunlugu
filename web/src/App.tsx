@@ -19,6 +19,7 @@ import { Sharing } from './Sharing';
 import { People } from './People';
 import { PeopleSignIn } from './PeopleSignIn';
 import { SignIn } from './SignIn';
+import { keepReturned, takeReturned } from './signInApi';
 import { isPhone, keepInvite, takeInvite } from './invite';
 import { OpenInApp } from './InviteCard';
 import { Whose } from './Whose';
@@ -50,6 +51,9 @@ export function App() {
     return () => abort.abort();
   }, [attempt]);
 
+  // Google veya Apple'dan dönüş; bekleyen daveti de geri getirdiği için davetten önce okunur.
+  const [returned, showReturned] = useState(takeReturned);
+  const setReturned = (value: undefined) => { keepReturned(value); showReturned(value); };
   // Açık sekmede de davet bağlantısı açılabilir; o zaman sayfa yenilenmez.
   const [invite, showInvite] = useState(takeInvite);
   const setInvite = (code: string | undefined) => { keepInvite(code); showInvite(code); };
@@ -60,7 +64,7 @@ export function App() {
   }, []);
 
   if (session && session !== 'error' && session.signedIn) {
-    return session.manyDiaries ? <People invite={invite} setInvite={setInvite} onSignedOut={check}>{(opened, reload) => <Opened session={opened} onSignedOut={reload} />}</People>
+    return session.manyDiaries ? <People invite={invite} setInvite={setInvite} ways={session.signIn} returned={returned} setReturned={setReturned} onSignedOut={check}>{(opened, reload) => <Opened session={opened} onSignedOut={reload} />}</People>
       : <Opened session={session} onSignedOut={check} />;
   }
   if (session && session !== 'error' && session.screen) return <NightScreen onLeft={check} />;
@@ -75,7 +79,7 @@ export function App() {
         </div>
       )}
       {invite && isPhone() && <OpenInApp code={invite} />}
-      {session && session !== 'error' && (session.manyDiaries ? <PeopleSignIn accountExists={session.accountExists} consent={session.consent} invite={invite} setInvite={setInvite} onSignedIn={check} />
+      {session && session !== 'error' && (session.manyDiaries ? <PeopleSignIn accountExists={session.accountExists} consent={session.consent} invite={invite} setInvite={setInvite} ways={session.signIn} returned={returned} setReturned={setReturned} onSignedIn={check} />
         : <SignIn key={invite} accountExists={session.accountExists} invite={invite} onSignedIn={() => { setInvite(undefined); check(); }} />)}
       {session && session !== 'error' && session.consent && <PrivacyNotice info={session.consent} />}
     </main>

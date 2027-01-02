@@ -24,6 +24,8 @@ import org.springframework.security.web.csrf.CsrfFilter;
 
 @Configuration
 class Security {
+    private static final String SIGN_IN_RETURN = "/api/v1/people/with/*/return";
+
     /** Örnek kip telefon uygulamaları için eskisi gibi açıktır; yalnız sentetik veri içerir. */
     @Bean
     static SecurityFilterChain access(HttpSecurity http, Mode mode, CurrentDiary current, Members members, People people, Diaries diaries, AccessRules rules) throws Exception {
@@ -50,12 +52,13 @@ class Security {
         if (current.many()) {
             http.authorizeHttpRequests(a -> a
                     .requestMatchers(HttpMethod.POST, "/api/v1/people/**", "/api/v1/people").permitAll()
+                    .requestMatchers(HttpMethod.GET, SIGN_IN_RETURN).permitAll()
                     .requestMatchers("/api/v1/account/**").access((user, context) -> new AuthorizationDecision(context.getRequest().getAttribute(DiaryFilter.ACCOUNT) != null))
                     // Günlüğü çerezdeki anahtar söyler; anahtara ve onaya ScreenController bakar.
                     .requestMatchers("/api/v1/screen").permitAll());
         }
-        // Zamanlayıcının çerezi yoktur; isteği yalnız kodla tanınır.
-        return http.csrf(c -> c.spa().ignoringRequestMatchers(PushTick.PATH))
+        // Zamanlayıcının çerezi yoktur; isteği yalnız kodla tanınır. Google ve Apple'ın gönderdiği yanıtı da tek kullanımlık state tanıtır.
+        return http.csrf(c -> c.spa().ignoringRequestMatchers(PushTick.PATH, SIGN_IN_RETURN))
                 .authorizeHttpRequests(a -> a
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         // İmajda sunucuyla birlikte gelen web uygulaması; kayıt içermez, giriş ekranını gösterir.

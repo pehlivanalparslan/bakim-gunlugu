@@ -44,8 +44,9 @@ class PeopleController {
     /** person: günlüğün kime ait olduğu. role: bu günlükteki rolü. */
     record DiaryView(String id, String person, String role, boolean owner) {}
 
+    /** login: kullanıcı adı yoksa e-posta, o da yoksa kişinin adı. password: şifresi var. signIns: bağlı Google, Apple ve e-posta. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record AccountView(String login, String name, boolean mayCreate, boolean operator, List<DiaryView> diaries) {}
+    record AccountView(String login, String name, boolean mayCreate, boolean operator, List<DiaryView> diaries, boolean password, List<Identities.Way> signIns) {}
 
     /** newFamily: kod yeni bir ailenin hesabı içindir. owner: sunucuya taşınan günlüğün sahibi içindir. Değilse kimin günlüğüne, hangi adla davet edildiği. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -56,13 +57,17 @@ class PeopleController {
     private final Members members;
     private final Sessions sessions;
     private final Plans plans;
+    private final Identities identities;
+    private final SignInProviders providers;
 
-    PeopleController(People people, Diaries diaries, Members members, Sessions sessions, Plans plans) {
+    PeopleController(People people, Diaries diaries, Members members, Sessions sessions, Plans plans, Identities identities, SignInProviders providers) {
         this.people = people;
         this.diaries = diaries;
         this.members = members;
         this.sessions = sessions;
         this.plans = plans;
+        this.identities = identities;
+        this.providers = providers;
     }
 
     // Oturum istemeyenler (Security)
@@ -91,12 +96,16 @@ class PeopleController {
 
     @GetMapping("/api/v1/account")
     AccountView account(Account person) {
-        return new AccountView(person.login(), person.name(), person.mayCreate(), person.operator(), diaries(person));
+        var ways = identities.of(person.id());
+        var login = !person.login().isEmpty() ? person.login() : ways.stream().map(Identities.Way::email).filter(Objects::nonNull).findFirst().orElse(person.name());
+        return new AccountView(login, person.name(), person.mayCreate(), person.operator(), diaries(person), people.hasPassword(person), ways);
     }
 
     @PutMapping(path = "/api/v1/account/password", consumes = MediaType.APPLICATION_JSON_VALUE)
     RecoveryCode changePassword(Account person, @RequestBody PasswordChange input, HttpServletRequest request, HttpServletResponse response) {
-        return entered(people.changePassword(person, input.oldPassword(), input.password()), request, response);
+        if (input.oldPassword() != null) return entered(people.changePassword(person, input.oldPassword(), input.password()), request, response);
+        sessions.requireConfirmed(request, person.id());
+        return entered(people.firstPassword(person, input.password()), request, response);
     }
 
     /** Kişinin kendisi veya bakım verdiği kişi için boş bir günlük. */
@@ -144,9 +153,9 @@ class PeopleController {
     /** Günlüğü herkes için ve geri dönüşsüz siler. */
     @PostMapping(path = "/api/v1/account/diaries/{id}/deletion", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void delete(Account person, @PathVariable("id") String id, @RequestBody Password input) {
+    void delete(Account person, @PathVariable("id") String id, @RequestBody Password input, HttpServletRequest request) {
         own(person, id);
-        people.confirm(person, input.password());
+        confirm(person, input, request);
         diaries.delete(id);
     }
 
@@ -163,15 +172,23 @@ class PeopleController {
     @PostMapping(path = "/api/v1/account/deletion", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void deleteAccount(Account person, @RequestBody Password input, HttpServletRequest request) {
-        people.confirm(person, input.password());
+        confirm(person, input, request);
         // Günlüklerden önce denetlenir: silinemeyecek hesabın günlükleri gitmesin.
         people.requireDeletable(person);
         for (var membership : people.memberships(person)) {
             if (membership.member().equals(Person.OWNER)) diaries.delete(membership.diary());
             else leave(person, membership);
         }
+        var secrets = providers.secrets(identities, person.id(), Identities.PROVIDERS);
         people.delete(person);
+        providers.revoke(secrets);
         sessions.close(request);
+    }
+
+    /** Şifresi olmayan kişi önce /account/confirm ile Google veya Apple hesabıyla doğrulanır. */
+    private void confirm(Account person, Password input, HttpServletRequest request) {
+        if (input.password() == null) sessions.requireConfirmed(request, person.id());
+        else people.confirm(person, input.password());
     }
 
     private void leave(Account person, People.Membership membership) {

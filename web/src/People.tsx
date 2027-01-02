@@ -7,14 +7,15 @@ import { chosenDiary, keepChoice, openDiary, WhoseContext } from './diary';
 import { tr } from './i18n';
 import { fetchAccount, joinDiary, type Account, type DiaryChoice } from './peopleApi';
 import { SettingsButton } from './Settings';
+import { addWay, confirmWith, wayName, type Returned, type SignInWays } from './signInApi';
 import { CodeForm, inviteText, useInvite } from './PeopleSignIn';
 
 /**
  * Birden çok günlüklü sunucuda giriş yapmış kişi: önce günlüğü seçer, sonra o günlüğün ekranları açılır.
  * Açık olan günlüğün kime ait olduğu ekranın üstünde sürekli yazar.
  */
-export function People({ invite, setInvite, onSignedOut, children }: {
-  invite?: string; setInvite: (code: string | undefined) => void; onSignedOut: () => void; children: (session: Session, reload: () => void) => ReactNode;
+export function People({ invite, setInvite, ways, returned, setReturned, onSignedOut, children }: {
+  invite?: string; setInvite: (code: string | undefined) => void; ways?: SignInWays; returned?: Returned; setReturned: (value: undefined) => void; onSignedOut: () => void; children: (session: Session, reload: () => void) => ReactNode;
 }) {
   const [account, setAccount] = useState<Account>();
   const [error, setError] = useState<string>();
@@ -22,9 +23,26 @@ export function People({ invite, setInvite, onSignedOut, children }: {
   const [opened, setOpened] = useState<{ id: string; session: Session }>();
   const [attempt, setAttempt] = useState(0);
   const [managing, setManaging] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const [notice, setNotice] = useState<{ text: string; wrong?: boolean }>();
   const signedOut = useRef(onSignedOut);
   signedOut.current = onSignedOut;
   const reload = () => setAttempt((n) => n + 1);
+
+  // Kişi hesabına giriş yolu eklemek veya kendini yeniden tanıtmak için Google'a ya da Apple'a gitmişti; hesap ekranı açılıp sonucu yazar.
+  useEffect(() => {
+    if (!returned) return;
+    setReturned(undefined);
+    const { purpose, proof, provider } = returned;
+    if (purpose === 'enter' && proof) return;
+    const show = (text: string, wrong?: boolean) => { setNotice({ text, wrong }); setManaging(true); };
+    if (!proof) return show(returned.error!, true);
+    (purpose === 'link' ? addWay(proof) : confirmWith(proof)).then(() => {
+      setConfirmed(true);
+      show(purpose === 'link' ? tr('{0} hesabınıza eklendi.', wayName(provider!)) : tr('Doğrulandı. Yapmak istediğiniz işe devam edebilirsiniz.'));
+      reload();
+    }, (e: Error) => (e instanceof SignedOut ? signedOut.current() : show(e.message, true)));
+  }, []);
 
   // Bir günlüğün verisi gelmeden ötekinin ekranı kapanır; seçim değişince bekleyen yanıt atılır.
   const diary = account?.diaries.find((d) => d.id === chosen) ?? (account?.diaries.length === 1 ? account.diaries[0] : undefined);
@@ -53,7 +71,7 @@ export function People({ invite, setInvite, onSignedOut, children }: {
   const problem = error && <div role="alert" className="banner">{error} <button onClick={reload}>{tr('Yeniden dene')}</button></div>;
 
   if (!account) return <Plain>{problem ?? <p role="status">{tr('Yükleniyor…')}</p>}</Plain>;
-  const sheet = managing && <AccountSheet account={account} onChanged={reload} onOpen={choose} onInvite={(code) => { setManaging(false); setInvite(code); }} onClose={() => setManaging(false)} onSignedOut={onSignedOut} />;
+  const sheet = managing && <AccountSheet account={account} ways={ways} notice={notice} confirmed={confirmed} setConfirmed={setConfirmed} onChanged={reload} onOpen={choose} onInvite={(code) => { setManaging(false); setInvite(code); }} onClose={() => { setManaging(false); setNotice(undefined); }} onSignedOut={onSignedOut} />;
   if (invite) {
     return <Plain><Accept key={invite} code={invite} account={account} onJoined={(d) => { setInvite(undefined); choose(d.id); reload(); }} onLater={() => setInvite(undefined)} onSignOut={leave} /></Plain>;
   }

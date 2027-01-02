@@ -452,3 +452,9 @@ dialog > .primary { width: 100%; }
 .night-level { position: absolute; left: calc(100% + .5em); transform: translateY(-50%); } .night-plot .night-dots.urgent { stroke-width: max(10px, 1.3vmin); } .night-hour { position: absolute; top: calc(100% + .3em); transform: translateX(-50%); }
 .night-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; font-size: max(.875rem, 2.2vmin); color: var(--text-muted); }
 .night-foot button { background: transparent; color: inherit; } .night-foot button[aria-pressed="true"] { border-color: currentColor; }
+
+/* Google ve Apple düğmeleri: renkler iki şirketin kurallarındandır, tasarımla değişmez. */
+.ways { display: grid; gap: .5rem; } .way { display: flex; align-items: center; justify-content: center; gap: .625rem; min-height: 2.875rem; font-weight: 600; }
+.way.google { background: #fff; color: #1f1f1f; border: 1px solid #747775; } .way.apple { background: #000; color: #fff; border: 1px solid #000; }
+@media (prefers-color-scheme: dark) { .way.apple { background: #fff; color: #000; } }
+.or { display: flex; align-items: center; gap: .75rem; margin: 0; color: var(--text-muted); } .or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }

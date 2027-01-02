@@ -167,7 +167,7 @@ class ManyDiariesTest {
                 Map.entry("ApplePush.token", "Apple anahtarı"), Map.entry("ApplePush.tokenMade", "Apple anahtarı"), Map.entry("CurrentDiary.chosen", "seçimin kendisi"),
                 Map.entry("Diaries.prepared", "yalnız kimlikler"), Map.entry("Diaries.seal", "sunucunun anahtarı"), Map.entry("DiaryScope.diaries", "ayrılan nesneler"),
                 Map.entry("DiaryScope.beans", "Spring"), Map.entry("News.slots", "haberler"), Map.entry("LivePushWorker.followers", "her günlüğe ayrı izleyici"),
-                Map.entry("Creators.all", "uygulamayla gelen liste"), Map.entry("Foods.all", "uygulamayla gelen liste"),
+                Map.entry("SignInProviders.all", "ayar"), Map.entry("Creators.all", "uygulamayla gelen liste"), Map.entry("Foods.all", "uygulamayla gelen liste"),
                 Map.entry("Plans.photos", "ayar"), Map.entry("Plans.comments", "ayar"), Map.entry("Plans.documentMegabytes", "ayar"));
         var scanner = new ClassPathScanningCandidateComponentProvider(true);
         var found = new TreeSet<String>();

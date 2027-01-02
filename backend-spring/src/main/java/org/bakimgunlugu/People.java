@@ -10,7 +10,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
 import javax.sql.DataSource;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.JdbcTransactionManager;
@@ -21,11 +24,14 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Birden çok günlüklü sunucuya giren kişiler. Kişi bir kez hesap açar ve kendi günlüğünün sahibi, başka günlüklerin üyesi olabilir.
- * İzinleri burada değil, katıldığı her günlüğün kendisindedir (Members). Hesap yalnız davetle açılır.
+ * İzinleri burada değil, katıldığı her günlüğün kendisindedir (Members). sign-up.open kapalıyken hesap yalnız davetle açılır.
  */
 @Component
 class People {
     private static final String LOGIN = "kisi:";
+    /** Özet biçiminde olmadığı için hiçbir ad veya şifre bunlarla eşleşmez. */
+    private static final String NO_LOGIN = "-";
+    private static final String NO_PASSWORD = "";
     private static final int CODE = 16;
     private static final int RECOVERY_CODE = 20;
     private static final int MAX_NAME = 40;
@@ -34,13 +40,17 @@ class People {
     private static final Duration WAIT = Duration.ofSeconds(30);
     private static final Duration FAMILY_INVITE = Duration.ofDays(7);
 
-    /** notice: hesap açarken okuduğu aydınlatma metninin sürümü. mayCreate: günlük açabilir. operator: yeni aile davet edebilir. */
+    /** login: kullanıcı adı; Google, Apple veya e-postayla açılan hesapta yoktur. notice: hesap açarken okuduğu aydınlatma metninin sürümü.
+     *  mayCreate: günlük açabilir. operator: yeni aile davet edebilir. */
     private record Stored(String login, String name, String createdAt, String notice, boolean mayCreate, boolean operator) {}
 
-    /** Oturumdaki kişi. */
+    /** Oturumdaki kişi. Kullanıcı adı yoksa login boştur. */
     record Account(String id, String login, String name, boolean mayCreate, boolean operator) {}
 
     record SignUp(String code, String login, String name, String password, String notice) {}
+
+    /** deviceKey: telefonun şifre yerine saklayacağı anahtar; istenmediyse yoktur. */
+    record Entry(String session, String deviceKey) {}
 
     /** Kurtarma kodu yalnız bir kez gösterilir. */
     record Created(String session, String recoveryCode) {}
@@ -61,6 +71,8 @@ class People {
     private final SignInGuard guard;
     private final org.bakimgunlugu.Account setup;
     private final Consent consent;
+    private final Identities identities;
+    private final boolean open;
     private final JsonMapper json;
     private final Clock clock;
     private final JdbcClient db;
@@ -68,11 +80,14 @@ class People {
     /** Bilinmeyen adda da aynı süre harcansın. */
     private final String unknownHash;
 
-    People(DataSource main, Diaries diaries, SignInGuard guard, org.bakimgunlugu.Account setup, Consent consent, CurrentDiary current, JsonMapper json, Clock clock) {
+    People(DataSource main, Diaries diaries, SignInGuard guard, org.bakimgunlugu.Account setup, Consent consent, Identities identities, CurrentDiary current, JsonMapper json, Clock clock,
+            @Value("${sign-up.open}") boolean open) {
         this.diaries = diaries;
         this.guard = guard;
         this.setup = setup;
         this.consent = consent;
+        this.identities = identities;
+        this.open = open;
         this.json = json;
         this.clock = clock;
         db = JdbcClient.create(main);
@@ -84,45 +99,159 @@ class People {
 
     /** Yeni aile davetiyle veya bir günlüğün davetiyle hesap açar. İlk hesap kurulum koduyla açılır ve yeni aileleri o davet eder. */
     Created signUp(SignUp input) {
-        var name = checkedName(input.name());
         var login = checkedLogin(input.login());
         SignInGuard.checkNew(input.password());
-        if (!consent.isCurrentNotice(input.notice())) throw problem(HttpStatus.CONFLICT, tr("Aydınlatma metni değişti; sayfayı yenileyip yeniden okuyun"));
-        var first = !anyone() && setup.isSetupCode(input.code());
-        var invite = first ? null : invite(input.code()).orElseThrow(People::wrongCode);
-        var family = first || invite.diary() == null;
-        // Taşınan günlüğün sahibi, davetle katılanlardan farklı olarak başka günlük de kurabilir.
-        var mayCreate = family || invite.owner();
         var recovery = SignInGuard.newCode(RECOVERY_CODE);
-        var id = UUID.randomUUID().toString();
-        // Yavaş olan özet, veritabanı işlemi açılmadan alınır.
-        var hash = guard.hash(input.password());
-        transaction.executeWithoutResult(status -> {
-            // Aile daveti burada, günlük daveti katılınca (accept) tükenir.
-            if (!first && family && db.sql("DELETE FROM server_invite WHERE code = :code").param("code", codeId(input.code())).update() == 0) throw wrongCode();
-            var stored = new Stored(login, name, CareRules.iso(clock.instant()), input.notice(), mayCreate, first);
-            var added = db.sql("INSERT INTO server_person (id, login, password_hash, recovery, epoch, failures, blocked_until, payload) VALUES (:id, :login, :hash, :recovery, 0, 0, 0, :payload) "
-                    + "ON CONFLICT (login) DO NOTHING").param("id", id).param("login", loginId(login)).param("hash", hash).param("recovery", recoveryId(id, recovery))
-                    .param("payload", close(id, stored)).update();
-            // Hata daveti de geri verir; kişi başka bir adla yeniden dener.
-            if (added == 0) throw problem(HttpStatus.CONFLICT, tr("Bu kullanıcı adı alınmış; başka bir ad seçin"));
-        });
+        var id = create(input.code(), login, input.name(), input.password(), recovery, input.notice(), false, person -> {});
         return new Created(session(id, 0), grouped(recovery));
     }
 
+    /** Kimliği doğrulanmış kişiye hesap açar. Kurtarma kodu verilmez: kişi hesabına aynı yoldan döner. spend: bileti tüketir. */
+    String signUp(SignInController.SignUp input, Proofs.Proven proven, Runnable spend) {
+        var email = proven.provider().equals(Identities.EMAIL);
+        if (email) SignInGuard.checkNew(input.password());
+        return create(input.code(), null, input.name(), email ? input.password() : null, SignInGuard.newCode(RECOVERY_CODE), input.notice(), open, person -> {
+            if (!identities.add(person, proven)) throw problem(HttpStatus.CONFLICT, tr("Bu girişle zaten bir hesap var"));
+            spend.run();
+        });
+    }
+
+    /** Hesabı olmayan birine kod gönderilir mi. */
+    boolean maySignUp(String code) {
+        if (!anyone()) return setup.isSetupCode(code);
+        return open || invite(code).isPresent();
+    }
+
+    boolean openToAll() {
+        return open;
+    }
+
+    /** uninvited: davet kodu boşsa da hesap açılır. more: aynı veritabanı işleminde yapılır, hata verirse hesap da açılmaz. */
+    private String create(String code, String login, String givenName, String password, String recovery, String notice, boolean uninvited, Consumer<String> more) {
+        var name = checkedName(givenName);
+        if (!consent.isCurrentNotice(notice)) throw problem(HttpStatus.CONFLICT, tr("Aydınlatma metni değişti; sayfayı yenileyip yeniden okuyun"));
+        var anyone = anyone();
+        var first = !anyone && setup.isSetupCode(code);
+        // İlk hesap sunucuyu yönetir; kurulum kodu olmadan açılamaz.
+        var free = uninvited && anyone && plain(code).isEmpty();
+        var invite = first || free ? null : invite(code).orElseThrow(People::wrongCode);
+        var family = invite == null || invite.diary() == null;
+        // Taşınan günlüğün sahibi, davetle katılanlardan farklı olarak başka günlük de kurabilir.
+        var mayCreate = family || invite.owner();
+        var id = UUID.randomUUID().toString();
+        // Yavaş olan özet, veritabanı işlemi açılmadan alınır.
+        var hash = password == null ? NO_PASSWORD : guard.hash(password);
+        transaction.executeWithoutResult(status -> {
+            // Aile daveti burada, günlük daveti katılınca (accept) tükenir.
+            if (invite != null && family && db.sql("DELETE FROM server_invite WHERE code = :code").param("code", codeId(code)).update() == 0) throw wrongCode();
+            var stored = new Stored(login, name, CareRules.iso(clock.instant()), notice, mayCreate, first);
+            var added = db.sql("INSERT INTO server_person (id, login, password_hash, recovery, epoch, failures, blocked_until, payload) VALUES (:id, :login, :hash, :recovery, 0, 0, 0, :payload) "
+                    + "ON CONFLICT (login) DO NOTHING").param("id", id).param("login", login == null ? NO_LOGIN + id : loginId(login)).param("hash", hash).param("recovery", recoveryId(id, recovery))
+                    .param("payload", close(id, stored)).update();
+            // Hata daveti de geri verir; kişi başka bir adla yeniden dener.
+            if (added == 0) throw problem(HttpStatus.CONFLICT, tr("Bu kullanıcı adı alınmış; başka bir ad seçin"));
+            more.accept(id);
+        });
+        return id;
+    }
+
+    /** login: kullanıcı adı veya doğrulanmış e-posta. Telefon, şifre yerine kendi anahtarını da gönderebilir. */
     String signIn(String login, String password) {
-        var row = byLogin(login);
-        charge(row);
-        var right = guard.matches(password, row.map(Row::hash).orElse(unknownHash)) && row.isPresent();
-        if (!right) throw problem(HttpStatus.FORBIDDEN, tr("Kullanıcı adı veya şifre yanlış"));
-        settle(row.get());
-        return session(row.get().id(), row.get().epoch());
+        if (Identities.isDeviceKey(password)) return byDevice(password);
+        var found = candidates(login);
+        if (found.isEmpty()) guard.matches(password, unknownHash);
+        for (var row : found) {
+            charge(Optional.of(row));
+            if (!matches(password, row)) continue;
+            settle(row);
+            return session(row.id(), row.epoch());
+        }
+        throw problem(HttpStatus.FORBIDDEN, tr("Kullanıcı adı veya şifre yanlış"));
+    }
+
+    /** Başkasının adresini kullanıcı adı yapan kişi, adresin sahibinin girişini engelleyemez: ikisine de bakılır. */
+    private List<Row> candidates(String login) {
+        var byEmail = login == null ? Optional.<Row>empty() : identities.byEmail(login).flatMap(this::byId);
+        return Stream.concat(byEmail.stream(), byLogin(login).stream()).distinct().toList();
+    }
+
+    private boolean matches(String password, Row row) {
+        // Şifresi olmayan hesapta da aynı süre harcanır.
+        var none = row.hash().equals(NO_PASSWORD);
+        return guard.matches(password, none ? unknownHash : row.hash()) && !none;
+    }
+
+    private String byDevice(String key) {
+        return identities.useDevice(key).flatMap(d -> byId(d.person()).filter(r -> r.epoch() == d.epoch()).map(r -> session(r.id(), r.epoch()) + ":" + d.id()))
+                .orElseThrow(() -> problem(HttpStatus.FORBIDDEN, tr("Bu telefonun girişi sona erdi. Yeniden giriş yapın")));
+    }
+
+    /** Kimliği doğrulanmış kişinin oturumu. */
+    Entry enter(String id, boolean device) {
+        var row = byId(id).orElseThrow();
+        if (!device) return new Entry(session(id, row.epoch()), null);
+        var key = identities.newDevice(id, row.epoch());
+        return new Entry(session(id, row.epoch()) + ":" + identities.deviceId(key), key);
+    }
+
+    /** Çıkış yapan telefonun anahtarı da geçersiz olur. */
+    void signedOut(String session) {
+        var parts = session.split(":");
+        if (session.startsWith(LOGIN) && parts.length > 3) identities.forgetDevice(parts[3]);
+    }
+
+    String signOutOthers(Account person) {
+        db.sql("UPDATE server_person SET epoch = epoch + 1 WHERE id = :id").param("id", person.id()).update();
+        identities.forgetDevices(person.id());
+        return session(person.id(), byId(person.id()).orElseThrow().epoch());
+    }
+
+    boolean hasPassword(Account person) {
+        return byId(person.id()).filter(r -> !r.hash().equals(NO_PASSWORD)).isPresent();
+    }
+
+    void addWay(Account person, Proofs.Proven proven, Runnable spend) {
+        transaction.executeWithoutResult(status -> {
+            if (!identities.add(person.id(), proven)) {
+                throw problem(HttpStatus.CONFLICT, identities.person(proven.provider(), proven.subject()).isPresent() ? tr("Bu giriş zaten bir hesaba bağlı")
+                        : tr("Hesabınızda bu türden bir giriş var. Önce onu kaldırın"));
+            }
+            spend.run();
+        });
+    }
+
+    /** Hesaba girilecek en az bir yol kalmalıdır. */
+    void removeWay(Account person, String provider) {
+        transaction.executeWithoutResult(status -> {
+            // Aynı anda iki yol birden kaldırılamasın diye kişinin satırı kilitlenir.
+            db.sql("UPDATE server_person SET failures = failures WHERE id = :id").param("id", person.id()).update();
+            var left = identities.of(person.id()).stream().map(Identities.Way::provider).filter(p -> !p.equals(provider)).toList();
+            var password = hasPassword(person) && (!person.login().isEmpty() || left.contains(Identities.EMAIL));
+            if (!password && left.stream().noneMatch(Identities.PROVIDERS::contains)) throw problem(HttpStatus.CONFLICT, tr("Bu, hesabınıza girebildiğiniz tek yol. Önce başka bir yol ekleyin"));
+            identities.remove(person.id(), provider);
+        });
+    }
+
+    /** E-postasını doğrulayan kişinin yeni şifresi. */
+    Created reset(String id, String password) {
+        return renew(byId(id).orElseThrow(), password);
+    }
+
+    /** Google veya Apple ile açılan hesaba ilk şifre. */
+    Created firstPassword(Account person, String password) {
+        SignInGuard.checkNew(password);
+        var row = byId(person.id()).orElseThrow();
+        if (!row.hash().equals(NO_PASSWORD)) throw problem(HttpStatus.FORBIDDEN, tr("Şifre yanlış"));
+        if (person.login().isEmpty() && identities.of(person.id()).stream().noneMatch(w -> w.provider().equals(Identities.EMAIL))) {
+            throw problem(HttpStatus.CONFLICT, tr("Şifreyle girebilmek için önce e-postanızı ekleyin"));
+        }
+        return renew(row, password);
     }
 
     /** Şifresini unutan kişi yenisini belirler; eski oturumları kapanır ve yeni bir kurtarma kodu alır. */
     Created recover(String login, String code, String password) {
         SignInGuard.checkNew(password);
-        var row = byLogin(login);
+        var row = candidates(login).stream().findFirst();
         charge(row);
         if (row.isEmpty() || !row.get().recovery().equals(recoveryId(row.get().id(), code))) throw problem(HttpStatus.FORBIDDEN, tr("Kullanıcı adı veya kurtarma kodu yanlış"));
         return renew(row.get(), password);
@@ -132,7 +261,7 @@ class People {
         SignInGuard.checkNew(password);
         var row = byId(person.id()).orElseThrow();
         charge(Optional.of(row));
-        if (!guard.matches(old, row.hash())) throw problem(HttpStatus.FORBIDDEN, tr("Şifre yanlış"));
+        if (!matches(old, row)) throw problem(HttpStatus.FORBIDDEN, tr("Şifre yanlış"));
         return renew(row, password);
     }
 
@@ -140,7 +269,7 @@ class People {
     void confirm(Account person, String password) {
         var row = byId(person.id()).orElseThrow();
         charge(Optional.of(row));
-        if (!guard.matches(password, row.hash())) throw problem(HttpStatus.FORBIDDEN, tr("Şifre yanlış"));
+        if (!matches(password, row)) throw problem(HttpStatus.FORBIDDEN, tr("Şifre yanlış"));
         settle(row);
     }
 
@@ -156,6 +285,7 @@ class People {
             db.sql("DELETE FROM server_membership WHERE person = :person").param("person", person.id()).update();
             db.sql("DELETE FROM server_plan WHERE person = :person").param("person", person.id()).update();
             db.sql("DELETE FROM server_usage WHERE person = :person").param("person", person.id()).update();
+            identities.removeAll(person.id());
             db.sql("DELETE FROM server_person WHERE id = :person").param("person", person.id()).update();
         });
     }
@@ -165,7 +295,7 @@ class People {
     }
 
     Optional<String> idOf(String login) {
-        return byLogin(login).map(Row::id);
+        return candidates(login).stream().map(Row::id).findFirst();
     }
 
     void leave(Account person, String diary) {
@@ -181,6 +311,7 @@ class People {
         var changed = db.sql("UPDATE server_person SET password_hash = :hash, recovery = :recovery, epoch = epoch + 1, failures = 0, blocked_until = 0 WHERE id = :id AND epoch = :epoch")
                 .param("hash", guard.hash(password)).param("recovery", recoveryId(row.id(), recovery)).param("id", row.id()).param("epoch", row.epoch()).update();
         if (changed == 0) throw problem(HttpStatus.CONFLICT, tr("Şifre az önce değişti; yeniden giriş yapın"));
+        identities.forgetDevices(row.id());
         return new Created(session(row.id(), row.epoch() + 1), grouped(recovery));
     }
 
@@ -201,7 +332,7 @@ class People {
         if (!session.startsWith(LOGIN)) return Optional.empty();
         var parts = session.split(":");
         return byId(parts[1]).filter(r -> String.valueOf(r.epoch()).equals(parts[2]))
-                .map(r -> new Account(r.id(), r.stored().login(), r.stored().name(), r.stored().mayCreate(), r.stored().operator()));
+                .map(r -> new Account(r.id(), r.stored().login() == null ? "" : r.stored().login(), r.stored().name(), r.stored().mayCreate(), r.stored().operator()));
     }
 
     // Günlükler ve üyelik

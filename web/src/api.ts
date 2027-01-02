@@ -2,6 +2,7 @@
 import { requestHeaders } from './diary';
 import { languageHeader, tr } from './i18n';
 import type { Me } from './me';
+import type { SignInWays } from './signInApi';
 
 export interface Source { kind: 'sensor' | 'meter' | 'pump' | 'loop' | 'manual'; name: string }
 export type Status = 'recommended' | 'started' | 'completed' | 'partial' | 'cancelled';
@@ -54,8 +55,9 @@ export class SignedOut extends Error {}
 
 /** me: giriş yapan kişi ve izinleri. communityUrl: ayrı topluluk sayfası; kapalıysa yoktur. screen: cihaz eşlenmiş bir gece veya televizyon ekranıdır.
  *  manyDiaries: herkesin kendi hesabı vardır ve günlük seçilir (People.tsx).
+ *  signIn: kullanıcı adından başka giriş yolları; hiçbiri açık değilse yoktur.
  *  consent: açık rıza isteniyorsa vardır; givenAt yoksa kayıt alınmaz. */
-export interface Session { personal: boolean; accountExists: boolean; signedIn: boolean; me?: Me; communityUrl?: string; screen?: boolean; manyDiaries?: boolean; consent?: { version: string; controller: string; place: string; givenAt?: string } }
+export interface Session { personal: boolean; accountExists: boolean; signedIn: boolean; me?: Me; communityUrl?: string; screen?: boolean; manyDiaries?: boolean; signIn?: SignInWays; consent?: { version: string; controller: string; place: string; givenAt?: string } }
 
 /** diary verilmezse yalnız kişinin girişi sorulur; birden çok günlüklü sunucuda me ve consent.givenAt günlükle birlikte gelir. */
 export async function fetchSession(signal?: AbortSignal, diary?: string): Promise<Session> {

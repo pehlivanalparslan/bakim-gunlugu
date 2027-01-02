@@ -90,8 +90,12 @@ class ApplePush {
             return;
         }
         if (keyId.isBlank() || teamId.isBlank()) throw new IllegalStateException("push.apple-key-id ve push.apple-team-id de gerekir");
-        var text = Files.readString(Path.of(file)).replaceAll("-----[A-Z ]+-----|\\s", "");
-        key = KeyFactory.getInstance("EC").generatePrivate(new PKCS8EncodedKeySpec(Base64.getDecoder().decode(text)));
+        key = readKey(Files.readString(Path.of(file)));
+    }
+
+    /** Apple'dan indirilen .p8 dosyasının içeriği. */
+    static PrivateKey readKey(String text) throws GeneralSecurityException {
+        return KeyFactory.getInstance("EC").generatePrivate(new PKCS8EncodedKeySpec(Base64.getDecoder().decode(text.replaceAll("-----[A-Z ]+-----|\\s", ""))));
     }
 
     boolean ready() {

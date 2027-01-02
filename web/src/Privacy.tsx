@@ -12,6 +12,7 @@ export const Privacy = ({ info }: { info: ConsentInfo }) => (
     <ul className="notes">
       <li><strong>{tr('Veri sorumlusu')}:</strong> {tr('Sunucuyu işleten kişi. Adı ve başvuru adresi: {0}', info.controller)}</li>
       <li><strong>{tr('Ne saklanır')}:</strong> {tr('Eklediğiniz veya telefonun aktardığı şeker, insülin, öğün, bakım, sağlık ölçümü ve belge kayıtları; paylaştığınız kişilerin adı, izinleri ve hangi bölüme ne zaman baktıkları; şifrelerin geri çevrilemeyen özeti; bu metni onayladığınız zaman.')}</li>
+      <li><strong>{tr('Giriş')}:</strong> {tr('Google veya Apple ile girerseniz o şirket uygulamaya girdiğinizi bilir; bize adınız, e-postanız ve hesabınızın numarası gelir. E-postayla girerseniz adresiniz doğrulama kodunu gönderen posta hizmetine gider. Hiçbirine sağlık kaydı gitmez.')}</li>
       <li><strong>{tr('Sensör hesabınız')}:</strong> {tr('Girişi telefonunuzda kalır. Yalnız "Uzaktan güncelle" özelliğini siz açarsanız sunucuya da şifreli yazılır; kapatınca silinir.')}</li>
       <li><strong>{tr('Hangi amaçla')}:</strong> {tr('Günlüğü, raporu ve sizin girdiğiniz ayarlarla yapılan doz hesabını göstermek için. Reklam veya profil çıkarma için kullanılmaz, satılmaz.')}</li>
       <li><strong>{tr('Nerede durur')}:</strong> {tr('{0}. Veri Türkiye dışında olabilir. Kayıtların içeriği şifreli saklanır; sunucuyu işleten kişi anahtara sahip olduğu için teknik olarak açabilir.', info.place)}</li>

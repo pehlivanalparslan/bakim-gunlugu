@@ -110,6 +110,18 @@ class PersonalServer implements AutoCloseable {
             }
         }
 
+        /** Tarayıcının başka bir siteden gelişi: çerez ve CSRF belirteci yoktur. Yönlendirilen adres döner. */
+        String visit(String method, String path, String form) {
+            var request = HttpRequest.newBuilder(URI.create(base + path)).header("Content-Type", "application/x-www-form-urlencoded")
+                    .method(method, form == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(form)).build();
+            try (var browser = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).build()) {
+                var response = browser.send(request, HttpResponse.BodyHandlers.ofString());
+                return response.headers().firstValue("Location").orElseThrow(() -> new AssertionError(path + ": " + response.statusCode() + " " + response.body()));
+            } catch (java.io.IOException | InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
         /** Metin olmayan yanıt. */
         byte[] bytes(String path) {
             var request = HttpRequest.newBuilder(URI.create(base + path));
@@ -145,6 +157,10 @@ class PersonalServer implements AutoCloseable {
 
         JsonNode get(String path) {
             return ok("GET", path, null).json();
+        }
+
+        String at(String path, String pointer) {
+            return get(path).at(pointer).asString();
         }
 
         int status(String method, String path) {

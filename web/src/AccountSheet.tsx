@@ -7,24 +7,36 @@ import { tr } from './i18n';
 import { InviteCard } from './InviteCard';
 import { CreateDiary } from './CreateDiary';
 import { cancelFamilyInvite, changePassword, deleteAccount, deleteDiary, fetchFamilyInvites, inviteFamily, leaveDiary, renameDiary, type Account, type DiaryChoice, type FamilyInvite, type InviteCode } from './peopleApi';
+import type { SignInWays } from './signInApi';
+import { Confirm, SignInSettings } from './SignInSettings';
 import { ChangePassword, CodeForm, RecoveryCode } from './PeopleSignIn';
 
-type Page = { is: 'home' | 'create' | 'code' | 'password' | 'families' | 'delete' } | { is: 'diary'; diary: DiaryChoice } | { is: 'recovery'; code: string };
+type Page = { is: 'home' | 'create' | 'code' | 'password' | 'families' | 'delete' | 'signIns' } | { is: 'diary'; diary: DiaryChoice } | { is: 'recovery'; code: string };
 
 /** Kişinin hesabı ve günlükleri. Açık günlüğe kayıt yazmaz. */
-export function AccountSheet({ account, onChanged, onOpen, onInvite, onClose, onSignedOut }: {
-  account: Account; onChanged: () => void; onOpen: (id?: string) => void; onInvite: (code: string) => void; onClose: () => void; onSignedOut: () => void;
+export function AccountSheet({ account, ways, notice, confirmed, setConfirmed, onChanged, onOpen, onInvite, onClose, onSignedOut }: {
+  account: Account; ways?: SignInWays; notice?: { text: string; wrong?: boolean }; confirmed: boolean; setConfirmed: (on: boolean) => void; onChanged: () => void; onOpen: (id?: string) => void; onInvite: (code: string) => void; onClose: () => void; onSignedOut: () => void;
 }) {
   const [page, setPage] = useState<Page>({ is: 'home' });
   const home = () => setPage({ is: 'home' });
+  const hasPassword = account.password !== false;
+  const mayHavePassword = hasPassword || !!account.signIns?.some((w) => w.provider === 'email');
+  // Sunucudaki onay 10 dakika geçer; ekranda da sonra yeniden istenir.
+  useEffect(() => {
+    if (!confirmed) return;
+    const timer = setTimeout(() => setConfirmed(false), 9 * 60_000);
+    return () => clearTimeout(timer);
+  }, [confirmed]);
+  const destroy = { account, confirmed, onConfirmed: () => setConfirmed(true) };
   const back = page.is !== 'home' && page.is !== 'recovery' && page.is !== 'code' && <div className="buttons"><button type="button" onClick={home}>{tr('Geri')}</button></div>;
-  const title = { home: tr('Hesabım'), create: tr('Yeni günlük'), code: tr('Davetle katıl'), password: tr('Şifreyi değiştir'), families: tr('Yeni aile davet et'), delete: tr('Hesabı sil'), recovery: tr('Kurtarma kodu') };
+  const title = { home: tr('Hesabım'), create: tr('Yeni günlük'), code: tr('Davetle katıl'), password: hasPassword ? tr('Şifreyi değiştir') : tr('Şifre belirle'), signIns: tr('Giriş yolları'), families: tr('Yeni aile davet et'), delete: tr('Hesabı sil'), recovery: tr('Kurtarma kodu') };
   return (
     <WhoseContext value={undefined}>
       <Sheet title={page.is === 'diary' ? page.diary.person : title[page.is]} onClose={onClose}>
         {page.is === 'home' && (
           <>
-            <p>{account.name} <span className="meta">({account.login})</span></p>
+            {notice && <p role={notice.wrong ? 'alert' : 'status'} className="banner">{notice.text}</p>}
+            <p>{account.name} {account.login !== account.name && <span className="meta">({account.login})</span>}</p>
             <section className="panel care-panel" aria-label={tr('Günlükler')}>
               <h3>{tr('Günlükler')}</h3>
               <ul className="care-rows">
@@ -39,22 +51,25 @@ export function AccountSheet({ account, onChanged, onOpen, onInvite, onClose, on
             </section>
             <div className="buttons">
               {account.operator && <button onClick={() => setPage({ is: 'families' })}>{tr('Yeni aile davet et')}</button>}
-              <button onClick={() => setPage({ is: 'password' })}>{tr('Şifreyi değiştir')}</button>
+              {(ways || !!account.signIns?.length) && <button onClick={() => setPage({ is: 'signIns' })}>{tr('Giriş yolları')}</button>}
+              {mayHavePassword && <button onClick={() => setPage({ is: 'password' })}>{hasPassword ? tr('Şifreyi değiştir') : tr('Şifre belirle')}</button>}
               {!account.operator && <button onClick={() => setPage({ is: 'delete' })}>{tr('Hesabı sil')}</button>}
             </div>
           </>
         )}
         {page.is === 'create' && <CreateDiary onCreated={(d) => { onChanged(); onOpen(d.id); }} />}
         {page.is === 'code' && <CodeForm onCode={onInvite} onBack={home} />}
-        {page.is === 'password' && <ChangePassword change={changePassword} onDone={(code) => setPage({ is: 'recovery', code })} />}
+        {page.is === 'signIns' && <SignInSettings account={account} ways={ways} confirmed={confirmed} onConfirmed={() => setConfirmed(true)} onChanged={onChanged} />}
+        {page.is === 'password' && !hasPassword && !confirmed && <Confirm account={account} onConfirmed={() => setConfirmed(true)} />}
+        {page.is === 'password' && (hasPassword || confirmed) && <ChangePassword first={!hasPassword} change={changePassword} onDone={(code) => { onChanged(); setPage({ is: 'recovery', code }); }} />}
         {page.is === 'recovery' && <RecoveryCode code={page.code} onDone={home} />}
         {page.is === 'families' && <Families />}
-        {page.is === 'diary' && <DiaryPage diary={page.diary} onOpen={() => onOpen(page.diary.id)} onRenamed={() => { onChanged(); home(); }} onGone={() => { onChanged(); onOpen(); }} />}
+        {page.is === 'diary' && <DiaryPage diary={page.diary} destroy={destroy} onOpen={() => onOpen(page.diary.id)} onRenamed={() => { onChanged(); home(); }} onGone={() => { onChanged(); onOpen(); }} />}
         {page.is === 'delete' && (
           <>
             <p>{tr('Hesabınız ve sahibi olduğunuz günlükler bütün kayıtlarıyla, herkes için silinir. Katıldığınız öteki günlüklerden ayrılırsınız; onlar durur.')}</p>
             {account.diaries.some((d) => d.owner) && <p><strong>{tr('Silinecek günlükler: {0}', account.diaries.filter((d) => d.owner).map((d) => d.person).join(', '))}</strong></p>}
-            <Destroy action={tr('Hesabı kalıcı olarak sil')} run={deleteAccount} onDone={onSignedOut} />
+            <Destroy action={tr('Hesabı kalıcı olarak sil')} run={deleteAccount} {...destroy} onDone={onSignedOut} />
           </>
         )}
         {back}
@@ -63,7 +78,9 @@ export function AccountSheet({ account, onChanged, onOpen, onInvite, onClose, on
   );
 }
 
-function DiaryPage({ diary, onOpen, onRenamed, onGone }: { diary: DiaryChoice; onOpen: () => void; onRenamed: () => void; onGone: () => void }) {
+interface Known { account: Account; confirmed: boolean; onConfirmed: () => void }
+
+function DiaryPage({ diary, destroy, onOpen, onRenamed, onGone }: { diary: DiaryChoice; destroy: Known; onOpen: () => void; onRenamed: () => void; onGone: () => void }) {
   const [name, setName] = useState(diary.person);
   const [asking, setAsking] = useState(false);
   const { busy, error, run } = useRun();
@@ -90,7 +107,7 @@ function DiaryPage({ diary, onOpen, onRenamed, onGone }: { diary: DiaryChoice; o
       {asking && diary.owner && (
         <section className="banner stack" aria-label={tr('Silme onayı')}>
           <p>{tr('{0} için tutulan günlük bütün kayıtlarıyla, herkes için silinir ve geri alınamaz. Yedekteki şifreli kopya en çok 35 gün sonra silinir. Önce kayıtları indirebilirsiniz.', diary.person)}</p>
-          <Destroy action={tr('Günlüğü kalıcı olarak sil')} run={(password) => deleteDiary(diary.id, password)} onDone={onGone} />
+          <Destroy action={tr('Günlüğü kalıcı olarak sil')} run={(password) => deleteDiary(diary.id, password)} {...destroy} onDone={onGone} />
         </section>
       )}
       {asking && !diary.owner && (
@@ -105,9 +122,13 @@ function DiaryPage({ diary, onOpen, onRenamed, onGone }: { diary: DiaryChoice; o
 }
 
 /** Geri alınamayan iş; açık bırakılmış cihazda yapılamasın diye şifre yeniden sorulur. */
-function Destroy({ action, run: destroy, onDone }: { action: string; run: (password: string) => Promise<unknown>; onDone: () => void }) {
+function Destroy({ action, run: destroy, account, confirmed, onConfirmed, onDone }: Known & { action: string; run: (password?: string) => Promise<unknown>; onDone: () => void }) {
   const [password, setPassword] = useState('');
   const { busy, error, run } = useRun();
+  if (account.password === false) {
+    return !confirmed ? <Confirm account={account} onConfirmed={onConfirmed} />
+      : <>{error && <p role="alert">{error}</p>}<button type="button" disabled={busy} onClick={() => run(destroy(), onDone)}>{action}</button></>;
+  }
   return (
     <form onSubmit={(e) => { e.preventDefault(); run(destroy(password), onDone); }}>
       <label>{tr('Şifreniz')}<input type="password" value={password} required autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} /></label>
