@@ -12,6 +12,9 @@ struct MealScreen: View {
     @State private var gallery: PhotosPickerItem?
     @State private var camera = false
     @State private var removing: Food?
+    @State private var recipes: RecipeModel?
+    /// Tarif penceresi kapanınca miktarı sorulacak tarif.
+    @State private var chosen: FoodPick?
     /// Miktarı seçilen yiyecek.
     @State private var editing: FoodPick?
     /// Açık olan başlık.
@@ -62,6 +65,12 @@ struct MealScreen: View {
                 editing = nil
                 put($0)
             } close: { editing = nil }
+        }
+        // Tarif ekranından gelen yiyecek; bu ekran açılırken ikinci pencere açılamaz.
+        .task {
+            guard meal.asked != nil else { return }
+            try? await Task.sleep(for: .seconds(0.7))
+            if let asked = model.takeAsked() { editing = asked }
         }
         .fullScreenCover(isPresented: $camera) {
             CameraView { image in
@@ -208,6 +217,23 @@ struct MealScreen: View {
     @ViewBuilder
     private var browse: some View {
         labelButton
+        Button(tr("Tariflerden seç")) {
+            searching = false
+            if recipes == nil { recipes = RecipeModel(day: model) }
+            recipes?.open()
+        }
+        .buttonStyle(SecondaryButtonStyle())
+        // Aynı görünümde iki sheet, iOS 17'de birbirini bastırabilir.
+        .sheet(isPresented: Binding { recipes?.opened == true } set: { if !$0 { recipes?.leave() } }, onDismiss: {
+            (editing, chosen) = (chosen, nil)
+        }) {
+            if let recipes {
+                RecipeSheet(model: recipes, add: {
+                    chosen = FoodPick($0)
+                    recipes.leave()
+                }) { recipes.leave() }
+            }
+        }
         let eaten = meal.table.eaten(in: model.frequent)
         if !eaten.isEmpty { section(tr("Sık yenenler"), eaten) }
         if !meal.table.own.isEmpty {
