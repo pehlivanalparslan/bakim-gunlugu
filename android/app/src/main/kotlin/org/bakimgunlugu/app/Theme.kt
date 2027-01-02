@@ -113,9 +113,11 @@ internal val IconShape get() = RoundedCornerShape(AppDesign.current.icon.dp)
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
-    remember {
+    // İlk çizimden önce bir kez okunur.
+    remember(context) {
         Ease.load(context)
         AppDesign.restore(context)
+        context
     }
     CompositionLocalProvider(
         LocalHighContrast provides (Ease.now.contrast || systemContrast()),

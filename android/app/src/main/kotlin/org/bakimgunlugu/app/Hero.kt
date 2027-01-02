@@ -1,6 +1,6 @@
 package org.bakimgunlugu.app
 
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
@@ -37,7 +37,7 @@ internal fun TextStyle.capped(max: Float = 1f): TextStyle = with(LocalDensity.cu
 
 /** Eğrinin altına yazılan saatler; [x] yatay yerdir, yazı oraya ortalanır ve kenardan taşmaz. */
 @Composable
-internal fun HourLabels(marks: List<Pair<Double, String>>, color: Color, modifier: Modifier = Modifier) = BoxWithConstraints(modifier.fillMaxWidth().height(18.dp).clearAndSetSemantics {}) {
+internal fun HourLabels(marks: List<Pair<Double, String>>, color: Color, modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().height(18.dp).clearAndSetSemantics {}) {
     marks.forEach { (x, text) ->
         Text(text, Modifier.layout { measurable, limits ->
             val label = measurable.measure(limits.copy(minWidth = 0))
