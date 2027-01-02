@@ -113,6 +113,27 @@ paths:
         bilgi katmaz. Giriş yapan herkes açabilir.
       responses:
         "200": { description: En yenisi başta, content: { application/json: { schema: { $ref: "#/components/schemas/NewsView" } } } }
+  /api/v1/places:
+    post:
+      summary: Yakındaki hastaneler veya eczaneler
+      description: >
+        Kişi düğmeye basınca çağrılır. İstemci konumu üç ondalığa (yaklaşık 100 metre) yuvarlar; sunucu saklamaz, dış servise kişi veya sağlık bilgisi
+        katmaz. Giriş yapan herkes arayabilir. Kaynağın yazmadığı alan yoktur, tahmin edilmez.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, latitude, longitude]
+              properties:
+                kind: { type: string, enum: [hospital, pharmacy] }
+                latitude: { type: number, minimum: -90, maximum: 90 }
+                longitude: { type: number, minimum: -180, maximum: 180 }
+      responses:
+        "200": { description: En yakını başta en çok 10 yer; acil servisi olmadığı yazan hastaneler sonda, content: { application/json: { schema: { $ref: "#/components/schemas/PlacesView" } } } }
+        "400": { description: Konum okunamadı }
+        "503": { description: Arama kapalı veya kaynak yanıt vermedi }
   /api/v1/meal-photo:
     post:
       summary: Fotoğraftaki yiyecekleri ve gramlarını tahmin eder; fotoğrafı ve sonucu saklamaz, kayıt eklemez
@@ -1291,6 +1312,28 @@ components:
               staple: { type: boolean, description: true ise listede öne çıkarılan temel yiyecektir }
               own: { type: boolean, description: true ise kişinin kendi kaydettiği besindir; silinebilir }
     NewsKind: { enum: [world, research, post], description: "world: haber siteleri; research: PubMed; post: listedeki kişinin blog yazısı veya videosu" }
+    PlacesView:
+      type: object
+      required: [test, duty, places]
+      properties:
+        test: { type: boolean, description: Yerler uydurmadır }
+        country: { type: string, description: Konumun ülkesi, ISO 3166-1 }
+        duty: { type: string, enum: [off, failed, listed], description: "listed: places nöbetçi listesidir; failed: nöbetçi bilgisi alınamadı; off: kaynak bağlı değil" }
+        places:
+          type: array
+          items:
+            type: object
+            required: [latitude, longitude, distanceM]
+            properties:
+              name: { type: string }
+              phone: { type: string }
+              address: { type: string }
+              emergency: { type: boolean, description: Kaynakta acil servisi var veya yok yazıyorsa }
+              hours: { type: string, description: Kaynağın çalışma saati yazısı (OpenStreetMap opening_hours) }
+              dutyUntil: { type: string, format: date-time }
+              latitude: { type: number }
+              longitude: { type: number }
+              distanceM: { type: integer, description: Kuş uçuşu metre }
     NewsView:
       type: object
       required: [service, youtube, items, failed, creators]
