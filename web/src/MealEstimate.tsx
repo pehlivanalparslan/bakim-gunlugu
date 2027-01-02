@@ -25,6 +25,10 @@ export function MealEstimate({ chosen, frequent, onUse, onClose }: {
   useEffect(() => { fetchFoods().then(setTable, (e: Error) => setMessage(e.message)); }, []);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
+  // Tariften gelen yiyeceğin miktarı, küçük ekranda da hemen görünsün.
+  const chosenList = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (table && !cooking && picks.at(-1)?.recipe) chosenList.current?.scrollIntoView?.({ block: 'start' }); }, [table, cooking]);
+
   const nextKey = useRef(chosen.length);
   const add = (added: Pick[]) => {
     const keyed = added.map((p) => ({ ...p, key: nextKey.current++ }));
@@ -130,7 +134,7 @@ export function MealEstimate({ chosen, frequent, onUse, onClose }: {
       {test && <p className="banner"><strong>{tr('Test verisi.')}</strong>{' '}{tr('Fotoğraf sonucu uydurmadır, fotoğrafınıza bakılmadı. Bu sayıyla insülin yapmayın.')}</p>}
       {message && <p role="alert" className="banner">{message}</p>}
       {table && picks.length > 0 && (
-        <div role="group" aria-label={tr('Öğündekiler')}>
+        <div role="group" aria-label={tr('Öğündekiler')} ref={chosenList}>
           <h3>{tr('Öğündekiler')}</h3>
           {picks.map((p) => {
             const part = estimate(p, table);
