@@ -27,7 +27,11 @@ class DiaryExportTest {
         try (var server = new PersonalServer(folder)) {
             var owner = server.owner();
             var at = CareRules.iso(Instant.now().minusSeconds(60));
-            owner.ok("PUT", "entries/" + UUID.randomUUID(), "{\"type\":\"meal\",\"effectiveAt\":\"" + at + "\",\"mealName\":\"Uydurma bulgur\"}");
+            var meal = UUID.randomUUID();
+            var photo = UUID.randomUUID();
+            owner.ok("PUT", "entries/" + meal, "{\"type\":\"meal\",\"effectiveAt\":\"" + at + "\",\"mealName\":\"Uydurma bulgur\"}");
+            assertEquals(204, owner.jpeg("PUT", "entries/" + meal + "/photos/" + photo, JpegPhotoTest.PLAIN).status());
+            owner.ok("PUT", "feed/messages/" + UUID.randomUUID(), "{\"text\":\"Uydurma mesaj\"}");
             owner.ok("PUT", "glucose", "{\"source\":\"Dexcom\",\"readings\":[{\"at\":\"" + at + "\",\"mgDl\":117}]}");
             owner.ok("PUT", "foods/" + UUID.randomUUID(), "{\"name\":\"Uydurma börek\",\"carbsPer100g\":30,\"portion\":100,\"measure\":\"g\"}");
             var document = UUID.randomUUID();
@@ -50,6 +54,8 @@ class DiaryExportTest {
             assertTrue(text(files.get("besinler.json")).contains("Uydurma börek"));
             assertTrue(text(files.get("saglik.json")).contains("Uydurma rapor"));
             assertArrayEquals(bytes, files.get("belgeler/" + document + "/" + file + ".pdf"));
+            assertTrue(text(files.get("aile-akisi.json")).contains("Uydurma mesaj"));
+            assertArrayEquals(JpegPhotoTest.PLAIN, files.get("ogun-fotograflari/" + meal + "/" + photo + ".jpg"));
             for (var content : files.values()) assertFalse(text(content).contains("gizli-sifre"));
             assertTrue(owner.get("members/log").toString().contains("Bütün kayıtlar indirildi"));
             assertEquals(401, server.phone().status("GET", "export"));

@@ -20,6 +20,7 @@ enum Permission {
     WRITE(trKey("Kayıt ekleme ve silme"), trKey("Görebildiği bölümlere kayıt ekler, düzeltir ve siler"), true),
     DOSE(trKey("Şimdi ne yapmalı?"), trKey("Doz hesabını ve doz ayarlarını görür"), true, GLUCOSE, INSULIN, MEALS),
     SETTINGS(trKey("Ayarları değiştirme"), trKey("Hedef aralığı ve doz ayarlarını değiştirir"), true, GLUCOSE, INSULIN, MEALS, DOSE),
+    FEED(trKey("Aile akışı"), trKey("Ortak akışı görür ve mesaj yazar. Akışta yalnız görebildiği türlerin kayıtları çıkar"), true),
     SHARING(trKey("Paylaşımı yönetme"), trKey("Kişi ekler, izinleri daraltır, erişimi bitirir ve erişim geçmişini görür"), true);
 
     /** İstemciler izin listesini buradan alır; adlar üç uygulamada ayrı ayrı yazılmaz. */

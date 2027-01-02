@@ -6,6 +6,7 @@ import { AddMenu, useAddable } from './AddMenu';
 import { Care } from './Care';
 import { DayOverview } from './DayOverview';
 import { EntryForm } from './EntryForm';
+import { FamilyFeed } from './FamilyFeed';
 import { GlucoseChart } from './GlucoseChart';
 import { Icon, type IconName } from './Icon';
 import { may, MeContext, useMay, type Me } from './me';
@@ -88,12 +89,13 @@ function Opened({ session: { personal, me, communityUrl, consent }, onSignedOut 
   return <MeContext value={me}><Sections personal={personal} me={me} communityUrl={communityUrl} consent={consent} onSignedOut={onSignedOut} /></MeContext>;
 }
 
-const SECTIONS = () => ([['diary', tr('Günlük')], ['report', tr('Rapor')], ['care', tr('Bakım')], ['tasks', tr('Görevler')], ['news', tr('Haberler')], ['sharing', tr('Paylaşım')]] as const);
+const SECTIONS = () => ([['diary', tr('Günlük')], ['feed', tr('Aile akışı')], ['report', tr('Rapor')], ['care', tr('Bakım')], ['tasks', tr('Görevler')], ['news', tr('Haberler')], ['sharing', tr('Paylaşım')]] as const);
 type Section = ReturnType<typeof SECTIONS>[number][0];
 
 function visible(section: Section, personal: boolean, me?: Me): boolean {
   switch (section) {
     case 'diary': return may(me, 'glucose') || may(me, 'insulin') || may(me, 'meals');
+    case 'feed': return may(me, 'feed');
     case 'report': return may(me, 'glucose', 'insulin', 'meals', 'history');
     case 'care': return may(me, 'care') || may(me, 'card') || may(me, 'health');
     case 'tasks': return may(me, 'tasks');
@@ -151,6 +153,7 @@ function Sections({ personal, me, communityUrl, consent, onSignedOut }: { person
       {me && !me.owner && <p className="meta context">{tr('{0} olarak girdiniz. Erişiminiz {1} zamanına kadar.', me.name, formatDateTime(me.until!))}</p>}
       {!section ? <main><p>{tr('Sizinle henüz bir bölüm paylaşılmadı.')}</p><button onClick={() => signOut().then(onSignedOut, () => {})}>{tr('Çıkış yap')}</button></main>
         : section === 'tasks' ? <Tasks personal={personal} onSignedOut={onSignedOut} />
+        : section === 'feed' ? <FamilyFeed personal={personal} onSignedOut={onSignedOut} />
         : section === 'news' ? <News personal={personal} onSignedOut={onSignedOut} />
         : section === 'sharing' ? <><Sharing me={me} onSignedOut={onSignedOut} />{consent && me?.owner && <ConsentPanel info={consent} onWithdrawn={onSignedOut} />}</>
         : section === 'care' ? <Care personal={personal} onSignedOut={onSignedOut} /> : <Diary tab={section} personal={personal} onSignedOut={onSignedOut} spoken={spoken} onSpokenTaken={() => setSpoken(undefined)} />}

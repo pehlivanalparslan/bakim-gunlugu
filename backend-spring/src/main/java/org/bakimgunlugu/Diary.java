@@ -88,8 +88,8 @@ class Diary {
         return work.get();
     }
 
-    void saveEntry(UUID id, EntryInput entry, Instant now) {
-        change(() -> entries.save(id, entry, now));
+    void saveEntry(UUID id, EntryInput entry, Instant now, TaskModel.Who by) {
+        change(() -> entries.save(id, entry, now, by));
     }
 
     void deleteEntry(UUID id) {

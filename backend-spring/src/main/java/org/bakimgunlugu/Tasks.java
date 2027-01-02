@@ -80,6 +80,26 @@ class Tasks {
         return view.history().getLast().at();
     }
 
+    /** Aile akışındaki bir görev adımı; sıfırıncı adım görevin oluşturulmasıdır. */
+    record Happened(String task, int step, String title, boolean insulin, String at, Who by, String text) {}
+
+    /** Kişinin görebildiği görevlerin bütün adımları. */
+    List<Happened> steps(Person person) {
+        var result = new ArrayList<Happened>();
+        for (var t : all()) {
+            if (!t.visibleTo(person)) continue;
+            var lines = history(t);
+            for (var i = 0; i < lines.size(); i++) {
+                result.add(new Happened(t.id(), i, t.title(), TaskModel.isInsulin(t.kind()), lines.get(i).at(), i == 0 ? t.createdBy() : t.steps().get(i - 1).by(), lines.get(i).text()));
+            }
+        }
+        return result;
+    }
+
+    boolean visible(Person person, String id) {
+        return find(id).filter(t -> t.visibleTo(person)).isPresent();
+    }
+
     /** Aynı kimlikle yinelenen istek ikinci görev oluşturmaz. */
     void create(Person person, UUID uuid, Input input) {
         var now = now();
@@ -161,7 +181,7 @@ class Tasks {
                 var found = candidates(task).stream().anyMatch(c -> c.eventId().equals(input.eventId()));
                 if (!found) throw conflict(tr("Bu kayıt artık eşleştirilemiyor. Listeyi yenileyin"));
             }
-            case "record" -> event = record(task, request, input, now);
+            case "record" -> event = record(task, person, request, input, now);
             default -> { }
         }
         var report = "report".equals(input.action());
@@ -173,7 +193,7 @@ class Tasks {
     }
 
     /** Kişi bildirilen dozu bilerek günlüğe ekler. Yakında verilmiş bir doz varsa önce onun ayrı bir doz olduğunu onaylamalıdır. */
-    private String record(Task task, UUID request, ActionInput input, Instant now) {
+    private String record(Task task, Person person, UUID request, ActionInput input, Instant now) {
         var report = task.report();
         if (report.units() == null) throw conflict(tr("Bildirimde miktar yok. Önce bildirimi miktarıyla düzeltin"));
         if (!candidates(task).isEmpty() && !Boolean.TRUE.equals(input.separate())) {
@@ -184,7 +204,7 @@ class Tasks {
             throw conflict(tr("Yakın saatte sonucu henüz kesinleşmemiş bir pompa dozu var. Birkaç dakika sonra yeniden bakın; ayrı dozsa bunu onaylayın"));
         }
         // Kimlik istekten gelir: yinelenen istek ikinci doz oluşturmaz.
-        diary.saveEntry(request, new EntryInput("insulin", CareRules.instant(report.givenAt()).atOffset(CareRules.TURKEY), null, null, null, report.units(), TaskModel.delivery(task.kind())), now);
+        diary.saveEntry(request, new EntryInput("insulin", CareRules.instant(report.givenAt()).atOffset(CareRules.TURKEY), null, null, null, report.units(), TaskModel.delivery(task.kind())), now, new Who(person.id(), person.name()));
         return request.toString();
     }
 

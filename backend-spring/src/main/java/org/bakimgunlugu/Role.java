@@ -10,8 +10,8 @@ import java.util.Locale;
 
 /** Rol yalnız başlangıç izinlerini ve en uzun süreyi belirler; yetkiyi her zaman kişinin kendi izinleri verir. */
 enum Role {
-    PARENT(trKey("Ebeveyn"), 365, 366, GLUCOSE, INSULIN, MEALS, HISTORY, CARD, CARE, HEALTH, TASKS, WRITE, DOSE, SETTINGS),
-    SELF(trKey("Diyabetli kişi"), 365, 366, GLUCOSE, INSULIN, MEALS, HISTORY, CARD, CARE, HEALTH, TASKS, WRITE, DOSE, SETTINGS),
+    PARENT(trKey("Ebeveyn"), 365, 366, GLUCOSE, INSULIN, MEALS, HISTORY, CARD, CARE, HEALTH, TASKS, WRITE, DOSE, SETTINGS, FEED),
+    SELF(trKey("Diyabetli kişi"), 365, 366, GLUCOSE, INSULIN, MEALS, HISTORY, CARD, CARE, HEALTH, TASKS, WRITE, DOSE, SETTINGS, FEED),
     SCHOOL(trKey("Okul"), 120, 366, CARD, TASKS),
     CARER(trKey("Geçici refakatçi"), 2, 31, GLUCOSE, CARD, TASKS);
 

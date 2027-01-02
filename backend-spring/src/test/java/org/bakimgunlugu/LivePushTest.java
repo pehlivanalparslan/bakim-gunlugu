@@ -219,9 +219,9 @@ class LivePushTest {
         var mother = Person.owner("Anne");
         try (var server = start()) {
             var phones = server.getBean(PhoneAlerts.class);
-            phones.save(mother, new PhoneAlerts.Input("cd".repeat(32), "Europe/Istanbul", true, limits));
+            phones.save(mother, new PhoneAlerts.Input("cd".repeat(32), "Europe/Istanbul", true, null, limits));
             // Erişimi olmayan kişinin telefonuna değer gitmez.
-            phones.save(new Person("silinen", "Teyze", Role.CARER, java.util.Set.of(Permission.GLUCOSE), null), new PhoneAlerts.Input("ef".repeat(32), "Europe/Istanbul", true, limits));
+            phones.save(new Person("silinen", "Teyze", Role.CARER, java.util.Set.of(Permission.GLUCOSE), null), new PhoneAlerts.Input("ef".repeat(32), "Europe/Istanbul", true, null, limits));
             server.getBean(LivePush.class).turnOn(new Request(DEXCOM, null, null));
             next();
             var alert = next();
@@ -232,7 +232,7 @@ class LivePushTest {
             assertEquals("ilgilen", alert.aps().path("category").asString());
             assertEquals("update", next().aps().path("event").asString());
             // Durum sürerken her ölçümde yeniden çalmaz; ayar yeniden gönderilse de susma süresi korunur.
-            phones.save(mother, new PhoneAlerts.Input("cd".repeat(32), "Europe/Istanbul", true, limits));
+            phones.save(mother, new PhoneAlerts.Input("cd".repeat(32), "Europe/Istanbul", true, null, limits));
             readings = List.of(readings.getLast(), new LiveReading(Instant.now(), 60, null));
             assertEquals("liveactivity", next().type());
 
@@ -241,9 +241,21 @@ class LivePushTest {
             phones.news(new Person("teyze", "Teyze", Role.CARER, java.util.Set.of(), null), Attention.Kind.HELP);
             assertEquals("Teyze bakmanızı istiyor", next().aps().at("/alert/title").asString());
 
-            phones.save(mother, new PhoneAlerts.Input("cd".repeat(32), "Europe/Istanbul", false, null));
+            phones.save(mother, new PhoneAlerts.Input("cd".repeat(32), "Europe/Istanbul", false, null, null));
             phones.news(new Person("teyze", "Teyze", Role.CARER, java.util.Set.of(), null), Attention.Kind.HELP);
             assertNull(apple.poll(500, TimeUnit.MILLISECONDS), "Kapatılan telefona gitmemeli");
+
+            // Aile akışı: ayrı adda, sessiz, içeriksiz; haber izni kapalıyken de ayrıca açılabilir.
+            var writer = new Person("teyze", "Teyze", Role.CARER, java.util.Set.of(Permission.FEED), null);
+            phones.save(mother, new PhoneAlerts.Input("cd".repeat(32), "Europe/Istanbul", false, true, null));
+            server.getBean(FamilyFeed.class).write(writer, UUID.randomUUID(), new FamilyFeedModel.MessageInput("3 ünite yaptım", null));
+            var message = next().aps();
+            assertEquals("Teyze aile akışına yazdı", message.at("/alert/title").asString());
+            assertEquals("active", message.path("interruption-level").asString());
+            assertFalse(message.toString().contains("3 ünite"));
+            server.getBean(FamilyFeed.class).choose(mother, new FamilyFeedStore.Choice(false, false, true));
+            server.getBean(FamilyFeed.class).write(writer, UUID.randomUUID(), new FamilyFeedModel.MessageInput("Uyudu", null));
+            assertNull(apple.poll(500, TimeUnit.MILLISECONDS), "İstemediği bildirim gitmemeli");
         }
     }
 

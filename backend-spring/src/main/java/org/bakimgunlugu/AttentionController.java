@@ -19,10 +19,12 @@ class AttentionController {
 
     private final Attention attention;
     private final PhoneAlerts phones;
+    private final FamilyFeed feed;
 
-    AttentionController(Attention attention, PhoneAlerts phones) {
+    AttentionController(Attention attention, PhoneAlerts phones, FamilyFeed feed) {
         this.attention = attention;
         this.phones = phones;
+        this.feed = feed;
     }
 
     @GetMapping
@@ -34,12 +36,15 @@ class AttentionController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void tell(Person person, @RequestBody Input input) {
         if (input.kind() == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, tr("Haberin türü eksik"));
-        if (attention.tell(person, input.kind())) phones.news(person, input.kind());
+        if (!attention.tell(person, input.kind())) return;
+        phones.news(person, input.kind());
+        feed.signal(person, input.kind());
     }
 
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void withdraw(Person person) {
         attention.withdraw(person);
+        feed.withdrawSignal(person);
     }
 }

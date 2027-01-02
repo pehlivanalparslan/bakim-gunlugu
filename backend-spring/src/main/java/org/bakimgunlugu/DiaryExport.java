@@ -39,6 +39,9 @@ class DiaryExport {
             new Part("saglik", "sealed_health", "id", "payload", row -> "health/" + row.getString("id")),
             new Part("belge-dosyalari", "sealed_health_file", "document, id", "info", row -> "health-file/" + row.getString("document") + "/" + row.getString("id") + "/info"),
             new Part("besinler", "sealed_food", "id", "payload", row -> "food/" + row.getString("id")),
+            new Part("aile-akisi", "sealed_feed", "id", "payload", row -> "feed/" + row.getString("id")),
+            new Part("ogun-fotograflari", "sealed_photo", "entry, id", "info", row -> MealPhotos.fileName(row.getString("entry"), row.getString("id")) + "/info"),
+            new Part("akis-bildirimleri", "sealed_feed_choice", "person", "payload", row -> "feed-choice/" + row.getString("person")),
             new Part("ayarlar", "sealed_setting", "id", "payload", row -> row.getString("id")),
             new Part("bakim-gorevleri", "sealed_task", "id", "payload", row -> "task/" + row.getString("id")),
             new Part("gorev-okunma", "sealed_task_read", "task, person", "payload", row -> "task-read/" + row.getString("task") + "/" + row.getString("person")),
@@ -59,6 +62,7 @@ class DiaryExport {
             Bu dosyada günlüğün bütün kayıtları şifresiz durur. Kimseyle paylaşmayacağınız bir yerde saklayın.
 
             Her .json dosyası bir kayıt türüdür. "belgeler" klasöründe yüklediğiniz belgeler vardır; hangisinin ne olduğu belge-dosyalari.json ve saglik.json içindedir.
+            "ogun-fotograflari" klasöründeki her klasörün adı, kayitlar.json içindeki öğünün kimliğidir.
             Şifreler, sensör hesabının girişi, telefonların ve ekranların anahtarları güvenlik için konmaz.
             """;
 
@@ -66,13 +70,15 @@ class DiaryExport {
     private final Seal seal;
     private final JsonMapper json;
     private final HealthFile health;
+    private final MealPhotos photos;
     private final Clock clock;
 
-    DiaryExport(JdbcClient db, Seal seal, JsonMapper json, HealthFile health, Clock clock) {
+    DiaryExport(JdbcClient db, Seal seal, JsonMapper json, HealthFile health, MealPhotos photos, Clock clock) {
         this.db = db;
         this.seal = seal;
         this.json = json;
         this.health = health;
+        this.photos = photos;
         this.clock = clock;
     }
 
@@ -93,6 +99,10 @@ class DiaryExport {
             for (var file : db.sql("SELECT document, id FROM sealed_health_file ORDER BY document, id").query((row, n) -> List.of(row.getString("document"), row.getString("id"))).list()) {
                 var content = health.file(UUID.fromString(file.get(0)), UUID.fromString(file.get(1)));
                 if (content.isPresent()) entry(zip, "belgeler/" + file.get(0) + "/" + file.get(1) + ENDINGS.getOrDefault(content.get().type(), ""), content.get().bytes());
+            }
+            for (var file : db.sql("SELECT entry, id FROM sealed_photo ORDER BY entry, id").query((row, n) -> List.of(row.getString("entry"), row.getString("id"))).list()) {
+                var content = photos.photo(UUID.fromString(file.get(0)), UUID.fromString(file.get(1)));
+                if (content.isPresent()) entry(zip, "ogun-fotograflari/" + file.get(0) + "/" + file.get(1) + ".jpg", content.get());
             }
         } catch (UncheckedIOException e) {
             throw e.getCause();

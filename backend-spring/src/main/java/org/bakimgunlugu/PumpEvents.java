@@ -76,10 +76,15 @@ class PumpEvents {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Stored(String id, String delivery, String at, String readAt, String endsAt, Double requested, Double delivered, Double rate) {
+    record Stored(String id, String delivery, String at, String readAt, String endsAt, Double requested, Double delivered, Double rate, String arrivedAt) {
         /** Miktarı kesinleştikten sonra okunan ve değişmeyen kayıt yeniden yazılmaz. */
         private boolean sameAs(Stored next) {
-            return settled() && equals(new Stored(next.id, next.delivery, next.at, readAt, next.endsAt, next.requested, next.delivered, next.rate));
+            return settled() && equals(new Stored(next.id, next.delivery, next.at, readAt, next.endsAt, next.requested, next.delivered, next.rate, arrivedAt));
+        }
+
+        /** İlk ulaştığı an yeniden okununca değişmez; önceden saklanmamışsa bilinmiyor kalır. */
+        private Stored firstArrived(String first) {
+            return new Stored(id, delivery, at, readAt, endsAt, requested, delivered, rate, first);
         }
 
         private boolean settled() {
@@ -157,7 +162,7 @@ class PumpEvents {
             for (var e : arrived.getOrDefault(day, List.of())) {
                 next.removeIf(kept -> kept.id.equals(e.id));
                 var before = old.get(e.id);
-                next.add(before != null && before.sameAs(e) ? before : e);
+                next.add(before == null ? e : before.sameAs(e) ? before : e.firstArrived(before.arrivedAt));
             }
             // Kayıt gelmese de okunan an saklanır: "doz yok" ile "henüz bilinmiyor" ayrılsın.
             var until = day.equals(last) && (row.until == null || CareRules.instant(row.until).isBefore(to)) ? CareRules.iso(to) : row.until;
@@ -177,7 +182,7 @@ class PumpEvents {
     }
 
     private static Stored stored(Item e, Instant now) {
-        return new Stored(e.id, e.delivery, iso(e.at), CareRules.iso(now), iso(e.endsAt), e.requestedUnits, e.deliveredUnits, e.rateUnitsPerHour);
+        return new Stored(e.id, e.delivery, iso(e.at), CareRules.iso(now), iso(e.endsAt), e.requestedUnits, e.deliveredUnits, e.rateUnitsPerHour, CareRules.iso(now));
     }
 
     private static String iso(OffsetDateTime time) {
@@ -194,7 +199,7 @@ class PumpEvents {
         var status = pending ? "started" : bolus && delivered != null && requested != null && delivered < requested ? "partial" : "completed";
         return new Event("insulin", id, e.id, source, e.at, e.readAt, "verified", "U", null, null, null,
                 e.delivery, status, requested, delivered, null, e.rate, e.endsAt,
-                null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, e.arrivedAt, null);
     }
 
     private static boolean isText(String value, int max) {

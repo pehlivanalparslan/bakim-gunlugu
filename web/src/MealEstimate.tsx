@@ -7,8 +7,8 @@ import { eaten, estimate, fromList, fromPhoto, groups, hint, put, search, shrink
 import { tr } from './i18n';
 
 /** Fotoğraftan veya listeden karbonhidrat tahmini. Kayıt eklemez; sonucu forma yazar. */
-export function MealEstimate({ chosen, frequent, onUse, onClose }: {
-  chosen: Pick[]; frequent: FrequentMeal[]; onUse: (total: Total, picks: Pick[], test: boolean) => void; onClose: () => void;
+export function MealEstimate({ chosen, frequent, onUse, onPhoto, onClose }: {
+  chosen: Pick[]; frequent: FrequentMeal[]; onUse: (total: Total, picks: Pick[], test: boolean) => void; onPhoto?: (jpeg: Blob) => void; onClose: () => void;
 }) {
   const [table, setTable] = useState<FoodTable>();
   const [picks, setPicks] = useState(() => chosen.map((p, key) => ({ ...p, key })));
@@ -38,6 +38,7 @@ export function MealEstimate({ chosen, frequent, onUse, onClose }: {
     try {
       const jpeg = await shrink(file).catch(() => { throw new Error(tr('Fotoğraf açılamadı. JPEG veya PNG bir fotoğraf seçin.')); });
       setPreview(URL.createObjectURL(jpeg));
+      onPhoto?.(jpeg);
       const result = await readPhoto(jpeg);
       // Yeni fotoğraf öncekinin sonucunun yerine geçer; listeden eklenenler kalır.
       setPicks((old) => old.filter((p) => !p.seen));

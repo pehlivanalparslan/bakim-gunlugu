@@ -90,7 +90,7 @@ class HealthFile {
             type("sleepHours", trKey("Uyku"), trKey("saat"), "daily", 1, "0", "24")), MeasureType::code);
 
     /** Silinen belgeye başka kopyadan dosya eklenmesin, dosya sınırı aşılmasın diye değişiklikler sırayla yapılır. */
-    private static final String SHARED = "health";
+    static final String SHARED = "health";
 
     private record Sample(List<Document> documents, List<Measure> measures) {}
 
@@ -104,14 +104,16 @@ class HealthFile {
     private final JsonMapper json;
     private final DocumentStore store;
     private final SharedState shared;
+    private final FileSpace space;
     private final Sample sample;
 
-    HealthFile(JdbcClient db, Seal seal, JsonMapper json, DocumentStore store, SharedState shared, Mode mode) throws IOException {
+    HealthFile(JdbcClient db, Seal seal, JsonMapper json, DocumentStore store, SharedState shared, FileSpace space, Mode mode) throws IOException {
         this.db = db;
         this.seal = seal;
         this.json = json;
         this.store = store;
         this.shared = shared;
+        this.space = space;
         if (mode.personal()) {
             sample = new Sample(List.of(), List.of());
         } else {
@@ -150,19 +152,12 @@ class HealthFile {
                 .param("document", document.toString()).param("id", file.toString()).query(Integer.class).single();
         if (others >= MAX_FILES) return Added.TOO_MANY;
         var name = fileName(document, file);
-        if (limit != null && storedExcept(name) + content.bytes().length > limit) return Added.FULL;
+        if (limit != null && space.usedExcept(name) + content.bytes().length > limit) return Added.FULL;
         store.put(name, seal.close(name, content.bytes()));
         var info = new FileInfo(file.toString(), content.type(), content.bytes().length, Instant.now().toString());
         db.sql("INSERT INTO sealed_health_file (document, id, info) VALUES (:document, :id, :info) ON CONFLICT (document, id) DO UPDATE SET info = excluded.info")
                 .param("document", document.toString()).param("id", file.toString()).param("info", seal.close(name + "/info", json.writeValueAsBytes(info))).update();
         return Added.DONE;
-    }
-
-    private long storedExcept(String name) {
-        return db.sql("SELECT document, id, info FROM sealed_health_file").query((row, n) -> {
-            var other = fileName(row.getString("document"), row.getString("id"));
-            return other.equals(name) ? 0L : json.readValue(seal.open(other + "/info", row.getBytes("info")), FileInfo.class).bytes();
-        }).list().stream().mapToLong(Number::longValue).sum();
     }
 
     Optional<Content> file(UUID document, UUID file) {
@@ -178,7 +173,7 @@ class HealthFile {
         store.delete(fileName(document, file));
     }
 
-    private static String fileName(Object document, Object file) {
+    static String fileName(Object document, Object file) {
         return "health-file/" + document + "/" + file;
     }
 

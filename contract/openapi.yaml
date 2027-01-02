@@ -49,6 +49,107 @@ paths:
       summary: Elle girilen kaydı kalıcı olarak siler
       responses:
         "204": { description: Kayıt yok }
+  /api/v1/entries/{id}/photos:
+    get:
+      summary: Elle girilen öğünün fotoğraflarının kimlikleri, eklenme sırasında
+      description: Öğünleri, geçmiş gün için geçmişi de görme izni ister.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Kimlikler, content: { application/json: { schema: { type: array, items: { type: string, format: uuid } } } } }
+        "404": { description: Öğün kaydı yok }
+  /api/v1/entries/{id}/photos/{photo}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: photo, in: path, required: true, description: İstemcinin ürettiği UUID; yinelenen gönderim ikinci fotoğraf oluşturmaz, schema: { type: string, format: uuid } }
+    put:
+      summary: Kaydedilmiş öğüne fotoğraf ekler (JPEG, en çok 5 MB, öğün başına 3)
+      description: Öğün ve kayıt ekleme izni ister. Konum, cihaz ve çekim bilgisi saklanmadan silinir; istemci görüntüyü doğru yöne çevirip gönderir. Belgelerle ortak alandan yer tutar, öğünle birlikte silinir.
+      requestBody: { required: true, content: { image/jpeg: { schema: { type: string, format: binary } } } }
+      responses:
+        "204": { description: Eklendi }
+        "400": { description: İçerik sağlam bir JPEG değil }
+        "404": { description: Öğün kaydı yok }
+        "409": { description: Fotoğraf sayısı veya paketin alanı dolu }
+        "413": { description: 5 MB'tan büyük }
+    get:
+      summary: Fotoğrafın kendisi
+      responses:
+        "200": { description: Fotoğraf, content: { image/jpeg: { schema: { type: string, format: binary } } } }
+        "404": { description: Öğün veya fotoğraf yok }
+    delete:
+      summary: Fotoğrafı kalıcı olarak siler
+      responses:
+        "204": { description: Fotoğraf yok }
+  /api/v1/feed:
+    get:
+      summary: Aile akışı; günün ölçüm, öğün, doz, görev, haber ve mesajları zaman sırasında
+      description: feed izni ister. Her tür kendi izniyle süzülür, geçmiş gün history ister. Kayıtlar günlükten okunur, akışta kopyaları durmaz. Bazal dilimler ve belgeler akışta yoktur.
+      parameters:
+        - { name: day, in: query, description: Yazılmazsa bugün, schema: { type: string, format: date } }
+      responses:
+        "200": { description: Akış, content: { application/json: { schema: { $ref: "#/components/schemas/FeedView" } } } }
+        "400": { description: Gün geçersiz }
+        "403": { description: Akış veya geçmiş günler paylaşılmıyor }
+  /api/v1/feed/messages/{id}:
+    parameters:
+      - { name: id, in: path, required: true, description: İstemcinin ürettiği UUID, schema: { type: string, format: uuid } }
+    put:
+      summary: Mesaj veya bir kayda yanıt yazar; kayıt oluşturmaz. Yinelenen istek ikinci mesaj oluşturmaz, yazılmış mesaj değiştirilmez
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 1000 }
+                replyTo:
+                  type: object
+                  description: Yanıtı yalnız konusunu görebilenler görür
+                  required: [id, day]
+                  properties:
+                    id: { type: string, description: FeedItem.id }
+                    day: { type: string, format: date }
+      responses:
+        "204": { description: Yazıldı }
+        "400": { description: Metin boş veya uzun }
+        "404": { description: Yanıtlanan kayıt yok veya bu kişiye görünmüyor }
+        "409": { description: Kimlik başka mesajda kullanılmış veya günün mesaj sınırı dolu }
+    delete:
+      summary: Kişi kendi mesajını, günlük sahibi her mesajı siler
+      responses:
+        "204": { description: Mesaj yok }
+        "403": { description: Başkasının mesajı }
+  /api/v1/feed/news:
+    get:
+      summary: Kendi bildirimini gösteren telefon için, after'dan sonra başkalarının eklediği haberler
+      description: Kişinin izinleri ve seçimiyle süzülür. Başlıkta miktar, değer veya mesaj metni yoktur. Düşük şeker uyarısı bu yoldan gelmez.
+      parameters:
+        - { name: after, in: query, description: Önceki yanıttaki until; yazılmazsa haber dönmez, schema: { type: string, format: date-time } }
+      responses:
+        "200":
+          description: Haberler
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [until, news]
+                properties:
+                  until: { type: string, format: date-time }
+                  news: { type: array, items: { type: object, required: [id, title], properties: { id: { type: string, description: FeedItem.id }, title: { type: string } } } }
+  /api/v1/feed/choice:
+    get:
+      summary: Kişinin akıştan istediği bildirimler
+      responses:
+        "200": { description: Seçim, content: { application/json: { schema: { $ref: "#/components/schemas/FeedChoice" } } } }
+    put:
+      summary: Kişinin bildirim seçimini kaydeder
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/FeedChoice" } } } }
+      responses:
+        "204": { description: Kaydedildi }
+        "400": { description: Alan eksik }
   /api/v1/attention:
     get:
       summary: Düşük şekerle kimin ilgilendiği veya kimin yardım istediği
@@ -490,7 +591,7 @@ paths:
   /api/v1/phone-alerts:
     put:
       summary: iPhone'a sunucudan gönderilecek uyarı ve haberler; Apple anahtarı gerekir
-      description: Şekeri görme izni ister, yalnız kişisel kiptedir. news false ve profiles yoksa telefon silinir. Kurallar alert-cases.json ile telefondakiyle aynı tutulur.
+      description: Şekeri görme veya feed izni ister, yalnız kişisel kiptedir. news ve feed istenmiyor, profiles da yoksa telefon silinir. Kurallar alert-cases.json ile telefondakiyle aynı tutulur.
       requestBody:
         required: true
         content:
@@ -502,6 +603,7 @@ paths:
                 token: { type: string, description: "iOS'un bildirim anahtarı, onaltılık" }
                 zone: { type: string, description: Profil saatlerinin saat dilimi, examples: [Europe/Istanbul] }
                 news: { type: boolean, description: Diğer kişilerin haberleri gelsin }
+                feed: { type: boolean, description: Aile akışının bildirimleri gelsin; hangilerinin geleceği feed/choice içindedir }
                 profiles:
                   type: object
                   description: "Telefonda seçilen uyarı profilleri: own (sınırlar), timed (gece yarısından beri dakika), chosen (until 1970'ten beri saniye)"
@@ -1009,7 +1111,7 @@ components:
         high: { type: integer, description: 'Sayı yerine "High" yazan ölçümler; 401 olarak alınır' }
         skipped: { type: array, items: { type: object, required: [text, count], properties: { text: { type: string }, count: { type: integer } } } }
         possibleDuplicates: { type: integer, description: Eklendikten sonra olası kopya sayılıp toplama girmeyen dozlar }
-    Permission: { enum: [glucose, insulin, meals, history, card, care, health, tasks, write, dose, settings, sharing] }
+    Permission: { enum: [glucose, insulin, meals, history, card, care, health, tasks, write, dose, settings, feed, sharing] }
     Me:
       type: object
       required: [id, name, roleName, owner, permissions]
@@ -1098,6 +1200,60 @@ components:
         actions: { type: array, description: Kişinin şu anda yapabileceği işlemler, items: { type: string } }
         candidates: { type: array, description: "Bildirilen zamana 30 dakikadan yakın, verilmiş boluslar. Yalnız insulin izni olana gösterilir", items: { type: object, required: [eventId, at, units, source, device], properties: { eventId: { type: string }, at: { type: string, format: date-time }, units: { type: number }, source: { type: string }, device: { type: boolean, description: Pompa veya Loop kaydı } } } }
         history: { type: array, items: { $ref: "#/components/schemas/HistoryLine" } }
+    FeedChoice:
+      type: object
+      required: [messages, records, tasks]
+      properties:
+        messages: { type: boolean, description: Mesajlar ve yanıtlar; seçilmediyse açık }
+        records: { type: boolean, description: Elle eklenen öğün, doz ve parmak ucu ölçümü; seçilmediyse kapalı. Pompadan gelen doz bildirilmez }
+        tasks: { type: boolean, description: Bakım görevlerindeki değişiklikler; seçilmediyse açık }
+    FeedView:
+      type: object
+      required: [day, today, now, readers, items]
+      properties:
+        day: { type: string, format: date }
+        today: { type: string, format: date }
+        now: { type: string, format: date-time }
+        live:
+          type: object
+          description: Son sensör ölçümü; şeker paylaşılmıyorsa veya ölçüm yoksa bulunmaz
+          required: [mgDl, at, stale]
+          properties:
+            mgDl: { type: integer }
+            at: { type: string, format: date-time }
+            stale: { type: boolean, description: 15 dakikadan eski; değer büyük yazılmaz }
+        readers: { type: array, description: Akışı açabilen kişilerin adları, items: { type: string } }
+        hidden: { type: array, description: Kişiyle paylaşılmadığı için akışta olmayan türler, items: { enum: [glucose, insulin, meals, tasks] } }
+        items: { type: array, description: Eskiden yeniye, items: { $ref: "#/components/schemas/FeedItem" } }
+    FeedItem:
+      type: object
+      description: Metinler isteğin dilinde hazır gelir
+      required: [id, kind, at, title, mine]
+      properties:
+        id: { type: string }
+        kind: { enum: [glucose, fingerstick, meal, insulin, task, attention, message], description: glucose bir saatin sensör ölçümleridir }
+        at: { type: string, format: date-time, description: Olayın anı; geç gelen dozda verildiği an }
+        title: { type: string, description: Mesajda metnin kendisi }
+        detail: { type: string }
+        note: { type: string, description: Geç gelme, olası kopya veya kesinleşmeme bilgisi }
+        tone: { enum: [low, high, help, check], description: check toplama katılmayan veya kesinleşmeyen doz }
+        by: { type: string, description: Yazan veya elle ekleyen kişi; cihaz kaydında yoktur }
+        mine: { type: boolean }
+        arrivedAt: { type: string, format: date-time, description: Yalnız 15 dakikadan geç ulaşan kayıtta günlüğe ulaştığı an }
+        entry: { type: string, format: uuid, description: Elle girilen kaydın kimliği }
+        photos: { type: array, description: entry öğününün fotoğrafları, items: { type: string, format: uuid } }
+        values: { type: array, description: Saatin ölçümleri, items: { type: integer } }
+        reply:
+          type: object
+          description: Yanıtın konusu; silindiyse yalnız bunu söyleyen başlık vardır
+          required: [id, day, title]
+          properties:
+            id: { type: string }
+            day: { type: string, format: date }
+            title: { type: string }
+            at: { type: string, format: date-time }
+        doseLike: { type: boolean, description: Mesajda doza benzeyen bir miktar var; istemci bunun kayıt olmadığını yazar }
+        deletable: { type: boolean }
     AttentionView:
       type: object
       required: [now]

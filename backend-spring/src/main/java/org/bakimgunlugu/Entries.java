@@ -6,9 +6,11 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.bakimgunlugu.Model.Event;
 import org.bakimgunlugu.Model.Source;
+import org.bakimgunlugu.TaskModel.Who;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.json.JsonMapper;
@@ -21,7 +23,7 @@ class Entries {
 
     /** Şifrelenen içerik. Boş alan yazılmaz; okununca sıfır olmaz. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Payload(String type, String effectiveAt, String receivedAt, Integer glucoseMgDl, String mealName, BigDecimal carbsG, BigDecimal units, String delivery) {}
+    record Payload(String type, String effectiveAt, String receivedAt, Integer glucoseMgDl, String mealName, BigDecimal carbsG, BigDecimal units, String delivery, Who by) {}
 
     private final JdbcClient db;
     private final Seal seal;
@@ -38,20 +40,28 @@ class Entries {
                 .query((row, n) -> event(row.getString("id"), open(row.getString("id"), row.getBytes("payload")))).list();
     }
 
-    /** Aynı kimlik yeniden gelirse kayıt düzeltilir; ilk ulaşma zamanı korunur. */
-    void save(UUID uuid, EntryInput entry, Instant now) {
+    /** Aynı kimlik yeniden gelirse kayıt düzeltilir; ilk ulaşma zamanı ve ilk ekleyen korunur. */
+    void save(UUID uuid, EntryInput entry, Instant now, Who by) {
         var id = uuid.toString();
-        var receivedAt = db.sql("SELECT payload FROM sealed_entry WHERE id = :id").param("id", id)
-                .query((row, n) -> open(id, row.getBytes("payload")).receivedAt()).optional().orElse(CareRules.iso(now));
+        var old = find(id);
+        var receivedAt = old.map(Payload::receivedAt).orElse(CareRules.iso(now));
         var payload = new Payload(entry.type(), CareRules.iso(entry.effectiveAt().toInstant()), receivedAt,
                 entry.glucoseMgDl() == null ? null : entry.glucoseMgDl().intValueExact(),
-                entry.mealName() == null ? null : entry.mealName().strip(), entry.carbsG(), entry.units(), entry.delivery());
+                entry.mealName() == null ? null : entry.mealName().strip(), entry.carbsG(), entry.units(), entry.delivery(), old.isPresent() ? old.get().by() : by);
         db.sql("INSERT INTO sealed_entry (id, payload) VALUES (:id, :payload) ON CONFLICT (id) DO UPDATE SET payload = excluded.payload")
                 .param("id", id).param("payload", seal.close(id, json.writeValueAsBytes(payload))).update();
     }
 
     void delete(UUID id) {
         db.sql("DELETE FROM sealed_entry WHERE id = :id").param("id", id.toString()).update();
+    }
+
+    boolean isMeal(UUID id) {
+        return find(id.toString()).filter(p -> "meal".equals(p.type())).isPresent();
+    }
+
+    private Optional<Payload> find(String id) {
+        return db.sql("SELECT payload FROM sealed_entry WHERE id = :id").param("id", id).query((row, n) -> open(id, row.getBytes("payload"))).optional();
     }
 
     private Payload open(String id, byte[] sealed) {
@@ -64,7 +74,7 @@ class Entries {
         return new Event(p.type(), id, id, SOURCE, p.effectiveAt(), p.receivedAt(), "verified", unit,
                 p.glucoseMgDl(), p.mealName(), number(p.carbsG()),
                 insulin ? p.delivery() == null ? "bolus" : p.delivery() : null, insulin ? "completed" : null, null, number(p.units()), null,
-                null, null, null, null, null, null, null, null, null, true);
+                null, null, null, null, null, null, null, null, null, true, p.receivedAt(), p.by());
     }
 
     private static Double number(BigDecimal value) {

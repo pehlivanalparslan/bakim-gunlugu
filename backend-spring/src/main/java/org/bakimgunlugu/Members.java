@@ -282,8 +282,13 @@ class Members {
 
     /** Bakım görevi paylaşılabilecek kişiler; günlük sahibi hep başta. */
     List<Person> withTasks() {
+        return with(Permission.TASKS);
+    }
+
+    /** Erişimi süren ve bu izni olan kişiler; günlük sahibi hep başta. */
+    List<Person> with(Permission permission) {
         var now = clock.instant();
-        return Stream.concat(Stream.of(owner()), all().stream().filter(m -> m.open(now)).map(Member::person).filter(p -> p.may(Permission.TASKS))
+        return Stream.concat(Stream.of(owner()), all().stream().filter(m -> m.open(now)).map(Member::person).filter(p -> p.may(permission))
                 .sorted(Comparator.comparing(p -> normal(p.name())))).toList();
     }
 

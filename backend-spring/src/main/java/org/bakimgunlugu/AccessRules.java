@@ -28,12 +28,23 @@ class AccessRules implements AuthorizationManager<RequestAuthorizationContext> {
     /** area: erişim geçmişindeki adı; null ise geçmişe yazılmaz. */
     private record Rule(PathPatternRequestMatcher path, HttpMethod method, Predicate<Person> allowed, String area) {}
 
-    private static final String DIARY = trKey("Günlük"), CARE_AREA = trKey("Bakım"), HEALTH_AREA = trKey("Belgeler ve sağlık verileri"), SHARING_AREA = trKey("Paylaşım");
+    private static final String DIARY = trKey("Günlük"), CARE_AREA = trKey("Bakım"), HEALTH_AREA = trKey("Belgeler ve sağlık verileri"), SHARING_AREA = trKey("Paylaşım"), FEED_AREA = trKey("Aile akışı");
 
     private static final List<Rule> RULES = List.of(
             any(GET, "/api/v1/days/*", DIARY, GLUCOSE, INSULIN, MEALS),
             all(PUT, "/api/v1/entries/*", DIARY, WRITE),
             all(DELETE, "/api/v1/entries/*", DIARY, WRITE),
+            all(GET, "/api/v1/entries/*/photos", null, MEALS),
+            all(GET, "/api/v1/entries/*/photos/*", null, MEALS),
+            all(PUT, "/api/v1/entries/*/photos/*", DIARY, MEALS, WRITE),
+            all(DELETE, "/api/v1/entries/*/photos/*", DIARY, MEALS, WRITE),
+            // Akıştaki kayıtları FamilyFeed türüne göre ayrıca süzer. Mesaj yazmak kayıt eklemek değildir.
+            all(GET, "/api/v1/feed", FEED_AREA, FEED),
+            all(GET, "/api/v1/feed/news", null, FEED),
+            all(GET, "/api/v1/feed/choice", null, FEED),
+            all(PUT, "/api/v1/feed/choice", null, FEED),
+            all(PUT, "/api/v1/feed/messages/*", FEED_AREA, FEED),
+            all(DELETE, "/api/v1/feed/messages/*", FEED_AREA, FEED),
             all(PUT, "/api/v1/insulin/*/separate-from/*", DIARY, INSULIN, WRITE),
             all(DELETE, "/api/v1/insulin/*/separate-from/*", DIARY, INSULIN, WRITE),
             all(PUT, "/api/v1/glucose", trKey("Sensör ölçümleri"), GLUCOSE, WRITE),
@@ -42,8 +53,8 @@ class AccessRules implements AuthorizationManager<RequestAuthorizationContext> {
             all(GET, "/api/v1/attention", null, GLUCOSE),
             all(PUT, "/api/v1/attention", trKey("Uyarıyla ilgilenme"), GLUCOSE),
             all(DELETE, "/api/v1/attention", trKey("Uyarıyla ilgilenme"), GLUCOSE),
-            // Kişinin kendi telefonunun ayarıdır.
-            all(PUT, "/api/v1/phone-alerts", null, GLUCOSE),
+            // Kişinin kendi telefonunun ayarıdır; neyin gönderileceğini PhoneAlerts izinlere göre ayrıca süzer.
+            any(PUT, "/api/v1/phone-alerts", null, GLUCOSE, FEED),
             // Dosya her türden geçmiş kayıt taşır; hepsini göremeyen kişi aktaramaz.
             all(GET, "/api/v1/imports", null, GLUCOSE, INSULIN, MEALS, HISTORY, WRITE),
             all(POST, "/api/v1/imports/preview", null, GLUCOSE, INSULIN, MEALS, HISTORY, WRITE),

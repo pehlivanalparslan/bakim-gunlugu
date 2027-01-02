@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.bakimgunlugu.Model.DayView;
@@ -31,25 +32,24 @@ public class DayController {
     private final Clock clock;
     private final Mode mode;
     private final Settings settings;
+    private final MealPhotos photos;
+    private final FamilyFeed feed;
 
-    DayController(Diary diary, Glucose glucose, Clock clock, Mode mode, Settings settings) {
+    DayController(Diary diary, Glucose glucose, Clock clock, Mode mode, Settings settings, MealPhotos photos, FamilyFeed feed) {
         this.diary = diary;
         this.glucose = glucose;
         this.clock = clock;
         this.mode = mode;
         this.settings = settings;
+        this.photos = photos;
+        this.feed = feed;
     }
 
     @GetMapping("/api/v1/days/{day}")
     DayView day(Person person, @PathVariable("day") String day) {
         var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
         var today = now.atOffset(CareRules.TURKEY).toLocalDate();
-        LocalDate date;
-        try {
-            date = day.equals("today") ? today : LocalDate.parse(day);
-        } catch (DateTimeParseException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, tr("Gün YYYY-MM-DD biçiminde olmalı"));
-        }
+        var date = day.equals("today") ? today : date(day).orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, tr("Gün YYYY-MM-DD biçiminde olmalı")));
         if (!date.equals(today)) person.require(Permission.HISTORY, tr("Geçmiş günler sizinle paylaşılmıyor"));
         var all = diary.events();
         var ofDay = CareRules.eventsOf(all, date);
@@ -69,8 +69,17 @@ public class DayController {
         return FrequentMeals.of(diary.events(), clock.instant());
     }
 
+    /** Günün tarihi; yazımı yanlışsa boş. */
+    static Optional<LocalDate> date(String day) {
+        try {
+            return Optional.of(LocalDate.parse(day));
+        } catch (DateTimeParseException e) {
+            return Optional.empty();
+        }
+    }
+
     /** Kaydı görmek için gereken izin. */
-    private static Permission shows(String type) {
+    static Permission shows(String type) {
         return switch (type) {
             case "insulin" -> Permission.INSULIN;
             case "meal" -> Permission.MEALS;
@@ -92,7 +101,10 @@ public class DayController {
         var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
         entry.check(now);
         requireVisible(person, id, entry.type());
-        diary.saveEntry(id, entry, now);
+        var added = diary.events().stream().noneMatch(e -> e.id().equals(id.toString()));
+        diary.saveEntry(id, entry, now, new TaskModel.Who(person.id(), person.name()));
+        if (!"meal".equals(entry.type())) photos.deleteAll(id);
+        if (added) feed.entryAdded(person, entry);
     }
 
     @DeleteMapping("/api/v1/entries/{id}")
@@ -100,6 +112,7 @@ public class DayController {
     void deleteEntry(Person person, @PathVariable("id") UUID id) {
         requireVisible(person, id, null);
         diary.deleteEntry(id);
+        photos.deleteAll(id);
     }
 
     /** Kaynağın [from, to) aralığındaki kayıtlarının yerine geçer. İstemci eksik okuduğu listeyi göndermemelidir. */

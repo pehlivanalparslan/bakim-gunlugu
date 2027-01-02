@@ -17,10 +17,12 @@ import org.springframework.web.bind.annotation.RestController;
 class TaskController {
     private final Tasks tasks;
     private final Plans plans;
+    private final FamilyFeed feed;
 
-    TaskController(Tasks tasks, Plans plans) {
+    TaskController(Tasks tasks, Plans plans, FamilyFeed feed) {
         this.tasks = tasks;
         this.plans = plans;
+        this.feed = feed;
     }
 
     @GetMapping
@@ -34,6 +36,7 @@ class TaskController {
         // Açılmış görev paket bitince de görülür, üstlenilir ve bildirilir.
         plans.require(Plan.Feature.TASKS);
         tasks.create(person, id, input);
+        feed.taskChanged(person, id);
     }
 
     @PutMapping("/{id}/read")
@@ -44,6 +47,8 @@ class TaskController {
 
     @PutMapping(path = "/{id}/actions/{request}", consumes = MediaType.APPLICATION_JSON_VALUE)
     TaskModel.View act(Person person, @PathVariable("id") UUID id, @PathVariable("request") UUID request, @RequestBody TaskModel.ActionInput input) {
-        return tasks.act(person, id, request, input);
+        var task = tasks.act(person, id, request, input);
+        feed.taskChanged(person, id);
+        return task;
     }
 }

@@ -54,8 +54,8 @@ class ManyDiariesTest {
                 var ali = diaries.create();
                 var ece = diaries.create();
                 var same = UUID.randomUUID();
-                diaries.run(ali, () -> diary.saveEntry(same, meal("Ali mercimek"), Instant.now()));
-                diaries.run(ece, () -> diary.saveEntry(same, meal("Ece bulgur"), Instant.now()));
+                diaries.run(ali, () -> diary.saveEntry(same, meal("Ali mercimek"), Instant.now(), null));
+                diaries.run(ece, () -> diary.saveEntry(same, meal("Ece bulgur"), Instant.now(), null));
                 assertEquals(List.of("Ali mercimek"), names(diaries, ali, diary));
                 assertEquals(List.of("Ece bulgur"), names(diaries, ece, diary));
                 assertEquals(List.of(), names(diaries, CurrentDiary.MAIN, diary));
@@ -117,8 +117,8 @@ class ManyDiariesTest {
                 var diary = server.getBean(Diary.class);
                 var ali = diaries.create();
                 var ece = diaries.create();
-                diaries.run(ali, () -> diary.saveEntry(UUID.randomUUID(), meal("Ali mercimek"), Instant.now()));
-                diaries.run(ece, () -> diary.saveEntry(UUID.randomUUID(), meal("Ece bulgur"), Instant.now()));
+                diaries.run(ali, () -> diary.saveEntry(UUID.randomUUID(), meal("Ali mercimek"), Instant.now(), null));
+                diaries.run(ece, () -> diary.saveEntry(UUID.randomUUID(), meal("Ece bulgur"), Instant.now(), null));
                 diaries.delete(ali);
                 assertEquals(List.of(ece), diaries.all());
                 assertThrows(IllegalStateException.class, () -> diaries.run(ali, diary::events));
@@ -138,7 +138,7 @@ class ManyDiariesTest {
                 for (var i = 0; i < 60; i++) {
                     var id = ids.get(i % 3);
                     work.add(() -> {
-                        diaries.run(id, () -> diary.saveEntry(UUID.randomUUID(), meal(id), Instant.now()));
+                        diaries.run(id, () -> diary.saveEntry(UUID.randomUUID(), meal(id), Instant.now(), null));
                         assertTrue(names(diaries, id, diary).stream().allMatch(id::equals));
                         return null;
                     });

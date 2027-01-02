@@ -14,6 +14,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import org.bakimgunlugu.GlucoseAlert.Kind;
 import org.bakimgunlugu.GlucoseAlert.Profiles;
 import org.slf4j.Logger;
@@ -30,13 +32,13 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Component
 class PhoneAlerts {
-    /** news: diğer kişilerin haberleri. profiles null ise şeker uyarısı istenmemiştir. */
-    record Input(String token, String zone, boolean news, Profiles profiles) {}
+    /** news: diğer kişilerin haberleri. feed: aile akışı; eski uygulama göndermez. profiles null ise şeker uyarısı istenmemiştir. */
+    record Input(String token, String zone, boolean news, Boolean feed, Profiles profiles) {}
 
     /** quietUntil: her türün yeniden gelebileceği an. */
-    private record Phone(String person, String token, String language, String zone, boolean news, Profiles profiles, Map<Kind, Long> quietUntil) {
+    private record Phone(String person, String token, String language, String zone, boolean news, Boolean feed, Profiles profiles, Map<Kind, Long> quietUntil) {
         Phone raised(Kind kind, Instant now) {
-            return new Phone(person, token, language, zone, news, profiles, GlucoseAlert.raised(quietUntil, kind, now));
+            return new Phone(person, token, language, zone, news, feed, profiles, GlucoseAlert.raised(quietUntil, kind, now));
         }
     }
 
@@ -63,11 +65,11 @@ class PhoneAlerts {
         this.clock = clock;
     }
 
-    /** İkisi de istenmiyorsa telefon silinir. Susma süreleri ayar değişince korunur. */
+    /** Hiçbiri istenmiyorsa telefon silinir. Susma süreleri ayar değişince korunur. */
     void save(Person person, Input input) {
         if (input.token() == null || !input.token().matches("[0-9a-f]{32,400}")) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, tr("Telefon anahtarı geçersiz"));
         var id = id(input.token());
-        if (!input.news() && input.profiles() == null) {
+        if (!input.news() && !Boolean.TRUE.equals(input.feed()) && input.profiles() == null) {
             db.sql("DELETE FROM sealed_phone WHERE id = :id").param("id", id).update();
             return;
         }
@@ -78,7 +80,7 @@ class PhoneAlerts {
         if (old.isEmpty() && phones.size() >= MAX_PHONES) throw new ResponseStatusException(HttpStatus.CONFLICT, tr("En çok {0} telefon eklenebilir", MAX_PHONES));
         // Aynı telefona başkası girdiyse öncekinin susma süresi taşınmaz.
         var quiet = old.filter(p -> p.person().equals(person.id())).map(Phone::quietUntil).orElse(Map.of());
-        write(new Phone(person.id(), input.token(), Texts.language(), input.zone(), input.news(), input.profiles(), quiet));
+        write(new Phone(person.id(), input.token(), Texts.language(), input.zone(), input.news(), input.feed(), input.profiles(), quiet));
     }
 
     /** Kaynaktan yeni okunan ölçümler; eskiden yeniyedir. */
@@ -113,6 +115,19 @@ class PhoneAlerts {
                 send(phone, alert("haber", help ? tr("{0} bakmanızı istiyor", sender.name()) : tr("{0} ilgileniyor", sender.name()),
                         help ? tr("Saat {0}. Bakabilecekseniz \"Ben ilgileniyorum\" deyin.", at) : tr("Saat {0}. Şeker verildiği anlamına gelmez; şekeri izlemeyi sürdürün.", at),
                         help ? ApplePush.Level.URGENT : ApplePush.Level.USUAL, false, help));
+            }
+        }));
+    }
+
+    /** Aile akışının sessiz bildirimi; şeker uyarısından ayrı addadır ve onun yerine geçmez. sees: kişinin izni ve seçimi. */
+    void feed(Person sender, Predicate<Person> sees, Supplier<String> title) {
+        if (!apple.ready()) return;
+        var diary = current.id();
+        Thread.ofVirtual().name("akis").start(() -> current.run(diary, () -> {
+            for (var phone : phones()) {
+                if (!Boolean.TRUE.equals(phone.feed()) || phone.person().equals(sender.id()) || members.active(phone.person()).filter(sees).isEmpty()) continue;
+                Texts.use(phone.language());
+                send(phone, alert("akis", title.get(), tr("Görmek için uygulamayı açın."), ApplePush.Level.USUAL, false, false));
             }
         }));
     }

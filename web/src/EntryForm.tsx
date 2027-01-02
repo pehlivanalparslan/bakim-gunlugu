@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { deleteEntry, fetchFrequentMeals, saveEntry, type CareEvent, type Entry, type EntryType, type FrequentMeal, type InsulinKind } from './api';
+import { diaryUrl } from './diary';
+import { deletePhoto, fetchPhotos, MAX_PHOTOS, photoPath, savePhoto } from './feedApi';
 import { Icon } from './Icon';
 import { useMay } from './me';
 import { MealEstimate } from './MealEstimate';
-import { mealNameOf, type Pick, type Total } from './meal';
+import { mealNameOf, shrink, type Pick, type Total } from './meal';
 import { speak } from './speech';
 import { understand, type SpokenEntry } from './voice';
 import { Dictate } from './VoiceSheet';
@@ -47,6 +49,13 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
   const [glucose, setGlucose] = useState(event?.value === undefined ? '' : String(event.value));
   const [units, setUnits] = useState(event?.deliveredUnits === undefined ? '' : formatNumber(event.deliveredUnits));
   const [delivery, setDelivery] = useState<InsulinKind>(event?.delivery === 'longActing' ? 'longActing' : 'bolus');
+  /** Kaydedilmiş öğünün fotoğrafları, silinecekler ve eklenecekler. Hepsi Kaydet'e basınca uygulanır. */
+  const [stored, setStored] = useState<string[]>([]);
+  const [dropped, setDropped] = useState<string[]>([]);
+  const [added, setAdded] = useState<{ id: string; blob: Blob; url: string }[]>([]);
+  /** Tahmin için çekilen fotoğraf kendiliğinden saklanmaz; kişi isterse öğüne ekler. */
+  const [lookedAt, setLookedAt] = useState<Blob>();
+  const room = MAX_PHOTOS - added.length - stored.length + dropped.length;
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string>();
@@ -66,6 +75,39 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
     fetchFrequentMeals(abort.signal).then((list) => { if (!abort.signal.aborted) setFrequent(list); }, () => {});
     return () => abort.abort();
   }, [suggests]);
+
+  const savedMeal = event?.type === 'meal' ? event.id : undefined;
+  useEffect(() => {
+    if (!savedMeal) return;
+    let left = false;
+    fetchPhotos(savedMeal).then((list) => { if (!left) setStored(list); }, (e: Error) => { if (!left) setError(e.message); });
+    return () => { left = true; };
+  }, [savedMeal]);
+  const addPhoto = (blob: Blob) => setAdded((list) => [...list, { id: newId(), blob, url: URL.createObjectURL(blob) }]);
+  const pickPhoto = async (files: File[]) => {
+    setError(undefined);
+    if (files.length > room) return setError(tr('Bir öğüne en çok {0} fotoğraf eklenebilir.', MAX_PHOTOS));
+    for (const file of files) {
+      const jpeg = await shrink(file, 1600).catch(() => undefined);
+      if (!jpeg) return setError(tr('Fotoğraf açılamadı. JPEG veya PNG bir fotoğraf seçin.'));
+      addPhoto(jpeg);
+    }
+  };
+  /** Kimlikler sabittir: yarıda kalan yükleme yinelenince aynı fotoğraf iki kez eklenmez. */
+  const saveAll = async (entry: Entry) => {
+    await saveEntry(id, entry);
+    if (entry.type !== 'meal') return;
+    for (const photo of dropped) {
+      await deletePhoto(id, photo);
+      setStored((list) => list.filter((p) => p !== photo));
+      setDropped((list) => list.filter((p) => p !== photo));
+    }
+    for (const photo of added) {
+      await savePhoto(id, photo.id, photo.blob);
+      setAdded((list) => list.filter((p) => p.id !== photo.id));
+      setStored((list) => [...list, photo.id]);
+    }
+  };
 
   /** Söylenenle formu doldurur. Emin olunmayan alan boş kalır; kaydı kişi ekranda onaylar. */
   const fill = (entry: SpokenEntry, text: string) => {
@@ -123,7 +165,7 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
       entry = { type, effectiveAt, units: amount, delivery: delivery === 'bolus' ? undefined : delivery };
     }
     if (Date.parse(effectiveAt) > Date.parse(now)) return setError(tr('Kayıt zamanı {0} ({1}) sonra olamaz.', personal ? tr('şu andan') : tr('örnek saatten'), formatTime(now)));
-    run(saveEntry(id, entry), () => onSaved(id, date));
+    run(saveAll(entry), () => onSaved(id, date));
   };
 
   return (
@@ -167,7 +209,7 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
               )}
             </div>
             {estimating
-              ? <MealEstimate chosen={picks} frequent={frequent} onClose={() => setEstimating(false)} onUse={(total, next, test) => {
+              ? <MealEstimate chosen={picks} frequent={frequent} onPhoto={setLookedAt} onClose={() => setEstimating(false)} onUse={(total, next, test) => {
                   setCarbs(String(total.carbs));
                   if (!mealName.trim() || mealName.trim() === mealNameOf(picks)) setMealName(mealNameOf(next));
                   setPicks(next);
@@ -176,6 +218,26 @@ export function EntryForm({ personal, event, type: chosen, spoken, day, today: v
                 }} />
               : <button type="button" className="with-icon" onClick={() => setEstimating(true)}><Icon name="camera" />{' '}{picks.length ? tr('Seçilen yiyecekleri düzelt') : tr('Yiyecek seç, karbonhidratı hesapla')}</button>}
             <label>{tr('Ne yendi?')}<input value={mealName} maxLength={100} required onChange={(e) => setMealName(e.target.value)} /></label>
+            <fieldset className="meal-photos">
+              <legend>{tr('Fotoğraf, isteğe bağlı')}</legend>
+              {stored.length + added.length > 0 && (
+                <ul className="files">
+                  {stored.filter((p) => !dropped.includes(p)).map((p, i) => (
+                    <li key={p}><img src={diaryUrl(photoPath(id, p))} alt={tr('Öğün fotoğrafı')} /><button type="button" disabled={busy} aria-label={tr('{0}. fotoğrafı çıkar', i + 1)} onClick={() => setDropped((list) => [...list, p])}>{tr('Çıkar')}</button></li>
+                  ))}
+                  {added.map((p) => (
+                    <li key={p.id}><img src={p.url} alt={tr('Eklenecek fotoğraf')} /><button type="button" disabled={busy} onClick={() => { URL.revokeObjectURL(p.url); setAdded((list) => list.filter((x) => x.id !== p.id)); }}>{tr('Çıkar')}</button></li>
+                  ))}
+                </ul>
+              )}
+              {room > 0 && (
+                <label className="photo secondary"><Icon name="camera" />{tr('Öğünün fotoğrafını ekle')}
+                  <input type="file" accept="image/*" multiple disabled={busy} onChange={(e) => { const files = [...e.target.files!]; e.target.value = ''; pickPhoto(files); }} />
+                </label>
+              )}
+              {lookedAt && room > 0 && <button type="button" onClick={() => { addPhoto(lookedAt); setLookedAt(undefined); }}>{tr('Tahminde kullanılan fotoğrafı ekle')}</button>}
+              <p className="meta">{tr('Öğünleri görebilen kişiler görür. Konum bilgisi silinir, şifreli saklanır, öğünle birlikte silinir.')}</p>
+            </fieldset>
             {!event && (
               <div className="chips" role="group" aria-label={tr('Öğün adı')}>
                 {MEAL_TIMES().map((name) => <button key={name} type="button" aria-pressed={mealName === name} onClick={() => setMealName(name)}>{name}</button>)}

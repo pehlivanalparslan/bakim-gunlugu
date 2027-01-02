@@ -12,9 +12,14 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 /** Kayıtları bellekte tutan arka uç taklidi; `fail` doluyken istekleri geri çevirir. */
 function serve(extra: Partial<CareEvent> = {}) {
   const saved = new Map<string, Entry>();
-  const server = { saved, ids: [] as string[], fail: undefined as (() => Response) | undefined };
+  const server = { saved, ids: [] as string[], photos: [] as [string, string][], photoFails: false, fail: undefined as (() => Response) | undefined };
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const last = url.split('/').pop()!;
+    if (url.includes('/photos')) {
+      if (init?.method === 'GET') return Response.json([]);
+      server.photos.push([init!.method!, url]);
+      return server.photoFails ? new Response(null, { status: 503 }) : new Response(null, { status: 204 });
+    }
     if (init?.method) {
       server.ids.push(last);
       if (server.fail) return server.fail();
@@ -148,4 +153,29 @@ test('uzun etkili doz ayrı kaydedilir ve düzeltirken türü korunur', async ()
   fireEvent.click(screen.getByRole('button', { name: /Uzun etkili insülin.*14 ünite/ }));
   fireEvent.click(await screen.findByRole('button', { name: /Düzelt/ }));
   expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Uzun etkili' }).getAttribute('aria-pressed')).toBe('true');
+});
+
+test('öğün fotoğrafı kayıttan sonra yüklenir; yüklenemezse aynı kimliklerle yinelenir', async () => {
+  const server = serve();
+  vi.stubGlobal('createImageBitmap', async () => ({ width: 10, height: 10, close: () => {} }));
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: () => {} } as never);
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) => done(new Blob(['x'], { type: 'image/jpeg' })));
+  URL.createObjectURL = () => 'blob:uydurma';
+  render(<App />);
+  await openForm();
+  type(/Ne yendi/, 'Elma');
+  type(/Saat/, '11:30');
+  fireEvent.change(screen.getByLabelText(/Öğünün fotoğrafını ekle/), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } });
+  await screen.findByAltText('Eklenecek fotoğraf');
+  expect(server.photos).toEqual([]);
+  server.photoFails = true;
+  click(/^Kaydet$/);
+  await screen.findByText(/Öğün kaydedildi ama fotoğrafın/);
+  server.photoFails = false;
+  click(/^Kaydet$/);
+  await screen.findByText(/Kaydedildi: 23 Aralık 11:30/);
+  expect(server.saved.size).toBe(1);
+  expect(server.photos).toHaveLength(2);
+  expect(server.photos[0]).toEqual(server.photos[1]);
+  expect(server.photos[0][1]).toContain(`/entries/${[...server.saved.keys()][0]}/photos/`);
 });
