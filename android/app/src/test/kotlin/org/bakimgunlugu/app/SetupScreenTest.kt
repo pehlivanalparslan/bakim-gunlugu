@@ -87,6 +87,18 @@ class SetupScreenTest {
         shows("Sensör bağlı değil")
     }
 
+    @Test fun `Sibionics seçilince köprü yolu ve alarm uyarısı yazar`() {
+        start()
+        click("Kuruluma başla")
+        click("Cihaz")
+        click("Sibionics GS1, GS3")
+        shows("doğrudan bağlanılamaz")
+        shows("düşük şeker alarmını Juggluco'da kurun")
+        shows("Nightscout ile bağlan")
+        click("Health Connect ile bağlan")
+        shows("gerçek verilerle henüz denenmedi")
+    }
+
     @Test fun `rehberden sensör bağlanır, günlük geçilir`() {
         start()
         click("Kuruluma başla")

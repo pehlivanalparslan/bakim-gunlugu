@@ -632,7 +632,7 @@ ile ya da uzaktan güncelleme açıksa sunucudan başlar; canlı etkinlik yalnı
 | Tandem (denenmedi) | Pompayı kullananın Tandem Source hesabı. Şeker ve insülin okunur. **Canlı değildir**, pompanın verisi yaklaşık saatte bir yüklenir. Resmi ve belgelenmiş bir API değildir |
 | Glooko (denenmedi) | Pompayı veya sensörü kullananın Glooko hesabı; Omnipod 5 dahil. Şeker ve insülin okunur. **Canlı değildir**: Omnipod 5 en az 30 dakika geç, diğer cihazlar yüklendikçe gelir. Resmi ve belgelenmiş bir API değildir |
 | Apple Sağlık (iPhone, denenmedi) | Hesap gerekmez; Loop, Trio, xDrip4iOS gibi bu telefondaki bir uygulamanın yazdığı şeker ve insülin. Telefon kilitliyken okunamaz, son dozlar birkaç dakika geç gelir. Dexcom uygulaması şekeri 3 saat geç yazar |
-| Health Connect (Android, denenmedi) | Hesap gerekmez; xDrip+ gibi bu telefondaki bir uygulamanın yazdığı şeker. İnsülin kaydı türü yoktur. Uygulama kapalıyken okumak için ayrıca arka planda okuma izni gerekir |
+| Health Connect (Android, denenmedi) | Hesap gerekmez; xDrip+ veya Juggluco gibi bu telefondaki bir uygulamanın yazdığı şeker. Sibionics GS1 ve GS3 için yol budur: üreticinin hesabı başka uygulamalara açık değildir, sensörü Juggluco okur. İnsülin kaydı türü yoktur. Uygulama kapalıyken okumak için ayrıca arka planda okuma izni gerekir |
 | Nightscout | Kullanıcının kendi sitesi, belgelenmiş API. Şeker ve insülin okunur |
 
 "Denenmedi" yazan kaynakların biçimi açık kaynaklı projelerden ve işletim sistemlerinin belgelerinden alındı ve yalnız uydurma yanıtlarla sınandı; uygulama bunu bağlantı
