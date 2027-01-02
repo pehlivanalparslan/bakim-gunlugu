@@ -7,7 +7,6 @@ struct CareScreen: View {
     let tasks: TaskModel
     let health: HealthModel
     let news: NewsModel
-    let recipes: RecipeModel
     let openLive: () -> Void
     @Environment(\.scenePhase) private var scenePhase
 
@@ -48,9 +47,6 @@ struct CareScreen: View {
         .sheet(isPresented: Binding { tasks.opened } set: { if !$0 { tasks.leave() } }) { TaskSheet(model: tasks) }
         .sheet(isPresented: Binding { health.form != nil } set: { if !$0 { health.close() } }) { HealthFormSheet(model: health) }
         .sheet(isPresented: Binding { news.opened } set: { if !$0 { news.leave() } }) { NewsSheet(model: news) }
-        .sheet(isPresented: Binding { recipes.opened } set: { if !$0 { recipes.leave() } }, onDismiss: { Task { await recipes.closed() } }) {
-            RecipeSheet(model: recipes, add: recipes.canAdd ? { recipes.choose($0) } : nil) { recipes.leave() }
-        }
     }
 
     /// Günlüğe ulaşılamazken kartın telefondaki kopyası sunulur.
@@ -86,7 +82,6 @@ struct CareScreen: View {
                 } else if model.failure == nil {
                     ProgressView(tr("Yükleniyor…")).frame(maxWidth: .infinity).padding(.top, 120)
                 }
-                RecipesCard(model: recipes)
                 NewsCard(model: news)
             }
             .padding(.horizontal, 12)

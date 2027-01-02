@@ -573,20 +573,6 @@ public final class DayModel {
         await submit { meal = MealEstimate(table: try await ask { try await $0.foods() }, picks: draft?.picks ?? []) }
     }
 
-    /// Bugüne yeni bir öğün açar ve yiyeceğin miktarını sordurur; kayıt oluşturmaz.
-    public func add(_ pick: FoodPick) async {
-        guard canAdd, !busy, entryTypes.contains(.meal) else { return }
-        add(today: true)
-        await openMeal()
-        meal?.asked = pick
-    }
-
-    /// Miktarı sorulacak yiyeceği bir kez verir.
-    public func takeAsked() -> FoodPick? {
-        defer { meal?.asked = nil }
-        return meal?.asked
-    }
-
     public func change(picks: [FoodPick]) {
         guard !busy, meal != nil, meal?.picks != picks else { return }
         message = nil

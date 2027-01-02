@@ -55,7 +55,6 @@ public protocol Diary: HealthDiary, PeopleDiary {
     func deleteFood(id: String) async throws
     /// Günlükteki kayıtlardan bağımsızdır; sunucu dışarıya kullanıcıyla ilgili bilgi göndermez.
     func news() async throws -> NewsView
-    func recipes() async throws -> [Recipe]
     /// Sunucu fotoğrafı ve sonucu saklamaz.
     func readPhoto(_ jpeg: Data) async throws -> PhotoResult
     func care() async throws -> CareView
@@ -483,13 +482,6 @@ public final class DiaryClient: Diary {
 
     public func now(_ question: NowQuestion) async throws -> NowAdvice {
         let reply = try await send("POST", ["now"], body: JSONEncoder().encode(question))
-        guard reply.status == 200 else { throw failure(reply) }
-        return try decode(reply.body)
-    }
-
-    public func recipes() async throws -> [Recipe] {
-        let reply = try await send("GET", ["recipes"])
-        if reply.status == 404 { throw DiaryError(Self.oldServer) }
         guard reply.status == 200 else { throw failure(reply) }
         return try decode(reply.body)
     }

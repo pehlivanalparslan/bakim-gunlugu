@@ -115,49 +115,6 @@ final class CareUITests: XCTestCase {
         waitFor("Haberler ve hesaplar")
     }
 
-    /// Tarif, yiyecek listesiyle aynı onaydan geçer; öğün kaydedilmez.
-    func testTarifler() {
-        func start(_ text: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch }
-        tap(start("Tarifler"))
-        waitFor("Sıradaki öğün için")
-        screenshot("tarifler")
-        tap(app.buttons["Kahvaltı, Tümünü gör (7)"])
-        tap(start("Lorlu menemen"))
-        waitFor("karbonhidrat, 1 porsiyonda")
-        screenshot("tarif")
-        tap(app.buttons["Porsiyonu artır"])
-        waitFor("3 porsiyon")
-        app.swipeUp()
-        screenshot("tarif-malzemeler")
-        for _ in 0..<10 where !app.buttons["Besin değerleri"].isHittable { app.swipeDown(velocity: .slow) }
-        app.buttons["Besin değerleri"].tap()
-        waitFor("Karbonhidrat (lif hariç)")
-        screenshot("tarif-besin")
-        app.buttons["Tariflere dön"].tap()
-        XCTAssertTrue(app.buttons["Kahvaltı, Daha az göster"].waitForExistence(timeout: 10))
-        tap(start("Lorlu menemen"))
-        app.buttons["Öğüne ekle"].tap()
-        waitFor("Miktar: porsiyon")
-        screenshot("tarif-miktar")
-        app.buttons["Artır"].tap()
-        app.buttons["Öğüne ekle"].tap()
-        waitFor("Lorlu menemen")
-        XCTAssertTrue(app.buttons["Tahmini forma yaz"].waitForExistence(timeout: 10))
-        screenshot("tarif-ogunde")
-        // Öğünün içinden de seçilir.
-        tap(app.buttons["Tariflerden seç"])
-        tap(start("Kinoalı nohut salatası"))
-        app.buttons["Öğüne ekle"].tap()
-        waitFor("Miktar: porsiyon")
-        app.buttons["Öğüne ekle"].tap()
-        waitFor("Kinoalı nohut salatası")
-        app.buttons["Tahmini forma yaz"].tap()
-        waitFor("Tahmin yazıldı")
-        XCTAssertEqual(app.textFields["Ne yendi?"].value as? String, "Lorlu menemen, Kinoalı nohut salatası")
-        app.buttons["Vazgeç"].tap()
-        waitFor("Yapılacaklar")
-    }
-
     func testSeyahatNotVeKart() {
         let bag = app.buttons.matching(NSPredicate(format: "label CONTAINS 'İnfüzyon seti: 4 adet (çantada 1)'")).firstMatch
         XCTAssertTrue(bag.waitForExistence(timeout: 20))
