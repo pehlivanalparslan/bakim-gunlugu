@@ -4,7 +4,7 @@ import { formatNumber } from './format';
 import { requestHeaders } from './diary';
 import { tr } from './i18n';
 
-export interface DocumentInput { type: string; title?: string; issued?: string; validUntil?: string; institution?: string; notes?: string }
+export interface DocumentInput { type: string; title?: string; issued?: string; validUntil?: string; institution?: string; notes?: string; noticeDays?: number }
 export interface StoredFile { id: string; type: 'image/jpeg' | 'application/pdf'; bytes: number }
 export interface HealthDocument extends DocumentInput {
   id: string; title: string; files: StoredFile[]; status: 'ok' | 'soon' | 'expired' | 'undated' | 'replaced'; daysLeft?: number; editable?: boolean;
@@ -23,6 +23,8 @@ export interface HealthView {
 }
 
 export const GROUPS = (): Record<Group, string> => ({ growth: tr('Büyüme'), vital: tr('Tansiyon ve nabız'), lab: tr('Tahliller'), daily: tr('Günlük yaşam') });
+/** Belge bitmeden kaç gün önce hatırlatılacağı. */
+export const NOTICE_DAYS = [7, 14, 30, 60, 90, 120, 180];
 export const MAX_FILES = 10;
 export const MAX_FILE_BYTES = 15_000_000;
 

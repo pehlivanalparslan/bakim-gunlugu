@@ -45,7 +45,7 @@ internal class PhoneMeasure(val type: String, record: KClass<out Record>, val me
 
 /**
  * Android'in ortak sağlık deposu. Yalnız okunur. Şeker, insülin ve karbonhidrat bilerek alınmaz: günlüğe sensör ve pompa
- * bağlantısından gelirler, buradan da gelseler iki kez sayılırlardı.
+ * bağlantısından gelirler, buradan da gelseler iki kez sayılırlardı. Kaynak olarak seçilen şeker ayrıdır: HealthGlucose.kt.
  */
 internal object HealthConnect {
     const val NAME = "Health Connect"
@@ -118,6 +118,7 @@ class HealthPrivacyActivity : ComponentActivity() {
                         TopBar(tr("Sağlık verileriniz"), onClose = ::finish)
                         Column(Modifier.padding(20.dp), gap) {
                             Text(tr("Bakım Günlüğü; kilo, boy, tansiyon, dinlenme nabzı, adım, hareket ve uyku verilerini yalnız siz “aktar” dediğinizde okur ve Health Connect'e hiçbir şey yazmaz."))
+                            Text(tr("Kaynak olarak Health Connect'i seçerseniz seçtiğiniz uygulamanın yazdığı şeker de okunur; arka planda okuma izni verirseniz uygulama kapalıyken de."))
                             Text(tr("Okunan günlük değerler yalnız bağlandığınız kendi günlük sunucunuza gönderilir ve orada şifreli saklanır. Reklam veya başka bir şirketle paylaşılmaz."))
                             Text(tr("Aktarılanları Bakım bölümünden silebilir, izinleri Health Connect'ten kapatabilirsiniz."))
                         }

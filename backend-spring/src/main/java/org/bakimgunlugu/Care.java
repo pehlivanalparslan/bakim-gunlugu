@@ -34,6 +34,7 @@ import org.bakimgunlugu.CareModel.Supply;
 import org.bakimgunlugu.CareModel.Todo;
 import org.bakimgunlugu.CareModel.Trip;
 import org.bakimgunlugu.CareSupplies.Move;
+import org.bakimgunlugu.HealthFile.Notices;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.http.HttpStatus;
@@ -161,7 +162,7 @@ class Care {
     }
 
     CareView view(Instant now) {
-        return view(records(), card(), health.todos(day(now), weight(card())), now);
+        return view(records(), card(), health.notices(now, weight(card())), now);
     }
 
     /** Yapılacaklar ve hatırlatmalar da yalnız kişinin görebildiği kayıtlardan çıkar. */
@@ -170,7 +171,7 @@ class Care {
         var card = card();
         var records = records().stream().filter(r -> !OWNER_KINDS.contains(r.kind())).toList();
         return view(records, person.may(Permission.CARD) ? card : null,
-                person.may(Permission.HEALTH) ? health.todos(day(now), weight(card)) : List.of(), now).forPerson(person);
+                person.may(Permission.HEALTH) ? health.notices(now, weight(card)) : Notices.NONE, now).forPerson(person);
     }
 
     /** Not, soru, uyku ve seyahat kişiseldir; bakım izni olan kişi de göremez ve değiştiremez. */
@@ -184,16 +185,12 @@ class Care {
         return read("id = :card", Card.class).stream().findFirst().orElse(sample.card());
     }
 
-    private static LocalDate day(Instant now) {
-        return now.atOffset(CareRules.TURKEY).toLocalDate();
-    }
-
     private static BigDecimal weight(Card card) {
         return card == null ? null : card.weightKg();
     }
 
-    /** healthTodos: belgelerden ve sağlık verilerinden gelen işler. */
-    static CareView view(List<CareRecord> all, Card card, List<Todo> healthTodos, Instant now) {
+    /** health: belgelerden ve sağlık verilerinden gelen işler. */
+    static CareView view(List<CareRecord> all, Card card, Notices health, Instant now) {
         var records = all.stream().sorted(Comparator.comparing((CareRecord r) -> instant(r)).reversed().thenComparing(CareRecord::id)).toList();
         var today = now.atOffset(CareRules.TURKEY).toLocalDate();
         var devices = ITEMS.keySet().stream().map(item -> device(records, item, now)).toList();
@@ -210,10 +207,10 @@ class Care {
         var severeLow = records.stream().anyMatch(r -> r.kind().equals("hypo") && Boolean.TRUE.equals(r.severe()) && instant(r).isAfter(now.minus(WATCH)));
         var status = cardStatus(card, today);
         var trips = Trips.view(records, supplies, today);
-        var others = Stream.concat(Trips.todos(trips, today).stream(), healthTodos.stream()).toList();
+        var others = Stream.concat(Trips.todos(trips, today).stream(), health.todos().stream()).toList();
         return new CareView(CareRules.iso(now), todos(devices, supplies, checkups, ketone, severeLow, watch, status, others), devices, sites, nextSite(sites, devices), supplies,
                 checkups, ketone, watch, new CardView(card, CareAdvice.card(card == null ? null : card.weightKg()), status, CareRules.iso(now.plus(OFFLINE))), records,
-                reminders(records, devices, supplies, checkups, ketone, card, trips, now), stocks, trips, null);
+                reminders(records, devices, supplies, checkups, ketone, card, health.reminders(), trips, now), stocks, trips, null);
     }
 
     private static String cardStatus(Card card, LocalDate today) {
@@ -295,8 +292,8 @@ class Care {
 
     /** Yalnız gelecektekiler, zaman sırasında. Zamanı geçen iş todos listesindedir. */
     private static List<Reminder> reminders(List<CareRecord> records, List<Device> devices, List<Supply> supplies, List<Checkup> checkups, Ketone ketone,
-            Card card, List<Trip> trips, Instant now) {
-        var result = new ArrayList<Reminder>();
+            Card card, List<Reminder> health, List<Trip> trips, Instant now) {
+        var result = new ArrayList<>(health);
         // Keton gece de ölçülür; öbürleri gündüze alınır.
         if (ketone != null && !ketone.advice().level().equals("ok")) {
             result.add(new Reminder("ketone", CareRules.iso(CareRules.instant(ketone.at()).plus(KETONE_REPEAT)), tr("Ketonu yeniden ölçün"),

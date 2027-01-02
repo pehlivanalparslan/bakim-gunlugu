@@ -18,7 +18,7 @@ data class SourceDraft(
 ) {
     sealed interface Request {
         data class Login(val login: SourceLogin) : Request
-        /** Hesabın takip ettiği kişiler önce sunucudan sorulur. */
+        /** Hesabın takip ettiği kişiler önce sunucudan, Health Connect'e yazan uygulamalar telefondan sorulur. */
         class People(val vendor: Vendor, val email: String, val password: String, val us: Boolean) : Request
         data object InvalidSite : Request
     }
@@ -38,13 +38,14 @@ data class SourceDraft(
             is LibreLogin -> login.takeIf { it.email == account.trim() }
             is AccountLogin -> login.takeIf { it.email == account.trim() && it.us == us }
             is NightscoutLogin -> login.takeIf { NightscoutLogin.parse(account, "")?.site == it.site }
+            is HealthLogin -> login
         }
     }
 
     private val us get() = region == DexcomRegion.US
 
     val usesSavedSecret get() = reused != null
-    val complete get() = account.isNotBlank() && (vendor == Vendor.NIGHTSCOUT || secret.isNotEmpty() || usesSavedSecret)
+    val complete get() = vendor == Vendor.HEALTH || (account.isNotBlank() && (vendor == Vendor.NIGHTSCOUT || secret.isNotEmpty() || usesSavedSecret))
 
     /** Hesap başkalarını takip eder; ad yazılmazsa hizmetteki ad kullanılır. */
     val asksPerson get() = vendor in listOf(Vendor.LIBRE, Vendor.EVERSENSE, Vendor.MEDTRUM, Vendor.TWIIST)
@@ -54,7 +55,7 @@ data class SourceDraft(
         Vendor.NIGHTSCOUT -> NightscoutLogin.parse(account, secret)?.let(Request::Login) ?: Request.InvalidSite
         // Pompa hesabı takip hesabı değildir; kişi seçilmez.
         Vendor.TANDEM, Vendor.GLOOKO -> Request.Login(AccountLogin(vendor, account.trim(), secret, us))
-        Vendor.LIBRE, Vendor.EVERSENSE, Vendor.MEDTRUM, Vendor.TWIIST -> Request.People(vendor, account.trim(), secret, us)
+        Vendor.LIBRE, Vendor.EVERSENSE, Vendor.MEDTRUM, Vendor.TWIIST, Vendor.HEALTH -> Request.People(vendor, account.trim(), secret, us)
     }
 
     /** Kişinin yazdığı ad; yazmadıysa null. Aynı hesapta başka biri seçildiyse öncekinin adı ona verilmez. */

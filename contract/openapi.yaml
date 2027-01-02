@@ -1596,6 +1596,7 @@ components:
         validUntil: { type: string, format: date, description: Süresizse gönderilmez }
         institution: { type: string, maxLength: 100 }
         notes: { type: string, maxLength: 500 }
+        noticeDays: { type: integer, minimum: 1, maximum: 365, description: Bitişten kaç gün önce hatırlatılacağı; yoksa türün noticeDays değeri geçerlidir }
     MeasureInput:
       type: object
       required: [type, day, value]

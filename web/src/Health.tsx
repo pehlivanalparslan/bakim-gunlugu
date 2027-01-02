@@ -4,7 +4,7 @@ import { SignedOut } from './api';
 import { Panel, Remove, Row, Rows, Sheet, useRun } from './careParts';
 import { newId } from './EntryForm';
 import { formatDay, formatNumber, parseNumber } from './format';
-import { amount, deleteDocument, deleteFile, deleteMeasure, deleteSource, fetchHealth, filePath, GROUPS, MAX_FILE_BYTES, MAX_FILES, saveDocument, saveFile, saveMeasure, type Group, type HealthDocument, type HealthView, type Measure, type MeasureInput, type Series, type StoredFile } from './healthApi';
+import { amount, deleteDocument, deleteFile, deleteMeasure, deleteSource, fetchHealth, filePath, GROUPS, MAX_FILE_BYTES, MAX_FILES, NOTICE_DAYS, saveDocument, saveFile, saveMeasure, type Group, type HealthDocument, type HealthView, type Measure, type MeasureInput, type Series, type StoredFile } from './healthApi';
 import { useMay } from './me';
 import { shrink } from './meal';
 import { tr } from './i18n';
@@ -144,8 +144,10 @@ function DocumentForm({ view, document, onDone }: { view: HealthView; document?:
   const [type, setType] = useState(document?.type ?? view.documentTypes[0].code);
   const [stored, setStored] = useState<StoredFile[]>(document?.files ?? []);
   const [added, setAdded] = useState<{ id: string; name: string; blob: Blob }[]>([]);
+  const [notice, setNotice] = useState(document?.noticeDays);
   const { busy, error, setError, run } = useRun();
   const kind = view.documentTypes.find((t) => t.code === type)!;
+  const notices = [...new Set([...NOTICE_DAYS, ...(notice ? [notice] : [])])].filter((days) => days !== kind.noticeDays).sort((a, b) => a - b);
   const typeName = view.documentTypes.find((t) => t.code === document?.type)?.name;
 
   const pick = async (files: File[]) => {
@@ -165,7 +167,7 @@ function DocumentForm({ view, document, onDone }: { view: HealthView; document?:
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     const text = (key: string) => String(data.get(key) ?? '').trim() || undefined;
-    const input = { type, title: text('title'), issued: text('issued'), validUntil: text('validUntil'), institution: text('institution'), notes: text('notes') };
+    const input = { type, title: text('title'), issued: text('issued'), validUntil: text('validUntil'), institution: text('institution'), notes: text('notes'), noticeDays: notice };
     if (input.issued && input.validUntil && input.validUntil < input.issued) return setError(tr('Bitiş tarihi belge tarihinden önce olamaz.'));
     run((async () => {
       await saveDocument(id, input);
@@ -209,6 +211,13 @@ function DocumentForm({ view, document, onDone }: { view: HealthView; document?:
           <label>{tr('Geçerlilik bitişi')}<input type="date" name="validUntil" defaultValue={document?.validUntil} aria-describedby="until-hint" /></label>
         </div>
         <p id="until-hint" className="meta">{tr('Süresiz belgede bitişi boş bırakın.')}</p>
+        <label>{tr('Ne zaman hatırlatılsın?')}
+          <select value={notice === kind.noticeDays ? '' : notice ?? ''} onChange={(e) => setNotice(Number(e.target.value) || undefined)} aria-describedby="notice-hint">
+            <option value="">{kind.noticeDays ? tr('{0} gün önce (önerilen)', kind.noticeDays) : tr('Hatırlatma yok')}</option>
+            {notices.map((days) => <option key={days} value={days}>{tr('{0} gün önce', days)}</option>)}
+          </select>
+        </label>
+        <p id="notice-hint" className="meta">{tr('Bildirim, telefon hatırlatmaları açıksa gelir; 30 ve 7 gün kala ve son gün yinelenir.')}</p>
         <label>{tr('Kurum')}<input name="institution" maxLength={100} defaultValue={document?.institution} /></label>
         <label>{tr('Not')}<input name="notes" maxLength={500} defaultValue={document?.notes} /></label>
         {error && <p role="alert" className="banner">{error}</p>}

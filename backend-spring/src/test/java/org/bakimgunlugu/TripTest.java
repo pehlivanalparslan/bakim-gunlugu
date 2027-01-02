@@ -59,7 +59,7 @@ class TripTest {
         // Yalnız gelecekteki günler; varınca yapılacak saat ayarı bildirilmez.
         assertEquals(List.of("trip-t-2026-12-25", "trip-t-2026-12-31"), view.reminders().stream().map(CareModel.Reminder::id).filter(id -> id.startsWith("trip")).toList());
         // Yola çıkınca eski adımlar uyarı vermez.
-        assertTrue(Care.view(List.of(record(BERLIN, null)), null, List.of(), CareRules.instant("2027-01-02T10:00:00+03:00")).todos().isEmpty());
+        assertTrue(Care.view(List.of(record(BERLIN, null)), null, HealthFile.Notices.NONE, CareRules.instant("2027-01-02T10:00:00+03:00")).todos().isEmpty());
         assertTrue(Trips.CODES.containsAll(Stream.concat(trip.steps().stream().map(TripStep::code), trip.items().stream().map(CareModel.TripItem::code)).toList()));
     }
 
@@ -157,7 +157,7 @@ class TripTest {
     }
 
     private static CareView view(CareRecord... records) {
-        return Care.view(List.of(records), null, List.of(), CareRules.instant(NOW));
+        return Care.view(List.of(records), null, HealthFile.Notices.NONE, CareRules.instant(NOW));
     }
 
     private static CareRecord record(TripPlan plan, List<String> done) {

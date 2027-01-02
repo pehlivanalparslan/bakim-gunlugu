@@ -215,7 +215,7 @@ class CareTest {
             "{\"kind\":\"hypo\",\"at\":\"2026-12-23T13:00:00+03:00\",\"text\":\" \"}");
 
     private static CareView view(CareRecord... records) {
-        return Care.view(List.of(records), null, List.of(), NOW);
+        return Care.view(List.of(records), null, HealthFile.Notices.NONE, NOW);
     }
 
     private static Device device(CareView view, String item) {
