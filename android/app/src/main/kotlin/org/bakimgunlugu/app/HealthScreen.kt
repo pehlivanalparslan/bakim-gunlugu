@@ -62,6 +62,7 @@ import org.bakimgunlugu.core.amountText
 import org.bakimgunlugu.core.formatFieldDate
 import org.bakimgunlugu.core.limitsText
 import org.bakimgunlugu.core.measureGroups
+import org.bakimgunlugu.core.noticeOptions
 import org.bakimgunlugu.core.rangeText
 import org.bakimgunlugu.core.seriesText
 import org.bakimgunlugu.core.tr
@@ -196,6 +197,11 @@ private fun DocumentForm(model: HealthViewModel, view: HealthView, draft: Docume
         DateField(tr("Belge tarihi"), draft.issued, view.today, enabled, context) { model.change(draft.copy(issued = it)) }
         DateField(tr("Geçerlilik bitişi"), draft.validUntil, view.today, enabled, context) { model.change(draft.copy(validUntil = it)) }
         Small(tr("Süresiz belgede bitişi boş bırakın."))
+        val notices = noticeOptions(kind, draft.noticeDays)
+        Options(tr("Ne zaman hatırlatılsın?"), (notices.find { it.first == draft.noticeDays } ?: notices.first()).second, notices.map { (days, name) -> days?.toString().orEmpty() to name }, enabled) {
+            model.change(draft.copy(noticeDays = it.toIntOrNull()))
+        }
+        Small(tr("Bildirim, telefon hatırlatmaları açıksa gelir; 30 ve 7 gün kala ve son gün yinelenir."))
         Field(tr("Kurum"), draft.institution, enabled, KeyboardType.Text, KeyboardCapitalization.Words) { model.change(draft.copy(institution = it.take(100))) }
         NoteField(tr("Not"), draft.notes, enabled, 500) { model.change(draft.copy(notes = it)) }
         if (draft.editing) SecondButton(tr("Belgeyi sil"), enabled) { asking = true }

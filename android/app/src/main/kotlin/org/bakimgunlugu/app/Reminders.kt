@@ -139,7 +139,7 @@ object Reminders {
 
     internal fun createChannel(context: Context) = NotificationManagerCompat.from(context).createNotificationChannel(
         NotificationChannelCompat.Builder(REMINDER_CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT).setName(tr("Bakım hatırlatmaları"))
-            .setDescription(tr("Set, sensör, keton, malzeme ve kontrol zamanı gelince gösterilir.")).build(),
+            .setDescription(tr("Set, sensör, keton, malzeme, kontrol ve rapor zamanı gelince gösterilir.")).build(),
     )
 }
 
@@ -168,7 +168,7 @@ internal fun RemindersCard(address: String?, view: CareView, person: String? = n
     Panel {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Heading(tr("Telefon hatırlatmaları"), style = Type.section)
-            Small(tr("Set ve sensör değişimi, keton tekrarı, azalan malzeme, son kullanma ve kontrol zamanı gelince bildirim gelir."))
+            Small(tr("Set ve sensör değişimi, keton tekrarı, azalan malzeme, son kullanma, kontrol zamanı ve rapor bitişi yaklaşınca bildirim gelir."))
             view.reminders.take(3).forEach { Text("${formatDateTime(it.at)}: ${it.title}") }
             when {
                 address == null -> Small(tr("Örnek veriler için bildirim kurulmaz. Önce Günlük sekmesinden kişisel günlüğe bağlanın."))

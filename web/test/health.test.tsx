@@ -49,6 +49,8 @@ test('yarıda kalan yükleme aynı kimliklerle yinelenir', async () => {
   await screen.findByText('rapor.pdf');
   fill('Belge tarihi', '2026-12-01');
   fill('Geçerlilik bitişi', '2026-11-01');
+  expect(screen.getByRole('option', { name: '90 gün önce (önerilen)' })).toBeTruthy();
+  fill('Ne zaman hatırlatılsın?', '180');
   click('Kaydet');
   expect(screen.getByRole('alert').textContent).toContain('önce olamaz');
   expect(sent).toHaveLength(0);
@@ -61,7 +63,7 @@ test('yarıda kalan yükleme aynı kimliklerle yinelenir', async () => {
   expect(sent.map((s) => s.url)).toEqual([sent[0].url, sent[1].url, sent[0].url, sent[1].url]);
   expect(sent[1].url).toMatch(new RegExp(`^${sent[0].url}/files/`));
   expect(sent[1].type).toBe('application/pdf');
-  expect(sent[0].body).toEqual({ type: 'cozger', issued: '2026-12-01', validUntil: '2028-12-01' });
+  expect(sent[0].body).toEqual({ type: 'cozger', issued: '2026-12-01', validUntil: '2028-12-01', noticeDays: 180 });
 });
 
 test('eklenen belgenin dosyaları açılır; silme onay ister', async () => {

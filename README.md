@@ -73,7 +73,7 @@ Göremediği ayara "kontrol edilmedi" yazar. Sensörün kendi alarmının yerine
 
 **Telefon hatırlatmaları (Android ve iPhone):** Bakım sekmesindeki kartla açılır, yalnız kişisel günlükte çalışır. Set ve sensör değişimi (gece
 22:00–08:00 arasına düşerse önceki akşam 20:00'de), yüksek ketondan 2 saat sonra yeniden ölçüm, malzemenin 14 günden azının kalması, son kullanmaya
-30 ve 7 gün, kontrole 7 gün kala bildirim gelir. Zamanları sunucu hesaplar (`Care.java`), telefon kurar. Başka cihazda yapılan değişiklik telefona
+30 ve 7 gün, kontrole 7 gün kala ve [belge süresi](#tıbbi-belgeler-ve-sağlık-verileri) dolmadan bildirim gelir. Zamanları sunucu hesaplar (`Care.java`), telefon kurar. Başka cihazda yapılan değişiklik telefona
 uygulama açılınca ulaşır. İstenirse bildirimde ayrıntı yerine yalnız "Bakım zamanı" yazar. Android'de pil kısıtlaması açıksa bildirim gecikebilir. Web bildirim göndermez.
 
 ### Tıbbi belgeler ve sağlık verileri
@@ -81,9 +81,12 @@ uygulama açılınca ulaşır. İstenirse bildirimde ayrıntı yerine yalnız "B
 - **Belgeler:** fotoğraf veya PDF (dosya başına en çok 15 MB, belge başına 10 dosya). Web'den seçilir; telefonda çekilir, taranır,
   seçilir ya da e-Nabız, tarayıcı ve e-posta gibi bir uygulamadan **Paylaş** ile gönderilir. Paylaşılan dosya, siz kaydetmeden
   sunucuya gitmez. e-Nabız'a doğrudan bağlantı yoktur.
-- **Süre:** bitiş tarihini belgeden siz yazarsınız. Türüne göre 7–90 gün kala "Yapılacaklar"da uyarı çıkar; aynı ad ve türde yenisi
-  eklenince eskisinin uyarısı kalkar.
-- **Paylaşım:** belgeler ve sağlık verileri, bakım kayıtlarından ayrı bir izinle açılır; belge süresi uyarısı da bu izne bağlıdır.
+- **Süre:** bitiş tarihini belgeden siz yazarsınız. Türüne göre 7–90 gün kala (ÇÖZGER 90, ilaç ve cihaz raporu 30)
+  "Yapılacaklar"da uyarı çıkar, telefona bildirim gelir; bildirim 30 ve 7 gün kala ve son gün yinelenir. Süreyi belgede 7–180 gün arasında
+  değiştirebilirsiniz. Aynı ad ve türde yenisi eklenince eskisinin uyarısı kalkar. ÇÖZGER bitişine 6 aydan az kala yenilenebilir
+  ([yönetmelik, madde 11](https://aile.gov.tr/eyhgm/mevzuat/ulusal-mevzuat/yonetmelikler/cocuklar-icin-ozel-gereksinim-degerlendirmesi-hakkinda-yonetmelik/));
+  yenileme sürerken eski raporun geçerli kaldığına dair bir kural orada yoktur. Diğer süreler uygulamanın seçimidir.
+- **Paylaşım:** belgeler ve sağlık verileri, bakım kayıtlarından ayrı bir izinle açılır; belge süresi uyarısı ve bildirimi, bu izinle birlikte bakım kayıtları izni de olan kişiye gelir.
 - **Belge okunmaz:** içeriği hiçbir servise gönderilmez, tahlil değerleri kendiliğinden çıkarılmaz. İzlenecek değeri ayrıca yazın.
 - **Tahlil aralığı:** raporda yazan aralığı siz girersiniz; ekran yalnız altında veya üstünde olduğunu yazar, yorum yapmaz.
 - **Telefondan aktarma:** kişisel günlükte iPhone'da Apple Sağlık (son 90 gün), Android'de Health Connect (son 30 gün) verisinden kilo, boy,

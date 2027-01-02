@@ -142,6 +142,17 @@ class HealthScreenTest {
         assertEquals(DocumentInput("cozger", institution = "Örnek Hastane"), documents.values.single())
     }
 
+    @Test fun `hatırlatma süresi seçilir`() {
+        start()
+        click("Belge ekle")
+        shows("90 gün önce (önerilen)")
+        click("Ne zaman hatırlatılsın?")
+        click("180 gün önce")
+        capture("bakim-belge-hatirlatma.png")
+        click("Kaydet")
+        assertEquals(DocumentInput("cozger", noticeDays = 180), documents.values.single())
+    }
+
     @Test fun `eklenen dosya açılır, silinmesi onay ister`() {
         view = sampleHealth.copy(documents = sampleHealth.documents.map { if (it.id == "health-cozger") it.copy(editable = true, files = listOf(StoredFile("f1", JPEG))) else it })
         start()

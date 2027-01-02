@@ -23,6 +23,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.bakimgunlugu.CareModel.CareRecord;
+import org.bakimgunlugu.CareModel.Reminder;
 import org.bakimgunlugu.CareModel.Todo;
 import org.bakimgunlugu.HealthInput.DocumentInput;
 import org.bakimgunlugu.HealthInput.Import;
@@ -46,6 +47,7 @@ class HealthFile {
     static final String OTHER_LAB = "otherLab";
     private static final String WEIGHT = "weight";
     private static final String HBA1C = "hba1c";
+    private static final List<Integer> LATER_NOTICES = List.of(30, 7, 0);
     private static final int MAX_FILES = 10;
     private static final int MAX_VALUES = 100;
     private static final int AVERAGE_DAYS = 7;
@@ -96,6 +98,11 @@ class HealthFile {
 
     record Content(String type, byte[] bytes) {}
 
+    /** Belgelerden ve sağlık verilerinden gelen işler. */
+    record Notices(List<Todo> todos, List<Reminder> reminders) {
+        static final Notices NONE = new Notices(List.of(), List.of());
+    }
+
     /** Belgeye dosya eklenememesinin nedeni kullanıcıya gösterilir. */
     enum Added { DONE, NO_DOCUMENT, TOO_MANY, FULL }
 
@@ -125,7 +132,7 @@ class HealthFile {
 
     void saveDocument(UUID id, DocumentInput d) {
         save("document/" + id, new Document(id.toString(), d.type(), text(d.title()), d.issued(), d.validUntil(), text(d.institution()), text(d.notes()),
-                null, null, null, null));
+                d.noticeDays(), null, null, null, null));
     }
 
     void deleteDocument(UUID id) {
@@ -234,7 +241,7 @@ class HealthFile {
         });
         files.values().forEach(list -> list.sort(Comparator.comparing(f -> Instant.parse(f.addedAt()))));
         return Stream.concat(sample.documents().stream(), read("document/", Document.class).stream().map(d -> new Document(d.id(), d.type(), d.title(), d.issued(),
-                d.validUntil(), d.institution(), d.notes(), files.getOrDefault(d.id(), List.of()), null, null, true))).toList();
+                d.validUntil(), d.institution(), d.notes(), d.noticeDays(), files.getOrDefault(d.id(), List.of()), null, null, true))).toList();
     }
 
     private List<Measure> measures() {
@@ -258,14 +265,18 @@ class HealthFile {
     private static List<Document> dated(List<Document> all, LocalDate today) {
         var order = List.of("expired", "soon");
         return all.stream().map(d -> {
-            var type = DOCUMENTS.get(d.type());
+            var notice = noticeDays(d);
             var left = d.validUntil() == null ? null : (int) ChronoUnit.DAYS.between(today, d.validUntil());
             var status = left == null ? "undated" : all.stream().anyMatch(other -> replaces(other, d)) ? "replaced"
-                    : left < 0 ? "expired" : type.noticeDays() != null && left <= type.noticeDays() ? "soon" : "ok";
-            return new Document(d.id(), d.type(), title(d), d.issued(), d.validUntil(), d.institution(), d.notes(), d.files() == null ? List.of() : d.files(),
+                    : left < 0 ? "expired" : notice != null && left <= notice ? "soon" : "ok";
+            return new Document(d.id(), d.type(), title(d), d.issued(), d.validUntil(), d.institution(), d.notes(), d.noticeDays(), d.files() == null ? List.of() : d.files(),
                     status, left, d.editable());
         }).sorted(Comparator.comparing((Document d) -> order.contains(d.status()) ? order.indexOf(d.status()) : order.size())
                 .thenComparing(d -> Objects.requireNonNullElse(d.issued(), LocalDate.MIN), Comparator.reverseOrder()).thenComparing(Document::id)).toList();
+    }
+
+    private static Integer noticeDays(Document d) {
+        return d.noticeDays() == null ? DOCUMENTS.get(d.type()).noticeDays() : d.noticeDays();
     }
 
     /** Aynı ad ve türde, daha sonra biten veya daha yeni tarihli süresiz belge eskisinin yerine geçer. */
@@ -317,9 +328,31 @@ class HealthFile {
         return m.high() != null && m.value().compareTo(m.high()) > 0 ? "above" : "inside";
     }
 
-    /** Bakım'daki "Yapılacaklar" için: süresi dolan belgeler ve acil durum kartında eskiyen kilo. */
-    List<Todo> todos(LocalDate today, BigDecimal cardWeight) {
-        return todos(view(today, documents(), measures()), cardWeight);
+    /** Bakım'daki "Yapılacaklar" ve telefon hatırlatmaları için. */
+    Notices notices(Instant now, BigDecimal cardWeight) {
+        var view = view(now.atOffset(CareRules.TURKEY).toLocalDate(), documents(), measures());
+        return new Notices(todos(view, cardWeight), reminders(view, now));
+    }
+
+    /**
+     * Belgenin bitişinden önce seçilen günde, sonra 30 ve 7 gün kala ve son gün. Uygulama aylarca açılmayabilir; bu yüzden yalnız sıradaki
+     * değil hepsi telefona gider. Kimlik sıraya göredir: uygulama açılınca eski bildirimin yerini sıradaki alır.
+     */
+    static List<Reminder> reminders(HealthView view, Instant now) {
+        var result = new ArrayList<Reminder>();
+        for (var d : view.documents()) {
+            var notice = noticeDays(d);
+            if (d.validUntil() == null || notice == null || d.status().equals("replaced")) continue;
+            var next = Stream.concat(Stream.of(notice), LATER_NOTICES.stream().filter(days -> days < notice))
+                    .filter(days -> CareRules.instant(Care.morning(d.validUntil().minusDays(days))).isAfter(now)).toList();
+            for (var i = 0; i < next.size(); i++) {
+                var days = next.get(i);
+                result.add(new Reminder("document-" + d.id() + (i == 0 ? "" : "-" + (i + 1)), Care.morning(d.validUntil().minusDays(days)),
+                        days == 0 ? tr("{0}: bugün son gün", d.title()) : tr("{0}: {1} gün kaldı", d.title(), days),
+                        days == 0 ? tr("Yenilediyseniz yeni belgeyi Bakım bölümüne ekleyin.") : tr("Süresi dolmadan yenilemek için randevu alın.")));
+            }
+        }
+        return result;
     }
 
     static List<Todo> todos(HealthView view, BigDecimal cardWeight) {
