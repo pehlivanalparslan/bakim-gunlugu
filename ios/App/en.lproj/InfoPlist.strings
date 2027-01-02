@@ -4,4 +4,5 @@
 "NSCameraUsageDescription" = "To estimate carbohydrate from a photo of your meal and to read a packaged food label on your phone. In the Care section the camera is also used to scan a medical document and add it to your diary; the meal and label photos are not saved.";
 "NSHealthShareUsageDescription" = "Adds weight, height, blood pressure, resting heart rate, step, activity and sleep data to your own diary only when you choose to transfer it.";
 "NSHealthUpdateUsageDescription" = "Writes sensor readings to the Health app only if you turn it on.";
+"NSLocationWhenInUseUsageDescription" = "To find hospitals and pharmacies near you. It is read only when you press the button, rounded to about 100 metres and not stored.";
 "NSLocalNetworkUsageDescription" = "Your personal diary is kept on your own computer. The app connects to that computer on the same network.";

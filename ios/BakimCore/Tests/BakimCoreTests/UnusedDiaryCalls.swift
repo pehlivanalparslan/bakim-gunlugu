@@ -23,6 +23,7 @@ extension Diary {
     func applyEstimate(_ changes: DoseChanges) async throws -> DoseSettings { throw unexpected }
     func restoreRatios() async throws -> DoseSettings { throw unexpected }
     func now(_ question: NowQuestion) async throws -> NowAdvice { throw unexpected }
+    func places(_ kind: PlaceKind, near position: Position) async throws -> PlacesView { throw unexpected }
     func care() async throws -> CareView { throw unexpected }
     func saveCare(id: String, _ record: CareRecord) async throws { throw unexpected }
     func deleteCare(id: String) async throws { throw unexpected }
