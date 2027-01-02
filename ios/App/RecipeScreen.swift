@@ -120,7 +120,7 @@ private struct RecipePicture: View {
         switch recipe.meal {
         case .breakfast: Palette.mealSoft
         case .lunch: Palette.accentSoft
-        case .dinner: Palette.blockC
+        case .dinner: Palette.glucoseBand
         case .snack: Palette.insulinSoft
         }
     }
