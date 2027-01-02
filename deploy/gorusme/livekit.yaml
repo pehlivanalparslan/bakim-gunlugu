@@ -1,0 +1,15 @@
+# Uzman görüşmesinin görüntü sunucusu (LiveKit, Apache 2.0). Yalnız bu bilgisayarda deneme içindir.
+port: 7880
+bind_addresses: ["127.0.0.1"]
+rtc:
+  tcp_port: 7881
+  udp_port: 7882
+  use_external_ip: false
+  node_ip: 127.0.0.1
+room:
+  # Uzman, diyabeti olan kişi ve iki yakını. Kayıt (egress) kurulmaz.
+  max_participants: 4
+  empty_timeout: 120
+keys:
+  # Deneme anahtarı. İnternete açılacak sunucuda gizli ve farklı olmalıdır.
+  deneme: yalniz-bu-bilgisayarda-deneme-icin-anahtar
