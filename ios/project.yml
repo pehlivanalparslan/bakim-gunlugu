@@ -56,9 +56,9 @@ targets:
         UIBackgroundModes: [audio, fetch]
         BakimStayAwake: true
         BGTaskSchedulerPermittedIdentifiers: [org.bakimgunlugu.app.yenile]
-        NSCameraUsageDescription: Öğünün fotoğrafından karbonhidrat tahmini yapmak ve paketli besinin etiketini telefonda okumak için. Bakım bölümünde kamera, tıbbi belgeyi tarayıp günlüğünüze eklemek için de kullanılır; öğün ve etiket fotoğrafı kaydedilmez.
+        NSCameraUsageDescription: Öğünün fotoğrafından karbonhidrat tahmini yapmak ve paketli besinin etiketini telefonda okumak için. Bakım bölümünde kamera, tıbbi belgeyi tarayıp günlüğünüze eklemek için de kullanılır; öğün ve etiket fotoğrafı kaydedilmez. Uzmanla görüntülü görüşmede, yalnız siz katılınca görüntünüz karşıdaki uzmana gider.
         # Sesli komut: konuşma yalnız telefonun içinde tanınır.
-        NSMicrophoneUsageDescription: Sesli komut verdiğinizde sizi dinler. Ses kaydedilmez ve telefondan çıkmaz.
+        NSMicrophoneUsageDescription: Sesli komut verdiğinizde sizi dinler; bu ses kaydedilmez ve telefondan çıkmaz. Uzmanla görüntülü görüşmede, yalnız siz katılınca sesiniz karşıdaki uzmana gider.
         NSSpeechRecognitionUsageDescription: Söylediğiniz komut telefonun içinde yazıya çevrilir; Apple'a veya başka bir yere gönderilmez.
         NSHealthShareUsageDescription: Kilo, boy, tansiyon, dinlenme nabzı, adım, hareket ve uyku verilerini yalnız siz aktarmak istediğinizde kendi günlüğünüze ekler.
         NSHealthUpdateUsageDescription: Sensör ölçümlerini yalnız siz açarsanız Sağlık uygulamasına yazar.

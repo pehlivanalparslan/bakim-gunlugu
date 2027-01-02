@@ -12,7 +12,7 @@ import Security
 #endif
 
 /// Günlük sunucusu. Hatalar DiaryError'a çevrilir.
-public protocol Diary: HealthDiary, PeopleDiary {
+public protocol Diary: HealthDiary, PeopleDiary, AppointmentDiary {
     /// `name` yoksa günlük sahibi girer.
     func signIn(name: String?, password: String) async throws
     /// Davet edilen kişi şifresini kendisi belirler. Kişinin girişte kullanacağı adını döndürür.
@@ -338,6 +338,52 @@ public final class DiaryClient: Diary {
         let reply = try await send(method, path, body: body, offline: failed)
         guard (200..<300).contains(reply.status) else { throw failure(reply, failed) }
         return reply.body
+    }
+
+    public func appointments() async throws -> AppointmentsView? {
+        let reply = try await send("GET", ["appointments"])
+        // Bu bölümü bilmeyen eski sunucuda bölüm kapalıdır.
+        if reply.status == 404 { return nil }
+        guard reply.status == 200 else { throw failure(reply) }
+        return (try decode(reply.body) as AppointmentsReply).view
+    }
+
+    public func professionals(visit: String) async throws -> [Professional] {
+        let reply = try await send("GET", ["appointments", "professionals"], query: [URLQueryItem(name: "type", value: visit)])
+        guard reply.status == 200 else { throw failure(reply) }
+        return try decode(reply.body)
+    }
+
+    public func previewSharing(_ sharing: SharingInput) async throws -> SharedRecords {
+        try decode(await ask("POST", ["appointments", "preview"], body: JSONEncoder().encode(sharing), failed: tr("Yüklenemedi. Yeniden deneyin.")))
+    }
+
+    public func book(id: String, _ booking: Booking) async throws {
+        try await change("PUT", ["appointments", id], JSONEncoder().encode(booking), tr("Randevunun alındığı doğrulanamadı. Yeniden basın; ikinci randevu oluşmaz.")) { tr("Randevu alınmadı: {0}.", $0) }
+    }
+
+    public func cancelAppointment(id: String) async throws {
+        try await change("DELETE", ["appointments", id], nil, tr("İptal edildiği doğrulanamadı. Yeniden deneyin.")) { tr("İptal edilmedi: {0}.", $0) }
+    }
+
+    public func share(id: String, _ sharing: SharingInput) async throws {
+        try await change("PUT", ["appointments", id, "sharing"], JSONEncoder().encode(sharing), tr("Paylaşımın değiştiği doğrulanamadı. Yeniden deneyin.")) { tr("Paylaşım değişmedi: {0}.", $0) }
+    }
+
+    public func stopSharing(id: String) async throws {
+        try await change("DELETE", ["appointments", id, "sharing"], nil, tr("Paylaşımın durduğu doğrulanamadı, uzman kayıtları görüyor olabilir. Yeniden deneyin.")) { "\($0)." }
+    }
+
+    public func sharedRecords(id: String) async throws -> SharedRecords { try await get(["appointments", id, "shared"]) }
+
+    public func joinCall(id: String) async throws -> CallPage {
+        let call: VideoCall = try decode(await ask("POST", ["appointments", id, "join"], failed: tr("Görüşmeye katılınamadı. Yeniden deneyin.")))
+        return CallPage(address: baseURL.appending(path: "gorusme.html"), call: call, code: code)
+    }
+
+    private func change(_ method: String, _ path: [String], _ body: Data?, _ unsure: String, _ detailed: (String) -> String) async throws {
+        let reply = try await send(method, path, body: body, offline: unsure)
+        guard (200..<300).contains(reply.status) else { throw failure(reply, unsure, detailed: detailed) }
     }
 
     public func health() async throws -> HealthView {
