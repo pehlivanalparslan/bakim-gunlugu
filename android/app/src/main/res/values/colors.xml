@@ -1,50 +1,18 @@
 <resources>
-    <!-- design/tokens.json ile aynı adlar ve değerler; koyu tema values-night klasöründe. -->
-    <color name="background">#EBF0F3</color>
-    <color name="surface">#FFFFFF</color>
-    <color name="text">#0E212C</color>
-    <color name="text_muted">#4E616D</color>
-    <color name="line">#D3DCE2</color>
-    <color name="accent">#00647A</color>
-    <color name="on_accent">#FFFFFF</color>
-    <color name="accent_soft">#E1EDF0</color>
-    <color name="glucose">#007A94</color>
-    <color name="glucose_band">#DDECEF</color>
-    <color name="insulin">#6A4BC4</color>
-    <color name="insulin_basal">#A08CE0</color>
-    <color name="insulin_soft">#ECE7FA</color>
-    <color name="meal">#C26A00</color>
-    <color name="meal_soft">#FBEBD8</color>
-    <color name="notice_background">#FFF0CC</color>
-    <color name="notice_text">#664200</color>
-    <color name="segment_track">#D3DCE2</color>
-    <color name="segment_selected">#FFFFFF</color>
-    <color name="range_very_low">#8C1D18</color>
-    <color name="range_low">#D64545</color>
-    <color name="range_high">#C99700</color>
-    <color name="range_very_high">#8A5A00</color>
-    <!-- Yüksek karşıtlık; design/tokens.json içindeki highContrast. -->
-    <color name="background_high">#FFFFFF</color>
-    <color name="surface_high">#FFFFFF</color>
-    <color name="text_high">#000000</color>
-    <color name="text_muted_high">#1F2D35</color>
-    <color name="line_high">#5C6B75</color>
-    <color name="accent_high">#003E4D</color>
-    <color name="on_accent_high">#FFFFFF</color>
-    <color name="accent_soft_high">#D6E9EE</color>
-    <color name="glucose_high">#00566A</color>
-    <color name="glucose_band_high">#CFE6EB</color>
-    <color name="insulin_high">#3F2299</color>
-    <color name="insulin_basal_high">#6A4BC4</color>
-    <color name="insulin_soft_high">#E3DBFA</color>
-    <color name="meal_high">#7A4000</color>
-    <color name="meal_soft_high">#FBE3C6</color>
-    <color name="notice_background_high">#FFF0CC</color>
-    <color name="notice_text_high">#3D2700</color>
-    <color name="segment_track_high">#C3CED5</color>
-    <color name="segment_selected_high">#FFFFFF</color>
-    <color name="range_very_low_high">#5E0F0B</color>
-    <color name="range_low_high">#A81F1F</color>
-    <color name="range_high_high">#7A5B00</color>
-    <color name="range_very_high_high">#553700</color>
+    <!-- Yalnız pencere zemini ve ana ekran bileşeni içindir; design/designs.json ile aynıdır, ThemeTest denetler. -->
+    <color name="ufuk_background">#B4E1DC</color>
+    <color name="ufuk_accent">#0C4F57</color>
+    <color name="ufuk_sky">#B4E1DC</color>
+    <color name="ufuk_on_sky">#062C33</color>
+    <color name="ufuk_on_sky_muted">#35606A</color>
+    <color name="kadran_background">#F2F4FD</color>
+    <color name="kadran_accent">#1F35C7</color>
+    <color name="kadran_sky">#1F35C7</color>
+    <color name="kadran_on_sky">#FFFFFF</color>
+    <color name="kadran_on_sky_muted">#D3DBFF</color>
+    <color name="damla_background">#F1EDF8</color>
+    <color name="damla_accent">#4A2478</color>
+    <color name="damla_sky">#D5EC6A</color>
+    <color name="damla_on_sky">#2B1743</color>
+    <color name="damla_on_sky_muted">#4B3A60</color>
 </resources>

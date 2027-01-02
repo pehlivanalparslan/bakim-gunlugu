@@ -1,7 +1,7 @@
 <resources>
     <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/background</item>
-        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowBackground">@color/ufuk_background</item>
+        <item name="android:colorAccent">@color/ufuk_accent</item>
     </style>
     <style name="WidgetSmall">
         <item name="android:layout_width">wrap_content</item>
@@ -9,7 +9,7 @@
         <item name="android:ellipsize">end</item>
         <item name="android:fontFeatureSettings">tnum</item>
         <item name="android:maxLines">1</item>
-        <item name="android:textColor">@color/text_muted</item>
+        <item name="android:textColor">@color/ufuk_on_sky_muted</item>
         <item name="android:textSize">14sp</item>
     </style>
 </resources>
