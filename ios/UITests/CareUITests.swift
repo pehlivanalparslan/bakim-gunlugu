@@ -54,6 +54,37 @@ final class CareUITests: XCTestCase {
         waitFor("Yapılacaklar")
     }
 
+    /// Arka uç `--appointments.mode=sample` ile açılmış olmalı. Randevu alınır ve iptal edilir; görüşmeye girilmez.
+    func testUzmanGorusmesi() throws {
+        let book = app.buttons["Randevu al"]
+        guard book.waitForExistence(timeout: 15) else { throw XCTSkip("Sunucuda uzman görüşmesi kapalı") }
+        waitFor("Acil durumda önce 112.")
+        waitFor("uzmanlar ve saatler uydurmadır")
+        tap(book)
+        tap(element(containing: "Örnek Doktor A"))
+        waitFor("Boş saatler")
+        screenshot("uzman-profil")
+        tap(app.buttons.matching(NSPredicate(format: "label MATCHES %@", "[0-9]{2}:[0-9]{2}")).firstMatch)
+        waitFor("Hangi kayıtları görsün?")
+        app.buttons["Randevuyu al"].tap()
+        waitFor("acilse 112'yi arayın")
+        for name in ["Durum acil değil", "Bilgilendirmeyi okudum, uzaktan görüşmeyi kabul ediyorum"] {
+            let row = app.switches[name]
+            tap(row)
+            // Satırın ortası yazıya denk gelebilir; anahtarın kendisi sağdadır.
+            if row.value as? String != "1" { row.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
+        }
+        screenshot("uzman-form")
+        app.buttons["Randevuyu al"].tap()
+        waitFor("Randevu alındı")
+        tap(element(containing: "Örnek Doktor A"))
+        waitFor("Hiçbir kayıt paylaşılmıyor.")
+        screenshot("uzman-randevu")
+        tap(app.buttons["Randevuyu iptal et"])
+        tap(app.buttons["Evet, iptal et"])
+        waitFor("Randevu iptal edildi")
+    }
+
     /// Günlük sekmesindeki "+" bakım ve sağlık formlarını da açar.
     func testEklemeMenusu() {
         app.buttons["Günlük"].tap()

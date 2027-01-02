@@ -37,6 +37,16 @@ extension Diary {
     func tell(_ kind: AttentionKind) async throws { throw unexpected }
     func withdrawAttention() async throws { throw unexpected }
     func news() async throws -> NewsView { throw unexpected }
+    /// Uzman görüşmesi kapalı sunucu gibi.
+    func appointments() async throws -> AppointmentsView? { nil }
+    func professionals(visit: String) async throws -> [Professional] { throw unexpected }
+    func previewSharing(_ sharing: SharingInput) async throws -> SharedRecords { throw unexpected }
+    func book(id: String, _ booking: Booking) async throws { throw unexpected }
+    func cancelAppointment(id: String) async throws { throw unexpected }
+    func share(id: String, _ sharing: SharingInput) async throws { throw unexpected }
+    func stopSharing(id: String) async throws { throw unexpected }
+    func sharedRecords(id: String) async throws -> SharedRecords { throw unexpected }
+    func joinCall(id: String) async throws -> CallPage { throw unexpected }
     func health() async throws -> HealthView { throw unexpected }
     func saveDocument(id: String, _ document: DocumentInput) async throws { throw unexpected }
     func deleteDocument(id: String) async throws { throw unexpected }

@@ -7,6 +7,7 @@ struct CareScreen: View {
     let tasks: TaskModel
     let health: HealthModel
     let news: NewsModel
+    let appointments: AppointmentsModel
     let openLive: () -> Void
     @Environment(\.scenePhase) private var scenePhase
 
@@ -32,8 +33,9 @@ struct CareScreen: View {
                 await model.load()
                 await tasks.load()
                 await health.load()
+                await appointments.load()
                 // Giriş beklenirken paylaşılan belge şimdi açılabilir.
-                if model.form == nil, model.day.draft == nil, !tasks.opened { await health.openWaiting() }
+                if model.form == nil, model.day.draft == nil, !tasks.opened, appointments.page == nil { await health.openWaiting() }
                 try? await Task.sleep(for: .seconds(60))
             }
         }
@@ -46,6 +48,10 @@ struct CareScreen: View {
         .sheet(isPresented: Binding { model.form != nil } set: { if !$0 { model.close() } }) { CareFormSheet(model: model) }
         .sheet(isPresented: Binding { tasks.opened } set: { if !$0 { tasks.leave() } }) { TaskSheet(model: tasks) }
         .sheet(isPresented: Binding { health.form != nil } set: { if !$0 { health.close() } }) { HealthFormSheet(model: health) }
+        .onChange(of: appointments.notice) {
+            if let notice = appointments.notice { AccessibilityNotification.Announcement(notice).post() }
+        }
+        .sheet(isPresented: Binding { appointments.page != nil } set: { if !$0 { appointments.close() } }) { AppointmentSheet(model: appointments) }
         .sheet(isPresented: Binding { news.opened } set: { if !$0 { news.leave() } }) { NewsSheet(model: news) }
     }
 
@@ -58,7 +64,7 @@ struct CareScreen: View {
     }
 
     /// Form açıkken yazılanın altındaki veri değişmesin.
-    private var reads: Bool { scenePhase == .active && !model.day.signedOut && !model.day.notConnected && model.form == nil && tasks.form == nil && health.form == nil }
+    private var reads: Bool { scenePhase == .active && !model.day.signedOut && !model.day.notConnected && model.form == nil && tasks.form == nil && health.form == nil && appointments.page == nil }
 
     private var page: some View {
         Page {
@@ -82,6 +88,7 @@ struct CareScreen: View {
                 } else if model.failure == nil {
                     ProgressView(tr("Yükleniyor…")).frame(maxWidth: .infinity).padding(.top, 120)
                 }
+                AppointmentsCard(model: appointments)
                 NewsCard(model: news)
             }
             .padding(.horizontal, 12)
