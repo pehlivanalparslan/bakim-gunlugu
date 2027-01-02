@@ -10,6 +10,7 @@ import { FamilyFeed } from './FamilyFeed';
 import { GlucoseChart } from './GlucoseChart';
 import { Icon, type IconName } from './Icon';
 import { may, MeContext, useMay, type Me } from './me';
+import { HelpButton } from './Help';
 import { News } from './News';
 import { NightScreen } from './NightScreen';
 import { NowDialog } from './Now';
@@ -67,7 +68,7 @@ export function App() {
   if (session && session !== 'error' && session.screen) return <NightScreen onLeft={check} />;
   return (
     <main className="signin">
-      <div className="tools"><SettingsButton /></div>
+      <div className="tools"><HelpButton /><SettingsButton /></div>
       <h1>{tr('Bakım Günlüğü')}</h1>
       {!session && <p role="status">{tr('Yükleniyor…')}</p>}
       {session === 'error' && (
@@ -135,6 +136,7 @@ function Sections({ personal, me, communityUrl, consent, onSignedOut }: { person
     <>
       <a className="skip" href="#icerik">{tr('İçeriğe geç')}</a>
       <div className="tools">
+        <HelpButton canSearch />
         <button className="with-icon" onClick={() => setListening(true)}><Icon name="mic" />{tr('Sesli komut')}</button>
         <button className="with-icon" onClick={() => setSettings(true)}><Icon name="settings" />{tr('Ayarlar')}</button>
       </div>

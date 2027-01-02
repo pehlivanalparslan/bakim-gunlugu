@@ -45,6 +45,7 @@ class DiaryExport {
             new Part("ayarlar", "sealed_setting", "id", "payload", row -> row.getString("id")),
             new Part("bakim-gorevleri", "sealed_task", "id", "payload", row -> "task/" + row.getString("id")),
             new Part("gorev-okunma", "sealed_task_read", "task, person", "payload", row -> "task-read/" + row.getString("task") + "/" + row.getString("person")),
+            new Part("randevular", "sealed_appointment", "id", "payload", row -> "appointment/" + row.getString("id")),
             new Part("paylasim", "sealed_member", "id", "payload", row -> "member/" + row.getString("id")),
             new Part("erisim-gecmisi", "sealed_access", "id", "payload", row -> "access/" + row.getString("id")));
 

@@ -12,7 +12,7 @@ import java.util.Set;
  */
 enum Plan {
     FREE(trKey("Ücretsiz"), 1, 2, Set.of()),
-    INDIVIDUAL(trKey("Bireysel"), 1, 2, Set.of(Feature.AI, Feature.PHOTO, Feature.LONG_REPORTS, Feature.VISIT_SUMMARY, Feature.RATIO_ESTIMATE, Feature.DESIGNS)),
+    INDIVIDUAL(trKey("Bireysel"), 1, 2, Set.of(Feature.AI, Feature.PHOTO, Feature.LONG_REPORTS, Feature.VISIT_SUMMARY, Feature.RATIO_ESTIMATE, Feature.APPOINTMENTS, Feature.DESIGNS)),
     FAMILY(trKey("Aile"), 10, null, Set.of(Feature.values()));
 
     /** Paketle açılan özellikler. */
@@ -23,6 +23,7 @@ enum Plan {
         VISIT_SUMMARY(trKey("Randevu özeti")),
         RATIO_ESTIMATE(trKey("Kayıtlardan K/İ ve İDF hesabı")),
         TASKS(trKey("Bakım görevleri")),
+        APPOINTMENTS(trKey("Uzmanla görüntülü görüşme")),
         /** Yalnız istemciler denetler. */
         DESIGNS(trKey("Bütün tasarımlar"));
 

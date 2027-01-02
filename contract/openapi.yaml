@@ -214,6 +214,27 @@ paths:
         bilgi katmaz. Giriş yapan herkes açabilir.
       responses:
         "200": { description: En yenisi başta, content: { application/json: { schema: { $ref: "#/components/schemas/NewsView" } } } }
+  /api/v1/places:
+    post:
+      summary: Yakındaki hastaneler veya eczaneler
+      description: >
+        Kişi düğmeye basınca çağrılır. İstemci konumu üç ondalığa (yaklaşık 100 metre) yuvarlar; sunucu saklamaz, dış servise kişi veya sağlık bilgisi
+        katmaz. Giriş yapan herkes arayabilir. Kaynağın yazmadığı alan yoktur, tahmin edilmez.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, latitude, longitude]
+              properties:
+                kind: { type: string, enum: [hospital, pharmacy] }
+                latitude: { type: number, minimum: -90, maximum: 90 }
+                longitude: { type: number, minimum: -180, maximum: 180 }
+      responses:
+        "200": { description: En yakını başta en çok 10 yer; acil servisi olmadığı yazan hastaneler sonda, content: { application/json: { schema: { $ref: "#/components/schemas/PlacesView" } } } }
+        "400": { description: Konum okunamadı }
+        "503": { description: Arama kapalı veya kaynak yanıt vermedi }
   /api/v1/meal-photo:
     post:
       summary: Fotoğraftaki yiyecekleri ve gramlarını tahmin eder; fotoğrafı ve sonucu saklamaz, kayıt eklemez
@@ -849,6 +870,69 @@ paths:
         "204": { description: Verildi }
         "403": { description: Yalnız sunucuyu yöneten kişi }
         "404": { description: Hesap yok veya bu sunucuda paket yok }
+  /api/v1/appointments:
+    get:
+      summary: Uzman randevuları ve bölümün metinleri. Bölüm kapalıysa yalnız enabled false gelir, diğer adresler 404 verir
+      responses:
+        "200": { description: Tamam, content: { application/json: { schema: { $ref: "#/components/schemas/AppointmentsView" } } } }
+  /api/v1/appointments/professionals:
+    get:
+      summary: Uzmanlar ve önümüzdeki 14 günün boş saatleri. Bütün uzmanlar uydurmadır
+      parameters:
+        - { name: type, in: query, required: true, schema: { type: string, enum: [online, inPerson] } }
+      responses:
+        "200": { description: Uzmanlar, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Professional" } } } } }
+  /api/v1/appointments/preview:
+    post:
+      summary: Onaydan önce, uzmanın göreceğinin aynısı; hiçbir şey saklanmaz
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SharingInput" } } } }
+      responses:
+        "200": { description: Tamam, content: { application/json: { schema: { $ref: "#/components/schemas/SharedRecords" } } } }
+  /api/v1/appointments/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      summary: Randevu alır (sharing izni). Aynı kimlikle yinelenen istek ikinci randevu oluşturmaz
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Booking" } } } }
+      responses:
+        "204": { description: Alındı }
+        "400": { description: Onay veya seçim eksik }
+        "402": { description: Görüntülü görüşme pakette yok }
+        "409": { description: Saat doldu, çakışıyor, sınır aşıldı veya metin değişti }
+    delete:
+      summary: İptal eder, paylaşımı bitirir ve saati boşaltır; yinelenebilir
+      responses:
+        "204": { description: İptal edildi }
+        "409": { description: Randevu başlamış veya geçmiş }
+  /api/v1/appointments/{id}/sharing:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      summary: Hangi kayıtların ne kadar süre görüneceğini değiştirir
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SharingInput" } } } }
+      responses:
+        "204": { description: Kaydedildi }
+        "400": { description: Açık rıza veya seçim eksik }
+        "403": { description: Kişi seçtiği kaydı kendisi göremiyor }
+    delete:
+      summary: Paylaşımı hemen durdurur; görüşme geçmiş olsa da çalışır
+      responses:
+        "204": { description: Durdu }
+  /api/v1/appointments/{id}/shared:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: Uzmanın şu anda görebildiği kayıtlar; paylaşım açık değilse boştur
+      responses:
+        "200": { description: Tamam, content: { application/json: { schema: { $ref: "#/components/schemas/SharedRecords" } } } }
+  /api/v1/appointments/{id}/join:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Görüşmeye giriş belgesi (2 dakika geçerli); başlamasına 10 dakika kala bitişine kadar
+      responses:
+        "200": { description: Tamam, content: { application/json: { schema: { $ref: "#/components/schemas/Call" } } } }
+        "409": { description: Erken, bitmiş, iptal edilmiş veya yüz yüze }
   /api/v1/push-tick:
     post:
       summary: Kilit ekranı güncellemesini dışarıdaki zamanlayıcı uyandırır; oturum istemez, yalnız push.tick-code verildiyse vardır
@@ -1052,6 +1136,96 @@ components:
     Plan: { type: string, enum: [free, individual, family] }
     PlanFeature: { type: string, enum: [ai, photo, long_reports, visit_summary, ratio_estimate, tasks, designs], description: "designs yalnız istemcide denetlenir" }
     PlanQuota: { type: object, required: [limit, left], properties: { limit: { type: integer, description: Aylık hak }, left: { type: integer, description: Bu ay kalan } } }
+    Professional:
+      type: object
+      required: [id, kind, kindName, name, specialty, languages, visits, minutes]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [doctor, nurse, dietitian] }
+        kindName: { type: string }
+        name: { type: string }
+        specialty: { type: string }
+        about: { type: string }
+        languages: { type: array, items: { type: string } }
+        visits: { type: array, items: { type: string, enum: [online, inPerson] } }
+        minutes: { type: integer }
+        institution: { type: object, properties: { name: { type: string }, address: { type: string }, phone: { type: string } } }
+        slots: { type: array, items: { type: string, format: date-time }, description: Boş saatler; randevunun içindeki uzmanda yoktur }
+    SharingInput:
+      type: object
+      required: [parts, days, keep, consent]
+      properties:
+        parts: { type: array, items: { type: string, enum: [summary, daily, health, card] } }
+        days: { type: integer, enum: [7, 14, 30, 90] }
+        keep: { type: string, enum: [visit, day, week, month], description: Görüşmeden sonra ne kadar açık kalacağı }
+        consent: { type: boolean, description: Seçilen kayıtlar için açık rıza; önizlemede aranmaz }
+    Booking:
+      type: object
+      required: [professional, visit, startsAt, informed, notEmergency, version]
+      properties:
+        professional: { type: string }
+        visit: { type: string, enum: [online, inPerson] }
+        startsAt: { type: string, format: date-time }
+        reason: { type: string, maxLength: 500 }
+        informed: { type: boolean }
+        notEmergency: { type: boolean }
+        version: { type: string, description: Okunan metnin sürümü (notice.version) }
+        sharing: { $ref: "#/components/schemas/SharingInput" }
+    SharedRecords:
+      type: object
+      required: [open, sections]
+      properties:
+        open: { type: boolean }
+        sections: { type: array, items: { type: object, required: [title, lines], properties: { title: { type: string }, lines: { type: array, items: { type: string } } } } }
+    Call:
+      type: object
+      required: [sample, endsAt]
+      properties:
+        sample: { type: boolean, description: "true ise görüntü sunucusu yoktur, bağlantı kurulmaz" }
+        url: { type: string }
+        ticket: { type: string }
+        endsAt: { type: string, format: date-time }
+    Appointment:
+      type: object
+      required: [id, professional, visit, startsAt, endsAt, state, bookedBy]
+      properties:
+        id: { type: string }
+        professional: { $ref: "#/components/schemas/Professional" }
+        visit: { type: string, enum: [online, inPerson] }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        state: { type: string, enum: [upcoming, joinable, past, cancelled] }
+        joinFrom: { type: string, format: date-time, description: Yalnız görüntülü görüşmede }
+        reason: { type: string }
+        bookedBy: { type: string }
+        sharing:
+          type: object
+          properties:
+            parts: { type: array, items: { type: string } }
+            names: { type: array, items: { type: string } }
+            days: { type: integer }
+            keep: { type: string }
+            opensAt: { type: string, format: date-time }
+            until: { type: string, format: date-time }
+            open: { type: boolean, description: Uzman şu anda görebilir }
+            ended: { type: boolean, description: Süresi doldu veya durduruldu }
+            givenBy: { type: string }
+    AppointmentsView:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+        sample: { type: boolean, description: "Uzmanlar uydurmadır; ekranda yazılmalıdır" }
+        now: { type: string, format: date-time }
+        mayBook: { type: boolean }
+        needsPlan: { type: boolean, description: Yeni görüntülü randevu bu pakette yok }
+        emergency: { type: string, description: 112 uyarısı; listede, randevu alırken ve katılırken gösterilir }
+        notice: { type: object, properties: { version: { type: string }, lines: { type: array, items: { type: string } } } }
+        kinds: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string } } } }
+        parts: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string }, description: { type: string }, allowed: { type: boolean } } } }
+        days: { type: array, items: { type: integer } }
+        keeps: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string } } } }
+        appointments: { type: array, items: { $ref: "#/components/schemas/Appointment" } }
     DiaryPlan:
       type: object
       required: [enabled]
@@ -1294,6 +1468,28 @@ components:
               staple: { type: boolean, description: true ise listede öne çıkarılan temel yiyecektir }
               own: { type: boolean, description: true ise kişinin kendi kaydettiği besindir; silinebilir }
     NewsKind: { enum: [world, research, post], description: "world: haber siteleri; research: PubMed; post: listedeki kişinin blog yazısı veya videosu" }
+    PlacesView:
+      type: object
+      required: [test, duty, places]
+      properties:
+        test: { type: boolean, description: Yerler uydurmadır }
+        country: { type: string, description: Konumun ülkesi, ISO 3166-1 }
+        duty: { type: string, enum: [off, failed, listed], description: "listed: places nöbetçi listesidir; failed: nöbetçi bilgisi alınamadı; off: kaynak bağlı değil" }
+        places:
+          type: array
+          items:
+            type: object
+            required: [latitude, longitude, distanceM]
+            properties:
+              name: { type: string }
+              phone: { type: string }
+              address: { type: string }
+              emergency: { type: boolean, description: Kaynakta acil servisi var veya yok yazıyorsa }
+              hours: { type: string, description: Kaynağın çalışma saati yazısı (OpenStreetMap opening_hours) }
+              dutyUntil: { type: string, format: date-time }
+              latitude: { type: number }
+              longitude: { type: number }
+              distanceM: { type: integer, description: Kuş uçuşu metre }
     NewsView:
       type: object
       required: [service, youtube, items, failed, creators]
