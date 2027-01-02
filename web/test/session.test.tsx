@@ -22,6 +22,7 @@ function serve(accountExists: boolean) {
       return new Response(null, { status: 204 });
     }
     if (!server.signedIn) return new Response(null, { status: 401 });
+    if (call === 'GET forecast') return Response.json({ method: 'none', points: [], used: [], missing: [] });
     if (call === 'DELETE session') { server.signedIn = false; return new Response(null, { status: 204 }); }
     if (init?.method) return new Response(null, { status: 204 });
     server.days++;

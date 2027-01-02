@@ -217,5 +217,5 @@ test('erişilebilirlik ayarları uygulanır ve hatırlanır', async () => {
   const root = document.documentElement;
   expect(root.style.fontSize).toBe('150%');
   expect(root.hasAttribute('data-contrast') && root.hasAttribute('data-big')).toBe(true);
-  expect(JSON.parse(localStorage.getItem('erisilebilirlik')!)).toEqual({ text: 150, contrast: true, big: true, speak: false });
+  expect(JSON.parse(localStorage.getItem('erisilebilirlik')!)).toEqual({ text: 150, contrast: true, big: true, speak: false, forecast: true });
 });

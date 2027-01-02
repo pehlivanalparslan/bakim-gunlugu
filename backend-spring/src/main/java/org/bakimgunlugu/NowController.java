@@ -3,6 +3,7 @@ package org.bakimgunlugu;
 import static org.bakimgunlugu.Texts.tr;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -52,9 +53,23 @@ class NowController {
         var readings = readings(1, today, events);
         var dose = settings.dose().orElse(null);
         var hypos = care.records().stream().filter(r -> r.kind().equals("hypo")).map(r -> CareRules.instant(r.at())).toList();
+        return NowAdvice.of(now, readings, events, dose, care.view(now).ketone(), question, unsure(now, dose), hypos);
+    }
+
+    /** Yalnız gösterilir; doz hesabına ve uyarılara girmez. */
+    @GetMapping("/api/v1/forecast")
+    Forecast forecast() {
+        var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+        var events = diary.events();
+        var dose = settings.dose().orElse(null);
+        return Forecast.of(now, readings(1, now.atOffset(CareRules.TURKEY).toLocalDate(), events), events, dose, unsure(now, dose));
+    }
+
+    /** Günlükte kaydı olmayabilecek insülin. */
+    private List<String> unsure(Instant now, DoseSettings dose) {
         var unsure = new ArrayList<>(tasks.openInsulin(now, NowAdvice.action(dose)));
         unsure.addAll(diary.latePumps(now));
-        return NowAdvice.of(now, readings, events, dose, care.view(now).ketone(), question, unsure, hypos);
+        return unsure;
     }
 
     /** Ayar girilmediyse 204. */

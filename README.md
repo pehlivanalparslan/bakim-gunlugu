@@ -483,6 +483,42 @@ bileşeninde görünür. Sistemin garanti etmediği noktalar:
 
 Bu bildirim sessizdir. Wear OS saat uygulaması yoktur; süregelen bildirimler saate aktarılmaz.
 
+### Tahmini seyir ve 48 saatlik geçmiş
+
+Canlı grafik son ölçümden sonrasını kesikli çizgiyle ve zamanla genişleyen bir aralıkla gösterir. Başlangıçta açıktır, grafiğin altından kapatılır.
+Tahmin yalnız gösterilir: doz hesabına girmez, uyarıların yerine geçmez ve onları susturmaz.
+
+Hangi tahminin çizildiği ve neyin kullanıldığı grafiğin altında yazar. Sıra şöyledir:
+
+1. **Loop'un kendi tahmini**, en çok 120 dakika: Nightscout'taki son başarılı çalışmanın `loop.predicted` eğrisi (yalnız telefonda). OpenAPS türevlerinin (AndroidAPS, Trio)
+   birden çok eğrisi okunmaz.
+2. **Yön, etkisi süren insülin ve emilen karbonhidrat**, 60 dakika: kişisel günlükteki kayıtlardan ve kişinin girdiği ayarlardan sunucu hesaplar (`Forecast.java`).
+3. **Yalnız yön**, 30 dakika: dozlar veya karbonhidrat bilinmiyorsa, ayarlar eksikse ya da günlük bağlı değilse.
+
+Son ölçüm 10 dakikadan eskiyse, 70'in altında veya 400'ün üstündeyse hiçbir şey çizilmez, nedeni yazılır.
+
+Yöntem [Loop'un yayımladığı toplamalı tahmindir](https://loopkit.github.io/loopdocs/operation/algorithm/prediction/): son 20 dakikanın yönü 20 dakikada söner,
+üstüne kalan insülinin ve emilecek karbonhidratın (10 dakika gecikme, 3 saat) etkisi eklenir. Loop'un geriye dönük düzeltmesi alınmadı; ölçümde hatayı artırdı.
+
+Hata, [simglucose](https://github.com/jxx123/simglucose) benzetimiyle ölçüldü (20 dolayında sanal kişi, ikişer gün, yaklaşık 11.000 başlangıç anı; karekök ortalama hata, mg/dL):
+
+| Dakika | Değişmez sayılırsa | Yalnız yön | Yön, insülin ve karbonhidrat |
+|---|---|---|---|
+| 30 | 22 | 21 | 21 |
+| 60 | 35 | 35 | 34 |
+| 120 | 46 | 47 | 47 |
+
+- Ortalama kazanç küçüktür. Etkisi süren insülin veya karbonhidrat çokken 60. dakikada hata 57 yerine 52'dir; 60 dakikadan sonra "şeker değişmez" demekten iyi
+  olmadığı için daha uzağı çizilmez.
+- Açık renkli aralık bu benzetimde on ölçümün yaklaşık sekizini içerir. Gerçek kişide aralığın dışına çıkma daha sık olabilir: benzetimde bazal tam doğruydu;
+  hareket, hastalık ve stres yoktu.
+- Bir saat içinde 70'in altına inen 508 durumun yalnız %36'sını çizgi önceden gösterdi; çizginin düşük tahminlerinin yarısı da boşa çıktı. Bu yüzden
+  tahminden uyarı üretilmez.
+- Gerçek sensör kayıtlarıyla denenmedi; klinik olarak doğrulanmamıştır.
+
+Android'de grafik en çok 48 saat geriye kaydırılır. Kaynakların çoğu yalnız son 12–24 saati verir; daha eskisi telefonda, şifreli dosyada biriktirilir ve çıkışta ya da
+hesap değişince silinir. Nightscout'tan 48 saat bir kerede istenir. Geçmişe bakarken "Canlıya dön" en yeni ölçüme götürür.
+
 ### Loop durumu
 
 Kaynak Nightscout ise telefonların "Canlı" sekmesi Loop'un (veya AndroidAPS, Trio gibi OpenAPS türevlerinin) son çalışmasını, etkisi süren
@@ -736,8 +772,8 @@ GitHub Actions'ta (şu an kapalı) `iOS` işinde çalışır.
 
 | Parça | Denenen | Denenmeyen |
 |---|---|---|
-| Spring | Sözleşme testleri; PostgreSQL'i paylaşan iki sunucu kopyası (`CloudTest`, Docker ister); fotoğraf servisi isteği sahte sunucuyla; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; kişiye göre izinler ve erişimin kesilmesi; görevi aynı anda üstlenme, yinelenen istek, iptal ve kısmi doz; telefonun HTTPS kapısı; rapor hesapları ve önerilerin koşulları; öğün sonuçları ve hatırlatma zamanları; uyku raporu, randevu özeti, seyahat listesi ve yere göre stok; kişinin kendi besinleri; özel notların başkasına açılmaması; televizyon ekranının eşlenmesi, yetkisi ve kaldırılması; doz hesabı ve rakam verilmeyen durumlar; yapay zeka yorumunun izni, giden veri, sınırları ve hata durumları sahte servisle; belge yükleme, süre uyarıları ve sağlık verisi aktarma; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme; haber kaynakları sahte yanıtlarla | Gerçek haber kaynakları (haber siteleri, GDELT, YouTube), gerçek fotoğraf servisi ve tahminin isabeti, gerçek yapay zeka yorumu, içeriğinin doğruluğu ve ücreti, gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
+| Spring | Sözleşme testleri; PostgreSQL'i paylaşan iki sunucu kopyası (`CloudTest`, Docker ister); fotoğraf servisi isteği sahte sunucuyla; kayıtların yeniden başlatmada korunması; giriş ve şifreli saklama; kişiye göre izinler ve erişimin kesilmesi; görevi aynı anda üstlenme, yinelenen istek, iptal ve kısmi doz; telefonun HTTPS kapısı; tahmini seyir (benzetimle; gerçek sensör kaydıyla denenmedi); rapor hesapları ve önerilerin koşulları; öğün sonuçları ve hatırlatma zamanları; uyku raporu, randevu özeti, seyahat listesi ve yere göre stok; kişinin kendi besinleri; özel notların başkasına açılmaması; televizyon ekranının eşlenmesi, yetkisi ve kaldırılması; doz hesabı ve rakam verilmeyen durumlar; yapay zeka yorumunun izni, giden veri, sınırları ve hata durumları sahte servisle; belge yükleme, süre uyarıları ve sağlık verisi aktarma; sahte kaynak ve sahte Apple sunucusuyla uzaktan güncelleme; haber kaynakları sahte yanıtlarla | Gerçek haber kaynakları (haber siteleri, GDELT, YouTube), gerçek fotoğraf servisi ve tahminin isabeti, gerçek yapay zeka yorumu, içeriğinin doğruluğu ve ücreti, gerçek Apple bildirim hizmeti, yük, bağımsız güvenlik denetimi |
 | Topluluk | HTTP üzerinden sunucu testleri (yaş ayrımı, süzgeç, engelleme, bildirme ve itiraz, sohbet nöbeti, hesap silme, rıza, kurtarma kodu, toplantı izinleri), SQLite ve PostgreSQL ile; Chromium'da dört kişiyle uçtan uca, gerçek LiveKit sunucusuyla sesin karşıya ulaşması; kalıcı kipte yeniden başlatma ve iki kopyada ortak oturum | Gerçek kişiler, yük, internet üzerinden toplantı, telefon tarayıcısı, Safari, Firefox, ekran okuyucu, e-Devlet yaş doğrulaması |
-| Web | Birim testleri; açık, koyu ve yüksek karşıtlık renklerinde otomatik erişilebilirlik denetimi (axe); Chromium'da arka uçla uçtan uca, üç ayrı kişiyle paylaşım ve bakım devri; haberler; televizyon ekranının HTTPS kapısından eşlenmesi ve kaldırılması | Gerçek televizyon ve ekranın uyumaması, gerçek besin etiketi fotoğrafı, Safari, Firefox, ekran okuyucu, gerçek mikrofonla sesli komut |
-| Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker, kişisel günlük, izinler, paylaşım ve bakım devri sahte kaynakla; belge formu ve paylaşılan belge); arka planda yenileme, bildirim, düşük şeker uyarıları ve bileşen sahte kaynakla; bakım hatırlatmaları; haberler ve hesaplar; internetsiz kart ve uyarı denemesi; gece ekranı; Loop durum kartı (sahte kayıtlarla); günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, kamera ve galeri, gerçek besin etiketi, gerçek Health Connect verisi, PDF görüntüleme, uyuyan telefonda yenileme, uyarı, profilin saatinde değişmesi ve hatırlatma, uyarı sesinin sessizde duyulması, gece ekranında parlaklık ve uyumama, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre, Eversense, Medtrum, twiist, Tandem ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek durum kayıtları, TalkBack, gerçek mikrofonla sesli komut |
+| Web | Birim testleri; açık, koyu ve yüksek karşıtlık renklerinde otomatik erişilebilirlik denetimi (axe); Chromium'da arka uçla uçtan uca, üç ayrı kişiyle paylaşım ve bakım devri; haberler; televizyon ekranının HTTPS kapısından eşlenmesi ve kaldırılması; tahmini seyir | Gerçek televizyon ve ekranın uyumaması, gerçek besin etiketi fotoğrafı, Safari, Firefox, ekran okuyucu, gerçek mikrofonla sesli komut |
+| Android | APK derlemesi, lint, Robolectric ekran testleri (canlı şeker, kişisel günlük, izinler, paylaşım ve bakım devri sahte kaynakla; belge formu ve paylaşılan belge); arka planda yenileme, bildirim, düşük şeker uyarıları ve bileşen sahte kaynakla; bakım hatırlatmaları; haberler ve hesaplar; internetsiz kart ve uyarı denemesi; gece ekranı; Loop durum kartı, tahmini seyir ve 48 saatlik geçmiş (sahte kayıtlarla); günlük istemcisi gerçek sunucuyla (telefonsuz) | Emülatör ve gerçek cihaz, kamera ve galeri, gerçek besin etiketi, gerçek Health Connect verisi, PDF görüntüleme, uyuyan telefonda yenileme, uyarı, profilin saatinde değişmesi ve hatırlatma, uyarı sesinin sessizde duyulması, gece ekranında parlaklık ve uyumama, Android 17 yerel ağ izni, Android Keystore, gerçek Dexcom, FreeStyle Libre, Eversense, Medtrum, twiist, Tandem ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek durum ve tahmin kayıtları, TalkBack, gerçek mikrofonla sesli komut |
 | iOS | `BakimCore` testleri (karbonhidrat tahmini hesabı ve besin etiketi kuralları dahil); GitHub Actions üzerinde iPhone simülatöründe 36 arayüz testi (dil seçimi; düşük şeker bildirimi; sesli komut ve erişilebilirlik ayarları; haberler ve hesaplar; bakım devri, kişi davet etme ve kısıtlı kişinin ekranı; gerçek arka uca HTTPS ile bağlanıp kişisel günlüğe kayıt ekleme, düzeltme, silme, verileri günlüğe aktarma, doz hesabı ve yanlış güvenlik kodu; rapor ve öğün sonuçları; hatırlatmaların kurulması ve kalkması; internetsiz kartın girişsiz açılması, uyarı denemesinin başlatılması, seyahat, not, uyku ve randevu özeti; bakım bölümü, belge ve ölçü formları, egzersiz öncesi kontrol; gün değiştirme, filtreler, kayıt grupları, kayıt açma, bekleyen bolus, olası kopya onayı, sahte Dexcom, LibreLinkUp ve Nightscout sunucusuyla canlı şeker, insülin ve eski ölçüm; listeden ve örnek fotoğraftan karbonhidrat tahmini, etiketten besin ekleme); arka planda okurken kilit ekranındaki canlı etkinliğin uygulama açılmadan güncellenmesi; bütün göstergelerin çizimi; iPhone ve iPad görüntüleri | Gerçek Dexcom, FreeStyle Libre, Eversense, Medtrum, twiist, Tandem ve Nightscout hesabı, Loop ve AndroidAPS'in yazdığı gerçek insülin kayıtları, arka planda güncellemenin gerçek telefonda sürmesi, bileşenlerin yenilenme sıklığı, 8 saat sonrası, kamera, belge tarayıcı ve gerçek etiketin okunması, gerçek Apple Sağlık verisi, paylaşılan belge, ücretsiz hesapla HealthKit imzası, sunucudan gelen gerçek bildirim, hatırlatmanın zamanında görünmesi, Apple Watch uygulaması ve bileşeni, gerçek cihaz, yerel ağ izni, VoiceOver, gerçek mikrofonla sesli komut, grafiğe dokunma |

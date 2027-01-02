@@ -171,6 +171,17 @@ export const saveSleepHours = (hours: SleepHours) =>
 export const fetchFrequentMeals = (signal?: AbortSignal) => read<FrequentMeal[]>('frequent-meals', signal);
 export const fetchMeals = (days: number, signal?: AbortSignal) => read<MealOutcomes>(`meals/${days}`, signal);
 
+/** Yalnız gösterilir; doz hesabına ve uyarılara girmez. */
+export interface Forecast {
+  /** records: yön, insülin ve karbonhidrat. trend: yalnız yön. none: çizilmez. */
+  method: 'records' | 'trend' | 'none';
+  start?: { at: string; mgDl: number };
+  points: { minutes: number; mgDl: number; low: number; high: number }[];
+  used: string[];
+  missing: string[];
+}
+export const fetchForecast = (signal?: AbortSignal) => read<Forecast>('forecast', signal);
+
 /** Kişinin kendi girdiği doz hesabı değerleri; varsayılan yoktur. */
 export interface DoseSettings {
   periods: { from: string; gramsPerUnit: number; mgDlPerUnit: number }[];

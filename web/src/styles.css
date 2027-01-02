@@ -214,6 +214,8 @@ main { max-width: 74rem; margin: 0 auto; padding: 1.25rem .75rem 7rem; display: 
 .band { fill: var(--glucose-band); } .grid { stroke: var(--line); } .cursor { stroke: var(--text); stroke-width: 1.5; }
 .line { fill: none; stroke: var(--glucose); stroke-width: 1.5; stroke-linejoin: round; }
 .dot { fill: var(--glucose); stroke-width: 1.2; } .urgent-line { stroke: var(--chart-urgent); stroke-dasharray: 3 4; }
+.ahead { fill: none; stroke: var(--glucose); stroke-width: 2; stroke-dasharray: 5 4; } .ahead-band { fill: var(--glucose); opacity: .16; }
+.to-live { display: block; margin: .5rem 0 0 auto; } .forecast-note { margin-top: .75rem; }
 /* Aralığın dışı: üstü sarı, altı kırmızı, 70 mg/dL altı vurgulu kırmızı. Sarı, açık zeminde koyu kenarla seçilir. */
 .high { --mark: var(--chart-high); --edge: var(--chart-high-edge); } .low { --mark: var(--chart-low); --edge: var(--chart-low); } .urgent { --mark: var(--chart-urgent); --edge: var(--chart-urgent); }
 .beyond { fill: var(--mark); opacity: .7; } .beyond.low { opacity: .35; } .beyond-line { fill: none; stroke: var(--edge); stroke-width: 1.5; stroke-linejoin: round; } .beyond-line.urgent { stroke-width: 3; }

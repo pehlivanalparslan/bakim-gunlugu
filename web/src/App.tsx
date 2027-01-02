@@ -6,6 +6,7 @@ import { AddMenu, useAddable } from './AddMenu';
 import { Care } from './Care';
 import { DayOverview } from './DayOverview';
 import { EntryForm } from './EntryForm';
+import { ForecastNote, useForecast } from './Forecast';
 import { GlucoseChart } from './GlucoseChart';
 import { Icon, type IconName } from './Icon';
 import { may, MeContext, useMay, type Me } from './me';
@@ -24,6 +25,7 @@ import { OpenInApp } from './InviteCard';
 import { Whose } from './Whose';
 import { Tasks } from './Tasks';
 import { newest } from './newest';
+import { usePrefs } from './prefs';
 import { useAutoRefresh } from './useAutoRefresh';
 import { language, onLanguageChange, tr } from './i18n';
 import type { Addable, Command, SpokenEntry } from './voice';
@@ -302,6 +304,9 @@ function Day({ personal, view, filter, setFilter, go, open, add, ask }: {
   const { day, today, now, summary, events, hidden = [] } = view;
   const may = useMay();
   const isToday = day === today;
+  const { forecast: showForecast } = usePrefs();
+  const mayForecast = isToday && may('glucose') && may('insulin') && may('meals');
+  const forecast = useForecast(mayForecast && showForecast, now);
   const readings = events.filter(isGlucose);
   const last = readings[readings.length - 1];
   const age = last ? Math.floor((Date.parse(now) - Date.parse(last.effectiveAt)) / 60_000) : 0;
@@ -344,7 +349,8 @@ function Day({ personal, view, filter, setFilter, go, open, add, ask }: {
               </p>
             </div>
           ) : <p className="meta">{tr('Veri yok')}</p>}
-          <GlucoseChart key={day} readings={readings} events={events} day={day} hidden={hidden} target={view.target} />
+          <GlucoseChart key={day} readings={readings} events={events} day={day} hidden={hidden} target={view.target} forecast={forecast} live={isToday} />
+          {mayForecast && <ForecastNote forecast={forecast} />}
         </section>}
 
         {!hidden.includes('insulin') && <section className="panel side" aria-label={tr('İnsülin özeti')}>

@@ -31,6 +31,19 @@ fun formatDateTime(iso: String) = local(iso).let { "${it.dayOfMonth} ${months[it
 fun formatClock(time: Instant, zone: ZoneId = ZoneId.systemDefault()): String = time.atZone(zone).format(clock)
 /** Telefonun saatine göre gün ve saat: "26 Aralık 14:05". */
 fun formatDayClock(time: Instant) = "${formatDayMonth(time.atZone(ZoneId.systemDefault()).toLocalDate().toString())} ${formatClock(time)}"
+/** Grafikte görünen aralık: "Bugün 10:20–14:20", "Dün 22:10 – bugün 02:10". İki günden eskisi tarihle yazılır. */
+fun formatSpan(from: Instant, to: Instant, now: Instant, zone: ZoneId = ZoneId.systemDefault()): String {
+    val today = now.atZone(zone).toLocalDate()
+    fun clock(time: Instant) = time.atZone(zone).format(clock)
+    fun day(time: Instant) = time.atZone(zone).toLocalDate()
+    fun named(day: LocalDate, text: String, first: Boolean) = when (day) {
+        today -> if (first) tr("Bugün {0}", text) else tr("bugün {0}", text)
+        today.minusDays(1) -> if (first) tr("Dün {0}", text) else tr("dün {0}", text)
+        else -> "${formatDayMonth(day.toString())} $text"
+    }
+    if (day(from) == day(to)) return named(day(from), "${clock(from)}–${clock(to)}", true)
+    return "${named(day(from), clock(from), true)} – ${named(day(to), clock(to), false)}"
+}
 /** Bugünkü an yalnız saatiyle yazılır; dünkü bolus bugünkü sanılmasın diye başka günün adı da yazılır. */
 fun formatRecent(time: Instant, now: Instant = Instant.now()): String {
     fun day(at: Instant) = at.atZone(ZoneId.systemDefault()).toLocalDate()

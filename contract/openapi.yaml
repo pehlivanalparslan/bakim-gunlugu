@@ -376,6 +376,12 @@ paths:
       responses:
         "200": { description: Öneri, content: { application/json: { schema: { $ref: "#/components/schemas/NowAdvice" } } } }
         "400": { description: Sınır dışında }
+  /api/v1/forecast:
+    get:
+      summary: Şekerin yakın gelecekteki tahmini seyri
+      description: "Yalnız gösterilir; doz hesabına ve uyarılara girmez. Yöntemi ve ölçülen hatası README'dedir."
+      responses:
+        "200": { description: Tahmin veya neden çizilmediği, content: { application/json: { schema: { $ref: "#/components/schemas/Forecast" } } } }
   /api/v1/dose-settings:
     get:
       summary: Kişinin girdiği doz hesabı değerleri
@@ -1541,6 +1547,25 @@ components:
         carbsG: { type: number, minimum: 0, maximum: 300, description: Şimdi yenecek karbonhidrat }
         dosesComplete: { type: boolean, description: Kişi son saatlerdeki bütün dozların günlükte olduğunu onayladı; onaylamadıysa doz hesaplanmaz }
         ketones: { type: string, enum: [none, present, unknown] }
+    Forecast:
+      type: object
+      required: [method, points, used, missing]
+      properties:
+        method: { type: string, enum: [records, trend, none], description: "records: yön, insülin ve karbonhidrat, 60 dakika. trend: yalnız yön, 30 dakika. none: çizilmez" }
+        start:
+          type: object
+          required: [at, mgDl]
+          description: Tahminin başladığı ölçüm
+          properties: { at: { type: string, format: date-time }, mgDl: { type: integer } }
+        points:
+          type: array
+          items:
+            type: object
+            required: [minutes, mgDl, low, high]
+            description: "low ve high: benzetimde on ölçümün sekizinin kaldığı aralık"
+            properties: { minutes: { type: integer }, mgDl: { type: integer }, low: { type: integer }, high: { type: integer } }
+        used: { type: array, items: { type: string }, description: Tahminde kullanılanlar }
+        missing: { type: array, items: { type: string }, description: Tahminin neden kısa olduğu veya çizilmediği }
     NowAdvice:
       type: object
       required: [now, level, title, action, activeDoses, noDose, notes, rulesOnly]

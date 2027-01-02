@@ -29,7 +29,12 @@ data class LoopStatus(
     /** Son [CHANGE_DAYS] gündeki son değişim kaydı. */
     val sensorAt: Instant?,
     val setAt: Instant?,
+    /** Loop'un son çalışmasındaki kendi tahmini. OpenAPS türevleri birkaç ayrı eğri yazar; onlar okunmaz. */
+    val predicted: Predicted? = null,
 ) {
+    /** [values]: [start] anından başlayarak 5 dakikada bir, mg/dL. */
+    data class Predicted(val start: Instant, val values: List<Double>)
+
     data class Reported(val value: Double, val time: Instant) {
         fun isStale(now: Instant) = Duration.between(time, now) > LIMIT
     }
@@ -71,6 +76,7 @@ internal fun parseLoopStatus(statuses: String, changes: String, now: Instant): L
     val failures = mutableListOf<Instant>()
     val insulin = mutableListOf<LoopStatus.Reported>()
     val carbs = mutableListOf<LoopStatus.Reported>()
+    var predicted: LoopStatus.Predicted? = null
     fun MutableList<LoopStatus.Reported>.note(value: Double?, time: Instant?) {
         if (value != null && time != null && time <= latest) add(LoopStatus.Reported(value, time))
     }
@@ -80,6 +86,11 @@ internal fun parseLoopStatus(statuses: String, changes: String, now: Instant): L
             val time = loop.time("timestamp") ?: return@let
             val failed = loop.text("failureReason") != null || loop["failureReason"] is JsonObject || loop.part("enacted")?.isFalse("received") == true
             if (time <= latest) (if (failed) failures else runs) += time
+            loop.part("predicted")?.let { own ->
+                val start = own.time("startDate") ?: return@let
+                val values = (own["values"] as? JsonArray).orEmpty().map { (it as? JsonPrimitive)?.content?.toDoubleOrNull()?.takeIf(Double::isFinite) ?: return@let }
+                if (!failed && start <= latest && predicted.let { it == null || it.start < start }) predicted = LoopStatus.Predicted(start, values)
+            }
             loop.part("iob")?.let { insulin.note(it.number("iob"), it.time("timestamp") ?: time) }
             loop.part("cob")?.let { carbs.note(it.number("cob"), it.time("timestamp") ?: time) }
         }
@@ -102,6 +113,6 @@ internal fun parseLoopStatus(statuses: String, changes: String, now: Instant): L
     fun last(vararg types: String) = events.filter { it.first in types }.maxOfOrNull { it.second }
     return LoopStatus(
         lastRun, failures.any { lastRun == null || it > lastRun }, insulin.maxByOrNull { it.time }, carbs.maxByOrNull { it.time },
-        sensorAt = last("Sensor Start", "Sensor Change"), setAt = last("Site Change"),
+        sensorAt = last("Sensor Start", "Sensor Change"), setAt = last("Site Change"), predicted = predicted,
     )
 }

@@ -54,6 +54,7 @@ open class FakeDiary : Diary {
     override fun saveEntry(id: String, entry: Entry): Unit = error("beklenmeyen çağrı")
     override fun deleteEntry(id: String): Unit = error("beklenmeyen çağrı")
     override fun setSeparate(id: String, otherId: String, separate: Boolean): Unit = error("beklenmeyen çağrı")
+    override fun forecast() = org.bakimgunlugu.core.Forecast("none")
     override fun foods(): FoodTable = error("beklenmeyen çağrı")
     override fun saveFood(id: String, food: org.bakimgunlugu.core.OwnFood): Unit = error("beklenmeyen çağrı")
     override fun deleteFood(id: String): Unit = error("beklenmeyen çağrı")

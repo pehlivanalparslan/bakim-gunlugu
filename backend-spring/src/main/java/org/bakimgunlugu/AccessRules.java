@@ -55,6 +55,8 @@ class AccessRules implements AuthorizationManager<RequestAuthorizationContext> {
             all(GET, "/api/v1/frequent-meals", null, MEALS, HISTORY),
             all(PUT, "/api/v1/target", trKey("Hedef aralık"), SETTINGS),
             all(POST, "/api/v1/now", trKey("Doz hesabı"), DOSE),
+            // Kişinin K/İ ve İDF değerleri yanıtta yoktur; çizgi, üç tür kaydı da görebilene gösterilir.
+            all(GET, "/api/v1/forecast", null, GLUCOSE, INSULIN, MEALS),
             all(GET, "/api/v1/dose-settings", trKey("Doz ayarları"), DOSE),
             all(PUT, "/api/v1/dose-settings", trKey("Doz ayarları"), SETTINGS),
             all(GET, "/api/v1/dose-estimate", trKey("Doz ayarları"), DOSE, HISTORY),

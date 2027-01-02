@@ -22,7 +22,9 @@ import org.bakimgunlugu.core.Food
 import org.bakimgunlugu.core.FoodPick
 import org.bakimgunlugu.core.FoodTable
 import org.bakimgunlugu.core.GlucoseLimits
+import org.bakimgunlugu.core.Forecast
 import org.bakimgunlugu.core.GlucoseReading
+import org.bakimgunlugu.core.formatIso
 import org.bakimgunlugu.core.LiveFact
 import org.bakimgunlugu.core.PhotoService
 import org.bakimgunlugu.core.Portion
@@ -97,7 +99,11 @@ class DesignTest {
     /** Kişinin aralığında sarı, kırmızı ve 70 altı birlikte görünür; altta canlı grafik ve gece ekranının çizimi. */
     @Test fun `kişinin aralığı`() {
         AppLimits.save(context, GlucoseLimits.of(Target(90, 150, 70)))
-        live("aralik", 142) { LiveChart((260 downTo 0).map { GlucoseReading(now.minusSeconds(it * 300L), (118 + 78 * sin(it / 6.0)).toInt(), null) }, now, 24) }
+        val readings = (260 downTo 0).map { GlucoseReading(now.minusSeconds(it * 300L), (118 + 78 * sin(it / 6.0)).toInt(), null) }
+        // Sunucunun bir saatlik tahmini gibi; aralık zamanla genişler.
+        val forecast = Forecast("records", Forecast.Start(formatIso(now), readings.last().mgdl), (5..60 step 5).map { Forecast.Point(it, 118 + it / 2, 118 - it / 4, 118 + it * 5 / 4) }, listOf("son 20 dakikanın yönü"))
+        live("aralik", 142) { LiveChart(readings, now, 24, forecast = forecast) }
+        compose.onNodeWithText("Tahmin").assertExists()
         compose.onNodeWithText("90–150 mg/dL, belirlediğiniz hedef aralıktır.").assertExists()
         listOf("Aralığın üstü", "Aralığın altı", "70 mg/dL altı").forEach { compose.onNodeWithText(it).assertExists() }
     }

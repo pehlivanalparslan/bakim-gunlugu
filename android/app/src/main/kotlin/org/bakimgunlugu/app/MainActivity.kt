@@ -69,6 +69,8 @@ import org.bakimgunlugu.core.Command
 import org.bakimgunlugu.core.Design
 import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DiaryLogin
+import org.bakimgunlugu.core.Forecast
+import org.bakimgunlugu.core.GlucoseHistory
 import org.bakimgunlugu.core.GlucoseLimits
 import org.bakimgunlugu.core.InviteLink
 import org.bakimgunlugu.core.SavedSource
@@ -109,7 +111,7 @@ class MainActivity : ComponentActivity() {
             AppTheme {
                 val folder = applicationContext.noBackupFilesDir
                 MainScreen(
-                    viewModel { LiveViewModel(LiveUpdates.openStore(applicationContext), onChange = { LiveUpdates.sync(applicationContext) }) },
+                    viewModel { LiveViewModel(LiveUpdates.openStore(applicationContext), onChange = { LiveUpdates.sync(applicationContext) }, past = CredentialStore(File(folder, "history"), GlucoseHistory.serializer())) },
                     viewModel { DayViewModel(CredentialStore(File(folder, "diary"), DiaryLogin.serializer())) },
                     shared, { shared = emptyList() }, card, { card = false }, invite = invite, onInviteTaken = { invite = null },
                     firstRun = !Setup.guideSeen(applicationContext),
@@ -343,12 +345,19 @@ fun MainScreen(
     val same = diary.person == null || export.on
     val limits = if (same) diary.liveLimits else GlucoseLimits.GENERAL
     LaunchedEffect(limits) { limits?.let { AppLimits.save(app, it) } }
+    // Yeni ölçüm, yeni kayıt veya başka günlükte yeniden sorulur. Alınamazsa telefon yalnız yönden kısa tahmin çizer.
+    var forecast by remember { mutableStateOf<Forecast?>(null) }
+    val forecasts = diary.personal && !signedOut && same && live.login != null && diary.may("glucose", "insulin", "meals")
+    LaunchedEffect(forecasts, diary.who, live.readings.lastOrNull(), diary.arrivals, (diary.state as? DayState.Loaded)?.view) {
+        forecast = if (!forecasts) null else try { diary.requestFor(diary.who) { it.forecast() } } catch (_: DiaryException) { null }
+    }
     val link = DiaryLink(
         { now -> if (same) liveFacts((diary.state as? DayState.Loaded)?.view, diary.personal, now) else emptyList() },
         // Tür seçilmediyse veya kişi o türü ekleyemiyorsa "+" menüsü açılır.
         if (choices.isEmpty()) null else { choice -> if (choice != null && !diary.needsConnection && choice in choices) pick(choice) else open() },
         // Bugünün günlüğünü ve kişinin ayarlarını kullanır.
         if (diary.personal && !signedOut && diary.may("dose")) ({ sharing.leave(); tab = Tab.DAILY; diary.advise() }) else null,
+        forecast,
     )
     // Giriş formunda da ayarlara ulaşılır: yazıyı büyütmek için önce giriş gerekmesin.
     val showTools = showTabs || tab == Tab.DAILY && (diary.connecting || diary.state is DayState.SignedOut)

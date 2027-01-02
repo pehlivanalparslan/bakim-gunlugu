@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react';
 
 /** Yalnız bu tarayıcıda saklanır; sağlık verisi içermez. */
-export interface Prefs { text: 100 | 125 | 150 | 175; contrast: boolean; big: boolean; speak: boolean }
+export interface Prefs { text: 100 | 125 | 150 | 175; contrast: boolean; big: boolean; speak: boolean; /** Tahmini seyir eğrisi */ forecast: boolean }
 const KEY = 'erisilebilirlik';
-const USUAL: Prefs = { text: 100, contrast: false, big: false, speak: false };
+const USUAL: Prefs = { text: 100, contrast: false, big: false, speak: false, forecast: true };
 export const TEXT_SIZES = [100, 125, 150, 175] as const;
 
 function load(): Prefs {
@@ -11,7 +11,7 @@ function load(): Prefs {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs>;
     return {
       text: TEXT_SIZES.includes(saved.text!) ? saved.text! : 100,
-      contrast: saved.contrast === true, big: saved.big === true, speak: saved.speak === true,
+      contrast: saved.contrast === true, big: saved.big === true, speak: saved.speak === true, forecast: saved.forecast !== false,
     };
   } catch {
     return USUAL;

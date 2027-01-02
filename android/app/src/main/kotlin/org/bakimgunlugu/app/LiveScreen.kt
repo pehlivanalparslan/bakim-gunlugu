@@ -30,14 +30,19 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import java.time.Instant
 import kotlinx.coroutines.delay
+import org.bakimgunlugu.core.Forecast
 import org.bakimgunlugu.core.GlucoseReading
 import org.bakimgunlugu.core.LiveFact
 import org.bakimgunlugu.core.SourceLogin
 import org.bakimgunlugu.core.Trend
+import org.bakimgunlugu.core.chartHours
+import org.bakimgunlugu.core.chosenForecast
 import org.bakimgunlugu.core.tr
 
 /** Canlı ekranın üst bölümünde günlükten gelenler: günün toplamları, tek dokunuşluk kayıt ve öneri. */
-class DiaryLink internal constructor(internal val facts: (Instant) -> List<LiveFact> = { emptyList() }, internal val add: ((Adding?) -> Unit)? = null, internal val ask: (() -> Unit)? = null)
+class DiaryLink internal constructor(internal val facts: (Instant) -> List<LiveFact> = { emptyList() }, internal val add: ((Adding?) -> Unit)? = null, internal val ask: (() -> Unit)? = null,
+    /** Günlükteki kayıtlardan hesaplanan tahmin. */
+    internal val forecast: Forecast? = null)
 
 @Composable
 fun LiveScreen(
@@ -109,7 +114,12 @@ private fun Live(
             gaps()
         }
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp)) { SecondButton(tr("Gece ekranı")) { model.showNight = true } }
-        if (model.readings.isNotEmpty()) LiveChart(model.readings, now, login.vendor.historyHours)
+        if (model.readings.isNotEmpty()) {
+            val (on, turn) = rememberForecastChoice()
+            val forecast = if (on) chosenForecast(model.readings, now, model.loop, link.forecast) else null
+            LiveChart(model.history, now, chartHours(model.history, login.vendor.historyHours, now), forecast = forecast)
+            ForecastNote(forecast, turn)
+        }
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 24.dp), Arrangement.spacedBy(14.dp)) {
             attention?.let { AttentionCard(it) }
             if (model.readsLoop) LoopCard(model, login.vendor, now)

@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test } from 'vitest';
-import type { CareEvent } from '../src/api';
+import type { CareEvent, Forecast } from '../src/api';
+import { ForecastNote } from '../src/Forecast';
 import { GlucoseChart, laneMarks } from '../src/GlucoseChart';
+import { prefs, setPrefs } from '../src/prefs';
 import { levelOf, levelPieces, limitsOf } from '../src/limits';
 
 afterEach(cleanup);
@@ -81,4 +83,56 @@ test('eksen her zaman 0–400, aralık dışı renk ve sözle ayrılır', () => 
   expect(axis()).toEqual(['0', '100', '200', '300', '400']);
   expect(container.textContent).toContain('70–180 mg/dL genel aralıktır, kişisel hedef değildir.');
   expect(container.textContent).not.toContain('Aralığın altı');
+});
+
+const forecast = (time: string, points: [number, number][] = [[5, 130], [10, 120], [15, 68]]): Forecast => ({
+  method: 'records', start: { at: `2026-12-23T${time}:00+03:00`, mgDl: 140 }, used: ['son 20 dakikanın yönü', 'etkisi süren 2 ünite insülin'], missing: [],
+  points: points.map(([minutes, mgDl]) => ({ minutes, mgDl, low: mgDl - 10, high: mgDl + 10 })),
+});
+
+test('tahmin son ölçümden başlayan kesikli çizgidir; eski ölçümden gelen tahmin çizilmez', () => {
+  const readings = [reading('08:00', 150), reading('08:05', 140)];
+  const { rerender } = render(<GlucoseChart day="2026-12-23" readings={readings} forecast={forecast('08:05')} />);
+  const points = document.querySelector('path.ahead')!.getAttribute('d')!.split(/[ML]/).slice(1);
+  expect(points).toHaveLength(4);
+  const last = [...document.querySelectorAll('circle.dot')].at(-1)!;
+  expect(points[0]).toBe(`${last.getAttribute('cx')} ${last.getAttribute('cy')}`);
+  rerender(<GlucoseChart day="2026-12-23" readings={readings} forecast={forecast('08:00')} />);
+  expect(document.querySelector('.ahead')).toBeNull();
+});
+
+test('tahmin gece yarısını geçen bölümünde kesilir', () => {
+  render(<GlucoseChart day="2026-12-23" readings={[reading('23:50', 140)]} forecast={forecast('23:50')} />);
+  expect(document.querySelector('path.ahead')!.getAttribute('d')!.split(/[ML]/).slice(1)).toHaveLength(3);
+});
+
+test('tahminin dayanağı ve sınırı yazar, 70 altına inişte ne yapılacağı söylenir, kapatılabilir', () => {
+  const { container } = render(<ForecastNote forecast={forecast('08:05')} />);
+  expect(container.textContent).toContain('08:05 ölçümünden sonraki 15 dakika. Kullanılan: son 20 dakikanın yönü, etkisi süren 2 ünite insülin.');
+  expect(container.textContent).toContain("Tahmin 15 dakika içinde 70'in altına iniyor.");
+  expect(container.textContent).toContain('doz için kullanmayın');
+  fireEvent.click(screen.getByRole('switch', { name: 'Tahmini seyir' }));
+  expect(prefs().forecast).toBe(false);
+  expect(container.textContent).toBe('Tahmini seyir');
+  setPrefs({ forecast: true });
+});
+
+test('çizilmeyen tahminin nedeni yazar', () => {
+  const { container } = render(<ForecastNote forecast={{ method: 'none', points: [], used: [], missing: ['Şeker düşük; önce düşüğü tedavi edin.'] }} />);
+  expect(container.textContent).toContain('Şu an çizilmiyor: Şeker düşük; önce düşüğü tedavi edin.');
+  expect(container.textContent).not.toContain('Açık renkli alan');
+});
+
+test('bugünün grafiği geriye kaydırılınca canlıya dönülür', () => {
+  const { rerender } = render(<GlucoseChart day="2026-12-23" live readings={[reading('20:00', 140)]} />);
+  const box = screen.getByRole('group');
+  expect(screen.queryByRole('button')).toBeNull();
+  box.scrollLeft = 0;
+  fireEvent.scroll(box);
+  // Geçmişe bakarken gelen ölçüm grafiği yerinden oynatmaz.
+  rerender(<GlucoseChart day="2026-12-23" live readings={[reading('20:00', 140), reading('20:05', 141)]} />);
+  expect(box.scrollLeft).toBe(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Canlıya dön' }));
+  expect(box.scrollLeft).toBeGreaterThan(1000);
+  expect(screen.queryByRole('button')).toBeNull();
 });

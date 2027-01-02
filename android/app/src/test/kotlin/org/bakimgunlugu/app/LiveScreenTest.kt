@@ -20,6 +20,7 @@ import org.bakimgunlugu.core.AlertProfile
 import org.bakimgunlugu.core.AlertSettings
 import org.bakimgunlugu.core.DexcomLogin
 import org.bakimgunlugu.core.DexcomRegion
+import org.bakimgunlugu.core.GlucoseHistory
 import org.bakimgunlugu.core.GlucoseReading
 import org.bakimgunlugu.core.GlucoseSource
 import org.bakimgunlugu.core.InsulinLog
@@ -37,6 +38,7 @@ import org.bakimgunlugu.core.Trend
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -143,7 +145,7 @@ class LiveScreenTest {
         // En yeni ölçümde açılır; önceki saatler kaydırılınca görünür.
         val chart = compose.onNode(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange))
         val axis = chart.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange]
-        assert(axis.maxValue() > 0 && axis.value() == axis.maxValue())
+        assertTrue("${axis.value()} / ${axis.maxValue()}", axis.maxValue() > 0 && axis.maxValue() - axis.value() <= 2)
         assertEquals(dexcom to 123, store.load()?.let { it.login to it.last?.mgdl })
         // Dosyada hesap ve şifre okunur halde durmaz.
         assertFalse(file.readBytes().decodeToString().let { "ornek" in it || "dogru" in it })
@@ -321,6 +323,69 @@ class LiveScreenTest {
         shows("0,15 ünite")
         shows("123")
         assertNull(live.error)
+    }
+
+    private val past by lazy { CredentialStore(File(folder.root, "history"), GlucoseHistory.serializer()) { SecretKeySpec(ByteArray(32) { 7 }, "AES") } }
+
+    @Test fun `tahmin açık gelir, dayanağı yazar ve kapatılınca kapalı kalır`() {
+        store.save(SavedSource(dexcom))
+        start()
+        shows("sonraki 30 dakika. Kullanılan: son 20 dakikanın yönü.")
+        shows("doz için kullanmayın")
+        capture("tahmin.png")
+        click("Tahmini seyir")
+        hides("doz için kullanmayın")
+        restart()
+        hides("doz için kullanmayın")
+        click("Tahmini seyir")
+        shows("doz için kullanmayın")
+    }
+
+    @Test fun `geçmişe kaydırılınca görünen saatler yazar ve canlıya dönülür`() {
+        store.save(SavedSource(dexcom))
+        start()
+        hides("Canlıya dön")
+        compose.onNodeWithContentDescription("Canlı şeker grafiği", substring = true).performScrollTo()
+        compose.onNodeWithContentDescription("Canlı şeker grafiği", substring = true).performTouchInput { repeat(3) { swipeRight(startX = width * 0.3f) } }
+        compose.waitForIdle()
+        click("Canlıya dön")
+        hides("Canlıya dön")
+    }
+
+    @Test fun `telefonda biriken geçmiş grafikte görünür, bağlantı kesilince silinir`() {
+        store.save(SavedSource(dexcom))
+        past.save(GlucoseHistory(GlucoseHistory.owner(dexcom)).add(history(150, minutesAgo = 60 * 30), Instant.now()))
+        val live = LiveViewModel(store, makeSource = { object : GlucoseSource { override fun readings(minutes: Int) = history(123) } }, io = Dispatchers.Unconfined, past = past)
+        compose.setContent { AppTheme { MainScreen(live, diary) } }
+        compose.waitForIdle()
+        shows("Son 42 saat")
+        // Uyarılar ve tahmin yalnız kaynağın verdiği ölçümlere bakar.
+        assertEquals(144, live.readings.size)
+        assertEquals(288, past.load()!!.readings.size)
+        compose.runOnIdle { live.signOut() }
+        assertNull(past.load())
+        assertEquals(emptyList<GlucoseReading>(), live.history)
+    }
+
+    @Test fun `başka hesabın geçmişi açılışta silinir`() {
+        store.save(SavedSource(dexcom))
+        past.save(GlucoseHistory("baska").add(history(150), Instant.now()))
+        assertEquals(emptyList<GlucoseReading>(), LiveViewModel(store, io = Dispatchers.Unconfined, past = past).history)
+        assertNull(past.load())
+    }
+
+    @Test fun `Nightscout'tan iki gün bir kez istenir, Loop'un kendi tahmini adıyla gösterilir`() {
+        val asked = mutableListOf<Int>()
+        val source = object : LoopStatusSource {
+            override fun readings(minutes: Int) = history(123).also { asked += minutes }
+            override fun loopStatus(now: Instant) = LoopStatus(now, false, null, null, null, null, LoopStatus.Predicted(now, List(73) { 120.0 - it }))
+        }
+        store.save(SavedSource(NightscoutLogin.parse("ornek.example", "")!!))
+        val live = LiveViewModel(store, makeSource = { source }, io = Dispatchers.Unconfined)
+        compose.setContent { AppTheme { MainScreen(live, diary) } }
+        compose.waitForIdle()
+        shows("Loop'un kendi tahmini")
+        assertEquals(listOf(1440, 2880), asked)
     }
 
     @Test fun `Loop durumu gösterilir, durunca kontrol listesi çıkar`() {

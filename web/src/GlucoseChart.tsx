@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
-import type { CareEvent, Target } from './api';
+import type { CareEvent, Forecast, Target } from './api';
 import { formatNumber, formatTime, glucoseText } from './format';
 import { Icon } from './Icon';
 import { tr } from './i18n';
@@ -43,10 +43,15 @@ export function laneMarks(events: CareEvent[], type: 'meal' | 'insulin', x: (iso
   return marks;
 }
 
-export function GlucoseChart({ readings, events = [], day, hidden = [], target }: { readings: CareEvent[]; events?: CareEvent[]; day: string; hidden?: string[]; target?: Target }) {
+export function GlucoseChart({ readings, events = [], day, hidden = [], target, forecast, live = false }: {
+  readings: CareEvent[]; events?: CareEvent[]; day: string; hidden?: string[]; target?: Target; forecast?: Forecast;
+  /** Bugünün grafiği: geriye kaydırılınca en yeni ölçüme dönme düğmesi çıkar. */
+  live?: boolean;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(600);
   const [selected, setSelected] = useState<CareEvent>();
+  const [away, setAway] = useState(false);
   useLayoutEffect(() => {
     const node = box.current;
     if (!node || typeof ResizeObserver === 'undefined') return;
@@ -81,11 +86,22 @@ export function GlucoseChart({ readings, events = [], day, hidden = [], target }
   const meals = laneMarks(events, 'meal', x);
   const doses = laneMarks(events, 'insulin', x);
 
-  // Grafik en yeni ölçümde açılır.
+  // Tahmin, ekrandaki son ölçümden başlamıyorsa eskidir; çizilmez. Gece yarısından sonrası bu günün eksenine sığmaz.
+  const from = forecast?.start && latest && Date.parse(forecast.start.at) === Date.parse(latest.effectiveAt) ? Date.parse(latest.effectiveAt) : undefined;
+  const ahead = from === undefined ? [] : [{ t: from, mgDl: latest!.value!, low: latest!.value!, high: latest!.value! },
+    ...forecast!.points.map((p) => ({ ...p, t: from + p.minutes * 60_000 }))].filter((p) => p.t <= start + DAY_MS);
+  const join = (points: string[]) => points.map((p, i) => `${i ? 'L' : 'M'}${p}`).join('');
+  const aheadLine = join(ahead.map((p) => `${at(p.t)} ${y(p.mgDl)}`));
+  const aheadArea = join([...ahead.map((p) => `${at(p.t)} ${y(p.high)}`), ...[...ahead].reverse().map((p) => `${at(p.t)} ${y(p.low)}`)]);
+
+  // Grafik en yeni ölçümde, tahmin varsa onun sonunda açılır. Geriye kaydıran kişi yeni ölçüm gelince yerinden oynatılmaz.
   const newest = readings.at(-1)?.effectiveAt;
-  useLayoutEffect(() => {
-    if (box.current && newest) box.current.scrollLeft = x(newest) + 28 - box.current.clientWidth;
-  }, [newest, width, visible]);
+  const end = newest && Math.max(x(newest), ahead.length > 1 ? at(ahead.at(-1)!.t) : 0) + 28;
+  const goLive = () => { if (box.current && end) box.current.scrollLeft = end - box.current.clientWidth; setAway(false); };
+  useLayoutEffect(() => { if (!away) goLive(); }, [end, width, visible]);
+  const scrolled = () => {
+    if (live && box.current && newest) setAway(box.current.scrollLeft + box.current.clientWidth < x(newest) - ((width - left - right) / 48));
+  };
 
   const pick = (event: PointerEvent<SVGSVGElement>) => {
     const px = event.clientX - event.currentTarget.getBoundingClientRect().left;
@@ -102,7 +118,7 @@ export function GlucoseChart({ readings, events = [], day, hidden = [], target }
           {meal && <g className="lane-meal" transform={`translate(${axis - 26} ${mealY - 9})`}><Icon name="meal" size={18} /></g>}
           {insulin && <g className="lane-insulin" transform={`translate(${axis - 26} ${insulinY - 9})`}><Icon name="insulin" size={18} /></g>}
         </svg>
-        <div ref={box} className="scroll" tabIndex={0} role="group" aria-label={tr('Şeker grafiği, yana kaydırılır')}>
+        <div ref={box} className="scroll" onScroll={scrolled} tabIndex={0} role="group" aria-label={tr('Şeker grafiği, yana kaydırılır')}>
           <svg role="img" aria-label={chartSummary(readings)} width={width} height={height} onPointerMove={pick} onPointerDown={pick}>
             <rect x={0} y={y(limits.high)} width={width} height={y(limits.low) - y(limits.high)} className="band" />
             {HOURS.map((h) => <line key={h} x1={hourX(h)} x2={hourX(h)} y1={top} y2={base} className="grid" />)}
@@ -112,6 +128,7 @@ export function GlucoseChart({ readings, events = [], day, hidden = [], target }
             ))}
             <line x1={0} x2={width} y1={y(URGENT)} y2={y(URGENT)} className="urgent-line" />
             {parts.map((p) => <path key={p.area} d={p.area} className={`beyond ${p.level}`} />)}
+            {ahead.length > 1 && <><path d={aheadArea} className="ahead-band" /><path d={aheadLine} className="ahead" /></>}
             <path d={path} className="line" />
             {parts.map((p) => <path key={p.line} d={p.line} className={`beyond-line ${p.level}`} />)}
             {sensor.map((r) => {
@@ -140,9 +157,11 @@ export function GlucoseChart({ readings, events = [], day, hidden = [], target }
           </svg>
         </div>
       </div>
+      {live && away && <button className="to-live" onClick={goLive}>{tr('Canlıya dön')}</button>}
       <p className="legend meta">
         <span><svg aria-hidden="true" width="24" height="10"><path d="M3 5h18" className="line" /><path d="M3 5h0M12 5h0M21 5h0" className="dots" /></svg>{tr('Sensör')}</span>
         <span><svg aria-hidden="true" width="14" height="14"><path d="M7 1.5l5.5 5.5L7 12.5 1.5 7z" className="diamond" /></svg>{tr('Parmak ucu')}</span>
+        {ahead.length > 1 && <span><svg aria-hidden="true" width="24" height="12"><rect width="24" height="12" rx="3" className="ahead-band" /><path d="M1 6h22" className="ahead" /></svg>{tr('Tahmin')}</span>}
         <span><svg aria-hidden="true" width="16" height="12"><rect width="16" height="12" rx="3" className="band" /></svg>{limitsText(limits)}</span>
         {shownLevels(limits).map((level) => (
           <span key={level}><svg aria-hidden="true" width="14" height="14"><rect x={level === 'urgent' ? 1 : 3} y={level === 'urgent' ? 1 : 3} width={level === 'urgent' ? 12 : 8} height={level === 'urgent' ? 12 : 8} rx="6" className={`dot ${level}`} /></svg>{levelText(level)}</span>

@@ -66,6 +66,8 @@ interface Diary : HealthDiary, PeopleDiary {
     fun saveDoseSettings(settings: DoseSettings)
     /** Sunucuda kayıt oluşturmaz. */
     fun now(question: NowQuestion): NowAdvice
+    /** Yalnız gösterilir; doz hesabına ve uyarılara girmez. */
+    fun forecast(): Forecast
     fun care(): CareView
     fun saveCare(id: String, record: CareRecord)
     fun deleteCare(id: String)
@@ -461,6 +463,12 @@ class DiaryClient(
     /** Sıraya girmez: yanıt beklenirken doz rakamının denetimi gecikmesin. */
     private fun comment(path: String, again: Boolean): AiAnswer {
         val reply = exchange("POST", if (again) "$path?again=true" else path, null, "application/json", UNEXPECTED, 60_000)
+        if (reply.status != 200) fail(reply, UNEXPECTED)
+        return decode(reply.body)
+    }
+
+    override fun forecast(): Forecast {
+        val reply = send("GET", "forecast", null, OFFLINE)
         if (reply.status != 200) fail(reply, UNEXPECTED)
         return decode(reply.body)
     }

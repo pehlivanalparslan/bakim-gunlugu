@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.bakimgunlugu.core.GlucoseHistory
 import org.bakimgunlugu.core.GlucoseReading
 import org.bakimgunlugu.core.GlucoseSource
 import org.bakimgunlugu.core.InsulinSource
@@ -36,10 +37,15 @@ class LiveViewModel(
     askPeople: (SourceDraft.Request.People) -> List<SourceLogin> = { findPeople(it) },
     io: CoroutineDispatcher = Dispatchers.IO,
     onChange: () -> Unit = {},
+    private val past: CredentialStore<GlucoseHistory>? = null,
 ) : ConnectionViewModel(store, makeSource, askPeople, io, onChange) {
     override val forPump get() = false
     var readings by mutableStateOf(emptyList<GlucoseReading>())
         private set
+    private var saved by mutableStateOf<GlucoseHistory?>(null)
+    /** Yalnız grafik için: [readings] ve telefonda biriken, en çok 48 saatlik daha eski ölçümler. */
+    val history get() = saved?.readings?.ifEmpty { null } ?: readings
+    private var askedPast = false
     var loaded by mutableStateOf(false)
         private set
     var refreshing by mutableStateOf(false)
@@ -54,7 +60,37 @@ class LiveViewModel(
     /** Başucunda açık duran siyah ekran. */
     var showNight by mutableStateOf(false)
 
+    init {
+        past?.load()?.let { if (it.owner == owner) saved = it else past.delete() }
+    }
+
+    private val owner get() = login?.let(GlucoseHistory::owner)
+
+    /** Saklanamazsa grafik bu açılışta yine tamdır. */
+    private fun keep(latest: List<GlucoseReading>) {
+        val owner = owner ?: return
+        val next = (saved ?: GlucoseHistory(owner)).add(latest, Instant.now())
+        if (next == saved) return
+        saved = next
+        runCatching { past?.save(next) }
+    }
+
+    /** Nightscout daha eskisini de verir; her bağlantıda bir kez istenir. */
+    private suspend fun askPast(source: GlucoseSource) {
+        if (askedPast || login?.vendor != Vendor.NIGHTSCOUT) return
+        askedPast = true
+        try {
+            val found = withContext(io) { source.readings(GlucoseHistory.SPAN.toMinutes().toInt()) }
+            if (source === this.source) keep(found)
+        } catch (_: SourceException) {}
+    }
+
     override fun reset() {
+        if (saved?.owner != owner) {
+            saved = null
+            past?.delete()
+        }
+        askedPast = false
         readings = emptyList()
         loaded = false
         failures = 0
@@ -68,6 +104,7 @@ class LiveViewModel(
         val found = withContext(io) { source.readings(DAY_MINUTES) }
         return First(connectionResult(found, vendor, Instant.now()), found.lastOrNull()) {
             readings = found
+            keep(found)
             loaded = true
         }
     }
@@ -111,6 +148,7 @@ class LiveViewModel(
                 save { it.copy(rejected = null).received(latest.lastOrNull(), Instant.now()) }
             }
             readings = latest
+            keep(latest)
             error = null
             loaded = true
             failures = 0
@@ -130,6 +168,7 @@ class LiveViewModel(
             refresh()
             if (insulinDue) refreshInsulin()
             if (loopDue) refreshLoop()
+            source?.let { if (error == null) askPast(it) }
             delay(nextPoll(readings.lastOrNull()?.time, Instant.now(), failures).toMillis())
         }
     }

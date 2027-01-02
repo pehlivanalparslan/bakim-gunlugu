@@ -15,20 +15,26 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,11 +67,15 @@ import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
+import kotlinx.coroutines.launch
 import org.bakimgunlugu.core.CHART_SCALE
 import org.bakimgunlugu.core.CHART_TICKS
 import org.bakimgunlugu.core.CareEvent
 import org.bakimgunlugu.core.CurvePoint
 import org.bakimgunlugu.core.DayView
+import org.bakimgunlugu.core.Forecast
 import org.bakimgunlugu.core.GlucoseLevel
 import org.bakimgunlugu.core.GlucoseLimits
 import org.bakimgunlugu.core.GlucoseReading
@@ -73,8 +83,10 @@ import org.bakimgunlugu.core.LevelPiece
 import org.bakimgunlugu.core.dayFraction
 import org.bakimgunlugu.core.formatClock
 import org.bakimgunlugu.core.formatNumber
+import org.bakimgunlugu.core.formatSpan
 import org.bakimgunlugu.core.formatTime
 import org.bakimgunlugu.core.glucoseText
+import org.bakimgunlugu.core.instantOf
 import org.bakimgunlugu.core.levelPieces
 import org.bakimgunlugu.core.tr
 
@@ -104,6 +116,12 @@ internal fun segments(points: List<PlotPoint>): List<List<PlotPoint>> {
     }
     return parts
 }
+
+/** Tahminin bir noktası; [low] ve [high] aralığıdır. */
+internal data class AheadPoint(val hour: Float, val value: Int, val low: Int, val high: Int)
+
+private const val AHEAD_ALPHA = 0.16f
+private fun DrawScope.aheadDash() = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
 
 /** Öğün veya doz şeridindeki işaret. [known] yanlışsa miktar bilinmiyordur ya da toplama katılmamıştır. */
 internal data class Mark(val hour: Float, val label: String, val known: Boolean, val small: Boolean = false)
@@ -172,13 +190,16 @@ internal fun DrawScope.urgentLine(color: Color, y: Float, end: Float = size.widt
 /**
  * Yana kaydırılan grafik; en yeni ölçümde açılır, soldaki mg/dL etiketleri yerinde kalır. [hours] eksenin uzunluğudur.
  * [firstTick]: ilk tam saatin konumu; [tickLabel]: o saatten [Int] saat sonrasının etiketi.
- * [meals] ve [doses] null değilse altta aynı eksende iki şerit çizilir.
+ * [meals] ve [doses] null değilse altta aynı eksende iki şerit çizilir. [ahead]: son ölçümden başlayan tahmin.
+ * [origin]: eksenin başladığı an, saniye; ilerleyince geçmişe bakan kişi aynı saatlerde kalır. [window] grafiğin altında, görünen
+ * saatlerle çağrılır; geçmişe kaydırıldıysa en yeni ölçüme dönme işi de verilir.
  */
 @Composable
 private fun GlucosePlot(
     sensor: List<PlotPoint>, hours: Float, description: String, firstTick: Float, tickLabel: (Int) -> String,
     selected: PlotPoint?, limits: GlucoseLimits, markLatest: Boolean, ground: Color, sticks: List<PlotPoint> = emptyList(),
-    meals: List<Mark>? = null, doses: List<Mark>? = null, onTap: (Float) -> Unit,
+    meals: List<Mark>? = null, doses: List<Mark>? = null, ahead: List<AheadPoint> = emptyList(), origin: Long = 0,
+    window: (@Composable (ClosedFloatingPointRange<Float>, (() -> Unit)?) -> Unit)? = null, onTap: (Float) -> Unit,
 ) {
     val measurer = rememberTextMeasurer()
     val label = Type.chart.copy(color = Tint.muted)
@@ -200,6 +221,12 @@ private fun GlucosePlot(
     val newest = (sensor + sticks).maxOfOrNull { it.hour }
     val tap by rememberUpdatedState(onTap)
     var followed by remember { mutableIntStateOf(-1) }
+    var drawnFrom by remember { mutableStateOf(origin) }
+    var viewport by remember { mutableIntStateOf(0) }
+    val end = ahead.lastOrNull()?.hour ?: newest
+    val moves = rememberCoroutineScope()
+    fun px(hour: Float) = with(density) { (HourWidth * hour + StartPad).toPx() }
+    fun place(hour: Float) = (px(hour) + with(density) { EndPad.toPx() }).toInt() - viewport
     fun DrawScope.y(value: Double) = top.toPx() + level(value, CHART_SCALE) * (plotBottom - top).toPx()
     fun DrawScope.y(value: Int) = y(value.toDouble())
 
@@ -218,13 +245,20 @@ private fun GlucosePlot(
             }
         }
         BoxWithConstraints(Modifier.weight(1f)) {
-            val viewport = constraints.maxWidth
-            LaunchedEffect(viewport, newest) {
+            SideEffect { viewport = constraints.maxWidth }
+            LaunchedEffect(viewport, end, origin) {
+                if (end == null || viewport == 0) return@LaunchedEffect
+                // Grafik yeni genişliğiyle yerleşmeden kaydırılırsa eski sonunda kalır.
+                withFrameNanos {}
                 // Kullanıcı eski saatlere kaydırdıysa yeni ölçüm gelince yerinden oynatılmaz.
-                if (newest != null && (followed < 0 || scroll.value == followed)) {
-                    scroll.scrollTo(with(density) { (HourWidth * newest + StartPad + EndPad).toPx() }.toInt() - viewport)
+                if (followed < 0 || scroll.value == followed) {
+                    scroll.scrollTo(place(end))
                     followed = scroll.value
+                } else if (origin != drawnFrom) {
+                    val moved = with(density) { (HourWidth * ((origin - drawnFrom) / 3600f)).toPx() }.roundToInt()
+                    scroll.scrollTo(scroll.value - moved)
                 }
+                drawnFrom = origin
             }
             val width = maxOf(HourWidth * hours + StartPad + EndPad, maxWidth)
             Canvas(
@@ -253,6 +287,16 @@ private fun GlucosePlot(
                         drawText(missing, topLeft = Offset((from + to - missing.size.width) / 2, y(250) - missing.size.height / 2))
                 }
                 urgentLine(colors.fill(GlucoseLevel.URGENT), y(GlucoseLimits.URGENT))
+                if (ahead.size > 1) {
+                    val area = Path().apply {
+                        ahead.forEachIndexed { i, p -> if (i == 0) moveTo(x(p.hour), y(p.high)) else lineTo(x(p.hour), y(p.high)) }
+                        ahead.asReversed().forEach { lineTo(x(it.hour), y(it.low)) }
+                        close()
+                    }
+                    drawPath(area, colors.inRange, alpha = AHEAD_ALPHA)
+                    val line = Path().apply { ahead.forEachIndexed { i, p -> if (i == 0) moveTo(x(p.hour), y(p.value)) else lineTo(x(p.hour), y(p.value)) } }
+                    drawPath(line, colors.inRange, style = Stroke(2.dp.toPx(), pathEffect = aheadDash()))
+                }
                 levelCurve(sensor, pieces(parts, limits), limits, colors, ::x) { y(it) }
                 if (markLatest) sensor.lastOrNull()?.let {
                     val level = limits.level(it.value)
@@ -314,6 +358,21 @@ private fun GlucosePlot(
             }
         }
     }
+    if (window != null && newest != null && end != null && viewport > 0) {
+        // Her pikselde değil, görünen 5 dakika değişince yeniden çizilir.
+        val seen by remember(hours, origin, density, viewport) {
+            derivedStateOf {
+                fun hour(at: Int) = ((at / density.density - StartPad.value) / HourWidth.value * 12).roundToInt() / 12f
+                hour(scroll.value).coerceIn(0f, hours)..hour(scroll.value + viewport).coerceIn(0f, hours)
+            }
+        }
+        window(seen, if (seen.endInclusive < newest - 0.5f) ({
+            moves.launch {
+                scroll.animateScrollTo(place(end))
+                followed = scroll.value
+            }
+        }) else null)
+    }
 }
 
 @Composable
@@ -326,7 +385,7 @@ private fun ChartTitle(title: String, unit: String?, readout: String?) = TitleRo
 }
 
 @Composable
-private fun Legend(stick: Boolean, limits: GlucoseLimits) = Column(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp), Arrangement.spacedBy(4.dp)) {
+private fun Legend(stick: Boolean, limits: GlucoseLimits, ahead: Boolean = false) = Column(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp), Arrangement.spacedBy(4.dp)) {
     val glucose = Tint.glucose
     val ink = Tint.text
     val colors = levelColors()
@@ -345,6 +404,12 @@ private fun Legend(stick: Boolean, limits: GlucoseLimits) = Column(Modifier.padd
                 rotate(45f) { drawRect(ink, Offset(3.dp.toPx(), 3.dp.toPx()), Size(8.dp.toPx(), 8.dp.toPx()), style = Stroke(2.dp.toPx())) }
             }
         }
+        if (ahead) Entry(tr("Tahmin")) {
+            Canvas(Modifier.size(24.dp, 12.dp)) {
+                drawRect(glucose, alpha = AHEAD_ALPHA)
+                drawLine(glucose, Offset(0f, center.y), Offset(size.width, center.y), 2.dp.toPx(), pathEffect = aheadDash())
+            }
+        }
         Entry(limits.text) { Box(Modifier.size(16.dp, 12.dp).clip(RoundedCornerShape(3.dp)).background(Tint.line).padding(1.dp).background(Tint.glucoseBand)) }
         limits.levels.forEach { level ->
             Entry(level.text.orEmpty()) {
@@ -361,11 +426,17 @@ private fun Legend(stick: Boolean, limits: GlucoseLimits) = Column(Modifier.padd
 
 /** Canlı kaynağın son [hours] saati. */
 @Composable
-internal fun LiveChart(readings: List<GlucoseReading>, now: Instant, hours: Int, limits: GlucoseLimits = AppLimits.current) {
+internal fun LiveChart(readings: List<GlucoseReading>, now: Instant, hours: Int, limits: GlucoseLimits = AppLimits.current, forecast: Forecast? = null) {
     var picked by remember { mutableStateOf<GlucoseReading?>(null) }
-    val start = now.minus(Duration.ofHours(hours.toLong()))
+    // Bitiş 5 dakikaya yuvarlanır; eksen her yenilemede kıpırdamaz.
+    val end = Instant.ofEpochSecond((now.epochSecond + 299) / 300 * 300)
+    val start = end.minus(Duration.ofHours(hours.toLong()))
     fun hour(time: Instant) = Duration.between(start, time).toMillis() / 3_600_000f
     fun point(reading: GlucoseReading) = PlotPoint(hour(reading.time).coerceAtMost(hours.toFloat()), reading.mgdl)
+    val ahead = forecast?.start?.takeIf { forecast.drawn }?.let { from ->
+        val at = hour(instantOf(from.at))
+        listOf(AheadPoint(at, from.mgDl, from.mgDl, from.mgDl)) + forecast.points.map { AheadPoint(at + it.minutes / 60f, it.mgDl, it.low, it.high) }
+    }.orEmpty()
     val shown = readings.filter { it.time >= start }
     val selected = picked?.takeIf { it in shown }
     Column(Modifier.fillMaxWidth()) {
@@ -378,13 +449,20 @@ internal fun LiveChart(readings: List<GlucoseReading>, now: Instant, hours: Int,
         val high = shown.maxBy { it.mgdl }
         val first = start.atZone(ZoneId.systemDefault()).truncatedTo(ChronoUnit.HOURS).plusHours(1)
         GlucosePlot(
-            sensor = shown.map(::point), hours = hours.toFloat(),
+            sensor = shown.map(::point), hours = max(hours.toFloat(), ahead.lastOrNull()?.hour ?: 0f), ahead = ahead, origin = start.epochSecond,
             description = tr("Canlı şeker grafiği. Son {0} saatte {1} ölçüm, en düşük {2}, saat {3}; en yüksek {4}, saat {5}.", hours, shown.size, low.valueText, formatClock(low.time), high.valueText, formatClock(high.time)),
             firstTick = hour(first.toInstant()), tickLabel = { formatClock(first.plusHours(it.toLong()).toInstant()) },
             selected = selected?.let(::point), limits = limits, markLatest = true, ground = Tint.background,
+            window = { seen, toLive ->
+                fun time(hour: Float) = start.plusSeconds((hour * 3600).roundToLong())
+                TitleRow(Modifier.padding(horizontal = 16.dp).heightIn(min = 48.dp)) {
+                    Small(formatSpan(time(seen.start), minOf(time(seen.endInclusive), end), now))
+                    toLive?.let { TextButton(onClick = it) { Text(tr("Canlıya dön")) } }
+                }
+            },
             onTap = { at -> picked = shown.minBy { abs(hour(it.time) - at) }.takeIf { abs(hour(it.time) - at) <= TapReach } },
         )
-        Legend(stick = false, limits)
+        Legend(stick = false, limits, ahead = ahead.isNotEmpty())
     }
 }
 

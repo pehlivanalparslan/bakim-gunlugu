@@ -63,15 +63,15 @@ record NowAdvice(String now, Current glucose, String level, String title, String
     private static final Duration KETONE_FRESH = Duration.ofHours(2);
     private static final Duration AFTER_LOW = Duration.ofMinutes(15);
     /** Yükselişten düşüşe dönen şekerde uzun aralığın iki ucu birbirine yakın kalır; bu yüzden kısa aralığa da bakılır. */
-    private static final Duration TREND = Duration.ofMinutes(20), RECENT_TREND = Duration.ofMinutes(11);
+    static final Duration TREND = Duration.ofMinutes(20), RECENT_TREND = Duration.ofMinutes(11);
     /** Pompayı okuyan telefonun saati bu kadar ileri olabilir (PumpEvents); o doz verilmiş sayılır. */
     private static final Duration CLOCK_SKEW = Duration.ofMinutes(5);
     /** Bir öğünün karbonhidratı yaklaşık bu süre emilmeye devam eder. */
-    private static final Duration MEAL = Duration.ofHours(3);
+    static final Duration MEAL = Duration.ofHours(3);
     /** Öğünün insülini sayılabilecek bolus: öğünden en çok bu kadar önce veya sonra. */
     private static final Duration BOLUS_BEFORE = Duration.ofMinutes(30), BOLUS_AFTER = Duration.ofHours(1);
-    private static final int LOW = 70, VERY_LOW = 54, HIGH = 180, VERY_HIGH = 250;
-    private static final int SENSOR_LOWEST = 40, SENSOR_HIGHEST = 400;
+    static final int LOW = 70, VERY_LOW = 54, HIGH = 180, VERY_HIGH = 250;
+    static final int SENSOR_LOWEST = 40, SENSOR_HIGHEST = 400;
     /** mg/dL/dakika: oklu sensörlerde "düşüyor" ve "hızlı düşüyor" eşikleri. */
     private static final double FALLING = -1, FALLING_FAST = -2;
     private static final int LOOK_AHEAD_MINUTES = 30, SOON_LOW = 80;
@@ -98,25 +98,10 @@ record NowAdvice(String now, Current glucose, String level, String title, String
         var automatic = settings != null && settings.automatic() || automatic(events, now, action);
 
         // Etkisi süren insülin
-        var active = new ArrayList<ActiveDose>();
-        var activeUnits = 0.0;
-        var unknown = 0;
-        var duplicates = 0;
-        for (var e : events) {
-            if (!fastInsulin(e)) continue;
-            var at = CareRules.instant(e.effectiveAt());
-            if (at.isAfter(now.plus(CLOCK_SKEW)) || !at.isAfter(now.minus(action))) continue;
-            if ("cancelled".equals(e.status()) && e.deliveredUnits() != null && e.deliveredUnits() == 0) continue;
-            var units = CareRules.countedUnits(e, CareRules.day(e.effectiveAt()), now);
-            if (units == null) {
-                if (e.possibleDuplicateOf() != null) duplicates++;
-                else unknown++;
-                continue;
-            }
-            var remaining = units * remaining(Duration.between(at, now), action);
-            activeUnits += remaining;
-            active.add(new ActiveDose(e.effectiveAt(), units, hundredth(remaining)));
-        }
+        var doses = doses(events, now, action);
+        var active = doses.list().stream().map(d -> new ActiveDose(CareRules.iso(d.at()), d.units(), hundredth(d.units() * remaining(Duration.between(d.at(), now), action)))).toList();
+        var activeUnits = doses.list().stream().mapToDouble(d -> d.units() * remaining(Duration.between(d.at(), now), action)).sum();
+        int unknown = doses.unknown(), duplicates = doses.duplicates();
         var insulin = settings == null ? new Active(activeUnits, 0, false) : active(activeUnits, active, events, settings, now, action);
         var known = unknown == 0 && duplicates == 0 && openInsulin.isEmpty();
 
@@ -253,6 +238,28 @@ record NowAdvice(String now, Current glucose, String level, String title, String
         }
     }
 
+    record GivenDose(Instant at, double units) {}
+
+    /** unknown: miktarı bilinmeyen veya teyit bekleyen kayıt, duplicates: olası kopya; ikisi de list içinde yoktur. */
+    record GivenDoses(List<GivenDose> list, int unknown, int duplicates) {}
+
+    /** Etkisi sürüyor olabilecek dozlar. */
+    static GivenDoses doses(List<Event> events, Instant now, Duration action) {
+        var list = new ArrayList<GivenDose>();
+        int unknown = 0, duplicates = 0;
+        for (var e : events) {
+            if (!fastInsulin(e)) continue;
+            var at = CareRules.instant(e.effectiveAt());
+            if (at.isAfter(now.plus(CLOCK_SKEW)) || !at.isAfter(now.minus(action))) continue;
+            if ("cancelled".equals(e.status()) && e.deliveredUnits() != null && e.deliveredUnits() == 0) continue;
+            var units = CareRules.countedUnits(e, CareRules.day(e.effectiveAt()), now);
+            if (units != null) list.add(new GivenDose(at, units));
+            else if (e.possibleDuplicateOf() != null) duplicates++;
+            else unknown++;
+        }
+        return new GivenDoses(list, unknown, duplicates);
+    }
+
     /** Etkisi hesaba katılan insülin: bazal, uzun etkili ve yalnız önerilmiş doz değil. */
     private static boolean fastInsulin(Event e) {
         return "insulin".equals(e.type()) && !"basal".equals(e.delivery()) && !CareRules.LONG_ACTING.equals(e.delivery()) && !"recommended".equals(e.status());
@@ -370,13 +377,13 @@ record NowAdvice(String now, Current glucose, String level, String title, String
         return end != null && end <= FALLING && end < whole ? end : whole;
     }
 
-    private static Double slope(List<Reading> readings) {
+    static Double slope(List<Reading> readings) {
         if (readings.size() < 3) return null;
         var minutes = Duration.between(readings.getFirst().at(), readings.getLast().at()).toSeconds() / 60.0;
         return minutes < 9 ? null : (readings.getLast().mgDl() - readings.getFirst().mgDl()) / minutes;
     }
 
-    private static boolean automatic(List<Event> events, Instant now, Duration action) {
+    static boolean automatic(List<Event> events, Instant now, Duration action) {
         return events.stream().filter(e -> "insulin".equals(e.type()) && ("microbolus".equals(e.delivery()) || "loop".equals(e.source().kind())))
                 .anyMatch(e -> CareRules.instant(e.effectiveAt()).isAfter(now.minus(action)));
     }
