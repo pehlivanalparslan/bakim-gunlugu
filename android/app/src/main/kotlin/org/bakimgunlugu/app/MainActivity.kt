@@ -61,6 +61,7 @@ import org.bakimgunlugu.core.Command
 import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.DiaryLogin
 import org.bakimgunlugu.core.InviteLink
+import org.bakimgunlugu.core.SignInReturn
 import org.bakimgunlugu.core.SavedSource
 import org.bakimgunlugu.core.Spot
 import org.bakimgunlugu.core.answer
@@ -77,6 +78,8 @@ class MainActivity : ComponentActivity() {
     private var card by mutableStateOf(false)
     /** Web sayfasındaki "Uygulamada aç" düğmesiyle gelen davet. */
     private var invite by mutableStateOf<InviteLink?>(null)
+    /** Google veya Apple sayfasından dönüş. */
+    private var returned by mutableStateOf<SignInReturn?>(null)
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(newBase)
@@ -91,15 +94,18 @@ class MainActivity : ComponentActivity() {
             shared = sharedDocuments(intent, packageName)
             card = intent.action == OPEN_CARD
             // Son uygulamalar listesinden açılınca kullanılmış davet yeniden gelmesin.
-            if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) invite = intent.dataString?.let(InviteLink::parse)
+            if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+                invite = intent.dataString?.let(InviteLink::parse)
+                returned = intent.dataString?.let(SignInReturn::parse)
+            }
         }
         setContent {
             AppTheme {
                 val folder = applicationContext.noBackupFilesDir
                 MainScreen(
                     viewModel { LiveViewModel(LiveUpdates.openStore(applicationContext), onChange = { LiveUpdates.sync(applicationContext) }) },
-                    viewModel { DayViewModel(CredentialStore(File(folder, "diary"), DiaryLogin.serializer())) },
-                    shared, { shared = emptyList() }, card, { card = false }, invite = invite, onInviteTaken = { invite = null },
+                    viewModel { DayViewModel(CredentialStore(File(folder, "diary"), DiaryLogin.serializer()), waiting = CredentialStore(File(folder, "giris"), SignInWait.serializer())) },
+                    shared, { shared = emptyList() }, card, { card = false }, invite = invite, onInviteTaken = { invite = null }, returned = returned, onReturnTaken = { returned = null },
                     firstRun = !Setup.guideSeen(applicationContext),
                 )
             }
@@ -111,6 +117,7 @@ class MainActivity : ComponentActivity() {
         sharedDocuments(intent, packageName).let { if (it.isNotEmpty()) shared = it }
         if (intent.action == OPEN_CARD) card = true
         intent.dataString?.let(InviteLink::parse)?.let { invite = it }
+        intent.dataString?.let(SignInReturn::parse)?.let { returned = it }
     }
 
     /** Telefon güncelleme veya zorla durdurma sonrasında arka plan işini durdurmuş olabilir. */
@@ -145,7 +152,7 @@ private enum class SetupPage { GUIDE, DEVICES }
 fun MainScreen(
     live: LiveViewModel, diary: DayViewModel, shared: List<Uri> = emptyList(), onSharedTaken: () -> Unit = {}, card: Boolean = false, onCardOpened: () -> Unit = {},
     health: HealthViewModel = viewModel(key = "health") { HealthViewModel(diary) }, firstRun: Boolean = false, pump: PumpViewModel = pumpModel(),
-    invite: InviteLink? = null, onInviteTaken: () -> Unit = {},
+    invite: InviteLink? = null, onInviteTaken: () -> Unit = {}, returned: SignInReturn? = null, onReturnTaken: () -> Unit = {},
 ) {
     val unconnected = diary.state is DayState.NotConnected
     var tab by rememberSaveable { mutableStateOf(if (live.login != null || unconnected) Tab.LIVE else Tab.DAILY) }
@@ -186,6 +193,10 @@ fun MainScreen(
     LaunchedEffect(invite) {
         invite?.let(people::receive)
         onInviteTaken()
+    }
+    LaunchedEffect(returned) {
+        returned?.let(diary.signIn::returned)
+        onReturnTaken()
     }
     LaunchedEffect(diary.who, care.view) { OfflineCards.update(context, diary.who, care.view, diary.person) }
     LaunchedEffect(card) {

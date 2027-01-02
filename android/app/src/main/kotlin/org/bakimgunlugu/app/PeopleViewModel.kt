@@ -7,11 +7,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import org.bakimgunlugu.core.ConsentInfo
 import org.bakimgunlugu.core.DiaryException
 import org.bakimgunlugu.core.InviteInfo
 import org.bakimgunlugu.core.InviteLink
 import org.bakimgunlugu.core.NewPerson
+import org.bakimgunlugu.core.ServerInfo
 import org.bakimgunlugu.core.tr
 
 /** Birden çok günlüklü sunucuda davet, hesap ve günlük seçimi. Yetkiyi sunucu denetler. */
@@ -24,8 +24,8 @@ class PeopleViewModel(val day: DayViewModel) : ViewModel() {
     /** Yeni hesabın kurtarma kodu; kişi kaydettiğini söyleyene kadar durur ve telefona yazılmaz. */
     var recoveryCode by mutableStateOf<String?>(null)
         private set
-    /** Davetin ne için olduğu ve sunucunun aydınlatma metni. */
-    var invited by mutableStateOf<Pair<InviteInfo, ConsentInfo?>?>(null)
+    /** Davetin ne için olduğu ve sunucunun aydınlatma metniyle giriş yolları. */
+    var invited by mutableStateOf<Pair<InviteInfo, ServerInfo>?>(null)
         private set
     /** Davet açılamadı. */
     var refused by mutableStateOf<String?>(null)
@@ -41,7 +41,7 @@ class PeopleViewModel(val day: DayViewModel) : ViewModel() {
     /** Davet, bu telefondaki açık hesapla kabul edilebilir. */
     val hasAccount get() = signedIn && day.invitation?.address == day.login?.address
     /** Sekmelerin yerine bu ekranlar açılır. */
-    val covers get() = recoveryCode != null || day.invitation != null && !day.connecting || page != null && signedIn || day.state is DayState.Choosing || day.state is DayState.Consent
+    val covers get() = recoveryCode != null || day.signIn.open || day.invitation != null && !day.connecting || page != null && signedIn || day.state is DayState.Choosing || day.state is DayState.Consent
 
     fun show(next: Page?) {
         if (busy) return
@@ -88,7 +88,7 @@ class PeopleViewModel(val day: DayViewModel) : ViewModel() {
         job = viewModelScope.launch {
             try {
                 val (server, info) = day.look(link)
-                if (info != null) invited = info to server.consent
+                if (info != null) invited = info to server
                 else if (login == null) day.openConnect()
                 else refused = tr("Bu telefon davetin sunucusuna zaten bağlı.")
             } catch (e: DiaryException) {
@@ -99,8 +99,8 @@ class PeopleViewModel(val day: DayViewModel) : ViewModel() {
 
     fun signUp(name: String, login: String, password: String, keep: Boolean) = submit {
         val link = day.invitation ?: return@submit
-        val (info, consent) = invited ?: return@submit
-        recoveryCode = day.signUp(link, info, NewPerson(link.invite, login.trim(), name.trim(), password, consent?.version), keep)
+        val (info, server) = invited ?: return@submit
+        recoveryCode = day.signUp(link, info, NewPerson(link.invite, login.trim(), name.trim(), password, server.consent?.version), keep)
     }
 
     fun signIn(login: String, password: String, keep: Boolean) = submit { day.signInFor(day.invitation ?: return@submit, login, password, keep) }

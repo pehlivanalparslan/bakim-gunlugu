@@ -46,6 +46,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="bakimgunlugu" android:host="davet" />
             </intent-filter>
+            <!-- Google veya Apple sayfasından dönüş; gelen bilet yalnız girişi başlatan telefonda geçer. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="bakimgunlugu" android:host="giris" />
+            </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
             <!-- e-Nabız, tarayıcı veya e-postadan paylaşılan belge; kullanıcı Kaydet'e basmadan gönderilmez. -->
             <intent-filter android:label="@string/share_document">

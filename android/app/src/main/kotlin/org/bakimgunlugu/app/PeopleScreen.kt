@@ -52,6 +52,7 @@ import org.bakimgunlugu.core.ConsentInfo
 import org.bakimgunlugu.core.DiaryChoice
 import org.bakimgunlugu.core.InviteInfo
 import org.bakimgunlugu.core.InviteLink
+import org.bakimgunlugu.core.ServerInfo
 import org.bakimgunlugu.core.formatDateTime
 import org.bakimgunlugu.core.privacyLines
 import org.bakimgunlugu.core.text
@@ -84,10 +85,11 @@ internal fun PeoplePages(model: PeopleViewModel) {
     val day = model.day
     val invitation = day.invitation
     val state = day.state
-    LaunchedEffect(invitation, model.hasAccount) { if (invitation != null && model.recoveryCode == null) model.look() }
+    LaunchedEffect(invitation, model.hasAccount, day.signIn.open) { if (invitation != null && model.recoveryCode == null && !day.signIn.open) model.look() }
     val code = model.recoveryCode
     when {
         code != null -> RecoveryPage(code, body, model::saved)
+        day.signIn.open -> SignInPages(day.signIn, body)
         invitation != null -> InvitedPage(model, invitation, body)
         model.page == PeopleViewModel.Page.CREATE -> CreatePage(model, body)
         model.page == PeopleViewModel.Page.CODE -> CodePage(model, body)
@@ -113,8 +115,8 @@ private fun InvitedPage(model: PeopleViewModel, link: InviteLink, modifier: Modi
         }
         return
     }
-    val (info, consent) = invited
-    if (model.hasAccount) Accept(model, info, link, modifier) else NewAccount(model, info, consent, link, modifier)
+    val (info, server) = invited
+    if (model.hasAccount) Accept(model, info, link, modifier) else NewAccount(model, info, server, link, modifier)
 }
 
 /** Bu telefonda açık olan hesapla katılma. */
@@ -134,7 +136,12 @@ private fun Accept(model: PeopleViewModel, info: InviteInfo, link: InviteLink, m
 }
 
 @Composable
-private fun NewAccount(model: PeopleViewModel, info: InviteInfo, consent: ConsentInfo?, link: InviteLink, modifier: Modifier) {
+private fun NewAccount(model: PeopleViewModel, info: InviteInfo, server: ServerInfo, link: InviteLink, modifier: Modifier) {
+    val consent = server.consent
+    val ways = server.ways
+    val place = SignInPlace(link.address, link.server, link.invite)
+    // Google, Apple veya e-posta varsa önce onlar sunulur; kullanıcı adı isteyene açılır.
+    var named by rememberSaveable { mutableStateOf(ways == null) }
     var mine by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf(info.name) }
     var login by rememberSaveable { mutableStateOf("") }
@@ -150,6 +157,14 @@ private fun NewAccount(model: PeopleViewModel, info: InviteInfo, consent: Consen
         problem = if (mine) null else if (password.length < 12) tr("Şifre en az 12 karakter olmalı.") else if (password != again) tr("İki şifre aynı değil.") else null
         if (problem == null) if (mine) model.signIn(login, password, keep) else model.signUp(name, login, password, keep)
     }
+    if (ways != null && !named && !mine) return FormPage(modifier, tr("Davetlisiniz"), enabled, model::drop, actions = {}) {
+        Text(info.text)
+        Small(tr("Davet {0} zamanına kadar geçerli.", formatDateTime(info.validUntil)))
+        Small(tr("Sunucu: {0}", link.address))
+        SignInButtons(model.day.signIn, place, ways, tr("E-posta ile devam et"))
+        SecondButton(tr("Kullanıcı adıyla hesap aç")) { named = true }
+        if (!info.newFamily) SecondButton(tr("Zaten hesabım var")) { mine = true }
+    }
     FormPage(modifier, tr("Davetlisiniz"), enabled, model::drop, actions = {
         Problem(problem ?: model.message)
         MainButton(if (model.busy) tr("Bağlanılıyor…") else if (mine) tr("Giriş yap") else tr("Hesap aç"), enabled && complete, ::send)
@@ -157,10 +172,12 @@ private fun NewAccount(model: PeopleViewModel, info: InviteInfo, consent: Consen
         Text(info.text)
         Small(tr("Davet {0} zamanına kadar geçerli.", formatDateTime(info.validUntil)))
         Small(tr("Sunucu: {0}", link.address))
-        if (mine) Text(tr("Giriş yapın, sonra daveti kabul edin."))
-        else Field(tr("Adınız"), name, enabled, KeyboardType.Text, KeyboardCapitalization.Words) { name = it.take(40) }
+        if (mine) {
+            Text(tr("Giriş yapın, sonra daveti kabul edin."))
+            if (ways != null) SignInButtons(model.day.signIn, place, ways, tr("Şifremi unuttum"))
+        } else Field(tr("Adınız"), name, enabled, KeyboardType.Text, KeyboardCapitalization.Words) { name = it.take(40) }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Field(tr("Kullanıcı adı"), login, enabled, KeyboardType.Email) { login = it.take(60) }
+            Field(if (mine && ways?.email == true) tr("E-posta veya kullanıcı adı") else tr("Kullanıcı adı"), login, enabled, KeyboardType.Email) { login = it.take(60) }
             if (!mine) Small(tr("Girişte yazarsınız. Örneğin ayse.kaya; harf, rakam, nokta ve tire olabilir."))
         }
         Field(if (mine) tr("Şifre") else tr("Yeni şifre (en az 12 karakter)"), password, enabled, KeyboardType.Password) { password = it }
@@ -173,12 +190,12 @@ private fun NewAccount(model: PeopleViewModel, info: InviteInfo, consent: Consen
             Privacy(consent)
             Tick(tr("Aydınlatma metnini okudum."), read, enabled) { read = it }
         }
-        if (!info.newFamily) SecondButton(if (mine) tr("Yeni hesap aç") else tr("Zaten hesabım var"), enabled) { mine = !mine; password = ""; again = ""; problem = null }
+        if (!info.newFamily) SecondButton(if (mine) tr("Yeni hesap aç") else tr("Zaten hesabım var"), enabled) { mine = !mine; named = ways == null; password = ""; again = ""; problem = null }
     }
 }
 
 @Composable
-private fun Privacy(info: ConsentInfo) = Panel {
+internal fun Privacy(info: ConsentInfo) = Panel {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Heading(tr("Aydınlatma metni"), style = Type.section)
         Text(tr("Taslak metin. Hukukçu incelemedi."), style = Type.bodyStrong)
@@ -193,10 +210,10 @@ private fun Privacy(info: ConsentInfo) = Panel {
 
 /** Kod yalnız bir kez gösterildiği için kişi kaydettiğini söylemeden geçilmez. */
 @Composable
-private fun RecoveryPage(code: String, modifier: Modifier, onDone: () -> Unit) {
+internal fun RecoveryPage(code: String, modifier: Modifier, onDone: () -> Unit) {
     BackHandler {}
     FormPage(modifier, tr("Kurtarma kodunuzu saklayın"), true, null, actions = { MainButton(tr("Kaydettim, devam et"), onClick = onDone) }) {
-        Text(tr("Şifrenizi unutursanız hesabınıza yalnız bu kodla dönersiniz. Bir daha gösterilmez. Şifre yöneticinize kaydedin veya kağıda yazın; kimseye vermeyin."))
+        Text(tr("Şifrenizi unutursanız hesabınıza bu kodla dönersiniz. Bir daha gösterilmez. Şifre yöneticinize kaydedin veya kağıda yazın; kimseye vermeyin."))
         SelectionContainer { Text(code, style = Type.question) }
     }
 }

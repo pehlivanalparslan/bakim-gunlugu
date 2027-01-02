@@ -14,10 +14,10 @@ import kotlinx.serialization.Serializable
 @Serializable data class NewPerson(val code: String, val login: String, val name: String, val password: String, val notice: String? = null)
 /** Açık rıza isteniyorsa metnin bilgileri; [givenAt] yoksa kayıt alınmaz. */
 @Serializable data class ConsentInfo(val version: String, val controller: String, val place: String, val givenAt: String? = null)
-/** Girişten önce bilinenler. */
-class ServerInfo(val many: Boolean, val consent: ConsentInfo? = null)
+/** Girişten önce bilinenler. [ways]: Google, Apple ve e-postadan hiçbiri açık değilse null. */
+class ServerInfo(val many: Boolean, val consent: ConsentInfo? = null, val ways: SignInWays? = null)
 
-interface PeopleDiary {
+interface PeopleDiary : SignInDiary {
     /** Sunucuya sorar; giriş gerekmez. */
     fun server(): ServerInfo
     /** Aynı oturumla başka bir günlük; null ise yalnız hesap istekleri yapılabilir. */
@@ -75,6 +75,7 @@ fun sameAccount(who: String, other: String) = '\n' in who && who.substringBefore
 fun privacyLines(info: ConsentInfo): List<Pair<String?, String>> = listOf(
     tr("Veri sorumlusu") to tr("Sunucuyu işleten kişi. Adı ve başvuru adresi: {0}", info.controller),
     tr("Ne saklanır") to tr("Eklediğiniz veya telefonun aktardığı şeker, insülin, öğün, bakım, sağlık ölçümü ve belge kayıtları; paylaştığınız kişilerin adı, izinleri ve hangi bölüme ne zaman baktıkları; şifrelerin geri çevrilemeyen özeti; bu metni onayladığınız zaman."),
+    tr("Giriş") to tr("Google veya Apple ile girerseniz o şirket uygulamaya girdiğinizi bilir; bize adınız, e-postanız ve hesabınızın numarası gelir. E-postayla girerseniz adresiniz doğrulama kodunu gönderen posta hizmetine gider. Hiçbirine sağlık kaydı gitmez."),
     tr("Sensör hesabınız") to tr("Girişi telefonunuzda kalır. Yalnız \"Uzaktan güncelle\" özelliğini siz açarsanız sunucuya da şifreli yazılır; kapatınca silinir."),
     tr("Hangi amaçla") to tr("Günlüğü, raporu ve sizin girdiğiniz ayarlarla yapılan doz hesabını göstermek için. Reklam veya profil çıkarma için kullanılmaz, satılmaz."),
     tr("Nerede durur") to tr("{0}. Veri Türkiye dışında olabilir. Kayıtların içeriği şifreli saklanır; sunucuyu işleten kişi anahtara sahip olduğu için teknik olarak açabilir.", info.place),

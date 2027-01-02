@@ -118,14 +118,17 @@ internal fun DiarySignIn(model: DayViewModel, modifier: Modifier) {
     }
     // Android 17'den beri ev ağındaki bir cihaza bağlanmak kullanıcının iznini ister.
     val context = LocalContext.current
+    var otherWay by rememberSaveable { mutableStateOf(false) }
+    fun go() = if (otherWay) model.signIn.look(address, code) else send()
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) send() else refused = true
+        if (granted) go() else refused = true
     }
-    fun submit() {
+    fun submit(other: Boolean = false) {
+        otherWay = other
         // Kod yoksa sunucu buluttadır.
         val needed = Build.VERSION.SDK_INT >= 37 && (saved?.code ?: code).isNotBlank() &&
             context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
-        if (needed) permission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) else send()
+        if (needed) permission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) else go()
     }
 
     val complete = password.isNotEmpty() && (!joining || invite.isNotBlank() && again.isNotEmpty()) && (saved != null || address.isNotBlank() || joining && InviteLink.parse(invite) != null)
@@ -135,7 +138,7 @@ internal fun DiarySignIn(model: DayViewModel, modifier: Modifier) {
         if (saved == null) model::closeConnect else null,
         actions = {
             Problem(if (different) tr("İki şifre aynı değil.") else if (refused) tr("Android yerel ağ izni verilmedi; telefon bilgisayara bağlanamaz. İzni telefonun uygulama ayarlarından açabilirsiniz.") else model.message)
-            MainButton(if (model.busy) tr("Bağlanılıyor…") else if (joining) tr("Katıl") else if (saved == null) tr("Bağlan") else tr("Giriş yap"), enabled && complete, ::submit)
+            MainButton(if (model.busy) tr("Bağlanılıyor…") else if (joining) tr("Katıl") else if (saved == null) tr("Bağlan") else tr("Giriş yap"), enabled && complete) { submit() }
         },
     ) {
         if (filled) {
@@ -157,6 +160,10 @@ internal fun DiarySignIn(model: DayViewModel, modifier: Modifier) {
             Small(tr("Kod, telefonun doğru bilgisayara bağlandığını kanıtlar. Uyuşmazsa şifreniz gönderilmez. Günlük bulut sunucusundaysa kodu boş bırakın."))
         } else {
             Small(tr("Sunucu: {0}", saved.address))
+            if (saved.many) {
+                LaunchedEffect(saved.address) { model.signIn.findWays(saved) }
+                model.signIn.ways?.let { SignInButtons(model.signIn, SignInPlace(saved.address, saved.code), it, tr("Şifremi unuttum")) }
+            }
             if (model.draft != null) Text(tr("Yazdığınız kayıt henüz kaydedilmedi. Giriş yapınca form yeniden açılır."))
         }
         if (joining) {
@@ -167,12 +174,13 @@ internal fun DiarySignIn(model: DayViewModel, modifier: Modifier) {
         } else {
             Column {
                 Field(tr("Adınız"), name, enabled, KeyboardType.Text, KeyboardCapitalization.Words) { name = it }
-                Small(tr("Kendi sunucunuzdaki günlüğün sahibiyseniz boş bırakabilirsiniz. Hesabınızı davetle açtıysanız kullanıcı adınızı yazın."))
+                Small(tr("Kendi sunucunuzdaki günlüğün sahibiyseniz boş bırakabilirsiniz. Kendi hesabınız varsa kullanıcı adınızı veya e-postanızı yazın."))
             }
             Field(tr("Günlüğün şifresi"), password, enabled, KeyboardType.Password) { password = it }
         }
         if (filled) SecondButton(tr("Adresi ve kodları düzelt"), enabled) { filled = false }
         else SecondButton(if (joining) tr("Hesabım var") else tr("Davet kodum var"), enabled) { joining = !joining; password = ""; again = "" }
+        if (saved == null && !joining) SecondButton(tr("Google, Apple veya e-postayla devam et"), enabled && address.isNotBlank()) { submit(other = true) }
         Column {
             Tick(tr("Şifreyi bu telefonda sakla"), keep, enabled) { keep = it }
             Small(tr("Saklarsanız telefonunuzun kilidini açabilen herkes günlüğü görebilir. Saklamazsanız 30 dakika kullanılmayınca yeniden sorulur."))

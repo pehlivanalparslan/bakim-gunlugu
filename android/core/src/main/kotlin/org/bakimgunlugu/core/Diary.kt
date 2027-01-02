@@ -156,7 +156,7 @@ class DiaryClient(
 
     @Serializable
     private class Session(val personal: Boolean, val accountExists: Boolean, val signedIn: Boolean = false, val me: Me? = null,
-        val manyDiaries: Boolean = false, val consent: ConsentInfo? = null)
+        val manyDiaries: Boolean = false, val consent: ConsentInfo? = null, val signIn: SignInWays? = null)
 
     @Serializable
     private class Problem(val detail: String? = null)
@@ -175,6 +175,30 @@ class DiaryClient(
 
     @Serializable
     private class RecoveryCode(val recoveryCode: String)
+
+    @Serializable
+    private class Url(val url: String)
+
+    @Serializable
+    private class TicketOnly(val ticket: String)
+
+    @Serializable
+    private class Start(val challenge: String, val app: Boolean)
+
+    @Serializable
+    private class EmailStart(val email: String, val invite: String?, val challenge: String)
+
+    @Serializable
+    private class CodeEntry(val ticket: String, val verifier: String, val code: String)
+
+    @Serializable
+    private class Proof(val ticket: String, val verifier: String, val device: Boolean)
+
+    @Serializable
+    private class ProvenSignUp(val ticket: String, val verifier: String, val device: Boolean, val code: String?, val name: String, val password: String?, val notice: String?)
+
+    @Serializable
+    private class NewPassword(val ticket: String, val verifier: String, val password: String)
 
     @Serializable
     private class Consent(val version: String, val health: Boolean, val abroad: Boolean, val entitled: Boolean)
@@ -198,9 +222,29 @@ class DiaryClient(
         return session
     }
 
-    override fun server() = checkServer().let { ServerInfo(it.manyDiaries, it.consent) }
+    override fun server() = checkServer().let { ServerInfo(it.manyDiaries, it.consent, it.signIn) }
     override fun open(diary: String?): Diary = DiaryClient(baseUrl, code, name, diary, cookies)
-    override fun account(): Account = get("account")
+    /** Google, Apple veya e-postayla giren kişinin adı da buradan öğrenilir; oturum bitince onunla girilir. */
+    override fun account(): Account = get<Account>("account").also { name = it.login }
+
+    override fun startWith(provider: SignInProvider, challenge: String): String {
+        val url = decode<Url>(ask("POST", "people/with/${provider.name.lowercase(Locale.ROOT)}", json.encodeToString(Start.serializer(), Start(challenge, app = true)), OFFLINE)).url
+        // Sunucunun verdiği adres telefonda açılacak; yalnız web sayfası olabilir.
+        if (!url.startsWith("https://")) throw DiaryException(DiaryProblem.OTHER, UNEXPECTED)
+        return url
+    }
+    override fun askCode(email: String, invite: String?, challenge: String) =
+        decode<TicketOnly>(ask("POST", "people/email", json.encodeToString(EmailStart.serializer(), EmailStart(email, invite, challenge)), OFFLINE)).ticket
+    override fun enterCode(proof: SignInTicket, code: String) =
+        act("POST", "people/email/code", json.encodeToString(CodeEntry.serializer(), CodeEntry(proof.ticket, proof.verifier, code)), OFFLINE)
+    override fun useProof(proof: SignInTicket, keep: Boolean): ProofResult =
+        decode(ask("POST", "people/proof", json.encodeToString(Proof.serializer(), Proof(proof.ticket, proof.verifier, keep)), tr("Yanıt alınamadı. Girişe baştan başlayın.")))
+    override fun signUpWith(proof: SignInTicket, person: ProvenPerson, keep: Boolean): ProofResult = decode(ask("POST", "people/sign-up",
+        json.encodeToString(ProvenSignUp.serializer(), ProvenSignUp(proof.ticket, proof.verifier, keep, person.code, person.name, person.password, person.notice)),
+        tr("Yanıt alınamadı. Hesap açılmış olabilir; aynı yolla yeniden giriş yapmayı deneyin.")))
+    override fun resetPassword(proof: SignInTicket, password: String) =
+        decode<RecoveryCode>(ask("POST", "people/password", json.encodeToString(NewPassword.serializer(), NewPassword(proof.ticket, proof.verifier, password)),
+            tr("Yanıt alınamadı. Şifre değişmiş olabilir; yeni şifrenizle giriş yapmayı deneyin."))).recoveryCode
     override fun lookAtInvite(code: String): InviteInfo = decode(ask("POST", "people/invite", json.encodeToString(Code.serializer(), Code(code)), OFFLINE))
     override fun signUp(person: NewPerson) = decode<RecoveryCode>(ask("POST", "people", json.encodeToString(NewPerson.serializer(), person),
         tr("Yanıt alınamadı. Hesap açılmış olabilir; kullanıcı adınız ve şifrenizle giriş yapmayı deneyin."))).recoveryCode.also { name = person.login }

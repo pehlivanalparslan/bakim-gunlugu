@@ -100,7 +100,10 @@ class DayViewModel(
     private val makeDiary: (DiaryLogin) -> Diary = { it.makeDiary() },
     private val clock: () -> Instant = Instant::now,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    waiting: CredentialStore<SignInWait>? = null,
 ) : ViewModel() {
+    /** Google, Apple ve e-postayla giriş. */
+    val signIn = SignInFlow(this, waiting, viewModelScope)
     /** Yoksa örnek kiptir. */
     var login by mutableStateOf(store.load())
         private set
@@ -372,7 +375,7 @@ class DayViewModel(
     }
 
     /** Sunucunun kabul ettiği bağlantıya geçer. Birden çok günlük varsa [wanted], o yoksa önceki seçim veya tek günlük açılır. */
-    private suspend fun enter(candidate: Diary, login: DiaryLogin, wanted: String? = null) {
+    internal suspend fun enter(candidate: Diary, login: DiaryLogin, wanted: String? = null) {
         val account = withContext(io) { if (candidate.server().many) candidate.account() else null }
         val before = this.login?.takeIf { it.address == login.address && it.name == account?.login }?.diary
         val choice = account?.diaries?.let { all -> all.find { it.id == (wanted ?: before) } ?: all.singleOrNull() }
@@ -421,6 +424,18 @@ class DayViewModel(
     internal suspend fun look(link: InviteLink): Pair<ServerInfo, InviteInfo?> = withContext(io) {
         val candidate = makeDiary(DiaryLogin(link.address, link.server))
         candidate.server().let { it to if (it.many) candidate.lookAtInvite(link.invite) else null }
+    }
+
+    /** Girişi olmayan istekler: sunucuya sorulduktan sonra aynı oturumla sürer. */
+    internal suspend fun <T> at(address: String, server: String, action: (Diary, ServerInfo) -> T): Pair<Diary, T> = withContext(io) {
+        val candidate = makeDiary(DiaryLogin(address, server))
+        candidate to action(candidate, candidate.server())
+    }
+
+    /** Giriş kabul edildi ama günlük açılamadı; kişi giriş ekranından sürdürür. */
+    internal fun openConnect(why: String) {
+        openConnect()
+        message = why
     }
 
     private fun forgetPerson() {
