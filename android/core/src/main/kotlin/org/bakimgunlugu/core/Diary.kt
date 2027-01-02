@@ -36,6 +36,8 @@ interface Diary : HealthDiary, PeopleDiary {
     fun news(): NewsView
     /** Yakındaki hastane veya eczaneler. Sunucu konumu saklamaz; arama servisine kişiyle ilgili bilgi göndermez. */
     fun places(kind: PlaceKind, position: Position): PlacesView
+    /** Bütün günlüklerde aynıdır. */
+    fun recipes(): List<Recipe>
     /** Fotoğraf sunucuda saklanmaz; gerçek servis bağlıysa oradan servise gider. */
     fun readPhoto(jpeg: ByteArray): PhotoResult
     fun report(days: Int): Report
@@ -310,6 +312,7 @@ class DiaryClient(
     }
 
     override fun news(): NewsView = newer("news")
+    override fun recipes(): List<Recipe> = newer("recipes")
     override fun sleep(days: Int): SleepReport = newer("sleep-report/$days")
     override fun visit(days: Int): VisitSummary = newer("visit-summary/$days")
     override fun saveSleepHours(hours: SleepHours) = put("sleep-hours", json.encodeToString(SleepHours.serializer(), hours))

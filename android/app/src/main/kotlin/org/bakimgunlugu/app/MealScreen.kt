@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +55,7 @@ import java.io.File
 import java.io.IOException
 import kotlin.math.max
 import kotlin.math.roundToInt
+import androidx.lifecycle.viewmodel.compose.viewModel
 import org.bakimgunlugu.core.AmountUnit
 import org.bakimgunlugu.core.Food
 import org.bakimgunlugu.core.FoodPick
@@ -80,6 +82,13 @@ internal fun MealScreen(model: DayViewModel, meal: MealEstimate, modifier: Modif
     // Açık başlık ve miktarı seçilen yiyecek; ikincisi öğündeyse sırasıyla, değilse null ile birliktedir.
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Pair<Int?, FoodPick>?>(null) }
+    var cooking by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        meal.asked?.let {
+            editing = null to it
+            model.changeMeal(meal.copy(asked = null))
+        }
+    }
     fun put(pick: FoodPick) {
         model.changeMeal(meal.copy(picks = meal.picks.put(pick)))
         query = ""
@@ -88,6 +97,13 @@ internal fun MealScreen(model: DayViewModel, meal: MealEstimate, modifier: Modif
         FoodEditor(pick, meal, index != null, modifier, { editing = null }) { next ->
             if (index == null) put(next) else model.changeMeal(meal.copy(picks = meal.picks.mapIndexed { i, old -> if (i == index) next else old }))
             editing = null
+        }
+        return
+    }
+    if (cooking) {
+        RecipeScreen(viewModel(key = "mealRecipes") { RecipeViewModel(model) }, modifier, { cooking = false }) {
+            editing = null to FoodPick.of(it)
+            cooking = false
         }
         return
     }
@@ -126,6 +142,7 @@ internal fun MealScreen(model: DayViewModel, meal: MealEstimate, modifier: Modif
             }
         }
         SecondButton(tr("Paketli besinin etiketini oku"), enabled, model::openLabel)
+        SecondButton(tr("Tariflerden seç"), enabled) { cooking = true }
         val eaten = meal.table.eatenIn(model.frequent)
         if (eaten.isNotEmpty()) FoodCard(tr("Sık yenenler")) { eaten.forEach { ListedFood(it, enabled, choose, add) } }
         if (meal.table.own.isNotEmpty()) OwnFoods(model, meal, enabled, choose, add)
@@ -235,21 +252,22 @@ private fun FoodEditor(start: FoodPick, meal: MealEstimate, editing: Boolean, mo
         Row(Modifier.fillMaxWidth(), gap, Alignment.Bottom) {
             val less = pick.stepped(false)
             SquareButton(Icons.minus, tr("Azalt"), less != null) { less?.let { pick = it } }
-            Box(Modifier.weight(1f)) { Field(tr("Miktar: {0}", pick.unit.label(pick.measure)), pick.amount, true, KeyboardType.Decimal) { pick = pick.copy(amount = it) } }
+            Box(Modifier.weight(1f)) { Field(tr("Miktar: {0}", pick.label(pick.unit)), pick.amount, true, KeyboardType.Decimal) { pick = pick.copy(amount = it) } }
             SquareButton(Icons.plus, tr("Artır")) { pick.stepped(true)?.let { pick = it } }
         }
         Panel(Modifier.selectableGroup(), PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
             // Fotoğraftan gelen gram tahmini yalnız değiştirilene kadar seçenektir.
-            (listOfNotNull(AmountUnit.Photo.takeIf { pick.unit == it }) + pick.portions.map(AmountUnit::Of) + AmountUnit.Weighed).forEach { unit ->
+            (listOfNotNull(AmountUnit.Photo.takeIf { pick.unit == it }) + pick.units).forEach { unit ->
                 val on = unit == pick.unit
                 Row(Modifier.fillMaxWidth().selectable(on, role = Role.RadioButton) { if (!on) pick = pick.with(unit) }.heightIn(min = 52.dp), gap, Alignment.CenterVertically) {
                     RadioButton(on, null)
-                    Text(unit.label(pick.measure), style = Type.bodyStrong)
+                    Text(pick.label(unit), style = Type.bodyStrong)
                 }
             }
         }
         estimate?.let {
-            Small(tr("{0} g arası olabilir. Porsiyon gramları yaklaşıktır; tartmak aralığı daraltır.", it.range))
+            Small(if (pick.recipe) tr("{0} g arası olabilir. Malzemeleri tartmak ve yemeği eşit porsiyonlara bölmek aralığı daraltır.", it.range)
+            else tr("{0} g arası olabilir. Porsiyon gramları yaklaşıktır; tartmak aralığı daraltır.", it.range))
         }
     }
 }
