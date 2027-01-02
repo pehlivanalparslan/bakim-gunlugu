@@ -3,7 +3,6 @@ package org.bakimgunlugu.core
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
-import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -86,5 +85,5 @@ private fun medtrumReading(normal: Boolean, mmol: Double?, time: Double?, rate: 
         6 -> Trend.DOUBLE_DOWN
         else -> null
     }
-    return GlucoseReading(epoch(time), (mmol * 18).roundToInt().let { if (it < 40) 39 else if (it > 400) 401 else it }, trend)
+    return GlucoseReading(epoch(time), clamped(mmol * 18), trend)
 }

@@ -18,7 +18,7 @@ interface InsulinSource : GlucoseSource {
 data class InsulinLog(
     /** Yeniden eskiye. */
     val boluses: List<Bolus>,
-    /** Geçici bazallar ve pompa durdurmaları, yeniden eskiye. Programlı (temel) bazal yalnız Glooko'dan gelir. */
+    /** Geçici bazallar ve pompa durdurmaları, yeniden eskiye. Programlı (temel) bazal yalnız Glooko ve Tandem'den gelir. */
     val basals: List<Basal>,
     /** Kaynak bütün kayıtları göndermedi veya bazıları okunamadı. */
     val incomplete: Boolean,

@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import java.util.Locale
+import org.bakimgunlugu.core.HealthRecords
 import org.bakimgunlugu.core.Language
 import org.bakimgunlugu.core.tr
 
@@ -22,6 +23,7 @@ open class BakimApp : Application() {
     override fun onCreate() {
         super.onCreate()
         AppLanguage.restore(this)
+        HealthRecords.phone = PhoneHealthRecords(this)
         AppDesign.restore(this)
     }
 }
